@@ -244,7 +244,7 @@ Keep `"privacyStatus": "private"` for the first runs.
    npm run yts -- upload load-balancing --language en --yes
    ```
 2. Open YouTube Studio for each channel and check the new video: it is vertical and listed under Shorts, the title and description read correctly in that language, subtitles are present, it is in the playlist, and the audience is "not made for kids".
-3. Read the warnings in the job log. They are written to be acted on.
+3. Read the warnings in the job log. They are written to be acted on. Each starts with the language, as in `[hi] upload warning: ...`, and before anything is produced the log says where each language will go: `[hi] uploads go to "<channel title>" (<channel id>)`.
 
 What the uploader does on every run, so you know what the log lines mean:
 
@@ -349,7 +349,7 @@ What works in the project's favour: each video teaches a different concept, the 
 
 ### Practices that keep it that way
 
-1. **You choose the topics.** `content/curriculum.json` is your syllabus. Write the key points yourself; do not let the backlog be generated wholesale.
+1. **You choose the topics.** `content/curriculum.json` is your syllabus. The list that ships in this repository was drafted and cross-checked by Claude as a starting point, which is exactly the kind of wholesale-generated backlog to be careful with: read it, cut and reorder it, and put the key points in your own words before the job runs unattended.
 2. **Watch every video before it is public, at least for the first weeks.** Keep `privacyStatus` on `"private"`, watch on your phone, publish by hand. A confident wrong explanation is the fastest way to turn "educational" into "low value". When you do switch to automatic public uploads, still watch each one the same day and take down anything wrong.
 3. **Edit the storyboards.** They are plain JSON files in `content/storyboards/`. When the script is flat or the diagram is generic, fix it and render again. Your edits are the "creative vision" the policy asks for.
 4. **Vary what the viewer sees and hears.** Use different diagram types across the week (boxes and arrows, sequence, hash ring, logs). The built-in background bed (`audio.music: "pad"`) is generated differently for each topic, but it is the same kind of sound every time; if the videos start to sound alike, set `audio.music` to `"none"` or rotate tracks you own. "Same background music" is named in YouTube's example.

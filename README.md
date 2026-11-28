@@ -47,13 +47,15 @@ npm run yts -- produce load-balancing --silent -l en
 npm run yts -- produce load-balancing -l en
 ```
 
-The first three cost nothing. The last one generates the real voice-over (about 860 ElevenLabs credits for the English sample) and writes `out/load-balancing/en/load-balancing-en.mp4`. A take is cached in `.cache/tts`, so re-rendering the same narration is free.
+The first three cost nothing. `--silent` writes a preview without a voice to `out/load-balancing/en/preview/`; a preview can never be uploaded. The last command generates the real voice-over (about 860 ElevenLabs credits for the English sample) and writes `out/load-balancing/en/load-balancing-en.mp4`.
+
+A recorded take is kept in `.cache/tts`, so re-rendering the same narration is free. Add `--cached` to make that a guarantee: the command then reuses the recorded take and fails instead of recording a new one.
 
 | Command | What it does |
 |---|---|
-| `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length |
+| `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, and which languages are still missing |
 | `npm run yts -- stills <topic> -l <lang> -f <frames>` | Renders preview frames (free) |
-| `npm run yts -- produce <topic> [-l <lang>] [--silent]` | Makes the finished video and verifies it |
+| `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded |
 | `npm run yts -- verify <file>` | Runs the 59.000 s gate on any MP4 |
 | `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
 | `npm run yts -- daily [--no-upload] [--topic <id>]` | The whole daily run |
@@ -65,13 +67,13 @@ The first three cost nothing. The last one generates the real voice-over (about 
 
 ## How a video is made
 
-1. **Storyboard** (`content/storyboards/<topic>.json`). Scenes are diagrams of four kinds: `diagram` (boxes and arrows), `sequence` (who says what to whom), `ring` (consistent hashing), `log` (append-only logs). Each scene has a list of steps (`send`, `fail`, `highlight`, `badge`, …) and a narration per language. A cue marker in the narration, such as `{lb}`, ties a step to the word spoken after it. [docs/STORYBOARD_GUIDE.md](docs/STORYBOARD_GUIDE.md) is the full authoring guide.
+1. **Storyboard** (`content/storyboards/<topic>.json`). Scenes are diagrams of four kinds: `diagram` (boxes and arrows), `sequence` (who says what to whom), `ring` (consistent hashing), `log` (append-only logs). Each scene has a list of steps (`send`, `fail`, `highlight`, `badge`, …) and a narration per language. A cue marker in the narration, such as `{lb}`, ties a step to the word spoken after it. [docs/STORYBOARD_GUIDE.md](docs/STORYBOARD_GUIDE.md) is the full authoring guide. A storyboard is checked twice before anything is rendered: against the rules of the format, and against the real layout, where text is measured with the fonts' own character widths so a label that would not fit its box is reported with the length that would.
 2. **Voice** (`src/tts`). The narration of all scenes goes to ElevenLabs in one request with character timestamps. Those timestamps give the second at which every cue word is spoken.
-3. **Timeline** (`src/core/timing.ts`). The take is cut in the pauses between scenes and laid out on a 59-second timeline: 0.3 s lead-in, spare time shared out as pauses between scenes, at least 1.5 s held at the end. A take that runs slightly long is sped up by at most 7%; anything longer is rejected and the script is tightened, because a rushed voice is worse than a shorter script.
+3. **Timeline** (`src/core/timing.ts`, `src/audio/quiet.ts`). The take is cut between scenes where the audio is actually silent (the voice model's timestamps alone are not precise enough for that) and laid out on a 59-second timeline: 0.3 s lead-in, spare time shared out as pauses between scenes, at least 1.5 s held at the end. A take that runs slightly long is sped up by at most 7%; anything longer is rejected and the script is tightened, because a rushed voice is worse than a shorter script.
 4. **Animation** (`src/video`). Remotion renders 1770 frames at 30 fps. Every component draws from a pure function of the frame number, so renders are reproducible. Fonts are bundled; nothing is fetched at render time.
 5. **Mix and mux** (`src/audio`, `src/render/mux.ts`). Voice plus an optional quiet background bed, ducked under the voice, normalised to −14 LUFS, as exactly 2,832,000 samples. The video stream is copied untouched and the audio is attached.
-6. **Verify** (`src/render/verify.ts`). The finished file must have exactly 1770 frames, 30 fps, 1080×1920, container, video and audio durations of 59.000 s, sound all the way through, and sane loudness. A file that fails is never uploaded.
-7. **Upload** (`src/youtube`). Each language goes to its own channel with its own title, description, tags and caption track. The channel a token belongs to is checked before every upload, privacy is always sent explicitly, and the result is recorded in `content/ledger.json`.
+6. **Verify** (`src/render/verify.ts`). The finished file must have exactly 1770 frames, 30 fps, 1080×1920, container, video and audio durations of 59.000 s, sound all the way through, and sane loudness. The voice track is checked separately before the mix: it must run to the end of the last word and no scene may be silent. A file that fails is never uploaded.
+7. **Upload** (`src/youtube`). Each language goes to its own channel with its own title, description, tags and caption track. Only a narrated video whose report matches the storyboard and the file on disk is accepted, so after editing a storyboard you produce again (`--cached` is free when the narration did not change). The channel a token belongs to is checked before every upload, privacy is always sent explicitly, and the result is recorded in `content/ledger.json`.
 
 ### Why 59.000 s is exact
 
@@ -97,6 +99,10 @@ The background bed is generated by code (`src/audio/synth.ts`), so it has no lic
 
 `.github/workflows/daily.yml` runs once a day (17:47 IST) and on demand from the Actions tab. It picks the first topic in `content/curriculum.json` that is not in `content/ledger.json`, writes its storyboard with Claude if there is none, produces and verifies one video per language, uploads each to its channel, and commits the ledger and any new storyboard.
 
+Before it writes or voices anything, the run checks for every language that the YouTube credentials are there, that the token still works and that it belongs to the configured channel. A language that fails this is skipped before any credits are spent.
+
+`content/curriculum.json` is the order of the series: Load Balancing first, then 24 videos on MCP (what it is, building a server, tools, how a tool call flows, transports, authorization), the agent loop and evals of tool calls (which tool was picked, with which arguments, in which order), then general system design: 133 topics in all. Reorder or edit the file to change what comes next; do not move a topic above one that is already published, because the episode number in the header is its position in the list.
+
 Add these under **Settings → Secrets and variables → Actions**:
 
 | Secret | Value |
@@ -106,7 +112,11 @@ Add these under **Settings → Secrets and variables → Actions**:
 | `YT_CLIENT_ID`, `YT_CLIENT_SECRET` | The OAuth client from Google Cloud |
 | `YT_REFRESH_TOKEN_EN`, `YT_REFRESH_TOKEN_HI`, `YT_REFRESH_TOKEN_TE` | One per channel, from `scripts/youtube-auth.ts` |
 
-Then fill in `youtube.channels` in `config/channel.json` (channel id, optional playlist id, the handle shown on the end card).
+To write storyboards with Claude through Microsoft Foundry instead, set `llm.provider` to `"foundry"` in `config/channel.json` and add `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_RESOURCE` in place of `ANTHROPIC_API_KEY`. Three optional settings for the writer go on the **Variables** tab of the same page: `YTS_LLM_MAX_TOKENS` (for a small per-minute output quota), `YTS_LLM_FALLBACK` (`off` stops a declined request from being retried on another model) and `YTS_FOUNDRY_FALLBACK_MODEL`.
+
+Then fill in `youtube.channels` in `config/channel.json` (channel id, optional playlist id, the handle shown on the end card). Public, unlisted and scheduled uploads are refused until a channel's `channelId` is set.
+
+Runs that upload must be started from the default branch, whose ledger is the record of what is on the channels; with "Upload to YouTube" switched off, a manual run can try any branch. If a run cannot push its record, it fails and keeps the ledger and any new storyboard as an artifact named `unrecorded-…`: commit those before the next run, or the topic is made again.
 
 **Uploads are private until you say otherwise.** `youtube.privacyStatus` starts as `"private"`. Two ways to go live:
 
@@ -133,7 +143,7 @@ npm run mcp
 | `preview_frames` | Renders frames and returns them as images |
 | `write_storyboard` | Has the configured Claude model write a storyboard |
 | `voice_credits` | ElevenLabs credits left |
-| `produce_short` | Voice, render, mix, verify (spends credits with `voice: "tts"`) |
+| `produce_short` | Voice, render, mix, verify. `voice: "tts"` spends credits and needs `confirmSpend: true` unless that narration is already recorded; `"cached"` only reuses a recording; `"silent"` makes a free preview |
 | `verify_short` | The 59.000 s gate |
 | `upload_short` | Uploads to YouTube; requires `confirm: true` |
 
@@ -157,13 +167,13 @@ There is deliberately no Claude API key and no YouTube credential in that enviro
 | GitHub Actions | about 15 minutes | free on a public repository |
 | Remotion | | free for individuals and companies of up to three people |
 
-Switching `voice.model` to `eleven_v4_turbo` halves the ElevenLabs cost.
+Switching `voice.model` to `eleven_v4_turbo` halves the ElevenLabs cost. Unused Starter credits roll over for a while, so a balance above the monthly 30,000 is a one-off cushion, not the monthly allowance.
 
 ## Keeping the channels healthy
 
 YouTube's spam and monetisation policies name mass-produced, templated, AI-narrated content as something they remove or demonetise, and they apply to networks of channels too. What keeps this project on the right side:
 
-- A hand-curated curriculum where every topic is a distinct idea, and a bespoke diagram per topic.
+- A curriculum where every topic is a distinct idea, and a bespoke diagram per topic. The list in this repository was drafted and cross-checked by Claude: read it, reorder it and make it yours before the job runs unattended.
 - Review before publishing: uploads default to private.
 - Your own angle. Edit the storyboards. Use examples from systems you have built. Consider your own voice.
 - Do not post the same video twice, and do not let the ledger get out of sync with the channels.
@@ -178,13 +188,13 @@ content/curriculum.json    ordered topics
 content/storyboards/       one JSON per topic
 content/ledger.json        what has been published (written by the daily job)
 src/core/                  storyboard schema, validation, cue parsing, 59 s timeline (no Node APIs)
-src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log)
+src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log), layout lint
 src/tts/                   ElevenLabs client, take -> timing
 src/audio/                 sample-exact assembly, background bed, mix
 src/render/                render, mux, verify
 src/llm/                   storyboard writer and authoring guide
 src/youtube/               metadata, upload, one-time consent
-src/pipeline/              produce, daily, topics, config
+src/pipeline/              produce, daily, topics, config, storyboard inspection
 src/mcp/server.ts          the MCP server
 src/cli.ts                 the command line
 scripts/                   stills preview, font generation, YouTube consent

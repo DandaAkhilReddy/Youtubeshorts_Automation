@@ -6,9 +6,10 @@ This project makes 59-second vertical YouTube Shorts that explain one system-des
 
 ```bash
 npm run check                                        # typecheck + tests (no network, no credits)
-npm run yts -- validate                              # check every storyboard
+npm run yts -- validate                              # check every storyboard: format, layout fit, missing languages
 npm run yts -- stills <topic> -l en -f 0,300,900     # free preview frames -> out/<topic>/<lang>/stills
-npm run yts -- produce <topic> --silent -l en        # full 59 s render without voice (free)
+npm run yts -- produce <topic> --silent -l en        # free preview without voice -> out/<topic>/<lang>/preview/
+npm run yts -- produce <topic> --cached              # re-render with the recorded take; fails rather than spend
 npm run yts -- produce <topic> -l en                 # real voice-over: SPENDS ElevenLabs credits
 npm run yts -- credits                               # ElevenLabs credits left
 npm run yts -- topics --next                         # what the daily job would make next
@@ -18,12 +19,14 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 
 ## Rules that are easy to break
 
-- **Spending and publishing need the owner's say-so.** `produce` without `--silent` spends ElevenLabs credits (about one per character, 750 to 900 per video per language). `upload` and `daily` publish to YouTube. Do neither unless the owner asked for it in this conversation. Cached takes in `.cache/tts` are free to reuse.
+- **Spending and publishing need the owner's say-so.** `produce` without `--silent` or `--cached` spends ElevenLabs credits when the narration has no recorded take (about one per character, 750 to 900 per video per language). `upload` and `daily` publish to YouTube. Do neither unless the owner asked for it in this conversation. Takes in `.cache/tts` are free to reuse; use `--cached` whenever you only mean to re-render.
 - **Every video is exactly 59.000 s.** The numbers in `src/core/constants.ts` are a contract shared by the timeline planner, the renderer, the audio assembler and the verifier. `src/render/verify.ts` is the gate; never weaken a check to make a video pass.
 - **Rendering must be deterministic.** Scene components draw from a pure `state(visual, frame)` function. No `Math.random`, `Date`, timers, or state carried between frames. No CSS `filter: blur()` on large elements (it makes renders about four times slower).
 - **`src/core` is shared with the browser bundle.** No Node APIs there.
 - **Diagrams, not slides.** On-screen text is short English labels. Narration is never drawn on screen; captions are uploaded as a separate track.
-- **Storyboards.** Read `docs/STORYBOARD_GUIDE.md` first. Cue markers such as `{lb}` must exist in every language's narration of that scene. After editing one, run `validate`, then `stills`, and look at the frames.
+- **Storyboards.** Read `docs/STORYBOARD_GUIDE.md` first. Cue markers such as `{lb}` must exist in every language's narration of that scene. On-screen text uses plain Latin characters only (no arrows or emoji), and every label has to fit its box: `validate` measures both. After editing a storyboard, run `validate`, then `stills`, and look at the frames. Upload refuses a video made from an older version of its storyboard, so produce again afterwards.
+- **The guide is generated.** `docs/STORYBOARD_GUIDE.md` comes from `src/llm/guide.ts`; after changing the schema, the timing constants or the speaking rates, run `npm run guide`, or a test fails.
+- **Generated font data.** `src/video/fonts.gen.ts`, `src/video/kit/metrics.gen.ts` and `src/core/glyphs.gen.ts` come from `npm run fonts`. Text is fitted with those widths, never by measuring in a browser.
 - **Hindi and Telugu narration** is conversational and code-mixed: native script, technical terms in English in Latin script. Measured speaking rates live in `src/core/languages.ts`; a script that is too long cannot be fixed in the mix.
 - **Secrets** never go in the repository, in `config/`, or in a setup script. See the README for where each one lives.
 
