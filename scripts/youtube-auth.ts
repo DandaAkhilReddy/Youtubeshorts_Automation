@@ -135,6 +135,15 @@ async function main(): Promise<void> {
     );
   }
 
+  // The token is printed at the end. Redirected output would put it in a file
+  // or a log, which is exactly what "written nowhere" is meant to rule out.
+  if (!process.stdout.isTTY) {
+    throw new Stop(
+      'The output of this command is being redirected or piped, and it ends by printing the refresh token.\n' +
+        'Run it directly in a terminal window, without "> file" or "| ...", so the token is only shown on screen.',
+    );
+  }
+
   const envFile = path.join(ROOT, '.env');
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
@@ -147,11 +156,21 @@ async function main(): Promise<void> {
     onUrl: (url) => {
       console.log(`\nOpen this link in a browser on THIS computer, signed in to the Google account that owns the ${info.name} channel:\n`);
       console.log(`  ${url}\n`);
-      console.log(`If Google asks which account or channel to use, pick the ${info.name} channel. Waiting for you to finish (10 minutes at most)...`);
+      console.log(`When Google asks which account or channel to use, pick the ${info.name} channel. Waiting for you to finish (10 minutes at most)...`);
+      console.log('If the browser shows a Google error page instead of a consent screen, press Ctrl+C here and check the client ID and that the client type is "Desktop app".');
     },
   }).catch((error: unknown) => {
     if (error instanceof ConsentError) throw new Stop(error.message);
-    throw explain(readError(error), 'exchange the consent for a token', {language});
+    const facts = readError(error);
+    // At this step invalid_grant is about the one-time sign-in code, not about a
+    // stored refresh token, so the usual "your token died" advice would mislead.
+    if (facts.oauth === 'invalid_grant') {
+      throw new Stop(
+        `Google did not accept the sign-in code (${facts.detail}). The code works once and only for a few minutes.\n` +
+          'Run the command again and finish the consent screen in one go, in the browser tab the link opens.',
+      );
+    }
+    throw explain(facts, 'exchange the consent for a token', {language});
   });
 
   let channel: {channelId: string; channelTitle: string};

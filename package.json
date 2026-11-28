@@ -13,6 +13,7 @@
     "studio": "remotion studio src/video/index.ts",
     "daily": "tsx src/cli.ts daily",
     "fonts": "node scripts/gen-fonts.mjs",
+    "guide": "tsx src/llm/write-guide-doc.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test"

@@ -239,13 +239,14 @@ describe('the real client library, with fetch replaced', () => {
     expect(yt.to('POST', '/upload/youtube/v3/videos')).toHaveLength(1);
   });
 
-  it('retries a 503 itself, sending the whole file again each time', async () => {
+  it('retries a 503 itself, after looking on the channel, sending the whole file again each time', async () => {
     const yt = world(first(2, 'POST', '/upload/youtube/v3/videos', () => apiFailure(503, 'backendError', 'Backend Error')));
     const result = await uploadShort(baseRequest(files), CREDENTIALS, yt.deps);
     const inserts = yt.to('POST', '/upload/youtube/v3/videos');
     expect(inserts).toHaveLength(3);
     for (const insert of inserts) expect(parseMultipart(insert)[1]!.content.equals(VIDEO_BYTES)).toBe(true);
-    expect(yt.sleeps).toEqual([5_000, 30_000]);
+    expect(yt.sleeps).toEqual([20_000, 20_000]);
+    expect(yt.to('GET', '/youtube/v3/playlistItems')).toHaveLength(3);
     expect(result.warnings[0]).toContain('needed 3 attempts');
   });
 

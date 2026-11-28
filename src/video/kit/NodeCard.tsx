@@ -35,6 +35,32 @@ const SUB_MAX = 27;
 const SUB_MIN = 21;
 const BADGE_SIZE = 26;
 const ROW_SIZE = 24;
+/** Horizontal room the border and padding take out of a card. */
+const INSET = 26;
+/** Vertical room the border, padding and gaps take out of a card. */
+const CHROME = 34;
+const ICON_MAX = 86;
+const ICON_MIN = 40;
+const LINE_HEIGHT = 1.08;
+
+type CardText = {label: ReturnType<typeof fitLabel>; subSize: number; height: number};
+
+/** How a card of this width lays out its label and optional second line. */
+function fitCardText(label: string, width: number, sub?: string): CardText {
+  const inner = width - INSET;
+  const fitted = fitLabel(label, inner, LABEL_MAX, LABEL_MIN);
+  const subSize = sub ? Math.max(SUB_MIN, fitFontSize(sub, inner, SUB_MAX, 'mono')) : 0;
+  return {label: fitted, subSize, height: fitted.lines.length * fitted.fontSize * LINE_HEIGHT + (sub ? subSize * 1.2 : 0)};
+}
+
+/**
+ * The smallest height at which a card of this width shows its text and a
+ * full-size icon. Layouts that place cards themselves use it so a wrapped label
+ * never squeezes the icon.
+ */
+export function cardMinHeight(label: string, width: number, scale: number, sub?: string): number {
+  return Math.ceil(fitCardText(label, width, sub).height + Math.max(ICON_MIN, ICON_MAX * scale) + CHROME);
+}
 
 /**
  * One box in a diagram: icon, label, optional second line, with every state a
@@ -66,12 +92,9 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const energy = clamp01(glow + pulse + changed);
   const down = failed > 0.5;
   const borderColor = down ? hexToRgba(theme.fail, 0.9) : hexToRgba(color, 0.55 + 0.45 * energy);
-  const inner = box.w - 26;
-  const fitted = fitLabel(label, inner, LABEL_MAX, LABEL_MIN);
-  const subSize = sub ? Math.max(SUB_MIN, fitFontSize(sub, inner, SUB_MAX, 'mono')) : 0;
+  const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub);
   // The icon gives way when the text needs the room.
-  const textHeight = fitted.lines.length * fitted.fontSize * 1.08 + (sub ? subSize * 1.2 : 0);
-  const iconSize = Math.round(Math.max(40, Math.min(86 * scale, box.h - textHeight - 34)));
+  const iconSize = Math.round(Math.max(ICON_MIN, Math.min(ICON_MAX * scale, box.h - textHeight - CHROME)));
   const transformScale = (0.55 + 0.45 * appear) * (1 + 0.05 * pulse + 0.035 * glow + 0.06 * changed);
   const faded = 1 - 0.72 * dim;
 
@@ -115,7 +138,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             fontFamily: theme.fontLatin,
             fontWeight: 700,
             fontSize: fitted.fontSize,
-            lineHeight: 1.08,
+            lineHeight: LINE_HEIGHT,
             color: down ? hexToRgba(theme.fail, 0.92) : theme.text,
             textAlign: 'center',
             whiteSpace: 'nowrap',

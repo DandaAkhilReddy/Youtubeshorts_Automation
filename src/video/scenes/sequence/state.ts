@@ -11,15 +11,30 @@ import {bell, clamp01, easeInOut, easeOut, pop, ramp, shake} from '../../kit/ani
 import {colorOf, theme} from '../../theme';
 import {orderMessages} from './layout';
 
-/** Frames a message takes to cross its arrow, however long the arrow is. */
+/** Frames a message normally takes to cross its arrow, however long the arrow is. */
 export const HOP_FRAMES = 16;
 /** Frames an older message takes to calm down once a newer one fires. */
 export const SETTLE_FRAMES = 14;
 /** Frames between two actors popping in at the start of a scene. */
 export const ENTRANCE_STAGGER = 3;
+/**
+ * Frames after the last actor starts popping in before the first message may
+ * fire: by then every card is in and every lifeline has passed the top rows.
+ */
+export const ENTRANCE_SETTLE = 8;
+/**
+ * A message has landed this many frames before its scene ends. The parent fades
+ * a scene out over its last few frames, and an arrow that is still being drawn
+ * then is never really seen.
+ */
+export const LATE_RESERVE = 14;
+/** Fastest a hurried message crosses its arrow. */
+export const MIN_HOP_FRAMES = 8;
 const LIFELINE_DELAY = 4;
 const LIFELINE_FRAMES = 14;
 const DOT_FADE = 5;
+
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
 export type MessageKind = 'call' | 'reply' | 'async' | 'fail';
 
@@ -68,11 +83,53 @@ export type SequenceState = {actors: ActorState[]; messages: MessageState[]};
 export type SequenceStateOptions = {
   /** Start the opening pop-in this many frames early, so frame 0 is not empty. */
   entranceLead?: number;
+  /** Length of the scene in frames, when known. A message cued in its last moments is hurried so that it lands before the scene leaves. */
+  sceneFrames?: number;
 };
+
+/**
+ * First frame at which a message may fire. A cue on the first word of a scene
+ * ("@start") would otherwise send a message out of an actor that is not on
+ * screen yet.
+ */
+export const firstMessageFrame = (actorCount: number, entranceLead = 0): number =>
+  Math.max(0, (Math.max(1, actorCount) - 1) * ENTRANCE_STAGGER - entranceLead + ENTRANCE_SETTLE);
+
+export type MessageTiming = {
+  /** Frame the message fires at. */
+  start: number;
+  /** Frames it takes to cross its arrow. */
+  hop: number;
+};
+
+/**
+ * When each message of `orderMessages` fires and how long it travels.
+ *
+ * A cue is honoured except at the two ends of a scene: a message waits for the
+ * actors to be on screen, and one cued on the last words crosses faster (or, at
+ * the very end, starts early) so it has landed before the scene fades out.
+ * Both adjustments keep the order of the cues; messages they push onto the
+ * same frame fire together, exactly as messages sharing a cue do.
+ */
+export function messageTimings(visual: ResolvedSequence, options: SequenceStateOptions = {}): MessageTiming[] {
+  const earliest = firstMessageFrame(visual.actors.length, options.entranceLead ?? 0);
+  const sceneFrames = options.sceneFrames;
+  const deadline = sceneFrames !== undefined && Number.isFinite(sceneFrames) ? sceneFrames - LATE_RESERVE : null;
+  return orderMessages(visual.messages).map((message) => {
+    let start = Math.max(message.frame, earliest);
+    let hop = HOP_FRAMES;
+    if (deadline !== null && start + hop > deadline) {
+      hop = clamp(deadline - start, MIN_HOP_FRAMES, HOP_FRAMES);
+      start = Math.max(earliest, Math.min(start, deadline - hop));
+    }
+    return {start, hop};
+  });
+}
 
 export function computeSequenceState(visual: ResolvedSequence, frame: number, options: SequenceStateOptions = {}): SequenceState {
   const lead = options.entranceLead ?? 0;
   const ordered = orderMessages(visual.messages);
+  const timings = messageTimings(visual, options);
   const colorOfActor = new Map<string, string>();
   for (const actor of visual.actors) {
     if (!colorOfActor.has(actor.id)) colorOfActor.set(actor.id, colorOf(actor.color, actor.kind));
@@ -87,17 +144,17 @@ export function computeSequenceState(visual: ResolvedSequence, frame: number, op
   const messages: MessageState[] = ordered.map((message, index) => {
     const kind: MessageKind = message.kind ?? 'call';
     const failed = kind === 'fail';
-    const start = message.frame;
-    const arrival = start + HOP_FRAMES;
-    const raw = ramp(frame, start, HOP_FRAMES);
+    const {start, hop} = timings[index]!;
+    const arrival = start + hop;
+    const raw = ramp(frame, start, hop);
     const fired = frame >= start;
 
     // Messages that share a frame are equally new: only a strictly later one calms them.
-    const next = ordered.find((other) => other.frame > start);
-    const fresh = next ? 1 - easeOut(ramp(frame, next.frame, SETTLE_FRAMES)) : 1;
+    const next = timings.find((other) => other.start > start);
+    const fresh = next ? 1 - easeOut(ramp(frame, next.start, SETTLE_FRAMES)) : 1;
 
     if (fired) {
-      raise(glows, message.from, bell(frame, start - 1, HOP_FRAMES + 2));
+      raise(glows, message.from, bell(frame, start - 1, hop + 2));
       // A failed message never reaches the receiver, so nothing pings.
       if (!failed) raise(pulses, message.to, bell(frame, arrival - 1, 14));
     }

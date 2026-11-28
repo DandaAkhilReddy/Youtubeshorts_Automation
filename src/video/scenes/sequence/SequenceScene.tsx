@@ -1,12 +1,12 @@
 import React, {useMemo} from 'react';
-import {useCurrentFrame} from 'remotion';
+import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedSequence} from '../../../core/resolve';
 import {clamp01, lerp} from '../../kit/anim';
 import {angleOn, arrowHead, pointOn, type Point} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
 import {hexToRgba, theme, type Rect} from '../../theme';
-import {MARK_RADIUS, layoutSequence, type MessageGeometry} from './layout';
+import {HEAD_SIZE, MARK_RADIUS, layoutSequence, type MessageGeometry} from './layout';
 import {computeSequenceState, type MessageState} from './state';
 
 export type SequenceSceneProps = {
@@ -56,8 +56,8 @@ const strokePattern = (drawn: number, total: number, dash: number | null, gap: n
 const openHead = (tip: Point, angle: number, size: number): string => {
   const rad = (angle * Math.PI) / 180;
   const back = {x: tip.x - Math.cos(rad) * size, y: tip.y - Math.sin(rad) * size};
-  const nx = -Math.sin(rad) * size * 0.62;
-  const ny = Math.cos(rad) * size * 0.62;
+  const nx = -Math.sin(rad) * size * 0.66;
+  const ny = Math.cos(rad) * size * 0.66;
   return `M ${(back.x + nx).toFixed(1)} ${(back.y + ny).toFixed(1)} L ${tip.x.toFixed(1)} ${tip.y.toFixed(1)} L ${(back.x - nx).toFixed(1)} ${(back.y - ny).toFixed(1)}`;
 };
 
@@ -67,7 +67,7 @@ const MessageArrow: React.FC<MessageProps> = ({message, geometry, weight}) => {
   const {path, ghost} = geometry;
   const {color, kind, fresh} = message;
   const stroke = 3.5 * weight;
-  const headSize = 17 * weight;
+  const headSize = HEAD_SIZE * weight;
   const head = clamp01(message.head);
   const tip = path.p1;
   const angle = angleOn(path, 1);
@@ -76,7 +76,6 @@ const MessageArrow: React.FC<MessageProps> = ({message, geometry, weight}) => {
   const drawn = Math.min(message.progress * path.length, path.length - inset);
   const dash = kind === 'reply' ? 13 * weight : null;
   const opacity = lerp(0.62, 1, fresh);
-  const crossX = tip.x + message.shake * 6;
 
   return (
     <g>
@@ -93,25 +92,28 @@ const MessageArrow: React.FC<MessageProps> = ({message, geometry, weight}) => {
         <circle cx={path.p0.x} cy={path.p0.y} r={5.5 * weight * clamp01(message.appear)} fill={color} />
         {head > 0.02 && (kind === 'call' || kind === 'reply') ? <path d={arrowHead(tip, angle, headSize * (0.5 + 0.5 * message.head))} fill={color} opacity={head} /> : null}
         {head > 0.02 && kind === 'async' ? (
-          <path d={openHead(tip, angle, headSize * (0.5 + 0.5 * message.head))} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" opacity={head} />
+          <path d={openHead(tip, angle, headSize * 1.15 * (0.5 + 0.5 * message.head))} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" opacity={head} />
         ) : null}
       </g>
       {kind !== 'fail' && message.impact > 0.02 ? (
         <circle cx={tip.x} cy={tip.y} r={(8 + 20 * message.impact) * weight} fill={hexToRgba(color, 0.3 * message.impact)} />
       ) : null}
-      {kind === 'fail' && head > 0.02 ? (
-        <g transform={`translate(${crossX.toFixed(1)}, ${tip.y.toFixed(1)}) scale(${(0.5 + 0.5 * message.head).toFixed(3)})`} opacity={head}>
-          {message.impact > 0.02 ? <circle r={(MARK_RADIUS + 20 * message.impact) * weight} fill={hexToRgba(color, 0.28 * message.impact)} /> : null}
-          <circle r={MARK_RADIUS * weight} fill={theme.bg} stroke={color} strokeWidth={3 * weight} opacity={lerp(0.75, 1, fresh)} />
-          <path
-            d={`M ${-7 * weight} ${-7 * weight} L ${7 * weight} ${7 * weight} M ${7 * weight} ${-7 * weight} L ${-7 * weight} ${7 * weight}`}
-            fill="none"
-            stroke={color}
-            strokeWidth={4.5 * weight}
-            strokeLinecap="round"
-          />
-        </g>
-      ) : null}
+    </g>
+  );
+};
+
+/** The cross that ends a failed message. Drawn above the labels: in a crowded scene it reaches the edge of its own label. */
+const MessageMark: React.FC<MessageProps> = ({message, geometry, weight}) => {
+  const head = clamp01(message.head);
+  if (message.kind !== 'fail' || head <= 0.02) return null;
+  const tip = geometry.path.p1;
+  const {color} = message;
+  const arm = MARK_RADIUS * 0.42 * weight;
+  return (
+    <g transform={`translate(${(tip.x + message.shake * 6).toFixed(1)}, ${tip.y.toFixed(1)}) scale(${(0.5 + 0.5 * message.head).toFixed(3)})`} opacity={head}>
+      {message.impact > 0.02 ? <circle r={(MARK_RADIUS + 20 * message.impact) * weight} fill={hexToRgba(color, 0.28 * message.impact)} /> : null}
+      <circle r={MARK_RADIUS * weight} fill={theme.bg} stroke={color} strokeWidth={3 * weight} opacity={lerp(0.75, 1, message.fresh)} />
+      <path d={`M ${-arm} ${-arm} L ${arm} ${arm} M ${arm} ${-arm} L ${-arm} ${arm}`} fill="none" stroke={color} strokeWidth={4 * weight} strokeLinecap="round" />
     </g>
   );
 };
@@ -132,7 +134,7 @@ const MessageLabel: React.FC<MessageProps> = ({message, geometry, fontSize}) => 
         stroke={hexToRgba(color, lerp(0.4, 1, fresh))}
         strokeWidth={lerp(2, 2.5, fresh)}
       />
-      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={blend(CALM_TEXT, color, fresh)}>
+      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={blend(CALM_TEXT, color, fresh)} style={{whiteSpace: 'pre'}}>
         {message.label}
       </text>
     </g>
@@ -161,7 +163,9 @@ const MessageDot: React.FC<MessageProps> = ({message, geometry, weight}) => {
 export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entranceLead = 0}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutSequence(visual, stage), [visual, stage]);
-  const state = computeSequenceState(visual, frame, {entranceLead});
+  // Inside the <Sequence> that mounts a scene this is the length of the scene, not of the video.
+  const {durationInFrames} = useVideoConfig();
+  const state = computeSequenceState(visual, frame, {entranceLead, sceneFrames: durationInFrames});
 
   const drawn = state.messages.flatMap((message) => {
     const geometry = layout.messages[message.index];
@@ -189,6 +193,9 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
         ))}
         {drawn.map((props) => (
           <MessageLabel key={props.message.index} {...props} />
+        ))}
+        {drawn.map((props) => (
+          <MessageMark key={props.message.index} {...props} />
         ))}
         {drawn.map((props) => (
           <MessageDot key={props.message.index} {...props} />

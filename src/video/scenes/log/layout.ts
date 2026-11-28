@@ -1,5 +1,6 @@
 import type {ResolvedLog} from '../../../core/resolve';
 import type {Box} from '../../kit/geometry';
+import {cardMinHeight} from '../../kit/NodeCard';
 import {fitFontSize, fitLabel, textWidth} from '../../kit/text';
 import type {Rect} from '../../theme';
 
@@ -30,7 +31,7 @@ export type LogLayout = {
   /** Letter spacing of entries: slightly negative when the longest one only just fits at the smallest size. */
   entryTracking: number;
   /** Small position numbers under the cells. */
-  index: {font: number; offset: number};
+  index: {font: number; offset: number; /** Height the numbers take up under a cell, gap included. */ room: number};
   /** Reader offset pointer, measured down from the bottom of a cell. */
   pointer: {offset: number; caret: number; chipHeight: number; chipWidth: number; font: number};
   /** Commit marker: a line through every lane with a chip on top. */
@@ -47,12 +48,16 @@ const CARD_H = 196;
 const CARD_LABEL_MIN = 30;
 const CARD_LABEL_MAX = 42;
 const CARD_PAD_X = 26;
+/** Extra height over NodeCard's minimum, so the smallest icon is not the usual one. */
+const ICON_EASE = 10;
 
 /** Half the width of the commit marker's line. */
 const MARKER_HALF = 2.5;
 const LANE_GAP = 16;
 const MIN_TEXT = 22;
 const MIN_CELL_HEIGHT = 56;
+/** Line height of the position numbers; the scene draws them with the same value. */
+const INDEX_LINE_HEIGHT = 1.15;
 const POINTER_LABEL = 'read';
 const COMMIT_LABEL = 'commit';
 
@@ -115,7 +120,7 @@ export function layoutLog(visual: LayoutInput, stage: Rect): LogLayout {
   // What hangs under and above a row of cells.
   const indexFont = Math.round(Math.min(28, Math.max(MIN_TEXT, cellW * 0.25)));
   const indexOffset = 6;
-  const indexRoom = indexOffset + indexFont * 1.15;
+  const indexRoom = indexOffset + indexFont * INDEX_LINE_HEIGHT;
   const pointerFont = cellW >= 96 ? 26 : MIN_TEXT + 1;
   const chipHeight = Math.round(pointerFont * 1.5);
   const caret = 11;
@@ -126,9 +131,15 @@ export function layoutLog(visual: LayoutInput, stage: Rect): LogLayout {
   const commitOvershoot = 12;
   const over = hasCommit ? commitOvershoot + 4 + commitChipH : 0;
 
-  // The label block must hold an icon (when any lane has one) and up to two lines of label.
-  const labelLines = Math.max(...visual.lanes.map((lane) => fitLabel(lane.label, cardW - CARD_PAD_X, CARD_LABEL_MAX, CARD_LABEL_MIN)).map((f) => f.lines.length * f.fontSize * 1.08));
-  const cardNeed = labelLines + (hasIcons ? 46 + 4 : 0) + 34;
+  // Every block is the same height: enough for the tallest label, plus a small icon when any lane has one.
+  // (Scale 0 asks NodeCard for its height with the smallest icon; the icon grows when the block is taller.)
+  const cardNeed = Math.max(
+    ...visual.lanes.map((lane) => {
+      if (hasIcons) return cardMinHeight(lane.label, cardW, 0) + ICON_EASE;
+      const fitted = fitLabel(lane.label, cardW - CARD_PAD_X, CARD_LABEL_MAX, CARD_LABEL_MIN);
+      return fitted.lines.length * fitted.fontSize * 1.08 + 34;
+    }),
+  );
 
   // Vertical: lanes are packed column by column, because a lane's pointer and the
   // next lane's label block never share a column. Cells shrink until that fits.
@@ -169,7 +180,7 @@ export function layoutLog(visual: LayoutInput, stage: Rect): LogLayout {
     trackPad,
     entryFont,
     entryTracking: entryFit < MIN_TEXT ? -0.4 : 0,
-    index: {font: indexFont, offset: indexOffset},
+    index: {font: indexFont, offset: indexOffset, room: indexRoom},
     pointer: {
       offset: pointerOffset,
       caret,
@@ -205,4 +216,4 @@ export const boundaryX = (layout: LogLayout, count: number): number => {
   return left + count * pitch - gap / 2 + past * (gap / 2 + layout.trackPad + 3 + MARKER_HALF - gap);
 };
 
-export {COMMIT_LABEL, MARKER_HALF, POINTER_LABEL};
+export {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL};

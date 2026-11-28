@@ -106,7 +106,8 @@ describe('runConsent', () => {
       client_id: 'the-client-id.apps.googleusercontent.com',
       response_type: 'code',
       access_type: 'offline',
-      prompt: 'consent',
+      // The account chooser is forced so that each run can be pointed at a different channel.
+      prompt: 'consent select_account',
       scope: 'https://www.googleapis.com/auth/youtube.force-ssl',
       code_challenge_method: 'S256',
     });

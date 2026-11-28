@@ -9,10 +9,11 @@ out/
 .cache/
 *.tsbuildinfo
 
-# Credentials that must never be committed
+# Credentials that must never be committed (Google's default download names)
 client_secret*.json
-*token*.json
-!package*.json
+/credentials.json
+/token.json
+/tokens.json
 
 # OS / editor
 .DS_Store

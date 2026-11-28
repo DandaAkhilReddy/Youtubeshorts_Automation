@@ -6,8 +6,17 @@ import {resolveStoryboard, type ResolvedSequence} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import {pointOn} from '../../src/video/kit/geometry';
-import {layoutSequence, orderMessages} from '../../src/video/scenes/sequence/layout';
-import {ENTRANCE_STAGGER, HOP_FRAMES, SETTLE_FRAMES, computeSequenceState} from '../../src/video/scenes/sequence/state';
+import {MARK_RADIUS, MAX_FONT, layoutSequence, orderMessages} from '../../src/video/scenes/sequence/layout';
+import {
+  ENTRANCE_STAGGER,
+  HOP_FRAMES,
+  LATE_RESERVE,
+  MIN_HOP_FRAMES,
+  SETTLE_FRAMES,
+  computeSequenceState,
+  firstMessageFrame,
+  messageTimings,
+} from '../../src/video/scenes/sequence/state';
 import {COLOR_HEX, STAGE, STAGE_WITH_CAPTIONS, TYPE, theme, type Rect} from '../../src/video/theme';
 
 type Message = ResolvedSequence['messages'][number];
@@ -237,6 +246,96 @@ describe('computeSequenceState: messages on the same frame', () => {
   });
 });
 
+describe('computeSequenceState: cues at the two ends of a scene', () => {
+  const eager = visual([
+    {frame: 0, from: 'db', to: 'user', label: 'first'},
+    {frame: 5, from: 'user', to: 'api', label: 'second'},
+    {frame: 60, from: 'api', to: 'db', label: 'third'},
+  ]);
+
+  it('holds a message cued on the first frame until every actor is on screen', () => {
+    const ready = firstMessageFrame(3);
+    expect(ready).toBe(2 * ENTRANCE_STAGGER + 8);
+    for (let frame = 0; frame <= ready; frame++) {
+      expect(messageAt(eager, frame, 0)).toMatchObject({appear: 0, progress: 0, dot: 0});
+    }
+    const after = computeSequenceState(eager, ready + 1);
+    expect(after.messages[0]!.appear).toBeGreaterThan(0);
+    expect(after.messages[0]!.progress).toBeGreaterThan(0);
+    for (const actor of after.actors) {
+      expect(actor.appear).toBeGreaterThan(0.9);
+      expect(actor.lifeline).toBeGreaterThan(0.5);
+    }
+  });
+
+  it('fires cues that fall inside the entrance together, in storyboard order, and leaves later cues alone', () => {
+    expect(messageTimings(eager)).toEqual([
+      {start: firstMessageFrame(3), hop: HOP_FRAMES},
+      {start: firstMessageFrame(3), hop: HOP_FRAMES},
+      {start: 60, hop: HOP_FRAMES},
+    ]);
+    const state = computeSequenceState(eager, firstMessageFrame(3) + 6);
+    expect(state.messages.map((m) => m.label)).toEqual(['first', 'second', 'third']);
+    expect(state.messages[0]!.progress).toBe(state.messages[1]!.progress);
+    expect([state.messages[0]!.fresh, state.messages[1]!.fresh]).toEqual([1, 1]);
+  });
+
+  it('waits less when the entrance itself started early', () => {
+    expect(firstMessageFrame(2, 9)).toBe(2);
+    expect(firstMessageFrame(4, 9)).toBe(8);
+    expect(firstMessageFrame(2, 40)).toBe(0);
+    const led = computeSequenceState(eager, 6, {entranceLead: 9});
+    expect(led.messages[0]!.appear).toBeGreaterThan(0);
+  });
+
+  const sceneFrames = 300;
+  const deadline = sceneFrames - LATE_RESERVE;
+  const late = visual([
+    {frame: 100, from: 'user', to: 'api', label: 'on time'},
+    {frame: deadline - 11, from: 'api', to: 'db', label: 'late'},
+    {frame: deadline - 3, from: 'db', to: 'api', label: 'later', kind: 'reply'},
+    {frame: sceneFrames - 1, from: 'api', to: 'user', label: 'last frame', kind: 'reply'},
+  ]);
+
+  it('hurries a message cued in the last moments so it lands before the scene leaves', () => {
+    const timings = messageTimings(late, {sceneFrames});
+    expect(timings[0]).toEqual({start: 100, hop: HOP_FRAMES});
+    // Late, but there is still room for a shorter crossing from its own cue.
+    expect(timings[1]).toEqual({start: deadline - 11, hop: 11});
+    // Too late even for the fastest crossing: these start early instead.
+    expect(timings[2]).toEqual({start: deadline - MIN_HOP_FRAMES, hop: MIN_HOP_FRAMES});
+    expect(timings[3]).toEqual({start: deadline - MIN_HOP_FRAMES, hop: MIN_HOP_FRAMES});
+    for (const timing of timings) expect(timing.start + timing.hop).toBeLessThanOrEqual(deadline);
+
+    const landed = computeSequenceState(late, deadline, {sceneFrames});
+    for (const m of landed.messages) expect(m.progress).toBe(1);
+    expect(landed.messages[3]!.head).toBeGreaterThan(0);
+  });
+
+  it('never lets a hurried message overtake an earlier one', () => {
+    const starts = messageTimings(late, {sceneFrames}).map((t) => t.start);
+    expect([...starts].sort((a, b) => a - b)).toEqual(starts);
+    expect(computeSequenceState(late, deadline, {sceneFrames}).messages.map((m) => m.label)).toEqual(['on time', 'late', 'later', 'last frame']);
+  });
+
+  it('keeps cue frames when the length of the scene is unknown', () => {
+    expect(messageTimings(late).map((t) => t.start)).toEqual([100, deadline - 11, deadline - 3, sceneFrames - 1]);
+    expect(messageTimings(late).every((t) => t.hop === HOP_FRAMES)).toBe(true);
+    expect(computeSequenceState(late, 150, {sceneFrames})).toEqual(computeSequenceState(late, 150));
+  });
+
+  it('pings the receiver when a hurried message lands, not when a full crossing would have', () => {
+    const arrival = deadline - 11 + 11;
+    expect(computeSequenceState(late, arrival + 5, {sceneFrames}).actors.find((a) => a.id === 'db')!.pulse).toBeGreaterThan(0.8);
+  });
+
+  it('prefers the entrance over the deadline in a scene too short for both', () => {
+    const cramped = visual([{frame: 0, from: 'user', to: 'db', label: 'x'}]);
+    const [timing] = messageTimings(cramped, {sceneFrames: 30});
+    expect(timing).toEqual({start: firstMessageFrame(3), hop: MIN_HOP_FRAMES});
+  });
+});
+
 describe('computeSequenceState: determinism', () => {
   it('returns the same state for the same frame, whatever was computed before', () => {
     const first = computeSequenceState(largest, 187, {entranceLead: 9});
@@ -342,7 +441,7 @@ describe('layoutSequence', () => {
   it.each(cases)('keeps labels at a readable size and cards apart: %s', (_name, v, stage) => {
     const layout = layoutSequence(v, stage);
     expect(layout.fontSize).toBeGreaterThanOrEqual(TYPE.small);
-    expect(layout.fontSize).toBeLessThanOrEqual(TYPE.technical);
+    expect(layout.fontSize).toBeLessThanOrEqual(MAX_FONT);
     const boxes = Object.values(layout.boxes).sort((a, b) => a.cx - b.cx);
     for (let i = 1; i < boxes.length; i++) {
       const gap = boxes[i]!.cx - boxes[i]!.w / 2 - (boxes[i - 1]!.cx + boxes[i - 1]!.w / 2);
@@ -366,6 +465,80 @@ describe('layoutSequence', () => {
     }
   });
 
+  it.each(cases)('leaves room for a card to swell and a label to overshoot: %s', (_name, v, stage) => {
+    const layout = layoutSequence(v, stage);
+    for (const box of Object.values(layout.boxes)) {
+      // NodeCard grows 5% as it pulses.
+      expect(box.cy - (box.h / 2) * 1.05).toBeGreaterThanOrEqual(stage.y);
+      expect(box.cx - (box.w / 2) * 1.05).toBeGreaterThanOrEqual(stage.x);
+      expect(box.cx + (box.w / 2) * 1.05).toBeLessThanOrEqual(right(stage));
+    }
+    for (const geometry of layout.messages) {
+      const {pill} = geometry!;
+      // A label pops in through about 102% of its size.
+      expect(pill.cx - (pill.w / 2) * 1.02).toBeGreaterThanOrEqual(stage.x);
+      expect(pill.cx + (pill.w / 2) * 1.02).toBeLessThanOrEqual(right(stage));
+    }
+  });
+
+  it.each(cases)('keeps each label closer to its own arrow than to the arrow above: %s', (_name, v, stage) => {
+    const layout = layoutSequence(v, stage);
+    const rows = layout.messages.map((geometry) => geometry!);
+    rows.forEach((row, index) => {
+      if (row.self) return;
+      const own = row.path.p0.y - (row.pill.cy + row.pill.h / 2);
+      expect(own).toBeGreaterThanOrEqual(10);
+      // The cross of a failed message fits between the label and the line.
+      expect(MARK_RADIUS * layout.weight).toBeLessThanOrEqual(own + 0.5);
+      const above = rows[index - 1];
+      if (!above) return;
+      const aboveBottom = Math.max(above.path.p0.y, above.path.p1.y);
+      expect(row.pill.cy - row.pill.h / 2 - aboveBottom).toBeGreaterThan(own);
+    });
+  });
+
+  it('gives a short conversation larger cards and labels, as sparse diagrams get', () => {
+    const sparse = layoutSequence(smallest, STAGE);
+    const dense = layoutSequence(largest, STAGE);
+    const card = (layout: ReturnType<typeof layoutSequence>) => Object.values(layout.boxes)[0]!;
+    expect(card(sparse).w).toBeGreaterThan(280);
+    expect(card(sparse).h).toBeGreaterThan(220);
+    expect(sparse.cardScale).toBeGreaterThan(1);
+    expect(sparse.fontSize).toBe(MAX_FONT);
+    expect(dense.cardScale).toBeLessThan(1);
+    expect(card(dense).h).toBeLessThan(card(sparse).h);
+    // The block of a one-message scene covers more than half the stage.
+    const top = Math.min(...Object.values(sparse.boxes).map((box) => box.cy - box.h / 2));
+    const end = Math.max(...sparse.lifelines.map((l) => l.bottom));
+    expect(end - top).toBeGreaterThan(STAGE.height * 0.5);
+  });
+
+  it('keeps full-size cards once messages need the room', () => {
+    const six = visual(Array.from({length: 6}, (_, i) => ({frame: 20 + i * 30, from: 'user', to: 'api', label: `m${i}`})));
+    expect(layoutSequence(six, STAGE).cardScale).toBe(1);
+  });
+
+  it('never sizes a card icon for more width than the card has', () => {
+    const fewAmongFour = visual(largest.messages.slice(0, 2), largest.actors);
+    const layout = layoutSequence(fewAmongFour, STAGE);
+    const box = Object.values(layout.boxes)[0]!;
+    expect(layout.cardScale).toBeLessThanOrEqual(box.w / 250 + 1e-9);
+  });
+
+  it('shrinks the labels of a scene whose loop label would otherwise leave the stage', () => {
+    const wide = visual([
+      {frame: 20, from: 'api', to: 'api', label: 'is 35 > 34 ? accept!'},
+      {frame: 60, from: 'api', to: 'db', label: 'ok'},
+    ]);
+    const layout = layoutSequence(wide, STAGE);
+    expect(layout.fontSize).toBeLessThan(MAX_FONT);
+    expect(layout.fontSize).toBeGreaterThanOrEqual(TYPE.small);
+    const {pill, path: loop} = layout.messages[0]!;
+    expect(pill.cx + pill.w / 2).toBeLessThanOrEqual(right(STAGE));
+    const reach = Math.max(...[0.25, 0.5, 0.75].map((t) => pointOn(loop, t).x));
+    expect(pill.cx - pill.w / 2).toBeGreaterThan(reach);
+  });
+
   it('spreads few messages out and packs many in', () => {
     const few = layoutSequence(visual(basic.messages.slice(0, 2)), STAGE);
     const many = layoutSequence(largest, STAGE);
@@ -378,7 +551,7 @@ describe('layoutSequence', () => {
     const layout = layoutSequence(smallest, STAGE);
     const top = Math.min(...Object.values(layout.boxes).map((box) => box.cy - box.h / 2));
     const end = Math.max(...layout.lifelines.map((l) => l.bottom));
-    expect(top - STAGE.y).toBeGreaterThan(200);
+    expect(top - STAGE.y).toBeGreaterThan(150);
     expect(Math.abs(top - STAGE.y - (bottom(STAGE) - end))).toBeLessThan(12);
   });
 
@@ -430,7 +603,7 @@ describe('layoutSequence', () => {
 });
 
 describe('sequence fixtures', () => {
-  const fixtures = ['sequence-mcp-tool-call.json', 'sequence-token-exchange.json'];
+  const fixtures = ['sequence-mcp-tool-call.json', 'sequence-token-exchange.json', 'sequence-review.json'];
 
   it.each(fixtures)('%s is a valid storyboard that resolves and lays out inside the stage', (name) => {
     const file = path.join(import.meta.dirname, '..', 'fixtures', name);
@@ -445,6 +618,14 @@ describe('sequence fixtures', () => {
       const end = computeSequenceState(scene.visual, scene.durationInFrames - 1);
       // Every cue lands inside its scene, so by the last frame every message has fired.
       expect(end.messages.every((m) => m.appear > 0)).toBe(true);
+      // Told how long the scene is, every message has also landed before the scene starts to leave.
+      const options = {sceneFrames: scene.durationInFrames};
+      for (const timing of messageTimings(scene.visual, options)) {
+        expect(timing.start + timing.hop).toBeLessThanOrEqual(scene.durationInFrames - LATE_RESERVE);
+        expect(timing.start).toBeGreaterThanOrEqual(firstMessageFrame(scene.visual.actors.length));
+      }
+      const leaving = computeSequenceState(scene.visual, scene.durationInFrames - LATE_RESERVE, options);
+      expect(leaving.messages.every((m) => m.progress === 1)).toBe(true);
     }
   });
 });

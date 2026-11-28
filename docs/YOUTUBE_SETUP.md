@@ -6,6 +6,8 @@ This is the one-time work that lets the daily job upload to your three channels 
 - the three channel ids filled into `config/channel.json`
 - uploads arriving as **private** until you decide to switch them to public
 
+Until the channel ids are filled in, the uploader only accepts private uploads. It refuses to publish or schedule a video for a channel it cannot identify.
+
 Everything here was checked against Google's documentation on 2026-11-28. Several rules changed during 2026, so older blog posts and videos about "YouTube API upload" are often wrong; where that matters it is pointed out. Where Google does not document something, this guide says so instead of guessing.
 
 Google renames its console screens often. If a button label differs from what is written here, the section names (**Audience**, **Clients**, **Library**) are the stable part.
@@ -131,8 +133,8 @@ What happens:
 
 1. The script asks for the Client ID and the Client secret from step 4. The secret is not shown while you type or paste it. (To skip the questions, set `YT_CLIENT_ID` and `YT_CLIENT_SECRET` in your shell or in a `.env` file first. `.env` is ignored by git.)
 2. It prints a long link starting with `https://accounts.google.com/`. Open it in a browser on the same computer.
-3. Choose the Google Account that owns the channel.
-4. If Google shows a list of channels, **pick the English channel**.
+3. Google asks which account to use, every time, even if you are already signed in. Choose the Google Account that owns the channel.
+4. If Google shows a list of channels, **pick the English channel**. This is the step where the three runs differ; the two after it look the same each time.
 5. If you chose External in step 3, you now see "Google hasn't verified this app". Click **Advanced**, then **Go to Shorts uploader (unsafe)**. This is your own app; the warning is about apps from strangers.
 6. Google lists one permission, about your YouTube videos, comments and captions. Leave it ticked and click **Continue** / **Allow**. The wording is broad and mentions deleting; that is how Google describes the only permission that can add captions. The uploader never deletes or edits existing videos.
 7. The browser shows "Connected". Back in the terminal the script prints:
@@ -163,8 +165,12 @@ Things to know:
 - The script writes nothing to disk. If you close the terminal before copying the token, run it again.
 - The script asks for a single permission scope, `youtube.force-ssl`. It covers uploading, captions and playlists. The narrower `youtube.upload` scope cannot add captions.
 - Do not run it more often than needed. Google keeps at most 100 live refresh tokens per account for one client and silently cancels the oldest when you go over. A few extra runs are harmless; a script that re-runs it daily is not.
+- Run it directly in a terminal window. It refuses to start if its output is redirected to a file or piped into another program, because the last thing it prints is the token.
 - If the script says the port is busy, run it again without `--port`.
+- If the browser shows a Google error page instead of the consent screen, the terminal keeps waiting: press Ctrl+C. `invalid_client` on that page means the Client ID was pasted wrong. `redirect_uri_mismatch` means the client from step 4 is not of type **Desktop app**; create a new one with that type.
 - If Google says `client_user_mismatch`, you chose Personal in step 3 and are signed in as a different Google Account than the one that created the project.
+- If the script says Google did not accept the sign-in code, run it again and finish the consent screen in one go. The code works once and only for a few minutes.
+- If the script says the channel could not be read, it does not show the token. The message says why; the usual cause is that the YouTube Data API is not enabled yet (step 2). Fix that and run it again.
 
 ## 7. Store the secrets in GitHub
 
@@ -191,6 +197,7 @@ Open `config/channel.json` and find the `youtube` block:
 ```json
 "youtube": {
   "privacyStatus": "private",
+  "publishAfterHours": null,
   "categoryId": "27",
   "containsSyntheticMedia": false,
   "notifySubscribers": true,
@@ -205,16 +212,17 @@ Open `config/channel.json` and find the `youtube` block:
 
 | Field | What to put | Why |
 | --- | --- | --- |
-| `channels.<language>.channelId` | The "Channel id" the auth script printed for that language. Starts with `UC`. | **This is the safety lock.** Before every upload the uploader asks YouTube which channel the token belongs to and refuses if it is not this one. Without it, a token stored under the wrong secret name would publish Hindi videos on the English channel. Leave it `null` and the upload still works, with a warning that tells you the id to fill in. |
+| `channels.<language>.channelId` | The "Channel id" the auth script printed for that language. Starts with `UC`. | **This is the safety lock.** Before every upload the uploader asks YouTube which channel the token belongs to and refuses if it is not this one. Without it, a token stored under the wrong secret name would publish Hindi videos on the English channel. While it is `null`, only plain private uploads go through (with a warning that names the id to fill in); public, unlisted and scheduled uploads are refused. |
 | `channels.<language>.playlistId` | Optional. In YouTube Studio for that channel: Content > Playlists > New playlist. Open the playlist; the id is the part of the address after `list=`. Starts with `PL`. | Every upload in that language is added to it. A series playlist is also what makes the videos read as a series. `null` skips it. |
 | `channels.<language>.handle` | The channel's handle, for example `@systemdesign59`. | Shown on the end card of the video. |
 | `privacyStatus` | `"private"` to begin with. Later `"public"` or `"unlisted"`. | See [section 10](#10-first-upload-and-going-from-private-to-public). The uploader refuses to run if this is missing or misspelt, because YouTube now treats a missing value as **public**. |
+| `publishAfterHours` | `null` to begin with. Later a number of hours, for example `6` (minimum `0.25`). | Only used while `privacyStatus` is `"private"`. Each upload is then scheduled: YouTube makes it public by itself that many hours after the upload. `null` means the video stays private until you publish it by hand. The line must stay in the file; the config is rejected if it is missing. |
 | `categoryId` | `"27"` (Education) or `"28"` (Science & Technology). | These ids come from community lists; Google publishes no table. If YouTube answers `invalidCategoryId`, the error message tells you where to look up the ids for your country. |
 | `containsSyntheticMedia` | `false` for a stock text-to-speech voice over animated diagrams. | YouTube requires the "altered or synthetic content" label for *realistic* synthetic content. It lists animation and AI-assisted scripts as not needing it; a stock synthetic voice is in neither list, so `false` is a reading of the rule, not a quote from it. Set it to `true` if you ever use a cloned voice of a real person, AI-generated music, or realistic generated footage. Labelling does not reduce reach. |
 | `notifySubscribers` | `true` or `false`. | Whether subscribers get a notification for each upload. With one Short a day either is reasonable. |
 | `uploadCaptions` | `true` | Uploads the subtitle file as a real caption track in the video's language. Costs 400 quota units per video, which fits (section 11). |
 
-The uploader also sets, on every video, without a config field: "not made for kids", "no paid product placement", and the video's language (`en`, `hi` or `te`). YouTube stopped assuming these in November 2026, so they are always sent explicitly.
+The uploader also sets, on every video, without a config field: "not made for kids", "no paid product placement", and the video's language (`en`, `hi` or `te`). None of these has a safe default: since 16 November 2026 YouTube no longer treats a missing paid-placement answer as "no", and a missing audience answer falls back to whatever the channel default happens to be. If one of your videos ever is a paid promotion, declare that by hand on the video in YouTube Studio; the uploader always says "no".
 
 ## 9. Turn off automatic dubbing
 
@@ -231,7 +239,7 @@ While you are in Settings, open **Upload defaults** > **Advanced settings** and 
 
 Keep `"privacyStatus": "private"` for the first runs.
 
-1. Run the daily job by hand (GitHub > Actions > the daily workflow > **Run workflow**), or locally upload one video you have already produced:
+1. Run the daily job by hand (GitHub > Actions > **Daily Shorts** > **Run workflow**), or locally upload one video you have already produced:
    ```bash
    npm run yts -- upload load-balancing --language en --yes
    ```
@@ -241,19 +249,26 @@ Keep `"privacyStatus": "private"` for the first runs.
 What the uploader does on every run, so you know what the log lines mean:
 
 1. Checks the request before sending anything: privacy present, title within 100 characters, description within 5000 bytes, file exists.
-2. Asks YouTube which channel the token belongs to, and stops if it is not the one in the config.
-3. Looks at the channel's recent uploads for a video with **exactly the same title**. If there is one, it does not upload again; it reports that video instead. This is what makes a re-run safe after a crash. To replace a video, delete it in Studio first, then run the upload again.
-4. Uploads.
-5. Reads the video back and fails loudly if YouTube rejected it or stored a different visibility than requested. It watches processing for up to a minute to catch "duplicate" and "damaged file" rejections.
+2. Asks YouTube which channel the token belongs to, and stops if it is not the one in the config. If the config has no channel id for that language, it stops unless the upload is plain private.
+3. Looks at the channel's recent uploads for a video with **exactly the same title** (one marked as another language does not count). If there is one, it does not upload again; it reports that video instead. This is what makes a re-run safe after a crash. To replace a video, delete it in Studio first, then run the upload again.
+4. Uploads. If the upload fails in a way that proves nothing arrived, it tries again, three times at most. If the connection drops or YouTube answers with a server error, it does not blindly send the file again: it waits 20 seconds and looks for the video on the channel. Found: it carries on with that video. Not found after a dropped connection: it stops with `upload-outcome-unknown`, and the next run looks again before uploading.
+5. Reads the video back and fails loudly if YouTube rejected it, stored a different visibility than requested, or reports it on a different channel. It watches processing for up to a minute to catch "duplicate" and "damaged file" rejections.
 6. Adds captions and the playlist entry. If either fails, the upload still counts and you get a warning.
 
 ### Switching to public
 
-Change `privacyStatus` to `"public"` in `config/channel.json` and commit. From the next run, videos are public the moment they finish uploading.
+First make sure all three `channelId` values are filled in (section 8). Then pick one of two ways:
 
-One thing to watch on the first public run. Until **2 November 2026**, YouTube forced every upload from an unverified API project to private, and the only cure was an audit. That rule was reversed: the API documentation now says no audit is needed to upload public or unlisted videos within the default quota. The reversal is recent, and one Help Center page still describes the old lock. The uploader does not assume: after each upload it reads the video back, and if you asked for public and YouTube stored private, the job fails with a message saying so. If that happens, the video is safe (nobody can see it); make it public by hand in Studio, and treat it as a sign that your project is still being held to the old rule.
+- **With a review window (recommended).** Leave `privacyStatus` on `"private"` and set `publishAfterHours`, for example to `6`. Each video is uploaded private and YouTube publishes it by itself six hours later. If you watch it and something is wrong, open it in Studio and change the visibility back to Private, or delete it, before the time is up. If you do nothing, it goes public.
+- **Immediately.** Change `privacyStatus` to `"public"`. From the next run, videos are public the moment they finish uploading. `publishAfterHours` is ignored in this mode.
 
-If you prefer to look at each video before the world does, leave the setting on `"private"` and publish by hand in Studio (the video > Visibility > Public). This is slower and is also the strongest of the practices in section 13.
+Commit the change to `config/channel.json`; the daily job reads the file from the repository.
+
+One thing to watch on the first public run. Until **2 November 2026**, YouTube forced every upload from an unverified API project to private, and the only cure was an audit. That rule was reversed: the API documentation now says no audit is needed to upload public or unlisted videos within the default quota. The reversal is recent, and one Help Center page still describes the old lock. The uploader does not assume: after each upload it reads the video back, and if you asked for public and YouTube stored private, the job fails with a message saying so. If that happens, the video is safe (nobody can see it), and it is a sign that your project is still being held to the old rule. Try to make it public in Studio. Under the old rule YouTube did not allow that for a locked video and offered no appeal; the way out was to upload the file by hand in Studio (the job keeps each video for 14 days under Actions > the run > Artifacts) and to keep `privacyStatus` on `"private"` until the lock is gone.
+
+With the review window, the read-back cannot see this, because private is what was asked for. Check that the first scheduled video really went public at its time.
+
+If you prefer that nothing goes public without you, leave `privacyStatus` on `"private"` and `publishAfterHours` on `null`, and publish by hand in Studio (the video > Visibility > Public). This is slower and is also the strongest of the practices in section 13.
 
 Existing private videos are not changed when you edit the config. Publish those by hand.
 
@@ -293,6 +308,7 @@ When you hit it you see `uploadLimitExceeded`. Wait 24 hours. More API quota doe
 - the token was not used for six months
 - more than 100 newer tokens were created for the same account and client (the oldest is cancelled without notice)
 - the app's publishing status is "Testing" (tokens last 7 days; fix it in step 3)
+- access was granted for a limited time and that time has run out (if the consent screen ever offers a duration, pick the one without an end date)
 
 **What to do:**
 
@@ -336,7 +352,7 @@ What works in the project's favour: each video teaches a different concept, the 
 1. **You choose the topics.** `content/curriculum.json` is your syllabus. Write the key points yourself; do not let the backlog be generated wholesale.
 2. **Watch every video before it is public, at least for the first weeks.** Keep `privacyStatus` on `"private"`, watch on your phone, publish by hand. A confident wrong explanation is the fastest way to turn "educational" into "low value". When you do switch to automatic public uploads, still watch each one the same day and take down anything wrong.
 3. **Edit the storyboards.** They are plain JSON files in `content/storyboards/`. When the script is flat or the diagram is generic, fix it and render again. Your edits are the "creative vision" the policy asks for.
-4. **Vary what the viewer sees and hears.** Use different diagram types across the week (boxes and arrows, sequence, hash ring, logs). If the background bed sounds identical in every video, set `audio.music` to `"none"` or rotate tracks you own: "same background music" is named in YouTube's example.
+4. **Vary what the viewer sees and hears.** Use different diagram types across the week (boxes and arrows, sequence, hash ring, logs). The built-in background bed (`audio.music: "pad"`) is generated differently for each topic, but it is the same kind of sound every time; if the videos start to sound alike, set `audio.music` to `"none"` or rotate tracks you own. "Same background music" is named in YouTube's example.
 5. **One video per channel per day.** Do not upload a backlog in one burst, and do not post the same language to more than one channel.
 6. **Keep each channel distinct.** Its own name, description and handle, in its own language. Say in the channel description that the series is produced with animation software and a synthetic voice.
 7. **Be present.** Reply to comments, pin corrections, remove videos that turned out wrong. A channel with a person behind it does not look like a content farm, because it is not one.
@@ -355,6 +371,7 @@ The uploader prints the reason YouTube gave and what to do next. This table is t
 | `YT_... is not set` | A secret is missing where the job runs. | Section 7. |
 | `Refusing to upload ... privacyStatus is missing` | The config has no valid `youtube.privacyStatus`. YouTube would publish as public, so the uploader stops. | Set it to `private`, `unlisted` or `public`. |
 | `channel-mismatch` / "the token belongs to the channel ..." | The token for this language is for a different channel than the config expects. Nothing was uploaded. | The token is under the wrong secret name, or the wrong channel was picked at sign-in. Run step 6 for that language. |
+| `channel-unconfirmed` / "Refusing to upload ... channelId is not set" | You asked for a public, unlisted or scheduled upload, but the config has no channel id for that language, so the uploader cannot tell whether the token is for the right channel. Nothing was uploaded. | The message names the channel the token belongs to. If it is the right one, copy its id into `youtube.channels.<language>.channelId` (section 8) and run again. |
 | `invalid_grant` | The refresh token is dead. | Section 12. |
 | `invalid_client` | Client id or secret wrong, or the client was deleted. | Section 12. |
 | `accessNotConfigured` | The YouTube Data API is not enabled in the project. | Section 2, step 4. Wait a few minutes after enabling. |
@@ -367,8 +384,9 @@ The uploader prints the reason YouTube gave and what to do next. This table is t
 | `privacy-mismatch` | The video exists but YouTube stored a different visibility than requested. | Open the Studio link in the message and set the visibility by hand. Section 10. |
 | `rejected-duplicate` | YouTube found the same video already on the channel. | Delete the new copy in Studio; keep the earlier one. |
 | `rejected-...`, `failed-...` | YouTube rejected or could not process the file. | The message names the reason. Fix, render again, upload again. |
-| `upload-outcome-unknown` | The connection dropped during the upload and the video could not be found on the channel afterwards. It was not sent a second time. | Run the job again in a few minutes. It picks the video up by its title if it arrived, and uploads it if it did not. |
+| `upload-outcome-unknown` | The connection dropped or YouTube failed during the upload, and the video could not be found on the channel afterwards. It was not sent a second time. | Run the job again in a few minutes. It picks the video up by its title if it arrived, and uploads it if it did not. |
 | `unverified` | The upload went through but the video could not be read back to confirm its visibility. | Open the Studio link in the message and check it. Then run the job again. |
+| Warning: "The scheduled publish time ... passed while the video was uploading" | The upload took longer than `publishAfterHours`, so YouTube published the video straight away. | Nothing to fix. Use a longer `publishAfterHours` if you want the review window. |
 | Warning: "A video titled ... is already on the channel" | The duplicate check found the video, so nothing was uploaded. | Usually correct after a re-run. To replace the video, delete it in Studio and run again. |
 | Warning: "The captions were not added" / "not added to the playlist" | The video is fine; the extra step failed. | Add the `.srt` file in Studio > Subtitles, or add the video to the playlist by hand. Or just run the upload again: it completes what is missing without uploading the video twice. |
 

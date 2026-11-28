@@ -7,7 +7,7 @@ import {arrowHead} from '../../kit/geometry';
 import {fitFontSize, textWidth} from '../../kit/text';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
 import {LaneLabel} from './LaneLabel';
-import {COMMIT_LABEL, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, layoutLog, type LogLayout} from './layout';
+import {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, layoutLog, type LogLayout} from './layout';
 import {computeLogState, type CellState, type EntryState, type GhostState} from './state';
 
 export type LogSceneProps = {
@@ -151,7 +151,7 @@ const Cell: React.FC<{cell: CellState; layout: LogLayout; lane: number; warn: nu
           fontFamily: theme.fontMono,
           fontWeight: pointed ? 700 : 500,
           fontSize: layout.index.font,
-          lineHeight: 1.15,
+          lineHeight: INDEX_LINE_HEIGHT,
           color: pointed ? POINTER_COLOR : theme.textDim,
           opacity: cell.appear * (pointed ? 1 : 0.8),
         }}
@@ -183,7 +183,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
     const b = cellCentre(layout, to, slot);
     const down = b.y >= a.y;
     const half = cell.height / 2;
-    const numbers = layout.index.offset + layout.index.font * 1.15 + 2;
+    const numbers = layout.index.room + 2;
     const tape = layout.trackPad + 3;
     return down
       ? {x: a.x, edge: a.y + half, start: a.y + half + numbers, tip: b.y - half - tape, down}

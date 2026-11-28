@@ -34,7 +34,8 @@ export const angleOn = (curve: Curve, t: number): number => {
   return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 };
 
-const makeCurve = (p0: Point, c1: Point, c2: Point, p1: Point): Curve => {
+/** A cubic Bezier from `p0` to `p1` with control points `c1` and `c2`, with its path data and length. */
+export const makeCurve = (p0: Point, c1: Point, c2: Point, p1: Point): Curve => {
   const curve: Curve = {
     p0,
     c1,

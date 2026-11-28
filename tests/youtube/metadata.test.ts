@@ -124,6 +124,25 @@ describe('buildVideoMetadata', () => {
       expect(buildVideoMetadata(nameless, 'en', {episode: null}).title).toBe('load-balancing');
       expect(buildVideoMetadata({...nameless, topicId: ''}, 'en', {episode: null}).title.length).toBeGreaterThan(0);
     });
+
+    it('treats a title of invisible characters as empty', () => {
+      const storyboard = example();
+      for (const title of ['\u200b', '\u200b\u200d \ufeff', '\u0301']) {
+        expect(buildVideoMetadata(withMeta('en', {title}), 'en', {episode: null}).title).toBe(storyboard.title);
+      }
+      // Zero-width joiners inside real text are part of the spelling and stay.
+      const joined = 'క్\u200dష explained';
+      expect(buildVideoMetadata(withMeta('te', {title: joined}), 'te', {episode: null}).title).toBe(joined);
+    });
+
+    it('keeps part of a letter that alone is longer than the limit, instead of a bare ellipsis', () => {
+      const built = buildVideoMetadata(withMeta('en', {title: `a${'\u0301'.repeat(150)} tail`}), 'en', {episode: null}).title;
+      expect(built.startsWith('a')).toBe(true);
+      expect(built.endsWith('…')).toBe(true);
+      expect(built.length).toBe(100);
+      expect(isWellFormed(built)).toBe(true);
+      expect(checkVideoMetadata({title: built, description: '', tags: []})).toEqual([]);
+    });
   });
 
   describe('description: 5000 bytes of UTF-8', () => {
@@ -248,6 +267,7 @@ describe('checkVideoMetadata', () => {
 
   it('names each limit that is broken', () => {
     expect(checkVideoMetadata({...fine, title: ''})).toEqual([expect.stringContaining('title is empty')]);
+    expect(checkVideoMetadata({...fine, title: '\u200b'})).toEqual([expect.stringContaining('title is empty')]);
     expect(checkVideoMetadata({...fine, title: 'a'.repeat(101)})).toEqual([expect.stringContaining('101 characters')]);
     expect(checkVideoMetadata({...fine, title: 'a < b'})).toEqual([expect.stringContaining('title contains')]);
     expect(checkVideoMetadata({...fine, description: 'క'.repeat(1667)})).toEqual([expect.stringContaining('5001 bytes')]);

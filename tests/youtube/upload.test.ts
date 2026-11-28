@@ -201,7 +201,7 @@ describe('uploadShort: the token must belong to the expected channel', () => {
     expect(yt.client.videos.insert).not.toHaveBeenCalled();
   });
 
-  it('uploads with a warning when no channel id is configured yet', async () => {
+  it('uploads a private video with a warning when no channel id is configured yet', async () => {
     for (const expectedChannelId of [undefined, null, '', '  ']) {
       const yt = fakeYoutube();
       const result = await uploadShort(request({expectedChannelId}), CREDENTIALS, yt.deps);
@@ -210,6 +210,42 @@ describe('uploadShort: the token must belong to the expected channel', () => {
       expect(result.warnings[0]).toContain('youtube.channels.te.channelId');
       expect(result.warnings[0]).toContain(CHANNEL.id);
     }
+  });
+
+  it('refuses anything viewers could see when no channel id is configured to compare with', async () => {
+    const visible: Array<[Partial<UploadRequest>, string]> = [
+      [{privacyStatus: 'public'}, 'as a public video'],
+      [{privacyStatus: 'unlisted'}, 'as an unlisted video'],
+      [{privacyStatus: 'private', publishAt: '2026-12-01T13:30:00Z'}, 'as a scheduled video'],
+    ];
+    for (const [overrides, phrase] of visible) {
+      for (const expectedChannelId of [undefined, null, ' ']) {
+        const yt = fakeYoutube();
+        const error = await failure(uploadShort(request({...overrides, expectedChannelId}), CREDENTIALS, yt.deps));
+        expect(error.reason).toBe('channel-unconfirmed');
+        expect(error.message).toContain(phrase);
+        expect(error.message).toContain('Nothing was uploaded');
+        // It names the channel the token really belongs to, so the owner can copy the id.
+        expect(error.message).toContain(`set youtube.channels.te.channelId to "${CHANNEL.id}"`);
+        expect(error.message).toContain(CHANNEL.title);
+        expect(error.message).toContain('YT_REFRESH_TOKEN_TE');
+        expect(yt.state.order).toEqual(['channels.list']);
+      }
+    }
+  });
+
+  it('fails when the video that comes back belongs to another channel', async () => {
+    const yt = fakeYoutube();
+    yt.client.videos.list.mockResolvedValue({
+      data: {items: [{id: NEW_VIDEO_ID, snippet: {channelId: 'UC_hindi_0002', defaultAudioLanguage: 'te'}, status: {uploadStatus: 'processed', privacyStatus: 'private'}}]},
+    });
+    const error = await failure(uploadShort(request({captionsFile: files.captions, playlistId: 'PL_telugu'}), CREDENTIALS, yt.deps));
+    expect(error.reason).toBe('channel-mismatch');
+    expect(error.videoId).toBe(NEW_VIDEO_ID);
+    expect(error.message).toContain('UC_hindi_0002');
+    expect(error.message).toContain(CHANNEL.id);
+    expect(yt.client.captions.insert).not.toHaveBeenCalled();
+    expect(yt.client.playlistItems.insert).not.toHaveBeenCalled();
   });
 
   it('stops when the account has no channel', async () => {
@@ -326,6 +362,38 @@ describe('uploadShort: reads the video back', () => {
     expect(result.warnings[1]).toContain('did not record Telugu as the spoken language');
     expect(result.warnings[2]).toContain('made for kids');
   });
+
+  it('warns when YouTube stored a different publish time than the one requested', async () => {
+    const yt = fakeYoutube();
+    yt.state.status = {publishAt: '2026-12-02T13:30:00Z'};
+    const result = await uploadShort(request({publishAt: '2026-12-01T13:30:00Z'}), CREDENTIALS, yt.deps);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('2026-12-02T13:30:00Z, not for 2026-12-01T13:30:00Z');
+
+    // The same instant written differently is not a difference.
+    const same = fakeYoutube();
+    same.state.status = {publishAt: '2026-12-01T13:30:00.0Z'};
+    expect((await uploadShort(request({publishAt: '2026-12-01T19:00:00+05:30'}), CREDENTIALS, same.deps)).warnings).toEqual([]);
+  });
+
+  it('does not raise the alarm when a short schedule ran out during the upload', async () => {
+    const yt = fakeYoutube();
+    yt.state.status = {privacyStatus: 'public'};
+    // The clock: 08:00 when the request is checked, 08:20 by the time the video is read back.
+    const times = [new Date('2026-11-28T08:00:00Z')];
+    const now = (): Date => times.shift() ?? new Date('2026-11-28T08:20:00Z');
+    const result = await uploadShort(request({publishAt: '2026-11-28T08:15:00Z'}), CREDENTIALS, {...yt.deps, now});
+    expect(result.privacyStatus).toBe('public');
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('passed while the video was uploading');
+  });
+
+  it('still fails when a scheduled video is public before its time', async () => {
+    const yt = fakeYoutube();
+    yt.state.status = {privacyStatus: 'public'};
+    const error = await failure(uploadShort(request({publishAt: '2026-12-01T13:30:00Z'}), CREDENTIALS, yt.deps));
+    expect(error.reason).toBe('privacy-mismatch');
+  });
 });
 
 describe('uploadShort: captions and playlist are best effort', () => {
@@ -373,6 +441,16 @@ describe('uploadShort: captions and playlist are best effort', () => {
     expect(result.warnings[0]).toContain('The captions may not have been added');
   });
 
+  it('gives up on the playlist after three attempts and still reports the upload', async () => {
+    const yt = fakeYoutube();
+    yt.client.playlistItems.insert.mockRejectedValue(apiError(429, 'rateLimitExceeded'));
+    const result = await uploadShort(request({playlistId: 'PL_telugu'}), CREDENTIALS, yt.deps);
+    expect(yt.client.playlistItems.insert).toHaveBeenCalledTimes(3);
+    expect(result.videoId).toBe(NEW_VIDEO_ID);
+    expect(result.addedToPlaylist).toBe(false);
+    expect(result.warnings).toHaveLength(1);
+  });
+
   it('retries captions when YouTube says it is busy', async () => {
     const yt = fakeYoutube();
     yt.client.captions.insert.mockImplementationOnce(failWith(apiError(503, 'backendError')));
@@ -385,12 +463,14 @@ describe('uploadShort: captions and playlist are best effort', () => {
 });
 
 describe('uploadShort: retry rules for the video insert', () => {
-  it('retries when YouTube answered that it is busy, with a fresh file stream each time', async () => {
+  it('retries when YouTube turned the request away with 429, with a fresh file stream each time', async () => {
     const yt = fakeYoutube();
-    yt.client.videos.insert.mockImplementationOnce(failWith(apiError(503, 'backendError'))).mockImplementationOnce(failWith(apiError(429, 'rateLimitExceeded')));
+    yt.client.videos.insert.mockImplementationOnce(failWith(apiError(429, 'rateLimitExceeded'))).mockImplementationOnce(failWith(apiError(429, 'rateLimitExceeded')));
     const result = await uploadShort(request(), CREDENTIALS, yt.deps);
     expect(yt.client.videos.insert).toHaveBeenCalledTimes(3);
     expect(yt.sleeps).toEqual([5_000, 30_000]);
+    // Turned away before any work was done: no need to look on the channel in between.
+    expect(yt.state.order.filter((call) => call === 'playlistItems.list')).toHaveLength(1);
     const streams = yt.client.videos.insert.mock.calls.map(([params]) => params.media.body);
     expect(new Set(streams).size).toBe(3);
     expect(yt.state.videoBodies).toEqual([VIDEO_BYTES]);
@@ -417,12 +497,54 @@ describe('uploadShort: retry rules for the video insert', () => {
     expect(result.videoId).toBe(NEW_VIDEO_ID);
   });
 
+  it('after a 503, looks on the channel before it sends the file again', async () => {
+    const yt = fakeYoutube();
+    yt.client.videos.insert.mockImplementationOnce(failWith(apiError(503, 'backendError')));
+    const result = await uploadShort(request(), CREDENTIALS, yt.deps);
+    expect(yt.client.videos.insert).toHaveBeenCalledTimes(2);
+    expect(yt.sleeps).toEqual([20_000]);
+    // The failed attempt is a mock that does not record itself: the second look at the uploads list sits between the two inserts.
+    expect(yt.state.order).toEqual(['channels.list', 'playlistItems.list', 'playlistItems.list', 'videos.insert', 'videos.list']);
+    expect(yt.state.videoBodies).toEqual([VIDEO_BYTES]);
+    expect(result.videoId).toBe(NEW_VIDEO_ID);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('needed 2 attempts');
+  });
+
+  it('does not send the file again after a 503 that did create the video', async () => {
+    const yt = fakeYoutube();
+    yt.client.videos.insert.mockImplementationOnce(async (params) => {
+      (params.media.body as fs.ReadStream).destroy();
+      yt.state.inserted = params;
+      yt.state.uploads = [{videoId: NEW_VIDEO_ID, title: request().metadata.title}];
+      throw apiError(503, 'backendError');
+    });
+    const result = await uploadShort(request(), CREDENTIALS, yt.deps);
+    expect(yt.client.videos.insert).toHaveBeenCalledTimes(1);
+    expect(result.videoId).toBe(NEW_VIDEO_ID);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('It was not uploaded a second time');
+  });
+
+  it('does not send the file again after a 503 when it cannot look on the channel', async () => {
+    const yt = fakeYoutube();
+    yt.client.videos.insert.mockImplementationOnce(failWith(apiError(503, 'backendError')));
+    yt.client.playlistItems.list.mockResolvedValueOnce({data: {items: []}}).mockRejectedValue(apiError(403, 'quotaExceeded'));
+    const error = await failure(uploadShort(request(), CREDENTIALS, yt.deps));
+    expect(yt.client.videos.insert).toHaveBeenCalledTimes(1);
+    expect(error.reason).toBe('upload-outcome-unknown');
+    expect(error.outcomeUnknown).toBe(true);
+    expect(error.status).toBe(503);
+  });
+
   it('gives up after three attempts, because each one spends an upload call', async () => {
     const yt = fakeYoutube();
     yt.client.videos.insert.mockImplementation(failWith(apiError(503, 'backendError', 'Backend Error')));
     const error = await failure(uploadShort(request(), CREDENTIALS, yt.deps));
     expect(yt.client.videos.insert).toHaveBeenCalledTimes(3);
-    expect(yt.sleeps).toEqual([5_000, 30_000]);
+    // It looked on the channel after every one of them, the last included.
+    expect(yt.sleeps).toEqual([20_000, 20_000, 20_000]);
+    expect(yt.state.order.filter((call) => call === 'playlistItems.list')).toHaveLength(4);
     expect(error.status).toBe(503);
     expect(error.outcomeUnknown).toBe(false);
     expect(error.message).toContain('Could not upload the Telugu video (503 backendError): Backend Error');
@@ -509,6 +631,25 @@ describe('uploadShort: retry rules for the video insert', () => {
     }
   });
 
+  it('removes anything shaped like a Google credential from the text it repeats', async () => {
+    const leaky = [
+      'Invalid Credentials for Bearer ya29.a0AfH6SMBxSECRETxSECRET-abc_123',
+      'token 1//0gSECRETrefresh-token_value was revoked',
+      'client secret GOCSPX-SECRETsecretSECRET is wrong',
+    ];
+    for (const message of leaky) {
+      const yt = fakeYoutube();
+      yt.client.videos.insert.mockImplementationOnce(failWith(apiError(400, 'badRequest', message)));
+      const error = await failure(uploadShort(request(), CREDENTIALS, yt.deps));
+      expect(error.message).not.toMatch(/SECRET/);
+      expect(error.message).toContain('[removed]');
+    }
+    // A plain sentence about tokens is left alone.
+    const yt = fakeYoutube();
+    yt.client.videos.insert.mockImplementationOnce(failWith(apiError(400, 'badRequest', 'The request is missing a valid API key.')));
+    expect((await failure(uploadShort(request(), CREDENTIALS, yt.deps))).message).toContain('The request is missing a valid API key.');
+  });
+
   it('keeps the request, its headers and the original error out of what it throws', async () => {
     const yt = fakeYoutube();
     yt.client.videos.insert.mockImplementationOnce(failWith(apiError(403, 'quotaExceeded')));
@@ -583,6 +724,43 @@ describe('uploadShort: never uploads the same Short twice', () => {
     expect(result.warnings).toHaveLength(1);
     expect(result.warnings[0]).toContain('already on the channel');
     expect(result.warnings[0]).toContain('nothing was uploaded');
+  });
+
+  it('does not take a same-titled video in another language for this one', async () => {
+    // One channel shared by two languages, and a title that is the same in both.
+    const yt = fakeYoutube();
+    yt.state.uploads = [{videoId: 'hindi0001', title: title()}];
+    yt.client.videos.list.mockResolvedValueOnce({data: {items: [{id: 'hindi0001', snippet: {defaultLanguage: 'hi'}}]}});
+    const result = await uploadShort(request(), CREDENTIALS, yt.deps);
+    expect(yt.client.videos.list).toHaveBeenNthCalledWith(1, {part: ['snippet'], id: ['hindi0001']}, {retry: false, timeout: 60_000});
+    expect(yt.client.videos.insert).toHaveBeenCalledTimes(1);
+    expect(result.videoId).toBe(NEW_VIDEO_ID);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('picks the upload in its own language when both are on the channel', async () => {
+    const yt = fakeYoutube();
+    yt.state.uploads = [
+      {videoId: 'hindi0001', title: title()},
+      {videoId: 'telugu001', title: title()},
+    ];
+    yt.client.videos.list.mockResolvedValueOnce({
+      data: {items: [{id: 'hindi0001', snippet: {defaultLanguage: 'hi'}}, {id: 'telugu001', snippet: {defaultLanguage: 'te-IN'}}]},
+    });
+    const result = await uploadShort(request(), CREDENTIALS, yt.deps);
+    expect(yt.client.videos.insert).not.toHaveBeenCalled();
+    expect(result.warnings[0]).toContain('https://www.youtube.com/shorts/telugu001');
+  });
+
+  it('treats a title match as the same video when its language cannot be read', async () => {
+    const yt = fakeYoutube();
+    yt.state.uploads = [{videoId: 'existing01', title: title()}];
+    yt.client.videos.list.mockRejectedValueOnce(apiError(400, 'badRequest')).mockResolvedValue({
+      data: {items: [{id: 'existing01', snippet: {defaultAudioLanguage: 'te'}, status: {uploadStatus: 'processed', privacyStatus: 'private'}}]},
+    });
+    const result = await uploadShort(request(), CREDENTIALS, yt.deps);
+    expect(yt.client.videos.insert).not.toHaveBeenCalled();
+    expect(result.videoId).toBe('existing01');
   });
 
   it('finishes what an earlier run left undone, without duplicating captions or playlist entries', async () => {

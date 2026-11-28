@@ -1,8 +1,10 @@
 /**
  * Preview frames of any storyboard file, using estimated timing (no voice needed).
  *
- *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir]
+ *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions]
  *   npx tsx scripts/stills.ts content/storyboards/load-balancing.json en 0,150,700 out/stills
+ *
+ * --captions renders with burned-in subtitles on, which also shortens the stage.
  *
  * Prints each scene's first frame and the frames its steps fire at, so you know
  * which frames are worth looking at.
@@ -16,9 +18,10 @@ import {estimateTiming} from '../src/core/timing';
 import {formatIssues, validateStoryboard} from '../src/core/validate';
 import {renderStills} from '../src/render/render';
 
-const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2);
+const captions = process.argv.includes('--captions');
+const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2).filter((arg) => arg !== '--captions');
 if (!file) {
-  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir]');
+  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions]');
   process.exit(2);
 }
 if (!isLanguage(language)) {
@@ -30,7 +33,7 @@ const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
 
-const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand: DEFAULT_BRAND, episode: 1});
+const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: captions}, episode: 1});
 for (const scene of props.scenes) {
   const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
   console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);

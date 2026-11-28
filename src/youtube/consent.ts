@@ -151,8 +151,11 @@ export async function runConsent(options: ConsentOptions): Promise<{refreshToken
       client.generateAuthUrl({
         // offline + consent together are what make Google return a refresh
         // token every time, not only on the very first consent.
+        // select_account makes Google ask which account and channel to use on
+        // every run. Without it the second and third run can silently reuse
+        // the channel that was picked for the first language.
         access_type: 'offline',
-        prompt: 'consent',
+        prompt: 'consent select_account',
         scope: [YOUTUBE_SCOPE],
         state,
         redirect_uri: loopback.redirectUri,

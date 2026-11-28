@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 1,
+  "topicId": "icon-sheet",
+  "title": "Icon Sheet",
+  "kicker": "Kit",
+  "scenes": [
+    {
+      "id": "a",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user",
+            "client",
+            "mobile"
+          ],
+          [
+            "server",
+            "service",
+            "database"
+          ],
+          [
+            "cache",
+            "queue",
+            "loadbalancer"
+          ],
+          [
+            "gateway",
+            "cdn",
+            "storage"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "Client"
+          },
+          {
+            "id": "mobile",
+            "kind": "mobile",
+            "label": "Mobile"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          },
+          {
+            "id": "service",
+            "kind": "service",
+            "label": "Service"
+          },
+          {
+            "id": "database",
+            "kind": "database",
+            "label": "Database"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Cache"
+          },
+          {
+            "id": "queue",
+            "kind": "queue",
+            "label": "Queue"
+          },
+          {
+            "id": "loadbalancer",
+            "kind": "loadbalancer",
+            "label": "Balancer"
+          },
+          {
+            "id": "gateway",
+            "kind": "gateway",
+            "label": "Gateway"
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "label": "CDN"
+          },
+          {
+            "id": "storage",
+            "kind": "storage",
+            "label": "Storage"
+          }
+        ],
+        "edges": [],
+        "steps": []
+      },
+      "narration": {
+        "en": "This scene shows every kind of box so the icons can be checked by eye. This scene shows every kind of box so the icons can be checked by eye. This scene shows every kind of box so the icons can be checked by eye. "
+      }
+    },
+    {
+      "id": "b",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "worker",
+            "broker",
+            "lock"
+          ],
+          [
+            "clock",
+            "cloud",
+            "dns"
+          ],
+          [
+            "llm",
+            "agent",
+            "mcp"
+          ],
+          [
+            "tool",
+            "file",
+            "key"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "worker",
+            "kind": "worker",
+            "label": "Worker"
+          },
+          {
+            "id": "broker",
+            "kind": "broker",
+            "label": "Broker"
+          },
+          {
+            "id": "lock",
+            "kind": "lock",
+            "label": "Lock"
+          },
+          {
+            "id": "clock",
+            "kind": "clock",
+            "label": "Clock"
+          },
+          {
+            "id": "cloud",
+            "kind": "cloud",
+            "label": "Cloud"
+          },
+          {
+            "id": "dns",
+            "kind": "dns",
+            "label": "DNS"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "Tool"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "File"
+          },
+          {
+            "id": "key",
+            "kind": "key",
+            "label": "Key"
+          }
+        ],
+        "edges": [],
+        "steps": []
+      },
+      "narration": {
+        "en": "This scene shows every kind of box so the icons can be checked by eye. This scene shows every kind of box so the icons can be checked by eye. This scene shows every kind of box so the icons can be checked by eye. "
+      }
+    },
+    {
+      "id": "c",
+      "visual": {
+        "type": "diagram",
+        "layout": "circle",
+        "rows": [
+          [
+            "box",
+            "n1"
+          ],
+          [
+            "n2",
+            "n3",
+            "n4"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "box",
+            "kind": "box",
+            "label": "Box"
+          },
+          {
+            "id": "n1",
+            "kind": "database",
+            "label": "Primary",
+            "sub": "us-east-1"
+          },
+          {
+            "id": "n2",
+            "kind": "database",
+            "label": "Replica 1"
+          },
+          {
+            "id": "n3",
+            "kind": "cache",
+            "label": "Redis"
+          },
+          {
+            "id": "n4",
+            "kind": "queue",
+            "label": "Kafka",
+            "sub": "3 partitions"
+          }
+        ],
+        "edges": [
+          {
+            "from": "n1",
+            "to": "n2",
+            "label": "WAL"
+          },
+          {
+            "from": "box",
+            "to": "n1"
+          },
+          {
+            "from": "n3",
+            "to": "n4",
+            "dashed": true
+          },
+          {
+            "from": "n1",
+            "to": "n4",
+            "both": true
+          }
+        ],
+        "groups": [],
+        "steps": [
+          {
+            "at": "@20%",
+            "do": "send",
+            "path": [
+              "n1",
+              "n2"
+            ],
+            "label": "replicate"
+          },
+          {
+            "at": "@30%",
+            "do": "store",
+            "id": "n2",
+            "text": "x=1"
+          },
+          {
+            "at": "@30%",
+            "do": "badge",
+            "id": "n1",
+            "text": "leader",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A circle layout with five nodes, a labelled arrow, a dashed arrow and one with two heads. A circle layout with five nodes, a labelled arrow, a dashed arrow and one with two heads. "
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Icon sheet",
+      "description": "Every node kind.",
+      "tags": [
+        "test"
+      ],
+      "hashtags": [
+        "#test"
+      ]
+    }
+  }
+}

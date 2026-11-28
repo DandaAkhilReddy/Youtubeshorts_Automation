@@ -128,7 +128,7 @@ export function takeToTimeline(plan: TimelinePlan, index: number, takeSeconds: n
 }
 
 /** Natural pause assumed between scenes when no take exists yet. */
-const ESTIMATED_PAUSE_S = 0.35;
+export const ESTIMATED_PAUSE_S = 0.35;
 
 /**
  * Guess the timing from text length alone. Used for previews, tests and budget

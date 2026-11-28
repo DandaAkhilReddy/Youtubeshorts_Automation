@@ -3,11 +3,12 @@
  *
  * The order of operations is what keeps an unattended job safe:
  *  1. check the request locally (a rejected request still costs quota)
- *  2. ask YouTube which channel the token belongs to, and stop if it is the wrong one
+ *  2. ask YouTube which channel the token belongs to, and stop if it is the wrong
+ *     one, or if the video would be visible and no channel is configured to compare with
  *  3. look for a video with the same title already on the channel, so a re-run
  *     after a crash or a lost ledger never publishes the same Short twice
  *  4. insert, always with an explicit privacy status
- *  5. read the video back and confirm YouTube stored what was asked for
+ *  5. read the video back and confirm it is on that channel with the privacy that was asked for
  *  6. captions and playlist, where a failure is a warning and not a failed upload
  */
 import fs from 'node:fs';
@@ -15,7 +16,7 @@ import {youtube, type youtube_v3} from '@googleapis/youtube';
 import {OAuth2Client} from 'google-auth-library';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {REFRESH_TOKEN_ENV, type YoutubeCredentials} from './credentials';
-import {YoutubeError, classify, explain, readError} from './errors';
+import {YoutubeError, classify, explain, readError, type ErrorFacts} from './errors';
 import {checkVideoMetadata} from './metadata';
 
 export type PrivacyStatus = 'private' | 'unlisted' | 'public';
@@ -149,11 +150,13 @@ type Context = {
  * Run one API call with the retry rules.
  *
  * Reads are safe to repeat, so anything that looks temporary is retried.
- * Writes are repeated only when the failure proves nothing was created: the
+ * Writes are repeated only when the failure says nothing was created: the
  * request never left (DNS, connection refused, token refresh failed) or the
  * server answered that it would not process it (429, 503). A dropped
  * connection, a timeout or a 500 leaves the outcome unknown and is handed back
  * to the caller with `outcomeUnknown` set.
+ *
+ * The video insert does not go through here: see `insertVideo`.
  */
 async function call<T>(context: Context, mode: 'read' | 'write', action: string, run: () => Promise<T>): Promise<T> {
   const waits = mode === 'read' ? READ_BACKOFF_MS : WRITE_BACKOFF_MS;
@@ -164,7 +167,7 @@ async function call<T>(context: Context, mode: 'read' | 'write', action: string,
       if (error instanceof YoutubeError) throw error;
       const facts = readError(error);
       const delivery = classify(facts);
-      const retryable = delivery === 'not-sent' || delivery === 'busy' || (mode === 'read' && delivery === 'unknown');
+      const retryable = delivery === 'not-sent' || delivery === 'busy' || delivery === 'unavailable' || (mode === 'read' && delivery === 'unknown');
       const wait = waits[attempt];
       if (!retryable || wait === undefined) {
         throw explain(facts, action, {language: context.language, outcomeUnknown: mode === 'write' && delivery === 'unknown'});
@@ -306,8 +309,11 @@ function insertParams(request: UploadRequest): Parameters<YoutubeApi['videos']['
   };
 }
 
-/** The id of a video on the channel's uploads list whose title is exactly `title`, if any. */
-async function findUploadByTitle(context: Context, channel: Channel, title: string): Promise<string | null> {
+/**
+ * The id of a video on the channel's uploads list that has exactly this title
+ * and is not marked as another language, if any.
+ */
+async function findUploadByTitle(context: Context, channel: Channel, title: string, languageCode: string): Promise<string | null> {
   const playlistId = channel.uploadsPlaylistId;
   if (playlistId === null) return null;
   let response;
@@ -324,8 +330,102 @@ async function findUploadByTitle(context: Context, channel: Channel, title: stri
   // can be spelt with different code point sequences and still be the same text.
   const canonical = (text: string): string => text.normalize('NFC').trim();
   const wanted = canonical(title);
-  const match = (response.data.items ?? []).find((item) => canonical(item.snippet?.title ?? '') === wanted);
-  return match?.snippet?.resourceId?.videoId ?? null;
+  const ids = (response.data.items ?? [])
+    .filter((item) => canonical(item.snippet?.title ?? '') === wanted)
+    .map((item) => item.snippet?.resourceId?.videoId)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  if (ids.length === 0) return null;
+
+  // When two languages share one channel, a mostly-English title can be the
+  // same in both. A video that declares another language is a different Short,
+  // and taking it for this one would leave this language unpublished for good.
+  let declared: Map<string, string>;
+  try {
+    const details = await call(context, 'read', 'read the earlier upload with the same title', () =>
+      context.client.videos.list({part: ['snippet'], id: ids}, QUICK_CALL),
+    );
+    declared = new Map(
+      (details.data.items ?? []).flatMap((video) => (video.id && video.snippet?.defaultLanguage ? [[video.id, video.snippet.defaultLanguage.toLowerCase()] as const] : [])),
+    );
+  } catch {
+    // The title matched and the language could not be checked: assume it is
+    // the same video, because the other mistake uploads it twice.
+    return ids[0] ?? null;
+  }
+  return ids.find((id) => (declared.get(id) ?? languageCode).split('-')[0] === languageCode) ?? null;
+}
+
+/**
+ * Send the file and return the id of the video on the channel.
+ *
+ * Stricter than `call`, because a second insert that should not have happened
+ * is a second public video:
+ *  - never sent, or turned away with 429: send again after a pause
+ *  - 503: look on the channel first and send again only if the video is not there
+ *  - dropped connection, timeout, 500, 502, 504: look on the channel, and if the
+ *    video is not there stop; the next run looks again before it uploads
+ * Three attempts at most, since each one spends one of the day's 100 upload calls.
+ */
+async function insertVideo(context: Context, request: UploadRequest, channel: Channel, warnings: string[]): Promise<string> {
+  const language = LANGUAGE_INFO[request.language];
+  const action = `upload the ${language.name} video`;
+  const title = request.metadata.title;
+
+  for (let attempt = 1; ; attempt++) {
+    let facts: ErrorFacts;
+    try {
+      const inserted = await context.client.videos.insert(insertParams(request), UPLOAD_CALL);
+      const videoId = inserted.data.id;
+      if (!videoId) {
+        throw new YoutubeError(
+          `YouTube accepted the ${language.name} upload but did not return a video id.\n` +
+            `  Check https://studio.youtube.com (channel "${channel.channelTitle}") before running again; the next run will pick the video up by its title if it is there.`,
+          {reason: 'no-video-id', outcomeUnknown: true},
+        );
+      }
+      if (attempt > 1) {
+        warnings.push(`The upload needed ${attempt} attempts. Each attempt spends one of the project's 100 upload calls for the day.`);
+      }
+      return videoId;
+    } catch (error) {
+      if (error instanceof YoutubeError) throw error;
+      facts = readError(error);
+    }
+
+    const delivery = classify(facts);
+    if (delivery === 'rejected') throw explain(facts, action, {language: context.language});
+
+    if (delivery === 'unknown' || delivery === 'unavailable') {
+      const outcomeUnknown = (): YoutubeError =>
+        new YoutubeError(
+          `${explain(facts, action, {language: context.language}).message.split('\n')[0]}\n` +
+            `  The upload was cut off, and it is not certain whether YouTube kept the video. It was not sent again, to avoid publishing it twice.\n` +
+            `  Run the job again in a few minutes: it looks for a video with this title on the channel first and continues from there. ` +
+            `You can also check https://studio.youtube.com (channel "${channel.channelTitle}").`,
+          {reason: 'upload-outcome-unknown', status: facts.status, outcomeUnknown: true},
+        );
+      await context.sleep(RECONCILE_WAIT_MS);
+      let found: string | null;
+      try {
+        found = await findUploadByTitle(context, channel, title, language.youtube);
+      } catch {
+        // Not being able to look is not the same as the video not being there.
+        throw outcomeUnknown();
+      }
+      if (found !== null) {
+        warnings.push(`The upload ended without an answer, but YouTube had received the video (${shortUrl(found)}). It was not uploaded a second time.`);
+        return found;
+      }
+      if (delivery === 'unknown') throw outcomeUnknown();
+      if (attempt > WRITE_BACKOFF_MS.length) throw explain(facts, action, {language: context.language});
+      // The look on the channel was the pause; a 503 that left no video is sent again now.
+      continue;
+    }
+
+    const wait = WRITE_BACKOFF_MS[attempt - 1];
+    if (wait === undefined) throw explain(facts, action, {language: context.language});
+    await context.sleep(wait);
+  }
 }
 
 async function readVideo(context: Context, videoId: string): Promise<youtube_v3.Schema$Video | null> {
@@ -425,7 +525,8 @@ export async function uploadShort(
   credentials: YoutubeCredentials,
   deps: UploadDeps = {},
 ): Promise<UploadResult> {
-  checkRequest(request, (deps.now ?? (() => new Date()))());
+  const now = deps.now ?? (() => new Date());
+  checkRequest(request, now());
 
   const language = LANGUAGE_INFO[request.language];
   const context: Context = {
@@ -448,9 +549,22 @@ export async function uploadShort(
     );
   }
   if (!expected) {
+    // With nothing to compare against, a token stored under the wrong secret
+    // name would go unnoticed. That is tolerable for a video nobody can see and
+    // not for one that viewers of another language's channel would be shown.
+    if (request.privacyStatus !== 'private' || request.publishAt) {
+      const visibility = request.privacyStatus === 'private' ? 'a scheduled' : `${request.privacyStatus === 'unlisted' ? 'an' : 'a'} ${request.privacyStatus}`;
+      throw new YoutubeError(
+        `Refusing to upload the ${language.name} video as ${visibility} video: youtube.channels.${request.language}.channelId is not set in config/channel.json, ` +
+          `so nothing confirms that the ${REFRESH_TOKEN_ENV[request.language]} token belongs to the ${language.name} channel. Nothing was uploaded.\n` +
+          `  The token belongs to "${channel.channelTitle}" (${channel.channelId}). If that is the ${language.name} channel, ` +
+          `set youtube.channels.${request.language}.channelId to "${channel.channelId}" and run again. Private uploads without a schedule work without it.`,
+        {reason: 'channel-unconfirmed'},
+      );
+    }
     warnings.push(
       `youtube.channels.${request.language}.channelId is not set in config/channel.json, so the upload went to whichever channel the token belongs to: ` +
-        `"${channel.channelTitle}" (${channel.channelId}). Set it to ${channel.channelId} so a swapped token is refused in future.`,
+        `"${channel.channelTitle}" (${channel.channelId}). Set it to ${channel.channelId}: a swapped token is then refused, and public or scheduled uploads are refused without it.`,
     );
   }
 
@@ -458,7 +572,7 @@ export async function uploadShort(
   let videoId: string | null = null;
   let foundBeforeUpload = false;
   try {
-    videoId = await findUploadByTitle(context, channel, title);
+    videoId = await findUploadByTitle(context, channel, title, language.youtube);
     foundBeforeUpload = videoId !== null;
   } catch (error) {
     warnings.push(`Could not check the channel for an earlier upload of this video, so it was uploaded without that check. ${warningFrom(error)}`);
@@ -471,43 +585,7 @@ export async function uploadShort(
   }
 
   // Step 4: insert.
-  if (videoId === null) {
-    let attempts = 0;
-    try {
-      const inserted = await call(context, 'write', `upload the ${language.name} video`, () => {
-        attempts += 1;
-        return context.client.videos.insert(insertParams(request), UPLOAD_CALL);
-      });
-      videoId = inserted.data.id ?? null;
-    } catch (error) {
-      if (!(error instanceof YoutubeError) || !error.outcomeUnknown) throw error;
-      // The connection or the server failed after the file had started to go
-      // out. Sending it again could publish the Short twice, so look for it
-      // instead; if it is not there, stop and let a later run decide.
-      await context.sleep(RECONCILE_WAIT_MS);
-      videoId = await findUploadByTitle(context, channel, title).catch(() => null);
-      if (videoId === null) {
-        throw new YoutubeError(
-          `${error.message.split('\n')[0]}\n` +
-            `  The upload was cut off, and it is not certain whether YouTube kept the video. It was not sent again, to avoid publishing it twice.\n` +
-            `  Run the job again in a few minutes: it looks for a video with this title on the channel first and continues from there. ` +
-            `You can also check https://studio.youtube.com (channel "${channel.channelTitle}").`,
-          {reason: 'upload-outcome-unknown', status: error.status, outcomeUnknown: true},
-        );
-      }
-      warnings.push(`The connection dropped during the upload, but YouTube had received the video (${shortUrl(videoId)}). It was not uploaded a second time.`);
-    }
-    if (videoId === null) {
-      throw new YoutubeError(
-        `YouTube accepted the ${language.name} upload but did not return a video id.\n` +
-          `  Check https://studio.youtube.com (channel "${channel.channelTitle}") before running again; the next run will pick the video up by its title if it is there.`,
-        {reason: 'no-video-id', outcomeUnknown: true},
-      );
-    }
-    if (attempts > 1) {
-      warnings.push(`The upload needed ${attempts} attempts. Each attempt spends one of the project's 100 upload calls for the day.`);
-    }
-  }
+  if (videoId === null) videoId = await insertVideo(context, request, channel, warnings);
 
   // Step 5: read back.
   const confirmed = videoId;
@@ -533,17 +611,35 @@ export async function uploadShort(
     );
   }
 
+  // The id came from this channel's token or its uploads list, so this should
+  // never differ. It is the last chance to notice before captions and a ledger
+  // entry make a misplaced video look like a finished one.
+  const landedOn = video.snippet?.channelId;
+  if (landedOn && landedOn !== channel.channelId) {
+    throw new YoutubeError(
+      `The ${language.name} video ${confirmed} is on channel ${landedOn}, not on "${channel.channelTitle}" (${channel.channelId}) where it was sent.\n` +
+        `  Open ${studioUrl(confirmed)}, delete the video if it is on the wrong channel, and run: npx tsx scripts/youtube-auth.ts --language ${request.language}`,
+      {reason: 'channel-mismatch', videoId: confirmed},
+    );
+  }
+
   failIfDead(video, confirmed, language.name);
 
   const actualPrivacy = video.status?.privacyStatus ?? 'unknown';
-  if (actualPrivacy !== request.privacyStatus) {
+  const scheduledAt = request.publishAt ? Date.parse(request.publishAt) : null;
+  // A slow upload can outlast a short schedule. YouTube then publishes at once,
+  // which is what the schedule asked for, only later than planned.
+  const publishedOnSchedule = scheduledAt !== null && actualPrivacy === 'public' && scheduledAt <= now().getTime();
+  if (publishedOnSchedule && !foundBeforeUpload) {
+    warnings.push(`The scheduled publish time ${request.publishAt} passed while the video was uploading, so it is already public.`);
+  } else if (actualPrivacy !== request.privacyStatus) {
     if (foundBeforeUpload) {
       warnings.push(`The existing video is ${actualPrivacy}, not ${request.privacyStatus} as configured. It was left as it is.`);
     } else {
       throw new YoutubeError(
         `The ${language.name} video ${confirmed} was uploaded, but YouTube stored it as ${actualPrivacy.toUpperCase()} instead of ${request.privacyStatus}.\n` +
           (actualPrivacy === 'private'
-            ? '  It is not visible to anyone. YouTube may be holding uploads from this Google Cloud project as private; change the visibility by hand in Studio, and see "Switching to public" in docs/YOUTUBE_SETUP.md.\n'
+            ? '  It is not visible to anyone. YouTube may be holding uploads from this Google Cloud project as private; try changing the visibility in Studio, and see "Switching to public" in docs/YOUTUBE_SETUP.md if Studio does not allow it.\n'
             : '  It may be visible to viewers right now. Change the visibility in Studio immediately.\n') +
           `  ${studioUrl(confirmed)}`,
         {reason: 'privacy-mismatch', videoId: confirmed},
@@ -552,8 +648,13 @@ export async function uploadShort(
   }
 
   if (!foundBeforeUpload) {
-    if (request.publishAt && !video.status?.publishAt) {
-      warnings.push(`The video is private, but YouTube did not confirm the scheduled publish time ${request.publishAt}. Check the schedule in Studio: ${studioUrl(confirmed)}`);
+    if (scheduledAt !== null && !publishedOnSchedule) {
+      const stored = video.status?.publishAt ? Date.parse(video.status.publishAt) : Number.NaN;
+      if (Number.isNaN(stored)) {
+        warnings.push(`The video is private, but YouTube did not confirm the scheduled publish time ${request.publishAt}. Check the schedule in Studio: ${studioUrl(confirmed)}`);
+      } else if (Math.abs(stored - scheduledAt) > 60_000) {
+        warnings.push(`YouTube scheduled the video for ${video.status?.publishAt}, not for ${request.publishAt} as requested. Check the schedule in Studio: ${studioUrl(confirmed)}`);
+      }
     }
     if (!(video.snippet?.defaultAudioLanguage ?? '').toLowerCase().startsWith(language.youtube)) {
       warnings.push(

@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "topicId": "virtual-nodes",
+  "title": "Virtual Nodes",
+  "kicker": "Partitioning",
+  "hook": "Same ring. Fairer shares.",
+  "scenes": [
+    {
+      "id": "vnodes",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {
+            "id": "a1",
+            "label": "node-A-1",
+            "pos": 10,
+            "color": "cyan"
+          },
+          {
+            "id": "b1",
+            "label": "node-B-1",
+            "pos": 52,
+            "color": "violet"
+          },
+          {
+            "id": "c1",
+            "label": "node-C-1",
+            "pos": 100,
+            "color": "amber"
+          },
+          {
+            "id": "d1",
+            "label": "NODE-D-1",
+            "pos": 138,
+            "color": "green",
+            "hidden": true
+          },
+          {
+            "id": "a2",
+            "label": "node-A-2",
+            "pos": 182,
+            "color": "cyan"
+          },
+          {
+            "id": "b2",
+            "label": "node-B-2",
+            "pos": 208,
+            "color": "violet"
+          },
+          {
+            "id": "c2",
+            "label": "node-C-2",
+            "pos": 262,
+            "color": "amber"
+          },
+          {
+            "id": "d2",
+            "label": "node-D-2",
+            "pos": 318,
+            "color": "green",
+            "hidden": true
+          }
+        ],
+        "keys": [
+          {
+            "id": "k1",
+            "label": "user:417",
+            "pos": 22
+          },
+          {
+            "id": "k2",
+            "label": "cart:992",
+            "pos": 25
+          },
+          {
+            "id": "k3",
+            "label": "sess:a1f",
+            "pos": 70
+          },
+          {
+            "id": "k4",
+            "label": "img:0042",
+            "pos": 96
+          },
+          {
+            "id": "k5",
+            "label": "feed:tl9",
+            "pos": 120
+          },
+          {
+            "id": "k6",
+            "label": "order:77",
+            "pos": 150
+          },
+          {
+            "id": "k7",
+            "label": "geo:IN-5",
+            "pos": 195
+          },
+          {
+            "id": "k8",
+            "label": "tok:9f2c",
+            "pos": 240
+          },
+          {
+            "id": "k9",
+            "label": "page:idx",
+            "pos": 290
+          },
+          {
+            "id": "k10",
+            "label": "cfg:prod",
+            "pos": 350
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "place",
+            "keys": [
+              "k1",
+              "k2",
+              "k3",
+              "k4",
+              "k5",
+              "k6",
+              "k7",
+              "k8"
+            ]
+          },
+          {
+            "at": "more",
+            "do": "place",
+            "keys": [
+              "k9",
+              "k10"
+            ]
+          },
+          {
+            "at": "range",
+            "do": "arc",
+            "from": 262,
+            "to": 10
+          },
+          {
+            "at": "range",
+            "do": "highlight",
+            "ids": [
+              "a1",
+              "k9",
+              "k10",
+              "c2",
+              "k8",
+              "b1",
+              "k1",
+              "k2"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "fix",
+            "do": "note",
+            "text": "One node owns 30% of the whole ring!",
+            "color": "pink"
+          },
+          {
+            "at": "join",
+            "do": "clear"
+          },
+          {
+            "at": "join",
+            "do": "add",
+            "node": "d2"
+          },
+          {
+            "at": "again",
+            "do": "add",
+            "node": "d1"
+          },
+          {
+            "at": "look",
+            "do": "place",
+            "keys": [
+              "k1",
+              "k5"
+            ]
+          },
+          {
+            "at": "dies",
+            "do": "remove",
+            "node": "a1"
+          },
+          {
+            "at": "dies",
+            "do": "note",
+            "text": "Its keys walk on to the next node",
+            "color": "red"
+          },
+          {
+            "at": "back",
+            "do": "add",
+            "node": "a1"
+          },
+          {
+            "at": "whole",
+            "do": "arc",
+            "from": 0,
+            "to": 0,
+            "color": "green"
+          },
+          {
+            "at": "@end",
+            "do": "remove",
+            "node": "b2"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Three cache servers share one hash ring, and each sits on it twice: virtual nodes. Two {more}more keys land and walk clockwise to the first node they meet. One node owns {range}this whole stretch, far more than its share. That is {fix}what virtual nodes fix. A fourth server {join}joins here, and {again}here too, taking a slice from two neighbours. A {look}lookup is still one clockwise walk. When a virtual node {dies}dies, its keys walk on, and when it {back}returns they come straight back. The pieces still cover {whole}the entire ring."
+      }
+    },
+    {
+      "id": "pair",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {
+            "id": "a",
+            "label": "A",
+            "pos": 0
+          },
+          {
+            "id": "b",
+            "label": "B",
+            "pos": 180
+          }
+        ],
+        "keys": [
+          {
+            "id": "k",
+            "label": "k",
+            "pos": 359
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "arc",
+            "from": 0,
+            "to": 180
+          },
+          {
+            "at": "one",
+            "do": "place",
+            "keys": [
+              "k"
+            ]
+          },
+          {
+            "at": "two",
+            "do": "highlight",
+            "ids": [
+              "a",
+              "k"
+            ]
+          },
+          {
+            "at": "three",
+            "do": "note",
+            "text": "Idle"
+          },
+          {
+            "at": "@100%",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "With only two plain nodes, the split is rarely fair. One {one}key sits right next to its {two}owner, while the other node {three}waits, idle."
+      }
+    },
+    {
+      "id": "fair",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {
+            "id": "w",
+            "label": "West",
+            "pos": 300,
+            "color": "blue"
+          },
+          {
+            "id": "x",
+            "label": "us-east1",
+            "pos": 80
+          },
+          {
+            "id": "y",
+            "label": "eu-west",
+            "pos": 100
+          },
+          {
+            "id": "v",
+            "label": "ap-south",
+            "pos": 200,
+            "hidden": true
+          }
+        ],
+        "keys": [
+          {
+            "id": "p1",
+            "label": "a",
+            "pos": 10
+          },
+          {
+            "id": "p2",
+            "label": "bb",
+            "pos": 60
+          },
+          {
+            "id": "p3",
+            "label": "ccc",
+            "pos": 88
+          },
+          {
+            "id": "p4",
+            "label": "key:4",
+            "pos": 150
+          },
+          {
+            "id": "p5",
+            "label": "key:5",
+            "pos": 190
+          },
+          {
+            "id": "p6",
+            "label": "key:6",
+            "pos": 250
+          }
+        ],
+        "steps": [
+          {
+            "at": "drop",
+            "do": "place",
+            "keys": [
+              "p1",
+              "p2",
+              "p3",
+              "p4",
+              "p5",
+              "p6"
+            ]
+          },
+          {
+            "at": "drop",
+            "do": "add",
+            "node": "v"
+          },
+          {
+            "at": "glow",
+            "do": "highlight",
+            "ids": [
+              "p4",
+              "p5",
+              "v"
+            ]
+          },
+          {
+            "at": "glow",
+            "do": "note",
+            "text": "Each server holds a fair share"
+          },
+          {
+            "at": "lose",
+            "do": "clear"
+          },
+          {
+            "at": "lose",
+            "do": "remove",
+            "node": "w"
+          },
+          {
+            "at": "lose2",
+            "do": "remove",
+            "node": "x"
+          },
+          {
+            "at": "lose3",
+            "do": "remove",
+            "node": "y"
+          },
+          {
+            "at": "lose4",
+            "do": "remove",
+            "node": "v"
+          },
+          {
+            "at": "lose4",
+            "do": "note",
+            "text": "NO NODES LEFT: KEYS HAVE NO OWNER!!!",
+            "color": "red"
+          },
+          {
+            "at": "heal",
+            "do": "add",
+            "node": "w"
+          },
+          {
+            "at": "heal",
+            "do": "arc",
+            "from": 300,
+            "to": 300,
+            "color": "blue"
+          },
+          {
+            "at": "@end",
+            "do": "highlight",
+            "ids": [
+              "w"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "@end",
+            "do": "note",
+            "text": "One node owns every key",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now six keys {drop}drop just as a new node joins: each dot goes straight to the right owner, and {glow}every server holds a fair share. Lose {lose}one node, then {lose2}another, then {lose3}a third, and the keys keep walking on. Lose the {lose4}last and nothing owns them, until one {heal}returns and takes the whole ring."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Virtual nodes on a hash ring in 59 seconds",
+      "description": "Why every server sits on a consistent-hashing ring many times, and what that does to the load.\n\nOne system design concept every day, explained with animated diagrams.",
+      "tags": [
+        "consistent hashing",
+        "virtual nodes",
+        "system design",
+        "distributed systems",
+        "hash ring"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#consistenthashing",
+        "#backend"
+      ]
+    }
+  }
+}
