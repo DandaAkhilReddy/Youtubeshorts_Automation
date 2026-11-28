@@ -17,6 +17,7 @@ import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming} from '../src/core/timing';
 import {formatIssues, validateStoryboard} from '../src/core/validate';
 import {renderStills} from '../src/render/render';
+import {lintStoryboard} from '../src/video/lint';
 
 const captions = process.argv.includes('--captions');
 const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2).filter((arg) => arg !== '--captions');
@@ -32,6 +33,9 @@ if (!isLanguage(language)) {
 const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
+// Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
+const layoutIssues = lintStoryboard(result.storyboard);
+if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
 
 const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: captions}, episode: 1});
 for (const scene of props.scenes) {
