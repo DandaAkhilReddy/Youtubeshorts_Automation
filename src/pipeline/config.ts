@@ -1,0 +1,87 @@
+import fs from 'node:fs';
+import {z} from 'zod';
+import type {Brand} from '../core/brand';
+import {LANGUAGES, type Language} from '../core/languages';
+import {colorSchema} from '../core/storyboard';
+import {PATHS} from './paths';
+
+const voiceRefSchema = z.strictObject({
+  /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. */
+  id: z.string().min(1),
+  name: z.string(),
+});
+
+const channelSchema = z.strictObject({
+  /** The channel a language uploads to. When set, an upload is refused if the token belongs to another channel. */
+  channelId: z.string().nullable(),
+  /** Playlist every upload in this language is added to. */
+  playlistId: z.string().nullable(),
+  /** Shown on the end card, e.g. "@yourchannel". */
+  handle: z.string().nullable(),
+});
+
+export const configSchema = z.strictObject({
+  brand: z.strictObject({
+    seriesName: z.string().min(1).max(24),
+    endCard: z.string().max(34),
+    accent: colorSchema,
+    burnCaptions: z.boolean(),
+  }),
+  /** Languages the daily run produces, in order. */
+  languages: z.array(z.enum(LANGUAGES)).min(1),
+  voice: z.strictObject({
+    model: z.string().min(1),
+    stability: z.number().min(0).max(1),
+    similarityBoost: z.number().min(0).max(1),
+    seed: z.number().int().min(0),
+    voices: z.strictObject({en: voiceRefSchema, hi: voiceRefSchema, te: voiceRefSchema}),
+  }),
+  audio: z.strictObject({
+    /** "pad" for the built-in generated bed, "none" for voice only, or a path to your own track. */
+    music: z.string().min(1),
+    musicGainDb: z.number().min(-60).max(0),
+    targetLufs: z.number().min(-24).max(-9),
+  }),
+  youtube: z.strictObject({
+    /** Uploads stay private until this is changed. "public" publishes immediately. */
+    privacyStatus: z.enum(['private', 'unlisted', 'public']),
+    /**
+     * With privacyStatus "private": schedule each upload to go public this many hours
+     * later, which leaves a window to watch it first. Null keeps it private until you publish it.
+     */
+    publishAfterHours: z.number().min(0.25).max(720).nullable(),
+    categoryId: z.string().regex(/^\d+$/),
+    containsSyntheticMedia: z.boolean(),
+    notifySubscribers: z.boolean(),
+    uploadCaptions: z.boolean(),
+    channels: z.strictObject({en: channelSchema, hi: channelSchema, te: channelSchema}),
+  }),
+  llm: z.strictObject({
+    provider: z.enum(['anthropic', 'foundry']),
+    model: z.string().min(1),
+    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
+  }),
+});
+
+export type Config = z.infer<typeof configSchema>;
+
+export function loadConfig(file: string = PATHS.config): Config {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`Could not read ${file}: ${(error as Error).message}`);
+  }
+  const parsed = configSchema.safeParse(raw);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
+    throw new Error(`config/channel.json is invalid:\n${lines.join('\n')}`);
+  }
+  return parsed.data;
+}
+
+/** The brand as the renderer wants it, with the end-card handle of the language's own channel. */
+export const brandFor = (config: Config, language: Language): Brand => ({
+  ...config.brand,
+  handle: config.youtube.channels[language].handle,
+});

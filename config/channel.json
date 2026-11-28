@@ -1,0 +1,68 @@
+{
+  "brand": {
+    "seriesName": "SYSTEM DESIGN · 59s",
+    "endCard": "One concept a day. Follow.",
+    "accent": "cyan",
+    "burnCaptions": false
+  },
+  "languages": [
+    "en",
+    "hi",
+    "te"
+  ],
+  "voice": {
+    "model": "eleven_v4",
+    "stability": 0.5,
+    "similarityBoost": 0.75,
+    "seed": 59,
+    "voices": {
+      "en": {
+        "id": "UgBBYS2sOqTuMpoF3BR0",
+        "name": "Mark - Natural Conversations"
+      },
+      "hi": {
+        "id": "FZkK3TvQ0pjyDmT8fzIW",
+        "name": "Bunty - Punchy, Crisp and Reel King"
+      },
+      "te": {
+        "id": "ge94MQm6fYaUCnxz1us6",
+        "name": "Srinu - Energetic, Confident Telugu"
+      }
+    }
+  },
+  "audio": {
+    "music": "pad",
+    "musicGainDb": -16,
+    "targetLufs": -14
+  },
+  "youtube": {
+    "privacyStatus": "private",
+    "publishAfterHours": null,
+    "categoryId": "27",
+    "containsSyntheticMedia": false,
+    "notifySubscribers": true,
+    "uploadCaptions": true,
+    "channels": {
+      "en": {
+        "channelId": null,
+        "playlistId": null,
+        "handle": null
+      },
+      "hi": {
+        "channelId": null,
+        "playlistId": null,
+        "handle": null
+      },
+      "te": {
+        "channelId": null,
+        "playlistId": null,
+        "handle": null
+      }
+    }
+  },
+  "llm": {
+    "provider": "anthropic",
+    "model": "claude-opus-5-5",
+    "effort": "high"
+  }
+}

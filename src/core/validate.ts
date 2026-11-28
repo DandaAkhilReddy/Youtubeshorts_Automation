@@ -1,0 +1,319 @@
+/**
+ * Everything the schema cannot express: ids that must resolve, cues that must
+ * exist in every language, messages that need an edge to travel along, and
+ * narration that has to fit in 59 seconds.
+ */
+import {z} from 'zod';
+import {MAX_TEMPO, MAX_VOICE_S, MIN_VOICE_S} from './constants';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
+import {parseNarration} from './narration';
+import {
+  storyboardSchema,
+  type DiagramVisual,
+  type LogVisual,
+  type RingVisual,
+  type Scene,
+  type SequenceVisual,
+  type Storyboard,
+} from './storyboard';
+import {estimateSpeechSeconds} from './timing';
+
+export type Issue = {
+  level: 'error' | 'warning';
+  /** Where in the storyboard, e.g. `scenes[2].visual.steps[4]`. */
+  path: string;
+  message: string;
+};
+
+export type ValidationResult =
+  | {ok: true; storyboard: Storyboard; issues: Issue[]}
+  | {ok: false; storyboard: null; issues: Issue[]};
+
+const SPECIAL_AT = /^@/;
+
+const duplicates = (ids: string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+
+/** Languages for which this storyboard carries narration. English is always one of them. */
+export function storyboardLanguages(storyboard: Storyboard): Language[] {
+  return LANGUAGES.filter((language) => storyboard.scenes.some((scene) => scene.narration[language] !== undefined));
+}
+
+function checkDiagram(visual: DiagramVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const nodeIds = visual.nodes.map((n) => n.id);
+  const groupIds = (visual.groups ?? []).map((g) => g.id);
+  const nodeSet = new Set(nodeIds);
+  for (const id of duplicates([...nodeIds, ...groupIds])) add('error', `${path}.nodes`, `id "${id}" is used more than once`);
+
+  const placed = visual.rows.flat();
+  for (const id of duplicates(placed)) add('error', `${path}.rows`, `node "${id}" appears in rows more than once`);
+  for (const id of placed) if (!nodeSet.has(id)) add('error', `${path}.rows`, `rows mention "${id}", which is not a node`);
+  for (const id of nodeIds) if (!placed.includes(id)) add('error', `${path}.rows`, `node "${id}" is missing from rows`);
+
+  const edgeKey = (a: string, b: string): string => `${a}>${b}`;
+  const edges = new Set<string>();
+  (visual.edges ?? []).forEach((edge, i) => {
+    for (const end of [edge.from, edge.to]) {
+      if (!nodeSet.has(end)) add('error', `${path}.edges[${i}]`, `edge refers to "${end}", which is not a node`);
+    }
+    if (edge.from === edge.to) add('error', `${path}.edges[${i}]`, 'an edge cannot connect a node to itself');
+    if (edges.has(edgeKey(edge.from, edge.to)) || edges.has(edgeKey(edge.to, edge.from))) {
+      add('error', `${path}.edges[${i}]`, `there is already an edge between "${edge.from}" and "${edge.to}"`);
+    }
+    edges.add(edgeKey(edge.from, edge.to));
+  });
+  const connected = (a: string, b: string): boolean => edges.has(edgeKey(a, b)) || edges.has(edgeKey(b, a));
+
+  (visual.groups ?? []).forEach((group, i) => {
+    for (const member of group.members) {
+      if (!nodeSet.has(member)) add('error', `${path}.groups[${i}]`, `group member "${member}" is not a node`);
+    }
+  });
+
+  const checkRef = (ref: string, p: string): void => {
+    if (ref.includes('>')) {
+      const [a, b] = ref.split('>') as [string, string];
+      if (!connected(a, b)) add('error', p, `"${ref}" is not an edge in this diagram`);
+    } else if (!nodeSet.has(ref) && !groupIds.includes(ref)) {
+      add('error', p, `"${ref}" is not a node or group in this diagram`);
+    }
+  };
+  const checkNode = (id: string, p: string): void => {
+    if (!nodeSet.has(id)) add('error', p, `"${id}" is not a node in this diagram`);
+  };
+
+  (visual.steps ?? []).forEach((s, i) => {
+    const p = `${path}.steps[${i}]`;
+    switch (s.do) {
+      case 'show':
+      case 'hide':
+      case 'highlight':
+      case 'pulse':
+      case 'dim':
+        s.ids.forEach((ref) => checkRef(ref, p));
+        break;
+      case 'send':
+        s.path.forEach((id) => checkNode(id, p));
+        for (let k = 1; k < s.path.length; k++) {
+          const a = s.path[k - 1]!;
+          const b = s.path[k]!;
+          if (nodeSet.has(a) && nodeSet.has(b) && !connected(a, b)) {
+            add('error', p, `send goes from "${a}" to "${b}" but there is no edge between them`);
+          }
+        }
+        break;
+      case 'broadcast':
+        checkNode(s.from, p);
+        for (const target of s.to) {
+          checkNode(target, p);
+          if (nodeSet.has(s.from) && nodeSet.has(target) && !connected(s.from, target)) {
+            add('error', p, `broadcast goes from "${s.from}" to "${target}" but there is no edge between them`);
+          }
+        }
+        break;
+      case 'fail':
+      case 'recover':
+        s.ids.forEach((id) => checkNode(id, p));
+        break;
+      case 'badge':
+      case 'set':
+      case 'store':
+        checkNode(s.id, p);
+        break;
+      case 'note':
+        if (s.near !== undefined) checkNode(s.near, p);
+        break;
+      case 'clear':
+        break;
+    }
+  });
+}
+
+function checkSequence(visual: SequenceVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const ids = visual.actors.map((a) => a.id);
+  for (const id of duplicates(ids)) add('error', `${path}.actors`, `actor id "${id}" is used more than once`);
+  visual.messages.forEach((message, i) => {
+    for (const end of [message.from, message.to]) {
+      if (!ids.includes(end)) add('error', `${path}.messages[${i}]`, `"${end}" is not an actor`);
+    }
+  });
+}
+
+function checkRing(visual: RingVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const nodeIds = visual.nodes.map((n) => n.id);
+  const keyIds = (visual.keys ?? []).map((k) => k.id);
+  for (const id of duplicates([...nodeIds, ...keyIds])) add('error', path, `id "${id}" is used more than once`);
+  if (visual.nodes.every((n) => n.hidden)) add('error', `${path}.nodes`, 'at least one ring node must be visible from the start');
+  const positions = visual.nodes.map((n) => n.pos);
+  if (new Set(positions).size !== positions.length) add('error', `${path}.nodes`, 'two ring nodes share the same position');
+
+  (visual.steps ?? []).forEach((s, i) => {
+    const p = `${path}.steps[${i}]`;
+    switch (s.do) {
+      case 'place':
+        for (const key of s.keys) if (!keyIds.includes(key)) add('error', p, `"${key}" is not a key on this ring`);
+        break;
+      case 'add': {
+        const node = visual.nodes.find((n) => n.id === s.node);
+        if (!node) add('error', p, `"${s.node}" is not a node on this ring`);
+        else if (!node.hidden) add('warning', p, `node "${s.node}" is added by a step but is not marked hidden, so it is visible from the start`);
+        break;
+      }
+      case 'remove':
+        if (!nodeIds.includes(s.node)) add('error', p, `"${s.node}" is not a node on this ring`);
+        break;
+      case 'highlight':
+        for (const id of s.ids) {
+          if (!nodeIds.includes(id) && !keyIds.includes(id)) add('error', p, `"${id}" is not a node or key on this ring`);
+        }
+        break;
+      case 'arc':
+      case 'clear':
+      case 'note':
+        break;
+    }
+  });
+}
+
+function checkLog(visual: LogVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const ids = visual.lanes.map((l) => l.id);
+  const capacity = visual.capacity ?? 6;
+  for (const id of duplicates(ids)) add('error', `${path}.lanes`, `lane id "${id}" is used more than once`);
+  const lane = (id: string, p: string): void => {
+    if (!ids.includes(id)) add('error', p, `"${id}" is not a lane`);
+  };
+  (visual.steps ?? []).forEach((s, i) => {
+    const p = `${path}.steps[${i}]`;
+    switch (s.do) {
+      case 'append':
+      case 'truncate':
+      case 'fail':
+      case 'recover':
+        lane(s.lane, p);
+        break;
+      case 'read':
+        lane(s.lane, p);
+        if (s.index > capacity) add('error', p, `index ${s.index} is beyond the lane capacity of ${capacity}`);
+        break;
+      case 'replicate':
+        lane(s.from, p);
+        s.to.forEach((id) => lane(id, p));
+        break;
+      case 'commit':
+        if (s.index > capacity) add('error', p, `index ${s.index} is beyond the lane capacity of ${capacity}`);
+        break;
+      case 'highlight':
+        s.lanes.forEach((id) => lane(id, p));
+        break;
+      case 'clear':
+      case 'note':
+        break;
+    }
+  });
+}
+
+/** Every `at` value used by a scene's visual. */
+export function sceneCueRefs(scene: Scene): Array<{at: string; path: string}> {
+  const visual = scene.visual;
+  const steps = visual.type === 'sequence' ? visual.messages : (visual.steps ?? []);
+  const key = visual.type === 'sequence' ? 'messages' : 'steps';
+  return steps.map((s, i) => ({at: s.at, path: `visual.${key}[${i}]`}));
+}
+
+/** Semantic checks on a storyboard that already matches the schema. */
+export function checkStoryboard(storyboard: Storyboard): Issue[] {
+  const issues: Issue[] = [];
+  const add = (level: Issue['level'], path: string, message: string): void => {
+    issues.push({level, path, message});
+  };
+
+  for (const id of duplicates(storyboard.scenes.map((s) => s.id))) {
+    add('error', 'scenes', `scene id "${id}" is used more than once`);
+  }
+
+  const languages = storyboardLanguages(storyboard);
+
+  storyboard.scenes.forEach((scene, index) => {
+    const path = `scenes[${index}]`;
+    switch (scene.visual.type) {
+      case 'diagram':
+        checkDiagram(scene.visual, `${path}.visual`, add);
+        break;
+      case 'sequence':
+        checkSequence(scene.visual, `${path}.visual`, add);
+        break;
+      case 'ring':
+        checkRing(scene.visual, `${path}.visual`, add);
+        break;
+      case 'log':
+        checkLog(scene.visual, `${path}.visual`, add);
+        break;
+    }
+
+    const refs = sceneCueRefs(scene);
+    const used = new Set(refs.filter((r) => !SPECIAL_AT.test(r.at)).map((r) => r.at));
+
+    for (const language of languages) {
+      const raw = scene.narration[language];
+      const p = `${path}.narration.${language}`;
+      if (raw === undefined) {
+        add('error', p, `scene "${scene.id}" has no ${LANGUAGE_INFO[language].name} narration, but other scenes do`);
+        continue;
+      }
+      const parsed = parseNarration(raw);
+      for (const id of parsed.duplicates) add('error', p, `cue marker {${id}} appears more than once`);
+      for (const fragment of parsed.malformed) {
+        add('error', p, `"${fragment}" looks like a broken cue marker; markers are written {like-this}`);
+      }
+      if (parsed.text.length === 0) add('error', p, 'narration has no spoken text');
+      for (const id of used) {
+        if (!(id in parsed.cues)) add('error', p, `a step fires at cue "${id}" but the narration has no {${id}} marker`);
+      }
+      for (const id of parsed.order) {
+        if (!used.has(id)) add('warning', p, `cue marker {${id}} is not used by any step`);
+      }
+    }
+  });
+
+  for (const language of languages) {
+    if (storyboard.youtube[language] === undefined) {
+      add('error', `youtube.${language}`, `missing YouTube title and description for ${LANGUAGE_INFO[language].name}`);
+    }
+    const seconds = estimateSpeechSeconds(storyboard, language);
+    const p = `narration.${language}`;
+    if (seconds > MAX_VOICE_S * MAX_TEMPO) {
+      add(
+        'error',
+        p,
+        `${LANGUAGE_INFO[language].name} narration is estimated at ${seconds.toFixed(0)}s; at most ${MAX_VOICE_S.toFixed(0)}s fits. Cut about ${Math.ceil((1 - MAX_VOICE_S / seconds) * 100)}% of the words.`,
+      );
+    } else if (seconds > MAX_VOICE_S) {
+      add('warning', p, `${LANGUAGE_INFO[language].name} narration is estimated at ${seconds.toFixed(0)}s, slightly over the ${MAX_VOICE_S.toFixed(0)}s budget; the take may need speeding up.`);
+    } else if (seconds < MIN_VOICE_S) {
+      add('warning', p, `${LANGUAGE_INFO[language].name} narration is estimated at only ${seconds.toFixed(0)}s; aim for 50 to 56 seconds so the video does not feel empty.`);
+    }
+  }
+
+  return issues;
+}
+
+/** Parse unknown JSON into a storyboard and run every check. */
+export function validateStoryboard(input: unknown): ValidationResult {
+  const parsed = storyboardSchema.safeParse(input);
+  if (!parsed.success) {
+    const issues: Issue[] = parsed.error.issues.map((issue) => ({
+      level: 'error',
+      path: issue.path.map((part, i) => (typeof part === 'number' ? `[${part}]` : `${i === 0 ? '' : '.'}${String(part)}`)).join(''),
+      message: issue.message,
+    }));
+    return {ok: false, storyboard: null, issues};
+  }
+  const issues = checkStoryboard(parsed.data);
+  if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues};
+  return {ok: true, storyboard: parsed.data, issues};
+}
+
+export const formatIssues = (issues: Issue[]): string =>
+  issues.map((issue) => `${issue.level.toUpperCase()} ${issue.path}: ${issue.message}`).join('\n');
+
+/** JSON Schema of the storyboard format, for prompts, MCP tool descriptions and editors. */
+export const storyboardJsonSchema = (): unknown => z.toJSONSchema(storyboardSchema);

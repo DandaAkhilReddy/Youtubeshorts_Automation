@@ -1,5 +1,194 @@
 # YouTube Shorts Automation
 
-Automated 59-second system design Shorts in English, Hindi and Telugu.
+One system-design concept a day, explained in exactly 59 seconds with an animated diagram, in English, Hindi and Telugu.
 
-The project is being added through a pull request.
+Each topic has one **storyboard**: a diagram script (boxes, arrows, messages moving between them) plus a narration per language. The same animation is rendered for every language; only the voice changes, and every animation step fires on the matching spoken word in that language.
+
+```
+topic ──▶ storyboard ──▶ voice-over ──▶ timeline ──▶ animation ──▶ mix + mux ──▶ verify ──▶ upload
+          Claude          ElevenLabs     59.000 s     Remotion      ffmpeg        hard gate   YouTube
+          (or you)        + timestamps   exactly      1080×1920                   on the file (3 channels)
+```
+
+## What you need
+
+| What | Used for | Where it lives |
+|---|---|---|
+| ElevenLabs API key | Voice-over in three languages | `.env` locally, a repository secret in GitHub Actions, a network secret in the Claude Code cloud environment |
+| Claude API key (or Claude through Microsoft Foundry) | Writing a storyboard when a topic has none yet | Repository secret. Not needed if you write storyboards yourself or in a Claude Code session |
+| YouTube Data API OAuth client + one refresh token per channel | Uploading | Repository secrets. One-time setup: [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md) |
+| Node 22 and ffmpeg | Running anything | Your machine or the CI runner |
+
+## Quick start
+
+```bash
+npm ci
+```
+
+```bash
+cp .env.example .env
+```
+
+Fill in `ELEVENLABS_API_KEY` in `.env`, then:
+
+```bash
+npm run yts -- validate
+```
+
+```bash
+npm run yts -- stills load-balancing -l en -f 0,520,1180
+```
+
+```bash
+npm run yts -- produce load-balancing --silent -l en
+```
+
+```bash
+npm run yts -- produce load-balancing -l en
+```
+
+The first three cost nothing. The last one generates the real voice-over (about 860 ElevenLabs credits for the English sample) and writes `out/load-balancing/en/load-balancing-en.mp4`. A take is cached in `.cache/tts`, so re-rendering the same narration is free.
+
+| Command | What it does |
+|---|---|
+| `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length |
+| `npm run yts -- stills <topic> -l <lang> -f <frames>` | Renders preview frames (free) |
+| `npm run yts -- produce <topic> [-l <lang>] [--silent]` | Makes the finished video and verifies it |
+| `npm run yts -- verify <file>` | Runs the 59.000 s gate on any MP4 |
+| `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
+| `npm run yts -- daily [--no-upload] [--topic <id>]` | The whole daily run |
+| `npm run yts -- topics [--next]` | The curriculum and what is published |
+| `npm run yts -- voices` / `credits` | Voices in your ElevenLabs account / credits left |
+| `npm run yts -- guide` | Prints the storyboard authoring guide |
+| `npm run studio` | Opens Remotion Studio to scrub through the animation |
+| `npm run check` | Typecheck and tests |
+
+## How a video is made
+
+1. **Storyboard** (`content/storyboards/<topic>.json`). Scenes are diagrams of four kinds: `diagram` (boxes and arrows), `sequence` (who says what to whom), `ring` (consistent hashing), `log` (append-only logs). Each scene has a list of steps (`send`, `fail`, `highlight`, `badge`, …) and a narration per language. A cue marker in the narration, such as `{lb}`, ties a step to the word spoken after it. [docs/STORYBOARD_GUIDE.md](docs/STORYBOARD_GUIDE.md) is the full authoring guide.
+2. **Voice** (`src/tts`). The narration of all scenes goes to ElevenLabs in one request with character timestamps. Those timestamps give the second at which every cue word is spoken.
+3. **Timeline** (`src/core/timing.ts`). The take is cut in the pauses between scenes and laid out on a 59-second timeline: 0.3 s lead-in, spare time shared out as pauses between scenes, at least 1.5 s held at the end. A take that runs slightly long is sped up by at most 7%; anything longer is rejected and the script is tightened, because a rushed voice is worse than a shorter script.
+4. **Animation** (`src/video`). Remotion renders 1770 frames at 30 fps. Every component draws from a pure function of the frame number, so renders are reproducible. Fonts are bundled; nothing is fetched at render time.
+5. **Mix and mux** (`src/audio`, `src/render/mux.ts`). Voice plus an optional quiet background bed, ducked under the voice, normalised to −14 LUFS, as exactly 2,832,000 samples. The video stream is copied untouched and the audio is attached.
+6. **Verify** (`src/render/verify.ts`). The finished file must have exactly 1770 frames, 30 fps, 1080×1920, container, video and audio durations of 59.000 s, sound all the way through, and sane loudness. A file that fails is never uploaded.
+7. **Upload** (`src/youtube`). Each language goes to its own channel with its own title, description, tags and caption track. The channel a token belongs to is checked before every upload, privacy is always sent explicitly, and the result is recorded in `content/ledger.json`.
+
+### Why 59.000 s is exact
+
+The video is a fixed 1770 frames. The audio is assembled by sample index to exactly 59 × 48,000 samples before it is encoded. `tests/integration/final-file.test.ts` builds a file this way and checks that one frame short, the wrong size, or audio that stops early are all rejected.
+
+## Languages and voices
+
+`config/channel.json` holds the voice per language:
+
+| Language | Default voice | Measured pace |
+|---|---|---|
+| English | Mark - Natural Conversations | 15.8 chars/s |
+| Hindi | Bunty - Punchy, Crisp and Reel King | 14.7 chars/s |
+| Telugu | Srinu - Energetic, Confident Telugu | 14.7 chars/s |
+
+All use the `eleven_v4` model, the only current ElevenLabs family that speaks Telugu. To change a voice, put another voice id in `config/channel.json` (`npm run yts -- voices` lists the ones in your account; any Voice Library id works on a paid plan). Your own cloned voice works too; set `youtube.containsSyntheticMedia` according to YouTube's disclosure rules if you use a clone of a real person.
+
+Hindi and Telugu narration is conversational and code-mixed: native script, with technical terms left in English. Diagram labels are English in every language. Nothing of the narration is drawn on screen; a caption track is uploaded with each video instead. Set `brand.burnCaptions` to `true` if you want word-by-word subtitles drawn into the video.
+
+The background bed is generated by code (`src/audio/synth.ts`), so it has no licence attached. Set `audio.music` to `"none"` for voice only, or to a path to your own track.
+
+## Posting every day
+
+`.github/workflows/daily.yml` runs once a day (17:47 IST) and on demand from the Actions tab. It picks the first topic in `content/curriculum.json` that is not in `content/ledger.json`, writes its storyboard with Claude if there is none, produces and verifies one video per language, uploads each to its channel, and commits the ledger and any new storyboard.
+
+Add these under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|---|---|
+| `ELEVENLABS_API_KEY` | ElevenLabs key |
+| `ANTHROPIC_API_KEY` | Claude API key |
+| `YT_CLIENT_ID`, `YT_CLIENT_SECRET` | The OAuth client from Google Cloud |
+| `YT_REFRESH_TOKEN_EN`, `YT_REFRESH_TOKEN_HI`, `YT_REFRESH_TOKEN_TE` | One per channel, from `scripts/youtube-auth.ts` |
+
+Then fill in `youtube.channels` in `config/channel.json` (channel id, optional playlist id, the handle shown on the end card).
+
+**Uploads are private until you say otherwise.** `youtube.privacyStatus` starts as `"private"`. Two ways to go live:
+
+- Set `youtube.publishAfterHours` (for example `6`): each upload is scheduled to go public that many hours later, which leaves you a window to watch it first.
+- Set `youtube.privacyStatus` to `"public"`: uploads publish immediately.
+
+To make topics ahead of time and review them, write or generate their storyboards, look at `stills`, and commit them. The daily job uses a committed storyboard as it is.
+
+## MCP server
+
+The pipeline is also an MCP server, so an agent can run it through tool calls:
+
+```bash
+npm run mcp
+```
+
+`.mcp.json` registers it for Claude Code in this repository. For another MCP client, the command is `npx tsx src/mcp/server.ts`, run from the repository root.
+
+| Tool | What it does |
+|---|---|
+| `list_topics`, `next_topic` | The curriculum and what to make next |
+| `get_storyboard_guide` | The authoring guide and JSON Schema |
+| `get_storyboard`, `validate_storyboard`, `save_storyboard` | Read, check and write storyboards |
+| `preview_frames` | Renders frames and returns them as images |
+| `write_storyboard` | Has the configured Claude model write a storyboard |
+| `voice_credits` | ElevenLabs credits left |
+| `produce_short` | Voice, render, mix, verify (spends credits with `voice: "tts"`) |
+| `verify_short` | The 59.000 s gate |
+| `upload_short` | Uploads to YouTube; requires `confirm: true` |
+
+## Claude Code cloud environment
+
+The `YoutubeShorts_Automation` environment is set up for building and rendering:
+
+- **Setup script**: makes sure ffmpeg is present and runs `npm ci`.
+- **Network**: limited to the default allowlist (package registries, GitHub, Google APIs). No extra hosts are needed.
+- **Secret**: the ElevenLabs key is a network secret for `api.elevenlabs.io`. The proxy adds it to requests, so the key is never inside the session.
+- **Variable**: `ELEVENLABS_API_KEY=proxy-injected`, a placeholder the SDK needs in order to start.
+
+There is deliberately no Claude API key and no YouTube credential in that environment: a session can write storyboards itself, and uploads happen in GitHub Actions where the secrets are encrypted.
+
+## Costs
+
+| Item | Per day (3 languages) | Per month |
+|---|---|---|
+| ElevenLabs `eleven_v4` | about 2,400 credits | about 71,000 credits: needs the Creator plan (121,000). Starter (30,000) covers one video a day |
+| Claude (storyboard writing) | well under $1 | |
+| GitHub Actions | about 15 minutes | free on a public repository |
+| Remotion | | free for individuals and companies of up to three people |
+
+Switching `voice.model` to `eleven_v4_turbo` halves the ElevenLabs cost.
+
+## Keeping the channels healthy
+
+YouTube's spam and monetisation policies name mass-produced, templated, AI-narrated content as something they remove or demonetise, and they apply to networks of channels too. What keeps this project on the right side:
+
+- A hand-curated curriculum where every topic is a distinct idea, and a bespoke diagram per topic.
+- Review before publishing: uploads default to private.
+- Your own angle. Edit the storyboards. Use examples from systems you have built. Consider your own voice.
+- Do not post the same video twice, and do not let the ledger get out of sync with the channels.
+
+`docs/YOUTUBE_SETUP.md` covers the policy details, quotas and the consent-screen choices for three channels.
+
+## Project layout
+
+```
+config/channel.json        brand, voices, YouTube settings, model
+content/curriculum.json    ordered topics
+content/storyboards/       one JSON per topic
+content/ledger.json        what has been published (written by the daily job)
+src/core/                  storyboard schema, validation, cue parsing, 59 s timeline (no Node APIs)
+src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log)
+src/tts/                   ElevenLabs client, take -> timing
+src/audio/                 sample-exact assembly, background bed, mix
+src/render/                render, mux, verify
+src/llm/                   storyboard writer and authoring guide
+src/youtube/               metadata, upload, one-time consent
+src/pipeline/              produce, daily, topics, config
+src/mcp/server.ts          the MCP server
+src/cli.ts                 the command line
+scripts/                   stills preview, font generation, YouTube consent
+tests/                     unit and integration tests
+```
+
+Fonts (Anek Latin, Anek Devanagari, Anek Telugu, JetBrains Mono) are bundled from `@fontsource` packages under the SIL Open Font License.

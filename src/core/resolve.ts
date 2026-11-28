@@ -1,0 +1,209 @@
+/**
+ * Storyboard + voice timing -> the exact frame numbers the renderer draws from.
+ *
+ * Everything the composition needs is computed here, once, in plain data. The
+ * React components only ever ask "what does frame N look like", which keeps
+ * rendering deterministic.
+ */
+import type {Brand} from './brand';
+import {FPS, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
+import type {Language} from './languages';
+import type {
+  DiagramStep,
+  DiagramVisual,
+  LogStep,
+  LogVisual,
+  RingStep,
+  RingVisual,
+  Scene,
+  SequenceVisual,
+  Storyboard,
+} from './storyboard';
+import type {SceneTiming, VoiceTiming} from './timing';
+
+/** A step with its cue replaced by a frame number relative to the start of its scene. */
+export type WithFrame<T> = T extends unknown ? Omit<T, 'at'> & {frame: number} : never;
+
+export type ResolvedDiagram = Omit<DiagramVisual, 'steps'> & {steps: Array<WithFrame<DiagramStep>>};
+export type ResolvedSequence = Omit<SequenceVisual, 'messages'> & {
+  messages: Array<WithFrame<SequenceVisual['messages'][number]>>;
+};
+export type ResolvedRing = Omit<RingVisual, 'steps'> & {steps: Array<WithFrame<RingStep>>};
+export type ResolvedLog = Omit<LogVisual, 'steps'> & {steps: Array<WithFrame<LogStep>>};
+export type ResolvedVisual = ResolvedDiagram | ResolvedSequence | ResolvedRing | ResolvedLog;
+
+export type ResolvedScene = {
+  id: string;
+  /** First frame of the scene on the video timeline. */
+  from: number;
+  durationInFrames: number;
+  /** Frames, relative to `from`, between which this scene's narration is spoken. */
+  speechStart: number;
+  speechEnd: number;
+  visual: ResolvedVisual;
+};
+
+export type CaptionWord = {text: string; from: number; to: number};
+export type CaptionPage = {from: number; to: number; words: CaptionWord[]};
+
+/** Input props of the `Short` composition. Plain JSON. */
+export type RenderProps = {
+  topicId: string;
+  language: Language;
+  title: string;
+  kicker: string | null;
+  /** Opening stake line, or null for none. */
+  hook: string | null;
+  /** Position in the series, shown as "#012". Null hides it. */
+  episode: number | null;
+  scenes: ResolvedScene[];
+  /** Frame at which the narration ends and the end card appears. */
+  voiceEndFrame: number;
+  /** Subtitle pages; empty unless the brand asks for burned-in captions. */
+  captions: CaptionPage[];
+  brand: Brand;
+  /** Audio to play in Remotion Studio previews. Final renders are muted and get audio muxed in. */
+  audioSrc: string | null;
+};
+
+/** Shortest scene the layout will produce, so a transition always has room. */
+const MIN_SCENE_FRAMES = FPS;
+
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+
+function sceneStarts(timing: VoiceTiming): number[] {
+  const count = timing.scenes.length;
+  const starts: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const wanted = i === 0 ? 0 : framesFromSeconds(Math.max(0, timing.scenes[i]!.start - SCENE_PRE_ROLL_S));
+    const earliest = i === 0 ? 0 : starts[i - 1]! + MIN_SCENE_FRAMES;
+    const latest = TOTAL_FRAMES - (count - i) * MIN_SCENE_FRAMES;
+    starts.push(clamp(wanted, earliest, Math.max(earliest, latest)));
+  }
+  return starts;
+}
+
+function resolveAt(at: string, sceneTiming: SceneTiming, toFrame: (seconds: number) => number, where: string): number {
+  if (at === '@start') return 0;
+  if (at === '@end') return toFrame(sceneTiming.end);
+  const pct = /^@(\d+)%$/.exec(at);
+  if (pct) {
+    const fraction = Number(pct[1]) / 100;
+    return toFrame(sceneTiming.start + fraction * (sceneTiming.end - sceneTiming.start));
+  }
+  const seconds = sceneTiming.cueTimes[at];
+  if (seconds === undefined) {
+    throw new Error(`${where}: cue "${at}" has no timing. Does the narration contain a {${at}} marker?`);
+  }
+  return toFrame(seconds);
+}
+
+function withFrames<T extends {at: string}>(
+  steps: readonly T[],
+  sceneTiming: SceneTiming,
+  toFrame: (seconds: number) => number,
+  where: string,
+): Array<WithFrame<T>> {
+  return steps
+    .map((s, index) => {
+      const {at, ...rest} = s;
+      return {step: {...rest, frame: resolveAt(at, sceneTiming, toFrame, `${where}[${index}]`)}, index};
+    })
+    .sort((a, b) => a.step.frame - b.step.frame || a.index - b.index)
+    .map((entry) => entry.step as unknown as WithFrame<T>);
+}
+
+function resolveVisual(scene: Scene, sceneTiming: SceneTiming, toFrame: (seconds: number) => number): ResolvedVisual {
+  const where = `scene "${scene.id}"`;
+  const visual = scene.visual;
+  switch (visual.type) {
+    case 'diagram':
+      return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)};
+    case 'sequence':
+      return {...visual, messages: withFrames(visual.messages, sceneTiming, toFrame, where)};
+    case 'ring':
+      return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)};
+    case 'log':
+      return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)};
+  }
+}
+
+const CAPTION_MAX_WORDS = 3;
+const CAPTION_MAX_CHARS = 18;
+const CAPTION_HOLD_FRAMES = 8;
+
+/** Group words into short subtitle pages that never straddle two scenes. */
+export function buildCaptionPages(timing: VoiceTiming): CaptionPage[] {
+  const pages: CaptionPage[] = [];
+  for (const scene of timing.scenes) {
+    let current: CaptionWord[] = [];
+    let chars = 0;
+    const flush = (): void => {
+      if (current.length === 0) return;
+      pages.push({from: current[0]!.from, to: current[current.length - 1]!.to + CAPTION_HOLD_FRAMES, words: current});
+      current = [];
+      chars = 0;
+    };
+    for (const word of scene.words) {
+      const length = Array.from(word.text).length;
+      if (current.length >= CAPTION_MAX_WORDS || (current.length > 0 && chars + length > CAPTION_MAX_CHARS)) flush();
+      const from = framesFromSeconds(word.start);
+      current.push({text: word.text, from, to: Math.max(from + 1, framesFromSeconds(word.end))});
+      chars += length + 1;
+      if (/[.?!।,;:]$/u.test(word.text)) flush();
+    }
+    flush();
+  }
+  // A page never outlives the start of the next one.
+  for (let i = 0; i < pages.length - 1; i++) {
+    pages[i]!.to = Math.min(pages[i]!.to, pages[i + 1]!.from);
+  }
+  return pages.map((page) => ({...page, to: Math.min(page.to, TOTAL_FRAMES)}));
+}
+
+export type ResolveOptions = {
+  brand: Brand;
+  episode?: number | null;
+  audioSrc?: string | null;
+};
+
+export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, options: ResolveOptions): RenderProps {
+  if (timing.scenes.length !== storyboard.scenes.length) {
+    throw new Error(
+      `Timing has ${timing.scenes.length} scenes but storyboard "${storyboard.topicId}" has ${storyboard.scenes.length}. ` +
+        'The voice take is stale; regenerate it.',
+    );
+  }
+
+  const starts = sceneStarts(timing);
+  const scenes: ResolvedScene[] = storyboard.scenes.map((scene, index) => {
+    const from = starts[index]!;
+    const end = index + 1 < starts.length ? starts[index + 1]! : TOTAL_FRAMES;
+    const durationInFrames = end - from;
+    const sceneTiming = timing.scenes[index]!;
+    const toFrame = (seconds: number): number => clamp(framesFromSeconds(seconds) - from, 0, durationInFrames - 1);
+    return {
+      id: scene.id,
+      from,
+      durationInFrames,
+      speechStart: toFrame(sceneTiming.start),
+      speechEnd: toFrame(sceneTiming.end),
+      visual: resolveVisual(scene, sceneTiming, toFrame),
+    };
+  });
+
+  const lastTiming = timing.scenes[timing.scenes.length - 1]!;
+  return {
+    topicId: storyboard.topicId,
+    language: timing.language,
+    title: storyboard.title,
+    kicker: storyboard.kicker ?? null,
+    hook: storyboard.hook ?? null,
+    episode: options.episode ?? null,
+    scenes,
+    voiceEndFrame: clamp(framesFromSeconds(lastTiming.end), 0, TOTAL_FRAMES - 1),
+    captions: options.brand.burnCaptions ? buildCaptionPages(timing) : [],
+    brand: options.brand,
+    audioSrc: options.audioSrc ?? null,
+  };
+}

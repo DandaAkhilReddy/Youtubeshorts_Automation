@@ -1,0 +1,113 @@
+name: Daily Shorts
+
+# Makes the next topic in every configured language and uploads each one to its
+# channel. Needs these repository secrets (Settings -> Secrets and variables -> Actions):
+#   ELEVENLABS_API_KEY      voice-over
+#   ANTHROPIC_API_KEY       writes the storyboard when the topic has none yet
+#   YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN_EN, YT_REFRESH_TOKEN_HI, YT_REFRESH_TOKEN_TE
+# See README.md and docs/YOUTUBE_SETUP.md.
+
+on:
+  schedule:
+    # 12:17 UTC = 17:47 IST. Not on the hour: GitHub delays jobs scheduled at :00.
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Topic id (empty = next unpublished topic)'
+        required: false
+        type: string
+      languages:
+        description: 'Languages, comma-separated (empty = all in config/channel.json)'
+        required: false
+        type: string
+      upload:
+        description: 'Upload to YouTube (off = produce and keep as artifacts only)'
+        required: false
+        type: boolean
+        default: true
+
+# Two runs at once could publish the same topic twice.
+concurrency:
+  group: daily-shorts
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache the render browser
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.remotion
+          key: remotion-browser-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the render browser
+        run: npx remotion browser ensure
+
+      - name: Make and publish
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_FOUNDRY_API_KEY: ${{ secrets.ANTHROPIC_FOUNDRY_API_KEY }}
+          ANTHROPIC_FOUNDRY_RESOURCE: ${{ secrets.ANTHROPIC_FOUNDRY_RESOURCE }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_EN: ${{ secrets.YT_REFRESH_TOKEN_EN }}
+          YT_REFRESH_TOKEN_HI: ${{ secrets.YT_REFRESH_TOKEN_HI }}
+          YT_REFRESH_TOKEN_TE: ${{ secrets.YT_REFRESH_TOKEN_TE }}
+          # Inputs go through the environment so they can never be interpreted as shell.
+          INPUT_TOPIC: ${{ inputs.topic }}
+          INPUT_LANGUAGES: ${{ inputs.languages }}
+          INPUT_UPLOAD: ${{ inputs.upload }}
+        run: |
+          args=()
+          if [ -n "$INPUT_TOPIC" ]; then args+=(--topic "$INPUT_TOPIC"); fi
+          if [ -n "$INPUT_LANGUAGES" ]; then args+=(--language "$INPUT_LANGUAGES"); fi
+          if [ "$INPUT_UPLOAD" = "false" ]; then args+=(--no-upload); fi
+          npm run yts -- daily "${args[@]}"
+
+      # Runs even when a language failed, so every upload that did happen is recorded
+      # and tomorrow's run does not post it again.
+      - name: Record what was made
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content/ledger.json content/storyboards
+          if git diff --cached --quiet; then
+            echo "Nothing to record."
+          else
+            git commit -m "Record daily Shorts run"
+            git push
+          fi
+
+      - name: Keep the videos
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shorts-${{ github.run_id }}
+          path: |
+            out/**/*.mp4
+            !out/**/video-silent.mp4
+            out/**/*.srt
+            out/**/report.json
+          retention-days: 14
+          if-no-files-found: ignore

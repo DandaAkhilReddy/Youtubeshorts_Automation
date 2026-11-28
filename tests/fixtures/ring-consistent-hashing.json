@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "topicId": "consistent-hashing",
+  "title": "Consistent Hashing",
+  "kicker": "Partitioning",
+  "scenes": [
+    {
+      "id": "ring",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {"id": "a", "label": "Cache A", "pos": 40},
+          {"id": "b", "label": "Cache B", "pos": 160},
+          {"id": "c", "label": "Cache C", "pos": 280}
+        ],
+        "keys": [
+          {"id": "k1", "label": "user:7", "pos": 10},
+          {"id": "k2", "label": "cart:3", "pos": 75},
+          {"id": "k3", "label": "img:42", "pos": 120},
+          {"id": "k4", "label": "sess:9", "pos": 200},
+          {"id": "k5", "label": "feed:1", "pos": 245},
+          {"id": "k6", "label": "user:8", "pos": 320}
+        ],
+        "steps": [
+          {"at": "circle", "do": "arc", "from": 0, "to": 0, "color": "slate"},
+          {"at": "key", "do": "clear"},
+          {"at": "key", "do": "place", "keys": ["k2"]},
+          {"at": "owns", "do": "highlight", "ids": ["k2", "b"]},
+          {"at": "rest", "do": "clear"},
+          {"at": "rest", "do": "place", "keys": ["k1", "k3", "k4", "k5", "k6"]},
+          {"at": "stretch", "do": "arc", "from": 40, "to": 160, "color": "violet"},
+          {"at": "stretch", "do": "note", "text": "Each server owns one arc", "color": "violet"}
+        ]
+      },
+      "narration": {
+        "en": "Three cache servers, millions of keys. Who stores what? Hash every server onto {circle}one big circle. Now hash a {key}key onto the same circle and walk clockwise. The first server you meet {owns}owns that key. Do it for {rest}every key, and each server ends up owning {stretch}the stretch of the ring just before it."
+      }
+    },
+    {
+      "id": "join",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {"id": "a", "label": "Cache A", "pos": 40},
+          {"id": "b", "label": "Cache B", "pos": 160},
+          {"id": "c", "label": "Cache C", "pos": 280},
+          {"id": "d", "label": "Cache D", "pos": 100, "color": "green", "hidden": true}
+        ],
+        "keys": [
+          {"id": "k1", "label": "user:7", "pos": 10},
+          {"id": "k2", "label": "cart:3", "pos": 75},
+          {"id": "k3", "label": "img:42", "pos": 120},
+          {"id": "k4", "label": "sess:9", "pos": 200},
+          {"id": "k5", "label": "feed:1", "pos": 245},
+          {"id": "k6", "label": "user:8", "pos": 320}
+        ],
+        "steps": [
+          {"at": "@start", "do": "place", "keys": ["k1", "k2", "k3", "k4", "k5", "k6"]},
+          {"at": "add", "do": "add", "node": "d"},
+          {"at": "only", "do": "highlight", "ids": ["k2"], "color": "green"},
+          {"at": "stay", "do": "clear"},
+          {"at": "stay", "do": "note", "text": "Only 1 of 6 keys moved", "color": "green"},
+          {"at": "modulo", "do": "note", "text": "hash % N moves almost all", "color": "red"}
+        ]
+      },
+      "narration": {
+        "en": "Traffic grows, so you {add}add a fourth server. It lands between two others and takes {only}only the keys in its own small stretch. Every other key {stay}stays exactly where it was. With plain modulo hashing, {modulo}nearly every key would have moved, and your whole cache would go cold at once."
+      }
+    },
+    {
+      "id": "leave",
+      "visual": {
+        "type": "ring",
+        "nodes": [
+          {"id": "a", "label": "Cache A", "pos": 40},
+          {"id": "b", "label": "Cache B", "pos": 160},
+          {"id": "c", "label": "Cache C", "pos": 280},
+          {"id": "d", "label": "Cache D", "pos": 100, "color": "green"}
+        ],
+        "keys": [
+          {"id": "k1", "label": "user:7", "pos": 10},
+          {"id": "k2", "label": "cart:3", "pos": 75},
+          {"id": "k3", "label": "img:42", "pos": 120},
+          {"id": "k4", "label": "sess:9", "pos": 200},
+          {"id": "k5", "label": "feed:1", "pos": 245},
+          {"id": "k6", "label": "user:8", "pos": 320}
+        ],
+        "steps": [
+          {"at": "@start", "do": "place", "keys": ["k1", "k2", "k3", "k4", "k5", "k6"]},
+          {"at": "crash", "do": "remove", "node": "c"},
+          {"at": "next", "do": "highlight", "ids": ["a"]},
+          {"at": "rule", "do": "clear"},
+          {"at": "rule", "do": "note", "text": "Add or remove: ~1/N keys move", "color": "cyan"},
+          {"at": "@85%", "do": "place", "keys": ["k4", "k5"]}
+        ]
+      },
+      "narration": {
+        "en": "A server {crash}crashes? Same rule. Its keys simply keep walking clockwise to the {next}next server, and nobody else is touched. That is consistent hashing: {rule}add or remove a machine and only about one key in N has to move. It is how Dynamo, Cassandra and most caches spread their data."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Consistent Hashing explained in 59 seconds",
+      "description": "How a hash ring decides which server stores which key, and why adding or removing a server only moves a small slice of the data.\n\nOne system design concept every day, explained with animated diagrams.",
+      "tags": ["consistent hashing", "system design", "distributed systems", "hash ring", "caching", "partitioning", "sharding"],
+      "hashtags": ["#systemdesign", "#consistenthashing", "#backend"]
+    }
+  }
+}

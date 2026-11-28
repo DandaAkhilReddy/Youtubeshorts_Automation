@@ -1,0 +1,175 @@
+/**
+ * ElevenLabs text-to-speech with character timestamps.
+ *
+ * Takes are cached on disk by a hash of everything that affects the audio, so
+ * re-rendering a video never spends credits twice.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {ElevenLabsClient, ElevenLabsError} from '@elevenlabs/elevenlabs-js';
+import type {Language} from '../core/languages';
+
+export type Alignment = {
+  /** One entry per character of the input text. */
+  characters: string[];
+  /** Seconds from the start of the audio. */
+  starts: number[];
+  ends: number[];
+};
+
+export type TtsRequest = {
+  text: string;
+  voiceId: string;
+  modelId: string;
+  language: Language;
+  stability: number;
+  similarityBoost: number;
+  seed: number;
+};
+
+export type TtsTake = {
+  /** Path of the cached MP3. */
+  audioFile: string;
+  alignment: Alignment;
+  /** Credits charged for this take, as reported by the API. Null when served from cache or not reported. */
+  creditsCharged: number | null;
+  requestId: string | null;
+  cached: boolean;
+};
+
+export class VoiceConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'VoiceConfigError';
+  }
+}
+
+const MISSING_KEY_HELP =
+  'ELEVENLABS_API_KEY is not set.\n' +
+  '  Local: put ELEVENLABS_API_KEY=... in .env (never commit it).\n' +
+  '  GitHub Actions: add it as a repository secret.\n' +
+  '  Claude Code cloud environment: the key is saved as a network secret for api.elevenlabs.io and injected by\n' +
+  '  the proxy, so set the environment variable ELEVENLABS_API_KEY=proxy-injected as a placeholder.';
+
+let client: ElevenLabsClient | null = null;
+
+export function elevenLabs(): ElevenLabsClient {
+  if (!process.env.ELEVENLABS_API_KEY) throw new VoiceConfigError(MISSING_KEY_HELP);
+  client ??= new ElevenLabsClient({maxRetries: 2, timeoutInSeconds: 240});
+  return client;
+}
+
+/** Turn an SDK error into one line that says what to do about it. */
+export function describeElevenLabsError(error: unknown): string {
+  if (!(error instanceof ElevenLabsError)) return error instanceof Error ? error.message : String(error);
+  const body = error.body as {detail?: unknown} | undefined;
+  const detail = Array.isArray(body?.detail) ? body.detail[0] : body?.detail;
+  const info = (typeof detail === 'object' && detail !== null ? detail : {}) as {code?: string; status?: string; message?: string; msg?: string};
+  const code = info.code ?? info.status ?? '';
+  const message = info.message ?? info.msg ?? (typeof detail === 'string' ? detail : error.message);
+  const hint: Record<number, string> = {
+    401: 'The ElevenLabs key was rejected. Check the saved key.',
+    402: 'The ElevenLabs account is out of credits for this request.',
+    403: 'The ElevenLabs plan does not allow this model, voice or feature.',
+    404: 'The voice id was not found. Run `npm run yts -- voices` and update config/channel.json.',
+    429: 'ElevenLabs is rate limiting. Wait a minute and retry.',
+  };
+  const status = error.statusCode ?? 0;
+  return `ElevenLabs ${status} ${code}: ${message}${hint[status] ? `\n  ${hint[status]}` : ''}`;
+}
+
+const cacheKey = (request: TtsRequest): string =>
+  crypto.createHash('sha256').update(JSON.stringify([1, request.text, request.voiceId, request.modelId, request.language, request.stability, request.similarityBoost, request.seed])).digest('hex').slice(0, 24);
+
+/** The cached take for an identical earlier request, if there is one. Costs nothing. */
+export function findCachedTake(request: TtsRequest, cacheDir: string): TtsTake | null {
+  const dir = path.join(cacheDir, cacheKey(request));
+  const audioFile = path.join(dir, 'take.mp3');
+  const alignmentFile = path.join(dir, 'alignment.json');
+  if (!fs.existsSync(audioFile) || !fs.existsSync(alignmentFile)) return null;
+  const alignment = JSON.parse(fs.readFileSync(alignmentFile, 'utf8')) as Alignment;
+  return {audioFile, alignment, creditsCharged: null, requestId: null, cached: true};
+}
+
+/** Generate speech, or return the cached take for an identical request. */
+export async function synthesize(request: TtsRequest, cacheDir: string): Promise<TtsTake> {
+  const cached = findCachedTake(request, cacheDir);
+  if (cached) return cached;
+  const dir = path.join(cacheDir, cacheKey(request));
+  const audioFile = path.join(dir, 'take.mp3');
+  const alignmentFile = path.join(dir, 'alignment.json');
+
+  let response;
+  try {
+    response = await elevenLabs()
+      .textToSpeech.convertWithTimestamps(request.voiceId, {
+        text: request.text,
+        modelId: request.modelId,
+        languageCode: request.language,
+        outputFormat: 'mp3_44100_128',
+        seed: request.seed,
+        voiceSettings: {stability: request.stability, similarityBoost: request.similarityBoost},
+      })
+      .withRawResponse();
+  } catch (error) {
+    throw new Error(describeElevenLabsError(error), {cause: error});
+  }
+
+  const {audioBase64, alignment: raw} = response.data;
+  if (!raw) throw new Error(`ElevenLabs returned no character alignment for model ${request.modelId}; timing cannot be derived.`);
+  const alignment: Alignment = {
+    characters: raw.characters,
+    starts: raw.characterStartTimesSeconds,
+    ends: raw.characterEndTimesSeconds,
+  };
+
+  fs.mkdirSync(dir, {recursive: true});
+  fs.writeFileSync(audioFile, Buffer.from(audioBase64, 'base64'));
+  fs.writeFileSync(alignmentFile, JSON.stringify(alignment));
+  fs.writeFileSync(path.join(dir, 'request.json'), JSON.stringify(request, null, 2));
+
+  const cost = Number(response.rawResponse.headers.get('character-cost'));
+  return {
+    audioFile,
+    alignment,
+    creditsCharged: Number.isFinite(cost) && cost > 0 ? cost : null,
+    requestId: response.rawResponse.headers.get('request-id'),
+    cached: false,
+  };
+}
+
+export type CreditStatus = {tier: string; used: number; limit: number; remaining: number};
+
+/** How many credits are left on the account this period. */
+export async function creditStatus(): Promise<CreditStatus> {
+  try {
+    const subscription = await elevenLabs().user.subscription.get();
+    const used = subscription.characterCount;
+    const limit = subscription.characterLimit;
+    return {tier: subscription.tier, used, limit, remaining: Math.max(0, limit - used)};
+  } catch (error) {
+    throw new Error(describeElevenLabsError(error), {cause: error});
+  }
+}
+
+export type VoiceSummary = {id: string; name: string; category: string; language: string | null; accent: string | null; gender: string | null; useCase: string | null; previewUrl: string | null};
+
+/** Voices already in the account's library. */
+export async function listAccountVoices(): Promise<VoiceSummary[]> {
+  try {
+    const result = await elevenLabs().voices.search({pageSize: 100});
+    return result.voices.map((voice) => ({
+      id: voice.voiceId,
+      name: voice.name ?? '',
+      category: voice.category ?? '',
+      language: voice.labels?.language ?? null,
+      accent: voice.labels?.accent ?? null,
+      gender: voice.labels?.gender ?? null,
+      useCase: voice.labels?.use_case ?? null,
+      previewUrl: voice.previewUrl ?? null,
+    }));
+  } catch (error) {
+    throw new Error(describeElevenLabsError(error), {cause: error});
+  }
+}

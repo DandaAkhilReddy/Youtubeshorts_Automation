@@ -1,0 +1,85 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {describe, expect, it} from 'vitest';
+import {configSchema, loadConfig} from '../../src/pipeline/config';
+import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic, saveLedger, type Curriculum, type Ledger} from '../../src/pipeline/topics';
+
+const topic = (id: string) => ({
+  id,
+  title: id,
+  kicker: 'Test',
+  summary: 'A topic.',
+  keyPoints: ['one', 'two', 'three'],
+  visualHint: 'boxes',
+  visuals: ['diagram' as const],
+});
+const curriculum: Curriculum = {series: 'Test', topics: [topic('first'), topic('second'), topic('third')]};
+const published = (topicId: string, language: 'en' | 'hi' | 'te') => ({
+  topicId,
+  language,
+  videoId: 'v',
+  url: 'https://www.youtube.com/shorts/v',
+  channelId: null,
+  privacyStatus: 'private',
+  publishedAt: '2026-11-28T00:00:00.000Z',
+});
+
+describe('nextTopic', () => {
+  it('starts at the first topic', () => {
+    expect(nextTopic(curriculum, {published: []}, ['en', 'hi', 'te'])?.id).toBe('first');
+  });
+
+  it('stays on a topic until every language is published', () => {
+    const ledger: Ledger = {published: [published('first', 'en'), published('first', 'hi')]};
+    expect(nextTopic(curriculum, ledger, ['en', 'hi', 'te'])?.id).toBe('first');
+    ledger.published.push(published('first', 'te'));
+    expect(nextTopic(curriculum, ledger, ['en', 'hi', 'te'])?.id).toBe('second');
+  });
+
+  it('only considers the configured languages', () => {
+    expect(nextTopic(curriculum, {published: [published('first', 'en')]}, ['en'])?.id).toBe('second');
+  });
+
+  it('returns null when everything is published', () => {
+    const ledger: Ledger = {published: curriculum.topics.map((t) => published(t.id, 'en'))};
+    expect(nextTopic(curriculum, ledger, ['en'])).toBeNull();
+  });
+});
+
+describe('ledger and curriculum files', () => {
+  it('round-trips the ledger and treats a missing file as empty', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yts-ledger-')), 'ledger.json');
+    expect(loadLedger(file)).toEqual({published: []});
+    const ledger: Ledger = {published: [published('first', 'te')]};
+    saveLedger(ledger, file);
+    expect(loadLedger(file)).toEqual(ledger);
+    expect(isPublished(ledger, 'first', 'te')).toBe(true);
+    expect(isPublished(ledger, 'first', 'en')).toBe(false);
+  });
+
+  it('rejects a curriculum that lists a topic twice', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yts-curriculum-')), 'curriculum.json');
+    fs.writeFileSync(file, JSON.stringify({series: 'Test', topics: [topic('same'), topic('same')]}));
+    expect(() => loadCurriculum(file)).toThrow(/twice/);
+  });
+
+  it('numbers episodes from one', () => {
+    expect(episodeNumber(curriculum, 'second')).toBe(2);
+    expect(episodeNumber(curriculum, 'missing')).toBeNull();
+  });
+});
+
+describe('config', () => {
+  it('loads the committed config', () => {
+    const config = loadConfig();
+    expect(config.languages.length).toBeGreaterThan(0);
+    // Nothing goes public by accident: the committed default must stay private.
+    expect(config.youtube.privacyStatus).toBe('private');
+  });
+
+  it('rejects unknown settings instead of ignoring a typo', () => {
+    const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as Record<string, unknown>;
+    expect(configSchema.safeParse({...raw, privacystatus: 'public'}).success).toBe(false);
+  });
+});

@@ -1,0 +1,34 @@
+# Working in this repository
+
+This project makes 59-second vertical YouTube Shorts that explain one system-design concept with an animated diagram. One storyboard per topic drives the same animation in English, Hindi and Telugu; only the voice-over differs. `README.md` has the full picture.
+
+## Commands
+
+```bash
+npm run check                                        # typecheck + tests (no network, no credits)
+npm run yts -- validate                              # check every storyboard
+npm run yts -- stills <topic> -l en -f 0,300,900     # free preview frames -> out/<topic>/<lang>/stills
+npm run yts -- produce <topic> --silent -l en        # full 59 s render without voice (free)
+npm run yts -- produce <topic> -l en                 # real voice-over: SPENDS ElevenLabs credits
+npm run yts -- credits                               # ElevenLabs credits left
+npm run yts -- topics --next                         # what the daily job would make next
+```
+
+Look at rendered frames with the Read tool before calling a visual change done. `scripts/stills.ts` renders any storyboard file, including ones under `tests/fixtures/`.
+
+## Rules that are easy to break
+
+- **Spending and publishing need the owner's say-so.** `produce` without `--silent` spends ElevenLabs credits (about one per character, 750 to 900 per video per language). `upload` and `daily` publish to YouTube. Do neither unless the owner asked for it in this conversation. Cached takes in `.cache/tts` are free to reuse.
+- **Every video is exactly 59.000 s.** The numbers in `src/core/constants.ts` are a contract shared by the timeline planner, the renderer, the audio assembler and the verifier. `src/render/verify.ts` is the gate; never weaken a check to make a video pass.
+- **Rendering must be deterministic.** Scene components draw from a pure `state(visual, frame)` function. No `Math.random`, `Date`, timers, or state carried between frames. No CSS `filter: blur()` on large elements (it makes renders about four times slower).
+- **`src/core` is shared with the browser bundle.** No Node APIs there.
+- **Diagrams, not slides.** On-screen text is short English labels. Narration is never drawn on screen; captions are uploaded as a separate track.
+- **Storyboards.** Read `docs/STORYBOARD_GUIDE.md` first. Cue markers such as `{lb}` must exist in every language's narration of that scene. After editing one, run `validate`, then `stills`, and look at the frames.
+- **Hindi and Telugu narration** is conversational and code-mixed: native script, technical terms in English in Latin script. Measured speaking rates live in `src/core/languages.ts`; a script that is too long cannot be fixed in the mix.
+- **Secrets** never go in the repository, in `config/`, or in a setup script. See the README for where each one lives.
+
+## In a Claude Code cloud session
+
+- The ElevenLabs key is a network secret: the proxy adds it to requests for `api.elevenlabs.io`. The environment sets `ELEVENLABS_API_KEY=proxy-injected` as a placeholder. Every request to that host is billed to the owner, including ones made "just to check".
+- There is no model API key and no YouTube credential in the environment by design. Write storyboards yourself from the guide (or through the `youtube-shorts` MCP tools); uploads happen in GitHub Actions.
+- Rendering uses the pre-installed headless shell at `/opt/pw-browsers/chromium_headless_shell`; nothing is downloaded.
