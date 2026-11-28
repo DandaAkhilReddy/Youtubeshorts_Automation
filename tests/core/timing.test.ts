@@ -49,6 +49,42 @@ describe('planTimeline', () => {
     expect(() => planTimeline(take(4, 17), 70)).toThrow(NarrationTooLongError);
   });
 
+  it('cuts where it is told to', () => {
+    const segments = [
+      {speechStart: 0.5, speechEnd: 10},
+      {speechStart: 10.6, speechEnd: 20},
+    ];
+    const plan = planTimeline(segments, 21, [0.2, 10.25, 20.4]);
+    expect(plan.placements.map((p) => [p.sourceStart, p.sourceEnd])).toEqual([
+      [0.2, 10.25],
+      [10.25, 20.4],
+    ]);
+    expect(plan.voiceEnd).toBeCloseTo(VOICE_LEAD_IN_S + 20.2 + plan.extraGap);
+    // A time in the take still maps to the same place relative to its piece.
+    expect(takeToTimeline(plan, 0, 0.5)).toBeCloseTo(VOICE_LEAD_IN_S + 0.3);
+  });
+
+  it('keeps every cut inside the gap it belongs to, so no cut can remove part of a word', () => {
+    const segments = [
+      {speechStart: 0.5, speechEnd: 10},
+      {speechStart: 10.6, speechEnd: 20},
+    ];
+    const plan = planTimeline(segments, 21, [0.9, 9, 25]);
+    expect(plan.placements[0]!.sourceStart).toBe(0.5);
+    expect(plan.placements[1]!.sourceStart).toBe(10);
+    expect(plan.placements[1]!.sourceEnd).toBe(21);
+    expect(() => planTimeline(segments, 21, [0.2, 10.3])).toThrow(/3 cuts for 2 scenes/);
+  });
+
+  it('counts everything between the first and the last cut against the 59 seconds', () => {
+    const segments = [{speechStart: 0.5, speechEnd: 57.5}];
+    expect(planTimeline(segments, 58).tempo).toBe(1);
+    // The same speech with half a second kept on either side no longer fits untouched.
+    const padded = planTimeline(segments, 58, [0, 58]);
+    expect(padded.tempo).toBeCloseTo(58 / MAX_VOICE_S, 9);
+    expect(padded.voiceEnd).toBeLessThanOrEqual(DURATION_SECONDS - MIN_TAIL_S + 1e-9);
+  });
+
   it('maps take times onto the timeline monotonically within a scene', () => {
     const segments = take(3, 15);
     const plan = planTimeline(segments, 46);

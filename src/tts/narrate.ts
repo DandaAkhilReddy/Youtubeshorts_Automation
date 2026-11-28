@@ -70,7 +70,7 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
   const takeSeconds = samples.length / SAMPLE_RATE;
 
   // Throws NarrationTooLongError when the script cannot fit; the caller decides whether to shorten and retry.
-  const fitted = timingFromAlignment(script, take.alignment, takeSeconds);
+  const fitted = timingFromAlignment(script, take.alignment, takeSeconds, samples);
   if (fitted.approximate) {
     warnings.push('The voice model changed some characters of the script, so cue timings were interpolated and may be slightly off.');
   }

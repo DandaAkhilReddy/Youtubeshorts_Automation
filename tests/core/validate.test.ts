@@ -67,6 +67,29 @@ describe('validateStoryboard', () => {
     expect(errors(storyboard).join('\n')).toMatch(/English narration is estimated at \d+s/);
   });
 
+  it('warns when a step is cued after the last word of a scene that is not the last', () => {
+    const warnings = (storyboard: Storyboard): string[] =>
+      validateStoryboard(storyboard).issues.filter((issue) => issue.level === 'warning').map((issue) => `${issue.path}: ${issue.message}`);
+    expect(warnings(load()).join('\n')).not.toMatch(/after the last word|@end/);
+
+    const trailing = load();
+    firstDiagram(trailing).steps!.push({at: 'tail', do: 'pulse', ids: [firstDiagram(trailing).nodes[0]!.id]});
+    for (const language of ['en', 'hi', 'te'] as const) trailing.scenes[0]!.narration[language] = `${trailing.scenes[0]!.narration[language]!.replace(/[.?!।]\s*$/u, '')}{tail}.`;
+    expect(warnings(trailing).filter((w) => /\{tail\} comes after the last word/.test(w))).toHaveLength(3);
+    expect(validateStoryboard(trailing).ok).toBe(true);
+
+    const atEnd = load();
+    firstDiagram(atEnd).steps!.push({at: '@end', do: 'pulse', ids: [firstDiagram(atEnd).nodes[0]!.id]});
+    expect(warnings(atEnd).join('\n')).toMatch(/scenes\[0\]\.visual\.steps\[\d+\]: a step at "@end"/);
+
+    // The last scene holds until the video ends, so late cues are fine there.
+    const lastScene = load();
+    const last = lastScene.scenes.at(-1)!;
+    if (last.visual.type !== 'diagram') throw new Error('sample storyboard should end with a diagram');
+    last.visual.steps = [...(last.visual.steps ?? []), {at: '@end', do: 'pulse', ids: [last.visual.nodes[0]!.id]}];
+    expect(warnings(lastScene).join('\n')).not.toMatch(/@end/);
+  });
+
   it('warns about cue markers that no step uses', () => {
     const storyboard = load();
     storyboard.scenes[0]!.narration.en = `${storyboard.scenes[0]!.narration.en} {unused}Extra.`;

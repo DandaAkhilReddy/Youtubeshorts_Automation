@@ -49,6 +49,33 @@ describe('assembleVoice', () => {
   });
 });
 
+describe('assembleVoice: pieces that touch', () => {
+  const level = new Float32Array(4 * SAMPLE_RATE).fill(0.8);
+  const pieces = (gap: number) => ({
+    tempo: 1,
+    extraGap: gap,
+    placements: [
+      {sourceStart: 0, sourceEnd: 2, timelineStart: 0.3},
+      {sourceStart: 2, sourceEnd: 4, timelineStart: 2.3 + gap},
+    ],
+    voiceEnd: 4.3 + gap,
+  });
+
+  it('plays two pieces that follow each other as one stretch of audio, with no dip at the join', () => {
+    const out = assembleVoice(level, pieces(0));
+    const join = Math.round(2.3 * SAMPLE_RATE);
+    for (let i = join - 300; i < join + 300; i++) expect(out[i]).toBeCloseTo(0.8, 5);
+  });
+
+  it('still fades both sides of a real gap', () => {
+    const out = assembleVoice(level, pieces(0.5));
+    const join = Math.round(2.3 * SAMPLE_RATE);
+    expect(out[join - 1]).toBe(0);
+    expect(out[join - 1000]).toBeCloseTo(0.8, 5);
+    expect(out[Math.round(2.8 * SAMPLE_RATE)]).toBe(0);
+  });
+});
+
 describe('writeWav', () => {
   it('writes a 16-bit PCM file of the expected size', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yts-wav-')), 'a.wav');

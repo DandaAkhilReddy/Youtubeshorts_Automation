@@ -69,6 +69,13 @@ export type RenderProps = {
 /** Shortest scene the layout will produce, so a transition always has room. */
 const MIN_SCENE_FRAMES = FPS;
 
+/**
+ * How long a step needs on screen to be noticed. In every scene but the last, a
+ * step cued on the closing words is brought forward to leave it this much time
+ * before the next scene takes over; firing a little early beats not being seen.
+ */
+export const LATE_STEP_FRAMES = 24;
+
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
 function sceneStarts(timing: VoiceTiming): number[] {
@@ -182,13 +189,17 @@ export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, o
     const durationInFrames = end - from;
     const sceneTiming = timing.scenes[index]!;
     const toFrame = (seconds: number): number => clamp(framesFromSeconds(seconds) - from, 0, durationInFrames - 1);
+    // The last scene holds until the video ends, so its steps may fire on its final words.
+    const isLast = index === storyboard.scenes.length - 1;
+    const lastStepFrame = isLast ? durationInFrames - 1 : Math.max(0, durationInFrames - 1 - LATE_STEP_FRAMES);
+    const toStepFrame = (seconds: number): number => Math.min(toFrame(seconds), lastStepFrame);
     return {
       id: scene.id,
       from,
       durationInFrames,
       speechStart: toFrame(sceneTiming.start),
       speechEnd: toFrame(sceneTiming.end),
-      visual: resolveVisual(scene, sceneTiming, toFrame),
+      visual: resolveVisual(scene, sceneTiming, toStepFrame),
     };
   });
 

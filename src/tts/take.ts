@@ -2,6 +2,7 @@
  * From a storyboard's narration to the text sent to the voice model, and from
  * the model's character alignment back to scene, cue and word timings.
  */
+import {findCuts} from '../audio/quiet';
 import type {Language} from '../core/languages';
 import {codePointLength, parseNarration, splitWords, type ParsedNarration} from '../core/narration';
 import type {Storyboard} from '../core/storyboard';
@@ -38,6 +39,8 @@ export function buildNarrationScript(storyboard: Storyboard, language: Language)
 }
 
 const isSpace = (ch: string | undefined): boolean => ch === undefined || /^\s*$/u.test(ch);
+/** A letter, a digit or a mark that belongs to one (Devanagari and Telugu vowel signs are marks). */
+const isSpoken = (ch: string | undefined): boolean => ch !== undefined && /[\p{L}\p{N}\p{M}]/u.test(ch);
 
 export type TakeTiming = {
   timing: VoiceTiming;
@@ -51,8 +54,12 @@ export type TakeTiming = {
 /**
  * Convert a character alignment into timings on the 59-second timeline.
  * Throws NarrationTooLongError when the take cannot be made to fit.
+ *
+ * Pass the decoded take as `samples` whenever it is at hand: the take is then
+ * cut where the audio is silent. Without it the cuts are placed from the
+ * alignment alone, which is good enough for tests and estimates only.
  */
-export function timingFromAlignment(script: NarrationScript, alignment: Alignment, takeSeconds: number): TakeTiming {
+export function timingFromAlignment(script: NarrationScript, alignment: Alignment, takeSeconds: number, samples?: Float32Array): TakeTiming {
   const textLength = codePointLength(script.text);
   const count = alignment.characters.length;
   if (count === 0 || alignment.starts.length !== count || alignment.ends.length !== count) {
@@ -68,12 +75,19 @@ export function timingFromAlignment(script: NarrationScript, alignment: Alignmen
   const endAt = (offset: number): number => alignment.ends[indexOf(offset)]!;
 
   const chars = Array.from(script.text);
+  /** Where each scene's closing punctuation ends: the model stretches it over the pause that follows. */
+  const pauseEnds: number[] = [];
   const segments: TakeSegment[] = script.scenes.map((scene) => {
     let first = scene.start;
     let last = scene.end - 1;
     while (first < last && isSpace(chars[first])) first++;
     while (last > first && isSpace(chars[last])) last--;
-    return {speechStart: startAt(first), speechEnd: Math.max(endAt(last), startAt(first) + 0.05)};
+    // Speech ends with the last letter. Counting the full stop would put the end of the scene, and the cut, at the far side of the pause.
+    let lastSpoken = last;
+    while (lastSpoken > first && !isSpoken(chars[lastSpoken])) lastSpoken--;
+    if (!isSpoken(chars[lastSpoken])) lastSpoken = last;
+    pauseEnds.push(endAt(last));
+    return {speechStart: startAt(first), speechEnd: Math.max(endAt(lastSpoken), startAt(first) + 0.05)};
   });
   // Guard against alignments that are not monotonic across a scene boundary.
   for (let i = 1; i < segments.length; i++) {
@@ -81,8 +95,17 @@ export function timingFromAlignment(script: NarrationScript, alignment: Alignmen
     segments[i]!.speechEnd = Math.max(segments[i]!.speechEnd, segments[i]!.speechStart + 0.05);
   }
 
-  const takeEnd = Math.max(takeSeconds, segments[segments.length - 1]!.speechEnd);
-  const timeline = planTimeline(segments, takeEnd);
+  const lastSegment = segments[segments.length - 1]!;
+  const takeEnd = Math.max(takeSeconds, lastSegment.speechEnd);
+  const cuts = samples
+    ? findCuts(samples, segments, takeEnd)
+    : [
+        segments[0]!.speechStart,
+        ...segments.slice(1).map((segment, i) => (segments[i]!.speechEnd + segment.speechStart) / 2),
+        // Without the audio, keep the whole pause after the last word rather than risk clipping its tail.
+        Math.min(takeEnd, Math.max(lastSegment.speechEnd, pauseEnds[pauseEnds.length - 1]!)),
+      ];
+  const timeline = planTimeline(segments, takeEnd, cuts);
 
   const scenes: SceneTiming[] = script.scenes.map((scene, index) => {
     const segment = segments[index]!;

@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, TOTAL_FRAMES} from '../../src/core/constants';
 import {LANGUAGES} from '../../src/core/languages';
-import {resolveStoryboard} from '../../src/core/resolve';
+import {LATE_STEP_FRAMES, resolveStoryboard} from '../../src/core/resolve';
 import {buildCues, buildSrt} from '../../src/core/srt';
 import {storyboardSchema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
@@ -56,6 +56,29 @@ describe('resolveStoryboard', () => {
     const pages = resolveStoryboard(sample, timing, {brand: {...DEFAULT_BRAND, burnCaptions: true}}).captions;
     expect(pages.length).toBeGreaterThan(10);
     for (let i = 1; i < pages.length; i++) expect(pages[i]!.from).toBeGreaterThanOrEqual(pages[i - 1]!.to);
+  });
+
+  it('brings a step cued on the closing words forward, except in the last scene', () => {
+    const late = structuredClone(sample);
+    for (const scene of late.scenes) {
+      if (scene.visual.type !== 'diagram') throw new Error('sample storyboard should be all diagrams');
+      scene.visual.steps = [...(scene.visual.steps ?? []), {at: '@end', do: 'note', text: 'late'}];
+    }
+    const props = resolveStoryboard(late, estimateTiming(late, 'en'), {brand: DEFAULT_BRAND});
+    props.scenes.forEach((scene, index) => {
+      if (scene.visual.type !== 'diagram') throw new Error('expected a diagram');
+      const note = scene.visual.steps.find((step) => step.do === 'note' && step.text === 'late')!;
+      if (index < props.scenes.length - 1) {
+        // Enough time to be read before the next scene takes over.
+        expect(scene.durationInFrames - 1 - note.frame).toBeGreaterThanOrEqual(LATE_STEP_FRAMES);
+        expect(note.frame).toBeLessThanOrEqual(scene.speechEnd);
+      } else {
+        // The last scene holds to the end of the video, so the step fires exactly when the voice stops.
+        expect(note.frame).toBe(scene.speechEnd);
+      }
+      const frames = scene.visual.steps.map((step) => step.frame);
+      expect(frames).toEqual([...frames].sort((a, b) => a - b));
+    });
   });
 
   it('rejects timing that belongs to a different version of the storyboard', () => {

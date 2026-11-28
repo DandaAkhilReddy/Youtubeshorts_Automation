@@ -38,8 +38,9 @@ export type VoiceTiming = {
 
 /** One scene as it sits inside the raw take, before layout. Seconds from the start of the take. */
 export type TakeSegment = {
-  /** Where the scene's first / last spoken character starts / ends. */
+  /** Where the scene's first spoken character starts. */
   speechStart: number;
+  /** Where its last spoken letter ends. The pause after a closing full stop is not speech. */
   speechEnd: number;
 };
 
@@ -72,43 +73,58 @@ export class NarrationTooLongError extends Error {
 }
 
 /**
+ * Where a take is cut: before the first scene, between each pair of scenes and
+ * after the last, in seconds of the raw take. Each cut is kept inside the gap it
+ * belongs to, so a cut can never remove part of a word the alignment knows about.
+ * Without `given`, cuts fall in the middle of each gap.
+ */
+function cutPoints(segments: TakeSegment[], takeEnd: number, given?: readonly number[]): number[] {
+  if (given && given.length !== segments.length + 1) {
+    throw new Error(`planTimeline needs ${segments.length + 1} cuts for ${segments.length} scenes, got ${given.length}`);
+  }
+  const count = segments.length;
+  const cuts: number[] = [];
+  for (let i = 0; i <= count; i++) {
+    const from = i === 0 ? 0 : segments[i - 1]!.speechEnd;
+    const to = i === count ? Math.max(from, takeEnd) : Math.max(from, segments[i]!.speechStart);
+    const fallback = i === 0 ? to : i === count ? from : (from + to) / 2;
+    cuts.push(Math.min(to, Math.max(from, given?.[i] ?? fallback)));
+  }
+  return cuts;
+}
+
+/**
  * Decide how a take is laid onto the timeline.
  *
  * @param segments  speech window of each scene inside the raw take
  * @param takeEnd   length of the raw take in seconds
+ * @param cuts      where to cut the take, one more value than there are scenes
+ *                  (see `cutPoints`). Pass cuts found in the audio when it is at
+ *                  hand: the alignment says when a word starts, not when the
+ *                  voice goes quiet.
  */
-export function planTimeline(segments: TakeSegment[], takeEnd: number): TimelinePlan {
+export function planTimeline(segments: TakeSegment[], takeEnd: number, cuts?: readonly number[]): TimelinePlan {
   if (segments.length === 0) throw new Error('planTimeline needs at least one scene');
-  const first = segments[0]!;
-  const last = segments[segments.length - 1]!;
-  const rawSpeech = last.speechEnd - first.speechStart;
+  const raw = cutPoints(segments, takeEnd, cuts);
+  // Everything between the first and the last cut is laid out, natural pauses included.
+  const rawSpan = raw[raw.length - 1]! - raw[0]!;
 
   let tempo = 1;
-  if (rawSpeech > MAX_VOICE_S) {
-    tempo = rawSpeech / MAX_VOICE_S;
-    if (tempo > MAX_TEMPO) throw new NarrationTooLongError(rawSpeech, MAX_VOICE_S * MAX_TEMPO);
+  if (rawSpan > MAX_VOICE_S) {
+    tempo = rawSpan / MAX_VOICE_S;
+    if (tempo > MAX_TEMPO) throw new NarrationTooLongError(rawSpan, MAX_VOICE_S * MAX_TEMPO);
   }
   const scale = 1 / tempo;
 
-  // Cut points sit in the middle of the natural pause between two scenes.
-  const cuts: number[] = [first.speechStart * scale];
-  for (let i = 1; i < segments.length; i++) {
-    const previousEnd = segments[i - 1]!.speechEnd;
-    const nextStart = Math.max(previousEnd, segments[i]!.speechStart);
-    cuts.push(((previousEnd + nextStart) / 2) * scale);
-  }
-  cuts.push(Math.min(takeEnd, last.speechEnd) * scale);
-
-  const speech = rawSpeech * scale;
-  const slack = Math.max(0, MAX_VOICE_S - speech);
+  const slack = Math.max(0, MAX_VOICE_S - rawSpan * scale);
   const gaps = segments.length - 1;
   const extraGap = gaps > 0 ? Math.min(MAX_SCENE_GAP_S, slack / gaps) : 0;
 
   const placements: TimelinePlan['placements'] = [];
   let cursor = VOICE_LEAD_IN_S;
   for (let i = 0; i < segments.length; i++) {
-    const sourceStart = cuts[i]!;
-    const sourceEnd = cuts[i + 1]!;
+    const sourceStart = raw[i]! * scale;
+    const sourceEnd = raw[i + 1]! * scale;
     if (i > 0) cursor += extraGap;
     placements.push({sourceStart, sourceEnd, timelineStart: cursor});
     cursor += sourceEnd - sourceStart;

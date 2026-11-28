@@ -36,20 +36,29 @@ export async function applyTempo(take: Float32Array, tempo: number): Promise<Flo
 /** Copy each scene's slice of the take to its place on the timeline. `take` must already be tempo-adjusted. */
 export function assembleVoice(take: Float32Array, plan: TimelinePlan): Float32Array {
   const out = new Float32Array(TOTAL_SAMPLES);
-  for (const placement of plan.placements) {
+  const pieces = plan.placements.map((placement) => {
     const sourceStart = Math.max(0, Math.round(placement.sourceStart * SAMPLE_RATE));
     const sourceEnd = Math.min(take.length, Math.round(placement.sourceEnd * SAMPLE_RATE));
     const target = Math.round(placement.timelineStart * SAMPLE_RATE);
-    const length = Math.min(sourceEnd - sourceStart, TOTAL_SAMPLES - target);
-    if (length <= 0) continue;
+    return {sourceStart, target, length: Math.min(sourceEnd - sourceStart, TOTAL_SAMPLES - target)};
+  });
+  /** Two pieces that follow each other in the take and on the timeline are one stretch of audio: no splice, no fade. */
+  const joined = (a: (typeof pieces)[number] | undefined, b: (typeof pieces)[number] | undefined): boolean =>
+    a !== undefined && b !== undefined && a.length > 0 && a.sourceStart + a.length === b.sourceStart && a.target + a.length === b.target;
+
+  pieces.forEach((piece, index) => {
+    const {sourceStart, target, length} = piece;
+    if (length <= 0) return;
     const fade = Math.min(FADE_SAMPLES, Math.floor(length / 2));
+    const fadeIn = joined(pieces[index - 1], piece) ? 0 : fade;
+    const fadeOut = joined(piece, pieces[index + 1]) ? 0 : fade;
     for (let i = 0; i < length; i++) {
       let gain = 1;
-      if (i < fade) gain = i / fade;
-      else if (i >= length - fade) gain = (length - 1 - i) / fade;
+      if (i < fadeIn) gain = i / fadeIn;
+      else if (i >= length - fadeOut) gain = (length - 1 - i) / fadeOut;
       out[target + i] = take[sourceStart + i]! * gain;
     }
-  }
+  });
   return out;
 }
 

@@ -271,6 +271,21 @@ export function checkStoryboard(storyboard: Storyboard): Issue[] {
       for (const id of parsed.order) {
         if (!used.has(id)) add('warning', p, `cue marker {${id}} is not used by any step`);
       }
+      // The next scene takes over as soon as this one has been spoken, so a step cued after the last word is barely seen.
+      if (index < storyboard.scenes.length - 1) {
+        const spoken = Array.from(parsed.text);
+        for (const id of used) {
+          const offset = parsed.cues[id];
+          if (offset !== undefined && !spoken.slice(offset).some((ch) => /[\p{L}\p{N}]/u.test(ch))) {
+            add('warning', p, `cue marker {${id}} comes after the last word, so its step gets under a second on screen. Move the marker a few words earlier.`);
+          }
+        }
+      }
+    }
+    if (index < storyboard.scenes.length - 1) {
+      for (const ref of refs) {
+        if (ref.at === '@end') add('warning', `${path}.${ref.path}`, 'a step at "@end" gets under a second on screen before the next scene. Cue it on a word near the end instead.');
+      }
     }
   });
 
