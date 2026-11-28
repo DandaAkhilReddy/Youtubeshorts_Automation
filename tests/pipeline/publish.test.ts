@@ -1,0 +1,135 @@
+/**
+ * The last gate before YouTube: only the narrated video made from the
+ * storyboard as it is now may be uploaded. Uses the real uploader against the
+ * stand-in YouTube client; nothing leaves the machine.
+ */
+import fs from 'node:fs';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {publishShort, unpublishableReason, uploadFailureMessage, type PublishDeps} from '../../src/pipeline/daily';
+import {outputPaths, storyboardPath} from '../../src/pipeline/paths';
+import {produceShort, type ProduceReport} from '../../src/pipeline/produce';
+import {loadLedger} from '../../src/pipeline/topics';
+import {YoutubeError} from '../../src/youtube/errors';
+import {CHANNEL, NEW_VIDEO_ID, fakeYoutube} from '../youtube/fake';
+import {TOPIC, fakeStages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
+
+const ENV = {YT_CLIENT_ID: 'client-id', YT_CLIENT_SECRET: 'client-secret', YT_REFRESH_TOKEN_TE: 'refresh-token'};
+
+let project: ScratchProject;
+let youtube: ReturnType<typeof fakeYoutube>;
+let deps: PublishDeps;
+
+beforeEach(async () => {
+  project = scratchProject();
+  project.config.audio.music = 'none';
+  project.writeStoryboard(sampleStoryboard());
+  youtube = fakeYoutube();
+  deps = {verifyShort: fakeStages().stages.verifyShort, env: ENV, youtube: youtube.deps};
+  await produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'cached'}, fakeStages().stages);
+});
+afterEach(() => project.remove());
+
+const publish = () => publishShort({topicId: TOPIC, language: 'te', config: project.config, privacyStatus: 'private'}, deps);
+const nothingWasSent = (): void => {
+  expect(youtube.state.order).toEqual([]);
+  expect(loadLedger().published).toEqual([]);
+};
+
+describe('publishShort', () => {
+  it('uploads the narrated video of the current storyboard and records it', async () => {
+    const {publication} = await publish();
+    expect(publication).toMatchObject({topicId: TOPIC, language: 'te', videoId: NEW_VIDEO_ID, channelId: CHANNEL.id, privacyStatus: 'private'});
+    expect(youtube.state.videoBodies[0]).toEqual(fs.readFileSync(outputPaths(TOPIC, 'te').video));
+    expect(loadLedger().published).toEqual([publication]);
+  });
+
+  it("hands back the uploader's warnings, including the one that names the channel the video went to", async () => {
+    // The committed config names no channel, so the uploader can only say where the token led.
+    expect(project.config.youtube.channels.te.channelId).toBeNull();
+    const {warnings} = await publish();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain(`"${CHANNEL.title}" (${CHANNEL.id})`);
+  });
+
+  it('refuses a video made before the storyboard was changed', async () => {
+    const storyboard = sampleStoryboard();
+    storyboard.title = 'Load Balancers';
+    project.writeStoryboard(storyboard);
+
+    await expect(publish()).rejects.toThrow(/storyboard changed after the video was made[\s\S]*produce load-balancing -l te/);
+    nothingWasSent();
+  });
+
+  it('refuses a video with no report next to it', async () => {
+    fs.rmSync(outputPaths(TOPIC, 'te').report);
+    await expect(publish()).rejects.toThrow(/Refusing to upload[\s\S]*report\.json[\s\S]*produce load-balancing -l te/);
+    nothingWasSent();
+  });
+
+  it('refuses a video whose report is for a run without a voice', async () => {
+    const out = outputPaths(TOPIC, 'te');
+    const report = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(out.report, JSON.stringify({...report, narration: null}));
+    await expect(publish()).rejects.toThrow(/made without a voice-over/);
+    nothingWasSent();
+  });
+
+  it('refuses a video whose report does not say which storyboard and file it describes', async () => {
+    const out = outputPaths(TOPIC, 'te');
+    const {storyboardSha256: _storyboard, videoSha256: _video, ...older} = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(out.report, JSON.stringify(older));
+    await expect(publish()).rejects.toThrow(/does not record which storyboard and which file it describes/);
+    nothingWasSent();
+  });
+
+  it('refuses a file that is not the one the run wrote', async () => {
+    fs.writeFileSync(outputPaths(TOPIC, 'te').video, 'another render, copied over the finished one');
+    await expect(publish()).rejects.toThrow(/not the file the last produce run wrote/);
+    nothingWasSent();
+  });
+
+  it('refuses when the report says verification failed', async () => {
+    const out = outputPaths(TOPIC, 'te');
+    const report = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(out.report, JSON.stringify({...report, verify: {...report.verify, ok: false}}));
+    await expect(publish()).rejects.toThrow(/did not pass verification/);
+    nothingWasSent();
+  });
+
+  it('refuses when there is no video at all', async () => {
+    fs.rmSync(outputPaths(TOPIC, 'te').video);
+    await expect(publish()).rejects.toThrow(/no finished video/);
+    nothingWasSent();
+  });
+
+  it('still verifies the file itself before sending it', async () => {
+    deps.verifyShort = async (file) => ({ok: false, file, checks: [{name: 'container duration', ok: false, expected: '59.000 s', actual: '58.900000 s'}], durationSeconds: 58.9, frames: 1767, integratedLufs: null, truePeakDb: null});
+    await expect(publish()).rejects.toThrow(/fails verification[\s\S]*container duration/);
+    nothingWasSent();
+  });
+
+  it('accepts the video again once it is produced from the changed storyboard', async () => {
+    const storyboard = sampleStoryboard();
+    storyboard.title = 'Load Balancers';
+    project.writeStoryboard(storyboard);
+    expect(unpublishableReason(TOPIC, 'te')).not.toBeNull();
+    await produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'cached'}, fakeStages().stages);
+    expect(unpublishableReason(TOPIC, 'te')).toBeNull();
+    expect(fs.existsSync(storyboardPath(TOPIC))).toBe(true);
+  });
+});
+
+describe('uploadFailureMessage', () => {
+  it('adds the id and address of a video that reached YouTube although the upload failed', () => {
+    const error = new YoutubeError('The Telugu video was uploaded, but YouTube stored it as PUBLIC instead of private.', {reason: 'privacy-mismatch', videoId: 'abc123XYZ_-'});
+    const text = uploadFailureMessage(error);
+    expect(text).toContain('stored it as PUBLIC');
+    expect(text).toContain('id abc123XYZ_-');
+    expect(text).toContain('https://www.youtube.com/shorts/abc123XYZ_-');
+  });
+
+  it('leaves other errors as they are', () => {
+    expect(uploadFailureMessage(new YoutubeError('quota used up', {reason: 'quotaExceeded'}))).toBe('quota used up');
+    expect(uploadFailureMessage('plain text')).toBe('plain text');
+  });
+});

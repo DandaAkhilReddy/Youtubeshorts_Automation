@@ -3,6 +3,7 @@ import {useCurrentFrame} from 'remotion';
 import {TOTAL_FRAMES} from '../../core/constants';
 import {easeOut, ramp, settle} from '../kit/anim';
 import {HEADER, hexToRgba, theme} from '../theme';
+import {HEADER_TEXT, badgeText, fitSeriesLabel, fitTitle, seriesLabel} from './headerLayout';
 
 export type HeaderProps = {
   seriesName: string;
@@ -20,11 +21,13 @@ export type HeaderProps = {
 export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episode, accent}) => {
   const frame = useCurrentFrame();
   const intro = settle(frame, 2);
-  const titleScale = 1.16 - 0.16 * intro;
+  // Long titles shrink so they always fit on one line, and open only as large as the header has room for.
+  const {fontSize, peak} = fitTitle(title);
+  const titleScale = peak - (peak - 1) * intro;
   const progress = frame / (TOTAL_FRAMES - 1);
   const sweep = easeOut(ramp(frame, 4, 26));
-  // Long titles shrink so they always fit on one line.
-  const fontSize = Math.min(92, Math.floor((HEADER.width - 12) / Math.max(8, title.length) / 0.5));
+  const label = seriesLabel(seriesName, kicker);
+  const labelFit = fitSeriesLabel(label, episode);
 
   return (
     <div style={{position: 'absolute', left: HEADER.x, top: HEADER.y, width: HEADER.width, height: HEADER.height}}>
@@ -33,27 +36,28 @@ export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episod
           style={{
             fontFamily: theme.fontMono,
             fontWeight: 700,
-            fontSize: 27,
-            letterSpacing: 3,
+            fontSize: labelFit.fontSize,
+            letterSpacing: labelFit.letterSpacing,
             color: accent,
-            whiteSpace: 'nowrap',
+            whiteSpace: 'pre',
           }}
         >
-          {kicker ? `${seriesName}  /  ${kicker.toUpperCase()}` : seriesName}
+          {label}
         </div>
         {episode !== null ? (
           <div
             style={{
               fontFamily: theme.fontMono,
               fontWeight: 700,
-              fontSize: 25,
+              fontSize: HEADER_TEXT.BADGE_FONT,
               color: theme.bg,
               background: accent,
               borderRadius: 999,
-              padding: '5px 16px',
+              padding: `5px ${HEADER_TEXT.BADGE_PAD_X}px`,
+              whiteSpace: 'nowrap',
             }}
           >
-            #{String(episode).padStart(3, '0')}
+            {badgeText(episode)}
           </div>
         ) : null}
       </div>

@@ -20,6 +20,9 @@ const channelSchema = z.strictObject({
   handle: z.string().nullable(),
 });
 
+/** What `audio.targetLufs` may be. YouTube plays Shorts back at about -14 LUFS. */
+export const TARGET_LUFS_RANGE = {min: -16, max: -13} as const;
+
 export const configSchema = z.strictObject({
   brand: z.strictObject({
     seriesName: z.string().min(1).max(24),
@@ -40,7 +43,13 @@ export const configSchema = z.strictObject({
     /** "pad" for the built-in generated bed, "none" for voice only, or a path to your own track. */
     music: z.string().min(1),
     musicGainDb: z.number().min(-60).max(0),
-    targetLufs: z.number().min(-24).max(-9),
+    /**
+     * Integrated loudness of the finished track. The verification gate passes -17 to
+     * -12 LUFS, so the accepted range stays a full unit inside that window: a target
+     * the gate would reject fails here, when the config is loaded, rather than after
+     * the voice-over has been paid for and the video rendered.
+     */
+    targetLufs: z.number().min(TARGET_LUFS_RANGE.min).max(TARGET_LUFS_RANGE.max),
   }),
   youtube: z.strictObject({
     /** Uploads stay private until this is changed. "public" publishes immediately. */

@@ -1,0 +1,454 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-tool-call-flow",
+  "title": "How a Tool Call Flows",
+  "kicker": "Tool Calls",
+  "hook": "The LLM never calls your server.",
+  "scenes": [
+    {
+      "id": "myth",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "get_weather"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "llm",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "server",
+            "do": "highlight",
+            "ids": [
+              "llm",
+              "server"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "No direct connection",
+            "color": "red"
+          },
+          {
+            "at": "text",
+            "do": "set",
+            "id": "llm",
+            "sub": "writes text"
+          },
+          {
+            "at": "host",
+            "do": "clear"
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "client",
+            "do": "set",
+            "id": "host",
+            "sub": "has MCP client"
+          },
+          {
+            "at": "wire",
+            "do": "highlight",
+            "ids": [
+              "host>server"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your {llm}LLM has never called an MCP {server}server. {never}Not once. It only {text}writes text. The calls come from the {host}host, the app you chat in. Its MCP {client}client {wire}connects to the server.",
+        "hi": "आपके {llm}LLM ने कभी MCP {server}server को call नहीं किया। {never}एक बार भी नहीं। वो बस {text}text लिखता है। Call करता है {host}host, यानी chat app। उसका MCP {client}client server से {wire}connect होता है।",
+        "te": "మీ {llm}LLM ఎప్పుడూ MCP {server}server ని call చేయలేదు. {never}ఒక్కసారి కూడా. రాసేది {text}text మాత్రమే. Call చేసేది {host}host, మీ chat app. దాని MCP {client}client ఆ server కి {wire}connect అవుతుంది."
+      }
+    },
+    {
+      "id": "discover",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "list",
+            "from": "host",
+            "to": "server",
+            "label": "tools/list"
+          },
+          {
+            "at": "defs",
+            "from": "server",
+            "to": "host",
+            "label": "tools: get_weather",
+            "kind": "reply"
+          },
+          {
+            "at": "ask",
+            "from": "user",
+            "to": "host",
+            "label": "Rain in Paris?"
+          },
+          {
+            "at": "prompt",
+            "from": "host",
+            "to": "llm",
+            "label": "prompt + tools"
+          }
+        ]
+      },
+      "narration": {
+        "en": "First, that client asks the server: {list}tools list. Back come the {defs}tool definitions, like get weather, which takes a city. You {ask}ask: is it raining in Paris? The host sends the LLM your {prompt}question, plus those definitions.",
+        "hi": "पहले client पूछता है: {list}tools list। जवाब में {defs}tool definitions, जैसे get weather, जो city लेता है। आप {ask}पूछते हैं: Paris में बारिश है क्या? Host आपका {prompt}सवाल और definitions LLM को भेजता है।",
+        "te": "ముందు client అడిగేది: {list}tools list. Server {defs}tool definitions ఇస్తుంది, city తీసుకునే get weather లాంటివి. మీరు {ask}అడుగుతారు: Paris లో వర్షమా? Host మీ {prompt}question, ఆ definitions LLM కి పంపుతుంది."
+      }
+    },
+    {
+      "id": "call",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "toolcall",
+            "from": "llm",
+            "to": "host",
+            "label": "get_weather(Paris)",
+            "kind": "reply"
+          },
+          {
+            "at": "route",
+            "from": "host",
+            "to": "host",
+            "label": "route to client"
+          },
+          {
+            "at": "call",
+            "from": "host",
+            "to": "server",
+            "label": "tools/call"
+          },
+          {
+            "at": "result",
+            "from": "server",
+            "to": "host",
+            "label": "result: light rain",
+            "kind": "reply"
+          },
+          {
+            "at": "again",
+            "from": "host",
+            "to": "llm",
+            "label": "tool result"
+          },
+          {
+            "at": "answer",
+            "from": "llm",
+            "to": "host",
+            "label": "answer",
+            "kind": "reply"
+          },
+          {
+            "at": "you",
+            "from": "host",
+            "to": "user",
+            "label": "Yes, light rain",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The LLM runs nothing. It replies with a {toolcall}tool call: a name, get weather, and arguments, city Paris. The host {route}routes it to the right client, which sends {call}tools call. The server runs the tool and {result}returns a result. The host adds it to the conversation and {again}calls the LLM again. Now it {answer}answers, and the {you}host shows you.",
+        "hi": "LLM कुछ run नहीं करता, बस {toolcall}tool call देता है: name get weather, arguments में city Paris। Host सही client तक {route}route करता है। Client भेजता है {call}tools call। Server tool चलाकर {result}result लौटाता है। Host उसे conversation में जोड़कर LLM को {again}फिर से call करता है। अब {answer}answer आता है, {you}host आपको दिखाता है।",
+        "te": "LLM ఏదీ run చేయదు, {toolcall}tool call రాస్తుంది: name get weather, arguments లో city Paris. Host సరైన client కి {route}route చేస్తే, అది {call}tools call పంపుతుంది. Server tool run చేసి {result}result ఇస్తుంది. Host దాన్ని conversation లో కలిపి LLM ని {again}మళ్లీ call చేస్తుంది. {answer}Answer వస్తుంది, {you}host మీకు చూపిస్తుంది."
+      }
+    },
+    {
+      "id": "wall",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "has MCP client"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "get_weather"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "never",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "server"
+            ],
+            "label": "tool call",
+            "color": "violet"
+          },
+          {
+            "at": "sees",
+            "do": "send",
+            "path": [
+              "server",
+              "host",
+              "llm"
+            ],
+            "label": "result",
+            "color": "cyan"
+          },
+          {
+            "at": "convo",
+            "do": "note",
+            "text": "Server only sees tools/call",
+            "color": "amber"
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "user"
+            ],
+            "label": "answer",
+            "outcome": "ok"
+          },
+          {
+            "at": "hop",
+            "do": "highlight",
+            "ids": [
+              "host>llm",
+              "host>server"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The LLM {never}never talks to your server. Your server never {sees}sees the LLM, or the full {convo}conversation. The {host}host carries {every}every message. When a tool fails, ask {hop}which hop broke.",
+        "hi": "LLM server से {never}कभी बात नहीं करता। Server को न LLM {sees}दिखता है, न पूरी {convo}conversation। {host}Host ही {every}हर message पहुँचाता है। Tool fail हो, तो पूछिए: कौन सा {hop}hop टूटा?",
+        "te": "LLM {never}ఎప్పుడూ server తో మాట్లాడదు. Server కి LLM {sees}కనిపించదు, పూర్తి {convo}conversation కూడా. {host}Host {every}ప్రతి message చేరవేస్తుంది. Tool fail అయితే, ఏ {hop}hop లో ఆగిందో చూడండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Your LLM never calls the MCP server | How a Tool Call Flows",
+      "description": "The model never talks to your MCP server. Follow one get_weather call along the real path: tools/list, the model's structured tool call, the host routing it to its MCP client, tools/call, and the result going back to the model.\n\nOne concept a day, explained with animated diagrams.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp server",
+        "mcp client",
+        "tool calling",
+        "function calling",
+        "llm tool use",
+        "ai agents",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    },
+    "hi": {
+      "title": "LLM kabhi MCP server ko call nahi karta, toh kaun? | MCP in Hindi",
+      "description": "LLM आपके MCP server से कभी सीधे बात नहीं करता, वो बस tool call लिखता है। एक get_weather call का पूरा रास्ता देखिए: tools/list, LLM का tool call, host का उसे सही MCP client तक route करना, tools/call, और result का वापस LLM तक पहुँचना। Tool fail हो, तो पता रहेगा कि कौन सा hop देखना है।\n\nरोज़ एक concept, animated diagrams के साथ।",
+      "tags": [
+        "mcp",
+        "mcp in hindi",
+        "model context protocol",
+        "mcp server",
+        "mcp client",
+        "tool calling",
+        "llm tool use",
+        "ai agents hindi",
+        "system design hindi"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#hindi"
+      ]
+    },
+    "te": {
+      "title": "LLM eppudu MCP server ni call cheyadu, mari evaru? | MCP in Telugu",
+      "description": "LLM మీ MCP server తో ఎప్పుడూ direct గా మాట్లాడదు, అది tool call రాస్తుంది అంతే. ఒక get_weather call వెళ్లే దారి మొత్తం చూడండి: tools/list, LLM ఇచ్చే tool call, host దాన్ని సరైన MCP client కి route చేయడం, tools/call, result తిరిగి LLM కి చేరడం. Tool fail అయితే ఏ hop దగ్గర చూడాలో మీకు తెలిసిపోతుంది.\n\nరోజుకో concept, animated diagrams తో.",
+      "tags": [
+        "mcp",
+        "mcp in telugu",
+        "model context protocol",
+        "mcp server",
+        "mcp client",
+        "tool calling",
+        "llm tool use",
+        "ai agents telugu",
+        "system design telugu"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#telugu"
+      ]
+    }
+  }
+}

@@ -236,7 +236,7 @@
             "id": "n4",
             "kind": "queue",
             "label": "Kafka",
-            "sub": "3 partitions"
+            "sub": "3 shards"
           }
         ],
         "edges": [

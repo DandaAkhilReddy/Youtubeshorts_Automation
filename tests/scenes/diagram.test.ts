@@ -1,8 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import type {ResolvedDiagram} from '../../src/core/resolve';
-import {layoutDiagram} from '../../src/video/scenes/diagram/layout';
-import {BURST_STAGGER, HOP_FRAMES, computeDiagramState} from '../../src/video/scenes/diagram/state';
-import {STAGE} from '../../src/video/theme';
+import {CARD, fitCardText} from '../../src/video/kit/card';
+import {MAX_DATA_ROWS, layoutDiagram, nodeTexts} from '../../src/video/scenes/diagram/layout';
+import {BURST_STAGGER, HOP_FRAMES, LATE_RESERVE, MIN_HOP_FRAMES, REVEAL_LEAD, computeDiagramState} from '../../src/video/scenes/diagram/state';
+import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 
 const visual: ResolvedDiagram = {
   type: 'diagram',
@@ -107,6 +108,194 @@ describe('computeDiagramState', () => {
   it('draws an edge only once both of its nodes are there', () => {
     expect(computeDiagramState(visual, 90).edges.find((e) => e.key === 'lb>s3')!.draw).toBe(0);
     expect(computeDiagramState(visual, 140).edges.find((e) => e.key === 'lb>s3')!.draw).toBeCloseTo(1, 1);
+  });
+});
+
+describe('computeDiagramState: what a message travels over', () => {
+  type Step = ResolvedDiagram['steps'][number];
+  const tools = (steps: Step[]): ResolvedDiagram => ({
+    type: 'diagram',
+    rows: [['agent'], ['server'], ['t1', 't2']],
+    nodes: [
+      {id: 'agent', kind: 'agent', label: 'Agent'},
+      {id: 'server', kind: 'mcp', label: 'MCP Server'},
+      {id: 't1', kind: 'tool', label: 'search'},
+      {id: 't2', kind: 'tool', label: 'run_eval', hidden: true},
+    ],
+    edges: [
+      {from: 'agent', to: 'server'},
+      {from: 'server', to: 't1'},
+      {from: 'server', to: 't2', hidden: true},
+    ],
+    steps,
+  });
+  const at = (v: ResolvedDiagram, frame: number, options = {}) => {
+    const state = computeDiagramState(v, frame, options);
+    return {
+      state,
+      appear: (id: string) => state.nodes.find((n) => n.id === id)!.appear,
+      edge: (key: string) => state.edges.find((e) => e.key === key)!,
+    };
+  };
+  const call: Step = {frame: 100, do: 'send', path: ['agent', 'server', 't2'], label: 'run eval', outcome: 'ok'};
+  const secondHop = 100 + HOP_FRAMES;
+
+  it('brings a hidden box and its arrow on screen before the message sets off for them', () => {
+    const v = tools([call]);
+    expect(at(v, secondHop - REVEAL_LEAD - 1).appear('t2')).toBe(0);
+    // By the time the message leaves the server, the tool is in and the arrow is drawn.
+    expect(at(v, secondHop).appear('t2')).toBeGreaterThan(0.95);
+    expect(at(v, secondHop).edge('server>t2').draw).toBeGreaterThan(0.95);
+    expect(at(v, secondHop + HOP_FRAMES + 6).state.nodes.find((n) => n.id === 't2')!.mark).toMatchObject({type: 'ok'});
+  });
+
+  it('does not pop a box in again when the step that shows it comes after the message, as it can in another language', () => {
+    const v = tools([call, {frame: 140, do: 'show', ids: ['t2', 'server>t2']}]);
+    for (const frame of [130, 139, 140, 141, 144, 150]) {
+      expect(at(v, frame).appear('t2')).toBeCloseTo(1, 2);
+      expect(at(v, frame).edge('server>t2').draw).toBeCloseTo(1, 2);
+    }
+  });
+
+  it('leaves the opening entrance of a scene alone when a message is cued on its first frames', () => {
+    const quiet = tools([]);
+    const eager = tools([{frame: 2, do: 'send', path: ['agent', 'server', 't1']}]);
+    for (const frame of [0, 3, 6, 9]) {
+      for (const id of ['agent', 'server', 't1']) expect(at(eager, frame).appear(id)).toBe(at(quiet, frame).appear(id));
+    }
+  });
+
+  it('hides a box and shows it again', () => {
+    const v = tools([
+      {frame: 50, do: 'hide', ids: ['t1']},
+      {frame: 90, do: 'show', ids: ['t1']},
+    ]);
+    expect(at(v, 49).appear('t1')).toBeCloseTo(1, 2);
+    expect(at(v, 70).appear('t1')).toBe(0);
+    expect(at(v, 110).appear('t1')).toBeCloseTo(1, 2);
+    // A message to a box that was hidden brings it back as well.
+    const back = tools([{frame: 50, do: 'hide', ids: ['t1']}, {frame: 120, do: 'send', path: ['server', 't1']}]);
+    expect(at(back, 99).appear('t1')).toBe(0);
+    expect(at(back, 120).appear('t1')).toBeGreaterThan(0.95);
+  });
+
+  it('hurries a message cued on the last words of a scene so that it lands before the scene leaves', () => {
+    const sceneFrames = 300;
+    const late = tools([{frame: sceneFrames - 26, do: 'send', path: ['agent', 'server', 't1'], outcome: 'ok'}]);
+    const deadline = sceneFrames - LATE_RESERVE;
+    expect(at(late, deadline, {sceneFrames}).state.packets).toEqual([]);
+    expect(at(late, deadline + 2, {sceneFrames}).state.nodes.find((n) => n.id === 't1')!.mark).toMatchObject({type: 'ok'});
+    // Without knowing where the scene ends it would still be on its way.
+    expect(at(late, deadline).state.packets).not.toEqual([]);
+    // A message with time to spare is not hurried, and none crosses faster than the minimum.
+    const early = tools([{frame: 100, do: 'send', path: ['agent', 'server']}]);
+    expect(computeDiagramState(early, 100 + HOP_FRAMES - 1, {sceneFrames}).packets).toHaveLength(1);
+    const hopeless = tools([{frame: sceneFrames - 2, do: 'send', path: ['agent', 'server', 't1']}]);
+    expect(computeDiagramState(hopeless, sceneFrames - 2 + MIN_HOP_FRAMES - 1, {sceneFrames}).packets[0]).toMatchObject({from: 'agent', to: 'server'});
+  });
+});
+
+describe('computeDiagramState: steps that change nothing', () => {
+  type Step = ResolvedDiagram['steps'][number];
+  const withSteps = (steps: Step[]): ResolvedDiagram => ({...visual, steps});
+  const s2 = (v: ResolvedDiagram, frame: number) => computeDiagramState(v, frame).nodes.find((n) => n.id === 's2')!;
+
+  it('does not flash a node as failed when it is recovered without having failed', () => {
+    const v = withSteps([{frame: 40, do: 'recover', ids: ['s2']}]);
+    for (const frame of [40, 41, 45, 50]) {
+      expect(s2(v, frame).failed).toBe(0);
+      expect(s2(v, frame).pulse).toBe(0);
+    }
+  });
+
+  it('does not shake a node again when it fails while already down', () => {
+    const once = withSteps([{frame: 60, do: 'fail', ids: ['s2']}]);
+    const twice = withSteps([
+      {frame: 60, do: 'fail', ids: ['s2']},
+      {frame: 90, do: 'fail', ids: ['s2']},
+    ]);
+    for (const frame of [90, 92, 96]) expect(s2(twice, frame)).toEqual(s2(once, frame));
+  });
+
+  it('keeps a highlight steady when the same thing is highlighted again', () => {
+    const v = withSteps([
+      {frame: 50, do: 'highlight', ids: ['lb'], color: 'green'},
+      {frame: 70, do: 'highlight', ids: ['lb', 's1'], color: 'amber'},
+    ]);
+    const lb = (frame: number) => computeDiagramState(v, frame).nodes.find((n) => n.id === 'lb')!;
+    for (const frame of [69, 70, 71, 74]) expect(lb(frame).glow).toBeCloseTo(1, 2);
+    // It takes the new colour, and the newly highlighted node fades in as usual.
+    expect(lb(69).glowColor).not.toBe(lb(71).glowColor);
+    expect(computeDiagramState(v, 70).nodes.find((n) => n.id === 's1')!.glow).toBe(0);
+  });
+});
+
+describe('layoutDiagram: text and data', () => {
+  it('sets every label of a scene at one size, including labels a step changes later', () => {
+    const layout = layoutDiagram(visual, STAGE);
+    const sizes = nodeTexts(visual).map(({id, label, sub}) => {
+      const box = layout.boxes[id]!;
+      const text = fitCardText(label, box.w, sub, {labelMax: layout.labelSize, height: box.h});
+      expect(text.fits).toBe(true);
+      return text.label.fontSize;
+    });
+    expect(new Set(sizes)).toEqual(new Set([layout.labelSize]));
+    expect(nodeTexts(visual).map((t) => t.label)).toContain('Leader');
+    expect(layout.labelSize).toBeGreaterThanOrEqual(CARD.labelMin);
+  });
+
+  it('leaves room for an icon in every box of a four-row diagram, with and without burned-in captions', () => {
+    const rows = [['a'], ['b', 'c'], ['d', 'e', 'f', 'g'], ['h']];
+    const nodes = rows.flat().map((id) => ({id, kind: 'server' as const, label: 'Service', sub: 'us-east-1'}));
+    for (const stage of [STAGE, STAGE_WITH_CAPTIONS]) {
+      const layout = layoutDiagram({rows, layout: 'rows', nodes}, stage);
+      const tops = rows.map((row) => layout.boxes[row[0]!]!);
+      for (let r = 1; r < tops.length; r++) {
+        // Enough room between rows for an arrow and its head.
+        expect(tops[r]!.cy - tops[r]!.h / 2 - (tops[r - 1]!.cy + tops[r - 1]!.h / 2)).toBeGreaterThanOrEqual(64 - 1e-6);
+      }
+      for (const node of nodes) {
+        const box = layout.boxes[node.id]!;
+        const text = fitCardText(node.label, box.w, node.sub, {labelMax: layout.labelSize, height: box.h});
+        expect(text.fits).toBe(true);
+        expect(box.h - text.height - CARD.chrome).toBeGreaterThanOrEqual(CARD.iconMin);
+      }
+    }
+  });
+
+  it('keeps room for the data a storyboard stores under a box', () => {
+    const rows = [['a'], ['b', 'c'], ['d']];
+    const bottomOf = (layout: ReturnType<typeof layoutDiagram>, id: string): number => layout.boxes[id]!.cy + layout.boxes[id]!.h / 2;
+    const plain = layoutDiagram({rows, layout: 'rows'}, STAGE);
+    for (const count of Object.values(plain.dataRows)) expect(count).toBeGreaterThanOrEqual(1);
+
+    // Three rows written into the bottom box: the diagram moves up so all three stay inside the stage.
+    const store = (id: string, frame: number) => ({frame, do: 'store' as const, id, text: 'x=1'});
+    const bottom = layoutDiagram({rows, layout: 'rows', steps: [store('d', 10), store('d', 20), store('d', 30), store('d', 40)]}, STAGE);
+    expect(bottom.dataRows.d).toBe(MAX_DATA_ROWS);
+    expect(bottomOf(bottom, 'd')).toBeLessThan(bottomOf(plain, 'd'));
+    expect(STAGE.y + STAGE.height - bottomOf(bottom, 'd')).toBeGreaterThanOrEqual(3 * 45 + 4);
+
+    // Two rows written into a box with another row below it: where the rows are close, they move apart to make room.
+    const tight = [['a'], ['b', 'c'], ['d'], ['e', 'f']];
+    const gap = (layout: ReturnType<typeof layoutDiagram>): number => layout.boxes.b!.cy - layout.boxes.b!.h / 2 - bottomOf(layout, 'a');
+    const closed = layoutDiagram({rows: tight, layout: 'rows'}, STAGE);
+    const opened = layoutDiagram({rows: tight, layout: 'rows', steps: [store('a', 10), store('a', 20)]}, STAGE);
+    expect(closed.dataRows.a).toBe(1);
+    expect(opened.dataRows.a).toBe(2);
+    expect(gap(opened)).toBeGreaterThan(gap(closed));
+    expect(gap(opened)).toBeGreaterThanOrEqual(8 + 2 * 45);
+  });
+
+  it('keeps a group and its title inside the stage, shrinking the diagram to make room', () => {
+    const rows = [['a', 'b', 'c', 'd'], ['e']];
+    const layout = layoutDiagram({rows, layout: 'rows', groups: [{id: 'g', label: 'MCP host', members: ['a', 'b', 'c', 'd']}]}, STAGE);
+    const frame = layout.groups[0]!.box;
+    expect(frame.cx - frame.w / 2).toBeGreaterThanOrEqual(STAGE.x - 0.5);
+    expect(frame.cx + frame.w / 2).toBeLessThanOrEqual(STAGE.x + STAGE.width + 0.5);
+    expect(frame.cy - frame.h / 2).toBeGreaterThanOrEqual(STAGE.y - 0.5);
+    // Without the group the same boxes are wider.
+    expect(layoutDiagram({rows, layout: 'rows'}, STAGE).boxes.a!.w).toBeGreaterThan(layout.boxes.a!.w);
   });
 });
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, onTestFinished} from 'vitest';
 import {assembleVoice} from '../../src/audio/assemble';
 import {lastAudibleSample, rmsDb, writeWav} from '../../src/audio/pcm';
 import {seedFromText, synthPad} from '../../src/audio/synth';
@@ -78,7 +78,9 @@ describe('assembleVoice: pieces that touch', () => {
 
 describe('writeWav', () => {
   it('writes a 16-bit PCM file of the expected size', () => {
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yts-wav-')), 'a.wav');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-wav-'));
+    onTestFinished(() => fs.rmSync(dir, {recursive: true, force: true}));
+    const file = path.join(dir, 'a.wav');
     writeWav(file, [tone(0.5), tone(0.5)]);
     const bytes = fs.readFileSync(file);
     expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');

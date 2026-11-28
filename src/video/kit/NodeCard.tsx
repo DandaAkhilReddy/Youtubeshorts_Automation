@@ -1,10 +1,10 @@
 import React from 'react';
 import type {NodeKind} from '../../core/storyboard';
-import {hexToRgba, theme} from '../theme';
+import {TYPE, hexToRgba, theme} from '../theme';
 import {clamp01} from './anim';
 import type {Box} from './geometry';
 import {KindIcon, StatusMark} from './icons';
-import {fitFontSize, fitLabel} from './text';
+import {CARD, fitCardText, cardIconSize} from './card';
 
 export type NodeCardProps = {
   box: Box;
@@ -13,6 +13,8 @@ export type NodeCardProps = {
   kind: NodeKind;
   label: string;
   sub?: string;
+  /** Largest size for the label; a layout passes the same value to every card it draws together. */
+  labelMax?: number;
   color: string;
   /** 0 = absent, 1 = fully in (may overshoot a little while popping). */
   appear: number;
@@ -28,39 +30,9 @@ export type NodeCardProps = {
   mark?: {type: 'ok' | 'fail'; strength: number} | null;
 };
 
-/** Text on a diagram has to be readable on a phone held at arm's length. */
-const LABEL_MAX = 42;
-const LABEL_MIN = 30;
-const SUB_MAX = 27;
-const SUB_MIN = 21;
-const BADGE_SIZE = 26;
-const ROW_SIZE = 24;
-/** Horizontal room the border and padding take out of a card. */
-const INSET = 26;
-/** Vertical room the border, padding and gaps take out of a card. */
-const CHROME = 34;
-const ICON_MAX = 86;
-const ICON_MIN = 40;
-const LINE_HEIGHT = 1.08;
-
-type CardText = {label: ReturnType<typeof fitLabel>; subSize: number; height: number};
-
-/** How a card of this width lays out its label and optional second line. */
-function fitCardText(label: string, width: number, sub?: string): CardText {
-  const inner = width - INSET;
-  const fitted = fitLabel(label, inner, LABEL_MAX, LABEL_MIN);
-  const subSize = sub ? Math.max(SUB_MIN, fitFontSize(sub, inner, SUB_MAX, 'mono')) : 0;
-  return {label: fitted, subSize, height: fitted.lines.length * fitted.fontSize * LINE_HEIGHT + (sub ? subSize * 1.2 : 0)};
-}
-
-/**
- * The smallest height at which a card of this width shows its text and a
- * full-size icon. Layouts that place cards themselves use it so a wrapped label
- * never squeezes the icon.
- */
-export function cardMinHeight(label: string, width: number, scale: number, sub?: string): number {
-  return Math.ceil(fitCardText(label, width, sub).height + Math.max(ICON_MIN, ICON_MAX * scale) + CHROME);
-}
+/** Size of the chip on a card's corner and of the rows of data under it. */
+export const BADGE_SIZE = TYPE.small;
+export const ROW_SIZE = TYPE.small;
 
 /**
  * One box in a diagram: icon, label, optional second line, with every state a
@@ -73,6 +45,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   kind,
   label,
   sub,
+  labelMax,
   color,
   appear,
   failed = 0,
@@ -92,9 +65,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const energy = clamp01(glow + pulse + changed);
   const down = failed > 0.5;
   const borderColor = down ? hexToRgba(theme.fail, 0.9) : hexToRgba(color, 0.55 + 0.45 * energy);
-  const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub);
-  // The icon gives way when the text needs the room.
-  const iconSize = Math.round(Math.max(ICON_MIN, Math.min(ICON_MAX * scale, box.h - textHeight - CHROME)));
+  const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub, {labelMax, height: box.h});
+  const iconSize = cardIconSize(box.h, textHeight, scale);
   const transformScale = (0.55 + 0.45 * appear) * (1 + 0.05 * pulse + 0.035 * glow + 0.06 * changed);
   const faded = 1 - 0.72 * dim;
 
@@ -130,15 +102,17 @@ export const NodeCard: React.FC<NodeCardProps> = ({
           gap: 4,
         }}
       >
-        <div style={{opacity: 1 - 0.65 * failed, filter: down ? 'grayscale(1)' : undefined}}>
-          <KindIcon kind={kind} size={iconSize} color={color} strokeWidth={3} />
-        </div>
+        {iconSize > 0 ? (
+          <div style={{opacity: 1 - 0.65 * failed, filter: down ? 'grayscale(1)' : undefined}}>
+            <KindIcon kind={kind} size={iconSize} color={color} strokeWidth={3} />
+          </div>
+        ) : null}
         <div
           style={{
             fontFamily: theme.fontLatin,
             fontWeight: 700,
             fontSize: fitted.fontSize,
-            lineHeight: LINE_HEIGHT,
+            lineHeight: CARD.lineHeight,
             color: down ? hexToRgba(theme.fail, 0.92) : theme.text,
             textAlign: 'center',
             whiteSpace: 'nowrap',
@@ -149,13 +123,13 @@ export const NodeCard: React.FC<NodeCardProps> = ({
           ))}
         </div>
         {sub ? (
-          <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: 1.2, color: theme.textDim, whiteSpace: 'nowrap'}}>
+          <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: CARD.subLineHeight, color: theme.textDim, whiteSpace: 'nowrap'}}>
             {sub}
           </div>
         ) : null}
       </div>
 
-      {failed > 0.02 ? (
+      {failed > 0.02 && iconSize > 0 ? (
         <div
           style={{
             position: 'absolute',
@@ -219,7 +193,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
       ) : null}
 
       {rows.length > 0 ? (
-        <div style={{position: 'absolute', left: 0, right: 0, top: box.h + 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, opacity: faded}}>
+        <div style={{position: 'absolute', left: 0, right: 0, top: box.h + 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, opacity: faded}}>
           {rows.map((row, index) => (
             <div
               key={index}
@@ -232,7 +206,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
                 fontFamily: theme.fontMono,
                 fontWeight: 500,
                 fontSize: ROW_SIZE,
-                lineHeight: 1.3,
+                lineHeight: 1.25,
                 whiteSpace: 'nowrap',
                 opacity: clamp01(row.appear),
                 transform: `scale(${(0.7 + 0.3 * row.appear).toFixed(3)})`,

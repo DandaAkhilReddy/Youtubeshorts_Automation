@@ -1,37 +1,50 @@
 /**
  * Fitting short labels into boxes without measuring the DOM (which would make a
- * frame depend on layout timing). Widths are estimated from average glyph
- * widths of the two bundled Latin fonts, with a small safety margin.
+ * frame depend on layout timing). Character widths are read from the bundled
+ * font files by scripts/gen-fonts.mjs, so a label is as wide on screen as it was
+ * computed to be: capitals are not mistaken for average letters.
  */
+import {TYPE} from '../theme';
+import {METRIC_CHARS, METRIC_WIDTHS} from './metrics.gen';
 
-/** Average advance of a character, in em, for the fonts used on diagrams. */
-const ADVANCE = {latin: 0.53, mono: 0.61} as const;
+/** "latin" is the label font at weight 700, "heavy" the same family at 800 (title, hook), "mono" the technical font. */
+export type FontName = keyof typeof METRIC_WIDTHS;
+
+const WIDTHS = Object.fromEntries(
+  Object.entries(METRIC_WIDTHS).map(([font, widths]) => [font, new Map(Array.from(METRIC_CHARS, (char, index) => [char, widths[index]!]))]),
+) as Record<FontName, Map<string, number>>;
+
+/**
+ * Width assumed for a character the fonts cannot draw, in thousandths of an em:
+ * that of a wide capital. The validator keeps such characters off the screen.
+ */
+const UNKNOWN: Record<FontName, number> = {latin: 700, heavy: 720, mono: 600};
 
 export type Fitted = {lines: string[]; fontSize: number};
 
-export const textWidth = (text: string, fontSize: number, font: keyof typeof ADVANCE = 'latin'): number =>
-  Array.from(text).length * fontSize * ADVANCE[font];
+/** Width of `text` set on one line, in px. Kerning is ignored; it only ever makes a line slightly shorter. */
+export function textWidth(text: string, fontSize: number, font: FontName = 'latin'): number {
+  const widths = WIDTHS[font];
+  let units = 0;
+  for (const char of text) units += widths.get(char) ?? UNKNOWN[font];
+  return (units * fontSize) / 1000;
+}
 
 /** Largest font size, capped at `max`, at which `text` fits `width` on one line. */
-export const fitFontSize = (text: string, width: number, max: number, font: keyof typeof ADVANCE = 'latin'): number =>
-  Math.min(max, width / Math.max(1, Array.from(text).length * ADVANCE[font]));
-
-/**
- * Fit a label into `width`: one line when it stays readable, otherwise two lines
- * split at the space nearest the middle, otherwise shrunk as far as `min`.
- */
-export function fitLabel(text: string, width: number, max: number, min: number): Fitted {
-  const oneLine = fitFontSize(text, width, max);
-  // A single line is preferred unless it would have to shrink noticeably.
-  if (oneLine >= max * 0.86 || !text.includes(' ')) return {lines: [text], fontSize: Math.max(min, oneLine)};
-
-  const middle = text.length / 2;
-  let split = -1;
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === ' ' && (split < 0 || Math.abs(i - middle) < Math.abs(split - middle))) split = i;
-  }
-  const lines = [text.slice(0, split), text.slice(split + 1)];
-  const longest = lines[0]!.length >= lines[1]!.length ? lines[0]! : lines[1]!;
-  const twoLine = fitFontSize(longest, width, max * 0.92);
-  return twoLine > oneLine ? {lines, fontSize: Math.max(min, twoLine)} : {lines: [text], fontSize: Math.max(min, oneLine)};
+export function fitFontSize(text: string, width: number, max: number, font: FontName = 'latin'): number {
+  const em = textWidth(text, 1, font);
+  return em <= 0 ? max : Math.min(max, width / em);
 }
+
+/** Whether every line of a fitted label really is no wider than `width`. */
+export const fitsWidth = (fitted: Fitted, width: number, font: FontName = 'latin'): boolean =>
+  fitted.lines.every((line) => textWidth(line, fitted.fontSize, font) <= width + 0.01);
+
+/** Horizontal padding and border of a callout box. */
+export const CALLOUT_CHROME = 50;
+/** A callout is shrunk no further than this; a longer one wraps onto a second line instead. */
+export const CALLOUT_MIN = 34;
+
+/** Font size at which a callout fits `maxWidth` on one line, between `CALLOUT_MIN` and the usual callout size. */
+export const calloutFontSize = (text: string, maxWidth: number): number =>
+  Math.max(CALLOUT_MIN, fitFontSize(text, maxWidth - CALLOUT_CHROME, TYPE.callout));

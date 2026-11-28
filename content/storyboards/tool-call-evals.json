@@ -1,0 +1,828 @@
+{
+  "schemaVersion": 1,
+  "topicId": "tool-call-evals",
+  "title": "Evals for Tool Calls",
+  "kicker": "Evals",
+  "hook": "Tests pass. Wrong tool called.",
+  "scenes": [
+    {
+      "id": "gap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user",
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "cancel",
+            "refund",
+            "unit"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order"
+          },
+          {
+            "id": "unit",
+            "kind": "file",
+            "label": "Unit Test"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host"
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "cancel"
+          },
+          {
+            "from": "host",
+            "to": "refund"
+          },
+          {
+            "from": "unit",
+            "to": "refund"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "cancel",
+              "refund"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "pass",
+            "do": "send",
+            "path": [
+              "unit",
+              "refund"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "pass",
+            "do": "badge",
+            "id": "unit",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "agent",
+            "do": "pulse",
+            "ids": [
+              "host",
+              "llm"
+            ]
+          },
+          {
+            "at": "direct",
+            "do": "highlight",
+            "ids": [
+              "unit",
+              "unit>refund",
+              "refund"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "direct",
+            "do": "dim",
+            "ids": [
+              "user",
+              "llm",
+              "host",
+              "cancel"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "clear"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "user",
+              "host",
+              "llm"
+            ],
+            "label": "refund #42"
+          },
+          {
+            "at": "wrong",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "cancel"
+            ],
+            "label": "cancel_order",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "miss",
+            "do": "badge",
+            "id": "cancel",
+            "text": "wrong tool",
+            "color": "red"
+          },
+          {
+            "at": "miss",
+            "do": "dim",
+            "ids": [
+              "unit",
+              "unit>refund"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your unit tests {pass}pass, yet your {agent}agent calls the wrong tool. How? The test {direct}calls refund order directly. In production a {model}model picks the tool, and for a refund it {wrong}picks cancel order. No unit test {miss}sees it.",
+        "hi": "Unit tests {pass}pass, फिर भी {agent}agent गलत tool call करता है। कैसे? Test refund order को {direct}सीधे call करता है। Production में tool चुनता है {model}model। Refund के लिए {wrong}cancel order चुन लेता है। Unit test को ये {miss}दिखता नहीं।",
+        "te": "Unit tests {pass}pass. అయినా {agent}agent wrong tool call చేసింది. ఎలా? Test లో refund order ని {direct}direct call చేస్తాం. Production లో tool ఎంచుకునేది {model}model. Refund కి {wrong}cancel order ఎంచుకుంది. Unit test కి {miss}కనిపించదు."
+      }
+    },
+    {
+      "id": "eval",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tasks",
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "cancel",
+            "refund",
+            "grader"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tasks",
+            "kind": "file",
+            "label": "Eval Tasks",
+            "hidden": true
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order"
+          },
+          {
+            "id": "grader",
+            "kind": "service",
+            "label": "Grader",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "tasks",
+            "to": "host"
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "cancel"
+          },
+          {
+            "from": "host",
+            "to": "refund"
+          },
+          {
+            "from": "host",
+            "to": "grader"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "cancel",
+              "refund"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "test",
+            "do": "show",
+            "ids": [
+              "tasks",
+              "grader"
+            ]
+          },
+          {
+            "at": "task",
+            "do": "send",
+            "path": [
+              "tasks",
+              "host"
+            ],
+            "label": "refund #42",
+            "color": "blue"
+          },
+          {
+            "at": "expect",
+            "do": "badge",
+            "id": "tasks",
+            "text": "refund_order",
+            "color": "amber"
+          },
+          {
+            "at": "list",
+            "do": "broadcast",
+            "from": "host",
+            "to": [
+              "refund",
+              "cancel"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "prompt",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "prompt + tools"
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "refund_order"
+          },
+          {
+            "at": "call",
+            "do": "note",
+            "text": "refund_order { order_id: 42 }",
+            "color": "violet"
+          },
+          {
+            "at": "exec",
+            "do": "send",
+            "path": [
+              "host",
+              "refund"
+            ],
+            "label": "tools/call",
+            "outcome": "ok"
+          },
+          {
+            "at": "grade",
+            "do": "send",
+            "path": [
+              "host",
+              "grader"
+            ],
+            "label": "refund_order",
+            "color": "violet",
+            "outcome": "ok"
+          },
+          {
+            "at": "same",
+            "do": "pulse",
+            "ids": [
+              "tasks"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "highlight",
+            "ids": [
+              "grader"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "same",
+            "do": "badge",
+            "id": "grader",
+            "text": "pass",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So {test}test the choice with a tool call eval. One {task}task is a prompt plus the {expect}call you expect. The host {list}lists your tools and sends them with the {prompt}prompt to a real model. It {call}answers with a tool call. The host {exec}sends it to your MCP server, and a {grade}grader checks it against what you expect. Same {same}tool, same arguments. Pass.",
+        "hi": "तो यही choice {test}test कीजिए, tool call eval से। {task}Task यानी prompt और {expect}expected call। Host {list}tools list लेकर {prompt}prompt के साथ असली model को भेजता है। जवाब में {call}tool call आता है। Host उसे {exec}MCP server को भेजता है, {grade}grader expected call से मिलाता है। वही {same}tool, वही arguments, तो pass।",
+        "te": "ఆ choice ని {test}test చేసేదే tool call eval. {task}Task అంటే prompt, {expect}expected call. Host {list}tools list తెచ్చి, {prompt}prompt తో real model కి ఇస్తుంది. Model ఇచ్చిన {call}tool call ని host {exec}MCP server కి పంపుతుంది. {grade}Grader expected call తో పోలుస్తుంది. అదే {same}tool, అవే arguments. Pass."
+      }
+    },
+    {
+      "id": "runs",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tasks",
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "cancel",
+            "refund",
+            "grader"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tasks",
+            "kind": "file",
+            "label": "Eval Tasks"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order"
+          },
+          {
+            "id": "grader",
+            "kind": "service",
+            "label": "Grader"
+          }
+        ],
+        "edges": [
+          {
+            "from": "tasks",
+            "to": "host"
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "cancel"
+          },
+          {
+            "from": "host",
+            "to": "refund"
+          },
+          {
+            "from": "host",
+            "to": "grader"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "cancel",
+              "refund"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "tasks",
+            "text": "refund_order",
+            "color": "amber"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "tasks",
+              "host",
+              "llm"
+            ],
+            "label": "refund #42",
+            "color": "blue"
+          },
+          {
+            "at": "wrong",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "cancel_order",
+            "color": "red"
+          },
+          {
+            "at": "runs",
+            "do": "send",
+            "path": [
+              "host",
+              "cancel"
+            ],
+            "label": "tools/call",
+            "outcome": "ok"
+          },
+          {
+            "at": "grader",
+            "do": "send",
+            "path": [
+              "host",
+              "grader"
+            ],
+            "label": "cancel_order",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "fail",
+            "do": "highlight",
+            "ids": [
+              "grader"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "fail",
+            "do": "badge",
+            "id": "grader",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "fail",
+            "do": "note",
+            "text": "cancel_order != refund_order",
+            "color": "red"
+          },
+          {
+            "at": "varies",
+            "do": "clear"
+          },
+          {
+            "at": "varies",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "varies",
+            "do": "store",
+            "id": "grader",
+            "text": "run 1 pass"
+          },
+          {
+            "at": "varies",
+            "do": "store",
+            "id": "grader",
+            "text": "run 2 fail"
+          },
+          {
+            "at": "many",
+            "do": "badge",
+            "id": "grader",
+            "text": ""
+          },
+          {
+            "at": "many",
+            "do": "send",
+            "path": [
+              "tasks",
+              "host",
+              "llm"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "rate",
+            "do": "store",
+            "id": "grader",
+            "text": "run 3 pass"
+          },
+          {
+            "at": "rate",
+            "do": "set",
+            "id": "grader",
+            "sub": "pass rate 2/3"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Run the same task {again}again. Now the model {wrong}picks cancel order. The tool {runs}runs fine, but the {grader}grader says {fail}fail. Model output {varies}varies between runs. {many}Run each task several times and {rate}report a pass rate.",
+        "hi": "वही task {again}फिर चलाइए। अब model {wrong}cancel order चुन लेता है। Tool ठीक {runs}चलता है, पर {grader}grader कहता है {fail}fail। Model output हर run में {varies}बदल सकता है। {many}हर task कई बार चलाइए, {rate}pass rate निकालिए।",
+        "te": "అదే task {again}మళ్లీ run చేయండి. ఈసారి model {wrong}cancel order ఎంచుకుంది. Tool బాగానే {runs}run అయింది, {grader}grader మాత్రం {fail}fail అంది. Model output ప్రతి run కీ {varies}మారొచ్చు. {many}ప్రతి task చాలాసార్లు run చేసి, {rate}pass rate చూడండి."
+      }
+    },
+    {
+      "id": "start",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "tasks",
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "cancel",
+            "refund",
+            "grader"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tasks",
+            "kind": "file",
+            "label": "Eval Tasks"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order"
+          },
+          {
+            "id": "grader",
+            "kind": "service",
+            "label": "Grader",
+            "sub": "pass rate 2/3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "tasks",
+            "to": "host"
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "cancel"
+          },
+          {
+            "from": "host",
+            "to": "refund"
+          },
+          {
+            "from": "host",
+            "to": "grader"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "cancel",
+              "refund"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "tasks",
+            "do": "badge",
+            "id": "tasks",
+            "text": "20-50 tasks",
+            "color": "green"
+          },
+          {
+            "at": "tasks",
+            "do": "pulse",
+            "ids": [
+              "tasks"
+            ]
+          },
+          {
+            "at": "real",
+            "do": "set",
+            "id": "tasks",
+            "sub": "real failures"
+          },
+          {
+            "at": "fix",
+            "do": "set",
+            "id": "refund",
+            "sub": "description v2"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "tasks",
+              "host",
+              "llm"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "see",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "refund"
+            ],
+            "count": 3,
+            "label": "refund_order"
+          },
+          {
+            "at": "@end",
+            "do": "send",
+            "path": [
+              "host",
+              "grader"
+            ],
+            "count": 3,
+            "color": "green"
+          },
+          {
+            "at": "@end",
+            "do": "set",
+            "id": "grader",
+            "sub": "pass rate 3/3"
+          },
+          {
+            "at": "@end",
+            "do": "highlight",
+            "ids": [
+              "grader"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Start small. {tasks}Twenty to fifty tasks, drawn from real {real}failures, is a good first suite. Change a tool {fix}description, {again}run it again, and {see}see if it helped.",
+        "hi": "शुरुआत छोटी रखिए। {tasks}बीस से पचास tasks काफ़ी हैं, real {real}failures से बने। Tool {fix}description बदलिए, {again}दोबारा चलाइए, और {see}देखिए फ़र्क पड़ा या नहीं।",
+        "te": "మొదట {tasks}ఇరవై నుంచి యాభై tasks చాలు, real {real}failures లోంచి తీసినవి. Tool {fix}description మార్చి, {again}మళ్లీ run చేసి, {see}pass rate పెరిగిందో చూడండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Tests pass, but your agent calls the wrong tool | Tool Call Evals",
+      "description": "A unit test calls your MCP tool directly, so it never sees the model pick the wrong one. A tool call eval sends a real prompt through the model with your tools attached, and a grader checks which tool it called and with which arguments. Model output varies, so run each task several times and track the pass rate.\n\nOne concept a day, explained with animated diagrams.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp server",
+        "tool calling",
+        "tool call evals",
+        "llm evals",
+        "agent evaluation",
+        "ai agents",
+        "function calling"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#evals",
+        "#aiagents"
+      ]
+    },
+    "hi": {
+      "title": "Tests pass, phir bhi galat tool call? Tool Call Evals | MCP in Hindi",
+      "description": "Unit test आपके MCP tool को सीधे call करता है, इसलिए उसे कभी पता नहीं चलता कि model ने गलत tool चुन लिया। Tool call eval एक real prompt को आपके tools के साथ model तक भेजता है, और grader check करता है कि कौन सा tool call हुआ और किन arguments के साथ। Model का output हर run में बदल सकता है, इसलिए हर task कई बार चलाइए और pass rate पर नज़र रखिए।\n\nरोज़ एक concept, animated diagrams के साथ।",
+      "tags": [
+        "mcp",
+        "mcp in hindi",
+        "model context protocol",
+        "mcp server",
+        "tool call evals",
+        "llm evals",
+        "tool calling",
+        "agent evaluation",
+        "ai agents hindi"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#evals",
+        "#hindi"
+      ]
+    },
+    "te": {
+      "title": "Tests pass, kani wrong tool call? Tool Call Evals | MCP in Telugu",
+      "description": "Unit test మీ MCP tool ని direct గా call చేస్తుంది, అందుకే model wrong tool ఎంచుకున్నా దానికి తెలియదు. Tool call eval ఒక real prompt ని మీ tools తో పాటు model కి పంపుతుంది, grader ఏ tool call అయిందో, ఏ arguments తో అయిందో check చేస్తుంది. Model output ప్రతి run కీ మారొచ్చు, అందుకే ప్రతి task ని చాలాసార్లు run చేసి pass rate track చేయండి.\n\nరోజుకో concept, animated diagrams తో.",
+      "tags": [
+        "mcp",
+        "mcp in telugu",
+        "model context protocol",
+        "mcp server",
+        "tool call evals",
+        "llm evals",
+        "tool calling",
+        "agent evaluation",
+        "ai agents telugu"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#evals",
+        "#telugu"
+      ]
+    }
+  }
+}

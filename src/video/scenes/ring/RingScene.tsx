@@ -4,9 +4,10 @@ import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedRing} from '../../../core/resolve';
 import {clamp01} from '../../kit/anim';
 import {boxExit, onCircle} from '../../kit/geometry';
+import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
-import {arcPath, calloutFontSize, layoutRing} from './layout';
+import {arcPath, layoutRing} from './layout';
 import {computeRingState, mixHex} from './state';
 
 export type RingSceneProps = {
@@ -14,6 +15,8 @@ export type RingSceneProps = {
   stage: Rect;
   /** Start the opening animation this many frames early so frame 0 is not empty. */
   entranceLead?: number;
+  /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
+  stripBusy?: readonly StripWindow[];
 };
 
 const WALKER_RADIUS = 13;
@@ -23,10 +26,9 @@ const DROP_DISTANCE = 46;
 /** Pixels between the dots of a walker's trail. */
 const TRAIL_SPACING = 15;
 /** A note is kept this much narrower than the stage. */
-const NOTE_MARGIN = 24;
 
 /** A consistent-hashing ring: nodes on the ring, keys walking clockwise to their owner. */
-export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0}) => {
+export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0, stripBusy}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutRing(visual, stage), [visual, stage]);
   const state = computeRingState(visual, frame, {entranceLead});
@@ -146,6 +148,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
             scale={layout.cardScale}
             kind="server"
             label={node.label}
+            labelMax={layout.labelSize}
             color={node.color}
             appear={node.appear}
             failed={node.failed}
@@ -243,34 +246,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
       ) : null}
 
       {state.notes.map((note) => (
-        <div
-          key={note.key}
-          style={{
-            position: 'absolute',
-            left: callout.x,
-            top: callout.y,
-            transform: `translate(-50%, -50%) scale(${(0.8 + 0.2 * note.appear).toFixed(3)})`,
-            opacity: clamp01(note.appear),
-            padding: '10px 22px',
-            borderRadius: 16,
-            background: hexToRgba(theme.bg, 0.94),
-            border: `2.5px solid ${note.color}`,
-            color: note.color,
-            fontFamily: theme.fontLatin,
-            fontWeight: 700,
-            fontSize: calloutFontSize(note.text, stage.width - NOTE_MARGIN),
-            lineHeight: 1.15,
-            // A note too wide even at its smallest size wraps onto a second line, which still fits the callout strip.
-            width: 'max-content',
-            maxWidth: stage.width - NOTE_MARGIN,
-            boxSizing: 'border-box',
-            textAlign: 'center',
-            textWrap: 'balance',
-            boxShadow: `0 10px 30px rgba(0, 0, 0, 0.5), 0 0 26px ${hexToRgba(note.color, 0.25)}`,
-          }}
-        >
-          {note.text}
-        </div>
+        <Callout key={note.key} text={note.text} x={callout.x} y={callout.y} color={note.color} appear={note.appear * stripClear(frame, stripBusy)} maxWidth={calloutMaxWidth(stage)} />
       ))}
     </div>
   );

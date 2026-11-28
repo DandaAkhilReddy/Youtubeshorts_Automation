@@ -6,7 +6,8 @@ import {resolveStoryboard, type ResolvedRing} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import type {Box} from '../../src/video/kit/geometry';
-import {arcPath, calloutFontSize, layoutRing} from '../../src/video/scenes/ring/layout';
+import {calloutFontSize} from '../../src/video/kit/text';
+import {arcPath, layoutRing} from '../../src/video/scenes/ring/layout';
 import {
   ADD_DELAY,
   KEY_STAGGER,

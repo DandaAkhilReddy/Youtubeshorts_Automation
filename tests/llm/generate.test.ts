@@ -1,5 +1,5 @@
 import {APIError} from '@anthropic-ai/sdk';
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {parseNarration} from '../../src/core/narration';
 import type {Storyboard} from '../../src/core/storyboard';
 import {validateStoryboard} from '../../src/core/validate';
@@ -7,7 +7,17 @@ import {spokenLength} from '../../src/llm/budget';
 import {LlmRefusalError, LlmRequestError, StoryboardGenerationError} from '../../src/llm/errors';
 import {MAX_REPAIR_ROUNDS, generateStoryboard, parseJsonReply, shortenNarration} from '../../src/llm/generate';
 import {storyboardGuide} from '../../src/llm/guide';
-import {config, fakeClient, languagePack, narration, narrationReply, sceneIds, storyboard, systemText, topic, userText} from './fixtures';
+import {HOOK, config, fakeClient, languagePack, narration, narrationReply, sceneIds, storyboard, systemText, topic, userText} from './fixtures';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+const withDigits = (): Storyboard => {
+  const draft = storyboard(['en']);
+  draft.scenes[0]!.narration.en = draft.scenes[0]!.narration.en.replace('next server', 'next 3 servers');
+  return draft;
+};
 
 const english = (): Storyboard => storyboard(['en']);
 
@@ -85,6 +95,49 @@ describe('generateStoryboard', () => {
     expect(result.storyboard).toMatchObject({schemaVersion: 1, topicId: topic.id, title: topic.title, kicker: topic.kicker});
   });
 
+  it('keeps the hook line the model wrote, and asks for one', async () => {
+    const {client, requests} = fakeClient([english(), languagePack('hi')]);
+    const result = await generateStoryboard({topic, languages: ['en', 'hi'], config, client});
+    expect(result.storyboard.hook).toBe(HOOK);
+    expect(Object.keys(result.storyboard)).toEqual(['schemaVersion', 'topicId', 'title', 'kicker', 'hook', 'scenes', 'youtube']);
+    expect(userText(requests[0]!)).toContain('`hook` is yours to write: at most 6 words');
+    expect(userText(requests[0]!)).toMatch(/Aim for about \d+ characters of spoken English in total \(about \d+ words\)/);
+    expect(userText(requests[1]!)).toMatch(/Aim for about \d+ characters of spoken Hindi in total \(about \d+ words\)/);
+  });
+
+  it('sends a draft without a hook line back once, then accepts it with a note', async () => {
+    const bare = english();
+    delete bare.hook;
+    const {client, requests} = fakeClient([bare, bare]);
+    const result = await generateStoryboard({topic, languages: ['en'], config, client});
+    expect(userText(requests[1]!)).toContain('IMPROVE hook: there is no hook');
+    expect(result.storyboard.hook).toBeUndefined();
+    expect(result.warnings).toEqual([expect.stringContaining('there is no hook')]);
+  });
+
+  it('drops fields the model invented instead of failing on them', async () => {
+    const {client} = fakeClient([{...english(), mood: 'upbeat'}]);
+    const result = await generateStoryboard({topic, languages: ['en'], config, client});
+    expect(result.storyboard).not.toHaveProperty('mood');
+
+    // A null hook means "none", which the schema spells by leaving the field out.
+    const nulled = fakeClient([{...english(), hook: null}, english()]);
+    expect((await generateStoryboard({topic, languages: ['en'], config, client: nulled.client})).storyboard.hook).toBe(HOOK);
+    expect(userText(nulled.requests[1]!)).toContain('IMPROVE hook: there is no hook');
+  });
+
+  it('lets YTS_LLM_MAX_TOKENS lower the output limit, and rejects a bad value before any request', async () => {
+    vi.stubEnv('YTS_LLM_MAX_TOKENS', '8000');
+    const {client, requests} = fakeClient([english()]);
+    await generateStoryboard({topic, languages: ['en'], config, client});
+    expect(requests[0]!.max_tokens).toBe(8000);
+
+    vi.stubEnv('YTS_LLM_MAX_TOKENS', 'plenty');
+    const second = fakeClient([english()]);
+    await expect(generateStoryboard({topic, languages: ['en'], config, client: second.client})).rejects.toThrow(/YTS_LLM_MAX_TOKENS is "plenty"/);
+    expect(second.requests).toHaveLength(0);
+  });
+
   it('accepts a reply wrapped in a code fence', async () => {
     const {client} = fakeClient([`Here is the storyboard:\n\`\`\`json\n${JSON.stringify(english())}\n\`\`\``]);
     const result = await generateStoryboard({topic, languages: ['en'], config, client});
@@ -133,9 +186,7 @@ describe('generateStoryboard', () => {
     });
 
     it('gives a usable storyboard one polishing round and reports what is still open', async () => {
-      const withDigits = english();
-      withDigits.scenes[0]!.narration.en = withDigits.scenes[0]!.narration.en.replace('next server', 'next 3 servers');
-      const {client, requests} = fakeClient([withDigits, withDigits]);
+      const {client, requests} = fakeClient([withDigits(), withDigits()]);
       const result = await generateStoryboard({topic, languages: ['en'], config, client});
 
       expect(result.attempts).toBe(2);
@@ -146,14 +197,54 @@ describe('generateStoryboard', () => {
     });
 
     it('keeps the earlier storyboard when the polishing round breaks it', async () => {
-      const withDigits = english();
-      withDigits.scenes[0]!.narration.en = withDigits.scenes[0]!.narration.en.replace('next server', 'next 3 servers');
-      const {client} = fakeClient([withDigits, brokenDraft()]);
+      const {client} = fakeClient([withDigits(), brokenDraft()]);
       const result = await generateStoryboard({topic, languages: ['en'], config, client});
 
       expect(result.attempts).toBe(2);
       expect(result.storyboard.scenes[0]!.narration.en).toContain('next 3 servers');
       expect(result.warnings).toHaveLength(1);
+    });
+  });
+
+  describe('a polishing round that fails', () => {
+    const overloaded = (): Error => APIError.generate(529, {type: 'error', error: {type: 'overloaded_error', message: 'busy'}}, 'busy', new Headers());
+
+    it('keeps the usable storyboard when the API errors, and says so', async () => {
+      const {client, requests} = fakeClient([withDigits(), overloaded()]);
+      const result = await generateStoryboard({topic, languages: ['en'], config, client});
+
+      expect(requests).toHaveLength(2);
+      expect(result.attempts).toBe(2);
+      expect(validateStoryboard(result.storyboard).ok).toBe(true);
+      expect(result.storyboard.scenes[0]!.narration.en).toContain('next 3 servers');
+      expect(result.warnings).toHaveLength(2);
+      expect(result.warnings[0]).toContain('write numbers as words');
+      expect(result.warnings[1]).toMatch(/^the request to improve the storyboard for "load-balancing" failed, so the earlier version was kept: /);
+      expect(result.warnings[1]).toContain('busy');
+    });
+
+    it('keeps the usable storyboard when the polishing request is declined', async () => {
+      const {client} = fakeClient([withDigits(), {stop: 'refusal'}]);
+      const result = await generateStoryboard({topic, languages: ['en'], config, client});
+      expect(result.storyboard.scenes[0]!.narration.en).toContain('next 3 servers');
+      expect(result.warnings[1]).toContain('The model declined');
+    });
+
+    it('goes on to the other languages afterwards', async () => {
+      const {client, requests} = fakeClient([withDigits(), overloaded(), languagePack('hi')]);
+      const result = await generateStoryboard({topic, languages: ['en', 'hi'], config, client});
+      expect(requests).toHaveLength(3);
+      expect(result.storyboard.scenes.every((scene) => scene.narration.hi !== undefined)).toBe(true);
+    });
+
+    it('still fails when there is nothing usable to fall back on', async () => {
+      const {client} = fakeClient([brokenDraft(), overloaded()]);
+      await expect(generateStoryboard({topic, languages: ['en'], config, client})).rejects.toBeInstanceOf(LlmRequestError);
+    });
+
+    it('does not hide a bug: an error that is not from the API still surfaces', async () => {
+      const {client} = fakeClient([withDigits(), new TypeError('boom')]);
+      await expect(generateStoryboard({topic, languages: ['en'], config, client})).rejects.toThrow('boom');
     });
   });
 
@@ -238,8 +329,21 @@ describe('generateStoryboard', () => {
       expect(failure).toBeInstanceOf(LlmRefusalError);
       const error = failure as LlmRefusalError;
       expect(error.category).toBe('cyber');
+      expect(error.retryLater).toBe(false);
+      expect(error.message).toContain('The same request would be declined again');
       expect(error.message).toContain('content/curriculum.json');
       expect(requests).toHaveLength(1);
+    });
+
+    it('says to run again later when the fallback model was too busy to be tried', async () => {
+      const details = {type: 'refusal' as const, category: 'cyber' as const, explanation: null, fallback_credit_token: null, fallback_has_prefill_claim: false, recommended_model: 'claude-opus-4-8'};
+      const {client} = fakeClient([{stop: 'refusal', details}]);
+      const failure = await generateStoryboard({topic, languages: ['en'], config, client}).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(LlmRefusalError);
+      expect((failure as LlmRefusalError).retryLater).toBe(true);
+      expect((failure as Error).message).toContain('would have retried on claude-opus-4-8');
+      expect((failure as Error).message).toContain('run the command again in a few minutes');
+      expect((failure as Error).message).not.toContain('The same request would be declined again');
     });
 
     it('handles a refusal that carries no details and partial text', async () => {
@@ -266,6 +370,15 @@ describe('generateStoryboard', () => {
       const failure = await generateStoryboard({topic, languages: ['en'], config, client}).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(StoryboardGenerationError);
       expect((failure as Error).message).toContain('cut off at the output limit');
+      // The owner is told which knobs move the limit; the model was not.
+      expect((failure as Error).message).toContain('hit the limit of 64000 output tokens');
+      expect((failure as Error).message).toContain('Lower llm.effort in config/channel.json');
+    });
+
+    it('does not mention the output limit when the last reply was complete but wrong', async () => {
+      const {client} = fakeClient(Array.from({length: MAX_REPAIR_ROUNDS + 1}, () => brokenDraft()));
+      const failure = await generateStoryboard({topic, languages: ['en'], config, client}).catch((error: unknown) => error);
+      expect((failure as Error).message).not.toContain('output tokens');
     });
 
     it('turns an API error into advice and does not retry it itself', async () => {
@@ -339,6 +452,16 @@ describe('shortenNarration', () => {
     const {client} = fakeClient([narrationReply(() => narration('en', undefined, 0.88))]);
     const after = await shortenNarration({storyboard: full(), language: 'en', actualSeconds: 60, targetSeconds: 55, config, client});
     expect(total(after, 'en')).toBeLessThan(total(full(), 'en'));
+  });
+
+  it('is not sent advice about the picture, which it may not change', async () => {
+    // No hook line and a first cue that comes late: both are for whoever writes the picture.
+    const board = full();
+    delete board.hook;
+    board.scenes[0]!.narration.hi = `यह request अगले server पर जाने से पहले काफ़ी देर तक रुकी रहती है। ${board.scenes[0]!.narration.hi!}`;
+    const {client, requests} = fakeClient([narrationReply((sceneId) => (sceneId === 'problem' ? `यह request काफ़ी देर रुकती है। ${narration('hi', undefined, 0.8)}` : narration('hi', undefined, 0.88)))]);
+    await shortenNarration({storyboard: board, language: 'hi', actualSeconds: 62, targetSeconds: 56, config, client});
+    expect(requests).toHaveLength(1);
   });
 
   it('refuses a target that is not shorter, before calling the model', async () => {

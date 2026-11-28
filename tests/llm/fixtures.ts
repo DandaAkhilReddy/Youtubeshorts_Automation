@@ -99,6 +99,8 @@ export const youtube: Record<Language, YoutubeMeta> = {
   },
 };
 
+export const HOOK = '1 server. Every user.';
+
 /** A storyboard that passes the validator and every extra check, in the given languages. */
 export function storyboard(languages: readonly Language[] = ['en']): Storyboard {
   const has = (language: Language): boolean => languages.includes(language);
@@ -107,6 +109,7 @@ export function storyboard(languages: readonly Language[] = ['en']): Storyboard 
     topicId: topic.id,
     title: topic.title,
     kicker: topic.kicker,
+    hook: HOOK,
     scenes: SCENE_IDS.map((id) => ({
       id,
       visual: structuredClone(visual),

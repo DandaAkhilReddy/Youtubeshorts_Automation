@@ -8,20 +8,14 @@
 import {IDEAL_VOICE_S, MAX_VOICE_S, MIN_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {codePointLength, parseNarration} from '../core/narration';
-import type {Storyboard} from '../core/storyboard';
-import {estimateSpeechSeconds} from '../core/timing';
+import {ESTIMATED_PAUSE_S} from '../core/timing';
 
 /** Seconds the validator adds for the pauses between `scenes` scenes. */
-function pauseSeconds(language: Language, scenes: number): number {
-  // The pause length is private to core/timing. Measuring it through the public
-  // estimate keeps this budget equal to the validator's sum if that value changes.
-  const probe = {scenes: Array.from({length: scenes}, () => ({narration: {[language]: 'a'}}))} as unknown as Storyboard;
-  return estimateSpeechSeconds(probe, language) - scenes / LANGUAGE_INFO[language].charsPerSecond;
-}
+const pauseSeconds = (scenes: number): number => ESTIMATED_PAUSE_S * Math.max(0, scenes - 1);
 
 /** Spoken characters (markers excluded, spaces included) that the validator estimates at `seconds`. */
 export function charsForSeconds(language: Language, seconds: number, scenes: number): number {
-  return Math.max(0, Math.floor((seconds - pauseSeconds(language, scenes)) * LANGUAGE_INFO[language].charsPerSecond));
+  return Math.max(0, Math.floor((seconds - pauseSeconds(scenes)) * LANGUAGE_INFO[language].charsPerSecond));
 }
 
 export type NarrationBudget = {

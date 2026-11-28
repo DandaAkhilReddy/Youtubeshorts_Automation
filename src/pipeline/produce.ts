@@ -2,24 +2,30 @@
  * One topic, one language -> one finished, verified 59-second MP4.
  *
  *   storyboard -> voice take -> timeline -> mix -> render -> mux -> verify
+ *
+ * A run without a voice goes through the same stages, but everything it writes
+ * lands in a preview folder of its own: only a narrated run touches the files
+ * that can be published.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {mixTrack, type MixReport} from '../audio/mix';
 import {writeWav} from '../audio/pcm';
 import {seedFromText, synthPad} from '../audio/synth';
 import {TOTAL_SAMPLES} from '../core/constants';
-import type {Language} from '../core/languages';
+import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
 import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
-import {formatIssues, validateStoryboard} from '../core/validate';
+import {formatIssues} from '../core/validate';
 import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, type NarrationResult} from '../tts/narrate';
 import {brandFor, type Config} from './config';
+import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, type SavedTiming} from './inspect';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
 export type ProduceOptions = {
@@ -32,6 +38,7 @@ export type ProduceOptions = {
    * "tts" generates the real voice-over (spends ElevenLabs credits unless cached).
    * "cached" reuses the take already recorded for this narration and fails if there is none: free, for re-rendering.
    * "silent" skips the voice and times the animation from text length: free, for checking visuals.
+   * It writes a preview under out/<topic>/<lang>/preview/ and leaves the narrated video alone.
    */
   voice: 'tts' | 'cached' | 'silent';
   concurrency?: number | null;
@@ -42,6 +49,7 @@ export type ProduceOptions = {
 export type ProduceResult = {
   topicId: string;
   language: Language;
+  /** The narrated video, or the preview when the run had no voice. */
   video: string;
   /** SubRip captions in the spoken language, when a real voice take exists. */
   captions: string | null;
@@ -51,16 +59,70 @@ export type ProduceResult = {
   warnings: string[];
 };
 
-/** Read and fully validate a storyboard from content/storyboards. */
-export function loadStoryboard(topicId: string): {storyboard: Storyboard; warnings: string[]} {
+/**
+ * What a run records next to its video as report.json.
+ *
+ * For a narrated run it is also the proof an upload asks for: the two hashes
+ * tie the report to one storyboard file and one MP4, so a video can be shown to
+ * be the one this pipeline made, with a voice, from the storyboard as it is now.
+ */
+export type ProduceReport = {
+  verify: VerifyReport;
+  /** Null for a preview without a voice. */
+  narration: NarrationResult['stats'] | null;
+  mix: MixReport | null;
+  warnings: string[];
+  /** SHA-256 of the storyboard file the video was made from. */
+  storyboardSha256: string;
+  /** SHA-256 of the finished MP4. */
+  videoSha256: string;
+};
+
+/** The stages that take a browser, minutes or money. Tests replace them. */
+export type ProduceStages = {
+  narrate: typeof narrate;
+  mixTrack: typeof mixTrack;
+  renderShort: typeof renderShort;
+  muxShort: typeof muxShort;
+  verifyShort: typeof verifyShort;
+};
+
+export const sha256File = (file: string): string => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+export type LoadedStoryboard = {
+  storyboard: Storyboard;
+  /** Validator and layout warnings, and a note when configured languages are missing. */
+  warnings: string[];
+  /** Configured languages the storyboard has no narration for. */
+  missingLanguages: Language[];
+  /** SHA-256 of the file as it was read. */
+  sha256: string;
+};
+
+/**
+ * Read and fully check a storyboard from content/storyboards.
+ *
+ * `languages` are the ones the channel publishes in; a storyboard that lacks
+ * some of them loads, with a warning that says so.
+ */
+export function loadStoryboard(topicId: string, languages: readonly Language[]): LoadedStoryboard {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) throw new Error(`No storyboard for "${topicId}" at ${path.relative(PATHS.root, file)}`);
-  const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
-  if (!result.ok) throw new Error(`Storyboard "${topicId}" is invalid:\n${formatIssues(result.issues)}`);
-  if (result.storyboard.topicId !== topicId) {
-    throw new Error(`Storyboard file ${topicId}.json declares topicId "${result.storyboard.topicId}"; they must match`);
+  const bytes = fs.readFileSync(file);
+  const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), languages);
+  if (!inspection.ok) throw new Error(`Storyboard "${topicId}" is invalid:\n${formatIssues(inspection.issues)}`);
+  if (inspection.storyboard.topicId !== topicId) {
+    throw new Error(`Storyboard file ${topicId}.json declares topicId "${inspection.storyboard.topicId}"; they must match`);
   }
-  return {storyboard: result.storyboard, warnings: result.issues.map((issue) => `${issue.path}: ${issue.message}`)};
+  const warnings = inspection.issues.map((issue) => `${issue.path}: ${issue.message}`);
+  const missing = missingLanguagesNote(inspection.missingLanguages);
+  if (missing !== null) warnings.push(missing);
+  return {
+    storyboard: inspection.storyboard,
+    warnings,
+    missingLanguages: inspection.missingLanguages,
+    sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+  };
 }
 
 /** The built-in background bed for a topic: its own key and chord order, generated once and reused. */
@@ -82,52 +144,62 @@ function musicFile(config: Config, topicId: string): string | null {
   return file;
 }
 
-export async function produceShort(options: ProduceOptions): Promise<ProduceResult> {
+export async function produceShort(options: ProduceOptions, stages: Partial<ProduceStages> = {}): Promise<ProduceResult> {
   const {topicId, language, config} = options;
+  const run: ProduceStages = {narrate, mixTrack, renderShort, muxShort, verifyShort, ...stages};
   const stage = (name: string): void => options.onStage?.(name);
-  const out = outputPaths(topicId, language);
+  const narrated = options.voice !== 'silent';
+  const out = outputPaths(topicId, language, narrated ? 'final' : 'preview');
   fs.mkdirSync(out.dir, {recursive: true});
+  // A run that stops halfway must not leave the previous video looking like the result of this one.
+  // The report goes first: without it nothing in the folder can be published.
+  for (const file of [out.report, out.video, out.captions]) fs.rmSync(file, {force: true});
 
   stage('storyboard');
-  const {storyboard, warnings} = loadStoryboard(topicId);
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages);
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
-    throw new Error(`Storyboard "${topicId}" has no ${language} narration`);
+    throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }
 
   let timing: VoiceTiming;
   let narration: NarrationResult | null = null;
-  if (options.voice !== 'silent') {
+  if (narrated) {
     stage('voice');
-    narration = await narrate({storyboard, language, config, outputFile: out.voice, cachedOnly: options.voice === 'cached'});
+    narration = await run.narrate({storyboard, language, config, outputFile: out.voice, cachedOnly: options.voice === 'cached'});
     timing = narration.timing;
     warnings.push(...narration.warnings);
   } else {
     timing = estimateTiming(storyboard, language);
     writeWav(out.voice, [new Float32Array(TOTAL_SAMPLES)]);
   }
-  fs.writeFileSync(out.timing, JSON.stringify({timing, narration: narration?.stats ?? null}, null, 2));
+  const savedTiming: SavedTiming & {narration: NarrationResult['stats'] | null} = {
+    timing,
+    narration: narration?.stats ?? null,
+    narrationSha256: narrationFingerprint(storyboard, language),
+  };
+  fs.writeFileSync(out.timing, JSON.stringify(savedTiming, null, 2));
 
   stage('mix');
   const music = musicFile(config, topicId);
   let mix: MixReport | null = null;
-  if (options.voice === 'silent' && music === null) {
+  if (!narrated && music === null) {
     // Nothing to normalise: write silence of the exact length.
     writeWav(out.mix, [new Float32Array(TOTAL_SAMPLES), new Float32Array(TOTAL_SAMPLES)]);
   } else {
-    mix = await mixTrack({voice: out.voice, music, musicGainDb: config.audio.musicGainDb, targetLufs: config.audio.targetLufs, output: out.mix});
+    mix = await run.mixTrack({voice: out.voice, music, musicGainDb: config.audio.musicGainDb, targetLufs: config.audio.targetLufs, output: out.mix});
     if (mix.normalization !== 'linear') warnings.push('Loudness had to be set with dynamic compression instead of a plain gain; check the mix by ear.');
   }
 
   stage('render');
   const props = resolveStoryboard(storyboard, timing, {brand: brandFor(config, language), episode: options.episode ?? null});
   fs.writeFileSync(out.props, JSON.stringify(props));
-  await renderShort(props, out.silentVideo, {
+  await run.renderShort(props, out.silentVideo, {
     concurrency: options.concurrency ?? null,
     onProgress: options.onRenderProgress ? (p) => options.onRenderProgress?.(p.progress) : undefined,
   });
 
   stage('mux');
-  await muxShort(out.silentVideo, out.mix, out.video);
+  await run.muxShort(out.silentVideo, out.mix, out.video);
 
   let captions: string | null = null;
   if (timing.source === 'tts') {
@@ -136,9 +208,10 @@ export async function produceShort(options: ProduceOptions): Promise<ProduceResu
   }
 
   stage('verify');
-  // A silent preview has no audible narration, so only the structural checks apply to it.
-  const verify = await verifyShort(out.video, {deep: options.voice !== 'silent'});
-  fs.writeFileSync(out.report, JSON.stringify({verify, narration: narration?.stats ?? null, mix, warnings}, null, 2));
+  // A preview has no narration to measure, so only the structural checks apply to it.
+  const verify = await run.verifyShort(out.video, {deep: narrated});
+  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video)};
+  fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);
 
   return {topicId, language, video: out.video, captions, verify, narration: narration?.stats ?? null, mix, warnings};

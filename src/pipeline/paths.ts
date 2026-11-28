@@ -5,23 +5,40 @@ import type {Language} from '../core/languages';
 /** Repository root, wherever the code is run from. */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const PATHS = {
-  root: ROOT,
-  config: path.join(ROOT, 'config', 'channel.json'),
-  curriculum: path.join(ROOT, 'content', 'curriculum.json'),
-  ledger: path.join(ROOT, 'content', 'ledger.json'),
-  storyboards: path.join(ROOT, 'content', 'storyboards'),
-  out: path.join(ROOT, 'out'),
+/** Where everything lives in a project folder. */
+export const projectPaths = (root: string) => ({
+  root,
+  config: path.join(root, 'config', 'channel.json'),
+  curriculum: path.join(root, 'content', 'curriculum.json'),
+  ledger: path.join(root, 'content', 'ledger.json'),
+  storyboards: path.join(root, 'content', 'storyboards'),
+  out: path.join(root, 'out'),
   /** Cached voice takes. Never committed; deleting it only costs credits to regenerate. */
-  ttsCache: path.join(ROOT, '.cache', 'tts'),
-  audioCache: path.join(ROOT, '.cache', 'audio'),
-} as const;
+  ttsCache: path.join(root, '.cache', 'tts'),
+  audioCache: path.join(root, '.cache', 'audio'),
+});
+
+export const PATHS: Readonly<ReturnType<typeof projectPaths>> = projectPaths(ROOT);
 
 export const storyboardPath = (topicId: string): string => path.join(PATHS.storyboards, `${topicId}.json`);
 
-/** Everything produced for one topic in one language lands in its own folder. */
-export function outputPaths(topicId: string, language: Language) {
-  const dir = path.join(PATHS.out, topicId, language);
+/**
+ * "final" is the narrated video and everything made on the way to it: the only
+ * files that may ever be uploaded. "preview" is a run without a voice.
+ */
+export type OutputKind = 'final' | 'preview';
+
+/**
+ * Everything produced for one topic in one language lands in its own folder.
+ *
+ * A preview gets a folder of its own inside it, with every file a run writes,
+ * so that looking at the visuals can never replace or invalidate a finished
+ * video, its captions or the record of how it was made.
+ */
+export function outputPaths(topicId: string, language: Language, kind: OutputKind = 'final') {
+  const base = path.join(PATHS.out, topicId, language);
+  const dir = kind === 'preview' ? path.join(base, 'preview') : base;
+  const name = kind === 'preview' ? `${topicId}-${language}.preview` : `${topicId}-${language}`;
   return {
     dir,
     voice: path.join(dir, 'voice.wav'),
@@ -29,8 +46,8 @@ export function outputPaths(topicId: string, language: Language) {
     timing: path.join(dir, 'timing.json'),
     props: path.join(dir, 'props.json'),
     silentVideo: path.join(dir, 'video-silent.mp4'),
-    video: path.join(dir, `${topicId}-${language}.mp4`),
-    captions: path.join(dir, `${topicId}-${language}.srt`),
+    video: path.join(dir, `${name}.mp4`),
+    captions: path.join(dir, `${name}.srt`),
     report: path.join(dir, 'report.json'),
     stills: path.join(dir, 'stills'),
   };

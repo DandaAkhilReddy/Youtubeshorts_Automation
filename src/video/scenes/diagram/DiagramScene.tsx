@@ -4,10 +4,11 @@ import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {clamp01} from '../../kit/anim';
 import {angleOn, arrowHead, pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
+import {Callout, calloutMaxWidth, calloutWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
 import {textWidth} from '../../kit/text';
-import {layoutDiagram} from './layout';
+import {MAX_DATA_ROWS, layoutDiagram} from './layout';
 import {computeDiagramState, edgeKey} from './state';
 
 export type DiagramSceneProps = {
@@ -15,12 +16,16 @@ export type DiagramSceneProps = {
   stage: Rect;
   /** Start the opening pop-in early so the very first frame already shows the diagram. */
   entranceLead?: number;
+  /** Length of the scene in frames when it is followed by another one: messages cued on its last words are hurried to land before it leaves. */
+  sceneFrames?: number;
+  /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
+  stripBusy?: readonly StripWindow[];
 };
 
 const PACKET_RADIUS = 13;
 
 /** Boxes, arrows and messages. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0}) => {
+export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutDiagram(visual, stage), [visual, stage]);
 
@@ -34,7 +39,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     return map;
   }, [visual.edges, layout]);
 
-  const state = computeDiagramState(visual, frame, {entranceLead});
+  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames});
   const s = layout.scale;
 
   /** Curve a message travels along, in its direction of travel. */
@@ -159,6 +164,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             kind={node.kind}
             label={node.label}
             sub={node.sub}
+            labelMax={layout.labelSize}
             color={node.color}
             appear={node.appear}
             failed={node.failed}
@@ -169,7 +175,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             pulse={node.pulse}
             changed={node.changed}
             badge={node.badge}
-            rows={node.rows}
+            rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
             mark={node.mark}
           />
         );
@@ -199,35 +205,15 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
 
       {state.notes.map((note) => {
         const anchor = note.near ? layout.boxes[note.near] : undefined;
-        const half = textWidth(note.text, TYPE.callout) / 2 + 30;
+        const maxWidth = calloutMaxWidth(stage);
+        const half = calloutWidth(note.text, maxWidth) / 2;
         const strip = calloutCentre(stage);
+        // A note about one box sits above it, pulled in from the sides of the stage; any other goes in the strip below.
         const x = anchor ? Math.min(Math.max(anchor.cx, stage.x + half), stage.x + stage.width - half) : strip.x;
         const y = anchor ? anchor.cy - anchor.h / 2 - 52 : strip.y;
-        return (
-          <div
-            key={note.key}
-            style={{
-              position: 'absolute',
-              left: x,
-              top: y,
-              transform: `translate(-50%, -50%) scale(${(0.8 + 0.2 * note.appear).toFixed(3)})`,
-              opacity: clamp01(note.appear),
-              padding: '10px 22px',
-              borderRadius: 16,
-              background: hexToRgba(theme.bg, 0.94),
-              border: `2.5px solid ${note.color}`,
-              color: note.color,
-              fontFamily: theme.fontLatin,
-              fontWeight: 700,
-              fontSize: TYPE.callout,
-              lineHeight: 1.15,
-              whiteSpace: 'nowrap',
-              boxShadow: `0 10px 30px rgba(0, 0, 0, 0.5), 0 0 26px ${hexToRgba(note.color, 0.25)}`,
-            }}
-          >
-            {note.text}
-          </div>
-        );
+        // Only a note in the strip shares its place with the hook and the end card; one above a box does not.
+        const appear = anchor ? note.appear : note.appear * stripClear(frame, stripBusy);
+        return <Callout key={note.key} text={note.text} x={x} y={y} color={note.color} appear={appear} maxWidth={maxWidth} />;
       })}
     </div>
   );

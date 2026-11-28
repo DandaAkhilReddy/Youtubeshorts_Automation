@@ -2,11 +2,13 @@ import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import type {ResolvedVisual} from '../../core/resolve';
 import {easeOut, ramp} from '../kit/anim';
+import type {StripWindow} from '../kit/Callout';
 import type {Rect} from '../theme';
 import {DiagramScene} from './diagram/DiagramScene';
 import {LogScene} from './log/LogScene';
 import {RingScene} from './ring/RingScene';
 import {SequenceScene} from './sequence/SequenceScene';
+import {ENTER_FRAMES, EXIT_FRAMES} from './transition';
 
 export type SceneVisualProps = {
   visual: ResolvedVisual;
@@ -17,31 +19,33 @@ export type SceneVisualProps = {
   isFirst: boolean;
   /** The last scene skips its fade-out and holds until the video ends. */
   isLast: boolean;
+  /** When, in this scene's frames, the strip under the stage is taken by the hook or the end card. */
+  stripBusy?: readonly StripWindow[];
 };
 
-const ENTER_FRAMES = 10;
-const EXIT_FRAMES = 8;
-
 /** Picks the component for a visual and applies the shared enter / exit transition. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy}) => {
   const frame = useCurrentFrame();
   const enter = isFirst ? 1 : easeOut(ramp(frame, 0, ENTER_FRAMES));
   const exit = isLast ? 0 : easeOut(ramp(frame, durationInFrames - EXIT_FRAMES, EXIT_FRAMES));
   const entranceLead = isFirst ? 9 : 0;
 
+  // The last scene never leaves, so its messages have no deadline to meet.
+  const sceneFrames = isLast ? undefined : durationInFrames;
+
   let content: React.ReactNode;
   switch (visual.type) {
     case 'diagram':
-      content = <DiagramScene visual={visual} stage={stage} entranceLead={entranceLead} />;
+      content = <DiagramScene visual={visual} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={stripBusy} />;
       break;
     case 'sequence':
-      content = <SequenceScene visual={visual} stage={stage} entranceLead={entranceLead} />;
+      content = <SequenceScene visual={visual} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} />;
       break;
     case 'ring':
-      content = <RingScene visual={visual} stage={stage} entranceLead={entranceLead} />;
+      content = <RingScene visual={visual} stage={stage} entranceLead={entranceLead} stripBusy={stripBusy} />;
       break;
     case 'log':
-      content = <LogScene visual={visual} stage={stage} entranceLead={entranceLead} />;
+      content = <LogScene visual={visual} stage={stage} entranceLead={entranceLead} stripBusy={stripBusy} />;
       break;
   }
 

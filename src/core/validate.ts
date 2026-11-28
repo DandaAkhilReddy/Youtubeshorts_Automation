@@ -5,6 +5,7 @@
  */
 import {z} from 'zod';
 import {MAX_TEMPO, MAX_VOICE_S, MIN_VOICE_S} from './constants';
+import {DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
 import {parseNarration} from './narration';
 import {
@@ -36,6 +37,38 @@ const duplicates = (ids: string[]): string[] => [...new Set(ids.filter((id, i) =
 /** Languages for which this storyboard carries narration. English is always one of them. */
 export function storyboardLanguages(storyboard: Storyboard): Language[] {
   return LANGUAGES.filter((language) => storyboard.scenes.some((scene) => scene.narration[language] !== undefined));
+}
+
+const DRAWABLE = new Set(Array.from(DRAWABLE_CHARS));
+/** Fields of a visual whose text is drawn on screen. */
+const ON_SCREEN_FIELDS = new Set(['label', 'sub', 'text']);
+
+/**
+ * On-screen text may only use characters the bundled fonts contain. Anything
+ * else (an arrow, an emoji, a letter of another script) would be drawn in
+ * whatever font the rendering machine happens to have, or as an empty box.
+ */
+function checkDrawable(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const missing = [...new Set(Array.from(text).filter((char) => !DRAWABLE.has(char)))];
+  if (missing.length === 0) return;
+  add(
+    'error',
+    path,
+    `"${text}" contains ${missing.map((char) => `"${char}"`).join(', ')}, which the video's fonts cannot draw. On-screen text is limited to Latin letters, digits and common punctuation: no arrows, emoji or other scripts.`,
+  );
+}
+
+/** Every piece of on-screen text inside a visual, wherever the format puts it. */
+function checkVisualText(value: unknown, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => checkVisualText(item, `${path}[${index}]`, add));
+  } else if (typeof value === 'object' && value !== null) {
+    for (const [key, child] of Object.entries(value)) {
+      if (typeof child === 'string') {
+        if (ON_SCREEN_FIELDS.has(key)) checkDrawable(child, `${path}.${key}`, add);
+      } else checkVisualText(child, `${path}.${key}`, add);
+    }
+  }
 }
 
 function checkDiagram(visual: DiagramVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
@@ -146,20 +179,22 @@ function checkRing(visual: RingVisual, path: string, add: (level: Issue['level']
   const positions = visual.nodes.map((n) => n.pos);
   if (new Set(positions).size !== positions.length) add('error', `${path}.nodes`, 'two ring nodes share the same position');
 
+  // Which nodes are on the ring as the steps go by, in the order the storyboard lists them.
+  const onRing = new Map(visual.nodes.map((n) => [n.id, !n.hidden]));
   (visual.steps ?? []).forEach((s, i) => {
     const p = `${path}.steps[${i}]`;
     switch (s.do) {
       case 'place':
         for (const key of s.keys) if (!keyIds.includes(key)) add('error', p, `"${key}" is not a key on this ring`);
         break;
-      case 'add': {
-        const node = visual.nodes.find((n) => n.id === s.node);
-        if (!node) add('error', p, `"${s.node}" is not a node on this ring`);
-        else if (!node.hidden) add('warning', p, `node "${s.node}" is added by a step but is not marked hidden, so it is visible from the start`);
+      case 'add':
+        if (!nodeIds.includes(s.node)) add('error', p, `"${s.node}" is not a node on this ring`);
+        else if (onRing.get(s.node)) add('warning', p, `node "${s.node}" is already on the ring when this step adds it, so nothing happens. Mark it hidden to have it join here.`);
+        onRing.set(s.node, true);
         break;
-      }
       case 'remove':
         if (!nodeIds.includes(s.node)) add('error', p, `"${s.node}" is not a node on this ring`);
+        onRing.set(s.node, false);
         break;
       case 'highlight':
         for (const id of s.ids) {
@@ -181,26 +216,50 @@ function checkLog(visual: LogVisual, path: string, add: (level: Issue['level'], 
   const lane = (id: string, p: string): void => {
     if (!ids.includes(id)) add('error', p, `"${id}" is not a lane`);
   };
+  // What each lane holds as the steps go by, in the order the storyboard lists them: enough to
+  // catch a step that asks for an entry which is not there.
+  const held = new Map(ids.map((id) => [id, 0]));
+  const down = new Set<string>();
+  const holds = (id: string): number => held.get(id) ?? 0;
   (visual.steps ?? []).forEach((s, i) => {
     const p = `${path}.steps[${i}]`;
     switch (s.do) {
       case 'append':
+        lane(s.lane, p);
+        if (holds(s.lane) >= capacity) add('warning', p, `lane "${s.lane}" already holds ${capacity} entries, so this one is dropped. Raise "capacity" or truncate the lane first.`);
+        else held.set(s.lane, holds(s.lane) + 1);
+        break;
       case 'truncate':
+        lane(s.lane, p);
+        if (s.count > holds(s.lane)) add('warning', p, `lane "${s.lane}" holds ${holds(s.lane)} entries at this point, fewer than the ${s.count} this step drops.`);
+        held.set(s.lane, Math.max(0, holds(s.lane) - s.count));
+        break;
       case 'fail':
+        lane(s.lane, p);
+        down.add(s.lane);
+        break;
       case 'recover':
         lane(s.lane, p);
+        down.delete(s.lane);
         break;
       case 'read':
         lane(s.lane, p);
         if (s.index > capacity) add('error', p, `index ${s.index} is beyond the lane capacity of ${capacity}`);
+        // One past the last entry is where a reader that has caught up waits; further out there is nothing.
+        else if (s.index > holds(s.lane) + 1) add('warning', p, `lane "${s.lane}" holds ${holds(s.lane)} entries at this point, so there is nothing to read at position ${s.index}.`);
         break;
       case 'replicate':
         lane(s.from, p);
         s.to.forEach((id) => lane(id, p));
+        // A lane that is down neither sends nor receives.
+        if (!down.has(s.from)) for (const id of s.to) if (!down.has(id)) held.set(id, Math.max(holds(id), holds(s.from)));
         break;
-      case 'commit':
+      case 'commit': {
+        const most = Math.max(0, ...held.values());
         if (s.index > capacity) add('error', p, `index ${s.index} is beyond the lane capacity of ${capacity}`);
+        else if (s.index > most) add('warning', p, `no lane holds more than ${most} entries at this point, so there is nothing to commit at position ${s.index}.`);
         break;
+      }
       case 'highlight':
         s.lanes.forEach((id) => lane(id, p));
         break;
@@ -232,8 +291,13 @@ export function checkStoryboard(storyboard: Storyboard): Issue[] {
 
   const languages = storyboardLanguages(storyboard);
 
+  checkDrawable(storyboard.title, 'title', add);
+  if (storyboard.kicker !== undefined) checkDrawable(storyboard.kicker, 'kicker', add);
+  if (storyboard.hook !== undefined) checkDrawable(storyboard.hook, 'hook', add);
+
   storyboard.scenes.forEach((scene, index) => {
     const path = `scenes[${index}]`;
+    checkVisualText(scene.visual, `${path}.visual`, add);
     switch (scene.visual.type) {
       case 'diagram':
         checkDiagram(scene.visual, `${path}.visual`, add);

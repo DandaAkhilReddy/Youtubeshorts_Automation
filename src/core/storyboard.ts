@@ -171,8 +171,11 @@ export const diagramVisualSchema = z.strictObject({
    * "circle" places every node on a ring (clusters, gossip, quorums).
    */
   layout: z.enum(['rows', 'circle']).optional(),
-  /** Node ids arranged top to bottom, each row left to right. Every node appears exactly once. */
-  rows: z.array(z.array(idSchema).min(1).max(4)).min(1).max(6),
+  /**
+   * Node ids arranged top to bottom, each row left to right. Every node appears exactly once.
+   * Four rows of four is the most a phone screen holds with icons and readable labels.
+   */
+  rows: z.array(z.array(idSchema).min(1).max(4)).min(1).max(4),
   nodes: z.array(diagramNodeSchema).min(1).max(14),
   edges: z.array(diagramEdgeSchema).max(20).optional(),
   groups: z.array(diagramGroupSchema).max(4).optional(),

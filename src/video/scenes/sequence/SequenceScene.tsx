@@ -1,5 +1,5 @@
 import React, {useMemo} from 'react';
-import {useCurrentFrame, useVideoConfig} from 'remotion';
+import {useCurrentFrame} from 'remotion';
 import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedSequence} from '../../../core/resolve';
 import {clamp01, lerp} from '../../kit/anim';
@@ -14,6 +14,8 @@ export type SequenceSceneProps = {
   stage: Rect;
   /** Start the opening animation this many frames early so frame 0 is not empty. */
   entranceLead?: number;
+  /** Length of the scene in frames when it is followed by another one: messages cued on its last words are hurried to land before it leaves. */
+  sceneFrames?: number;
 };
 
 /** Label colour of a message that is no longer the newest. */
@@ -160,12 +162,10 @@ const MessageDot: React.FC<MessageProps> = ({message, geometry, weight}) => {
 };
 
 /** Actors, lifelines and the messages between them. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entranceLead = 0}) => {
+export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutSequence(visual, stage), [visual, stage]);
-  // Inside the <Sequence> that mounts a scene this is the length of the scene, not of the video.
-  const {durationInFrames} = useVideoConfig();
-  const state = computeSequenceState(visual, frame, {entranceLead, sceneFrames: durationInFrames});
+  const state = computeSequenceState(visual, frame, {entranceLead, sceneFrames});
 
   const drawn = state.messages.flatMap((message) => {
     const geometry = layout.messages[message.index];
@@ -205,7 +205,7 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
       {state.actors.map((actor) => {
         const box = layout.boxes[actor.id];
         if (!box) return null;
-        return <NodeCard key={actor.id} box={box} scale={layout.cardScale} kind={actor.kind} label={actor.label} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} />;
+        return <NodeCard key={actor.id} box={box} scale={layout.cardScale} kind={actor.kind} label={actor.label} labelMax={layout.labelSize} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} />;
       })}
     </div>
   );

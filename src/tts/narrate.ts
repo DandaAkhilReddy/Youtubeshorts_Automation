@@ -38,6 +38,13 @@ export type NarrationResult = {
   warnings: string[];
 };
 
+/** Where takes come from: the on-disk cache first, then the voice service, which charges for every new one. */
+export type VoiceService = {
+  findCachedTake: typeof findCachedTake;
+  synthesize: typeof synthesize;
+  creditStatus: typeof creditStatus;
+};
+
 export type NarrateOptions = {
   storyboard: Storyboard;
   language: Language;
@@ -46,6 +53,81 @@ export type NarrateOptions = {
   cacheDir?: string;
   /** Reuse the take already recorded for this exact narration and fail if there is none, instead of paying for a new one. */
   cachedOnly?: boolean;
+  /** Defaults to the take cache and ElevenLabs. Tests pass recordings of their own. */
+  service?: Partial<VoiceService>;
+};
+
+/** A take that does not hold the whole narration. Recording it again is the only fix, and that costs credits. */
+export class IncompleteTakeError extends Error {
+  constructor(
+    message: string,
+    /** The folder the take is cached in. While it exists, the same take is reused. */
+    readonly takeFolder: string,
+  ) {
+    super(message);
+    this.name = 'IncompleteTakeError';
+  }
+}
+
+/** How far before the end of the last word the sound may stop: a trailing consonant can fade below the threshold. */
+const END_TOLERANCE_S = 1;
+
+const seconds = (value: number): string => `${value.toFixed(1)} s`;
+
+/**
+ * What is wrong with an assembled voice track, or null when it holds the whole
+ * narration: every scene must have sound in the stretch where it is spoken, and
+ * the sound must last until about the end of the last word.
+ *
+ * This is the only point where the voice can be checked on its own. Once the
+ * music bed is mixed under it, a track whose narration stops early is as loud
+ * and as long as a complete one.
+ */
+export function voiceTrackProblem(track: Float32Array, scenes: ReadonlyArray<{start: number; end: number}>): string | null {
+  const lastAudible = lastAudibleSample(track);
+  if (lastAudible < 0) return 'the voice track is silent';
+  for (const [index, scene] of scenes.entries()) {
+    const from = Math.max(0, Math.round(scene.start * SAMPLE_RATE));
+    const to = Math.min(track.length, Math.round(scene.end * SAMPLE_RATE));
+    if (lastAudibleSample(track.subarray(from, to)) < 0) {
+      return `scene ${index + 1} of ${scenes.length} should be spoken from ${seconds(scene.start)} to ${seconds(scene.end)}, but the voice is silent there`;
+    }
+  }
+  const voiceEnd = scenes[scenes.length - 1]?.end ?? 0;
+  const soundEnd = (lastAudible + 1) / SAMPLE_RATE;
+  if (soundEnd < voiceEnd - END_TOLERANCE_S) {
+    return `the voice stops at ${seconds(soundEnd)}, but the narration should run until ${seconds(voiceEnd)}`;
+  }
+  return null;
+}
+
+/** The request a narration is recorded with. It is also what a recorded take is found by. */
+function takeRequest(text: string, language: Language, config: Config): TtsRequest {
+  return {
+    text,
+    voiceId: config.voice.voices[language].id,
+    modelId: config.voice.model,
+    language,
+    stability: config.voice.stability,
+    similarityBoost: config.voice.similarityBoost,
+    seed: config.voice.seed,
+  };
+}
+
+/**
+ * What the voice-over of a storyboard costs in one language: about one credit
+ * per character, or nothing when this exact narration has been recorded with
+ * the current voice settings. Reads the take cache only.
+ */
+export function narrationCost(storyboard: Storyboard, language: Language, config: Config, cacheDir: string = PATHS.ttsCache): {characters: number; recorded: boolean} {
+  const script = buildNarrationScript(storyboard, language);
+  return {characters: codePointLength(script.text), recorded: findCachedTake(takeRequest(script.text, language, config), cacheDir) !== null};
+}
+
+/** A path as the owner would type it: relative to the project when it is inside it. */
+const displayPath = (file: string): string => {
+  const relative = path.relative(PATHS.root, file);
+  return relative.startsWith('..') || path.isAbsolute(relative) ? file : relative;
 };
 
 /** Generate (or reuse) the narration take and fit it to the timeline. */
@@ -55,19 +137,11 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
   const script = buildNarrationScript(storyboard, language);
   const characters = codePointLength(script.text);
   const cacheDir = options.cacheDir ?? PATHS.ttsCache;
+  const service: VoiceService = {findCachedTake, synthesize, creditStatus, ...options.service};
   const warnings: string[] = [];
 
-  const request = {
-    text: script.text,
-    voiceId: voice.id,
-    modelId: config.voice.model,
-    language,
-    stability: config.voice.stability,
-    similarityBoost: config.voice.similarityBoost,
-    seed: config.voice.seed,
-  };
-
-  const take = await synthesizeWithBudget(request, cacheDir, characters, options.cachedOnly ?? false);
+  const request = takeRequest(script.text, language, config);
+  const take = await synthesizeWithBudget(service, request, cacheDir, characters, options.cachedOnly ?? false);
   const samples = await decodeTake(take.audioFile);
   const takeSeconds = samples.length / SAMPLE_RATE;
 
@@ -84,7 +158,16 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
 
   const adjusted = await applyTempo(samples, fitted.timeline.tempo);
   const track = assembleVoice(adjusted, fitted.timeline);
-  if (lastAudibleSample(track) < 0) throw new Error('The assembled voice track is silent');
+  const problem = voiceTrackProblem(track, fitted.timing.scenes);
+  if (problem !== null) {
+    const takeFolder = path.dirname(take.audioFile);
+    throw new IncompleteTakeError(
+      `The recording of the ${LANGUAGE_INFO[language].name} narration is incomplete: ${problem}. Nothing was produced from it.\n` +
+        `  The take is kept in ${displayPath(takeFolder)} and would be reused as it is. Delete that folder and produce again to record a new one, ` +
+        `which costs about ${characters} ElevenLabs credits.`,
+      takeFolder,
+    );
+  }
   fs.mkdirSync(path.dirname(options.outputFile), {recursive: true});
   writeWav(options.outputFile, [track]);
 
@@ -108,8 +191,8 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
 }
 
 /** Refuse to start a take the account cannot pay for, instead of failing halfway through a daily run. */
-async function synthesizeWithBudget(request: TtsRequest, cacheDir: string, characters: number, cachedOnly: boolean): Promise<TtsTake> {
-  const cached = findCachedTake(request, cacheDir);
+async function synthesizeWithBudget(service: VoiceService, request: TtsRequest, cacheDir: string, characters: number, cachedOnly: boolean): Promise<TtsTake> {
+  const cached = service.findCachedTake(request, cacheDir);
   if (cached) return cached;
   if (cachedOnly) {
     throw new Error(
@@ -117,12 +200,12 @@ async function synthesizeWithBudget(request: TtsRequest, cacheDir: string, chara
         `Recording it costs about ${characters} ElevenLabs credits; run without the cached-only option once the owner agrees to that.`,
     );
   }
-  const credits = await creditStatus();
+  const credits = await service.creditStatus();
   if (credits.remaining < characters) {
     throw new Error(
       `ElevenLabs has ${credits.remaining} credits left this period but this narration needs about ${characters}. ` +
         'Top up, switch voice.model to eleven_v4_turbo (half the cost) in config/channel.json, or wait for the monthly reset.',
     );
   }
-  return synthesize(request, cacheDir);
+  return service.synthesize(request, cacheDir);
 }

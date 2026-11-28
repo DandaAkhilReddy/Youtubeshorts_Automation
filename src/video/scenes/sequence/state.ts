@@ -10,6 +10,7 @@ import type {NodeKind} from '../../../core/storyboard';
 import {bell, clamp01, easeInOut, easeOut, pop, ramp, shake} from '../../kit/anim';
 import {colorOf, theme} from '../../theme';
 import {orderMessages} from './layout';
+import {EXIT_FRAMES} from '../transition';
 
 /** Frames a message normally takes to cross its arrow, however long the arrow is. */
 export const HOP_FRAMES = 16;
@@ -23,11 +24,11 @@ export const ENTRANCE_STAGGER = 3;
  */
 export const ENTRANCE_SETTLE = 8;
 /**
- * A message has landed this many frames before its scene ends. The parent fades
- * a scene out over its last few frames, and an arrow that is still being drawn
- * then is never really seen.
+ * A message has landed this many frames before its scene ends: the scene fades
+ * out over its last `EXIT_FRAMES`, and an arrow that is still being drawn then
+ * is never really seen.
  */
-export const LATE_RESERVE = 14;
+export const LATE_RESERVE = EXIT_FRAMES + 6;
 /** Fastest a hurried message crosses its arrow. */
 export const MIN_HOP_FRAMES = 8;
 const LIFELINE_DELAY = 4;

@@ -3,7 +3,7 @@ import type {NodeKind} from '../../../core/storyboard';
 import {clamp01} from '../../kit/anim';
 import type {Box} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
-import {fitLabel} from '../../kit/text';
+import {CARD, fitCardText} from '../../kit/card';
 import {hexToRgba, theme} from '../../theme';
 
 export type LaneLabelProps = {
@@ -12,6 +12,8 @@ export type LaneLabelProps = {
   /** Null draws the block without an icon. */
   kind: NodeKind | null;
   label: string;
+  /** Largest size for the label, shared by every lane of the scene. */
+  labelMax: number;
   color: string;
   appear: number;
   failed: number;
@@ -26,10 +28,10 @@ export type LaneLabelProps = {
  * NodeCard, so it looks exactly like the same box in a diagram scene; a lane
  * without one gets the same panel with only its label.
  */
-export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, color, appear, failed, shake, glow, glowColor, pulse}) => {
+export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, labelMax, color, appear, failed, shake, glow, glowColor, pulse}) => {
   if (kind !== null) {
     return (
-      <NodeCard box={box} scale={scale} kind={kind} label={label} color={color} appear={appear} failed={failed} shake={shake} glow={glow} glowColor={glowColor} pulse={pulse} />
+      <NodeCard box={box} scale={scale} kind={kind} label={label} labelMax={labelMax} color={color} appear={appear} failed={failed} shake={shake} glow={glow} glowColor={glowColor} pulse={pulse} />
     );
   }
   if (appear <= 0.001) return null;
@@ -37,7 +39,7 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, co
   // Same numbers as NodeCard, so the two kinds of block are indistinguishable apart from the icon.
   const energy = clamp01(glow + pulse);
   const down = failed > 0.5;
-  const fitted = fitLabel(label, box.w - 26, 42, 30);
+  const fitted = fitCardText(label, box.w, undefined, {labelMax}).label;
   // The block may sit on the very edge of the stage, so a cross cannot hang off a corner the way a badge
   // would. The whole block is crossed out instead, corner to corner, behind the label.
   const inset = Math.min(20, box.h * 0.2);
@@ -72,7 +74,7 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, co
           fontFamily: theme.fontLatin,
           fontWeight: 700,
           fontSize: fitted.fontSize,
-          lineHeight: 1.08,
+          lineHeight: CARD.lineHeight,
           color: theme.text,
           textAlign: 'center',
           whiteSpace: 'nowrap',

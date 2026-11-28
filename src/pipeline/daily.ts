@@ -1,21 +1,30 @@
 /**
  * The unattended daily run:
  *
- *   next topic -> storyboard (written by the model if missing) -> for each language:
+ *   next topic -> can each language be uploaded? -> storyboard (written by the
+ *   model if missing or incomplete) -> for each language:
  *   voice -> render -> verify -> upload -> record in the ledger
+ *
+ * Everything that can stop a language from being finished is checked before
+ * anything is paid for: a run that cannot upload does not buy a voice-over, and
+ * it does not ask the model for a storyboard nobody will use today.
  *
  * One language failing never stops the others, and every upload is recorded the
  * moment it succeeds, so a crash halfway through cannot cause a double post.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import {IDEAL_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
 import {NarrationTooLongError} from '../core/timing';
+import {storyboardLanguages} from '../core/validate';
 import {verifyShort, formatReport} from '../render/verify';
+import type {YoutubeCredentials} from '../youtube/credentials';
+import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
 import {PATHS, outputPaths, storyboardPath} from './paths';
-import {loadStoryboard, produceShort, type ProduceResult} from './produce';
+import {loadStoryboard, produceShort, sha256File, type ProduceReport, type ProduceResult} from './produce';
 import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
 
 /** How many times a script that runs long is sent back to be tightened before giving up. */
@@ -31,6 +40,14 @@ const saveStoryboard = (storyboard: Storyboard): void => {
   fs.writeFileSync(storyboardPath(storyboard.topicId), `${JSON.stringify(storyboard, null, 2)}\n`);
 };
 
+const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const languageName = (language: Language): string => LANGUAGE_INFO[language].name;
+const relative = (file: string): string => path.relative(PATHS.root, file);
+
+// ---------------------------------------------------------------------------
+// Publishing one video
+// ---------------------------------------------------------------------------
+
 export type PublishOptions = {
   topicId: string;
   language: Language;
@@ -40,18 +57,68 @@ export type PublishOptions = {
   now?: () => Date;
 };
 
+/** What publishing reaches outside the project for. Tests replace all of it. */
+export type PublishDeps = {
+  verifyShort: typeof verifyShort;
+  /** Where the YouTube credentials are read from. */
+  env: NodeJS.ProcessEnv;
+  /** Passed to the uploader: a stand-in YouTube client, and its clock and waits. */
+  youtube: UploadDeps;
+};
+
+export type Published = {
+  publication: Publication;
+  /** What the uploader wants the owner to know: which channel the video went to, captions that failed, an earlier upload it found. */
+  warnings: string[];
+};
+
 /**
- * Upload an already-produced video and record it. Re-verifies the file first:
- * nothing reaches YouTube that is not exactly 59 seconds.
+ * Why the video in the output folder may not be uploaded, or null when it may.
+ *
+ * A file at the right path proves nothing: it can be left over from before the
+ * storyboard was corrected, or from a run that failed after writing it. Only a
+ * video whose report says it was made with a voice, passed verification, and
+ * came from the storyboard as it is now, is the finished video of this topic.
  */
-export async function publishShort(options: PublishOptions): Promise<Publication> {
-  const {topicId, language, config, privacyStatus} = options;
-  const now = options.now ?? (() => new Date());
+export function unpublishableReason(topicId: string, language: Language): string | null {
   const out = outputPaths(topicId, language);
-  if (!fs.existsSync(out.video)) {
-    throw new Error(`No finished video for "${topicId}" in ${LANGUAGE_INFO[language].name}. Run: npm run yts -- produce ${topicId} -l ${language}`);
+  if (!fs.existsSync(out.video)) return 'there is no finished video';
+  let report: Partial<ProduceReport>;
+  try {
+    report = JSON.parse(fs.readFileSync(out.report, 'utf8')) as Partial<ProduceReport>;
+  } catch {
+    return `${relative(out.video)} has no readable ${path.basename(out.report)} next to it, so nothing shows that a complete produce run made it`;
   }
-  const report = await verifyShort(out.video, {deep: true});
+  if (report.verify?.ok !== true) return 'the run that made the video did not pass verification';
+  if (report.narration === null || report.narration === undefined) return 'the video was made without a voice-over';
+  if (typeof report.storyboardSha256 !== 'string' || typeof report.videoSha256 !== 'string') {
+    return `${relative(out.report)} does not record which storyboard and which file it describes`;
+  }
+  const storyboard = storyboardPath(topicId);
+  if (!fs.existsSync(storyboard) || report.storyboardSha256 !== sha256File(storyboard)) {
+    return 'the storyboard changed after the video was made, so the video no longer matches its title, description and narration';
+  }
+  if (report.videoSha256 !== sha256File(out.video)) return `${relative(out.video)} is not the file the last produce run wrote`;
+  return null;
+}
+
+/**
+ * Upload an already-produced video and record it. Only the narrated video made
+ * from the current storyboard is accepted, and the file is verified again
+ * first: nothing reaches YouTube that is not exactly 59 seconds.
+ */
+export async function publishShort(options: PublishOptions, deps: Partial<PublishDeps> = {}): Promise<Published> {
+  const {topicId, language, config, privacyStatus} = options;
+  const now = options.now ?? deps.youtube?.now ?? (() => new Date());
+  const out = outputPaths(topicId, language);
+  const reason = unpublishableReason(topicId, language);
+  if (reason !== null) {
+    throw new Error(
+      `Refusing to upload "${topicId}" in ${languageName(language)}: ${reason}.\n` +
+        `  Produce it again: npm run yts -- produce ${topicId} -l ${language}   (add --cached to reuse the recorded voice take, which is free while the narration is unchanged)`,
+    );
+  }
+  const report = await (deps.verifyShort ?? verifyShort)(out.video, {deep: true});
   if (!report.ok) throw new Error(`Refusing to upload a video that fails verification:\n${formatReport(report)}`);
 
   const {buildVideoMetadata} = await import('../youtube/metadata');
@@ -59,7 +126,7 @@ export async function publishShort(options: PublishOptions): Promise<Publication
   const {uploadShort} = await import('../youtube/upload');
 
   const curriculum = loadCurriculumIfPresent();
-  const {storyboard} = loadStoryboard(topicId);
+  const {storyboard} = loadStoryboard(topicId, config.languages);
   const channel = config.youtube.channels[language];
   const schedule = privacyStatus === 'private' && config.youtube.publishAfterHours !== null;
   const result = await uploadShort(
@@ -76,7 +143,8 @@ export async function publishShort(options: PublishOptions): Promise<Publication
       playlistId: channel.playlistId,
       expectedChannelId: channel.channelId,
     },
-    credentialsFromEnv(language),
+    credentialsFromEnv(language, deps.env),
+    deps.youtube,
   );
 
   const publication: Publication = {
@@ -92,8 +160,84 @@ export async function publishShort(options: PublishOptions): Promise<Publication
   const ledger = loadLedger();
   ledger.published.push(publication);
   saveLedger(ledger);
-  return publication;
+  return {publication, warnings: result.warnings};
 }
+
+/**
+ * The message of a failed upload, for a log. When the failure left a video on
+ * YouTube, its id and address are added: that video exists whatever the ledger
+ * says, and the owner has to look at it.
+ */
+export function uploadFailureMessage(error: unknown): string {
+  const videoId = error instanceof Error ? (error as {videoId?: unknown}).videoId : null;
+  if (typeof videoId !== 'string' || videoId.length === 0) return message(error);
+  return `${message(error)}\n  A video exists on YouTube from this attempt and is not in the ledger: id ${videoId}, https://www.youtube.com/shorts/${videoId}`;
+}
+
+// ---------------------------------------------------------------------------
+// Can this language be uploaded at all?
+// ---------------------------------------------------------------------------
+
+export type UploadCheckDeps = {
+  env: NodeJS.ProcessEnv;
+  /** Asks YouTube which channel a token belongs to (one quota unit). */
+  whoAmI: (credentials: YoutubeCredentials) => Promise<{channelId: string; channelTitle: string}>;
+};
+
+/**
+ * Find out, without uploading anything, whether an upload in this language
+ * would be turned away for a reason that will still be there tomorrow: missing
+ * secrets, a token that no longer works or belongs to another channel, or a
+ * configuration the uploader refuses. Returns the channel the video would go
+ * to and throws with what to fix otherwise.
+ *
+ * The channel rules repeat the uploader's own, which stay the ones that count:
+ * a video that viewers can see, now or on a schedule, is only sent to a channel
+ * that config/channel.json names.
+ */
+export async function checkUploadReady(
+  language: Language,
+  config: Config,
+  privacyStatus: PublishOptions['privacyStatus'],
+  deps: UploadCheckDeps,
+): Promise<{channelId: string; channelTitle: string}> {
+  const {credentialsFromEnv, REFRESH_TOKEN_ENV} = await import('../youtube/credentials');
+  const credentials = credentialsFromEnv(language, deps.env);
+  const channel = await deps.whoAmI(credentials);
+  const name = languageName(language);
+  const token = REFRESH_TOKEN_ENV[language];
+  const expected = config.youtube.channels[language].channelId?.trim();
+
+  if (expected && expected !== channel.channelId) {
+    throw new Error(
+      `The ${token} token belongs to the channel "${channel.channelTitle}" (${channel.channelId}), but config/channel.json expects ${expected} for ${name}.\n` +
+        `  The token was probably stored under the wrong secret name, or the wrong channel was picked on the consent screen. Run: npx tsx scripts/youtube-auth.ts --language ${language}`,
+    );
+  }
+  const scheduled = privacyStatus === 'private' && config.youtube.publishAfterHours !== null;
+  if (!expected && (privacyStatus !== 'private' || scheduled)) {
+    const visibility = scheduled ? 'a scheduled' : `${privacyStatus === 'unlisted' ? 'an' : 'a'} ${privacyStatus}`;
+    throw new Error(
+      `youtube.channels.${language}.channelId is not set in config/channel.json, and ${visibility} upload is refused without it: nothing confirms that the ${token} token belongs to the ${name} channel.\n` +
+        `  The token belongs to "${channel.channelTitle}" (${channel.channelId}). If that is the ${name} channel, set youtube.channels.${language}.channelId to "${channel.channelId}".`,
+    );
+  }
+  return channel;
+}
+
+// ---------------------------------------------------------------------------
+// The daily run
+// ---------------------------------------------------------------------------
+
+/** The script writer, as much of it as the daily run uses. */
+export type Writer = Pick<typeof import('../llm/generate'), 'generateStoryboard' | 'addNarrationLanguages' | 'shortenNarration'>;
+
+/** Everything the daily run does that costs time, money or quota. Tests replace it. */
+export type DailyDeps = PublishDeps &
+  UploadCheckDeps & {
+    produceShort: typeof produceShort;
+    writer: () => Promise<Writer>;
+  };
 
 export type DailyOptions = {
   config: Config;
@@ -102,9 +246,11 @@ export type DailyOptions = {
   languages: readonly Language[];
   /** False produces and verifies the videos without sending them anywhere. */
   upload: boolean;
-  /** Allow the model to write a missing storyboard and to tighten a script that runs long. */
+  /** Allow the model to write a missing storyboard, add a missing language and tighten a script that runs long. */
   writeStoryboard: boolean;
   log: (line: string) => void;
+  /** Injected in tests. */
+  deps?: Partial<DailyDeps>;
 };
 
 export type DailyFailure = {language: Language | null; stage: 'topic' | 'storyboard' | 'produce' | 'upload'; message: string};
@@ -116,38 +262,85 @@ export type DailySummary = {
   failures: DailyFailure[];
 };
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
-async function ensureStoryboard(topic: Topic, options: DailyOptions, recentTitles: string[]): Promise<void> {
-  if (fs.existsSync(storyboardPath(topic.id))) return;
-  if (!options.writeStoryboard) {
-    throw new Error(`There is no storyboard for "${topic.id}" and writing one was disabled. Add content/storyboards/${topic.id}.json or drop --no-write.`);
+/**
+ * Make sure the topic has a storyboard with narration for every language of this run.
+ *
+ * A storyboard that is written here is written for every language the channel
+ * publishes in, whichever of them this run makes: one that lacks a language can
+ * never be finished by a later run, and the series would stop at this topic.
+ */
+async function ensureStoryboard(topic: Topic, options: DailyOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[]): Promise<void> {
+  const {config} = options;
+  if (!fs.existsSync(storyboardPath(topic.id))) {
+    if (!options.writeStoryboard) {
+      throw new Error(`There is no storyboard for "${topic.id}" and writing one was disabled. Add content/storyboards/${topic.id}.json or drop --no-write.`);
+    }
+    options.log(`Writing the storyboard for "${topic.id}" with ${config.llm.model}`);
+    const {generateStoryboard} = await writer();
+    const {storyboard, attempts, warnings} = await generateStoryboard({topic, languages: [...config.languages], config, recentTitles});
+    saveStoryboard(storyboard);
+    options.log(`Storyboard written in ${attempts} attempt${attempts === 1 ? '' : 's'}`);
+    for (const warning of warnings) options.log(`  note: ${warning}`);
   }
-  options.log(`Writing the storyboard for "${topic.id}" with ${options.config.llm.model}`);
-  const {generateStoryboard} = await import('../llm/generate');
-  const {storyboard, attempts, warnings} = await generateStoryboard({topic, languages: [...options.languages], config: options.config, recentTitles});
-  saveStoryboard(storyboard);
-  options.log(`Storyboard written in ${attempts} attempt${attempts === 1 ? '' : 's'}`);
-  for (const warning of warnings) options.log(`  note: ${warning}`);
+
+  const {storyboard, missingLanguages} = loadStoryboard(topic.id, config.languages);
+  const present = storyboardLanguages(storyboard);
+  const needed = languages.filter((language) => !present.includes(language));
+  if (needed.length === 0) {
+    if (missingLanguages.length > 0) options.log(`  note: the storyboard has no ${missingLanguages.map(languageName).join(', ')} narration yet; this run does not need it`);
+    return;
+  }
+  const names = needed.map(languageName).join(', ');
+  if (!options.writeStoryboard) {
+    throw new Error(
+      `The storyboard for "${topic.id}" has no ${names} narration (${needed.map((language) => `narration.${language}`).join(', ')}), and writing was disabled. ` +
+        `Add it to content/storyboards/${topic.id}.json with a youtube block for each language, or drop --no-write.`,
+    );
+  }
+  // While the writer is at it, every language the channel lacks is added, not only the ones of this run.
+  const toAdd = [...new Set([...needed, ...missingLanguages])];
+  options.log(`Adding ${toAdd.map(languageName).join(', ')} narration to the storyboard for "${topic.id}" with ${config.llm.model}`);
+  const {addNarrationLanguages} = await writer();
+  const added = await addNarrationLanguages({topic, storyboard, languages: toAdd, config, recentTitles});
+  saveStoryboard(added.storyboard);
+  for (const warning of added.warnings) options.log(`  note: ${warning}`);
 }
 
 /** Produce one language, asking for a tighter script when the recorded narration runs long. */
-async function produceWithFit(topic: Topic, language: Language, options: DailyOptions, episode: number | null): Promise<ProduceResult> {
+async function produceWithFit(topic: Topic, language: Language, options: DailyOptions, deps: DailyDeps, episode: number | null): Promise<ProduceResult> {
   for (let round = 0; ; round++) {
     try {
-      return await produceShort({topicId: topic.id, language, config: options.config, episode, voice: 'tts', onStage: (stage) => options.log(`[${language}] ${stage}`)});
+      return await deps.produceShort({topicId: topic.id, language, config: options.config, episode, voice: 'tts', onStage: (stage) => options.log(`[${language}] ${stage}`)});
     } catch (error) {
       if (!(error instanceof NarrationTooLongError) || !options.writeStoryboard || round >= MAX_SHORTEN_ROUNDS) throw error;
       options.log(`[${language}] narration ran ${error.speechSeconds.toFixed(1)} s; asking for a shorter script (round ${round + 1})`);
-      const {shortenNarration} = await import('../llm/generate');
-      const {storyboard} = loadStoryboard(topic.id);
+      const {shortenNarration} = await deps.writer();
+      const {storyboard} = loadStoryboard(topic.id, options.config.languages);
       saveStoryboard(await shortenNarration({storyboard, language, actualSeconds: error.speechSeconds, targetSeconds: IDEAL_VOICE_S, config: options.config}));
     }
   }
 }
 
 export async function runDaily(options: DailyOptions): Promise<DailySummary> {
+  const {config} = options;
+  const deps: DailyDeps = {
+    produceShort,
+    verifyShort,
+    env: process.env,
+    youtube: {},
+    whoAmI: async (credentials) => (await import('../youtube/upload')).whoAmI(credentials, deps.youtube),
+    writer: () => import('../llm/generate'),
+    ...options.deps,
+  };
   const summary: DailySummary = {topicId: null, produced: [], published: [], failures: []};
+  const fail = (language: Language | null, stage: DailyFailure['stage'], text: string): void => {
+    summary.failures.push({language, stage, message: text});
+    options.log(`${language ? `[${language}] ` : ''}FAILED ${stage}: ${text}`);
+  };
+  const done = (): DailySummary => {
+    options.log(`Done: ${summary.produced.length} produced, ${summary.published.length} uploaded, ${summary.failures.length} failed`);
+    return summary;
+  };
   const curriculum = loadCurriculum();
   const ledger = loadLedger();
 
@@ -162,42 +355,74 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
   const episode = episodeNumber(curriculum, topic.id);
   options.log(`Topic #${episode}: ${topic.title} (${topic.id})`);
 
+  let languages: Language[] = [];
+  for (const language of options.languages) {
+    if (options.upload && isPublished(ledger, topic.id, language)) options.log(`[${language}] already published; skipping`);
+    else languages.push(language);
+  }
+
+  // Before the writer or the voice is paid for: a language that cannot be uploaded today is not made today.
+  if (options.upload) {
+    const ready: Language[] = [];
+    for (const language of languages) {
+      try {
+        const channel = await checkUploadReady(language, config, config.youtube.privacyStatus, deps);
+        options.log(`[${language}] uploads go to "${channel.channelTitle}" (${channel.channelId})`);
+        ready.push(language);
+      } catch (error) {
+        fail(language, 'upload', `${message(error)}\n  Nothing was produced for ${languageName(language)}, so no voice credits were spent on it.`);
+      }
+    }
+    languages = ready;
+  }
+  if (languages.length === 0) return done();
+
   try {
     const recentTitles = ledger.published.slice(-30).map((entry) => curriculum.topics.find((t) => t.id === entry.topicId)?.title).filter((title): title is string => title !== undefined);
-    await ensureStoryboard(topic, options, [...new Set(recentTitles)]);
+    await ensureStoryboard(topic, options, languages, deps.writer, [...new Set(recentTitles)]);
   } catch (error) {
-    summary.failures.push({language: null, stage: 'storyboard', message: message(error)});
-    options.log(`FAILED storyboard: ${message(error)}`);
+    fail(null, 'storyboard', message(error));
     return summary;
   }
 
-  for (const language of options.languages) {
-    if (options.upload && isPublished(loadLedger(), topic.id, language)) {
-      options.log(`[${language}] already published; skipping`);
-      continue;
-    }
+  if (options.upload) {
+    // The storyboard's title, description and tags are part of the upload too, and can be checked now that it exists.
+    const {buildVideoMetadata, checkVideoMetadata} = await import('../youtube/metadata');
+    const {storyboard} = loadStoryboard(topic.id, config.languages);
+    languages = languages.filter((language) => {
+      let problems: string[];
+      try {
+        problems = checkVideoMetadata(buildVideoMetadata(storyboard, language, {episode}));
+      } catch (error) {
+        problems = [message(error)];
+      }
+      if (problems.length === 0) return true;
+      fail(language, 'upload', `YouTube would refuse the ${languageName(language)} video, so it was not produced:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
+      return false;
+    });
+  }
+
+  for (const language of languages) {
     let produced: ProduceResult;
     try {
-      produced = await produceWithFit(topic, language, options, episode);
+      produced = await produceWithFit(topic, language, options, deps, episode);
       summary.produced.push({language, video: produced.video});
       for (const warning of produced.warnings) options.log(`[${language}] warning: ${warning}`);
       options.log(`[${language}] verified: ${produced.verify.durationSeconds.toFixed(3)} s, ${produced.verify.frames} frames -> ${produced.video}`);
     } catch (error) {
-      summary.failures.push({language, stage: 'produce', message: message(error)});
-      options.log(`[${language}] FAILED produce: ${message(error)}`);
+      fail(language, 'produce', message(error));
       continue;
     }
     if (!options.upload) continue;
     try {
-      const publication = await publishShort({topicId: topic.id, language, config: options.config, privacyStatus: options.config.youtube.privacyStatus});
+      const {publication, warnings} = await publishShort({topicId: topic.id, language, config, privacyStatus: config.youtube.privacyStatus}, deps);
       summary.published.push(publication);
       options.log(`[${language}] uploaded ${publication.url} (${publication.privacyStatus})`);
+      for (const warning of warnings) options.log(`[${language}] upload warning: ${warning}`);
     } catch (error) {
-      summary.failures.push({language, stage: 'upload', message: message(error)});
-      options.log(`[${language}] FAILED upload: ${message(error)}`);
+      fail(language, 'upload', uploadFailureMessage(error));
     }
   }
 
-  options.log(`Done: ${summary.produced.length} produced, ${summary.published.length} uploaded, ${summary.failures.length} failed`);
-  return summary;
+  return done();
 }

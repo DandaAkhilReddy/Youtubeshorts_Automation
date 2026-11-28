@@ -1,7 +1,7 @@
 import AnthropicFoundry from '@anthropic-ai/foundry-sdk';
 import Anthropic, {APIError} from '@anthropic-ai/sdk';
 import {describe, expect, it} from 'vitest';
-import {createLlmClient, refusalFallbackParams} from '../../src/llm/client';
+import {DEFAULT_MAX_OUTPUT_TOKENS, createLlmClient, maxOutputTokens, refusalFallbackParams} from '../../src/llm/client';
 import {LlmConfigError, LlmRequestError, describeApiError} from '../../src/llm/errors';
 import {config} from './fixtures';
 
@@ -90,6 +90,24 @@ describe('refusalFallbackParams', () => {
   });
 });
 
+describe('maxOutputTokens', () => {
+  it('leaves room for a long think by default', () => {
+    expect(maxOutputTokens({})).toBe(DEFAULT_MAX_OUTPUT_TOKENS);
+    expect(maxOutputTokens({YTS_LLM_MAX_TOKENS: '  '})).toBe(DEFAULT_MAX_OUTPUT_TOKENS);
+    expect(DEFAULT_MAX_OUTPUT_TOKENS).toBeGreaterThanOrEqual(32_000);
+  });
+
+  it('can be lowered to fit a small per-minute quota', () => {
+    expect(maxOutputTokens({YTS_LLM_MAX_TOKENS: '8000'})).toBe(8000);
+  });
+
+  it.each(['lots', '8000.5', '100', '500000', '-1'])('rejects "%s" and says what to set', (value) => {
+    const message = messageOf(() => maxOutputTokens({YTS_LLM_MAX_TOKENS: value}));
+    expect(message).toContain(`YTS_LLM_MAX_TOKENS is "${value}"`);
+    expect(message).toContain('whole number from 4000 to 128000');
+  });
+});
+
 describe('describeApiError', () => {
   const apiError = (status: number, message: string): Error => APIError.generate(status, {type: 'error', error: {type: 'x', message}}, message, new Headers());
 
@@ -111,6 +129,11 @@ describe('describeApiError', () => {
   it('points at the Foundry settings on Foundry', () => {
     expect(describeApiError(apiError(401, 'no'), foundry).message).toContain('ANTHROPIC_FOUNDRY_API_KEY');
     expect(describeApiError(apiError(404, 'no'), foundry).message).toContain('deployment name');
+    // Foundry's starting quota is smaller than one request's output limit, which looks like a rate limit that never clears.
+    const limited = describeApiError(apiError(429, 'no'), foundry).message;
+    expect(limited).toContain('Azure portal');
+    expect(limited).toContain('YTS_LLM_MAX_TOKENS=8000');
+    expect(describeApiError(apiError(429, 'no'), anthropic).message).not.toContain('YTS_LLM_MAX_TOKENS');
   });
 
   it('leaves errors that did not come from the API alone', () => {

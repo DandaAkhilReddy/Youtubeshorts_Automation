@@ -1,7 +1,7 @@
 import type {ResolvedLog} from '../../../core/resolve';
 import type {Box} from '../../kit/geometry';
-import {cardMinHeight} from '../../kit/NodeCard';
-import {fitFontSize, fitLabel, textWidth} from '../../kit/text';
+import {CARD, fitCardText, sharedLabelSize} from '../../kit/card';
+import {fitFontSize, textWidth} from '../../kit/text';
 import type {Rect} from '../../theme';
 
 export const DEFAULT_CAPACITY = 6;
@@ -14,6 +14,8 @@ export type LogLayout = {
   rowY: number[];
   /** Icon size of the label blocks relative to a full-size NodeCard. */
   scale: number;
+  /** One label size for every lane's block. */
+  labelSize: number;
   cell: {
     /** Left edge of the first cell. */
     left: number;
@@ -44,10 +46,6 @@ type LayoutInput = Pick<ResolvedLog, 'lanes' | 'capacity' | 'steps'>;
 /** Reference card of the diagram scene; icon sizes are expressed relative to it. */
 const CARD_W = 250;
 const CARD_H = 196;
-/** NodeCard never draws a label smaller than this, so the block must be wide enough for it. */
-const CARD_LABEL_MIN = 30;
-const CARD_LABEL_MAX = 42;
-const CARD_PAD_X = 26;
 /** Extra height over NodeCard's minimum, so the smallest icon is not the usual one. */
 const ICON_EASE = 10;
 
@@ -87,11 +85,12 @@ const halves = (label: string): string[] => {
  * label at the smallest size it is drawn at.
  */
 const cardWidthFor = (label: string, widest: number): number => {
-  const oneLine = textWidth(label, CARD_LABEL_MAX * 0.86) + CARD_PAD_X + 2;
+  const oneLine = textWidth(label, CARD.labelMax * 0.86) + CARD.inset + 2;
   if (oneLine <= widest) return oneLine;
   const parts = halves(label);
-  const size = parts.length > 1 ? 34 : CARD_LABEL_MIN;
-  return Math.max(...parts.map((part) => textWidth(part, size))) + CARD_PAD_X + 4;
+  // A card never draws a label smaller than `CARD.labelMin`, so the block must be wide enough for that.
+  const size = parts.length > 1 ? 34 : CARD.labelMin;
+  return Math.max(...parts.map((part) => textWidth(part, size))) + CARD.inset + 4;
 };
 
 export function layoutLog(visual: LayoutInput, stage: Rect): LogLayout {
@@ -131,14 +130,11 @@ export function layoutLog(visual: LayoutInput, stage: Rect): LogLayout {
   const commitOvershoot = 12;
   const over = hasCommit ? commitOvershoot + 4 + commitChipH : 0;
 
-  // Every block is the same height: enough for the tallest label, plus a small icon when any lane has one.
-  // (Scale 0 asks NodeCard for its height with the smallest icon; the icon grows when the block is taller.)
+  // Every block is the same height: enough for the tallest label at the size all of them share, plus a
+  // small icon when any lane has one (a little more than the smallest, so that is not the usual one).
+  const labelSize = sharedLabelSize(visual.lanes.map((lane) => ({label: lane.label, width: cardW})));
   const cardNeed = Math.max(
-    ...visual.lanes.map((lane) => {
-      if (hasIcons) return cardMinHeight(lane.label, cardW, 0) + ICON_EASE;
-      const fitted = fitLabel(lane.label, cardW - CARD_PAD_X, CARD_LABEL_MAX, CARD_LABEL_MIN);
-      return fitted.lines.length * fitted.fontSize * 1.08 + 34;
-    }),
+    ...visual.lanes.map((lane) => fitCardText(lane.label, cardW, undefined, {labelMax: labelSize}).height + CARD.chrome + (hasIcons ? CARD.iconMin + ICON_EASE : 0)),
   );
 
   // Vertical: lanes are packed column by column, because a lane's pointer and the
@@ -176,6 +172,7 @@ export function layoutLog(visual: LayoutInput, stage: Rect): LogLayout {
     cards,
     rowY,
     scale: Math.min(cardW / CARD_W, cardH / CARD_H, 1.24),
+    labelSize,
     cell: {left: cellLeft, width: cellW, height: cellH, gap, pitch: cellW + gap, radius: Math.round(Math.min(18, cellW * 0.16))},
     trackPad,
     entryFont,

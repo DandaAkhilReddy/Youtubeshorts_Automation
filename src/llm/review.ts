@@ -12,7 +12,17 @@ import {parseNarration} from '../core/narration';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
 import {checkStoryboard, sceneCueRefs, storyboardLanguages, validateStoryboard} from '../core/validate';
-import {DESCRIPTION_MAX_BYTES, HASHTAG_COUNT, HOOK_MOTION_BY_S, MAX_NEAT_ROWS, MAX_QUIET_S, READABLE_TITLE_CHARS} from './guide';
+import {
+  DESCRIPTION_MAX_BYTES,
+  HASHTAG_COUNT,
+  HOOK_MAX_WORDS,
+  HOOK_MOTION_BY_S,
+  HOOK_ON_SCREEN_S,
+  MAX_NOTES_PER_SCENE,
+  MAX_QUIET_S,
+  NOTE_ON_SCREEN_S,
+  READABLE_TITLE_CHARS,
+} from './guide';
 
 export type Finding = {
   /**
@@ -35,7 +45,8 @@ const NATIVE_SCRIPT: Partial<Record<Language, {name: string; letter: RegExp}>> =
 /** Code-mixed speech is roughly half English terms; well under that means the sentences themselves are in Latin letters. */
 const MIN_NATIVE_SHARE = 0.25;
 
-const MAX_NOTES_PER_SCENE = 2;
+/** Characters a voice model reads out unpredictably or skips. Sentence punctuation, quotes and hyphens are fine. */
+const UNSPEAKABLE = /[%&=+*#@~^|\\/<>()[\]\u2190-\u21ff]|\p{Extended_Pictographic}/gu;
 
 function nativeShare(text: string, script: RegExp): number {
   let native = 0;
@@ -62,6 +73,15 @@ function narrationFindings(storyboard: Storyboard, language: Language, add: (fin
         severity: 'improve',
         path,
         message: `write numbers as words, not digits (found ${[...new Set(digits)].map((d) => `"${d}"`).join(', ')}); the voice reads digits unpredictably`,
+      });
+    }
+
+    const symbols = parsed.text.match(UNSPEAKABLE);
+    if (symbols) {
+      add({
+        severity: 'improve',
+        path,
+        message: `take the symbols out of the narration (found ${[...new Set(symbols)].map((symbol) => `"${symbol}"`).join(', ')}) and say them as words: "percent", "and", "or", "equals"`,
       });
     }
 
@@ -140,13 +160,7 @@ function pictureFindings(storyboard: Storyboard, add: (finding: Finding) => void
     const visual = scene.visual;
     if (visual.type !== 'diagram') return;
     const path = `scenes[${index}].visual`;
-    if (visual.rows.length > MAX_NEAT_ROWS) {
-      add({
-        severity: 'improve',
-        path: `${path}.rows`,
-        message: `${visual.rows.length} rows make the boxes too small on a phone; use at most ${MAX_NEAT_ROWS}, or split the idea over two scenes`,
-      });
-    }
+    // The number of rows needs no check here: the schema itself stops at what a phone screen holds.
     const notes = (visual.steps ?? []).filter((step) => step.do === 'note').length;
     if (notes > MAX_NOTES_PER_SCENE) {
       add({
@@ -158,38 +172,108 @@ function pictureFindings(storyboard: Storyboard, add: (finding: Finding) => void
   });
 }
 
-type Moment = {seconds: number; scene: number};
-
-/**
- * When something new appears on screen, in seconds on the video timeline,
- * using the estimated timing. Mirrors how core/resolve places steps.
- */
-function moments(storyboard: Storyboard, language: Language): {events: Moment[]; voiceEnd: number; words: Array<{text: string; start: number}>} {
-  const timing = estimateTiming(storyboard, language);
-  const events: Moment[] = [];
-  const words: Array<{text: string; start: number}> = [];
-  storyboard.scenes.forEach((scene, index) => {
-    const sceneTiming = timing.scenes[index]!;
-    const sceneStart = index === 0 ? 0 : Math.max(0, sceneTiming.start - SCENE_PRE_ROLL_S);
-    // A new scene draws a new picture, which counts as something happening.
-    if (index > 0) events.push({seconds: sceneStart, scene: index});
-    for (const ref of sceneCueRefs(scene)) {
-      let seconds: number | undefined;
-      const percent = /^@(\d+)%$/.exec(ref.at);
-      if (ref.at === '@start') seconds = sceneStart;
-      else if (ref.at === '@end') seconds = sceneTiming.end;
-      else if (percent) seconds = sceneTiming.start + (Number(percent[1]) / 100) * (sceneTiming.end - sceneTiming.start);
-      else seconds = sceneTiming.cueTimes[ref.at];
-      if (seconds !== undefined) events.push({seconds, scene: index});
-    }
-    words.push(...sceneTiming.words.map((word) => ({text: word.text, start: word.start})));
-  });
-  events.sort((a, b) => a.seconds - b.seconds);
-  return {events, voiceEnd: timing.scenes[timing.scenes.length - 1]!.end, words};
+function hookFindings(storyboard: Storyboard, add: (finding: Finding) => void): void {
+  if (storyboard.hook === undefined) {
+    add({
+      severity: 'improve',
+      path: 'hook',
+      message: `there is no hook. Add a "hook": a stake line of at most ${HOOK_MAX_WORDS} words that is on screen for the first ${HOOK_ON_SCREEN_S} seconds, such as "1 server. 1 million users."`,
+    });
+    return;
+  }
+  const words = storyboard.hook.trim().split(/\s+/).length;
+  if (words > HOOK_MAX_WORDS) {
+    add({
+      severity: 'improve',
+      path: 'hook',
+      message: `the hook is ${words} words; it is on screen for ${HOOK_ON_SCREEN_S} seconds, so keep it to ${HOOK_MAX_WORDS} or fewer`,
+    });
+  }
 }
 
-function motionFindings(storyboard: Storyboard, language: Language, checkQuiet: boolean, add: (finding: Finding) => void): void {
-  const {events, voiceEnd, words} = moments(storyboard, language);
+type SceneClock = {
+  /** Second on the video timeline at which the scene's picture appears. */
+  start: number;
+  /** Second at which the scene's narration ends. */
+  voiceEnd: number;
+  /** Second at which each step (or sequence message) fires, in the order they are listed. Undefined for a cue the narration lacks. */
+  steps: Array<number | undefined>;
+  words: Array<{text: string; start: number}>;
+};
+
+/**
+ * When each step fires, in seconds on the video timeline, using the estimated
+ * timing. Mirrors how core/resolve places steps.
+ */
+function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
+  const timing = estimateTiming(storyboard, language);
+  return storyboard.scenes.map((scene, index) => {
+    const sceneTiming = timing.scenes[index]!;
+    const start = index === 0 ? 0 : Math.max(0, sceneTiming.start - SCENE_PRE_ROLL_S);
+    const steps = sceneCueRefs(scene).map((ref) => {
+      const percent = /^@(\d+)%$/.exec(ref.at);
+      if (ref.at === '@start') return start;
+      if (ref.at === '@end') return sceneTiming.end;
+      if (percent) return sceneTiming.start + (Number(percent[1]) / 100) * (sceneTiming.end - sceneTiming.start);
+      return sceneTiming.cueTimes[ref.at];
+    });
+    return {start, voiceEnd: sceneTiming.end, steps, words: sceneTiming.words.map((word) => ({text: word.text, start: word.start}))};
+  });
+}
+
+type Moment = {seconds: number; scene: number};
+
+/** When something new appears on screen. */
+function moments(clocks: SceneClock[]): Moment[] {
+  const events: Moment[] = [];
+  clocks.forEach((clock, scene) => {
+    // A new scene draws a new picture, which counts as something happening.
+    if (scene > 0) events.push({seconds: clock.start, scene});
+    for (const seconds of clock.steps) if (seconds !== undefined) events.push({seconds, scene});
+  });
+  return events.sort((a, b) => a.seconds - b.seconds);
+}
+
+/**
+ * The hook, the end card and every note without `near` are drawn in the same
+ * strip under the diagram, so a note fired while one of the other two is up
+ * lands on top of it.
+ */
+function stripFindings(storyboard: Storyboard, clocks: SceneClock[], add: (finding: Finding) => void): void {
+  const last = storyboard.scenes.length - 1;
+  storyboard.scenes.forEach((scene, index) => {
+    if (index !== 0 && index !== last) return;
+    const visual = scene.visual;
+    if (visual.type === 'sequence') return;
+    const clock = clocks[index]!;
+    (visual.steps ?? []).forEach((step, stepIndex) => {
+      if (step.do !== 'note' || ('near' in step && step.near !== undefined)) return;
+      const seconds = clock.steps[stepIndex];
+      if (seconds === undefined) return;
+      const path = `scenes[${index}].visual.steps[${stepIndex}]`;
+      const fix = visual.type === 'diagram' ? 'Fire it from a later cue, or give it a "near" so it is drawn above a node' : 'Fire it from a later cue';
+      if (index === 0 && storyboard.hook !== undefined && seconds < HOOK_ON_SCREEN_S) {
+        add({
+          severity: 'improve',
+          path,
+          message: `this note appears about ${seconds.toFixed(1)} seconds in, on top of the hook line, which is in the same strip under the diagram for the first ${HOOK_ON_SCREEN_S} seconds. ${fix}`,
+        });
+      }
+      if (index === last && seconds + NOTE_ON_SCREEN_S > clock.voiceEnd) {
+        add({
+          severity: 'improve',
+          path,
+          message: `this note is still up when the narration ends and the end card takes the same strip under the diagram. ${fix.replace('later', 'earlier')}, at least ${Math.ceil(NOTE_ON_SCREEN_S)} seconds before the last word`,
+        });
+      }
+    });
+  });
+}
+
+function motionFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], checkQuiet: boolean, add: (finding: Finding) => void): void {
+  const events = moments(clocks);
+  const voiceEnd = clocks[clocks.length - 1]!.voiceEnd;
+  const words = clocks.flatMap((clock) => clock.words);
   const first = events.find((event) => event.scene === 0);
   if (first === undefined || first.seconds > HOOK_MOTION_BY_S) {
     add({
@@ -228,6 +312,12 @@ export type ReviewOptions = {
   languages: readonly Language[];
   /** Titles of recent videos, so a new one does not repeat them. */
   recentTitles?: readonly string[];
+  /**
+   * False leaves out the checks on the picture and its motion (hook, rows, notes,
+   * first movement, quiet stretches). For a writer who may only change words,
+   * such as the one shortening a narration, they are advice it cannot act on.
+   */
+  picture?: boolean;
 };
 
 export type Review = {
@@ -264,12 +354,19 @@ export function reviewStoryboard(candidate: unknown, options: ReviewOptions): Re
     narrationFindings(storyboard, language, add);
     youtubeFindings(storyboard, language, options.recentTitles ?? [], add);
   }
+  if (options.picture === false) return {storyboard, findings};
+
+  hookFindings(storyboard, add);
   pictureFindings(storyboard, add);
 
   // Timing can only be estimated for a storyboard whose cues all resolve.
   if (validatorPassed) {
     for (const language of options.languages) {
-      if (present.includes(language)) motionFindings(storyboard, language, language === 'en', add);
+      if (!present.includes(language)) continue;
+      const clocks = sceneClocks(storyboard, language);
+      motionFindings(storyboard, language, clocks, language === 'en', add);
+      // Reported once, on the English timing: the picture is the same in every language.
+      if (language === 'en') stripFindings(storyboard, clocks, add);
     }
   }
 

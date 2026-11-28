@@ -90,6 +90,86 @@ describe('validateStoryboard', () => {
     expect(warnings(lastScene).join('\n')).not.toMatch(/@end/);
   });
 
+  it('rejects on-screen text the bundled fonts cannot draw, wherever it appears', () => {
+    const arrow = load();
+    firstDiagram(arrow).nodes[0]!.label = 'Users →';
+    expect(errors(arrow).join('\n')).toMatch(/scenes\[0\]\.visual\.nodes\[0\]\.label: "Users →" contains "→", which the video's fonts cannot draw/);
+
+    const emoji = load();
+    emoji.hook = 'Fast ⚡ cache';
+    firstDiagram(emoji).steps!.push({at: '@start', do: 'note', text: 'ठीक है'});
+    const found = errors(emoji).join('\n');
+    expect(found).toMatch(/hook: "Fast ⚡ cache" contains "⚡"/);
+    expect(found).toMatch(/steps\[\d+\]\.text: "ठीक है" contains/);
+
+    // Accented Latin letters and typographic punctuation are in the fonts.
+    const fine = load();
+    fine.title = 'Café “Load” – 50% off';
+    firstDiagram(fine).nodes[0]!.sub = 'p99 ≤ 20ms'.replace('≤', '<');
+    expect(errors(fine)).toEqual([]);
+    // Narration is spoken, not drawn, so it may use any script.
+    expect(errors(load())).toEqual([]);
+  });
+
+  it('allows at most four rows of four boxes', () => {
+    const tall = load();
+    const visual = firstDiagram(tall);
+    const extra = ['r1', 'r2', 'r3'];
+    visual.nodes.push(...extra.map((id) => ({id, kind: 'server' as const, label: id})));
+    visual.rows = [...visual.rows, ...extra.map((id) => [id])];
+    expect(visual.rows.length).toBeGreaterThan(4);
+    expect(errors(tall).join('\n')).toMatch(/scenes\[0\]\.visual\.rows/);
+  });
+
+  it('follows a ring through its steps: adding a node that is already there is flagged, re-adding one that left is not', () => {
+    const warningsOf = (steps: Array<Record<string, unknown>>): string[] => {
+      const storyboard = load();
+      storyboard.scenes[0]!.visual = {
+        type: 'ring',
+        nodes: [
+          {id: 'a', label: 'A', pos: 0},
+          {id: 'b', label: 'B', pos: 120},
+          {id: 'c', label: 'C', pos: 240, hidden: true},
+        ],
+        steps: steps as never,
+      };
+      storyboard.scenes[0]!.narration = {en: 'A ring of caches, long enough to be a scene of its own for this check.', hi: 'रिंग।', te: 'రింగ్.'};
+      return validateStoryboard(storyboard).issues.filter((issue) => issue.level === 'warning' && issue.path.startsWith('scenes[0].visual')).map((issue) => issue.message);
+    };
+    expect(warningsOf([{at: '@start', do: 'add', node: 'c'}])).toEqual([]);
+    expect(warningsOf([{at: '@start', do: 'add', node: 'a'}]).join('\n')).toMatch(/node "a" is already on the ring/);
+    expect(warningsOf([{at: '@start', do: 'remove', node: 'a'}, {at: '@50%', do: 'add', node: 'a'}])).toEqual([]);
+    expect(warningsOf([{at: '@start', do: 'add', node: 'c'}, {at: '@50%', do: 'add', node: 'c'}]).join('\n')).toMatch(/node "c" is already on the ring/);
+  });
+
+  it('follows a log through its steps and flags entries that are not there', () => {
+    const warningsOf = (steps: Array<Record<string, unknown>>, capacity = 4): string[] => {
+      const storyboard = load();
+      storyboard.scenes[0]!.visual = {
+        type: 'log',
+        lanes: [
+          {id: 'l', label: 'Leader'},
+          {id: 'f', label: 'Follower'},
+        ],
+        capacity,
+        steps: steps as never,
+      };
+      storyboard.scenes[0]!.narration = {en: 'Two logs side by side, long enough to be a scene of its own for this check.', hi: 'लॉग।', te: 'లాగ్.'};
+      return validateStoryboard(storyboard).issues.filter((issue) => issue.level === 'warning' && issue.path.startsWith('scenes[0].visual')).map((issue) => issue.message);
+    };
+    const append = (lane: string, text: string) => ({at: '@start', do: 'append', lane, text});
+    const healthy = [append('l', 'a'), append('l', 'b'), {at: '@start', do: 'replicate', from: 'l', to: ['f']}, {at: '@start', do: 'commit', index: 2}, {at: '@start', do: 'read', lane: 'f', index: 3}];
+    expect(warningsOf(healthy)).toEqual([]);
+
+    expect(warningsOf([append('l', 'a'), append('l', 'b'), append('l', 'c'), append('l', 'd'), append('l', 'e')]).join('\n')).toMatch(/lane "l" already holds 4 entries, so this one is dropped/);
+    expect(warningsOf([append('l', 'a'), {at: '@start', do: 'commit', index: 3}]).join('\n')).toMatch(/no lane holds more than 1 entries at this point/);
+    expect(warningsOf([append('l', 'a'), {at: '@start', do: 'truncate', lane: 'l', count: 2}]).join('\n')).toMatch(/lane "l" holds 1 entries at this point, fewer than the 2 this step drops/);
+    expect(warningsOf([append('l', 'a'), {at: '@start', do: 'read', lane: 'f', index: 3}]).join('\n')).toMatch(/lane "f" holds 0 entries at this point, so there is nothing to read at position 3/);
+    // A lane that is down receives nothing, so there is nothing to commit on it afterwards.
+    const lost = [append('l', 'a'), append('l', 'b'), {at: '@start', do: 'fail', lane: 'f'}, {at: '@start', do: 'replicate', from: 'l', to: ['f']}, {at: '@start', do: 'read', lane: 'f', index: 2}];
+    expect(warningsOf(lost).join('\n')).toMatch(/lane "f" holds 0 entries/);
+  });
+
   it('warns about cue markers that no step uses', () => {
     const storyboard = load();
     storyboard.scenes[0]!.narration.en = `${storyboard.scenes[0]!.narration.en} {unused}Extra.`;

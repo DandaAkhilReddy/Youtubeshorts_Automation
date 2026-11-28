@@ -4,6 +4,7 @@
  * The video is always rendered muted; `src/render/mux.ts` adds the sample-exact
  * audio track afterwards.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,12 +56,196 @@ function readyBrowser(): Promise<BrowserOptions> {
 /** Remotion defaults to half the cores; frames here are light, so every core is used. */
 const defaultConcurrency = (): number => Math.max(1, os.availableParallelism());
 
-let bundled: Promise<string> | null = null;
+/** The source trees the bundle is compiled from. A change in either makes a bundle out of date. */
+const BUNDLE_SOURCES = [path.join(PROJECT_ROOT, 'src', 'video'), path.join(PROJECT_ROOT, 'src', 'core')];
 
-/** Bundle the Remotion project once per process. */
+/** Bundle directories are named `yts-bundle-<pid>-<random>`, so it can be told whose each one is. */
+const BUNDLE_DIR_PREFIX = 'yts-bundle-';
+/** A directory of a process that is gone is only removed once it is this old. */
+const ABANDONED_AFTER_MS = 60 * 60_000;
+
+/**
+ * A value that changes whenever a file under `dirs` is added, removed or rewritten.
+ * Reads names, sizes and modification times only, so it costs a few milliseconds.
+ */
+export function sourceFingerprint(dirs: string[]): string {
+  const hash = crypto.createHash('sha1');
+  const visit = (dir: string): void => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, {withFileTypes: true});
+    } catch {
+      return;
+    }
+    for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        visit(file);
+        continue;
+      }
+      const stat = fs.statSync(file, {throwIfNoEntry: false});
+      if (stat) hash.update(`${file}\0${stat.size}\0${stat.mtimeMs}\n`);
+    }
+  };
+  for (const dir of dirs) visit(dir);
+  return hash.digest('hex');
+}
+
+const isRunning = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: the process exists but belongs to someone else.
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+
+/**
+ * Remove bundle directories whose process was killed before it could clean up.
+ * The age limit protects a process this one cannot see, such as one in another
+ * container that shares the temp directory: its pid would look dead from here.
+ */
+function removeAbandonedBundles(tempDir: string): void {
+  for (const name of fs.readdirSync(tempDir)) {
+    if (!name.startsWith(BUNDLE_DIR_PREFIX)) continue;
+    const pid = Number(/^(\d+)-/.exec(name.slice(BUNDLE_DIR_PREFIX.length))?.[1]);
+    if (!pid || isRunning(pid)) continue;
+    const dir = path.join(tempDir, name);
+    const stat = fs.statSync(dir, {throwIfNoEntry: false});
+    if (stat && Date.now() - stat.mtimeMs >= ABANDONED_AFTER_MS) fs.rmSync(dir, {recursive: true, force: true});
+  }
+}
+
+const dirsToRemoveAtExit = new Set<string>();
+let exitHooksInstalled = false;
+
+/** Remove `dir` when this process ends, whether it returns, calls `process.exit` or is stopped by a signal. */
+function removeAtExit(dir: string): void {
+  dirsToRemoveAtExit.add(dir);
+  if (exitHooksInstalled) return;
+  exitHooksInstalled = true;
+  const removeAll = (): void => {
+    for (const each of dirsToRemoveAtExit) fs.rmSync(each, {recursive: true, force: true});
+    dirsToRemoveAtExit.clear();
+  };
+  process.once('exit', removeAll);
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.once(signal, () => {
+      // Another listener decides what the signal means; if it exits, the "exit" hook cleans up.
+      if (process.listenerCount(signal) > 0) return;
+      removeAll();
+      // With this listener gone the signal has its normal effect again, so the process still dies of it.
+      process.kill(process.pid, signal);
+    });
+  }
+}
+
+export type BundleStoreOptions = {
+  /** Writes a bundle into `outDir`, which does not exist yet. */
+  build: (outDir: string) => Promise<unknown>;
+  /** Source trees the bundle is built from. */
+  sources: string[];
+  /** Where this process keeps its bundles. Defaults to the system temp directory. */
+  tempDir?: string;
+};
+
+export type BundleStore = {
+  /**
+   * Run `render` with the path of an up-to-date bundle. The bundle stays on disk
+   * until `render` settles, even if the sources change and a newer one is built meanwhile.
+   */
+  use<T>(render: (serveUrl: string) => Promise<T>): Promise<T>;
+  /** Remove everything the store has written. */
+  dispose(): void;
+};
+
+type StoredBundle = {dir: string; fingerprint: string; ready: Promise<string>; users: number};
+
+/**
+ * Keeps one bundle that matches the sources, in a directory that belongs to this
+ * process alone and is removed when the process ends.
+ *
+ * A bundle is about 44 MB. Left in the temp directory by every process that renders,
+ * they add up to gigabytes within a day of work. One directory shared by all
+ * processes would not do either: several renders run side by side, and one would
+ * rewrite the files another is serving frames from. A process that stays up for
+ * hours (the MCP server) must also not go on rendering component code from before
+ * an edit, so the bundle is rebuilt whenever the sources have changed.
+ */
+export function createBundleStore(options: BundleStoreOptions): BundleStore {
+  let home: string | null = null;
+  let current: StoredBundle | null = null;
+  let built = 0;
+
+  const homeDir = (): string => {
+    if (home === null) {
+      const tempDir = options.tempDir ?? os.tmpdir();
+      removeAbandonedBundles(tempDir);
+      home = fs.mkdtempSync(path.join(tempDir, `${BUNDLE_DIR_PREFIX}${process.pid}-`));
+      removeAtExit(home);
+    }
+    return home;
+  };
+
+  /** Delete a bundle that has been replaced, once the last render using it is done. */
+  const retire = (bundle: StoredBundle): void => {
+    if (bundle !== current && bundle.users === 0) fs.rmSync(bundle.dir, {recursive: true, force: true});
+  };
+
+  const upToDate = (): StoredBundle => {
+    // Taken before the build starts, so an edit made while it runs counts as newer than the bundle.
+    const fingerprint = sourceFingerprint(options.sources);
+    if (current && current.fingerprint === fingerprint) return current;
+    const replaced = current;
+    const dir = path.join(homeDir(), String(++built));
+    const ready = (async () => {
+      await options.build(dir);
+      return dir;
+    })();
+    const bundle: StoredBundle = {dir, fingerprint, users: 0, ready};
+    current = bundle;
+    // A failed build is not kept, so the next render tries again instead of failing for ever.
+    bundle.ready.catch(() => {
+      if (current === bundle) current = null;
+    });
+    if (replaced) retire(replaced);
+    return bundle;
+  };
+
+  return {
+    async use(render) {
+      const bundle = upToDate();
+      bundle.users++;
+      try {
+        return await render(await bundle.ready);
+      } finally {
+        bundle.users--;
+        retire(bundle);
+      }
+    },
+    dispose() {
+      current = null;
+      if (home === null) return;
+      fs.rmSync(home, {recursive: true, force: true});
+      dirsToRemoveAtExit.delete(home);
+      home = null;
+    },
+  };
+}
+
+const bundles = createBundleStore({
+  build: (outDir) => bundle({entryPoint: ENTRY_POINT, outDir}),
+  sources: BUNDLE_SOURCES,
+});
+
+/**
+ * The path of a bundle that matches the sources, building one if needed. The
+ * directory is this process's own: it is replaced when the sources change and
+ * removed when the process ends, so the path must not be kept for later.
+ */
 export function getBundle(): Promise<string> {
-  bundled ??= bundle({entryPoint: ENTRY_POINT});
-  return bundled;
+  return bundles.use(async (serveUrl) => serveUrl);
 }
 
 export type RenderProgress = {renderedFrames: number; encodedFrames: number; progress: number};
@@ -74,8 +259,11 @@ export type RenderShortOptions = {
 };
 
 /** Render the silent video. Resolves once the MP4 is written. */
-export async function renderShort(props: RenderProps, outputLocation: string, options: RenderShortOptions = {}): Promise<void> {
-  const serveUrl = await getBundle();
+export function renderShort(props: RenderProps, outputLocation: string, options: RenderShortOptions = {}): Promise<void> {
+  return bundles.use((serveUrl) => renderShortFrom(serveUrl, props, outputLocation, options));
+}
+
+async function renderShortFrom(serveUrl: string, props: RenderProps, outputLocation: string, options: RenderShortOptions): Promise<void> {
   const browser = await readyBrowser();
   const composition = await selectComposition({serveUrl, id: COMPOSITION_ID, inputProps: props, ...browser, logLevel: 'error'});
   if (composition.durationInFrames !== TOTAL_FRAMES) {
@@ -106,8 +294,11 @@ export async function renderShort(props: RenderProps, outputLocation: string, op
 }
 
 /** Render individual frames as PNG files (`scale` 0.5 gives 540x960). Returns the paths in the same order as `frames`. */
-export async function renderStills(props: RenderProps, frames: number[], outputDir: string, prefix = 'frame', scale = 1): Promise<string[]> {
-  const serveUrl = await getBundle();
+export function renderStills(props: RenderProps, frames: number[], outputDir: string, prefix = 'frame', scale = 1): Promise<string[]> {
+  return bundles.use((serveUrl) => renderStillsFrom(serveUrl, props, frames, outputDir, prefix, scale));
+}
+
+async function renderStillsFrom(serveUrl: string, props: RenderProps, frames: number[], outputDir: string, prefix: string, scale: number): Promise<string[]> {
   const {browserExecutable, chromeMode} = await readyBrowser();
   fs.mkdirSync(outputDir, {recursive: true});
   const browser = await openBrowser('chrome', {browserExecutable, chromeMode});

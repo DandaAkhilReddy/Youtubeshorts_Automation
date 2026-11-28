@@ -11,7 +11,7 @@ import type {Storyboard} from '../core/storyboard';
 import {storyboardJsonSchema} from '../core/validate';
 import type {Topic} from '../pipeline/topics';
 import {narrationBudget, spokenLength} from './budget';
-import {readableJson, storyboardGuide} from './guide';
+import {HOOK_MAX_WORDS, readableJson, storyboardGuide, wordsFor} from './guide';
 
 /** Scene count assumed when budgeting a storyboard that does not exist yet. */
 const EXPECTED_SCENES = 5;
@@ -49,10 +49,11 @@ export function englishRequest(input: {topic: Topic; recentTitles: readonly stri
 ${topicBlock(input.topic)}
 
 - \`topicId\`, \`title\` and \`kicker\` are the topic's \`id\`, \`title\` and \`kicker\`, unchanged.
+- \`hook\` is yours to write: at most ${HOOK_MAX_WORDS} words that state the stake of the first scene.
 - \`keyPoints\` are the facts the narration has to get across, in that order. \`visualHint\` says what to draw, and \`visuals\` lists the visual types that suit this topic.
 - Every scene's \`narration\` has only \`en\`, and \`youtube\` has only \`en\`.
 - The Hindi and Telugu narrations will have to carry your cue markers in the same order, so put each marker before a word those sentences will also contain. That is usually the English technical term.
-- Aim for about ${budget.target} characters of spoken English in total, and no more than ${budget.max}.${recent}
+- Aim for about ${budget.target} characters of spoken English in total (about ${wordsFor('en', budget.target)} words), and no more than ${budget.max}.${recent}
 
 Reply with the complete storyboard as one JSON object.`;
 }
@@ -87,7 +88,7 @@ Reply with one JSON object of this shape, with one \`narration\` entry per scene
 - Each scene's text carries exactly the cue markers of that scene's English narration, each one once and in the same order:
 ${cueLine(input.storyboard)}
 - Put each marker immediately before the word that names what its step shows. When the natural word order would swap two markers, move a marker to an earlier word or rephrase.
-- Aim for about ${budget.target} characters of spoken ${info.name} in total, and no more than ${budget.max} (cue markers do not count, spaces do). The English is ${english} characters; give each scene about the same share of the total as it has in English.
+- Aim for about ${budget.target} characters of spoken ${info.name} in total (about ${wordsFor(input.language, budget.target)} words), and no more than ${budget.max}. Cue markers do not count, spaces do. The English is ${english} characters; give each scene about the same share of the total as it has in English.
 - \`youtube\` follows section 12 of the guide for a ${info.name} video.`;
 }
 

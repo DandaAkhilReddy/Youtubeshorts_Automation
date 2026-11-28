@@ -1,89 +1,192 @@
 import type {ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName} from '../../../core/storyboard';
+import {CARD, fitCardText, sharedLabelSize} from '../../kit/card';
 import {onCircle, type Box, type RouteStyle} from '../../kit/geometry';
 import type {Rect} from '../../theme';
 
 export type DiagramLayout = {
   boxes: Record<string, Box>;
   groups: Array<{id: string; label: string; color: ColorName | undefined; box: Box}>;
-  /** Size of icons and text relative to a full-size 250x196 card. */
+  /** Size of icons relative to a full-size 250x196 card. */
   scale: number;
+  /** One label size for every box of the scene, so no label is larger than its neighbours. */
+  labelSize: number;
+  /** How many rows of stored data fit under each box before they would reach the row below or leave the stage. */
+  dataRows: Record<string, number>;
   routeStyle: RouteStyle;
 };
+
+/** A box shows at most its newest three rows of stored data. */
+export const MAX_DATA_ROWS = 3;
+/** Height one row of stored data takes under a box, and the gap above the first. */
+export const DATA_ROW_PITCH = 45;
+export const DATA_ROW_OFFSET = 8;
 
 /** Reference card: icon and text sizes are expressed relative to it. */
 const CARD_W = 250;
 const CARD_H = 196;
 const MIN_GAP_X = 44;
 const MAX_GAP_X = 130;
-/** Vertical room kept between two rows for arrows, labels and travelling messages. */
+/**
+ * Vertical room kept between two rows for arrows, labels and travelling
+ * messages. Rows that are close together give some of it to the boxes, which
+ * need the height for an icon and a label, but never less than an arrow needs.
+ */
 const ROW_CLEARANCE = 96;
+const MIN_ROW_CLEARANCE = 64;
+const clearanceFor = (pitch: number): number => Math.min(ROW_CLEARANCE, Math.max(MIN_ROW_CLEARANCE, pitch * 0.32));
 
 /** Sparse diagrams get bigger boxes so they fill the stage instead of floating in it. */
 const sizing = (rowCount: number): {maxWidth: number; maxPitch: number} =>
   rowCount <= 2 ? {maxWidth: 310, maxPitch: 440} : rowCount === 3 ? {maxWidth: 270, maxPitch: 350} : {maxWidth: CARD_W, maxPitch: 300};
 
-type LayoutInput = Pick<ResolvedDiagram, 'layout' | 'rows' | 'groups'>;
+type LayoutInput = Pick<ResolvedDiagram, 'layout' | 'rows' | 'groups'> & Partial<Pick<ResolvedDiagram, 'nodes' | 'steps'>>;
 
-export function layoutDiagram(visual: LayoutInput, stage: Rect): DiagramLayout {
-  const boxes: Record<string, Box> = {};
-  let scale = 1;
-  let routeStyle: RouteStyle = 'flow';
-
-  if (visual.layout === 'circle') {
-    routeStyle = 'straight';
-    const ids = visual.rows.flat();
-    const count = ids.length;
-    const w = count <= 4 ? 240 : count <= 6 ? 206 : 176;
-    const h = Math.round(w * 0.8);
-    scale = Math.min(w / CARD_W, h / CARD_H);
-    const centre = {x: stage.x + stage.width / 2, y: stage.y + stage.height / 2};
-    const radius = Math.min(stage.width, stage.height) / 2 - w / 2 - 8;
-    ids.forEach((id, index) => {
-      const p = count === 1 ? centre : onCircle(centre, radius, (index * 360) / count);
-      boxes[id] = {cx: p.x, cy: p.y, w, h};
-    });
-  } else {
-    const rowCount = visual.rows.length;
-    const {maxWidth, maxPitch} = sizing(rowCount);
-    const fitWidth = (n: number): number => Math.min(maxWidth, (stage.width - (n - 1) * MIN_GAP_X) / n);
-    const narrowest = Math.min(...visual.rows.map((row) => fitWidth(row.length)));
-    const pitch = Math.min(maxPitch, stage.height / rowCount);
-    const top = stage.y + (stage.height - pitch * rowCount) / 2;
-    scale = Math.min(narrowest / CARD_W, (pitch - ROW_CLEARANCE) / CARD_H, 1.24);
-
-    visual.rows.forEach((row, r) => {
-      const n = row.length;
-      // A row with fewer boxes may use wider ones (a hub above a fan-out), but not so wide that sizes look unrelated.
-      const w = Math.min(fitWidth(n), narrowest * 1.35);
-      const h = Math.min(w * (CARD_H / CARD_W), pitch - ROW_CLEARANCE);
-      const gap = n > 1 ? Math.min(MAX_GAP_X, (stage.width - n * w) / (n - 1)) : 0;
-      const rowWidth = n * w + (n - 1) * gap;
-      const startX = stage.x + (stage.width - rowWidth) / 2 + w / 2;
-      row.forEach((id, c) => {
-        boxes[id] = {cx: startX + c * (w + gap), cy: top + pitch * (r + 0.5), w, h};
-      });
-    });
+/** Every label and second line a node shows during the scene: what it starts with, and what `set` steps turn it into. */
+export function nodeTexts(visual: Partial<Pick<ResolvedDiagram, 'nodes' | 'steps'>>): Array<{id: string; label: string; sub?: string}> {
+  const texts: Array<{id: string; label: string; sub?: string}> = [];
+  for (const node of visual.nodes ?? []) {
+    let label = node.label;
+    let sub = node.sub;
+    texts.push({id: node.id, label, sub});
+    for (const step of visual.steps ?? []) {
+      if (step.do !== 'set' || step.id !== node.id || (step.label === undefined && step.sub === undefined)) continue;
+      label = step.label ?? label;
+      // An empty second line removes it.
+      sub = step.sub === undefined ? sub : step.sub || undefined;
+      texts.push({id: node.id, label, sub});
+    }
   }
+  return texts;
+}
 
-  const groups = (visual.groups ?? []).flatMap((group) => {
+/** Padding of a group's dashed frame around its members, and the room its title takes above them. */
+const GROUP_PAD = 24;
+const GROUP_TITLE = 44;
+
+type Placement = {boxes: Record<string, Box>; scale: number};
+
+/** Boxes on a ring. Every box is the same size, which shrinks as the ring fills up. */
+function placeCircle(visual: LayoutInput, area: Rect): Placement {
+  const ids = visual.rows.flat();
+  const count = ids.length;
+  const w = count <= 4 ? 240 : count <= 6 ? 206 : 176;
+  const h = Math.round(w * 0.8);
+  const centre = {x: area.x + area.width / 2, y: area.y + area.height / 2};
+  const radius = Math.min(area.width, area.height) / 2 - w / 2 - 8;
+  const boxes: Record<string, Box> = {};
+  ids.forEach((id, index) => {
+    const p = count === 1 ? centre : onCircle(centre, radius, (index * 360) / count);
+    boxes[id] = {cx: p.x, cy: p.y, w, h};
+  });
+  return {boxes, scale: Math.min(w / CARD_W, h / CARD_H)};
+}
+
+/** How many rows of stored data each node will be asked to show: one per `store` step, at most the newest few. */
+function storedRows(visual: LayoutInput): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const step of visual.steps ?? []) {
+    if (step.do === 'store') counts.set(step.id, Math.min(MAX_DATA_ROWS, (counts.get(step.id) ?? 0) + 1));
+  }
+  return counts;
+}
+
+/** Tiers stacked top to bottom, each row centred. */
+function placeRows(visual: LayoutInput, area: Rect): Placement {
+  const rowCount = visual.rows.length;
+  const {maxWidth, maxPitch} = sizing(rowCount);
+  const fitWidth = (n: number): number => Math.min(maxWidth, (area.width - (n - 1) * MIN_GAP_X) / n);
+  const narrowest = Math.min(...visual.rows.map((row) => fitWidth(row.length)));
+  // A row with fewer boxes may use wider ones (a hub above a fan-out), but not so wide that sizes look unrelated.
+  const widthOf = (row: readonly string[]): number => Math.min(fitWidth(row.length), narrowest * 1.35);
+
+  // Stored data hangs under its box. Under the last row it needs room kept free at the bottom of
+  // the stage; between two rows it needs the rows a little further apart (for two rows of data at most).
+  const stored = storedRows(visual);
+  const wanted = visual.rows.map((row) => Math.max(0, ...row.map((id) => stored.get(id) ?? 0)));
+  const dataHeight = (count: number): number => (count > 0 ? DATA_ROW_OFFSET + count * DATA_ROW_PITCH : 0);
+  const reserve = dataHeight(wanted[rowCount - 1] ?? 0);
+  const between = dataHeight(Math.min(2, Math.max(0, ...wanted.slice(0, -1))));
+
+  const pitch = Math.min(maxPitch, (area.height - reserve) / rowCount);
+  const top = area.y + (area.height - reserve - pitch * rowCount) / 2;
+  const clearance = Math.max(clearanceFor(pitch), between > 0 ? between + 6 : 0);
+  const scale = Math.min(narrowest / CARD_W, (pitch - clearance) / CARD_H, 1.24);
+
+  // A box is as tall as its width suggests, or as tall as its text and icon need, whichever is more,
+  // up to what the rows leave. Narrow boxes with a second line need the extra height.
+  const texts = nodeTexts(visual);
+  const widths = new Map(visual.rows.flatMap((row) => row.map((id) => [id, widthOf(row)] as const)));
+  const labelMax = sharedLabelSize(texts.flatMap(({id, label, sub}) => (widths.has(id) ? [{label, sub, width: widths.get(id)!}] : [])));
+  const needOf = (id: string): number =>
+    Math.max(0, ...texts.filter((text) => text.id === id).map((text) => fitCardText(text.label, widths.get(id)!, text.sub, {labelMax}).height)) +
+    CARD.chrome +
+    Math.max(CARD.iconMin, CARD.icon * scale);
+
+  const boxes: Record<string, Box> = {};
+  visual.rows.forEach((row, r) => {
+    const n = row.length;
+    const w = widthOf(row);
+    const h = Math.min(pitch - clearance, Math.max(w * (CARD_H / CARD_W), ...row.map(needOf)));
+    const gap = n > 1 ? Math.min(MAX_GAP_X, (area.width - n * w) / (n - 1)) : 0;
+    const rowWidth = n * w + (n - 1) * gap;
+    const startX = area.x + (area.width - rowWidth) / 2 + w / 2;
+    row.forEach((id, c) => {
+      boxes[id] = {cx: startX + c * (w + gap), cy: top + pitch * (r + 0.5), w, h};
+    });
+  });
+  return {boxes, scale};
+}
+
+function groupBoxes(visual: LayoutInput, boxes: Record<string, Box>): DiagramLayout['groups'] {
+  return (visual.groups ?? []).flatMap((group) => {
     const members = group.members.map((id) => boxes[id]).filter((box): box is Box => box !== undefined);
     if (members.length === 0) return [];
-    const pad = 24;
-    const labelRoom = 44;
-    const left = Math.min(...members.map((b) => b.cx - b.w / 2)) - pad;
-    const right = Math.max(...members.map((b) => b.cx + b.w / 2)) + pad;
-    const top = Math.min(...members.map((b) => b.cy - b.h / 2)) - pad - labelRoom;
-    const bottom = Math.max(...members.map((b) => b.cy + b.h / 2)) + pad;
-    return [
-      {
-        id: group.id,
-        label: group.label,
-        color: group.color,
-        box: {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top},
-      },
-    ];
+    const left = Math.min(...members.map((b) => b.cx - b.w / 2)) - GROUP_PAD;
+    const right = Math.max(...members.map((b) => b.cx + b.w / 2)) + GROUP_PAD;
+    const top = Math.min(...members.map((b) => b.cy - b.h / 2)) - GROUP_PAD - GROUP_TITLE;
+    const bottom = Math.max(...members.map((b) => b.cy + b.h / 2)) + GROUP_PAD;
+    return [{id: group.id, label: group.label, color: group.color, box: {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top}}];
   });
+}
 
-  return {boxes, groups, scale, routeStyle};
+export function layoutDiagram(visual: LayoutInput, stage: Rect): DiagramLayout {
+  const circle = visual.layout === 'circle';
+  const place = (area: Rect): Placement => (circle ? placeCircle(visual, area) : placeRows(visual, area));
+
+  let {boxes, scale} = place(stage);
+  let groups = groupBoxes(visual, boxes);
+  // A group's frame and title reach beyond its members. When that would leave the stage, the
+  // whole diagram is laid out again in a stage made smaller by exactly that much.
+  const over = {
+    left: Math.max(0, stage.x - Math.min(Infinity, ...groups.map((g) => g.box.cx - g.box.w / 2))),
+    right: Math.max(0, Math.max(-Infinity, ...groups.map((g) => g.box.cx + g.box.w / 2)) - (stage.x + stage.width)),
+    top: Math.max(0, stage.y - Math.min(Infinity, ...groups.map((g) => g.box.cy - g.box.h / 2))),
+    bottom: Math.max(0, Math.max(-Infinity, ...groups.map((g) => g.box.cy + g.box.h / 2)) - (stage.y + stage.height)),
+  };
+  if (over.left + over.right + over.top + over.bottom > 0) {
+    // Rows are centred, so room made on one side is shared with the other: ask for it on both.
+    const side = Math.max(over.left, over.right);
+    ({boxes, scale} = place({x: stage.x + side, y: stage.y + over.top, width: stage.width - 2 * side, height: stage.height - over.top - over.bottom}));
+    groups = groupBoxes(visual, boxes);
+  }
+  const routeStyle: RouteStyle = circle ? 'straight' : 'flow';
+
+  // Stored data hangs under its box: as many rows as fit above whatever is below it.
+  const dataRows: Record<string, number> = {};
+  for (const [id, box] of Object.entries(boxes)) {
+    const bottom = box.cy + box.h / 2;
+    const below = Object.values(boxes).filter((other) => other.cy - other.h / 2 >= bottom && Math.abs(other.cx - box.cx) < (other.w + box.w) / 2 + DATA_ROW_OFFSET);
+    const floor = below.length > 0 ? Math.min(...below.map((other) => other.cy - other.h / 2)) : stage.y + stage.height;
+    dataRows[id] = Math.max(1, Math.min(MAX_DATA_ROWS, Math.floor((floor - bottom - DATA_ROW_OFFSET + 4) / DATA_ROW_PITCH)));
+  }
+
+  const labelSize = sharedLabelSize(
+    nodeTexts(visual).flatMap(({id, label, sub}) => {
+      const box = boxes[id];
+      return box ? [{label, sub, width: box.w, height: box.h}] : [];
+    }),
+  );
+
+  return {boxes, groups, scale, labelSize, dataRows, routeStyle};
 }

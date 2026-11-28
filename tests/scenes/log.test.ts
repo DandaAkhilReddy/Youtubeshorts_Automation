@@ -6,7 +6,8 @@ import {resolveStoryboard, type ResolvedLog} from '../../src/core/resolve';
 import type {ColorName} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
-import {fitLabel, textWidth} from '../../src/video/kit/text';
+import {CARD, fitCardText} from '../../src/video/kit/card';
+import {textWidth} from '../../src/video/kit/text';
 import {DEFAULT_CAPACITY, MARKER_HALF, boundaryX, cellCentre, copyRun, layoutLog} from '../../src/video/scenes/log/layout';
 import {
   ENTRANCE_SETTLE,
@@ -890,11 +891,11 @@ describe('layoutLog', () => {
     // Labels: at the size NodeCard will pick, every line fits between the block's borders.
     for (const [row, def] of v.lanes.entries()) {
       const card = layout.cards[row]!;
-      const fitted = fitLabel(def.label, card.w - 26, 42, 30);
-      expect(fitted.fontSize).toBeGreaterThanOrEqual(30);
-      for (const line of fitted.lines) expect(textWidth(line, fitted.fontSize)).toBeLessThanOrEqual(card.w - 26 + 0.01);
-      const textHeight = fitted.lines.length * fitted.fontSize * 1.08;
-      expect(card.h).toBeGreaterThanOrEqual(textHeight + (def.kind ? 40 : 0) + 20);
+      // What is drawn: every lane's label at the size the layout chose for all of them.
+      const text = fitCardText(def.label, card.w, undefined, {labelMax: layout.labelSize, height: def.kind ? card.h : undefined});
+      expect(text.fits).toBe(true);
+      expect(text.label.fontSize).toBeGreaterThanOrEqual(CARD.labelMin);
+      expect(card.h).toBeGreaterThanOrEqual(text.height + (def.kind ? CARD.iconMin : 0) + 20);
     }
 
     // The commit marker between two cells stands in the gap, not on a cell.

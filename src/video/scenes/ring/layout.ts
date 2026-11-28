@@ -14,6 +14,7 @@
  * around the ring, so a key always shows on the side of a node it is really on.
  */
 import type {ResolvedRing} from '../../../core/resolve';
+import {sharedLabelSize} from '../../kit/card';
 import {boxExit, onCircle, type Box, type Point} from '../../kit/geometry';
 import {textWidth} from '../../kit/text';
 import {TYPE, type Rect} from '../../theme';
@@ -41,6 +42,8 @@ export type RingLayout = {
   radius: number;
   /** NodeCard icon scale for the node cards. */
   cardScale: number;
+  /** One label size for every node card. */
+  labelSize: number;
   nodes: Record<string, Box>;
   /** Display angle at which the ring line, going clockwise, disappears under each node's card. */
   entries: Record<string, number>;
@@ -395,7 +398,8 @@ export function layoutRing(visual: LayoutInput, stage: Rect): RingLayout {
     return {from, span: Math.abs(span - trueSpan) > 200 ? 0 : span};
   };
 
-  return {centre, radius, cardScale: card.h / REFERENCE_CARD_H, nodes, entries, keys, keyFontSize, angleOf, arcOf, walkOf};
+  const labelSize = sharedLabelSize(visual.nodes.map((node) => ({label: node.label, width: card.w, height: card.h})));
+  return {centre, radius, cardScale: card.h / REFERENCE_CARD_H, labelSize, nodes, entries, keys, keyFontSize, angleOf, arcOf, walkOf};
 }
 
 /** SVG path of the arc that starts at `from` degrees and runs `span` degrees clockwise. */
@@ -412,30 +416,4 @@ export function arcPath(centre: Point, radius: number, from: number, span: numbe
     return `M ${point(from)} A ${r} ${r} 0 1 1 ${point(from + 180)} A ${r} ${r} 0 1 1 ${point(from + 360)}`;
   }
   return `M ${point(from)} A ${r} ${r} 0 ${clamped > 180 ? 1 : 0} 1 ${point(from + clamped)}`;
-}
-
-/** Horizontal padding and border of a callout box. */
-const CALLOUT_CHROME = 50;
-/** A callout is shrunk no further than this; a longer one wraps onto a second line instead. */
-const CALLOUT_MIN = 34;
-
-/**
- * Advance of one character of the label font, in em. Capitals are much wider
- * than the average glyph, so a note in capitals needs a smaller size than a
- * lower-case one with the same number of characters.
- */
-const labelAdvance = (char: string): number => {
-  if (char === ' ') return 0.22;
-  if ('MWmw%@&'.includes(char)) return 0.86;
-  if ("iIjl.,:;!'|".includes(char)) return 0.3;
-  if (char === '-') return 0.4;
-  if (char >= 'A' && char <= 'Z') return 0.6;
-  if (char >= '0' && char <= '9') return 0.6;
-  return 0.55;
-};
-
-/** Font size at which a callout of this text fits `maxWidth` on one line, between `CALLOUT_MIN` and the usual callout size. */
-export function calloutFontSize(text: string, maxWidth: number): number {
-  const em = Array.from(text).reduce((sum, char) => sum + labelAdvance(char), 0);
-  return Math.max(CALLOUT_MIN, Math.min(TYPE.callout, (maxWidth - CALLOUT_CHROME) / Math.max(em, 1)));
 }

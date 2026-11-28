@@ -36,23 +36,32 @@ export class LlmRequestError extends Error {
   }
 }
 
-/** The model declined to write. Retrying the same request would be declined again. */
+/** The model declined to write. Retrying the same request is declined again, unless `retryLater` says otherwise. */
 export class LlmRefusalError extends Error {
+  /** True when the fallback model was never tried because it was busy, so the same run may succeed later. */
+  readonly retryLater: boolean;
+
   constructor(
     readonly what: string,
     /** Policy category reported by the API, when it names one. */
     readonly category: string | null,
     explanation: string | null,
+    /** The model the API says to retry on, set only when its own fallback attempt could not be made. */
+    recommendedModel: string | null = null,
   ) {
     super(
       `The model declined to write ${what}` +
         (category ? ` (category: ${category})` : '') +
         (explanation ? `: ${explanation}` : '.') +
-        ' This is almost always a safety filter reacting to the wording, not a fault in the pipeline, and the same request would be declined again. ' +
-        'Reword the topic\'s summary, keyPoints or visualHint in content/curriculum.json so that it reads as plainly educational ' +
+        ' This is almost always a safety filter reacting to the wording, not a fault in the pipeline. ' +
+        (recommendedModel
+          ? `The API would have retried on ${recommendedModel}, but that model was rate limited or overloaded at the time: run the command again in a few minutes. If it is declined again, reword `
+          : 'The same request would be declined again. Reword ') +
+        'the topic\'s summary, keyPoints or visualHint in content/curriculum.json so that it reads as plainly educational ' +
         '(security topics are the usual trigger), or write this storyboard by hand with docs/STORYBOARD_GUIDE.md.',
     );
     this.name = 'LlmRefusalError';
+    this.retryLater = recommendedModel !== null;
   }
 }
 
@@ -106,7 +115,10 @@ export function describeApiError(error: unknown, llm: Config['llm']): Error {
   if (error instanceof RateLimitError) {
     return wrap(
       `${where} is rate limiting this key (${detail}), and the automatic retries ran out. Wait a few minutes and run again. ` +
-        'If it happens daily, the limit for this model is too low for one storyboard: ask for a higher limit or use a model with more headroom.',
+        (llm.provider === 'foundry'
+          ? 'If it happens every time, the deployment\'s quota is too small for one request: a pay-as-you-go subscription starts at 8,000 output tokens a minute, ' +
+            'and each request reserves room for up to 64,000. Ask for more quota for this deployment in the Azure portal, or set YTS_LLM_MAX_TOKENS=8000 so a request fits the quota.'
+          : 'If it happens daily, the limit for this model is too low for one storyboard: ask for a higher limit or use a model with more headroom.'),
       429,
     );
   }

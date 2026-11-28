@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {Storyboard} from '../../src/core/storyboard';
-import {HOOK_MOTION_BY_S, MAX_QUIET_S} from '../../src/llm/guide';
+import {HOOK_MAX_WORDS, HOOK_MOTION_BY_S, MAX_QUIET_S} from '../../src/llm/guide';
 import {formatFindings, reviewStoryboard} from '../../src/llm/review';
 import {narration, storyboard} from './fixtures';
 
@@ -48,6 +48,16 @@ describe('reviewStoryboard', () => {
     expect(text).toContain('IMPROVE scenes[1].narration.hi: write numbers as words, not digits (found "९९")');
   });
 
+  it('flags symbols a voice cannot read, and leaves ordinary punctuation alone', () => {
+    const board = edit((b) => {
+      b.scenes[0]!.narration.en += ' That is 50% of TCP/IP traffic → gone (really).';
+      b.scenes[1]!.narration.en += ' It\'s fine: a well-known, "simple" rule; is it not? Yes!';
+    });
+    const text = report(board, ['en']);
+    expect(text).toContain('IMPROVE scenes[0].narration.en: take the symbols out of the narration (found "%", "/", "→", "(", ")")');
+    expect(text).not.toMatch(/scenes\[1\]\.narration\.en: take the symbols/);
+  });
+
   it('requires Hindi and Telugu sentences in their own script, and accepts code-mixed text', () => {
     const board = edit((b) => {
       b.scenes[0]!.narration.hi = '{one}Yeh request {two}agle server par {three}jaati hai aur {four}wahan rukti hai.';
@@ -68,6 +78,56 @@ describe('reviewStoryboard', () => {
     expect(text).toContain('ERROR scenes[0].narration.hi: the cue markers must be exactly those of the English narration of this scene: {one} {two} {three} {four}. Not in the English: {extra}.');
     expect(text).toContain('ERROR scenes[1].narration.te: the cue markers must come in the same order');
     expect(text).toContain('found {two} {one} {three} {four}');
+  });
+
+  it('wants a hook line, and a short one', () => {
+    const none = edit((b) => {
+      delete b.hook;
+    });
+    expect(report(none, ['en'])).toMatch(/^IMPROVE hook: there is no hook\. Add a "hook"/);
+
+    const long = edit((b) => {
+      b.hook = 'One server for all of us';
+    });
+    expect(report(long, ['en'])).toBe('');
+    long.hook = 'One tiny server for all of us';
+    expect(report(long, ['en'])).toBe(`IMPROVE hook: the hook is 7 words; it is on screen for 2.5 seconds, so keep it to ${HOOK_MAX_WORDS} or fewer`);
+  });
+
+  it('keeps a note out of the strip while the hook line or the end card is in it', () => {
+    const addNote = (scene: number, at: string, near?: string) =>
+      edit((b) => {
+        const visual = b.scenes[scene]!.visual;
+        if (visual.type === 'diagram') visual.steps!.push({at, do: 'note', text: 'Round robin', ...(near ? {near} : {})});
+      });
+    const last = storyboard(all).scenes.length - 1;
+
+    expect(report(addNote(0, 'one'), ['en'])).toMatch(/^IMPROVE scenes\[0\]\.visual\.steps\[4\]: this note appears about 0\.\d seconds in, on top of the hook line.*give it a "near"/);
+    expect(report(addNote(last, '@90%'), ['en'])).toMatch(new RegExp(`^IMPROVE scenes\\[${last}\\]\\.visual\\.steps\\[4\\]: this note is still up when the narration ends and the end card takes the same strip`));
+
+    // Above a node it is in nobody's way, and so is any note in the middle of the video.
+    expect(report(addNote(0, 'one', 'lb'), ['en'])).toBe('');
+    expect(report(addNote(last, '@90%', 'lb'), ['en'])).toBe('');
+    expect(report(addNote(0, 'four'), ['en'])).toBe('');
+    expect(report(addNote(1, 'one'), ['en'])).toBe('');
+    expect(report(addNote(last, 'one'), ['en'])).toBe('');
+
+    // Without a hook line the strip is free at the start.
+    const noHook = addNote(0, 'one');
+    delete noHook.hook;
+    expect(report(noHook, ['en'])).not.toContain('on top of the hook line');
+  });
+
+  it('leaves the picture alone when asked to check only the words', () => {
+    const board = edit((b) => {
+      delete b.hook;
+      b.scenes[0]!.narration.en = `Nothing is happening here for quite a long while yet, please keep waiting. ${narration('en')} It is 99 percent done.`;
+    });
+    const words = formatFindings(reviewStoryboard(board, {languages: ['en'], picture: false}).findings);
+    expect(words).toContain('write numbers as words');
+    expect(words).not.toContain('hook');
+    expect(words).not.toContain('nothing moves');
+    expect(words).not.toContain('nothing new happens');
   });
 
   it(`wants something to move in the first ${HOOK_MOTION_BY_S} seconds`, () => {
@@ -114,16 +174,22 @@ describe('reviewStoryboard', () => {
     expect(report(board, ['en'], [board.youtube.en.title.toUpperCase()])).toContain('IMPROVE youtube.en.title: this title was already used by a recent video');
   });
 
-  it('asks for fewer rows and fewer notes than the schema would allow', () => {
+  it('asks for fewer notes than the schema would allow', () => {
+    const board = edit((b) => {
+      const visual = b.scenes[0]!.visual;
+      if (visual.type !== 'diagram') return;
+      visual.steps!.push({at: 'one', do: 'note', text: 'First'}, {at: 'two', do: 'note', text: 'Second'}, {at: 'three', do: 'note', text: 'Third'});
+    });
+    expect(report(board, ['en'])).toContain('IMPROVE scenes[0].visual.steps: 3 notes in one scene');
+  });
+
+  it('leaves the number of rows to the schema, which stops at what a phone screen holds', () => {
     const board = edit((b) => {
       const visual = b.scenes[0]!.visual;
       if (visual.type !== 'diagram') return;
       visual.nodes.push({id: 'a', kind: 'box', label: 'A'}, {id: 'b', kind: 'box', label: 'B'}, {id: 'c', kind: 'box', label: 'C'});
       visual.rows.push(['a'], ['b'], ['c']);
-      visual.steps!.push({at: 'one', do: 'note', text: 'First'}, {at: 'two', do: 'note', text: 'Second'}, {at: 'three', do: 'note', text: 'Third'});
     });
-    const text = report(board, ['en']);
-    expect(text).toContain('IMPROVE scenes[0].visual.rows: 6 rows make the boxes too small on a phone; use at most 5');
-    expect(text).toContain('IMPROVE scenes[0].visual.steps: 3 notes in one scene');
+    expect(report(board, ['en'])).toMatch(/ERROR scenes\[0\]\.visual\.rows: /);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Writes docs/STORYBOARD_GUIDE.md from the guide in guide.ts.
  *
- *   npx tsx src/llm/write-guide-doc.ts
+ *   npm run guide        (the same as: npx tsx src/llm/write-guide-doc.ts)
  *
  * Run it after any change to guide.ts, the storyboard schema, LANGUAGE_INFO or
  * the timing constants. tests/llm/guide.test.ts fails while the file is stale.

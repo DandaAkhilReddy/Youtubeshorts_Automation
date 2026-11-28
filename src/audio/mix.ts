@@ -57,7 +57,35 @@ async function measure(file: string, target: number): Promise<LoudnormStats> {
   return parseLoudnorm(stderr);
 }
 
+/** The shortest file that can serve as a bed. Anything shorter is a broken export, not music. */
+export const MIN_MUSIC_SECONDS = 1;
+
+type MusicProbe = {streams?: Array<{duration?: string}>; format?: {duration?: string}};
+
+/**
+ * Refuse a music file the mix cannot loop. The bed is read with `-stream_loop -1`,
+ * and ffmpeg loops a file that holds no samples for ever without writing anything,
+ * so a file like that has to be turned away before the mix starts.
+ */
+export async function checkMusic(file: string): Promise<void> {
+  let probe: MusicProbe;
+  try {
+    probe = await ffprobeJson<MusicProbe>(['-select_streams', 'a:0', '-show_entries', 'stream=duration:format=duration', file], {timeoutMs: 60_000});
+  } catch (error) {
+    throw new Error(`The music file "${file}" could not be read as audio: ${(error as Error).message}`, {cause: error});
+  }
+  const stream = probe.streams?.[0];
+  if (!stream) throw new Error(`The music file "${file}" has no audio stream. Point audio.music at an audio file, or use "pad" or "none".`);
+  // Some containers only give a duration for the whole file. A file without samples gives none at all.
+  const seconds = Number(stream.duration ?? probe.format?.duration ?? 0);
+  if (!(seconds >= MIN_MUSIC_SECONDS)) {
+    const found = seconds > 0 ? `only ${seconds.toFixed(2)} s of audio` : 'no audio samples';
+    throw new Error(`The music file "${file}" holds ${found}; a bed needs at least ${MIN_MUSIC_SECONDS} s. Point audio.music at another file, or use "pad" or "none".`);
+  }
+}
+
 export async function mixTrack(options: MixOptions): Promise<MixReport> {
+  if (options.music) await checkMusic(options.music);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-mix-'));
   try {
     let premix = path.join(dir, 'premix.wav');

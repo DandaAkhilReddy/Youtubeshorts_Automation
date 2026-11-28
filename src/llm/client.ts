@@ -93,6 +93,33 @@ export function createLlmClient(llm: Config['llm'], env: NodeJS.ProcessEnv = pro
 const fallbackEnabled = (env: NodeJS.ProcessEnv): boolean => read(env, 'YTS_LLM_FALLBACK')?.toLowerCase() !== 'off';
 
 /**
+ * Room for the reply and for the model's thinking, which counts against the same
+ * limit. A storyboard is a few thousand tokens; the rest is headroom so that a
+ * long think never cuts the JSON short.
+ */
+export const DEFAULT_MAX_OUTPUT_TOKENS = 64_000;
+const MIN_OUTPUT_TOKENS = 4_000;
+const MAX_OUTPUT_TOKENS = 128_000;
+
+/**
+ * The `max_tokens` of every request. `YTS_LLM_MAX_TOKENS` overrides the default,
+ * for providers whose per-minute output quota is smaller than it: a rate limiter
+ * can count a request's whole `max_tokens` against that quota before a word is
+ * written, and Foundry's starting quota is 8,000 a minute.
+ */
+export function maxOutputTokens(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = read(env, 'YTS_LLM_MAX_TOKENS');
+  if (raw === undefined) return DEFAULT_MAX_OUTPUT_TOKENS;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < MIN_OUTPUT_TOKENS || value > MAX_OUTPUT_TOKENS) {
+    throw new LlmConfigError(
+      `YTS_LLM_MAX_TOKENS is "${raw}". Set it to a whole number from ${MIN_OUTPUT_TOKENS} to ${MAX_OUTPUT_TOKENS}, or remove it to use the default of ${DEFAULT_MAX_OUTPUT_TOKENS}.`,
+    );
+  }
+  return value;
+}
+
+/**
  * Request fields that let the API retry on another model when a safety filter
  * declines a harmless topic (it happens with security-flavoured subjects), instead
  * of failing the daily run. Only Anthropic's own API does this server-side.

@@ -4,7 +4,7 @@
  * One text, three readers: the model that writes the daily storyboard (it is the
  * system prompt), Claude Code when it writes a storyboard inside a session, and
  * a person editing one by hand. docs/STORYBOARD_GUIDE.md is this text, written
- * out by `npx tsx src/llm/write-guide-doc.ts`; a test fails when the two differ.
+ * out by `npm run guide` (src/llm/write-guide-doc.ts); a test fails when the two differ.
  *
  * Field names, limits, speaking rates and durations are read from the schema,
  * LANGUAGE_INFO and the constants rather than typed in, so the guide cannot
@@ -20,7 +20,7 @@ import {
   MIN_VOICE_S,
   VOICE_LEAD_IN_S,
 } from '../core/constants';
-import {LANGUAGES, LANGUAGE_INFO} from '../core/languages';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {
   COLORS,
   NODE_KINDS,
@@ -51,16 +51,35 @@ import {narrationBudget} from './budget';
 export const HOOK_MOTION_BY_S = 2;
 /** Longest stretch of narration with nothing new happening on screen. */
 export const MAX_QUIET_S = 5;
-/** The schema accepts more rows; past this the boxes get too small to read on a phone. */
-export const MAX_NEAT_ROWS = 5;
+/** Most rows a diagram may have; with more, the boxes get too small to read on a phone. Read from the schema, which enforces it. */
+export const MAX_NEAT_ROWS = ((): number => {
+  const schema = z.toJSONSchema(diagramVisualSchema) as {properties?: {rows?: {maxItems?: unknown}}};
+  const rows = schema.properties?.rows?.maxItems;
+  if (typeof rows !== 'number') throw new Error('The diagram schema no longer limits the number of rows; update the storyboard guide.');
+  return rows;
+})();
 /** YouTube shows three hashtags above the title and ignores the rest for display. */
 export const HASHTAG_COUNT = 3;
 /** Longer titles are cut off in the Shorts feed. */
 export const READABLE_TITLE_CHARS = 70;
 /** YouTube's limit is in bytes, and Devanagari and Telugu take three bytes per character. */
 export const DESCRIPTION_MAX_BYTES = 5000;
+/** The opening hook line is on screen this long (HOOK_FRAMES in src/video/chrome/Hook.tsx, in seconds). */
+export const HOOK_ON_SCREEN_S = 2.5;
+/** The schema limits the hook in characters; this is how many words can still be read at a glance. */
+export const HOOK_MAX_WORDS = 6;
+/** A note stays up this long (NOTE_FRAMES in the scene state files, in seconds). */
+export const NOTE_ON_SCREEN_S = 2.8;
+/** A scene with more notes than this is being explained in writing instead of shown. */
+export const MAX_NOTES_PER_SCENE = 2;
 /** The budget table assumes this many scenes; the validator does the exact sum. */
 const TYPICAL_SCENES = 5;
+/**
+ * Characters per word, the space included, measured on narration written to this
+ * guide (code-mixed Hindi and Telugu). Only used to quote the budgets in words as
+ * well, because a writer can count words and cannot count characters.
+ */
+const CHARS_PER_WORD: Record<Language, number> = {en: 5.5, hi: 5.2, te: 6.5};
 
 // ---------------------------------------------------------------------------
 // Reading limits out of the schema
@@ -189,7 +208,7 @@ const itemsOf = (objectSchema: Json, name: string): Json => asObject(prop(object
 // ---------------------------------------------------------------------------
 
 const DIAGRAM_STEPS: Record<string, string> = {
-  show: 'Hidden nodes, groups or edges pop in. Showing a node also draws the arrows that touch it, unless an arrow is itself `hidden`.',
+  show: 'Hidden nodes, groups or edges pop in. Showing a node also draws the arrows that touch it, unless an arrow is itself `hidden`. A hidden node or arrow that a message is about to use appears by itself just before the message sets off, so `show` is for things that come in without one.',
   hide: 'They fade out.',
   send: 'A glowing dot travels node to node along the arrows in `path`, about half a second per arrow, and each node it reaches pings. `count` sends a burst; `label` rides on the first dot; `outcome` stamps a tick or a cross on the last node. A dot that reaches a failed node dies there with a cross. Every hop needs an edge (either direction).',
   broadcast: 'Dots leave one node for several others at the same moment: fan-out, replication, heartbeats, health checks. Each target needs an edge to `from`.',
@@ -201,8 +220,8 @@ const DIAGRAM_STEPS: Record<string, string> = {
   recover: 'The node comes back up.',
   badge: 'A small chip on the corner of a node: a role, a count, a status. Empty text removes it.',
   set: 'The node changes its label, second line, icon or colour with a flash: a follower becomes the leader.',
-  store: 'A row of data drops into the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible.',
-  note: 'A short callout, next to a node when `near` is given. It stays about three seconds, and a new note replaces the old one.',
+  store: 'A row of data drops under the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible under a node in the bottom row, the newest one or two under a node with a row below it.',
+  note: 'A short callout. With `near` it sits just above that node; without, in the strip under the diagram. It stays about three seconds, and a new note replaces the old one.',
 };
 
 const RING_STEPS: Record<string, string> = {
@@ -212,20 +231,20 @@ const RING_STEPS: Record<string, string> = {
   highlight: 'A glow on nodes or keys until `clear`.',
   arc: 'Lights up the stretch of ring from `from` to `to` degrees, clockwise.',
   clear: 'Removes highlights, arcs and notes.',
-  note: 'A short callout in the middle of the ring.',
+  note: 'A short callout in the strip under the ring. It stays about three seconds.',
 };
 
 const LOG_STEPS: Record<string, string> = {
-  append: 'A new entry lands at the end of a lane.',
-  replicate: 'Entries the source has and the targets lack are copied across.',
-  commit: 'Everything up to this position (counting from 1) is marked committed in every lane.',
-  read: 'A reader\'s offset pointer moves to this position.',
+  append: 'A new entry lands in the next free cell of a lane. A lane that is already full flashes and drops it.',
+  replicate: 'Every entry the source has and a target lacks flies across to the same cell of that target. Copies sent to a failed lane are lost with a red flash, and a failed lane sends nothing.',
+  commit: 'A commit marker slides to this position (counting from 1), and the entries before it turn green in every lane.',
+  read: 'A reader\'s offset pointer appears under this position of the lane, or slides there from where it was.',
   truncate: 'The last `count` entries of the lane are dropped.',
-  fail: 'The lane goes down.',
-  recover: 'The lane comes back.',
+  fail: 'The lane goes down: it shakes and turns red.',
+  recover: 'The lane comes back. It has missed what was replicated while it was down, until the next `replicate`.',
   highlight: 'A glow on whole lanes until `clear`.',
   clear: 'Removes highlights and notes.',
-  note: 'A short callout.',
+  note: 'A short callout in the strip under the lanes. It stays about three seconds.',
 };
 
 // ---------------------------------------------------------------------------
@@ -322,15 +341,18 @@ function beatTable(): string {
   return [header, divider, ...rows].join('\n');
 }
 
+/** A character budget as a round number of words. */
+export const wordsFor = (language: Language, characters: number): number => Math.round(characters / CHARS_PER_WORD[language] / 5) * 5;
+
 function budgetTable(): string {
   const rows = LANGUAGES.map((language) => {
     const info = LANGUAGE_INFO[language];
     const budget = narrationBudget(language, TYPICAL_SCENES);
-    return `| ${info.name} (\`${language}\`) | ${info.charsPerSecond} | ${budget.target} | ${budget.min} | ${budget.max} |`;
+    return `| ${info.name} (\`${language}\`) | ${info.charsPerSecond} | ${budget.target} | ${budget.min} | ${budget.max} | about ${wordsFor(language, budget.target)} |`;
   });
   return [
-    `| Language | Characters per second | Aim for (${seconds(IDEAL_VOICE_S)} s) | Not less than (${seconds(MIN_VOICE_S)} s) | Not more than (${seconds(MAX_VOICE_S)} s) |`,
-    '|---|---|---|---|---|',
+    `| Language | Characters per second | Aim for (${seconds(IDEAL_VOICE_S)} s) | Not less than (${seconds(MIN_VOICE_S)} s) | Not more than (${seconds(MAX_VOICE_S)} s) | Aim for, in words |`,
+    '|---|---|---|---|---|---|',
     ...rows,
   ].join('\n');
 }
@@ -379,6 +401,14 @@ export function storyboardGuide(): string {
   const otherLanguages = LANGUAGES.filter((language) => language !== 'en');
   const otherNames = otherLanguages.map((language) => LANGUAGE_INFO[language].name).join(' and ');
   const otherNamesOr = otherLanguages.map((language) => LANGUAGE_INFO[language].name).join(' or ');
+  // Only true while those languages are budgeted fewer characters than English, so it is derived, not asserted.
+  const englishTarget = narrationBudget('en', TYPICAL_SCENES).target;
+  const tighter = otherLanguages.filter((language) => narrationBudget(language, TYPICAL_SCENES).target < englishTarget);
+  const tighterNames = tighter.map((language) => LANGUAGE_INFO[language].name);
+  const tighterLanguages =
+    tighter.length === 0
+      ? '- Every language has its own budget. Check each one against its own row, not against the English.'
+      : `- ${tighterNames.join(' and ')} ${tighter.length > 1 ? 'get' : 'gets'} fewer characters than English. A natural ${tighterNames.join(' or ')} version of an English narration comes out about as long as the English, which is too long: say the same facts in fewer words.`;
   const voiceStart = seconds(VOICE_LEAD_IN_S);
   const speedUp = Math.round((MAX_TEMPO - 1) * 100);
 
@@ -386,7 +416,7 @@ export function storyboardGuide(): string {
 
 How to write a storyboard for a ${DURATION_SECONDS}-second system design Short. A storyboard is one JSON file. The pipeline turns it into the same animated diagram with a voice-over in each of ${LANGUAGES.length} languages (${LANGUAGES.map((l) => LANGUAGE_INFO[l].name).join(', ')}), one video per language.
 
-This file is generated from \`src/llm/guide.ts\`. Do not edit it by hand: change the source and run \`npx tsx src/llm/write-guide-doc.ts\`. The script writer model reads exactly this text.
+This file is generated from \`src/llm/guide.ts\`. Do not edit it by hand: change the source and run \`npm run guide\`. The script writer model reads exactly this text.
 
 ## 1. What a storyboard is
 
@@ -395,7 +425,7 @@ A storyboard has two halves.
 - **The picture**, written once and shared by every language: a list of scenes, and for each scene a visual (boxes, arrows, a sequence, a hash ring or a log) plus the steps that animate it. Every word drawn on screen is English.
 - **The voice**, written once per language: what is said during each scene. The narration carries cue markers such as \`{lb}\`. A step with \`"at": "lb"\` fires at the moment the word after \`{lb}\` is spoken, in whichever language is playing. That is how one animation stays in sync with three voices.
 
-The video is vertical, exactly ${DURATION_SECONDS} seconds long, and has no text overlays explaining things: a header with the concept name, the diagram, and the voice. If the diagram is not moving, nothing is.
+The video is vertical and exactly ${DURATION_SECONDS} seconds long. On screen there is a header with the concept name, the diagram, a hook line for the first ${seconds(HOOK_ON_SCREEN_S)} seconds and an end card after the last word. Nothing on screen explains: the voice does that. If the diagram is not moving, nothing is.
 
 The file lives at \`content/storyboards/<topicId>.json\`.
 
@@ -405,6 +435,7 @@ The file lives at \`content/storyboards/<topicId>.json\`.
 | \`topicId\` | The topic's id from \`content/curriculum.json\`, unchanged. |
 | \`title\` | The concept name shown in the header, in English (${describeType(prop(storyboard, 'title'))}). |
 | \`kicker\` | Optional small label above the title: the area of system design (${describeType(prop(storyboard, 'kicker'))}). |
+| \`hook\` | The stake line shown large under the opening picture for the first ${seconds(HOOK_ON_SCREEN_S)} seconds, in English, the same in every language (${describeType(prop(storyboard, 'hook'))}, at most ${HOOK_MAX_WORDS} words). The schema lets you leave it out; always write one. See section 2. |
 | \`scenes\` | ${minScenes} to ${maxScenes} scenes, played in order. Four or five is right for most topics. |
 | \`youtube\` | Title, description, tags and hashtags, one block per language. See section 12. |
 
@@ -426,7 +457,11 @@ ${beatTable()}
 
 Hook and problem usually share the first scene. The mechanism takes one or two scenes, the failure or edge case one, the takeaway one.
 
-**The hook.** The first frame already shows the first scene's boxes. Start the voice on the stake or the question, with no greeting and no "in this video". Put a cue marker on one of the first four or five words so that something moves within the first ${HOOK_MOTION_BY_S} seconds. A viewer decides in about that long whether to swipe away.
+**The hook.** A viewer decides in about two seconds whether to swipe away, and three things have to work together in that time:
+
+- **The picture.** The first frame already shows the first scene's boxes. There is no intro and no fade.
+- **The \`hook\` line.** A stake line of at most ${HOOK_MAX_WORDS} words, shown large in the strip under the diagram from the first frame and gone after ${seconds(HOOK_ON_SCREEN_S)} seconds: "1 server. 1 million users.", "Two buyers. One last ticket." It is read, not spoken, so digits are fine here and nowhere else. It states the stake of the first scene; it is not the title again and not a full sentence. If it uses a number, the number is plainly an illustration (section 11).
+- **The voice.** Start on the stake or the question, with no greeting and no "in this video". Put a cue marker on one of the first four or five words so that something moves within the first ${HOOK_MOTION_BY_S} seconds.
 
 Good openings name a concrete situation: one server and a traffic spike, two people buying the last ticket, a database that has just lost its primary. Weak openings define the term ("Load balancing is a technique that...").
 
@@ -456,6 +491,8 @@ Markers are never spoken. Rules:
 
 Besides a cue id, \`at\` accepts three anchors that do not depend on a word: \`"@start"\` (the scene begins), \`"@end"\` (its narration ends) and a percentage such as \`"@40%"\` (that far through the scene's narration). Use them for motion that belongs to no particular word: a follow-up message while a sentence finishes, traffic that keeps flowing. Prefer cue ids for everything the narration names, because a percentage lands on different words in different languages.
 
+A step at \`"@end"\`, or on a marker that comes after the last word of the narration, belongs to the moment the next scene takes over. In every scene but the last it is brought forward so that it still gets a little under a second on screen, and the validator warns about it. Cue anything the viewer has to take in on a word.
+
 ## 4. Choosing the visual
 
 | Type | Use it when the idea is | Typical topics |
@@ -481,9 +518,11 @@ Colours: ${COLORS.map((c) => `\`${c}\``).join(', ')}. Every kind of box has a se
 | \`groups\` | Optional. ${capitalise(count(prop(diagram, 'groups')))} labelled dashed containers drawn around some nodes: a region, a cluster, an MCP host. Each: ${fieldList(itemsOf(diagram, 'groups'))}. |
 | \`steps\` | Optional, but a diagram without steps does not move. ${capitalise(count(prop(diagram, 'steps')))} steps. |
 
-A node's \`kind\` picks its icon and default colour: ${NODE_KINDS.map((k) => `\`${k}\``).join(', ')}. Use \`box\` only when nothing else fits. \`label\` is the name under the icon; \`sub\` is an optional second line for a role, an address or a version. A node or edge with \`"hidden": true\` starts invisible and keeps its place in the layout until a \`show\` step brings it in.
+A node's \`kind\` picks its icon and default colour: ${NODE_KINDS.map((k) => `\`${k}\``).join(', ')}. Use \`box\` only when nothing else fits. \`label\` is the name under the icon; \`sub\` is an optional second line for a role, an address or a version. Keep \`sub\` to a word or two: about 10 characters fit when four boxes share the row and about 14 otherwise. A label or second line too long for its box is reported as an error, with the length that does fit. A node, edge or group with \`"hidden": true\` starts invisible and keeps its place in the layout until a \`show\` step brings it in.
 
-Steps refer to nodes and groups by id, and to an arrow as \`"from>to"\`.
+Node ids and group ids are unique within the scene, and no group may reuse a node's id. Steps refer to nodes and groups by id, and to an arrow as \`"from>to"\` (either direction names the same arrow). Cue ids are separate: a cue may have the same name as a node.
+
+With \`"layout": "circle"\`, \`rows\` is still required and still lists every node once. The nodes are placed around the ring clockwise from the top, in the order they appear in \`rows\`; where one row ends and the next begins makes no difference. Arrows are straight lines across the ring.
 
 ${stepTable(diagramStepSchema, DIAGRAM_STEPS)}
 
@@ -495,7 +534,10 @@ ${stepTable(diagramStepSchema, DIAGRAM_STEPS)}
 - **One arrow per pair of nodes.** Messages can travel along it in either direction. Set \`both\` when the arrowheads should show that. Use \`dashed\` for a link that is optional, asynchronous or not there yet.
 - **Labels are short English names**, at most ${limit(prop(itemsOf(diagram, 'nodes'), 'label'), 'maxLength')} characters, in Title Case: "Load Balancer", "Orders DB", "Cache". No sentences, no abbreviations a beginner would not know. The same thing keeps the same id and label in every scene.
 - **Edge labels and message labels are one or two words:** "HTTPS", "req 1", "ack", "health?".
-- **Few notes.** A note is a caption of a few words for the one thing the picture cannot show ("Single point of failure", "Round robin"). One per scene is plenty, two is the limit. Never put a sentence on screen: the voice explains, the picture shows.
+- **Plain characters only.** Everything drawn on screen (labels, second lines, badges, notes, stored rows, the title, the hook) uses Latin letters, digits and common punctuation. No arrows, check marks, emoji or other symbols, and no Hindi or Telugu script: the video's fonts cannot draw them, and the validator rejects them.
+- **One label size per scene.** All the boxes of a scene share the size of the label with the least room, so one long name in a crowded row makes every label small. Shorten that name, or move its box to a row with fewer boxes.
+- **Few notes.** A note is a caption of a few words for the one thing the picture cannot show ("Single point of failure", "Round robin"). One per scene is plenty, ${MAX_NOTES_PER_SCENE} is the limit. Never put a sentence on screen: the voice explains, the picture shows.
+- **Keep notes out of the hook's and the end card's way.** A note without \`near\` appears in the strip under the diagram. The hook line occupies that strip for the first ${seconds(HOOK_ON_SCREEN_S)} seconds of the video, and the end card takes it over when the last word has been spoken. So do not fire such a note in the first three seconds of the first scene or in the last three seconds of the last scene. In a diagram, give the note a \`near\` instead; it is then drawn above that node.
 - **Group members sit next to each other** in the rows. A group is drawn as one box around all of its members, so anything placed between them looks like a member too.
 - **Leave out what the story does not use.** Every box should be touched by at least one step or carry a message.
 
@@ -513,6 +555,8 @@ A message's \`kind\` sets how the arrow is drawn: \`call\` (the default) is a so
 
 Order the actors so that most arrows join neighbours: client on the left, then what it talks to, then what that talks to. Give every message its own cue so that the arrows appear one at a time as they are named. There are no other steps in a sequence; the messages are the animation.
 
+All the actors' labels are drawn at one size, the size of the one with the least room, so prefer short names when there are four actors. An actor of kind \`lock\` is red by default, and in a sequence a red arrow reads as a message that failed: give a lock a \`color\`.
+
 ## 7. \`ring\`: a hash ring
 
 Positions are degrees clockwise from the top of the ring, 0 to 359. A key belongs to the first node at or after its position, going clockwise.
@@ -526,7 +570,7 @@ Positions are degrees clockwise from the top of the ring, 0 to 359. A key belong
 
 ${stepTable(ringStepSchema, RING_STEPS)}
 
-At least one node must be visible from the start, and no two nodes may share a position. Keep nodes at least 40 degrees apart and keys at least 15 degrees from each other and from any node, so the labels do not collide. Choose positions so that the point is visible: when a node joins, a few keys should move and most should stay.
+Node ids and key ids are unique within the scene, and a key may not reuse a node's id. At least one node must be visible from the start, and no two nodes may share a position. Keep nodes at least 40 degrees apart and keys at least 15 degrees from each other and from any node, so the labels do not collide. Choose positions so that the point is visible: when a node joins, a few keys should move and most should stay.
 
 ## 8. \`log\`: append-only logs side by side
 
@@ -541,19 +585,22 @@ Each lane is a row of numbered cells that fills from the left.
 
 ${stepTable(logStepSchema, LOG_STEPS)}
 
-Entry text is tiny: "x=1", "A", "42". Put the leader in the top lane. Positions in \`commit\` and \`read\` count from 1 and cannot go past the capacity.
+Entry text is tiny: "x=1", "A", "42". With a capacity of 7 or 8 the cells are narrow, so keep every entry to 3 or 4 characters there. Put the leader in the top lane. Positions in \`commit\` and \`read\` count from 1 and cannot go past the capacity, and a lane holds no more entries than the capacity.
+
+Every lane starts empty, in every scene. To open a scene on logs that already hold entries, add the \`append\`, \`replicate\` and \`commit\` steps that build them with \`"at": "@start"\`; steps that share a moment run in the order they are listed. To show a follower lagging, replicate to the other lanes and leave it out. To show one missing writes, \`fail\` it before the \`replicate\`.
 
 ## 9. Pacing and length
 
 The video is exactly ${DURATION_SECONDS} seconds. The voice starts at ${voiceStart} s and must leave at least ${seconds(MIN_TAIL_S)} s at the end, so at most ${seconds(MAX_VOICE_S)} seconds of speech fit. Aim for ${seconds(IDEAL_VOICE_S)}. Under ${seconds(MIN_VOICE_S)} seconds the video feels empty.
 
-Length is judged in characters of spoken text: cue markers do not count, spaces do. The speaking rates below are estimates that the pipeline uses until a real voice take exists.
+Length is judged in characters of spoken text: cue markers do not count, spaces do. The speaking rates below are estimates that the pipeline uses until a real voice take exists. The last column is the same target in words, which are easier to count while writing; the character count is what is checked.
 
 ${budgetTable()}
 
 The table is for a storyboard with ${TYPICAL_SCENES} scenes. Each scene break adds a short pause, so fewer scenes leave room for a few more characters. The validator does the exact sum and reports the estimate in seconds.
 
-- Count before you finish. A script that runs long is the most common reason a storyboard is sent back.
+- Count before you finish. A script that runs long is the most common reason a storyboard is sent back. A first draft tends to run long: write to the word count, then cut.
+${tighterLanguages}
 - A take that runs slightly long is sped up by at most ${speedUp} percent. Past that, the narration is rewritten shorter, so writing to the budget the first time saves a round.
 - Never pad to reach the target. A tight ${seconds(MIN_VOICE_S + 4)} seconds beats a padded ${seconds(IDEAL_VOICE_S)}.
 - Spread the length the way the beat table in section 2 does. No scene should be much shorter than six seconds of speech, or its picture has no time to play.
@@ -589,8 +636,8 @@ The audience is developers, and one wrong claim costs the channel its credibilit
 
 One block per language, in \`youtube.en\`, ${otherLanguages.map((l) => `\`youtube.${l}\``).join(' and ')}: ${fieldList(youtube)}.
 
-- **Title.** Lead with the hook, then the concept name: "One server crashed and nobody noticed | Load Balancing". Keep it under ${READABLE_TITLE_CHARS} characters so the Shorts feed does not cut it off; the hard limit here is ${limit(prop(youtube, 'title'), 'maxLength')}. No emoji, no words in capitals except acronyms, and nothing the video does not deliver.
-- **${otherNames} titles** are written the way viewers search: the hook in everyday ${otherNamesOr} in Latin letters or in English, the concept name in English, and the language named at the end ("... | Load Balancing in Hindi", "... | Load Balancing in Telugu"). This is the one place where ${otherNamesOr} is written in Latin letters.
+- **Title.** Lead with the stake or the surprise, then the concept name: "One server crashed and nobody noticed | Load Balancing". Keep it under ${READABLE_TITLE_CHARS} characters so the Shorts feed does not cut it off; the hard limit here is ${limit(prop(youtube, 'title'), 'maxLength')}. No emoji, no words in capitals except acronyms, and nothing the video does not deliver.
+- **${otherNames} titles** are written the way viewers search: the opening phrase in everyday ${otherNamesOr} in Latin letters or in English, the concept name in English, and the language named at the end ("... | Load Balancing in Hindi", "... | Load Balancing in Telugu"). This is the one place where ${otherNamesOr} is written in Latin letters.
 - **Do not repeat a title pattern** from video to video. "X explained in ${DURATION_SECONDS} seconds" every day looks mass-produced. Each title states what is specific to this video.
 - **Description.** Two or three sentences that say what this video shows, in the video's language and in the same style as the narration, then a blank line and one line about the series. It must be written for this video; do not reuse one from another topic. At most ${limit(prop(youtube, 'description'), 'maxLength')} characters and ${DESCRIPTION_MAX_BYTES} bytes.
 - **Tags.** Five to ten: the concept, its common spellings and its area, plus "system design hindi" or "system design telugu" on those channels. At most ${limit(prop(youtube, 'tags'), 'maxItems')} tags of ${limit(itemsOf(youtube, 'tags'), 'maxLength')} characters each. Tags matter little; do not stuff them.
@@ -621,6 +668,7 @@ ${codeBlock(GUIDE_EXAMPLE_YOUTUBE)}
 Structure
 
 - [ ] \`schemaVersion\` is 1, and \`topicId\`, \`title\` and \`kicker\` match the topic.
+- [ ] There is a \`hook\` of at most ${HOOK_MAX_WORDS} words that states the stake.
 - [ ] ${minScenes} to ${maxScenes} scenes, each with a unique id, one idea and its own complete picture.
 - [ ] Hook, problem, mechanism, failure or edge case, takeaway, in that order, covering the topic's key points.
 
@@ -630,7 +678,7 @@ Picture
 - [ ] At most ${maxPerRow} boxes in a row and ${MAX_NEAT_ROWS} rows; rows follow the flow from top to bottom; arrows do not cross.
 - [ ] Every label is short English, and the same thing has the same id and label in every scene.
 - [ ] Every \`send\` and \`broadcast\` travels along declared edges; every id in a step exists in that scene.
-- [ ] At most two notes in a scene, a few words each.
+- [ ] At most ${MAX_NOTES_PER_SCENE} notes in a scene, a few words each, and none under the diagram during the hook or the end card.
 
 Motion
 
@@ -648,7 +696,7 @@ Words
 
 YouTube
 
-- [ ] Each language has a title that leads with the hook, a description written for this video, five to ten tags and exactly ${HASHTAG_COUNT} hashtags.
+- [ ] Each language has a title that leads with the stake, a description written for this video, five to ten tags and exactly ${HASHTAG_COUNT} hashtags.
 
 Check a finished storyboard with \`npm run yts -- validate <topicId>\`. It reports schema errors, ids that do not resolve, missing cues and narration that does not fit.
 `;

@@ -2,7 +2,7 @@
 
 How to write a storyboard for a 59-second system design Short. A storyboard is one JSON file. The pipeline turns it into the same animated diagram with a voice-over in each of 3 languages (English, Hindi, Telugu), one video per language.
 
-This file is generated from `src/llm/guide.ts`. Do not edit it by hand: change the source and run `npx tsx src/llm/write-guide-doc.ts`. The script writer model reads exactly this text.
+This file is generated from `src/llm/guide.ts`. Do not edit it by hand: change the source and run `npm run guide`. The script writer model reads exactly this text.
 
 ## 1. What a storyboard is
 
@@ -11,7 +11,7 @@ A storyboard has two halves.
 - **The picture**, written once and shared by every language: a list of scenes, and for each scene a visual (boxes, arrows, a sequence, a hash ring or a log) plus the steps that animate it. Every word drawn on screen is English.
 - **The voice**, written once per language: what is said during each scene. The narration carries cue markers such as `{lb}`. A step with `"at": "lb"` fires at the moment the word after `{lb}` is spoken, in whichever language is playing. That is how one animation stays in sync with three voices.
 
-The video is vertical, exactly 59 seconds long, and has no text overlays explaining things: a header with the concept name, the diagram, and the voice. If the diagram is not moving, nothing is.
+The video is vertical and exactly 59 seconds long. On screen there is a header with the concept name, the diagram, a hook line for the first 2.5 seconds and an end card after the last word. Nothing on screen explains: the voice does that. If the diagram is not moving, nothing is.
 
 The file lives at `content/storyboards/<topicId>.json`.
 
@@ -21,6 +21,7 @@ The file lives at `content/storyboards/<topicId>.json`.
 | `topicId` | The topic's id from `content/curriculum.json`, unchanged. |
 | `title` | The concept name shown in the header, in English (text, up to 28 characters). |
 | `kicker` | Optional small label above the title: the area of system design (text, up to 24 characters). |
+| `hook` | The stake line shown large under the opening picture for the first 2.5 seconds, in English, the same in every language (text, up to 34 characters, at most 6 words). The schema lets you leave it out; always write one. See section 2. |
 | `scenes` | 2 to 8 scenes, played in order. Four or five is right for most topics. |
 | `youtube` | Title, description, tags and hashtags, one block per language. See section 12. |
 
@@ -48,7 +49,11 @@ The voice starts 0.3 seconds in and should finish around second 54. The end card
 
 Hook and problem usually share the first scene. The mechanism takes one or two scenes, the failure or edge case one, the takeaway one.
 
-**The hook.** The first frame already shows the first scene's boxes. Start the voice on the stake or the question, with no greeting and no "in this video". Put a cue marker on one of the first four or five words so that something moves within the first 2 seconds. A viewer decides in about that long whether to swipe away.
+**The hook.** A viewer decides in about two seconds whether to swipe away, and three things have to work together in that time:
+
+- **The picture.** The first frame already shows the first scene's boxes. There is no intro and no fade.
+- **The `hook` line.** A stake line of at most 6 words, shown large in the strip under the diagram from the first frame and gone after 2.5 seconds: "1 server. 1 million users.", "Two buyers. One last ticket." It is read, not spoken, so digits are fine here and nowhere else. It states the stake of the first scene; it is not the title again and not a full sentence. If it uses a number, the number is plainly an illustration (section 11).
+- **The voice.** Start on the stake or the question, with no greeting and no "in this video". Put a cue marker on one of the first four or five words so that something moves within the first 2 seconds.
 
 Good openings name a concrete situation: one server and a traffic spike, two people buying the last ticket, a database that has just lost its primary. Weak openings define the term ("Load balancing is a technique that...").
 
@@ -78,6 +83,8 @@ Markers are never spoken. Rules:
 
 Besides a cue id, `at` accepts three anchors that do not depend on a word: `"@start"` (the scene begins), `"@end"` (its narration ends) and a percentage such as `"@40%"` (that far through the scene's narration). Use them for motion that belongs to no particular word: a follow-up message while a sentence finishes, traffic that keeps flowing. Prefer cue ids for everything the narration names, because a percentage lands on different words in different languages.
 
+A step at `"@end"`, or on a marker that comes after the last word of the narration, belongs to the moment the next scene takes over. In every scene but the last it is brought forward so that it still gets a little under a second on screen, and the validator warns about it. Cue anything the viewer has to take in on a word.
+
 ## 4. Choosing the visual
 
 | Type | Use it when the idea is | Typical topics |
@@ -97,19 +104,21 @@ Colours: `cyan`, `violet`, `amber`, `green`, `red`, `pink`, `blue`, `slate`. Eve
 |---|---|
 | `type` | `"diagram"` |
 | `layout` | Optional. `"rows"` (the default) stacks tiers top to bottom. `"circle"` puts every node on a ring: peers in a cluster, gossip, quorums. |
-| `rows` | The node ids arranged top to bottom, each row left to right: 1 to 6 rows of 1 to 4 ids each. Every node appears exactly once. |
+| `rows` | The node ids arranged top to bottom, each row left to right: 1 to 4 rows of 1 to 4 ids each. Every node appears exactly once. |
 | `nodes` | 1 to 14 boxes. Each: `id` (an id), `kind` (a kind), `label` (text, up to 14 characters), `sub`? (text, up to 16 characters), `color`? (a colour), `hidden`? (`true` or `false`). |
 | `edges` | Optional. Up to 20 arrows. Each: `from` (an id), `to` (an id), `label`? (text, up to 12 characters), `dashed`? (`true` or `false`), `both`? (`true` or `false`), `hidden`? (`true` or `false`). |
 | `groups` | Optional. Up to 4 labelled dashed containers drawn around some nodes: a region, a cluster, an MCP host. Each: `id` (an id), `label` (text, up to 18 characters), `members` (a list of 1 to 8 ids), `color`? (a colour), `hidden`? (`true` or `false`). |
 | `steps` | Optional, but a diagram without steps does not move. Up to 18 steps. |
 
-A node's `kind` picks its icon and default colour: `user`, `client`, `mobile`, `server`, `service`, `database`, `cache`, `queue`, `loadbalancer`, `gateway`, `cdn`, `storage`, `worker`, `broker`, `lock`, `clock`, `cloud`, `dns`, `llm`, `agent`, `mcp`, `tool`, `file`, `key`, `box`. Use `box` only when nothing else fits. `label` is the name under the icon; `sub` is an optional second line for a role, an address or a version. A node or edge with `"hidden": true` starts invisible and keeps its place in the layout until a `show` step brings it in.
+A node's `kind` picks its icon and default colour: `user`, `client`, `mobile`, `server`, `service`, `database`, `cache`, `queue`, `loadbalancer`, `gateway`, `cdn`, `storage`, `worker`, `broker`, `lock`, `clock`, `cloud`, `dns`, `llm`, `agent`, `mcp`, `tool`, `file`, `key`, `box`. Use `box` only when nothing else fits. `label` is the name under the icon; `sub` is an optional second line for a role, an address or a version. Keep `sub` to a word or two: about 10 characters fit when four boxes share the row and about 14 otherwise. A label or second line too long for its box is reported as an error, with the length that does fit. A node, edge or group with `"hidden": true` starts invisible and keeps its place in the layout until a `show` step brings it in.
 
-Steps refer to nodes and groups by id, and to an arrow as `"from>to"`.
+Node ids and group ids are unique within the scene, and no group may reuse a node's id. Steps refer to nodes and groups by id, and to an arrow as `"from>to"` (either direction names the same arrow). Cue ids are separate: a cue may have the same name as a node.
+
+With `"layout": "circle"`, `rows` is still required and still lists every node once. The nodes are placed around the ring clockwise from the top, in the order they appear in `rows`; where one row ends and the next begins makes no difference. Arrows are straight lines across the ring.
 
 | `do` | Fields besides `at` and `do` | What the viewer sees |
 |---|---|---|
-| `show` | `ids` (a list of 1 to 8 ids or edges) | Hidden nodes, groups or edges pop in. Showing a node also draws the arrows that touch it, unless an arrow is itself `hidden`. |
+| `show` | `ids` (a list of 1 to 8 ids or edges) | Hidden nodes, groups or edges pop in. Showing a node also draws the arrows that touch it, unless an arrow is itself `hidden`. A hidden node or arrow that a message is about to use appears by itself just before the message sets off, so `show` is for things that come in without one. |
 | `hide` | `ids` (a list of 1 to 8 ids or edges) | They fade out. |
 | `send` | `path` (a list of 2 to 6 ids), `label`? (text, up to 14 characters), `color`? (a colour), `count`? (a whole number, 1 to 8), `outcome`? (`"ok"` or `"fail"`) | A glowing dot travels node to node along the arrows in `path`, about half a second per arrow, and each node it reaches pings. `count` sends a burst; `label` rides on the first dot; `outcome` stamps a tick or a cross on the last node. A dot that reaches a failed node dies there with a cross. Every hop needs an edge (either direction). |
 | `broadcast` | `from` (an id), `to` (a list of 2 to 6 ids), `label`? (text, up to 14 characters), `color`? (a colour), `outcome`? (`"ok"` or `"fail"`) | Dots leave one node for several others at the same moment: fan-out, replication, heartbeats, health checks. Each target needs an edge to `from`. |
@@ -121,18 +130,21 @@ Steps refer to nodes and groups by id, and to an arrow as `"from>to"`.
 | `recover` | `ids` (a list of 1 to 6 ids) | The node comes back up. |
 | `badge` | `id` (an id), `text` (text, up to 12 characters), `color`? (a colour) | A small chip on the corner of a node: a role, a count, a status. Empty text removes it. |
 | `set` | `id` (an id), `label`? (text, up to 14 characters), `sub`? (text, up to 16 characters), `kind`? (a kind), `color`? (a colour) | The node changes its label, second line, icon or colour with a flash: a follower becomes the leader. |
-| `store` | `id` (an id), `text` (text, up to 16 characters) | A row of data drops into the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible. |
-| `note` | `text` (text, up to 36 characters), `near`? (an id), `color`? (a colour) | A short callout, next to a node when `near` is given. It stays about three seconds, and a new note replaces the old one. |
+| `store` | `id` (an id), `text` (text, up to 16 characters) | A row of data drops under the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible under a node in the bottom row, the newest one or two under a node with a row below it. |
+| `note` | `text` (text, up to 36 characters), `near`? (an id), `color`? (a colour) | A short callout. With `near` it sits just above that node; without, in the strip under the diagram. It stays about three seconds, and a new note replaces the old one. |
 
 ### Layout rules that keep a diagram neat
 
 - **Rows follow the flow, top to bottom.** Whoever starts the request is in the top row (users, clients), the entry point is below (load balancer, gateway), then the services, then the data (databases, caches, queues). A request should travel down the screen and a reply back up.
-- **At most 4 boxes in a row and 5 rows.** The frame is a phone screen. Three rows of one to three boxes reads best; nine or ten boxes is the practical ceiling for a scene. If the idea needs more, it is two scenes.
+- **At most 4 boxes in a row and 4 rows.** The frame is a phone screen. Three rows of one to three boxes reads best; nine or ten boxes is the practical ceiling for a scene. If the idea needs more, it is two scenes.
 - **Connect neighbouring rows.** An arrow between adjacent rows is a clean line. An arrow that skips a row, or joins two distant boxes of the same row, runs across other boxes. Reorder the rows or the boxes within a row until the arrows do not cross.
 - **One arrow per pair of nodes.** Messages can travel along it in either direction. Set `both` when the arrowheads should show that. Use `dashed` for a link that is optional, asynchronous or not there yet.
 - **Labels are short English names**, at most 14 characters, in Title Case: "Load Balancer", "Orders DB", "Cache". No sentences, no abbreviations a beginner would not know. The same thing keeps the same id and label in every scene.
 - **Edge labels and message labels are one or two words:** "HTTPS", "req 1", "ack", "health?".
-- **Few notes.** A note is a caption of a few words for the one thing the picture cannot show ("Single point of failure", "Round robin"). One per scene is plenty, two is the limit. Never put a sentence on screen: the voice explains, the picture shows.
+- **Plain characters only.** Everything drawn on screen (labels, second lines, badges, notes, stored rows, the title, the hook) uses Latin letters, digits and common punctuation. No arrows, check marks, emoji or other symbols, and no Hindi or Telugu script: the video's fonts cannot draw them, and the validator rejects them.
+- **One label size per scene.** All the boxes of a scene share the size of the label with the least room, so one long name in a crowded row makes every label small. Shorten that name, or move its box to a row with fewer boxes.
+- **Few notes.** A note is a caption of a few words for the one thing the picture cannot show ("Single point of failure", "Round robin"). One per scene is plenty, 2 is the limit. Never put a sentence on screen: the voice explains, the picture shows.
+- **Keep notes out of the hook's and the end card's way.** A note without `near` appears in the strip under the diagram. The hook line occupies that strip for the first 2.5 seconds of the video, and the end card takes it over when the last word has been spoken. So do not fire such a note in the first three seconds of the first scene or in the last three seconds of the last scene. In a diagram, give the note a `near` instead; it is then drawn above that node.
 - **Group members sit next to each other** in the rows. A group is drawn as one box around all of its members, so anything placed between them looks like a member too.
 - **Leave out what the story does not use.** Every box should be touched by at least one step or carry a message.
 
@@ -149,6 +161,8 @@ The actors stand side by side at the top, each with a lifeline running down. Eve
 A message's `kind` sets how the arrow is drawn: `call` (the default) is a solid arrow, `reply` a dashed arrow back, `async` an open arrowhead for fire-and-forget, and `fail` a message that does not get through. Set `to` equal to `from` for something an actor does on its own ("validate", "write to disk"): it is drawn as a loop on that lifeline.
 
 Order the actors so that most arrows join neighbours: client on the left, then what it talks to, then what that talks to. Give every message its own cue so that the arrows appear one at a time as they are named. There are no other steps in a sequence; the messages are the animation.
+
+All the actors' labels are drawn at one size, the size of the one with the least room, so prefer short names when there are four actors. An actor of kind `lock` is red by default, and in a sequence a red arrow reads as a message that failed: give a lock a `color`.
 
 ## 7. `ring`: a hash ring
 
@@ -169,9 +183,9 @@ Positions are degrees clockwise from the top of the ring, 0 to 359. A key belong
 | `highlight` | `ids` (a list of 1 to 8 ids), `color`? (a colour) | A glow on nodes or keys until `clear`. |
 | `arc` | `from` (a number, 0 to 359), `to` (a number, 0 to 359), `color`? (a colour) | Lights up the stretch of ring from `from` to `to` degrees, clockwise. |
 | `clear` | none | Removes highlights, arcs and notes. |
-| `note` | `text` (text, up to 36 characters), `color`? (a colour) | A short callout in the middle of the ring. |
+| `note` | `text` (text, up to 36 characters), `color`? (a colour) | A short callout in the strip under the ring. It stays about three seconds. |
 
-At least one node must be visible from the start, and no two nodes may share a position. Keep nodes at least 40 degrees apart and keys at least 15 degrees from each other and from any node, so the labels do not collide. Choose positions so that the point is visible: when a node joins, a few keys should move and most should stay.
+Node ids and key ids are unique within the scene, and a key may not reuse a node's id. At least one node must be visible from the start, and no two nodes may share a position. Keep nodes at least 40 degrees apart and keys at least 15 degrees from each other and from any node, so the labels do not collide. Choose positions so that the point is visible: when a node joins, a few keys should move and most should stay.
 
 ## 8. `log`: append-only logs side by side
 
@@ -186,34 +200,37 @@ Each lane is a row of numbered cells that fills from the left.
 
 | `do` | Fields besides `at` and `do` | What the viewer sees |
 |---|---|---|
-| `append` | `lane` (an id), `text` (text, up to 5 characters), `color`? (a colour) | A new entry lands at the end of a lane. |
-| `replicate` | `from` (an id), `to` (a list of 1 to 3 ids) | Entries the source has and the targets lack are copied across. |
-| `commit` | `index` (a whole number, 1 to 8) | Everything up to this position (counting from 1) is marked committed in every lane. |
-| `read` | `lane` (an id), `index` (a whole number, 1 to 8) | A reader's offset pointer moves to this position. |
+| `append` | `lane` (an id), `text` (text, up to 5 characters), `color`? (a colour) | A new entry lands in the next free cell of a lane. A lane that is already full flashes and drops it. |
+| `replicate` | `from` (an id), `to` (a list of 1 to 3 ids) | Every entry the source has and a target lacks flies across to the same cell of that target. Copies sent to a failed lane are lost with a red flash, and a failed lane sends nothing. |
+| `commit` | `index` (a whole number, 1 to 8) | A commit marker slides to this position (counting from 1), and the entries before it turn green in every lane. |
+| `read` | `lane` (an id), `index` (a whole number, 1 to 8) | A reader's offset pointer appears under this position of the lane, or slides there from where it was. |
 | `truncate` | `lane` (an id), `count` (a whole number, 1 to 8) | The last `count` entries of the lane are dropped. |
-| `fail` | `lane` (an id) | The lane goes down. |
-| `recover` | `lane` (an id) | The lane comes back. |
+| `fail` | `lane` (an id) | The lane goes down: it shakes and turns red. |
+| `recover` | `lane` (an id) | The lane comes back. It has missed what was replicated while it was down, until the next `replicate`. |
 | `highlight` | `lanes` (a list of 1 to 4 ids), `color`? (a colour) | A glow on whole lanes until `clear`. |
 | `clear` | none | Removes highlights and notes. |
-| `note` | `text` (text, up to 36 characters), `color`? (a colour) | A short callout. |
+| `note` | `text` (text, up to 36 characters), `color`? (a colour) | A short callout in the strip under the lanes. It stays about three seconds. |
 
-Entry text is tiny: "x=1", "A", "42". Put the leader in the top lane. Positions in `commit` and `read` count from 1 and cannot go past the capacity.
+Entry text is tiny: "x=1", "A", "42". With a capacity of 7 or 8 the cells are narrow, so keep every entry to 3 or 4 characters there. Put the leader in the top lane. Positions in `commit` and `read` count from 1 and cannot go past the capacity, and a lane holds no more entries than the capacity.
+
+Every lane starts empty, in every scene. To open a scene on logs that already hold entries, add the `append`, `replicate` and `commit` steps that build them with `"at": "@start"`; steps that share a moment run in the order they are listed. To show a follower lagging, replicate to the other lanes and leave it out. To show one missing writes, `fail` it before the `replicate`.
 
 ## 9. Pacing and length
 
 The video is exactly 59 seconds. The voice starts at 0.3 s and must leave at least 1.5 s at the end, so at most 57.2 seconds of speech fit. Aim for 54. Under 46 seconds the video feels empty.
 
-Length is judged in characters of spoken text: cue markers do not count, spaces do. The speaking rates below are estimates that the pipeline uses until a real voice take exists.
+Length is judged in characters of spoken text: cue markers do not count, spaces do. The speaking rates below are estimates that the pipeline uses until a real voice take exists. The last column is the same target in words, which are easier to count while writing; the character count is what is checked.
 
-| Language | Characters per second | Aim for (54 s) | Not less than (46 s) | Not more than (57.2 s) |
-|---|---|---|---|---|
-| English (`en`) | 15.8 | 831 | 704 | 881 |
-| Hindi (`hi`) | 14.5 | 762 | 646 | 809 |
-| Telugu (`te`) | 14.5 | 762 | 646 | 809 |
+| Language | Characters per second | Aim for (54 s) | Not less than (46 s) | Not more than (57.2 s) | Aim for, in words |
+|---|---|---|---|---|---|
+| English (`en`) | 15.8 | 831 | 704 | 881 | about 150 |
+| Hindi (`hi`) | 14.5 | 762 | 646 | 809 | about 145 |
+| Telugu (`te`) | 14.5 | 762 | 646 | 809 | about 115 |
 
 The table is for a storyboard with 5 scenes. Each scene break adds a short pause, so fewer scenes leave room for a few more characters. The validator does the exact sum and reports the estimate in seconds.
 
-- Count before you finish. A script that runs long is the most common reason a storyboard is sent back.
+- Count before you finish. A script that runs long is the most common reason a storyboard is sent back. A first draft tends to run long: write to the word count, then cut.
+- Hindi and Telugu get fewer characters than English. A natural Hindi or Telugu version of an English narration comes out about as long as the English, which is too long: say the same facts in fewer words.
 - A take that runs slightly long is sped up by at most 7 percent. Past that, the narration is rewritten shorter, so writing to the budget the first time saves a round.
 - Never pad to reach the target. A tight 50 seconds beats a padded 54.
 - Spread the length the way the beat table in section 2 does. No scene should be much shorter than six seconds of speech, or its picture has no time to play.
@@ -251,8 +268,8 @@ The audience is developers, and one wrong claim costs the channel its credibilit
 
 One block per language, in `youtube.en`, `youtube.hi` and `youtube.te`: `title` (text, up to 95 characters), `description` (text, up to 2000 characters), `tags` (a list of up to 15 pieces of text, up to 30 characters each), `hashtags` (a list of up to 5 hashtags).
 
-- **Title.** Lead with the hook, then the concept name: "One server crashed and nobody noticed | Load Balancing". Keep it under 70 characters so the Shorts feed does not cut it off; the hard limit here is 95. No emoji, no words in capitals except acronyms, and nothing the video does not deliver.
-- **Hindi and Telugu titles** are written the way viewers search: the hook in everyday Hindi or Telugu in Latin letters or in English, the concept name in English, and the language named at the end ("... | Load Balancing in Hindi", "... | Load Balancing in Telugu"). This is the one place where Hindi or Telugu is written in Latin letters.
+- **Title.** Lead with the stake or the surprise, then the concept name: "One server crashed and nobody noticed | Load Balancing". Keep it under 70 characters so the Shorts feed does not cut it off; the hard limit here is 95. No emoji, no words in capitals except acronyms, and nothing the video does not deliver.
+- **Hindi and Telugu titles** are written the way viewers search: the opening phrase in everyday Hindi or Telugu in Latin letters or in English, the concept name in English, and the language named at the end ("... | Load Balancing in Hindi", "... | Load Balancing in Telugu"). This is the one place where Hindi or Telugu is written in Latin letters.
 - **Do not repeat a title pattern** from video to video. "X explained in 59 seconds" every day looks mass-produced. Each title states what is specific to this video.
 - **Description.** Two or three sentences that say what this video shows, in the video's language and in the same style as the narration, then a blank line and one line about the series. It must be written for this video; do not reuse one from another topic. At most 2000 characters and 5000 bytes.
 - **Tags.** Five to ten: the concept, its common spellings and its area, plus "system design hindi" or "system design telugu" on those channels. At most 15 tags of 30 characters each. Tags matter little; do not stuff them.
@@ -369,16 +386,17 @@ The YouTube block for that storyboard:
 Structure
 
 - [ ] `schemaVersion` is 1, and `topicId`, `title` and `kicker` match the topic.
+- [ ] There is a `hook` of at most 6 words that states the stake.
 - [ ] 2 to 8 scenes, each with a unique id, one idea and its own complete picture.
 - [ ] Hook, problem, mechanism, failure or edge case, takeaway, in that order, covering the topic's key points.
 
 Picture
 
 - [ ] The visual type fits the idea.
-- [ ] At most 4 boxes in a row and 5 rows; rows follow the flow from top to bottom; arrows do not cross.
+- [ ] At most 4 boxes in a row and 4 rows; rows follow the flow from top to bottom; arrows do not cross.
 - [ ] Every label is short English, and the same thing has the same id and label in every scene.
 - [ ] Every `send` and `broadcast` travels along declared edges; every id in a step exists in that scene.
-- [ ] At most two notes in a scene, a few words each.
+- [ ] At most 2 notes in a scene, a few words each, and none under the diagram during the hook or the end card.
 
 Motion
 
@@ -396,6 +414,6 @@ Words
 
 YouTube
 
-- [ ] Each language has a title that leads with the hook, a description written for this video, five to ten tags and exactly 3 hashtags.
+- [ ] Each language has a title that leads with the stake, a description written for this video, five to ten tags and exactly 3 hashtags.
 
 Check a finished storyboard with `npm run yts -- validate <topicId>`. It reports schema errors, ids that do not resolve, missing cues and narration that does not fit.

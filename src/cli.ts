@@ -31,13 +31,17 @@ program.name('yts').description('59-second system design Shorts: storyboard, voi
 
 program
   .command('validate')
-  .description('Check storyboards for schema errors, broken references, missing cues and narration length')
+  .description('Check storyboards for schema errors, broken references, layout that does not fit, missing cues, narration length and missing languages')
   .argument('[topic...]', 'topic ids (default: every storyboard in content/storyboards)')
   .action(async (topics: string[]) => {
-    const {formatIssues, validateStoryboard} = await import('./core/validate');
+    const {formatIssues} = await import('./core/validate');
+    const {loadConfig} = await import('./pipeline/config');
+    const {inspectStoryboard, missingLanguagesNote} = await import('./pipeline/inspect');
     const {PATHS, storyboardPath} = await import('./pipeline/paths');
+    const config = loadConfig();
     const ids = topics.length > 0 ? topics : fs.readdirSync(PATHS.storyboards).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
     let failed = 0;
+    let incomplete = 0;
     for (const id of ids) {
       const file = storyboardPath(id);
       if (!fs.existsSync(file)) {
@@ -45,17 +49,24 @@ program
         failed++;
         continue;
       }
-      const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const result = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages);
       console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
       if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
+      // Not an error: an author may still be working in English. But the daily job cannot make this topic yet.
+      const missing = missingLanguagesNote(result.missingLanguages);
+      if (missing !== null) {
+        incomplete++;
+        console.log(`     NOTE ${missing}`);
+      }
       if (!result.ok) failed++;
     }
+    if (incomplete > 0) console.log(`${incomplete} storyboard${incomplete === 1 ? ' is' : 's are'} missing a configured language (${config.languages.join(', ')}) and cannot be made by the daily job yet.`);
     if (failed > 0) process.exitCode = 1;
   });
 
 program
   .command('stills')
-  .description('Render preview frames of a storyboard (free: uses estimated timing unless a voice take exists)')
+  .description('Render preview frames of a storyboard (free: uses the timing of the recorded voice take when the narration still matches it, otherwise an estimate)')
   .argument('<topic>', 'topic id')
   .option('-l, --language <code>', 'en, hi or te', parseLanguage, 'en')
   .option('-f, --frames <list>', 'comma-separated frame numbers (default: the middle of each scene)', parseFrames)
@@ -63,15 +74,14 @@ program
     const {loadConfig, brandFor} = await import('./pipeline/config');
     const {loadStoryboard} = await import('./pipeline/produce');
     const {outputPaths} = await import('./pipeline/paths');
-    const {estimateTiming} = await import('./core/timing');
+    const {previewTiming} = await import('./pipeline/inspect');
     const {resolveStoryboard} = await import('./core/resolve');
     const {renderStills} = await import('./render/render');
     const config = loadConfig();
-    const {storyboard} = loadStoryboard(topic);
+    const {storyboard, warnings} = loadStoryboard(topic, config.languages);
+    for (const warning of warnings) console.log(`warning: ${warning}`);
     const out = outputPaths(topic, options.language);
-    // Prefer real voice timing when this topic has already been voiced.
-    const saved = fs.existsSync(out.timing) ? (JSON.parse(fs.readFileSync(out.timing, 'utf8')) as {timing: import('./core/timing').VoiceTiming}).timing : null;
-    const timing = saved && saved.scenes.length === storyboard.scenes.length ? saved : estimateTiming(storyboard, options.language);
+    const {timing, reason} = previewTiming(storyboard, options.language, out.timing);
     const props = resolveStoryboard(storyboard, timing, {brand: brandFor(config, options.language), episode: 1});
     for (const scene of props.scenes) {
       const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
@@ -79,7 +89,7 @@ program
     }
     const frames = options.frames ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
     const files = await renderStills(props, frames, out.stills);
-    console.log(`Timing: ${timing.source}`);
+    console.log(`Timing: ${timing.source}. ${reason}`);
     for (const file of files) console.log(path.relative(process.cwd(), file));
   });
 
@@ -88,7 +98,7 @@ program
   .description('Make the finished 59-second video for a topic: voice, animation, mix, verification')
   .argument('<topic>', 'topic id')
   .option('-l, --language <code>', 'language to produce; repeat or comma-separate (default: all in config)', collectLanguages, [])
-  .option('--silent', 'skip the voice-over: free, for checking visuals and timing only')
+  .option('--silent', 'skip the voice-over: free, for checking visuals only. Writes a preview to out/<topic>/<lang>/preview/ and leaves the narrated video alone')
   .option('--cached', 'reuse the voice take already recorded for this narration and fail if there is none: free, for re-rendering')
   .option('--concurrency <n>', 'frames rendered in parallel', Number)
   .action(async (topic: string, options: {language: Language[]; silent?: boolean; cached?: boolean; concurrency?: number}) => {
@@ -101,38 +111,56 @@ program
     const config = loadConfig();
     const curriculum = loadCurriculumIfPresent();
     const languages = options.language.length > 0 ? options.language : config.languages;
+    const voice = options.silent ? 'silent' : options.cached ? 'cached' : 'tts';
+    // One language failing must not leave the others unmade: each is attempted, and the outcome of every one is listed at the end.
+    const outcomes: string[] = [];
+    let failures = 0;
     for (const language of languages) {
       const started = Date.now();
       let lastPercent = -10;
-      const result = await produceShort({
-        topicId: topic,
-        language,
-        config,
-        episode: curriculum ? episodeNumber(curriculum, topic) : null,
-        voice: options.silent ? 'silent' : options.cached ? 'cached' : 'tts',
-        concurrency: options.concurrency ?? null,
-        onStage: (stage) => console.log(`[${language}] ${stage}`),
-        onRenderProgress: (fraction) => {
-          const percent = Math.floor(fraction * 100);
-          if (percent >= lastPercent + 10) {
-            lastPercent = percent;
-            console.log(`[${language}] render ${percent}%`);
-          }
-        },
-      });
-      console.log(formatReport(result.verify));
-      if (result.narration) {
-        const n = result.narration;
-        console.log(
-          `[${language}] voice ${n.voice} (${n.model}): ${n.characters} chars, ${n.rawSpeechSeconds.toFixed(1)} s of speech, ` +
-            `${n.charsPerSecond.toFixed(1)} chars/s, tempo x${n.tempo.toFixed(3)}, ends at ${n.voiceEndSeconds.toFixed(1)} s, ` +
-            `${n.cached ? 'cached take (0 credits)' : `${n.creditsCharged ?? '?'} credits`}`,
-        );
+      try {
+        const result = await produceShort({
+          topicId: topic,
+          language,
+          config,
+          episode: curriculum ? episodeNumber(curriculum, topic) : null,
+          voice,
+          concurrency: options.concurrency ?? null,
+          onStage: (stage) => console.log(`[${language}] ${stage}`),
+          onRenderProgress: (fraction) => {
+            const percent = Math.floor(fraction * 100);
+            if (percent >= lastPercent + 10) {
+              lastPercent = percent;
+              console.log(`[${language}] render ${percent}%`);
+            }
+          },
+        });
+        console.log(formatReport(result.verify));
+        if (result.narration) {
+          const n = result.narration;
+          console.log(
+            `[${language}] voice ${n.voice} (${n.model}): ${n.characters} chars, ${n.rawSpeechSeconds.toFixed(1)} s of speech, ` +
+              `${n.charsPerSecond.toFixed(1)} chars/s, tempo x${n.tempo.toFixed(3)}, ends at ${n.voiceEndSeconds.toFixed(1)} s, ` +
+              `${n.cached ? 'cached take (0 credits)' : `${n.creditsCharged ?? '?'} credits`}`,
+          );
+        }
+        if (result.mix) console.log(`[${language}] mix ${result.mix.integratedLufs} LUFS, true peak ${result.mix.truePeakDb} dBFS (${result.mix.normalization})`);
+        for (const warning of result.warnings) console.log(`[${language}] warning: ${warning}`);
+        const file = path.relative(process.cwd(), result.video);
+        console.log(`[${language}] done in ${((Date.now() - started) / 1000).toFixed(0)} s -> ${file}`);
+        outcomes.push(`[${language}] ${voice === 'silent' ? 'preview without a voice, not for upload' : 'ok'}: ${file}`);
+      } catch (error) {
+        failures++;
+        const text = error instanceof Error ? error.message : String(error);
+        console.error(`[${language}] FAILED: ${text}`);
+        outcomes.push(`[${language}] FAILED: ${text.split('\n')[0]}`);
       }
-      if (result.mix) console.log(`[${language}] mix ${result.mix.integratedLufs} LUFS, true peak ${result.mix.truePeakDb} dBFS (${result.mix.normalization})`);
-      for (const warning of result.warnings) console.log(`[${language}] warning: ${warning}`);
-      console.log(`[${language}] done in ${((Date.now() - started) / 1000).toFixed(0)} s -> ${path.relative(process.cwd(), result.video)}`);
     }
+    if (languages.length > 1 || failures > 0) {
+      console.log(`Summary: ${languages.length - failures} of ${languages.length} made`);
+      for (const outcome of outcomes) console.log(`  ${outcome}`);
+    }
+    if (failures > 0) process.exitCode = 1;
   });
 
 program
@@ -173,19 +201,27 @@ program
   .action(async (options: {next?: boolean}) => {
     const {loadConfig} = await import('./pipeline/config');
     const {isPublished, loadCurriculum, loadLedger, nextTopic} = await import('./pipeline/topics');
-    const {storyboardPath} = await import('./pipeline/paths');
+    const {missingLanguagesNote, storyboardStatus} = await import('./pipeline/inspect');
     const config = loadConfig();
     const curriculum = loadCurriculum();
     const ledger = loadLedger();
     if (options.next) {
       const topic = nextTopic(curriculum, ledger, config.languages);
       console.log(topic ? `${topic.id}: ${topic.title} (${topic.kicker})\n${topic.summary}` : 'Every topic is published in every language.');
+      if (topic) {
+        const status = storyboardStatus(topic.id, config.languages);
+        const state = !status.hasStoryboard ? 'none yet' : status.valid ? (missingLanguagesNote(status.missingLanguages) ?? 'ready') : 'has errors; run validate';
+        console.log(`Storyboard: ${state}`);
+      }
       return;
     }
     curriculum.topics.forEach((topic, index) => {
       const published = config.languages.map((language) => (isPublished(ledger, topic.id, language) ? language : '--')).join(' ');
-      const storyboard = fs.existsSync(storyboardPath(topic.id)) ? 'storyboard' : '          ';
-      console.log(`${String(index + 1).padStart(3)}  ${published}  ${storyboard}  ${topic.id}: ${topic.title}`);
+      const status = storyboardStatus(topic.id, config.languages);
+      const storyboard = status.hasStoryboard ? 'storyboard' : '          ';
+      // A storyboard the daily job cannot make as it is: say what is wrong with it, on the row.
+      const blocked = !status.hasStoryboard ? '' : !status.valid ? '  (storyboard has errors)' : status.missingLanguages.length > 0 ? `  (storyboard lacks ${status.missingLanguages.join(', ')})` : '';
+      console.log(`${String(index + 1).padStart(3)}  ${published}  ${storyboard}  ${topic.id}: ${topic.title}${blocked}`);
     });
   });
 
@@ -198,7 +234,7 @@ program
   .option('--yes', 'required: confirms that you want this video sent to YouTube')
   .action(async (topic: string, options: {language: Language; privacy?: string; yes?: boolean}) => {
     const {loadConfig} = await import('./pipeline/config');
-    const {publishShort} = await import('./pipeline/daily');
+    const {publishShort, uploadFailureMessage} = await import('./pipeline/daily');
     if (!options.yes) {
       console.error('Refusing to upload without --yes. Uploading sends the video to YouTube.');
       process.exitCode = 2;
@@ -207,8 +243,12 @@ program
     const config = loadConfig();
     const privacy = options.privacy ?? config.youtube.privacyStatus;
     if (privacy !== 'private' && privacy !== 'unlisted' && privacy !== 'public') throw new InvalidArgumentError('--privacy must be private, unlisted or public');
-    const publication = await publishShort({topicId: topic, language: options.language, config, privacyStatus: privacy});
-    console.log(`Uploaded ${publication.url} (${publication.privacyStatus})`);
+    // An upload that is reported as failed can still have left a video on YouTube; the message then carries its id.
+    const {publication, warnings} = await publishShort({topicId: topic, language: options.language, config, privacyStatus: privacy}).catch((error: unknown) => {
+      throw new Error(uploadFailureMessage(error));
+    });
+    console.log(`Uploaded ${publication.url} (${publication.privacyStatus}) to channel ${publication.channelId ?? 'unknown'}`);
+    for (const warning of warnings) console.log(`warning: ${warning}`);
   });
 
 program

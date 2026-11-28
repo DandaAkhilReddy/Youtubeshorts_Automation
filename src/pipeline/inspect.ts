@@ -1,0 +1,144 @@
+/**
+ * What an author needs to know about a storyboard before anything is rendered
+ * or paid for: is it valid, will it fit where it is drawn, which of the
+ * channel's languages does it still lack, and which timing a preview of it can
+ * honestly use.
+ *
+ * Every place that shows a storyboard's state to its author (the validate
+ * command, the MCP tools, the loader, the script writer) goes through here, so
+ * they cannot disagree about whether a storyboard is finished.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import {LANGUAGE_INFO, type Language} from '../core/languages';
+import type {Storyboard} from '../core/storyboard';
+import {estimateTiming, type VoiceTiming} from '../core/timing';
+import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
+import {lintStoryboard} from '../video/lint';
+import {storyboardPath} from './paths';
+
+export type Inspection = {
+  /** The validator's findings followed by the layout's, errors and warnings alike. */
+  issues: Issue[];
+  /** Languages the channel publishes in that this storyboard has no narration for. */
+  missingLanguages: Language[];
+  /** The daily job makes every configured language, so it needs a storyboard with no errors and nothing missing. */
+  readyForDaily: boolean;
+} & (
+  | {
+      /** No errors: the storyboard can be saved, previewed and produced in the languages it has. */
+      ok: true;
+      storyboard: Storyboard;
+    }
+  | {ok: false; storyboard: null}
+);
+
+/**
+ * Check a candidate storyboard the way its author needs it checked.
+ *
+ * A storyboard without one of the configured languages is still valid: an
+ * author writes the English first and looks at the picture before translating.
+ * It is reported, not refused, and it is not ready for the daily job.
+ */
+export function inspectStoryboard(input: unknown, languages: readonly Language[]): Inspection {
+  const validated = validateStoryboard(input);
+  if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
+
+  // The layout is measured from boxes and arrows the validator has just confirmed exist.
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard)];
+  const present = storyboardLanguages(validated.storyboard);
+  const missingLanguages = languages.filter((language) => !present.includes(language));
+  if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
+  return {ok: true, storyboard: validated.storyboard, issues, missingLanguages, readyForDaily: missingLanguages.length === 0};
+}
+
+const languageNames = (languages: readonly Language[]): string => languages.map((language) => LANGUAGE_INFO[language].name).join(', ');
+
+/** One sentence that says which languages are missing and what that blocks, or null when none are. */
+export function missingLanguagesNote(missing: readonly Language[]): string | null {
+  if (missing.length === 0) return null;
+  return (
+    `Not ready for the daily job: there is no ${languageNames(missing)} narration (${missing.join(', ')}). ` +
+    `Add narration.${missing.join(' and narration.')} to every scene and a youtube block for each; until then only the languages it has can be produced.`
+  );
+}
+
+/** The inspection as text: every issue, then the missing languages. "No issues." when there is nothing to say. */
+export function formatInspection(inspection: Inspection): string {
+  const lines = [inspection.issues.length > 0 ? formatIssues(inspection.issues) : null, missingLanguagesNote(inspection.missingLanguages)];
+  return lines.filter((line) => line !== null).join('\n') || 'No issues.';
+}
+
+export type StoryboardStatus = {
+  hasStoryboard: boolean;
+  /** Null when there is no storyboard file. */
+  valid: boolean | null;
+  missingLanguages: Language[];
+  readyForDaily: boolean;
+};
+
+/** The state of a topic's storyboard file, for listings. Never throws: a file that cannot be read counts as invalid. */
+export function storyboardStatus(topicId: string, languages: readonly Language[]): StoryboardStatus {
+  const file = storyboardPath(topicId);
+  if (!fs.existsSync(file)) return {hasStoryboard: false, valid: null, missingLanguages: [], readyForDaily: false};
+  try {
+    const inspection = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages);
+    return {hasStoryboard: true, valid: inspection.ok, missingLanguages: inspection.missingLanguages, readyForDaily: inspection.readyForDaily};
+  } catch {
+    return {hasStoryboard: true, valid: false, missingLanguages: [], readyForDaily: false};
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Which timing a preview uses
+// ---------------------------------------------------------------------------
+
+const sha256 = (data: string | Buffer): string => crypto.createHash('sha256').update(data).digest('hex');
+
+/**
+ * Identifies the narration a voice take was recorded from: the raw text of
+ * every scene in one language, cue markers included, because moving a marker
+ * changes when a step fires even if no spoken word changes.
+ */
+export const narrationFingerprint = (storyboard: Storyboard, language: Language): string =>
+  sha256(JSON.stringify(storyboard.scenes.map((scene) => scene.narration[language] ?? null)));
+
+/** What a narrated run saves as timing.json. */
+export type SavedTiming = {
+  timing: VoiceTiming;
+  /** `narrationFingerprint` of the narration the timing was measured from. */
+  narrationSha256?: string;
+};
+
+export type PreviewTiming = {
+  timing: VoiceTiming;
+  /** Why this timing was chosen, as a sentence to show next to the preview. */
+  reason: string;
+};
+
+/**
+ * The timing a preview of the storyboard on disk should be drawn with.
+ *
+ * A saved timing is only right for the narration it was measured from. Used
+ * for anything else it shows steps at moments the next voice-over will not
+ * have, or fails on a cue the old narration never had. So it is reused only
+ * when it comes from a real take of exactly this narration; in every other
+ * case the timing is estimated from the text, and the reason says so.
+ */
+export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string): PreviewTiming {
+  const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language), reason: `Estimated from the length of the text: ${why}.`});
+  if (!fs.existsSync(timingFile)) return estimate(`the ${LANGUAGE_INFO[language].name} narration has not been voiced yet`);
+
+  let saved: SavedTiming;
+  try {
+    saved = JSON.parse(fs.readFileSync(timingFile, 'utf8')) as SavedTiming;
+  } catch {
+    return estimate('the saved timing could not be read');
+  }
+  if (saved.timing?.source !== 'tts' || saved.timing.language !== language) return estimate('the saved timing was not measured from a voice take');
+  if (saved.narrationSha256 === undefined) return estimate('the saved timing does not record which narration it was measured from');
+  if (saved.narrationSha256 !== narrationFingerprint(storyboard, language) || saved.timing.scenes.length !== storyboard.scenes.length) {
+    return estimate('the narration changed after the voice take was recorded, so that take no longer says when things happen');
+  }
+  return {timing: saved.timing, reason: 'Measured from the recorded voice take of this narration.'};
+}

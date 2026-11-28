@@ -6,8 +6,9 @@
  * once per scene.
  */
 import type {ResolvedSequence} from '../../../core/resolve';
-import {pointOn, type Box, type Curve, type Point} from '../../kit/geometry';
-import {fitLabel, textWidth} from '../../kit/text';
+import {CARD, fitCardText, sharedLabelSize} from '../../kit/card';
+import {makeCurve, type Box, type Curve, type Point} from '../../kit/geometry';
+import {textWidth} from '../../kit/text';
 import {TYPE, type Rect} from '../../theme';
 
 export type SequenceMessage = ResolvedSequence['messages'][number];
@@ -40,6 +41,8 @@ export type SequenceLayout = {
   boxes: Record<string, Box>;
   /** Size of the card icons relative to a full-size card. */
   cardScale: number;
+  /** One label size for every actor card. */
+  labelSize: number;
   lifelines: Lifeline[];
   /** One entry per message of `orderMessages`; null when it names an unknown actor. */
   messages: Array<MessageGeometry | null>;
@@ -59,18 +62,6 @@ const MIN_GAP_X = 14;
 const EDGE = 6;
 /** Label pills keep this far from the sides of the stage: they overshoot a little as they pop in. */
 const PILL_EDGE = 6;
-/**
- * How NodeCard spends a card's space: side padding around the label, vertical
- * padding around icon plus label, the icon at scale 1, and the label's size
- * range and line height. Mirrored here so a card is made tall enough for a
- * label that wraps onto two lines; if NodeCard changes, the card still draws,
- * only with a smaller icon or more air.
- */
-const CARD_TEXT_INSET = 26;
-const CARD_CHROME = 34;
-const CARD_ICON = 86;
-const CARD_LABEL_MIN = 30;
-const CARD_LINE_HEIGHT = 1.08;
 /** A short conversation gets cards this much larger, as sparse diagrams do, so it fills the stage instead of floating in it. */
 const MAX_CARD_SCALE = 1.2;
 /**
@@ -112,27 +103,8 @@ const clamp = (value: number, min: number, max: number): number => Math.min(max,
 /** Width of a message label's pill. */
 export const pillWidth = (label: string, fontSize: number): number => textWidth(label, fontSize, 'mono') + fontSize * 1.1;
 
-const cubicCurve = (p0: Point, c1: Point, c2: Point, p1: Point): Curve => {
-  const f = (n: number): string => n.toFixed(1);
-  const curve: Curve = {
-    p0,
-    c1,
-    c2,
-    p1,
-    d: `M ${f(p0.x)} ${f(p0.y)} C ${f(c1.x)} ${f(c1.y)}, ${f(c2.x)} ${f(c2.y)}, ${f(p1.x)} ${f(p1.y)}`,
-    length: 0,
-  };
-  let previous = p0;
-  for (let i = 1; i <= 24; i++) {
-    const point = pointOn(curve, i / 24);
-    curve.length += Math.hypot(point.x - previous.x, point.y - previous.y);
-    previous = point;
-  }
-  return curve;
-};
-
 const line = (a: Point, b: Point): Curve =>
-  cubicCurve(a, {x: a.x + (b.x - a.x) / 3, y: a.y + (b.y - a.y) / 3}, {x: a.x + ((b.x - a.x) * 2) / 3, y: a.y + ((b.y - a.y) * 2) / 3}, b);
+  makeCurve(a, {x: a.x + (b.x - a.x) / 3, y: a.y + (b.y - a.y) / 3}, {x: a.x + ((b.x - a.x) * 2) / 3, y: a.y + ((b.y - a.y) * 2) / 3}, b);
 
 const mix = (a: Point, b: Point, t: number): Point => ({x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t});
 
@@ -144,7 +116,7 @@ const splitCurve = (curve: Curve, t: number): [Curve, Curve] => {
   const ab = mix(a, b, t);
   const bc = mix(b, c, t);
   const cut = mix(ab, bc, t);
-  return [cubicCurve(curve.p0, a, ab, cut), cubicCurve(cut, bc, c, curve.p1)];
+  return [makeCurve(curve.p0, a, ab, cut), makeCurve(cut, bc, c, curve.p1)];
 };
 
 type LayoutInput = Pick<ResolvedSequence, 'actors' | 'messages'>;
@@ -157,28 +129,27 @@ export function layoutSequence(visual: LayoutInput, stage: Rect): SequenceLayout
 
   const column = stage.width / actorCount;
   const widest = column - MIN_GAP_X;
-  const labelHeight = (cardW: number): number =>
-    Math.max(
-      0,
-      ...visual.actors.map((actor) => {
-        const fitted = fitLabel(actor.label, cardW - CARD_TEXT_INSET, TYPE.label, CARD_LABEL_MIN);
-        return fitted.lines.length * fitted.fontSize * CARD_LINE_HEIGHT;
-      }),
-    );
+  /** The size every actor's label is set at when the cards are this wide. */
+  const labelSizeAt = (cardW: number): number => sharedLabelSize(visual.actors.map((actor) => ({label: actor.label, width: cardW})));
+  /** Height of the tallest label at that size: a label that wraps makes all the cards taller. */
+  const labelHeight = (cardW: number): number => {
+    const labelMax = labelSizeAt(cardW);
+    return Math.max(0, ...visual.actors.map((actor) => fitCardText(actor.label, cardW, undefined, {labelMax}).height));
+  };
 
   // Cards shrink when a long conversation needs the height and grow when a
   // short one would leave the stage half empty.
-  const fixed = TOP_GAP + TAIL + CARD_CHROME + labelHeight(Math.min(CARD_W, widest));
-  let cardScale = clamp((height - fixed - rowCount * COMFORT_PITCH) / CARD_ICON, MIN_ICON_SCALE, 1);
+  const fixed = TOP_GAP + TAIL + CARD.chrome + labelHeight(Math.min(CARD_W, widest));
+  let cardScale = clamp((height - fixed - rowCount * COMFORT_PITCH) / CARD.icon, MIN_ICON_SCALE, 1);
   if (cardScale === 1) {
-    const growth = CARD_ICON * (MAX_CARD_SCALE - 1);
-    cardScale += (MAX_CARD_SCALE - 1) * clamp((height - fixed - CARD_ICON - rowCount * ROOMY_PITCH) / growth, 0, 1);
+    const growth = CARD.icon * (MAX_CARD_SCALE - 1);
+    cardScale += (MAX_CARD_SCALE - 1) * clamp((height - fixed - CARD.icon - rowCount * ROOMY_PITCH) / growth, 0, 1);
   }
   const cardW = Math.min(CARD_W * Math.max(1, cardScale), widest);
   const labelH = labelHeight(cardW);
   // An icon sized for a full card would crowd the label of a narrow one.
   const iconScale = Math.min(cardScale, Math.max(MIN_ICON_SCALE, cardW / CARD_W));
-  const cardHeight = (scale: number): number => Math.round(Math.max(CARD_H * scale, CARD_CHROME + labelH + CARD_ICON * scale));
+  const cardHeight = (scale: number): number => Math.round(Math.max(CARD_H * scale, CARD.chrome + labelH + CARD.icon * scale));
 
   // Rows: spread out when there are few, and the whole block is centred so a
   // short conversation does not hang from the top of an empty stage.
@@ -252,7 +223,7 @@ export function layoutSequence(visual: LayoutInput, stage: Rect): SequenceLayout
       const end = {x: fromX, y: rowCentre + loopH / 2};
       // Control points at 4/3 of the width make the curve bulge out to exactly `loopW`.
       const reach = fromX + side * loopW * (4 / 3);
-      const loop = cubicCurve(start, {x: reach, y: start.y}, {x: reach, y: end.y}, end);
+      const loop = makeCurve(start, {x: reach, y: start.y}, {x: reach, y: end.y}, end);
       const [travelled, rest] = failed ? splitCurve(loop, 0.7) : [loop, null];
       const inner = fromX + side * (loopW + LOOP_LABEL_GAP);
       const cx = side > 0 ? Math.min(inner + w / 2, stageRight - w / 2) : Math.max(inner - w / 2, stageLeft + w / 2);
@@ -270,5 +241,5 @@ export function layoutSequence(visual: LayoutInput, stage: Rect): SequenceLayout
     return {self: false, path: travelled, ghost: rest, pill: {cx, cy: y - pillGap - pillH / 2, w, h: pillH}};
   });
 
-  return {boxes, cardScale: iconFit, lifelines, messages: geometry, pitch, fontSize, weight};
+  return {boxes, cardScale: iconFit, labelSize: labelSizeAt(cardW), lifelines, messages: geometry, pitch, fontSize, weight};
 }

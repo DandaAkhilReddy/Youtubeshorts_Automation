@@ -1,0 +1,285 @@
+/**
+ * The MCP tools as a client sees them, over an in-memory connection. Rendering,
+ * producing and publishing are stand-ins: what is tested is what each tool
+ * tells the agent, and what it refuses to start.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import type {Storyboard} from '../../src/core/storyboard';
+import {createServer, type ServerDeps} from '../../src/mcp/server';
+import {PATHS, outputPaths, storyboardPath} from '../../src/pipeline/paths';
+import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
+import {YoutubeError} from '../../src/youtube/errors';
+import {buildNarrationScript} from '../../src/tts/take';
+import {TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, takeFolderName, type ScratchProject} from '../pipeline/project';
+
+type Reply = {isError: boolean; text: string; json: Record<string, unknown>; images: number};
+
+let project: ScratchProject;
+let client: Client;
+/** Every produce run the server started. */
+let producing: ProduceOptions[];
+let deps: Partial<ServerDeps>;
+
+async function connect(): Promise<void> {
+  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+  client = new Client({name: 'server-test', version: '0.0.0'});
+  await Promise.all([createServer(deps).connect(serverSide), client.connect(clientSide)]);
+}
+
+async function call(name: string, args: Record<string, unknown> = {}): Promise<Reply> {
+  const result = await client.callTool({name, arguments: args});
+  const content = result.content as Array<{type: string; text?: string}>;
+  const text = content.find((part) => part.type === 'text')?.text ?? '';
+  let json: Record<string, unknown> = {};
+  try {
+    json = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    // An error or a plain sentence: `text` has it.
+  }
+  return {isError: result.isError === true, text, json, images: content.filter((part) => part.type === 'image').length};
+}
+
+beforeEach(async () => {
+  project = scratchProject();
+  project.config.audio.music = 'none';
+  project.writeConfig(project.config);
+  producing = [];
+  deps = {
+    produceShort: async (options) => {
+      producing.push(options);
+      return produceShort(options, fakeStages().stages);
+    },
+    renderStills: async (_props, frames, outputDir, prefix = 'frame') => {
+      fs.mkdirSync(outputDir, {recursive: true});
+      return frames.map((frame) => {
+        const file = path.join(outputDir, `${prefix}-${frame}.png`);
+        fs.writeFileSync(file, 'png');
+        return file;
+      });
+    },
+    verifyShort: fakeStages().stages.verifyShort,
+  };
+  await connect();
+});
+afterEach(async () => {
+  await client.close();
+  project.remove();
+});
+
+const englishOnly = (): Storyboard => onlyLanguages(sampleStoryboard(), ['en']);
+
+describe('a storyboard without every configured language', () => {
+  it('is saved, and the result says which languages are missing and that the daily job cannot make it', async () => {
+    const reply = await call('save_storyboard', {storyboard: englishOnly()});
+    expect(reply.isError).toBe(false);
+    expect(fs.existsSync(storyboardPath(TOPIC))).toBe(true);
+    expect(reply.json.missingLanguages).toEqual(['hi', 'te']);
+    expect(reply.json.readyForDaily).toBe(false);
+    expect(reply.json.note).toMatch(/Not ready for the daily job.*Hindi, Telugu/);
+  });
+
+  it('is reported the same way by validate_storyboard and get_storyboard', async () => {
+    const validated = await call('validate_storyboard', {storyboard: englishOnly()});
+    expect(validated.json).toMatchObject({valid: true, missingLanguages: ['hi', 'te'], readyForDaily: false});
+    expect(validated.json.summary).toMatch(/Not ready for the daily job/);
+
+    project.writeStoryboard(englishOnly());
+    expect((await call('get_storyboard', {topicId: TOPIC})).json).toMatchObject({valid: true, missingLanguages: ['hi', 'te'], readyForDaily: false});
+  });
+
+  it('shows up in list_topics and next_topic', async () => {
+    project.writeStoryboard(englishOnly());
+    const listed = (await call('list_topics')).json.topics as Array<Record<string, unknown>>;
+    expect(listed[0]).toMatchObject({id: TOPIC, hasStoryboard: true, storyboardValid: true, missingLanguages: ['hi', 'te'], readyForDaily: false});
+    expect(listed[1]).toMatchObject({id: 'caching', hasStoryboard: false, readyForDaily: false});
+    expect((await call('next_topic')).json).toMatchObject({id: TOPIC, hasStoryboard: true, missingLanguages: ['hi', 'te'], readyForDaily: false});
+  });
+
+  it('has nothing to report once every language is there', async () => {
+    const reply = await call('save_storyboard', {storyboard: sampleStoryboard()});
+    expect(reply.json).toMatchObject({missingLanguages: [], readyForDaily: true});
+    expect(reply.json).not.toHaveProperty('note');
+    expect((await call('list_topics')).json.topics).toContainEqual(expect.objectContaining({id: TOPIC, readyForDaily: true}));
+  });
+
+  it('can be previewed in the language it has, and not in one it lacks', async () => {
+    project.writeStoryboard(englishOnly());
+    expect((await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100]})).isError).toBe(false);
+    const hindi = await call('preview_frames', {topicId: TOPIC, language: 'hi', frames: [100]});
+    expect(hindi.isError).toBe(true);
+    expect(hindi.text).toMatch(/no Hindi narration yet/);
+  });
+});
+
+describe('save_storyboard', () => {
+  it('saves nothing when the storyboard has errors', async () => {
+    const broken = sampleStoryboard();
+    broken.scenes[1]!.id = broken.scenes[0]!.id;
+    const reply = await call('save_storyboard', {storyboard: broken});
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toMatch(/^Not saved/);
+    expect(fs.existsSync(storyboardPath(TOPIC))).toBe(false);
+  });
+});
+
+describe('preview_frames', () => {
+  beforeEach(async () => {
+    project.writeStoryboard(sampleStoryboard());
+    // The topic has been voiced: a narrated run saved the timing of its take.
+    await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'cached'}, fakeStages().stages);
+  });
+
+  it('uses the timing of the recorded take while the narration is the recorded one', async () => {
+    const reply = await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100, 900]});
+    expect(reply.isError).toBe(false);
+    expect(reply.images).toBe(2);
+    expect(reply.json.timing).toBe('tts');
+    expect(reply.json.timingNote).toMatch(/Measured from the recorded voice take/);
+  });
+
+  it('previews an edited storyboard with a fresh estimate, and says why, instead of failing on the old timing', async () => {
+    const edited = sampleStoryboard();
+    const scene = edited.scenes[0]!;
+    // A new cue in every language and a step that fires on it: the saved take knows nothing about it.
+    scene.narration.en = scene.narration.en.replace('Then it goes viral.', 'Then it goes {newcue}viral.');
+    scene.narration.hi = scene.narration.hi!.replace('{flood}', '{newcue}{flood}');
+    scene.narration.te = scene.narration.te!.replace('{flood}', '{newcue}{flood}');
+    if (scene.visual.type !== 'diagram') throw new Error('the sample opens with a diagram');
+    scene.visual.steps = [...(scene.visual.steps ?? []), {at: 'newcue', do: 'pulse', ids: ['users']}];
+    expect(scene.narration.en).toContain('{newcue}');
+    expect((await call('save_storyboard', {storyboard: edited})).isError).toBe(false);
+
+    const reply = await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100]});
+    expect(reply.isError).toBe(false);
+    expect(reply.json.timing).toBe('estimate');
+    expect(reply.json.timingNote).toMatch(/narration changed after the voice take was recorded/);
+  });
+
+  it('does not reuse the timing of a run without a voice', async () => {
+    fs.rmSync(outputPaths(TOPIC, 'en').dir, {recursive: true});
+    await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'silent'}, fakeStages().stages);
+    const reply = await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100]});
+    expect(reply.json.timing).toBe('estimate');
+    expect(reply.json.timingNote).toMatch(/has not been voiced yet/);
+  });
+});
+
+describe('produce_short', () => {
+  beforeEach(() => project.writeStoryboard(sampleStoryboard()));
+
+  /** Put a recording of the Hindi narration in the take cache, as an earlier paid run would have left it. */
+  function recordHindiTake(): void {
+    const {voice} = project.config;
+    const text = buildNarrationScript(sampleStoryboard(), 'hi').text;
+    const folder = path.join(PATHS.ttsCache, takeFolderName({text, voiceId: voice.voices.hi.id, modelId: voice.model, language: 'hi', stability: voice.stability, similarityBoost: voice.similarityBoost, seed: voice.seed}));
+    fs.mkdirSync(folder, {recursive: true});
+    fs.writeFileSync(path.join(folder, 'take.mp3'), 'audio');
+    fs.writeFileSync(path.join(folder, 'alignment.json'), JSON.stringify({characters: [], starts: [], ends: []}));
+  }
+
+  it('does not start a paid voice-over without confirmSpend: it answers with the cost and the free alternatives', async () => {
+    const reply = await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'tts'});
+    expect(reply.isError).toBe(true);
+    expect(producing).toEqual([]);
+    const characters = Array.from(buildNarrationScript(sampleStoryboard(), 'hi').text).length;
+    expect(reply.text).toContain(`about ${characters} ElevenLabs credits`);
+    expect(reply.text).toContain('confirmSpend: true');
+    expect(reply.text).toMatch(/preview_frames/);
+    expect(reply.text).toMatch(/voice "silent"/);
+    expect(reply.text).toMatch(/voice "cached"/);
+  });
+
+  it('treats confirmSpend: false like no confirmation', async () => {
+    expect((await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'tts', confirmSpend: false})).isError).toBe(true);
+    expect(producing).toEqual([]);
+  });
+
+  it('starts the voice-over once the spend is confirmed', async () => {
+    const reply = await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'tts', confirmSpend: true});
+    expect(reply.isError).toBe(false);
+    expect(producing.map((options) => options.voice)).toEqual(['tts']);
+    expect(reply.json.uploadable).toBe(true);
+  });
+
+  it('does not ask when the narration is already recorded, because then it is free', async () => {
+    recordHindiTake();
+    const reply = await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'tts'});
+    expect(reply.isError).toBe(false);
+    expect(producing).toHaveLength(1);
+    // Telugu has no recording, so it still needs the owner's word.
+    expect((await call('produce_short', {topicId: TOPIC, language: 'te', voice: 'tts'})).isError).toBe(true);
+    expect(producing).toHaveLength(1);
+  });
+
+  it('never asks for the free modes, and says that a preview is not for upload', async () => {
+    const silent = await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'silent'});
+    expect(silent.isError).toBe(false);
+    expect(silent.json.uploadable).toBe(false);
+    expect(silent.json.video).toBe(path.join('out', TOPIC, 'hi', 'preview', `${TOPIC}-hi.preview.mp4`));
+    expect((await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'cached'})).isError).toBe(false);
+    expect(producing.map((options) => options.voice)).toEqual(['silent', 'cached']);
+  });
+
+  it('describes where a preview goes and what the paid mode needs', async () => {
+    const tool = (await client.listTools()).tools.find((entry) => entry.name === 'produce_short')!;
+    expect(tool.description).toContain('out/<topic>/<lang>/preview/');
+    expect(tool.description).toContain('confirmSpend');
+  });
+});
+
+describe('verify_short', () => {
+  it('says whether the video could be uploaded, not only whether the file is well formed', async () => {
+    project.writeStoryboard(sampleStoryboard());
+    await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'cached'}, fakeStages().stages);
+    expect((await call('verify_short', {topicId: TOPIC, language: 'en'})).json).toMatchObject({ok: true, uploadable: true});
+
+    const edited = sampleStoryboard();
+    edited.title = 'Load Balancers';
+    project.writeStoryboard(edited);
+    const reply = await call('verify_short', {topicId: TOPIC, language: 'en'});
+    expect(reply.json).toMatchObject({ok: true, uploadable: false});
+    expect(reply.json.notUploadableBecause).toMatch(/storyboard changed/);
+  });
+
+  it('does not take a preview for the video', async () => {
+    project.writeStoryboard(sampleStoryboard());
+    await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'silent'}, fakeStages().stages);
+    const reply = await call('verify_short', {topicId: TOPIC, language: 'en'});
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toMatch(/No narrated video/);
+  });
+});
+
+describe('upload_short', () => {
+  const publication = {topicId: TOPIC, language: 'hi' as const, videoId: 'vid123', url: 'https://www.youtube.com/shorts/vid123', channelId: 'UC_somewhere', privacyStatus: 'private', publishedAt: '2026-11-28T08:00:00.000Z'};
+
+  it("returns the uploader's warnings with the publication", async () => {
+    deps.publishShort = async () => ({publication, warnings: ['youtube.channels.hi.channelId is not set in config/channel.json, so the upload went to whichever channel the token belongs to: "Some Channel" (UC_somewhere).']});
+    const reply = await call('upload_short', {topicId: TOPIC, language: 'hi', confirm: true});
+    expect(reply.isError).toBe(false);
+    expect(reply.json).toMatchObject({videoId: 'vid123', channelId: 'UC_somewhere'});
+    expect(reply.json.warnings).toEqual([expect.stringContaining('"Some Channel" (UC_somewhere)')]);
+  });
+
+  it('shows the id of a video that exists on YouTube when the upload is reported as failed', async () => {
+    deps.publishShort = async () => {
+      throw new YoutubeError('The Hindi video is on YouTube, but it could not be read back to confirm its privacy.', {reason: 'unverified', videoId: 'vid123'});
+    };
+    const reply = await call('upload_short', {topicId: TOPIC, language: 'hi', confirm: true});
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toContain('https://www.youtube.com/shorts/vid123');
+  });
+
+  it('refuses a video that no narrated run made, through the real gate', async () => {
+    delete deps.publishShort;
+    project.writeStoryboard(sampleStoryboard());
+    await produceShort({topicId: TOPIC, language: 'hi', config: project.config, voice: 'silent'}, fakeStages().stages);
+    const reply = await call('upload_short', {topicId: TOPIC, language: 'hi', confirm: true});
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toMatch(/Refusing to upload "load-balancing" in Hindi: there is no finished video/);
+  });
+});

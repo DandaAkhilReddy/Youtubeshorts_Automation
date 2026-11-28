@@ -5,8 +5,8 @@ import type {ResolvedLog} from '../../../core/resolve';
 import {clamp01, lerp} from '../../kit/anim';
 import {arrowHead} from '../../kit/geometry';
 import {StatusMark} from '../../kit/icons';
-import {fitFontSize, textWidth} from '../../kit/text';
-import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
+import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
+import {COLOR_HEX, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
 import {LaneLabel} from './LaneLabel';
 import {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, copyRun, layoutLog, type LogLayout} from './layout';
 import {computeLogState, type CellState, type EntryState, type GhostState} from './state';
@@ -16,6 +16,8 @@ export type LogSceneProps = {
   stage: Rect;
   /** Start the opening animation this many frames early so frame 0 is not empty. */
   entranceLead?: number;
+  /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
+  stripBusy?: readonly StripWindow[];
 };
 
 /** How much a lane that is down fades into the background. */
@@ -167,7 +169,7 @@ const Cell: React.FC<{cell: CellState; layout: LogLayout; lane: number; warn: nu
 };
 
 /** Lanes of cells that fill, copy to each other and commit. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead = 0}) => {
+export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead = 0, stripBusy}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutLog(visual, stage), [visual, stage]);
   const state = computeLogState(visual, frame, {entranceLead});
@@ -359,6 +361,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
             scale={layout.scale}
             kind={lane.kind}
             label={lane.label}
+            labelMax={layout.labelSize}
             color={lane.color}
             appear={lane.appear}
             failed={lane.failed}
@@ -393,34 +396,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
 
       {state.notes.map((note) => {
         const strip = calloutCentre(stage);
-        // The longest note the schema allows is a little wider than the stage at full size.
-        const size = Math.min(TYPE.callout, fitFontSize(note.text, stage.width - 56, TYPE.callout));
-        const half = textWidth(note.text, size) / 2 + 28;
-        return (
-          <div
-            key={note.key}
-            style={{
-              position: 'absolute',
-              left: clampTo(strip.x, stage.x + half, stageRight - half),
-              top: strip.y,
-              transform: `translate(-50%, -50%) scale(${(0.8 + 0.2 * note.appear).toFixed(3)})`,
-              opacity: clamp01(note.appear),
-              padding: '10px 22px',
-              borderRadius: 16,
-              background: hexToRgba(theme.bg, 0.94),
-              border: `2.5px solid ${note.color}`,
-              color: note.color,
-              fontFamily: theme.fontLatin,
-              fontWeight: 700,
-              fontSize: size,
-              lineHeight: 1.15,
-              whiteSpace: 'nowrap',
-              boxShadow: `0 10px 30px rgba(0, 0, 0, 0.5), 0 0 26px ${hexToRgba(note.color, 0.25)}`,
-            }}
-          >
-            {note.text}
-          </div>
-        );
+        return <Callout key={note.key} text={note.text} x={strip.x} y={strip.y} color={note.color} appear={note.appear * stripClear(frame, stripBusy)} maxWidth={calloutMaxWidth(stage)} />;
       })}
     </div>
   );

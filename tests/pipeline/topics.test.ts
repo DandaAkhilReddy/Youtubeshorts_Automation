@@ -1,9 +1,16 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, onTestFinished} from 'vitest';
 import {configSchema, loadConfig} from '../../src/pipeline/config';
 import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic, saveLedger, type Curriculum, type Ledger} from '../../src/pipeline/topics';
+
+/** A folder of this test's own, removed again when the test is over. */
+const scratchDir = (prefix: string): string => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  onTestFinished(() => fs.rmSync(dir, {recursive: true, force: true}));
+  return dir;
+};
 
 const topic = (id: string) => ({
   id,
@@ -49,7 +56,7 @@ describe('nextTopic', () => {
 
 describe('ledger and curriculum files', () => {
   it('round-trips the ledger and treats a missing file as empty', () => {
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yts-ledger-')), 'ledger.json');
+    const file = path.join(scratchDir('yts-ledger-'), 'ledger.json');
     expect(loadLedger(file)).toEqual({published: []});
     const ledger: Ledger = {published: [published('first', 'te')]};
     saveLedger(ledger, file);
@@ -59,7 +66,7 @@ describe('ledger and curriculum files', () => {
   });
 
   it('rejects a curriculum that lists a topic twice', () => {
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'yts-curriculum-')), 'curriculum.json');
+    const file = path.join(scratchDir('yts-curriculum-'), 'curriculum.json');
     fs.writeFileSync(file, JSON.stringify({series: 'Test', topics: [topic('same'), topic('same')]}));
     expect(() => loadCurriculum(file)).toThrow(/twice/);
   });

@@ -10,11 +10,22 @@ import type {ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName, NodeKind} from '../../../core/storyboard';
 import {bell, clamp01, easeInOut, easeOut, pop, ramp, shake} from '../../kit/anim';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
+import {EXIT_FRAMES} from '../transition';
 
 /** Frames a message takes to cross one arrow. */
 export const HOP_FRAMES = 16;
+/** Fastest a message crosses one arrow, when its scene is about to end. */
+export const MIN_HOP_FRAMES = 6;
 /** Frames between two messages of the same burst. */
 export const BURST_STAGGER = 5;
+/**
+ * A box or arrow that a message is about to use is on screen this long before
+ * the message sets off: long enough for the box to pop in and the arrow to be
+ * drawn, so a message never flies into empty space.
+ */
+export const REVEAL_LEAD = 20;
+/** A message has arrived this many frames before its scene ends, just ahead of the fade-out. */
+export const LATE_RESERVE = EXIT_FRAMES + 2;
 /** Frames between two nodes popping in at the start of a scene. */
 const ENTRANCE_STAGGER = 3;
 /** How long a note stays up. */
@@ -100,7 +111,30 @@ export const edgeKey = (from: string, to: string): string => `${from}>${to}`;
 export type DiagramStateOptions = {
   /** Start the opening pop-in this many frames early, so frame 0 is not empty. */
   entranceLead?: number;
+  /** Length of the scene when another one follows it: a message cued on its last words is hurried to arrive before it leaves. */
+  sceneFrames?: number;
 };
+
+/** One change of visibility of a node, group or arrow. */
+type Toggle = {frame: number; show: boolean};
+
+/**
+ * Since when something is on screen at `frame`, and since when it has been
+ * leaving, from everything that showed or hid it up to then. Showing what is
+ * already there changes nothing, so it does not pop in a second time.
+ */
+function visibility(toggles: readonly Toggle[] | undefined, frame: number): {since: number | undefined; leaving: number | undefined} {
+  let since: number | undefined;
+  let leaving: number | undefined;
+  for (const toggle of toggles ?? []) {
+    if (toggle.frame > frame) break;
+    if (toggle.show) {
+      if (since === undefined || leaving !== undefined) since = toggle.frame;
+      leaving = undefined;
+    } else if (since !== undefined && leaving === undefined) leaving = toggle.frame;
+  }
+  return {since, leaving};
+}
 
 export function computeDiagramState(visual: ResolvedDiagram, frame: number, options: DiagramStateOptions = {}): DiagramState {
   const lead = options.entranceLead ?? 0;
@@ -121,19 +155,51 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     return findEdge(a, b) ?? ref;
   };
 
-  // When each thing appears / disappears.
-  const appearAt = new Map<string, number>();
-  const hideAt = new Map<string, number>();
+  /** Frames each arrow takes a message of this step, shortened when the scene is about to end. */
+  const hopFramesOf = (stepFrame: number, hops: number, burst: number): number => {
+    if (options.sceneFrames === undefined) return HOP_FRAMES;
+    const room = options.sceneFrames - LATE_RESERVE - stepFrame - (burst - 1) * BURST_STAGGER;
+    return Math.max(MIN_HOP_FRAMES, Math.min(HOP_FRAMES, Math.floor(room / Math.max(1, hops))));
+  };
+
+  // Everything that shows or hides a node, group or arrow, in the order it happens. Besides the
+  // storyboard's own show and hide steps, a message shows whatever it is about to travel over.
+  const toggles = new Map<string, Toggle[]>();
+  const toggle = (key: string, at: number, show: boolean): void => {
+    const list = toggles.get(key) ?? [];
+    list.push({frame: at, show});
+    toggles.set(key, list);
+  };
+  /** When each node that is there from the start pops in. A message never brings that forward: the opening keeps its rhythm. */
+  const entrance = new Map<string, number>();
   visual.nodes.forEach((node, index) => {
-    if (!node.hidden) appearAt.set(node.id, index * ENTRANCE_STAGGER - lead);
+    if (node.hidden) return;
+    entrance.set(node.id, index * ENTRANCE_STAGGER - lead);
+    toggle(node.id, index * ENTRANCE_STAGGER - lead, true);
   });
   groupsDef.forEach((group) => {
-    if (!group.hidden) appearAt.set(group.id, -lead);
+    if (!group.hidden) toggle(group.id, -lead, true);
   });
-  const edgeShownAt = new Map<string, number>();
   edgesDef.forEach((edge) => {
-    if (!edge.hidden) edgeShownAt.set(edgeKey(edge.from, edge.to), -Infinity);
+    if (!edge.hidden) toggle(edgeKey(edge.from, edge.to), -Infinity, true);
   });
+  for (const s of visual.steps) {
+    if (s.do === 'show' || s.do === 'hide') {
+      for (const ref of s.ids) toggle(refKey(ref), s.frame, s.do === 'show');
+      continue;
+    }
+    const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
+    for (const path of paths) {
+      const hopFrames = hopFramesOf(s.frame, path.length - 1, s.do === 'send' ? (s.count ?? 1) : 1);
+      for (let hop = 0; hop < path.length - 1; hop++) {
+        const at = s.frame + hop * hopFrames - REVEAL_LEAD;
+        const edge = findEdge(path[hop]!, path[hop + 1]!);
+        for (const key of [path[hop]!, path[hop + 1]!, ...(edge ? [edge] : [])]) toggle(key, Math.max(at, entrance.get(key) ?? -Infinity), true);
+      }
+    }
+  }
+  for (const list of toggles.values()) list.sort((a, b) => a.frame - b.frame);
+  const seen = (key: string): ReturnType<typeof visibility> => visibility(toggles.get(key), frame);
 
   const glows = new Map<string, Span>();
   const dims = new Map<string, Span>();
@@ -149,7 +215,10 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     if (s.do !== 'fail' && s.do !== 'recover') continue;
     for (const id of s.ids) {
       const list = failEvents.get(id) ?? [];
-      list.push({frame: s.frame, down: s.do === 'fail'});
+      const down = s.do === 'fail';
+      // Failing what is already down, or recovering what never failed, changes nothing and must not replay the animation.
+      if ((list[list.length - 1]?.down ?? false) === down) continue;
+      list.push({frame: s.frame, down});
       failEvents.set(id, list);
     }
   }
@@ -172,17 +241,27 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   const packets: PacketState[] = [];
   const edgeActivity = new Map<string, {strength: number; color: string}>();
 
-  const fly = (stepIndex: number, k: number, path: string[], start: number, color: string, label: string | undefined, outcome: 'ok' | 'fail' | undefined, isLast: boolean): void => {
+  const fly = (
+    stepIndex: number,
+    k: number,
+    path: string[],
+    start: number,
+    hopFrames: number,
+    color: string,
+    label: string | undefined,
+    outcome: 'ok' | 'fail' | undefined,
+    isLast: boolean,
+  ): void => {
     for (let hop = 0; hop < path.length - 1; hop++) {
       const from = path[hop]!;
       const to = path[hop + 1]!;
-      const hopStart = start + hop * HOP_FRAMES;
-      const arrival = hopStart + HOP_FRAMES;
+      const hopStart = start + hop * hopFrames;
+      const arrival = hopStart + hopFrames;
       const finalHop = hop === path.length - 2;
       const lost = isDownAt(to, arrival);
 
       if (frame >= hopStart && frame < arrival) {
-        const raw = (frame - hopStart) / HOP_FRAMES;
+        const raw = (frame - hopStart) / hopFrames;
         packets.push({
           key: `${stepIndex}-${k}-${hop}`,
           from,
@@ -216,27 +295,22 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     if (s.frame > frame) return;
     switch (s.do) {
       case 'show':
-        for (const ref of s.ids) {
-          const key = refKey(ref);
-          if (ref.includes('>')) edgeShownAt.set(key, s.frame);
-          else {
-            appearAt.set(key, s.frame);
-            hideAt.delete(key);
-          }
-        }
-        break;
       case 'hide':
+        break; // handled through toggles
+      case 'highlight':
         for (const ref of s.ids) {
           const key = refKey(ref);
-          if (ref.includes('>')) edgeShownAt.delete(key);
-          else hideAt.set(key, s.frame);
+          const open = glows.get(key);
+          // Something that already glows keeps glowing; starting over would make it blink.
+          if (open && open.end === null) open.color = hex(s.color, '');
+          else glows.set(key, {start: s.frame, end: null, color: hex(s.color, '')});
         }
-        break;
-      case 'highlight':
-        for (const ref of s.ids) glows.set(refKey(ref), {start: s.frame, end: null, color: hex(s.color, '')});
         break;
       case 'dim':
-        for (const ref of s.ids) dims.set(refKey(ref), {start: s.frame, end: null, color: ''});
+        for (const ref of s.ids) {
+          const key = refKey(ref);
+          if (dims.get(key)?.end !== null) dims.set(key, {start: s.frame, end: null, color: ''});
+        }
         break;
       case 'clear':
         for (const span of [...glows.values(), ...dims.values()]) if (span.end === null) span.end = s.frame;
@@ -275,15 +349,17 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const source = visual.nodes[nodeIndex.get(s.path[0]!) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
         const count = s.count ?? 1;
+        const hopFrames = hopFramesOf(s.frame, s.path.length - 1, count);
         for (let k = 0; k < count; k++) {
-          fly(stepIndex, k, s.path, s.frame + k * BURST_STAGGER, color, s.label, s.outcome, k === count - 1);
+          fly(stepIndex, k, s.path, s.frame + k * BURST_STAGGER, hopFrames, color, s.label, s.outcome, k === count - 1);
         }
         break;
       }
       case 'broadcast': {
         const source = visual.nodes[nodeIndex.get(s.from) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
-        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, color, k === 0 ? s.label : undefined, s.outcome, true));
+        const hopFrames = hopFramesOf(s.frame, 1, 1);
+        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, hopFrames, color, k === 0 ? s.label : undefined, s.outcome, true));
         // Every broadcast message carries the label, but it is drawn once to keep the frame calm.
         break;
       }
@@ -291,11 +367,10 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   });
 
   const appearOf = (id: string): number => {
-    const start = appearAt.get(id);
-    if (start === undefined) return 0;
-    const shown = pop(frame, start);
-    const hide = hideAt.get(id);
-    return hide === undefined ? shown : shown * (1 - easeOut(ramp(frame, hide, FADE)));
+    const {since, leaving} = seen(id);
+    if (since === undefined) return 0;
+    const shown = pop(frame, since);
+    return leaving === undefined ? shown : shown * (1 - easeOut(ramp(frame, leaving, FADE)));
   };
 
   const nodes: NodeState[] = visual.nodes.map((node) => {
@@ -328,12 +403,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
 
   const edges: EdgeState[] = edgesDef.map((edge) => {
     const key = edgeKey(edge.from, edge.to);
-    const shownAt = edgeShownAt.get(key);
-    const fromStart = appearAt.get(edge.from);
-    const toStart = appearAt.get(edge.to);
+    const line = seen(key);
+    const fromStart = seen(edge.from).since;
+    const toStart = seen(edge.to).since;
     let draw = 0;
-    if (shownAt !== undefined && fromStart !== undefined && toStart !== undefined) {
-      const start = Math.max(shownAt, fromStart + 5, toStart + 5);
+    // An arrow is drawn once it is shown and both of its boxes are there; hiding it removes it at once.
+    if (line.since !== undefined && line.leaving === undefined && fromStart !== undefined && toStart !== undefined) {
+      const start = Math.max(line.since, fromStart + 5, toStart + 5);
       draw = easeOut(ramp(frame, start, 14));
     }
     const glow = glows.get(key);

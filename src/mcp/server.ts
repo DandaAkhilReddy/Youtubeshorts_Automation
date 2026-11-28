@@ -12,22 +12,27 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {z} from 'zod';
 import {ensureProxyAwareNode} from '../bootstrap';
 import {TOTAL_FRAMES} from '../core/constants';
-import {LANGUAGES, type Language} from '../core/languages';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
-import {estimateTiming, type VoiceTiming} from '../core/timing';
-import {formatIssues, storyboardJsonSchema, validateStoryboard} from '../core/validate';
+import {formatIssues, storyboardJsonSchema} from '../core/validate';
 import {brandFor, loadConfig} from '../pipeline/config';
+import {formatInspection, inspectStoryboard, missingLanguagesNote, previewTiming, storyboardStatus} from '../pipeline/inspect';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
 import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic} from '../pipeline/topics';
 
-ensureProxyAwareNode();
-process.chdir(PATHS.root);
-if (fs.existsSync('.env')) process.loadEnvFile('.env');
+/** The stages that take a browser, minutes, credits or a YouTube account. Each is loaded when first used; tests pass stand-ins. */
+export type ServerDeps = {
+  produceShort: typeof import('../pipeline/produce').produceShort;
+  publishShort: typeof import('../pipeline/daily').publishShort;
+  renderStills: typeof import('../render/render').renderStills;
+  verifyShort: typeof import('../render/verify').verifyShort;
+};
 
 type ToolResult = {content: Array<{type: 'text'; text: string} | {type: 'image'; data: string; mimeType: string}>; isError?: boolean};
 
@@ -47,281 +52,351 @@ const guarded = async (body: () => Promise<ToolResult>): Promise<ToolResult> => 
 const language = z.enum(LANGUAGES).describe('en (English), hi (Hindi) or te (Telugu)');
 const topicId = z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/).describe('Topic id from the curriculum, e.g. "load-balancing"');
 const relative = (file: string): string => path.relative(PATHS.root, file);
+const failed = (message: string): ToolResult => ({...text(message), isError: true});
 
-const server = new McpServer({name: 'youtube-shorts', version: '0.1.0'});
+/** A storyboard's state as every tool reports it. */
+const inspectionResult = (inspection: ReturnType<typeof inspectStoryboard>) => ({
+  valid: inspection.ok,
+  issues: inspection.issues,
+  missingLanguages: inspection.missingLanguages,
+  readyForDaily: inspection.readyForDaily,
+});
 
-server.registerTool(
-  'list_topics',
-  {
-    title: 'List topics',
-    description: 'The curriculum in order, with which languages are already published and whether a storyboard exists. Use it to see what to make next.',
-    inputSchema: {
-      onlyUnpublished: z.boolean().optional().describe('Leave out topics that are published in every configured language'),
-      limit: z.number().int().min(1).max(200).optional().describe('Maximum number of topics to return (default 30)'),
+/** The storyboard columns of a topic row: enough to see why the daily job could not make it. */
+const topicStoryboard = (id: string, languages: readonly Language[]) => {
+  const status = storyboardStatus(id, languages);
+  return {hasStoryboard: status.hasStoryboard, storyboardValid: status.valid, missingLanguages: status.missingLanguages, readyForDaily: status.readyForDaily};
+};
+
+/** Build the server with every tool registered. Nothing is connected and nothing outside the project is touched until a tool runs. */
+export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
+  const server = new McpServer({name: 'youtube-shorts', version: '0.1.0'});
+  const produceShort: ServerDeps['produceShort'] = async (...args) => (deps.produceShort ?? (await import('../pipeline/produce')).produceShort)(...args);
+  const publishShort: ServerDeps['publishShort'] = async (...args) => (deps.publishShort ?? (await import('../pipeline/daily')).publishShort)(...args);
+  const renderStills: ServerDeps['renderStills'] = async (...args) => (deps.renderStills ?? (await import('../render/render')).renderStills)(...args);
+  const verifyShort: ServerDeps['verifyShort'] = async (...args) => (deps.verifyShort ?? (await import('../render/verify')).verifyShort)(...args);
+
+  server.registerTool(
+    'list_topics',
+    {
+      title: 'List topics',
+      description:
+        'The curriculum in order, with which languages are already published and the state of each storyboard: whether it exists, is valid, and which configured languages it still lacks (the daily job cannot make a topic until none are missing). Use it to see what to make next.',
+      inputSchema: {
+        onlyUnpublished: z.boolean().optional().describe('Leave out topics that are published in every configured language'),
+        limit: z.number().int().min(1).max(200).optional().describe('Maximum number of topics to return (default 30)'),
+      },
+      annotations: {readOnlyHint: true},
     },
-    annotations: {readOnlyHint: true},
-  },
-  ({onlyUnpublished, limit}) =>
-    guarded(async () => {
-      const config = loadConfig();
-      const curriculum = loadCurriculum();
-      const ledger = loadLedger();
-      const rows = curriculum.topics
-        .map((topic, index) => ({
-          episode: index + 1,
-          id: topic.id,
-          title: topic.title,
-          kicker: topic.kicker,
-          hasStoryboard: fs.existsSync(storyboardPath(topic.id)),
-          published: config.languages.filter((code) => isPublished(ledger, topic.id, code)),
-        }))
-        .filter((row) => !onlyUnpublished || row.published.length < config.languages.length)
-        .slice(0, limit ?? 30);
-      return text({series: curriculum.series, total: curriculum.topics.length, topics: rows});
-    }),
-);
+    ({onlyUnpublished, limit}) =>
+      guarded(async () => {
+        const config = loadConfig();
+        const curriculum = loadCurriculum();
+        const ledger = loadLedger();
+        const rows = curriculum.topics
+          .map((topic, index) => ({
+            episode: index + 1,
+            id: topic.id,
+            title: topic.title,
+            kicker: topic.kicker,
+            published: config.languages.filter((code) => isPublished(ledger, topic.id, code)),
+          }))
+          .filter((row) => !onlyUnpublished || row.published.length < config.languages.length)
+          .slice(0, limit ?? 30)
+          .map((row) => ({...row, ...topicStoryboard(row.id, config.languages)}));
+        return text({series: curriculum.series, total: curriculum.topics.length, languages: config.languages, topics: rows});
+      }),
+  );
 
-server.registerTool(
-  'next_topic',
-  {
-    title: 'Next topic',
-    description: 'The next topic that is not yet published in every configured language, with its summary, key points and visual hint.',
-    inputSchema: {},
-    annotations: {readOnlyHint: true},
-  },
-  () =>
-    guarded(async () => {
-      const config = loadConfig();
-      const curriculum = loadCurriculum();
-      const topic = nextTopic(curriculum, loadLedger(), config.languages);
-      if (!topic) return text('Every topic is published in every language. Add topics to content/curriculum.json.');
-      return text({episode: episodeNumber(curriculum, topic.id), hasStoryboard: fs.existsSync(storyboardPath(topic.id)), ...topic});
-    }),
-);
-
-server.registerTool(
-  'get_storyboard_guide',
-  {
-    title: 'Storyboard authoring guide',
-    description:
-      'How to write a storyboard: the visual types, every animation step, cue markers that sync steps to spoken words, layout and pacing rules, per-language style and the JSON schema. Read this before writing or editing a storyboard.',
-    inputSchema: {includeSchema: z.boolean().optional().describe('Also return the JSON Schema of the storyboard format')},
-    annotations: {readOnlyHint: true},
-  },
-  ({includeSchema}) =>
-    guarded(async () => {
-      const {storyboardGuide} = await import('../llm/guide');
-      const guide = storyboardGuide();
-      return text(includeSchema ? `${guide}\n\n## JSON Schema\n\n${JSON.stringify(storyboardJsonSchema(), null, 2)}` : guide);
-    }),
-);
-
-server.registerTool(
-  'get_storyboard',
-  {
-    title: 'Read a storyboard',
-    description: 'The storyboard JSON of a topic, with any validation issues.',
-    inputSchema: {topicId},
-    annotations: {readOnlyHint: true},
-  },
-  ({topicId: id}) =>
-    guarded(async () => {
-      const file = storyboardPath(id);
-      if (!fs.existsSync(file)) return text(`There is no storyboard for "${id}" yet. Write one with save_storyboard.`);
-      const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const result = validateStoryboard(raw);
-      return text({file: relative(file), valid: result.ok, issues: result.issues, storyboard: raw});
-    }),
-);
-
-server.registerTool(
-  'validate_storyboard',
-  {
-    title: 'Validate a storyboard',
-    description:
-      'Check a storyboard without saving it: schema, references between boxes and arrows, cue markers present in every language, and whether each narration fits in 59 seconds. Returns errors (must fix) and warnings.',
-    inputSchema: {storyboard: z.record(z.string(), z.unknown()).describe('The complete storyboard object')},
-    annotations: {readOnlyHint: true},
-  },
-  ({storyboard}) =>
-    guarded(async () => {
-      const result = validateStoryboard(storyboard);
-      return text({valid: result.ok, issues: result.issues, summary: result.issues.length > 0 ? formatIssues(result.issues) : 'No issues.'});
-    }),
-);
-
-server.registerTool(
-  'save_storyboard',
-  {
-    title: 'Save a storyboard',
-    description:
-      'Validate a storyboard and, if it has no errors, write it to content/storyboards/<topicId>.json (replacing any existing one). Nothing is saved when there are errors; fix them and call again.',
-    inputSchema: {storyboard: z.record(z.string(), z.unknown()).describe('The complete storyboard object; its topicId decides the file name')},
-    annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true},
-  },
-  ({storyboard}) =>
-    guarded(async () => {
-      const result = validateStoryboard(storyboard);
-      if (!result.ok) return {...text(`Not saved. Fix these and call again:\n${formatIssues(result.issues)}`), isError: true};
-      const file = storyboardPath(result.storyboard.topicId);
-      fs.mkdirSync(path.dirname(file), {recursive: true});
-      fs.writeFileSync(file, `${JSON.stringify(result.storyboard, null, 2)}\n`);
-      return text({saved: relative(file), warnings: result.issues});
-    }),
-);
-
-server.registerTool(
-  'preview_frames',
-  {
-    title: 'Preview frames',
-    description:
-      'Render still frames of a saved storyboard and return them as images, so you can check the diagram before paying for a voice-over. Free. Uses real voice timing when the topic has been voiced, otherwise timing estimated from text length. Returns each scene\'s frame range and step frames too.',
-    inputSchema: {
-      topicId,
-      language: language.optional(),
-      frames: z.array(z.number().int().min(0).max(TOTAL_FRAMES - 1)).max(6).optional().describe('Frame numbers at 30 fps (0 to 1769). Default: the middle of each scene, up to 6'),
+  server.registerTool(
+    'next_topic',
+    {
+      title: 'Next topic',
+      description:
+        'The next topic that is not yet published in every configured language, with its summary, key points and visual hint, and the state of its storyboard: missing, invalid, lacking some languages, or ready for the daily job.',
+      inputSchema: {},
+      annotations: {readOnlyHint: true},
     },
-    annotations: {readOnlyHint: false, idempotentHint: true},
-  },
-  ({topicId: id, language: code, frames}) =>
-    guarded(async () => {
-      const {loadStoryboard} = await import('../pipeline/produce');
-      const {renderStills} = await import('../render/render');
-      const lang: Language = code ?? 'en';
-      const config = loadConfig();
-      const {storyboard} = loadStoryboard(id);
-      const out = outputPaths(id, lang);
-      const saved = fs.existsSync(out.timing) ? (JSON.parse(fs.readFileSync(out.timing, 'utf8')) as {timing: VoiceTiming}).timing : null;
-      const timing = saved && saved.scenes.length === storyboard.scenes.length ? saved : estimateTiming(storyboard, lang);
-      const props = resolveStoryboard(storyboard, timing, {brand: brandFor(config, lang), episode: 1});
-      const wanted = frames ?? props.scenes.slice(0, 6).map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
-      const files = await renderStills(props, wanted, out.stills, 'preview', 0.5);
-      const scenes = props.scenes.map((scene) => ({
-        id: scene.id,
-        type: scene.visual.type,
-        frames: [scene.from, scene.from + scene.durationInFrames - 1],
-        steps: (scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps).map((s) => scene.from + s.frame),
-      }));
-      return {
-        content: [
-          {type: 'text', text: JSON.stringify({timing: timing.source, scenes, files: files.map(relative)}, null, 2)},
-          ...files.map((file) => ({type: 'image' as const, data: fs.readFileSync(file).toString('base64'), mimeType: 'image/png'})),
-        ],
-      };
-    }),
-);
+    () =>
+      guarded(async () => {
+        const config = loadConfig();
+        const curriculum = loadCurriculum();
+        const topic = nextTopic(curriculum, loadLedger(), config.languages);
+        if (!topic) return text('Every topic is published in every language. Add topics to content/curriculum.json.');
+        return text({episode: episodeNumber(curriculum, topic.id), ...topicStoryboard(topic.id, config.languages), ...topic});
+      }),
+  );
 
-server.registerTool(
-  'write_storyboard',
-  {
-    title: 'Write a storyboard with the model',
-    description:
-      'Have the configured Claude model write the storyboard for a curriculum topic in every configured language, validate it and save it. Needs model credentials (see README). An agent that can write the storyboard itself should instead read get_storyboard_guide and call save_storyboard.',
-    inputSchema: {topicId, overwrite: z.boolean().optional().describe('Replace an existing storyboard (default false)')},
-    annotations: {readOnlyHint: false, openWorldHint: true},
-  },
-  ({topicId: id, overwrite}) =>
-    guarded(async () => {
-      const config = loadConfig();
-      const topic = loadCurriculum().topics.find((t) => t.id === id);
-      if (!topic) return {...text(`"${id}" is not in content/curriculum.json.`), isError: true};
-      const file = storyboardPath(id);
-      if (fs.existsSync(file) && !overwrite) return {...text(`A storyboard for "${id}" already exists. Pass overwrite: true to replace it.`), isError: true};
-      const {generateStoryboard} = await import('../llm/generate');
-      const result = await generateStoryboard({topic, languages: config.languages, config});
-      fs.mkdirSync(path.dirname(file), {recursive: true});
-      fs.writeFileSync(file, `${JSON.stringify(result.storyboard, null, 2)}\n`);
-      return text({saved: relative(file), attempts: result.attempts, warnings: result.warnings});
-    }),
-);
-
-server.registerTool(
-  'voice_credits',
-  {
-    title: 'Voice credits',
-    description: 'How many ElevenLabs credits are left this period. One narration costs roughly one credit per character (about 750 to 900 per video per language).',
-    inputSchema: {},
-    annotations: {readOnlyHint: true, openWorldHint: true},
-  },
-  () =>
-    guarded(async () => {
-      const {creditStatus} = await import('../tts/elevenlabs');
-      return text(await creditStatus());
-    }),
-);
-
-server.registerTool(
-  'produce_short',
-  {
-    title: 'Produce a Short',
-    description:
-      'Make the finished 59-second MP4 for one topic in one language: voice-over, animation synced to it, mix, and verification that the file is exactly 59.000 s at 1080x1920. Takes two to four minutes. With voice "tts" it spends ElevenLabs credits (about one per character of narration) unless that exact narration was recorded before; "cached" only ever reuses such a recording and fails if there is none, so it is free; "silent" is free and only for checking visuals. Does not upload.',
-    inputSchema: {
-      topicId,
-      language,
-      voice: z.enum(['tts', 'cached', 'silent']).describe('"tts" for the real voice-over (costs credits unless already recorded), "cached" to re-render with the recording that exists (free, fails if there is none), "silent" for a free visual check'),
+  server.registerTool(
+    'get_storyboard_guide',
+    {
+      title: 'Storyboard authoring guide',
+      description:
+        'How to write a storyboard: the visual types, every animation step, cue markers that sync steps to spoken words, layout and pacing rules, per-language style and the JSON schema. Read this before writing or editing a storyboard.',
+      inputSchema: {includeSchema: z.boolean().optional().describe('Also return the JSON Schema of the storyboard format')},
+      annotations: {readOnlyHint: true},
     },
-    annotations: {readOnlyHint: false, openWorldHint: true},
-  },
-  ({topicId: id, language: lang, voice}) =>
-    guarded(async () => {
-      const {produceShort} = await import('../pipeline/produce');
-      const config = loadConfig();
-      const curriculum = fs.existsSync(PATHS.curriculum) ? loadCurriculum() : null;
-      const result = await produceShort({topicId: id, language: lang, config, episode: curriculum ? episodeNumber(curriculum, id) : null, voice});
-      return text({
-        video: relative(result.video),
-        captions: result.captions ? relative(result.captions) : null,
-        verified: result.verify.ok,
-        durationSeconds: result.verify.durationSeconds,
-        frames: result.verify.frames,
-        loudnessLufs: result.verify.integratedLufs,
-        narration: result.narration,
-        warnings: result.warnings,
-      });
-    }),
-);
+    ({includeSchema}) =>
+      guarded(async () => {
+        const {storyboardGuide} = await import('../llm/guide');
+        const guide = storyboardGuide();
+        return text(includeSchema ? `${guide}\n\n## JSON Schema\n\n${JSON.stringify(storyboardJsonSchema(), null, 2)}` : guide);
+      }),
+  );
 
-server.registerTool(
-  'verify_short',
-  {
-    title: 'Verify a Short',
-    description: 'Check a produced video: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded.',
-    inputSchema: {topicId, language},
-    annotations: {readOnlyHint: true},
-  },
-  ({topicId: id, language: lang}) =>
-    guarded(async () => {
-      const {verifyShort} = await import('../render/verify');
-      const file = outputPaths(id, lang).video;
-      if (!fs.existsSync(file)) return {...text(`No video at ${relative(file)}. Run produce_short first.`), isError: true};
-      const report = await verifyShort(file, {deep: true});
-      return {...text({...report, file: relative(file)}), isError: !report.ok};
-    }),
-);
-
-server.registerTool(
-  'upload_short',
-  {
-    title: 'Upload a Short to YouTube',
-    description:
-      'Upload a produced and verified video to the YouTube channel of its language, with title, description, tags and captions, and record it in the ledger. This publishes content under the owner\'s name: call it only when the owner has asked for this video to be uploaded, and pass confirm: true. Privacy defaults to the configured status (private unless the owner changed it).',
-    inputSchema: {
-      topicId,
-      language,
-      privacyStatus: z.enum(['private', 'unlisted', 'public']).optional().describe('Overrides youtube.privacyStatus from config/channel.json'),
-      confirm: z.literal(true).describe('Must be true: confirms the owner asked for this upload'),
+  server.registerTool(
+    'get_storyboard',
+    {
+      title: 'Read a storyboard',
+      description: 'The storyboard JSON of a topic, with any validation and layout issues and the configured languages it still lacks.',
+      inputSchema: {topicId},
+      annotations: {readOnlyHint: true},
     },
-    annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
-  },
-  ({topicId: id, language: lang, privacyStatus}) =>
-    guarded(async () => {
-      const {publishShort} = await import('../pipeline/daily');
-      const config = loadConfig();
-      const publication = await publishShort({topicId: id, language: lang, config, privacyStatus: privacyStatus ?? config.youtube.privacyStatus});
-      return text(publication);
-    }),
-);
+    ({topicId: id}) =>
+      guarded(async () => {
+        const file = storyboardPath(id);
+        if (!fs.existsSync(file)) return text(`There is no storyboard for "${id}" yet. Write one with save_storyboard.`);
+        const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+        return text({file: relative(file), ...inspectionResult(inspectStoryboard(raw, loadConfig().languages)), storyboard: raw});
+      }),
+  );
 
-await server.connect(new StdioServerTransport());
-console.error('youtube-shorts MCP server ready');
+  server.registerTool(
+    'validate_storyboard',
+    {
+      title: 'Validate a storyboard',
+      description:
+        'Check a storyboard without saving it: schema, references between boxes and arrows, whether everything fits where it is drawn, cue markers present in every language, and whether each narration fits in 59 seconds. Returns errors (must fix) and warnings, and lists the configured languages it has no narration for: such a storyboard is valid and can be previewed, but the daily job cannot make it yet.',
+      inputSchema: {storyboard: z.record(z.string(), z.unknown()).describe('The complete storyboard object')},
+      annotations: {readOnlyHint: true},
+    },
+    ({storyboard}) =>
+      guarded(async () => {
+        const inspection = inspectStoryboard(storyboard, loadConfig().languages);
+        return text({...inspectionResult(inspection), summary: formatInspection(inspection)});
+      }),
+  );
+
+  server.registerTool(
+    'save_storyboard',
+    {
+      title: 'Save a storyboard',
+      description:
+        'Validate a storyboard and, if it has no errors, write it to content/storyboards/<topicId>.json (replacing any existing one). Nothing is saved when there are errors; fix them and call again. A storyboard without narration for every configured language is saved, so you can preview the English first, but the result says which languages are missing: until they are added the daily job cannot make this topic. Saving changes the storyboard, so a video produced before must be produced again before it can be uploaded.',
+      inputSchema: {storyboard: z.record(z.string(), z.unknown()).describe('The complete storyboard object; its topicId decides the file name')},
+      annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true},
+    },
+    ({storyboard}) =>
+      guarded(async () => {
+        const result = inspectStoryboard(storyboard, loadConfig().languages);
+        if (!result.ok) return failed(`Not saved. Fix these and call again:\n${formatIssues(result.issues)}`);
+        const file = storyboardPath(result.storyboard.topicId);
+        fs.mkdirSync(path.dirname(file), {recursive: true});
+        fs.writeFileSync(file, `${JSON.stringify(result.storyboard, null, 2)}\n`);
+        return text({
+          saved: relative(file),
+          warnings: result.issues,
+          missingLanguages: result.missingLanguages,
+          readyForDaily: result.readyForDaily,
+          ...(result.readyForDaily ? {} : {note: missingLanguagesNote(result.missingLanguages)}),
+        });
+      }),
+  );
+
+  server.registerTool(
+    'preview_frames',
+    {
+      title: 'Preview frames',
+      description:
+        'Render still frames of a saved storyboard and return them as images, so you can check the diagram before paying for a voice-over. Free. Always shows the storyboard as it is saved now: the timing of the recorded voice take is used only while the narration is exactly the one that was recorded, otherwise timing is estimated from text length, and the result says which was used and why. Returns each scene\'s frame range and step frames too.',
+      inputSchema: {
+        topicId,
+        language: language.optional(),
+        frames: z.array(z.number().int().min(0).max(TOTAL_FRAMES - 1)).max(6).optional().describe('Frame numbers at 30 fps (0 to 1769). Default: the middle of each scene, up to 6'),
+      },
+      annotations: {readOnlyHint: false, idempotentHint: true},
+    },
+    ({topicId: id, language: code, frames}) =>
+      guarded(async () => {
+        const {loadStoryboard} = await import('../pipeline/produce');
+        const lang: Language = code ?? 'en';
+        const config = loadConfig();
+        const {storyboard, warnings} = loadStoryboard(id, config.languages);
+        if (storyboard.scenes.some((scene) => scene.narration[lang] === undefined)) {
+          return failed(`The storyboard for "${id}" has no ${LANGUAGE_INFO[lang].name} narration yet, so there is nothing to time a ${LANGUAGE_INFO[lang].name} preview by. Preview a language it has, or add narration.${lang} to every scene.`);
+        }
+        const out = outputPaths(id, lang);
+        const {timing, reason} = previewTiming(storyboard, lang, out.timing);
+        const props = resolveStoryboard(storyboard, timing, {brand: brandFor(config, lang), episode: 1});
+        const wanted = frames ?? props.scenes.slice(0, 6).map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
+        const files = await renderStills(props, wanted, out.stills, 'preview', 0.5);
+        const scenes = props.scenes.map((scene) => ({
+          id: scene.id,
+          type: scene.visual.type,
+          frames: [scene.from, scene.from + scene.durationInFrames - 1],
+          steps: (scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps).map((s) => scene.from + s.frame),
+        }));
+        return {
+          content: [
+            {type: 'text', text: JSON.stringify({timing: timing.source, timingNote: reason, warnings, scenes, files: files.map(relative)}, null, 2)},
+            ...files.map((file) => ({type: 'image' as const, data: fs.readFileSync(file).toString('base64'), mimeType: 'image/png'})),
+          ],
+        };
+      }),
+  );
+
+  server.registerTool(
+    'write_storyboard',
+    {
+      title: 'Write a storyboard with the model',
+      description:
+        'Have the configured Claude model write the storyboard for a curriculum topic in every configured language, validate it and save it. Needs model credentials (see README). An agent that can write the storyboard itself should instead read get_storyboard_guide and call save_storyboard.',
+      inputSchema: {topicId, overwrite: z.boolean().optional().describe('Replace an existing storyboard (default false)')},
+      annotations: {readOnlyHint: false, openWorldHint: true},
+    },
+    ({topicId: id, overwrite}) =>
+      guarded(async () => {
+        const config = loadConfig();
+        const topic = loadCurriculum().topics.find((t) => t.id === id);
+        if (!topic) return failed(`"${id}" is not in content/curriculum.json.`);
+        const file = storyboardPath(id);
+        if (fs.existsSync(file) && !overwrite) return failed(`A storyboard for "${id}" already exists. Pass overwrite: true to replace it.`);
+        const {generateStoryboard} = await import('../llm/generate');
+        const result = await generateStoryboard({topic, languages: config.languages, config});
+        fs.mkdirSync(path.dirname(file), {recursive: true});
+        fs.writeFileSync(file, `${JSON.stringify(result.storyboard, null, 2)}\n`);
+        return text({saved: relative(file), attempts: result.attempts, warnings: result.warnings});
+      }),
+  );
+
+  server.registerTool(
+    'voice_credits',
+    {
+      title: 'Voice credits',
+      description: 'How many ElevenLabs credits are left this period. One narration costs roughly one credit per character (about 750 to 900 per video per language).',
+      inputSchema: {},
+      annotations: {readOnlyHint: true, openWorldHint: true},
+    },
+    () =>
+      guarded(async () => {
+        const {creditStatus} = await import('../tts/elevenlabs');
+        return text(await creditStatus());
+      }),
+  );
+
+  server.registerTool(
+    'produce_short',
+    {
+      title: 'Produce a Short',
+      description:
+        'Make the finished 59-second MP4 for one topic in one language: voice-over, animation synced to it, mix, and verification that the file is exactly 59.000 s at 1080x1920. Takes two to four minutes. With voice "tts" it spends the owner\'s ElevenLabs credits (about one per character of narration, 750 to 900 per video) unless that exact narration was recorded before: when it was not, the call is refused with the cost unless confirmSpend is true, so pass that only when the owner has agreed to the spend. "cached" only ever reuses such a recording and fails if there is none, so it is free. "silent" is free and only for checking visuals: it writes a preview without a voice to out/<topic>/<lang>/preview/, which cannot be uploaded, and leaves the narrated video, its captions and its report untouched. A "tts" or "cached" run replaces the previous video of that topic and language. Does not upload.',
+      inputSchema: {
+        topicId,
+        language,
+        voice: z.enum(['tts', 'cached', 'silent']).describe('"tts" for the real voice-over (costs credits unless already recorded), "cached" to re-render with the recording that exists (free, fails if there is none), "silent" for a free preview of the visuals in out/<topic>/<lang>/preview/'),
+        confirmSpend: z.boolean().optional().describe('Only for voice "tts" when the narration has not been recorded yet: true confirms that the owner agreed to spend the credits'),
+      },
+      annotations: {readOnlyHint: false, openWorldHint: true},
+    },
+    ({topicId: id, language: lang, voice, confirmSpend}) =>
+      guarded(async () => {
+        const config = loadConfig();
+        if (voice === 'tts' && confirmSpend !== true) {
+          // Looked up before anything runs: a recording that exists is reused for free, and only a new one needs the owner's word.
+          const {loadStoryboard} = await import('../pipeline/produce');
+          const {narrationCost} = await import('../tts/narrate');
+          const cost = narrationCost(loadStoryboard(id, config.languages).storyboard, lang, config);
+          if (!cost.recorded) {
+            return failed(
+              `Not started: the ${LANGUAGE_INFO[lang].name} narration of "${id}" has not been recorded with the current voice settings, and recording it costs about ${cost.characters} ElevenLabs credits (one per character). ` +
+                'Call again with confirmSpend: true once the owner has agreed to that. ' +
+                'Free alternatives: preview_frames for still frames, voice "silent" for a full preview without a voice, and voice "cached" to re-render a narration that was recorded before. voice_credits shows what is left.',
+            );
+          }
+        }
+        const curriculum = fs.existsSync(PATHS.curriculum) ? loadCurriculum() : null;
+        const result = await produceShort({topicId: id, language: lang, config, episode: curriculum ? episodeNumber(curriculum, id) : null, voice});
+        return text({
+          video: relative(result.video),
+          // A run without a voice only ever makes a preview; upload_short does not look at it.
+          uploadable: voice !== 'silent',
+          captions: result.captions ? relative(result.captions) : null,
+          verified: result.verify.ok,
+          durationSeconds: result.verify.durationSeconds,
+          frames: result.verify.frames,
+          loudnessLufs: result.verify.integratedLufs,
+          narration: result.narration,
+          warnings: result.warnings,
+        });
+      }),
+  );
+
+  server.registerTool(
+    'verify_short',
+    {
+      title: 'Verify a Short',
+      description:
+        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now is uploadable.',
+      inputSchema: {topicId, language},
+      annotations: {readOnlyHint: true},
+    },
+    ({topicId: id, language: lang}) =>
+      guarded(async () => {
+        const {unpublishableReason} = await import('../pipeline/daily');
+        const file = outputPaths(id, lang).video;
+        if (!fs.existsSync(file)) return failed(`No narrated video at ${relative(file)}. Run produce_short with voice "tts" or "cached" first; a "silent" run only makes a preview.`);
+        const report = await verifyShort(file, {deep: true});
+        const reason = unpublishableReason(id, lang);
+        return {...text({...report, file: relative(file), uploadable: report.ok && reason === null, ...(reason === null ? {} : {notUploadableBecause: reason})}), isError: !report.ok};
+      }),
+  );
+
+  server.registerTool(
+    'upload_short',
+    {
+      title: 'Upload a Short to YouTube',
+      description:
+        'Upload a produced and verified video to the YouTube channel of its language, with title, description, tags and captions, and record it in the ledger. This publishes content under the owner\'s name: call it only when the owner has asked for this video to be uploaded, and pass confirm: true. Privacy defaults to the configured status (private unless the owner changed it). Only the narrated video made from the storyboard as it is saved now is accepted; after editing the storyboard, or after a produce run that failed, produce it again first. The result carries the uploader\'s warnings, such as which channel the video went to: pass them on to the owner.',
+      inputSchema: {
+        topicId,
+        language,
+        privacyStatus: z.enum(['private', 'unlisted', 'public']).optional().describe('Overrides youtube.privacyStatus from config/channel.json'),
+        confirm: z.literal(true).describe('Must be true: confirms the owner asked for this upload'),
+      },
+      annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
+    },
+    ({topicId: id, language: lang, privacyStatus}) =>
+      guarded(async () => {
+        const {uploadFailureMessage} = await import('../pipeline/daily');
+        const config = loadConfig();
+        try {
+          const {publication, warnings} = await publishShort({topicId: id, language: lang, config, privacyStatus: privacyStatus ?? config.youtube.privacyStatus});
+          return text({...publication, warnings});
+        } catch (error) {
+          // Says so when the failed upload left a video on YouTube.
+          return failed(uploadFailureMessage(error));
+        }
+      }),
+  );
+
+  return server;
+}
+
+/** True when this file is the program being run, not a module imported by a test or another tool. */
+function isEntryPoint(): boolean {
+  const script = process.argv[1];
+  if (!script) return false;
+  try {
+    return fs.realpathSync(script) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
+  ensureProxyAwareNode();
+  process.chdir(PATHS.root);
+  if (fs.existsSync('.env')) process.loadEnvFile('.env');
+  await createServer().connect(new StdioServerTransport());
+  console.error('youtube-shorts MCP server ready');
+}

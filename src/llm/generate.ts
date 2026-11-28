@@ -15,24 +15,18 @@ import {BetaFallbackState} from '@anthropic-ai/sdk';
 import {z} from 'zod';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
-import {formatIssues, validateStoryboard} from '../core/validate';
+import {formatIssues} from '../core/validate';
 import type {Config} from '../pipeline/config';
+import {inspectStoryboard} from '../pipeline/inspect';
 import type {Topic} from '../pipeline/topics';
 import {spokenLength} from './budget';
-import {createLlmClient, refusalFallbackParams, type LlmClient, type LlmRequest} from './client';
-import {LlmRefusalError, StoryboardGenerationError, describeApiError} from './errors';
+import {createLlmClient, maxOutputTokens, refusalFallbackParams, type LlmClient, type LlmRequest} from './client';
+import {LlmRefusalError, LlmRequestError, StoryboardGenerationError, describeApiError} from './errors';
 import {englishRequest, languageRequest, repairNote, shortenRequest, systemPrompt} from './prompts';
-import {formatFindings, reviewStoryboard, type Finding} from './review';
+import {formatFindings, reviewStoryboard, type Finding, type Review} from './review';
 
 /** How many times a reply that cannot be used is sent back with the validator's report. */
 export const MAX_REPAIR_ROUNDS = 3;
-
-/**
- * Room for the reply and for the model's thinking, which counts against the same
- * limit. A storyboard is a few thousand tokens; the rest is headroom so that a
- * long think never cuts the JSON short.
- */
-const MAX_OUTPUT_TOKENS = 64_000;
 
 /** A rewrite may come in this far under the requested length before it is sent back as cut too hard. */
 const SHORTEN_FLOOR = 0.85;
@@ -97,19 +91,21 @@ const narrationReplySchema = z.object({
 type Reply = {text: string; truncated: boolean};
 
 /** What every request of one run shares. */
-type Session = {client: LlmClient; config: Config; fallbackState: BetaFallbackState};
+type Session = {client: LlmClient; config: Config; fallbackState: BetaFallbackState; maxTokens: number};
 
 const openSession = (config: Config, client: LlmClient | undefined): Session => ({
+  // Read first, so a bad setting is reported before a client is built or a request is paid for.
+  maxTokens: maxOutputTokens(),
   client: client ?? createLlmClient(config.llm),
   config,
   fallbackState: new BetaFallbackState(),
 });
 
 async function ask(input: {session: Session; request: string; format?: OutputFormat; what: string}): Promise<Reply> {
-  const {client, config, fallbackState} = input.session;
+  const {client, config, fallbackState, maxTokens} = input.session;
   const body: LlmRequest = {
     model: config.llm.model,
-    max_tokens: MAX_OUTPUT_TOKENS,
+    max_tokens: maxTokens,
     thinking: {type: 'adaptive'},
     output_config: {effort: config.llm.effort, ...(input.format ? {format: input.format} : {})},
     // The guide and schema are identical for every request of a run, so only the first one pays for them in full.
@@ -127,7 +123,8 @@ async function ask(input: {session: Session; request: string; format?: OutputFor
   }
 
   if (message.stop_reason === 'refusal') {
-    throw new LlmRefusalError(input.what, message.stop_details?.category ?? null, message.stop_details?.explanation ?? null);
+    const details = message.stop_details;
+    throw new LlmRefusalError(input.what, details?.category ?? null, details?.explanation ?? null, details?.recommended_model ?? null);
   }
   // After a refusal fallback the answer can be split over several text blocks, so all of them are joined.
   const text = message.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
@@ -182,10 +179,23 @@ async function converge<T>(input: {
   let polished = false;
   let note = '';
   let lastReport = '';
+  let truncated = false;
 
   for (let round = 0; round <= MAX_REPAIR_ROUNDS; round++) {
     const attempts = round + 1;
-    const reply = await ask({session: input.session, request: input.request + note, format: input.format, what: input.what});
+    let reply: Reply;
+    try {
+      reply = await ask({session: input.session, request: input.request + note, format: input.format, what: input.what});
+    } catch (error) {
+      // Polishing is optional. An overload or a declined request there must not cost a storyboard that was already usable.
+      if (best === null || !(error instanceof LlmRequestError || error instanceof LlmRefusalError)) throw error;
+      return {
+        value: best.value,
+        attempts,
+        warnings: [...best.improvements.map((finding) => formatFindings([finding])), `the request to improve ${input.what} failed, so the earlier version was kept: ${firstSentence(error.message)}`],
+      };
+    }
+    truncated = reply.truncated;
 
     let findings: Finding[];
     let value: T | null = null;
@@ -220,8 +230,15 @@ async function converge<T>(input: {
     note = repairNote({previousReply: reply.truncated ? null : reply.text, report: lastReport});
   }
 
-  throw new StoryboardGenerationError(input.what, MAX_REPAIR_ROUNDS + 1, lastReport);
+  // The report above is written for the model. This line is for whoever reads the failed run.
+  const limitNote = truncated
+    ? `\nThe last reply hit the limit of ${input.session.maxTokens} output tokens, which the model's thinking shares with the reply. ` +
+      'Lower llm.effort in config/channel.json so it thinks less; if YTS_LLM_MAX_TOKENS is set, raise or remove it.'
+    : '';
+  throw new StoryboardGenerationError(input.what, MAX_REPAIR_ROUNDS + 1, lastReport + limitNote);
 }
+
+const firstSentence = (text: string): string => /^[^\n]*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text.split('\n')[0]!;
 
 // ---------------------------------------------------------------------------
 // Checks for each kind of reply
@@ -242,7 +259,16 @@ function normaliseEnglishDraft(reply: unknown, topic: Topic): unknown {
       })
     : reply.scenes;
   const youtube = isRecord(reply.youtube) ? {en: reply.youtube.en} : reply.youtube;
-  return {schemaVersion: 1, topicId: topic.id, title: topic.title, kicker: topic.kicker, scenes, youtube};
+  // Keys are listed in the order a storyboard file is read in. Anything else the model added is dropped, so it cannot fail the strict schema.
+  return {
+    schemaVersion: 1,
+    topicId: topic.id,
+    title: topic.title,
+    kicker: topic.kicker,
+    ...(reply.hook !== undefined && reply.hook !== null ? {hook: reply.hook} : {}),
+    scenes,
+    youtube,
+  };
 }
 
 /** Merge per-scene texts into a storyboard as one language's narration. Reports scenes that do not line up. */
@@ -305,7 +331,7 @@ function checkShortened(base: Storyboard, language: Language, allowedChars: numb
   const merged = withNarration(base, language, parsed.data.narration);
   if (merged.findings.length > 0) return {value: null, findings: merged.findings};
 
-  const review = reviewStoryboard(merged.storyboard, {languages: [language]});
+  const review = reviewStoryboard(merged.storyboard, {languages: [language], picture: false});
   // Only what is wrong with a scene's text. The validator's own length estimate is left out on
   // purpose: the measured take, not the estimate, is what says how long this narration may be.
   const sceneText = new RegExp(`^scenes\\[\\d+\\]\\.narration\\.${language}$`);
@@ -329,16 +355,69 @@ function checkShortened(base: Storyboard, language: Language, allowedChars: numb
   return {value: review.storyboard, findings};
 }
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
+/**
+ * A review's findings plus whatever the author's inspection adds to them: the
+ * layout checks, which need the real size of what is drawn. The writer of the
+ * picture gets them in the same report as everything else, so a box that does
+ * not fit is sent back like any other mistake.
+ */
+function withInspection(review: Review, languages: readonly Language[]): Finding[] {
+  if (review.storyboard === null) return review.findings;
+  const reported = new Set(review.findings.map((finding) => `${finding.path}\n${finding.message}`));
+  const added: Finding[] = inspectStoryboard(review.storyboard, languages)
+    .issues.filter((issue) => !reported.has(`${issue.path}\n${issue.message}`))
+    .map((issue) => ({severity: issue.level === 'error' ? 'error' : 'improve', path: issue.path, message: issue.message}));
+  return [...review.findings, ...added];
+}
 
-/** The validator has the last word on anything this module hands back. */
+/** The same inspection an author's storyboard goes through has the last word on anything this module hands back. */
 function finalCheck(storyboard: Storyboard, what: string, attempts: number): Storyboard {
-  const result = validateStoryboard(storyboard);
+  const result = inspectStoryboard(storyboard, []);
   if (!result.ok) throw new StoryboardGenerationError(what, attempts, formatIssues(result.issues));
   return result.storyboard;
 }
+
+/** The storyboard with only its English words: what every other language is written from. */
+function englishOnly(storyboard: Storyboard): Storyboard {
+  return {
+    ...storyboard,
+    scenes: storyboard.scenes.map((scene) => ({...scene, narration: {en: scene.narration.en}})),
+    youtube: {en: storyboard.youtube.en},
+  };
+}
+
+/** Have each language written and merged into `base`, one request per language. */
+async function writeLanguages(input: {
+  session: Session;
+  topic: Topic;
+  base: Storyboard;
+  languages: readonly Language[];
+  recentTitles: readonly string[];
+}): Promise<{storyboard: Storyboard; attempts: number; warnings: string[]}> {
+  const {session, topic, recentTitles} = input;
+  const english = englishOnly(input.base);
+  let storyboard = input.base;
+  let attempts = 0;
+  const warnings: string[] = [];
+  for (const language of input.languages) {
+    const added = await converge<Storyboard>({
+      session,
+      // Each language is written from the English alone, so no language is a translation of a translation.
+      request: languageRequest({topic, storyboard: english, language}),
+      format: LANGUAGE_PACK_FORMAT,
+      what: `the ${LANGUAGE_INFO[language].name} narration for "${topic.id}"`,
+      check: (reply) => checkLanguagePack(storyboard, language, recentTitles, reply),
+    });
+    storyboard = added.value;
+    attempts += added.attempts;
+    warnings.push(...added.warnings);
+  }
+  return {storyboard, attempts, warnings};
+}
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
 
 export async function generateStoryboard(input: {
   topic: Topic;
@@ -360,29 +439,32 @@ export async function generateStoryboard(input: {
     what: `the storyboard for "${topic.id}"`,
     check: (reply) => {
       const review = reviewStoryboard(normaliseEnglishDraft(reply, topic), {languages: ['en'], recentTitles});
-      return {value: review.storyboard, findings: review.findings};
+      return {value: review.storyboard, findings: withInspection(review, ['en'])};
     },
   });
 
-  let storyboard = english.value;
-  let attempts = english.attempts;
-  const warnings = [...english.warnings];
+  const added = await writeLanguages({session, topic, base: english.value, languages: others, recentTitles});
+  const attempts = english.attempts + added.attempts;
+  return {storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, attempts), attempts, warnings: [...english.warnings, ...added.warnings]};
+}
 
-  for (const language of others) {
-    const added = await converge<Storyboard>({
-      session,
-      // Each language is written from the English alone, so no language is a translation of a translation.
-      request: languageRequest({topic, storyboard: english.value, language}),
-      format: LANGUAGE_PACK_FORMAT,
-      what: `the ${LANGUAGE_INFO[language].name} narration for "${topic.id}"`,
-      check: (reply) => checkLanguagePack(storyboard, language, recentTitles, reply),
-    });
-    storyboard = added.value;
-    attempts += added.attempts;
-    warnings.push(...added.warnings);
-  }
-
-  return {storyboard: finalCheck(storyboard, `the storyboard for "${topic.id}"`, attempts), attempts, warnings};
+/**
+ * Add the languages an existing storyboard does not have yet. The picture and
+ * the languages already written are left exactly as they are.
+ */
+export async function addNarrationLanguages(input: {
+  topic: Topic;
+  storyboard: Storyboard;
+  languages: Language[];
+  config: Config;
+  recentTitles?: string[];
+  client?: LlmClient;
+}): Promise<{storyboard: Storyboard; attempts: number; warnings: string[]}> {
+  const {topic, storyboard, config} = input;
+  const missing = LANGUAGES.filter((language) => language !== 'en' && input.languages.includes(language) && storyboard.scenes.some((scene) => scene.narration[language] === undefined));
+  if (missing.length === 0) return {storyboard, attempts: 0, warnings: []};
+  const added = await writeLanguages({session: openSession(config, input.client), topic, base: storyboard, languages: missing, recentTitles: input.recentTitles ?? []});
+  return {...added, storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, added.attempts)};
 }
 
 export async function shortenNarration(input: {

@@ -19,7 +19,7 @@ export const Hook: React.FC<{text: string; accent: string; stage: Rect}> = ({tex
   // Already mostly in on frame 0, so the first frame is never a half-drawn banner.
   const enter = 0.7 + 0.3 * pop(frame, -4);
   const exit = easeOut(ramp(frame, HOOK_FRAMES - 10, 10));
-  const fontSize = fitFontSize(text, stage.width - 90, 62);
+  const fontSize = fitFontSize(text, stage.width - 90, 62, 'heavy');
   return (
     <div
       style={{

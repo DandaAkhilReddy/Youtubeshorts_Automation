@@ -1,0 +1,146 @@
+/**
+ * How a card (the box drawn for every node, actor and lane) spends its space.
+ *
+ * Pure numbers and functions: NodeCard draws from them, layouts that size cards
+ * themselves read them, and the storyboard lint uses them to tell an author that
+ * a label is too long for its box.
+ */
+import {TYPE} from '../theme';
+import {fitFontSize, fitsWidth, textWidth, type Fitted} from './text';
+
+export const CARD = {
+  /** Horizontal room the border and padding take out of a card. */
+  inset: 26,
+  /** Vertical room the border, padding and gaps take out of a card. */
+  chrome: 34,
+  /** Icon of a full-size card. */
+  icon: 86,
+  /** An icon is not drawn smaller than this; a card too short for it shows its label alone. */
+  iconMin: 36,
+  labelMax: TYPE.label,
+  /** Text on a diagram has to be readable on a phone held at arm's length. */
+  labelMin: TYPE.small,
+  subMax: 30,
+  subMin: TYPE.small,
+  lineHeight: 1.08,
+  subLineHeight: 1.2,
+} as const;
+
+export type CardText = {
+  label: Fitted;
+  /** Size of the second line; 0 when there is none. */
+  subSize: number;
+  /** Height of the label and the second line together. */
+  height: number;
+  /** False when the label or the second line is wider than the card even at its smallest size. */
+  fits: boolean;
+};
+
+export type CardTextOptions = {
+  /**
+   * Size of the label. Cards that are drawn together are given the same value
+   * (see `sharedLabelSize`), so no label is larger than its neighbours and
+   * similar labels break the same way. Without it the card picks its own.
+   */
+  labelMax?: number;
+  /** Height of the card, when it is already decided: a label only wraps if an icon still fits above it. */
+  height?: number;
+};
+
+/** Labels are set on two lines when that lets all of them be at least this much larger than on one. */
+const WRAP_GAIN = 1.1;
+
+/** A line of a broken label is at least this long: "Server 1" stays whole rather than leave a lone "1" on a line. */
+const SHORTEST_LINE = 3;
+
+/** The two halves of a label, broken at the space nearest its middle; null when it has no space worth breaking at. */
+function halves(label: string): [string, string] | null {
+  const middle = label.length / 2;
+  let split = -1;
+  for (let i = SHORTEST_LINE; i < label.length - SHORTEST_LINE; i++) {
+    if (label[i] === ' ' && (split < 0 || Math.abs(i - middle) < Math.abs(split - middle))) split = i;
+  }
+  return split < 0 ? null : [label.slice(0, split), label.slice(split + 1)];
+}
+
+type LabelRoom = {
+  /** Largest size at which the label fits on one line. */
+  oneLine: number;
+  /** The same for two lines, with room left for an icon; 0 when the label cannot be broken. */
+  twoLines: number;
+  parts: [string, string] | null;
+};
+
+function labelRoom(label: string, width: number, subHeight: number, height: number | undefined): LabelRoom {
+  const inner = width - CARD.inset;
+  const parts = halves(label);
+  // Height left for the label once the icon, the second line and the padding have theirs.
+  const room = height === undefined ? Infinity : height - CARD.chrome - CARD.iconMin - subHeight;
+  return {
+    // A label gives up size before the card gives up its icon, down to the smallest readable size.
+    oneLine: Math.max(CARD.labelMin, Math.min(room / CARD.lineHeight, fitFontSize(label, inner, CARD.labelMax))),
+    twoLines: parts ? Math.max(0, Math.min(room / (2 * CARD.lineHeight), ...parts.map((part) => fitFontSize(part, inner, CARD.labelMax)))) : 0,
+    parts,
+  };
+}
+
+/**
+ * One size for a set of labels: the largest at which every one of them fits on a
+ * single line, unless letting the long ones break makes them all clearly larger.
+ */
+function chooseSize(rooms: readonly LabelRoom[]): number {
+  const single = Math.min(CARD.labelMax, ...rooms.map((room) => room.oneLine));
+  const wrapped = Math.min(CARD.labelMax, ...rooms.map((room) => Math.max(room.oneLine, room.twoLines)));
+  return Math.max(CARD.labelMin, wrapped >= single * WRAP_GAIN ? wrapped : single);
+}
+
+const subSizeOf = (sub: string | undefined, width: number): number =>
+  sub ? Math.max(CARD.subMin, fitFontSize(sub, width - CARD.inset, CARD.subMax, 'mono')) : 0;
+
+/**
+ * How a card of this width sets its label and optional second line: the label
+ * on one line when it fits at its size, on two when only that fits.
+ */
+export function fitCardText(label: string, width: number, sub?: string, options: CardTextOptions = {}): CardText {
+  const inner = width - CARD.inset;
+  const subSize = subSizeOf(sub, width);
+  const subHeight = subSize * CARD.subLineHeight;
+  const room = labelRoom(label, width, subHeight, options.height);
+  const fontSize = Math.max(CARD.labelMin, Math.min(CARD.labelMax, options.labelMax ?? chooseSize([room])));
+  // A label too long for either at this size takes whichever overflows less; `fits` reports it.
+  const wrap = room.parts !== null && room.oneLine < fontSize - 0.01 && room.twoLines > room.oneLine;
+  const fitted: Fitted = {lines: wrap ? room.parts! : [label], fontSize};
+
+  return {
+    label: fitted,
+    subSize,
+    height: fitted.lines.length * fontSize * CARD.lineHeight + subHeight,
+    fits: fitsWidth(fitted, inner) && (!sub || textWidth(sub, subSize, 'mono') <= inner + 0.01),
+  };
+}
+
+/**
+ * One label size for cards that are drawn together. Pass it to every one of
+ * them as `labelMax`.
+ */
+export const sharedLabelSize = (cards: ReadonlyArray<{label: string; sub?: string; width: number; height?: number}>): number =>
+  chooseSize(cards.map((card) => labelRoom(card.label, card.width, subSizeOf(card.sub, card.width) * CARD.subLineHeight, card.height)));
+
+/**
+ * The smallest height at which a card of this width shows its text and an icon
+ * of the given scale. Layouts that place cards themselves use it so a wrapped
+ * label never squeezes the icon out.
+ */
+export function cardMinHeight(label: string, width: number, scale: number, sub?: string): number {
+  return Math.ceil(fitCardText(label, width, sub).height + Math.max(CARD.iconMin, CARD.icon * scale) + CARD.chrome);
+}
+
+/**
+ * Icon size in a card of this height. The icon gives way when the text needs the
+ * room, and is left out (0) when the card cannot hold even a small one, rather
+ * than push the label over the border.
+ */
+export function cardIconSize(height: number, textHeight: number, scale: number): number {
+  const room = height - textHeight - CARD.chrome;
+  return room < CARD.iconMin ? 0 : Math.round(Math.min(room, Math.max(CARD.iconMin, CARD.icon * scale)));
+}

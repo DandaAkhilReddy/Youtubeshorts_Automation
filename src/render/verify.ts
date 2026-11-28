@@ -100,8 +100,11 @@ export async function verifyShort(file: string, options: {deep?: boolean} = {}):
     check('loudness', integratedLufs >= -17 && integratedLufs <= -12, '-17 to -12 LUFS', `${integratedLufs} LUFS`);
     check('true peak', truePeakDb <= -0.5, 'at most -0.5 dBFS', `${truePeakDb} dBFS`);
 
-    // The narration must reach deep into the video. A track that goes quiet early means
+    // The sound must reach deep into the video. A track that goes quiet early means
     // the audio was cut somewhere, even if every duration above reads 59 s.
+    // This listens to the finished mix, where a music bed plays to the end whether or
+    // not anyone is speaking, so it says nothing about the narration. The voice is
+    // checked on its own before it is mixed: see voiceTrackProblem in src/tts/narrate.ts.
     const silence = await run(FFMPEG, ['-hide_banner', '-nostdin', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'silencedetect=noise=-45dB:d=0.5', '-f', 'null', '-']);
     const starts = [...silence.stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Number(m[1]));
     const ends = [...silence.stderr.matchAll(/silence_end: (-?[\d.]+)/g)].map((m) => Number(m[1]));
