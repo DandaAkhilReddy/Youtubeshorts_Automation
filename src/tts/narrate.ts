@@ -44,6 +44,8 @@ export type NarrateOptions = {
   config: Config;
   outputFile: string;
   cacheDir?: string;
+  /** Reuse the take already recorded for this exact narration and fail if there is none, instead of paying for a new one. */
+  cachedOnly?: boolean;
 };
 
 /** Generate (or reuse) the narration take and fit it to the timeline. */
@@ -65,7 +67,7 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
     seed: config.voice.seed,
   };
 
-  const take = await synthesizeWithBudget(request, cacheDir, characters);
+  const take = await synthesizeWithBudget(request, cacheDir, characters, options.cachedOnly ?? false);
   const samples = await decodeTake(take.audioFile);
   const takeSeconds = samples.length / SAMPLE_RATE;
 
@@ -106,9 +108,15 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
 }
 
 /** Refuse to start a take the account cannot pay for, instead of failing halfway through a daily run. */
-async function synthesizeWithBudget(request: TtsRequest, cacheDir: string, characters: number): Promise<TtsTake> {
+async function synthesizeWithBudget(request: TtsRequest, cacheDir: string, characters: number, cachedOnly: boolean): Promise<TtsTake> {
   const cached = findCachedTake(request, cacheDir);
   if (cached) return cached;
+  if (cachedOnly) {
+    throw new Error(
+      `No recorded take matches this ${LANGUAGE_INFO[request.language].name} narration: the script or the voice settings changed since it was recorded, or it never was. ` +
+        `Recording it costs about ${characters} ElevenLabs credits; run without the cached-only option once the owner agrees to that.`,
+    );
+  }
   const credits = await creditStatus();
   if (credits.remaining < characters) {
     throw new Error(

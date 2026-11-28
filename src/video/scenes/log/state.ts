@@ -29,6 +29,10 @@ export const TRUNCATE_VANISH = 8;
 export const TRUNCATE_STAGGER = 2;
 /** Frames between two lanes popping in at the start of a scene. */
 export const ENTRANCE_STAGGER = 2;
+/** With a head start, the last lane has been popping for at least this long by frame 0. */
+export const ENTRANCE_SETTLE = 6;
+/** How long the cross stays on a cell whose copy was lost. Same as a failed delivery in the diagram scene. */
+export const MISS_FRAMES = 26;
 /** Frames between two neighbouring empty cells of a lane fading in. */
 const CELL_STAGGER = 0.5;
 /** How long a note stays up. */
@@ -57,6 +61,8 @@ export type GhostState = {
   shake: number;
   /** 0..1 how far it has shrunk away. */
   vanish: number;
+  /** 0..1 how committed (green) it was when it was dropped, so it does not change face on its way out. */
+  committed: number;
 };
 
 export type CellState = {
@@ -66,7 +72,7 @@ export type CellState = {
   appear: number;
   entry: EntryState | null;
   ghost: GhostState | null;
-  /** 0..1 red flash when a copy headed for this cell was lost. */
+  /** 0..1 red cross when a copy headed for this cell was lost. */
   miss: number;
 };
 
@@ -209,7 +215,11 @@ export function computeLogState(visual: ResolvedLog, frame: number, options: Log
   for (const s of visual.steps) {
     if (s.do !== 'fail' && s.do !== 'recover') continue;
     const list = failEvents.get(s.lane) ?? [];
-    list.push({frame: s.frame, value: s.do === 'fail' ? 1 : 0});
+    const value = s.do === 'fail' ? 1 : 0;
+    // A lane that is already down cannot fail again, and one that is up has nothing to recover from:
+    // replaying either would shake or flash a lane whose state did not change.
+    if ((list[list.length - 1]?.value ?? 0) === value) continue;
+    list.push({frame: s.frame, value});
     failEvents.set(s.lane, list);
   }
   const isDownAt = (id: string, at: number): boolean => {
@@ -262,12 +272,14 @@ export function computeLogState(visual: ResolvedLog, frame: number, options: Log
             previous = depart;
             return {entry, slot: base + k, depart, arrival: depart + HOP_FRAMES};
           });
-          // All or nothing: a log with a hole in it would be a lie, so one verdict covers the whole batch.
-          const lost = isDownAt(id, s.frame) || isDownAt(id, flights[flights.length - 1]!.arrival);
+          // Copies that land before the target goes down stay. From the first one that finds it down, every
+          // later copy is lost too, even if the target is back by then: a log never has a hole in it.
+          let lost = isDownAt(id, s.frame);
 
           for (const flight of flights) {
             const key = `${stepIndex}-${target.index}-${flight.slot}`;
             const {depart, arrival, slot} = flight;
+            lost = lost || isDownAt(id, arrival);
             if (frame >= depart && frame < arrival) {
               const raw = (frame - depart) / HOP_FRAMES;
               packets.push({
@@ -322,7 +334,11 @@ export function computeLogState(visual: ResolvedLog, frame: number, options: Log
       case 'recover':
         break; // handled through failEvents
       case 'highlight':
-        for (const id of s.lanes) glows.set(id, {start: s.frame, end: null, color: hex(s.color, '')});
+        for (const id of s.lanes) {
+          const current = glows.get(id);
+          // A lane that already glows only changes colour; restarting the fade would make it blink.
+          glows.set(id, {start: current && current.end === null ? current.start : s.frame, end: null, color: hex(s.color, '')});
+        }
         break;
       case 'clear':
         for (const span of glows.values()) if (span.end === null) span.end = s.frame;
@@ -339,9 +355,14 @@ export function computeLogState(visual: ResolvedLog, frame: number, options: Log
   const commitPosition = slide(0, commits, frame);
   const lastCommit = commits[commits.length - 1];
 
+  // Frame 0 of the video is its poster frame. With a head start the stagger gives way, so that even the
+  // last lane is nearly in by then instead of half faded.
+  const laneCount = visual.lanes.length;
+  const stagger = lead > 0 && laneCount > 1 ? Math.min(ENTRANCE_STAGGER, Math.max(0, lead - ENTRANCE_SETTLE) / (laneCount - 1)) : ENTRANCE_STAGGER;
+
   const laneStates: LaneState[] = visual.lanes.map((def, index) => {
     const lane = lanes.get(def.id)!;
-    const start = index * ENTRANCE_STAGGER - lead;
+    const start = index * stagger - lead;
 
     let event: Move | null = null;
     for (const e of failEvents.get(def.id) ?? []) if (e.frame <= frame) event = e;
@@ -354,7 +375,7 @@ export function computeLogState(visual: ResolvedLog, frame: number, options: Log
       let ghost: Ghost | undefined;
       for (const g of lane.ghosts) if (g.slot === slot && frame < g.at + g.delay + TRUNCATE_HOLD + TRUNCATE_VANISH) ghost = g;
       let miss = 0;
-      for (const m of lane.misses) if (m.slot === slot) miss = Math.max(miss, bell(frame, m.frame, 18));
+      for (const m of lane.misses) if (m.slot === slot) miss = Math.max(miss, bell(frame, m.frame, MISS_FRAMES));
       cells.push({
         index: slot + 1,
         appear: fadeIn(frame, start + slot * CELL_STAGGER, FADE),
@@ -375,6 +396,7 @@ export function computeLogState(visual: ResolvedLog, frame: number, options: Log
               red: easeOut(ramp(frame, ghost.at, 5)),
               shake: shake(frame, ghost.at, TRUNCATE_HOLD + 2),
               vanish: easeIn(ramp(frame, ghost.at + ghost.delay + TRUNCATE_HOLD, TRUNCATE_VANISH)),
+              committed: clamp01(commitPosition - slot),
             }
           : null,
         miss,

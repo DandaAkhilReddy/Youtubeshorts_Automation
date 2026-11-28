@@ -420,12 +420,6 @@
               "w"
             ],
             "color": "green"
-          },
-          {
-            "at": "@end",
-            "do": "note",
-            "text": "One node owns every key",
-            "color": "green"
           }
         ]
       },

@@ -2,7 +2,6 @@ import React from 'react';
 import type {NodeKind} from '../../../core/storyboard';
 import {clamp01} from '../../kit/anim';
 import type {Box} from '../../kit/geometry';
-import {StatusMark} from '../../kit/icons';
 import {NodeCard} from '../../kit/NodeCard';
 import {fitLabel} from '../../kit/text';
 import {hexToRgba, theme} from '../../theme';
@@ -39,7 +38,9 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, co
   const energy = clamp01(glow + pulse);
   const down = failed > 0.5;
   const fitted = fitLabel(label, box.w - 26, 42, 30);
-  const markSize = 52;
+  // The block may sit on the very edge of the stage, so a cross cannot hang off a corner the way a badge
+  // would. The whole block is crossed out instead, corner to corner, behind the label.
+  const inset = Math.min(20, box.h * 0.2);
   return (
     <div
       style={{
@@ -72,38 +73,34 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, co
           fontWeight: 700,
           fontSize: fitted.fontSize,
           lineHeight: 1.08,
-          color: down ? hexToRgba(theme.fail, 0.92) : theme.text,
+          color: theme.text,
           textAlign: 'center',
           whiteSpace: 'nowrap',
         }}
       >
-        {fitted.lines.map((line, index) => (
-          <div key={index}>{line}</div>
-        ))}
-      </div>
-
-      {/* With no icon to cross out, the cross sits on the corner so the label stays readable. */}
-      {failed > 0.02 ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: -markSize * 0.3,
-            top: -markSize * 0.3,
-            width: markSize,
-            height: markSize,
-            borderRadius: '50%',
-            background: theme.bg,
-            border: `3.5px solid ${theme.fail}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: failed,
-            transform: `scale(${(0.5 + 0.5 * failed).toFixed(3)})`,
-          }}
-        >
-          <StatusMark type="fail" size={30} color={theme.fail} />
+        {failed > 0.02 ? (
+          <svg
+            width={box.w}
+            height={box.h}
+            viewBox={`0 0 ${box.w} ${box.h}`}
+            style={{position: 'absolute', left: -3.5, top: -3.5, opacity: 0.8 * failed, transform: `scale(${(0.5 + 0.5 * failed).toFixed(3)})`}}
+          >
+            <path
+              d={`M ${inset} ${inset} L ${box.w - inset} ${box.h - inset} M ${box.w - inset} ${inset} L ${inset} ${box.h - inset}`}
+              fill="none"
+              stroke={theme.fail}
+              strokeWidth={6}
+              strokeLinecap="round"
+            />
+          </svg>
+        ) : null}
+        {/* The shadow keeps the letters apart from the strokes of the cross they stand on. */}
+        <div style={{position: 'relative', textShadow: failed > 0.02 ? `0 0 4px ${theme.panel}, 0 0 8px ${theme.panel}, 0 0 12px ${theme.panel}` : undefined}}>
+          {fitted.lines.map((line, index) => (
+            <div key={index}>{line}</div>
+          ))}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 };

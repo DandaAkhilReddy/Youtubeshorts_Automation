@@ -30,9 +30,10 @@ export type ProduceOptions = {
   episode?: number | null;
   /**
    * "tts" generates the real voice-over (spends ElevenLabs credits unless cached).
+   * "cached" reuses the take already recorded for this narration and fails if there is none: free, for re-rendering.
    * "silent" skips the voice and times the animation from text length: free, for checking visuals.
    */
-  voice: 'tts' | 'silent';
+  voice: 'tts' | 'cached' | 'silent';
   concurrency?: number | null;
   onStage?: (stage: string) => void;
   onRenderProgress?: (fraction: number) => void;
@@ -95,9 +96,9 @@ export async function produceShort(options: ProduceOptions): Promise<ProduceResu
 
   let timing: VoiceTiming;
   let narration: NarrationResult | null = null;
-  if (options.voice === 'tts') {
+  if (options.voice !== 'silent') {
     stage('voice');
-    narration = await narrate({storyboard, language, config, outputFile: out.voice});
+    narration = await narrate({storyboard, language, config, outputFile: out.voice, cachedOnly: options.voice === 'cached'});
     timing = narration.timing;
     warnings.push(...narration.warnings);
   } else {
@@ -136,7 +137,7 @@ export async function produceShort(options: ProduceOptions): Promise<ProduceResu
 
   stage('verify');
   // A silent preview has no audible narration, so only the structural checks apply to it.
-  const verify = await verifyShort(out.video, {deep: options.voice === 'tts'});
+  const verify = await verifyShort(out.video, {deep: options.voice !== 'silent'});
   fs.writeFileSync(out.report, JSON.stringify({verify, narration: narration?.stats ?? null, mix, warnings}, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);
 

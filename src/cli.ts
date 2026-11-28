@@ -89,8 +89,10 @@ program
   .argument('<topic>', 'topic id')
   .option('-l, --language <code>', 'language to produce; repeat or comma-separate (default: all in config)', collectLanguages, [])
   .option('--silent', 'skip the voice-over: free, for checking visuals and timing only')
+  .option('--cached', 'reuse the voice take already recorded for this narration and fail if there is none: free, for re-rendering')
   .option('--concurrency <n>', 'frames rendered in parallel', Number)
-  .action(async (topic: string, options: {language: Language[]; silent?: boolean; concurrency?: number}) => {
+  .action(async (topic: string, options: {language: Language[]; silent?: boolean; cached?: boolean; concurrency?: number}) => {
+    if (options.silent && options.cached) throw new Error('Use either --silent or --cached, not both');
     const {loadConfig} = await import('./pipeline/config');
     const {produceShort} = await import('./pipeline/produce');
     const {loadCurriculumIfPresent} = await import('./pipeline/daily');
@@ -107,7 +109,7 @@ program
         language,
         config,
         episode: curriculum ? episodeNumber(curriculum, topic) : null,
-        voice: options.silent ? 'silent' : 'tts',
+        voice: options.silent ? 'silent' : options.cached ? 'cached' : 'tts',
         concurrency: options.concurrency ?? null,
         onStage: (stage) => console.log(`[${language}] ${stage}`),
         onRenderProgress: (fraction) => {

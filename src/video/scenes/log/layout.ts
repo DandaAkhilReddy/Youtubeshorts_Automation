@@ -216,4 +216,31 @@ export const boundaryX = (layout: LogLayout, count: number): number => {
   return left + count * pitch - gap / 2 + past * (gap / 2 + layout.trackPad + 3 + MARKER_HALF - gap);
 };
 
+export type CopyRun = {
+  x: number;
+  /** Y of the edge of the source cell the copy leaves from. */
+  edge: number;
+  down: boolean;
+  /** The drawn line, one piece per gap between two lanes, each from `start` to `tip` in the direction of travel. */
+  pieces: Array<{start: number; tip: number}>;
+};
+
+/**
+ * The vertical run a copy makes from lane `from` to the same cell of lane `to`.
+ * The line is cut into one piece per gap, so that it passes behind a lane in
+ * between instead of striking through its tape and its position numbers.
+ */
+export const copyRun = (layout: LogLayout, from: number, to: number, slot: number): CopyRun => {
+  const down = to >= from;
+  const half = layout.cell.height / 2;
+  const numbers = layout.index.room + 2;
+  const tape = layout.trackPad + 3;
+  const y = (lane: number): number => layout.rowY[lane] ?? 0;
+  const pieces: CopyRun['pieces'] = [];
+  for (let lane = from; lane !== to; lane += down ? 1 : -1) {
+    pieces.push(down ? {start: y(lane) + half + numbers, tip: y(lane + 1) - half - tape} : {start: y(lane) - half - tape, tip: y(lane - 1) + half + numbers});
+  }
+  return {x: cellCentre(layout, from, slot).x, edge: y(from) + (down ? half : -half), down, pieces};
+};
+
 export {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL};

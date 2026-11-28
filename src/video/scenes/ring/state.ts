@@ -42,6 +42,8 @@ const NOTE_FRAMES = 84;
 const TALLY_FRAMES = 110;
 const NEW_BADGE_FRAMES = 80;
 const FADE = 8;
+/** Frames a walking dot takes to fade when the ring changes before it arrives. */
+const CANCEL_FADE = 6;
 
 /** Colours given to nodes that do not name one. Red comes last because it reads as failure. */
 const DEFAULT_NODE_COLORS: ColorName[] = ['cyan', 'violet', 'amber', 'green', 'pink', 'blue', 'slate', 'red'];
@@ -182,7 +184,16 @@ export type RingStateOptions = {
 };
 
 type Span = {start: number; end: number | null; color: string};
-type Hop = {key: string; start: number; arrive: number; to: string | null; span: number; color: string};
+type Hop = {
+  key: string;
+  start: number;
+  arrive: number;
+  to: string | null;
+  span: number;
+  color: string;
+  /** Set when the ring changed under a dot that was still walking: it fades out where it is and never arrives. */
+  cancelledAt: number | null;
+};
 type KeyTrack = {
   placedAt: number | null;
   owner: string | null;
@@ -195,8 +206,12 @@ type KeyTrack = {
 };
 /** While keys move after a join or a leave, the keys that stay put step back. */
 type Focus = {start: number; end: number; bystanders: Set<string>};
-type Presence = {frame: number; joined: boolean};
+type Presence = {frame: number; joined: boolean; /** Joined after having left earlier in the scene. */ returning: boolean};
 type Tally = {key: string; moved: number; total: number; color: string; start: number; end: number};
+
+/** The part of a colour sweep, as fractions of its duration, during which it crosses one piece of the ring. */
+type SweepWindow = {from: number; to: number};
+const FULL_SWEEP: SweepWindow = {from: 0, to: 1};
 
 /** An effect that was cleared on the very frame it started is never drawn, not even as a blip. */
 const lived = (start: number, end: number | null): boolean => end === null || end > start;
@@ -221,6 +236,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
   const members = new Set(nodesDef.filter((node) => !node.hidden).map((node) => node.id));
   const memberList = (): typeof nodesDef => nodesDef.filter((node) => members.has(node.id));
   const presence = new Map<string, Presence>();
+  const departed = new Set<string>();
 
   const tracks = new Map<string, KeyTrack>(keysDef.map((key) => [key.id, {placedAt: null, owner: null, base: UNOWNED_COLOR, seated: false, hops: [], flashes: []}]));
   const focuses: Focus[] = [];
@@ -237,7 +253,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
     const previous = sorted[(index - 1 + sorted.length) % sorted.length]!;
     const span = sorted.length === 1 ? 360 : clockwise(previous.pos, node.pos);
     if (span === 0) return [];
-    return [{end: node, from: previous.pos, span, owner: ownerOf(node.pos, memberList())?.id ?? null, prev: null as string | null, changedAt: -Infinity}];
+    return [{end: node, from: previous.pos, span, owner: ownerOf(node.pos, memberList())?.id ?? null, prev: null as string | null, changedAt: -Infinity, window: FULL_SWEEP}];
   });
 
   const hop = (keyId: string, start: number, to: string | null): Hop => {
@@ -251,11 +267,12 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
       to,
       span,
       color: to === null ? UNOWNED_COLOR : colorOfNode.get(to)!,
+      cancelledAt: null,
     };
   };
 
   /** Re-home every placed key after the membership changed at `at`. */
-  const rehome = (at: number, delay: number, tallyColor: (movedTo: string | null) => string, stepIndex: number): void => {
+  const rehome = (at: number, delay: number, tallyColor: (movedTo: string | null) => string, stepIndex: number, wasEmpty = false): void => {
     const list = memberList();
     const movers: Array<{id: string; to: string | null; distance: number}> = [];
     const bystanders = new Set<string>();
@@ -265,11 +282,25 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
       if (track.placedAt === null) continue;
       const next = ownerOf(key.pos, list);
       const nextId = next?.id ?? null;
+      // A key that is still on its way in has shown no owner yet. Whatever the ring
+      // looks like when its first dot sets off is simply where it goes: it neither
+      // moved nor stayed, so it is not counted and not pushed into the background.
+      const firstWalkAt = track.placedAt + WALK_DELAY;
+      if (!track.seated && firstWalkAt > at) {
+        if (nextId !== track.owner) {
+          track.owner = nextId;
+          track.hops = nextId === null ? [] : [hop(key.id, firstWalkAt, nextId)];
+        }
+        continue;
+      }
       if (nextId === track.owner) {
         bystanders.add(key.id);
         continue;
       }
       track.owner = nextId;
+      for (const earlier of track.hops) {
+        if (earlier.cancelledAt === null && earlier.start <= at && earlier.arrive > at) earlier.cancelledAt = at;
+      }
       const pending = track.hops[track.hops.length - 1];
       if (pending && pending.start > at) {
         // Its dot has not set off yet: send it straight to the right node instead of walking twice.
@@ -293,18 +324,41 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
     if (movers.length > 0 && bystanders.size > 0) {
       focuses.push({start: at + 3, end: lastArrival + 14, bystanders});
     }
-    for (const piece of pieces) {
-      const owner = ownerOf(piece.end.pos, list)?.id ?? null;
-      if (owner === piece.owner) continue;
-      piece.prev = piece.owner;
-      piece.owner = owner;
-      piece.changedAt = at + delay;
+    // A membership change hands an unbroken run of pieces to a new owner. The new
+    // colour crosses the run in one clockwise sweep, towards the node the keys are
+    // walking to, instead of every piece filling in on its own.
+    const size = pieces.length;
+    const nextOwner = pieces.map((piece) => ownerOf(piece.end.pos, list)?.id ?? null);
+    const changed = pieces.map((piece, i) => nextOwner[i] !== piece.owner);
+    let first = changed.findIndex((isChanged, i) => isChanged && !changed[(i - 1 + size) % size]);
+    // The whole ring changed hands: the sweep ends at the new owner.
+    if (first < 0 && changed[0]) first = (pieces.findIndex((piece) => piece.end.id === nextOwner[0]) + 1) % size;
+    let run: number[] = [];
+    const sweepRun = (): void => {
+      const length = run.reduce((sum, i) => sum + pieces[i]!.span, 0);
+      let covered = 0;
+      for (const i of run) {
+        const piece = pieces[i]!;
+        piece.prev = piece.owner;
+        piece.owner = nextOwner[i] ?? null;
+        piece.changedAt = at + delay;
+        piece.window = {from: covered / length, to: (covered + piece.span) / length};
+        covered += piece.span;
+      }
+      run = [];
+    };
+    for (let n = 0; first >= 0 && n < size; n++) {
+      const i = (first + n) % size;
+      if (changed[i]) run.push(i);
+      else sweepRun();
     }
+    sweepRun();
     const moved = movers.length + redirected;
     const total = moved + bystanders.size;
-    // On an empty ring the keys have lost their owner, not moved to another one.
+    // Keys that lose their last node, or find the first one, changed from or to
+    // having no owner at all. "Moved" would be the wrong word for either.
     tally.current =
-      total > 0 && list.length > 0
+      total > 0 && list.length > 0 && !wasEmpty
         ? {key: `tally-${stepIndex}`, moved, total, color: tallyColor(movers[0]?.to ?? null), start: at + delay + 2, end: at + delay + 2 + TALLY_FRAMES}
         : null;
   };
@@ -317,6 +371,8 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
         // all along: a topic told over several ring scenes must not replay every
         // drop and walk each time the scene changes. They come in with the nodes.
         const opening = s.frame <= 0;
+        // The count of an earlier join or leave says nothing about keys that land or are looked up now.
+        if (tally.current) tally.current.end = Math.min(tally.current.end, s.frame);
         s.keys.forEach((keyId, order) => {
           const key = keyById.get(keyId);
           const track = tracks.get(keyId);
@@ -343,21 +399,28 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
       case 'add': {
         const node = nodeById.get(s.node);
         if (!node || members.has(node.id)) break;
+        const wasEmpty = members.size === 0;
         members.add(node.id);
-        presence.set(node.id, {frame: s.frame, joined: true});
-        rehome(s.frame, ADD_DELAY, () => colorOfNode.get(node.id)!, stepIndex);
+        presence.set(node.id, {frame: s.frame, joined: true, returning: departed.has(node.id)});
+        rehome(s.frame, ADD_DELAY, () => colorOfNode.get(node.id)!, stepIndex, wasEmpty);
         break;
       }
       case 'remove': {
         const node = nodeById.get(s.node);
         if (!node || !members.has(node.id)) break;
         members.delete(node.id);
-        presence.set(node.id, {frame: s.frame, joined: false});
+        departed.add(node.id);
+        presence.set(node.id, {frame: s.frame, joined: false, returning: false});
         rehome(s.frame, REMOVE_DELAY, (movedTo) => (movedTo ? colorOfNode.get(movedTo)! : COLOR_HEX.slate), stepIndex);
         break;
       }
       case 'highlight':
-        for (const id of s.ids) glows.set(id, {start: s.frame, end: null, color: s.color ? COLOR_HEX[s.color] : ''});
+        for (const id of s.ids) {
+          const lit = glows.get(id);
+          // Highlighting what already glows only changes its colour; restarting the fade would blink.
+          const start = lit && lit.end === null ? lit.start : s.frame;
+          glows.set(id, {start, end: null, color: s.color ? COLOR_HEX[s.color] : ''});
+        }
         break;
       case 'arc':
         litArcs.push({
@@ -383,7 +446,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
     }
   });
 
-  const allHops = [...tracks.values()].flatMap((track) => track.hops);
+  const allHops = [...tracks.values()].flatMap((track) => track.hops).filter((h) => h.cancelledAt === null);
   const arrivalPulse = (nodeId: string): number =>
     allHops.reduce((strongest, h) => (h.to === nodeId ? Math.max(strongest, bell(frame, h.arrive - 1, 14)) : strongest), 0);
 
@@ -404,7 +467,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
       appear = pop(frame, event.frame);
       pulse += bell(frame, event.frame + 2, 26);
       const badgeAppear = pop(frame, event.frame + 5) * (1 - easeOut(ramp(frame, event.frame + NEW_BADGE_FRAMES, FADE)));
-      if (badgeAppear > 0.01) badge = {text: 'new', color: COLOR_HEX.green, appear: badgeAppear};
+      if (badgeAppear > 0.01) badge = {text: event.returning ? 'back' : 'new', color: COLOR_HEX.green, appear: badgeAppear};
     } else {
       appear = 1 - easeOut(ramp(frame, event.frame + LEAVE_HOLD, LEAVE_FADE));
       failed = easeOut(ramp(frame, event.frame, 8));
@@ -433,6 +496,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
     let flash = 0;
     // Applied in step order, so a later change of owner always wins over an earlier, slower dot.
     for (const h of track.hops) {
+      if (h.cancelledAt !== null) continue;
       color = mixHex(color, h.color, ramp(frame, h.arrive, RECOLOR_FRAMES));
       flash = Math.max(flash, bell(frame, h.arrive - 1, 16));
     }
@@ -465,7 +529,9 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
       if (h.to === null || frame < h.start) continue;
       const duration = h.arrive - h.start;
       const raw = clamp01((frame - h.start) / duration);
-      const trace = frame < h.arrive ? 1 : 1 - ramp(frame, h.arrive, 12);
+      const cancelled = h.cancelledAt !== null && frame >= h.cancelledAt;
+      const fade = cancelled ? 1 - ramp(frame, h.cancelledAt!, CANCEL_FADE) : 1;
+      const trace = cancelled ? fade : frame < h.arrive ? 1 : 1 - ramp(frame, h.arrive, 12);
       if (trace <= 0) continue;
       walks.push({
         key: h.key,
@@ -475,7 +541,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
         span: h.span,
         t: easeInOut(raw),
         color: h.color,
-        head: frame < h.arrive ? Math.min(1, raw * 6) : 0,
+        head: frame < h.arrive ? Math.min(1, raw * 6) * fade : 0,
         trace,
       });
     }
@@ -489,7 +555,10 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
     owner: piece.owner,
     color: piece.owner === null ? null : colorOfNode.get(piece.owner)!,
     prevColor: piece.prev === null ? null : colorOfNode.get(piece.prev)!,
-    sweep: piece.changedAt === -Infinity ? 1 : easeInOut(ramp(frame, piece.changedAt, ARC_SWEEP_FRAMES)),
+    sweep:
+      piece.changedAt === -Infinity
+        ? 1
+        : clamp01((easeInOut(ramp(frame, piece.changedAt, ARC_SWEEP_FRAMES)) - piece.window.from) / Math.max(1e-6, piece.window.to - piece.window.from)),
     opacity: tint,
   }));
 

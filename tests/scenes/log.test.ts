@@ -7,11 +7,13 @@ import type {ColorName} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import {fitLabel, textWidth} from '../../src/video/kit/text';
-import {DEFAULT_CAPACITY, MARKER_HALF, boundaryX, cellCentre, layoutLog} from '../../src/video/scenes/log/layout';
+import {DEFAULT_CAPACITY, MARKER_HALF, boundaryX, cellCentre, copyRun, layoutLog} from '../../src/video/scenes/log/layout';
 import {
+  ENTRANCE_SETTLE,
   ENTRANCE_STAGGER,
   HOP_FRAMES,
   LAND_EARLY,
+  MISS_FRAMES,
   MOVE_FRAMES,
   NOTE_FRAMES,
   REPLICATE_STAGGER,
@@ -216,6 +218,10 @@ describe('computeLogState: replicate', () => {
 
     it('leaves the dead lane empty, flashes the cells that missed out, and still fills the live one', () => {
       expect(lane(at(down, F + HOP_FRAMES + 6), 'c').cells[0]!.miss).toBeGreaterThan(0.5);
+      // The cross is up for as long as a failed delivery is in the diagram scene, then gone.
+      const lastMiss = F + 2 * REPLICATE_STAGGER + HOP_FRAMES - 2;
+      expect(lane(at(down, lastMiss + MISS_FRAMES - 1), 'c').cells[2]!.miss).toBeGreaterThan(0);
+      expect(lane(at(down, lastMiss + MISS_FRAMES), 'c').cells.every((cell) => cell.miss === 0)).toBe(true);
       const state = at(down, 190);
       expect(texts(state, 'c')).toEqual([null, null, null, null, null, null]);
       expect(lane(state, 'c').cells.every((cell) => cell.miss === 0)).toBe(true);
@@ -227,11 +233,48 @@ describe('computeLogState: replicate', () => {
     });
   });
 
-  it('loses the whole batch when the target fails while the copies are in flight', () => {
+  it('loses the whole batch when the target fails before the first copy lands', () => {
     const mid = visual([...seeded, {frame: F, do: 'replicate', from: 'a', to: ['c']}, {frame: F + 10, do: 'fail', lane: 'c'}]);
     // Decided at send time, from the future failure: the state before the failure must not show entries landing.
     expect(texts(at(mid, F + 9), 'c')).toEqual([null, null, null, null, null, null]);
     expect(texts(at(mid, F + 60), 'c')).toEqual([null, null, null, null, null, null]);
+  });
+
+  describe('to a lane that fails part of the way through the batch', () => {
+    // Copies land at F+16, F+19 and F+22. The lane goes down at F+18 and is back at F+21.
+    const failAt = F + HOP_FRAMES + 2;
+    const part = visual([
+      ...seeded,
+      {frame: F, do: 'replicate', from: 'a', to: ['c']},
+      {frame: failAt, do: 'fail', lane: 'c'},
+      {frame: failAt + 3, do: 'recover', lane: 'c'},
+      {frame: 200, do: 'replicate', from: 'a', to: ['c']},
+    ]);
+    const cells = (frame: number) => lane(at(part, frame), 'c').cells;
+
+    it('keeps the copy that landed while the lane was still up, and never shows it turning red', () => {
+      const first = (frame: number) => at(part, frame).packets.find((p) => p.slot === 0)!;
+      for (let frame = F; frame < F + HOP_FRAMES; frame++) expect(first(frame)).toMatchObject({color: COLOR_HEX.cyan});
+      expect(first(F + HOP_FRAMES - 1).opacity).toBe(1);
+      expect(cells(failAt - 1)[0]!.entry).toMatchObject({text: 'x'});
+      expect(cells(F + 60)[0]!.entry).toMatchObject({text: 'x', appear: expect.closeTo(1, 2)});
+      for (let frame = F; frame < F + 60; frame++) expect(cells(frame)[0]!.miss).toBe(0);
+    });
+
+    it('loses the copy that finds the lane down, and every copy after it even though the lane is back', () => {
+      expect(texts(at(part, F + 60), 'c')).toEqual(['x', null, null, null, null, null]);
+      expect(cells(F + HOP_FRAMES + REPLICATE_STAGGER + 6)[1]!.miss).toBeGreaterThan(0.5);
+      expect(cells(F + HOP_FRAMES + 2 * REPLICATE_STAGGER + 6)[2]!.miss).toBeGreaterThan(0.5);
+      const third = at(part, F + 2 * REPLICATE_STAGGER + HOP_FRAMES - 1).packets.find((p) => p.slot === 2)!;
+      expect(third.color).toBe(theme.fail);
+      expect(third.opacity).toBeLessThan(0.3);
+    });
+
+    it('never leaves a hole: the next replicate sends exactly the rest', () => {
+      const resent = at(part, 200 + REPLICATE_STAGGER + 1).packets.map((p) => p.slot).sort();
+      expect(resent).toEqual([1, 2]);
+      expect(texts(at(part, 260), 'c').slice(0, 4)).toEqual(['x', 'y', 'z', null]);
+    });
   });
 
   it('sends nothing from a lane that is down', () => {
@@ -399,6 +442,15 @@ describe('computeLogState: truncate', () => {
     expect(third(free).ghost).toBeNull();
   });
 
+  it('keeps a committed entry green until the red takes over, instead of flashing back to its own colour', () => {
+    const committed = visual([...v.steps.slice(0, 4), {frame: 40, do: 'commit', index: 3}, {frame: F, do: 'truncate', lane: 'a', count: 2}]);
+    const ghosts = lane(at(committed, F), 'a').cells.map((c) => c.ghost);
+    expect(ghosts[2]).toMatchObject({text: '3', committed: 1, red: 0});
+    expect(ghosts[3]).toMatchObject({text: '4', committed: 0, red: 0});
+    // One frame earlier the same cell was a committed entry: no change of face across the step.
+    expect(lane(at(committed, F - 1), 'a').cells[2]!.entry).toMatchObject({text: '3', committed: 1});
+  });
+
   it('lets a replica take the right entries afterwards', () => {
     const repair = visual([append(0, 'a', 'x'), append(0, 'a', 'y'), append(0, 'b', 'x'), append(0, 'b', 'bad'), append(0, 'b', 'bad'), {frame: F, do: 'truncate', lane: 'b', count: 2}, {frame: 150, do: 'replicate', from: 'a', to: ['b']}]);
     expect(texts(at(repair, 220), 'b')).toEqual(['x', 'y', null, null, null, null]);
@@ -431,6 +483,36 @@ describe('computeLogState: fail and recover', () => {
   });
 });
 
+describe('computeLogState: fail and recover that change nothing', () => {
+  it('ignores a recover on a lane that never failed', () => {
+    const v = visual([...seeded, {frame: 100, do: 'recover', lane: 'b'}]);
+    for (let frame = 95; frame < 130; frame++) {
+      expect(lane(at(v, frame), 'b')).toMatchObject({failed: 0, shake: 0, pulse: 0});
+    }
+  });
+
+  it('does not shake or fade a lane again when it fails twice', () => {
+    const once = visual([...seeded, {frame: 100, do: 'fail', lane: 'b'}]);
+    const twice = visual([...seeded, {frame: 100, do: 'fail', lane: 'b'}, {frame: 150, do: 'fail', lane: 'b'}]);
+    for (let frame = 148; frame < 170; frame++) {
+      expect(lane(at(twice, frame), 'b')).toMatchObject({failed: 1, shake: 0});
+      expect(at(twice, frame)).toEqual(at(once, frame));
+    }
+  });
+
+  it('does not ping a lane again when it recovers twice', () => {
+    const v = visual([...seeded, {frame: 100, do: 'fail', lane: 'b'}, {frame: 150, do: 'recover', lane: 'b'}, {frame: 200, do: 'recover', lane: 'b'}]);
+    for (let frame = 198; frame < 230; frame++) {
+      expect(lane(at(v, frame), 'b')).toMatchObject({failed: 0, pulse: 0});
+    }
+  });
+
+  it('still lets a copy through after a redundant recover', () => {
+    const v = visual([...seeded, {frame: 90, do: 'recover', lane: 'c'}, {frame: 100, do: 'replicate', from: 'a', to: ['c']}]);
+    expect(texts(at(v, 160), 'c').slice(0, 3)).toEqual(['x', 'y', 'z']);
+  });
+});
+
 describe('computeLogState: highlight, clear and note', () => {
   const v = visual([
     {frame: 100, do: 'highlight', lanes: ['a', 'b'], color: 'green'},
@@ -448,6 +530,31 @@ describe('computeLogState: highlight, clear and note', () => {
     expect(lane(at(v, 199), 'b').glow).toBe(1);
     expect(lane(at(v, 204), 'b').glow).toBeLessThan(0.5);
     expect(at(v, 208).lanes.every((l) => l.glow === 0)).toBe(true);
+  });
+
+  it('does not blink when a lane that already glows is highlighted again, and takes the new colour', () => {
+    const again = visual([
+      {frame: 100, do: 'highlight', lanes: ['a']},
+      {frame: 150, do: 'highlight', lanes: ['a', 'b'], color: 'amber'},
+    ]);
+    for (let frame = 149; frame < 160; frame++) expect(lane(at(again, frame), 'a').glow).toBe(1);
+    expect(lane(at(again, 149), 'a').glowColor).toBe(COLOR_HEX.cyan);
+    expect(lane(at(again, 150), 'a').glowColor).toBe(COLOR_HEX.amber);
+    // The lane that joins fades in as usual.
+    expect(lane(at(again, 150), 'b').glow).toBe(0);
+    expect(lane(at(again, 158), 'b')).toMatchObject({glow: 1, glowColor: COLOR_HEX.amber});
+  });
+
+  it('fades in afresh when a lane is highlighted again after a clear', () => {
+    const again = visual([
+      {frame: 100, do: 'highlight', lanes: ['a']},
+      {frame: 150, do: 'clear'},
+      {frame: 200, do: 'highlight', lanes: ['a']},
+    ]);
+    expect(lane(at(again, 199), 'a').glow).toBe(0);
+    expect(lane(at(again, 200), 'a').glow).toBe(0);
+    expect(lane(at(again, 204), 'a').glow).toBeGreaterThan(0.5);
+    expect(lane(at(again, 208), 'a').glow).toBe(1);
   });
 
   it('shows one note at a time: a newer note replaces the older one', () => {
@@ -605,7 +712,37 @@ describe('computeLogState: entrance', () => {
     expect(lead.lanes[0]!.appear).toBeGreaterThan(0.8);
     expect(lead.lanes.every((l) => l.appear > 0)).toBe(true);
     expect(lead.lanes[0]!.cells.every((cell) => cell.appear > 0.5)).toBe(true);
-    expect(computeLogState(v, 3, {entranceLead: 9})).toEqual(computeLogState(v, 12, {entranceLead: 0}));
+    // The first lane is simply that many frames ahead.
+    expect(computeLogState(v, 3, {entranceLead: 9}).lanes[0]).toEqual(computeLogState(v, 12, {entranceLead: 0}).lanes[0]);
+  });
+
+  it('has every lane nearly in at frame 0 of the video, however many there are', () => {
+    for (const count of [1, 2, 3, 4]) {
+      const v = visual([], largestLanes.slice(0, count), 8);
+      const start = computeLogState(v, 0, {entranceLead: 9});
+      for (const l of start.lanes) {
+        expect(l.appear).toBeGreaterThan(0.85);
+        expect(l.cells.every((cell) => cell.appear > 0.5)).toBe(true);
+      }
+      // The last lane has been popping for at least ENTRANCE_SETTLE frames by then.
+      expect(computeLogState(v, -ENTRANCE_SETTLE + 1, {entranceLead: 9}).lanes[count - 1]!.appear).toBeGreaterThan(0);
+    }
+    // Four lanes do not fit the usual stagger into nine frames: they still come one after another, only closer together.
+    const four = (frame: number) => computeLogState(visual([], largestLanes, 8), frame, {entranceLead: 9}).lanes.map((l) => l.appear);
+    expect(four(-ENTRANCE_SETTLE)[3]).toBe(0);
+    const early = four(-ENTRANCE_SETTLE + 1);
+    expect(early[0]!).toBeGreaterThan(early[1]!);
+    expect(early[1]!).toBeGreaterThan(early[2]!);
+    expect(early[2]!).toBeGreaterThan(early[3]!);
+  });
+
+  it('keeps the usual stagger when the head start is long enough for it, and without a head start', () => {
+    const v = visual([], largestLanes, 8);
+    const long = computeLogState(v, 0, {entranceLead: 30});
+    const none = computeLogState(v, 30, {entranceLead: 0});
+    expect(long).toEqual(none);
+    expect(computeLogState(v, 3 * ENTRANCE_STAGGER, {}).lanes[3]!.appear).toBe(0);
+    expect(computeLogState(v, 3 * ENTRANCE_STAGGER + 1, {}).lanes[3]!.appear).toBeGreaterThan(0);
   });
 });
 
@@ -768,6 +905,38 @@ describe('layoutLog', () => {
     }
   });
 
+  it.each(cases)('%s: the path of a copy is drawn only in the gaps between lanes', (_name, stage, v, chrome) => {
+    const layout = layoutLog(v, stage);
+    const count = v.lanes.length;
+    const half = layout.cell.height / 2;
+    for (let from = 0; from < count; from++) {
+      for (let to = 0; to < count; to++) {
+        const slot = layout.capacity - 1;
+        const run = copyRun(layout, from, to, slot);
+        expect(run.x).toBe(cellCentre(layout, from, slot).x);
+        expect(run.pieces).toHaveLength(Math.abs(to - from));
+        if (from === to) continue;
+        expect(run.down).toBe(to > from);
+        expect(run.edge).toBe(layout.rowY[from]! + (run.down ? half : -half));
+        run.pieces.forEach((piece, i) => {
+          const upper = Math.min(from, to) + (run.down ? i : run.pieces.length - 1 - i);
+          const top = Math.min(piece.start, piece.tip);
+          const bottom = Math.max(piece.start, piece.tip);
+          // Below the position numbers of the lane above the gap, above the tape of the lane below it.
+          expect(top).toBeGreaterThan(layout.rowY[upper]! + half + layout.index.room);
+          expect(bottom).toBeLessThan(layout.rowY[upper + 1]! - half - layout.trackPad);
+          // Room for the line and its arrowhead.
+          expect(bottom - top).toBeGreaterThan(30);
+          expect((piece.tip - piece.start) * (run.down ? 1 : -1)).toBeGreaterThan(0);
+        });
+        // The last piece ends at the target.
+        const tip = run.pieces[run.pieces.length - 1]!.tip;
+        expect(Math.abs(tip - layout.rowY[to]!)).toBeLessThan(half + layout.index.room + 4);
+      }
+    }
+    expect(chrome).toBe(v.steps.some((s) => s.do === 'commit'));
+  });
+
   it('gives one lane of four cells much bigger cells than four lanes of eight', () => {
     const lost = layoutLog(scene(1, 4, {long: false, chrome: false, icons: true}), STAGE);
     const dense = layoutLog(scene(4, 8, {long: true, chrome: true, icons: true}), STAGE);
@@ -798,7 +967,7 @@ describe('layoutLog', () => {
 });
 
 describe('log fixtures', () => {
-  const fixtures = ['log-replication.json', 'log-crowded.json'];
+  const fixtures = ['log-replication.json', 'log-crowded.json', 'log-review.json'];
 
   const load = (name: string) => {
     const file = path.join(import.meta.dirname, '..', 'fixtures', name);
@@ -843,6 +1012,43 @@ describe('log fixtures', () => {
 
     for (const id of ['old', 'new', 'f']) expect(texts(conflict!, id)).toEqual(['x=1', 'y=2', null, null, null, null]);
     expect(conflict!.commit).toMatchObject({position: 2});
+  });
+
+  it('log-review.json uses every step type at the limits of the schema, and ends up where it says', () => {
+    const scenes = load('log-review.json').scenes;
+    const logs = scenes.map((scene) => {
+      if (scene.visual.type !== 'log') throw new Error('expected a log scene');
+      return {visual: scene.visual, duration: scene.durationInFrames};
+    });
+    const used = new Set(logs.flatMap(({visual: v}) => v.steps.map((s) => s.do)));
+    expect([...used].sort()).toEqual(['append', 'clear', 'commit', 'fail', 'highlight', 'note', 'read', 'recover', 'replicate', 'truncate']);
+    expect(logs.map(({visual: v}) => v.lanes.length).sort()).toEqual([1, 2, 3, 4]);
+    expect(logs.every(({visual: v}) => v.steps.length >= 15)).toBe(true);
+    // A step on the first frame of a scene, two steps on one frame, and a step close to the end of a scene.
+    expect(logs[0]!.visual.steps.filter((s) => s.frame === 0)).toHaveLength(2);
+    expect(logs.some(({visual: v, duration}) => v.steps.some((s) => duration - s.frame < 30))).toBe(true);
+
+    const end = logs.map(({visual: v, duration}) => computeLogState(v, duration - 1));
+    const [store, segment, replica, quorum] = end;
+    expect(lane(store!, 'proj').length).toBe(8);
+    expect(lane(store!, 'audit').length).toBe(0);
+    expect(lane(store!, 'search').failed).toBe(1);
+    expect(store!.commit).toMatchObject({position: 8});
+    expect(lane(store!, 'audit').pointer).toMatchObject({slot: 7, index: 8});
+
+    expect(texts(segment!, 'seg')).toEqual(['a', 'bb', 'ccc', 'dddd', 'eeeee', 'f2', null, null]);
+    expect(lane(segment!, 'seg').pointer).toMatchObject({index: 1});
+
+    // The copy sent while the replica was down is lost; the one after it recovered arrives.
+    const lost = logs[2]!.visual.steps.filter((s) => s.do === 'replicate')[1]!.frame;
+    const during = computeLogState(logs[2]!.visual, lost + SOURCE_SETTLE + HOP_FRAMES + 4);
+    expect(lane(during, 'r').cells[2]).toMatchObject({entry: null});
+    expect(lane(during, 'r').cells[2]!.miss).toBeGreaterThan(0.5);
+    expect(texts(replica!, 'r')).toEqual(['INS', 'UPD', 'DEL', null, null]);
+    expect(lane(replica!, 'r').failed).toBe(0);
+
+    for (const id of ['f1', 'lead', 'f2']) expect(texts(quorum!, id).slice(0, 5)).toEqual(['x=1', 'y=2', 'z=3', 'w=4', null]);
+    expect(quorum!.commit).toMatchObject({position: 4});
   });
 
   it('log-crowded.json reaches every extreme: full lanes, a refused append, a lost copy', () => {

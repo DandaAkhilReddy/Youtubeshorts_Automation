@@ -4,10 +4,11 @@ import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedLog} from '../../../core/resolve';
 import {clamp01, lerp} from '../../kit/anim';
 import {arrowHead} from '../../kit/geometry';
+import {StatusMark} from '../../kit/icons';
 import {fitFontSize, textWidth} from '../../kit/text';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
 import {LaneLabel} from './LaneLabel';
-import {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, layoutLog, type LogLayout} from './layout';
+import {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, copyRun, layoutLog, type LogLayout} from './layout';
 import {computeLogState, type CellState, type EntryState, type GhostState} from './state';
 
 export type LogSceneProps = {
@@ -103,14 +104,28 @@ const Ghost: React.FC<{ghost: GhostState; radius: number; type: Type}> = ({ghost
     }}
   >
     <Block face={pendingFace(ghost.color)} radius={radius} type={type} opacity={1} text={ghost.text} />
+    <Block face={committedFace} radius={radius} type={type} opacity={ghost.committed} text={ghost.text} />
     <Block face={doomedFace} radius={radius} type={type} opacity={ghost.red} text={ghost.text} />
   </div>
+);
+
+/** Red flash over a cell that turned something away. */
+const Alarm: React.FC<{strength: number; radius: number}> = ({strength, radius}) => (
+  <div
+    style={{
+      position: 'absolute',
+      inset: -3,
+      borderRadius: radius + 3,
+      border: `4px solid ${hexToRgba(theme.fail, strength)}`,
+      background: hexToRgba(theme.fail, 0.3 * strength),
+      boxShadow: `0 0 ${(26 * strength).toFixed(1)}px ${hexToRgba(theme.fail, 0.6 * strength)}`,
+    }}
+  />
 );
 
 const Cell: React.FC<{cell: CellState; layout: LogLayout; lane: number; warn: number; pointed: boolean}> = ({cell, layout, lane, warn, pointed}) => {
   const {width, height, radius} = layout.cell;
   const centre = cellCentre(layout, lane, cell.index - 1);
-  const alarm = Math.max(cell.miss, warn);
   const type = {size: layout.entryFont, tracking: layout.entryTracking};
   return (
     <>
@@ -127,19 +142,8 @@ const Cell: React.FC<{cell: CellState; layout: LogLayout; lane: number; warn: nu
         />
         {cell.ghost ? <Ghost ghost={cell.ghost} radius={radius} type={type} /> : null}
         {cell.entry ? <Entry entry={cell.entry} radius={radius} type={type} /> : null}
-        {/* Rejections flash over whatever the cell holds: a full lane's last cell is never empty. */}
-        {alarm > 0.02 ? (
-          <div
-            style={{
-              position: 'absolute',
-              inset: -3,
-              borderRadius: radius + 3,
-              border: `4px solid ${hexToRgba(theme.fail, alarm)}`,
-              background: hexToRgba(theme.fail, 0.3 * alarm),
-              boxShadow: `0 0 ${(26 * alarm).toFixed(1)}px ${hexToRgba(theme.fail, 0.6 * alarm)}`,
-            }}
-          />
-        ) : null}
+        {/* A refused append flashes over whatever the cell holds: a full lane's last cell is never empty. */}
+        {warn > 0.02 ? <Alarm strength={warn} radius={radius} /> : null}
       </div>
       <div
         style={{
@@ -173,34 +177,28 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
   const tracksWidth = layout.capacity * cell.pitch - cell.gap + 2 * layout.trackPad;
   const r = layout.packetRadius;
 
-  /**
-   * The vertical run a copy makes between two cells of the same column: `edge`
-   * is where it leaves its source cell; the drawn line runs from `start` to
-   * `tip`, clear of the position numbers that hang under every row.
-   */
-  const run = (from: number, to: number, slot: number): {x: number; edge: number; start: number; tip: number; down: boolean} => {
-    const a = cellCentre(layout, from, slot);
-    const b = cellCentre(layout, to, slot);
-    const down = b.y >= a.y;
-    const half = cell.height / 2;
-    const numbers = layout.index.room + 2;
-    const tape = layout.trackPad + 3;
-    return down
-      ? {x: a.x, edge: a.y + half, start: a.y + half + numbers, tip: b.y - half - tape, down}
-      : {x: a.x, edge: a.y - half, start: a.y - half - tape, tip: b.y + half + numbers, down};
-  };
-
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
       {/* The path of each copy, lit while the copy is on it. Drawn under the lanes so it never strikes through an entry of a lane in between. */}
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
         {state.links.map((link) => {
-          const {x, start, tip, down} = run(link.from, link.to, link.slot);
+          const {x, down, pieces} = copyRun(layout, link.from, link.to, link.slot);
+          const sign = down ? 1 : -1;
           return (
             <g key={link.key} opacity={link.strength}>
-              <line x1={x} y1={start} x2={x} y2={tip} stroke={hexToRgba(link.color, 0.16)} strokeWidth={12} strokeLinecap="round" />
-              <line x1={x} y1={start} x2={x} y2={tip - (down ? 10 : -10)} stroke={hexToRgba(link.color, 0.7)} strokeWidth={3} strokeLinecap="round" />
-              <path d={arrowHead({x, y: tip}, down ? 90 : -90, 15)} fill={link.color} />
+              {pieces.map(({start, tip}, i) => {
+                const length = (tip - start) * sign;
+                if (length < 4) return null;
+                // Only the last piece ends at the target; the others run on behind the lane they reach.
+                const head = i === pieces.length - 1 ? Math.min(15, length) : 0;
+                return (
+                  <React.Fragment key={i}>
+                    <line x1={x} y1={start} x2={x} y2={tip} stroke={hexToRgba(link.color, 0.16)} strokeWidth={12} strokeLinecap="round" />
+                    <line x1={x} y1={start} x2={x} y2={tip - sign * head * 0.66} stroke={hexToRgba(link.color, 0.7)} strokeWidth={3} strokeLinecap="round" />
+                    {head > 0 ? <path d={arrowHead({x, y: tip}, down ? 90 : -90, head)} fill={link.color} /> : null}
+                  </React.Fragment>
+                );
+              })}
             </g>
           );
         })}
@@ -233,6 +231,23 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
           </div>
         );
       })}
+
+      {/* A copy that found its target down leaves a cross on the cell it was meant for. At full strength: the lane itself is dimmed. */}
+      {state.lanes.map((lane, index) =>
+        lane.cells.map((c) => {
+          if (c.miss <= 0.02) return null;
+          const centre = cellCentre(layout, index, c.index - 1);
+          const mark = Math.round(Math.min(cell.width, cell.height) * 0.56);
+          return (
+            <div key={`${index}-${c.index}`} style={{position: 'absolute', left: centre.x - cell.width / 2, top: centre.y - cell.height / 2, width: cell.width, height: cell.height, opacity: clamp01(lane.appear)}}>
+              <Alarm strength={c.miss} radius={cell.radius} />
+              <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: clamp01(c.miss * 1.6), transform: `scale(${(0.6 + 0.4 * clamp01(c.miss * 1.6)).toFixed(3)})`}}>
+                <StatusMark type="fail" size={mark} color={theme.fail} />
+              </div>
+            </div>
+          );
+        }),
+      )}
 
       {/* Commit marker: one line through every lane. */}
       {state.commit && state.commit.appear > 0.01
@@ -359,7 +374,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
         {state.packets.map((packet) => {
           // Leaves from the edge of its source cell so the entry stays readable, and lands in the middle of the target.
-          const from = {x: cellCentre(layout, packet.from, packet.slot).x, y: run(packet.from, packet.to, packet.slot).edge};
+          const from = {x: cellCentre(layout, packet.from, packet.slot).x, y: copyRun(layout, packet.from, packet.to, packet.slot).edge};
           const to = cellCentre(layout, packet.to, packet.slot);
           const at = (t: number): number => lerp(from.y, to.y, clamp01(t));
           const y = at(packet.t);

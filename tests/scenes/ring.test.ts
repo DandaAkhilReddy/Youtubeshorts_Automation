@@ -6,7 +6,7 @@ import {resolveStoryboard, type ResolvedRing} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import type {Box} from '../../src/video/kit/geometry';
-import {arcPath, layoutRing} from '../../src/video/scenes/ring/layout';
+import {arcPath, calloutFontSize, layoutRing} from '../../src/video/scenes/ring/layout';
 import {
   ADD_DELAY,
   KEY_STAGGER,
@@ -515,8 +515,8 @@ describe('steps on the same frame apply in order', () => {
     expect([...walkers][0]).toMatch(/>d$/);
     const state = computeRingState(visual, 130);
     expect(keyOf(state, 'k2')).toMatchObject({owner: 'd', color: COLOR_HEX.green});
-    // It counts as moved even though the viewer only ever saw one walk.
-    expect(computeRingState(visual, 75).tally).toMatchObject({moved: 1, total: 1});
+    // The viewer only ever saw it arrive at d, so nothing is reported as moved.
+    for (let frame = 50; frame < 200; frame++) expect(computeRingState(visual, frame).tally).toBeNull();
   });
 
   it('a later change of owner wins even if an earlier, longer walk lands after it', () => {
@@ -532,6 +532,188 @@ describe('steps on the same frame apply in order', () => {
     const fast = 22 + ADD_DELAY + walkFrames(clockwise(320, 40));
     expect(fast).toBeLessThan(slow);
     expect(keyOf(computeRingState(visual, slow + 30), 'k6')).toMatchObject({owner: 'a', color: COLOR_HEX.cyan});
+  });
+});
+
+describe('keys that are still arriving when the ring changes', () => {
+  // Four keys open the scene on the ring; k2 and k3 land just as d joins and takes k2.
+  const visual = ring([
+    {frame: 0, do: 'place', keys: ['k1', 'k4', 'k5', 'k6']},
+    {frame: 60, do: 'place', keys: ['k2', 'k3']},
+    {frame: 62, do: 'add', node: 'd'},
+  ]);
+
+  it('sends each one straight to the right node, once', () => {
+    const walkers = new Set<string>();
+    for (let frame = 60; frame < 160; frame++) {
+      for (const w of computeRingState(visual, frame).walks) walkers.add(`${w.keyId}>${w.to}`);
+    }
+    expect([...walkers].sort()).toEqual(['k2>d', 'k3>b']);
+    expect(keyOf(computeRingState(visual, 160), 'k2')).toMatchObject({owner: 'd', color: COLOR_HEX.green});
+  });
+
+  it('counts only keys that had settled, and never pushes an arriving key into the background', () => {
+    expect(computeRingState(visual, 62 + ADD_DELAY + 20).tally).toMatchObject({moved: 0, total: 4});
+    for (let frame = 60; frame < 160; frame++) {
+      const state = computeRingState(visual, frame);
+      expect(keyOf(state, 'k2').dim).toBe(0);
+      expect(keyOf(state, 'k3').dim).toBe(0);
+    }
+  });
+
+  it('shows no count at all when every key was still arriving', () => {
+    const all = ring([
+      {frame: 31, do: 'place', keys: allKeys},
+      {frame: 31, do: 'add', node: 'd'},
+    ]);
+    for (let frame = 0; frame < 300; frame += 3) {
+      const state = computeRingState(all, frame);
+      expect(state.tally).toBeNull();
+      expect(state.keys.every((key) => key.dim === 0)).toBe(true);
+    }
+  });
+
+  it('gives a key that landed on an empty ring its first walk when a node joins in time', () => {
+    const empty = ring(
+      [
+        {frame: 20, do: 'remove', node: 'a'},
+        {frame: 20, do: 'remove', node: 'b'},
+        {frame: 50, do: 'place', keys: ['k1']},
+        {frame: 53, do: 'add', node: 'b'},
+      ],
+      {nodes: [nodes[0]!, nodes[1]!]},
+    );
+    const setOff = computeRingState(empty, 50 + WALK_DELAY + 2);
+    expect(setOff.walks).toHaveLength(1);
+    expect(setOff.walks[0]).toMatchObject({keyId: 'k1', to: 'b'});
+    expect(keyOf(computeRingState(empty, 200), 'k1').color).toBe(COLOR_HEX.violet);
+    for (let frame = 0; frame < 200; frame += 2) expect(computeRingState(empty, frame).tally).toBeNull();
+  });
+});
+
+describe('a ring that changes while a dot is walking', () => {
+  // k4 (200) belongs to c (280). c leaves, so it sets off for a (40); then a leaves too while the dot is on its way.
+  const leave = 100;
+  const again = leave + REMOVE_DELAY + 12;
+  const visual = ring([
+    {frame: 0, do: 'place', keys: ['k4']},
+    {frame: leave, do: 'remove', node: 'c'},
+    {frame: again, do: 'remove', node: 'a'},
+  ]);
+  const firstArrival = leave + REMOVE_DELAY + walkFrames(clockwise(200, 40));
+  const secondArrival = again + REMOVE_DELAY + walkFrames(clockwise(200, 160));
+
+  it('fades the dot out where it is instead of letting it arrive', () => {
+    const before = computeRingState(visual, again - 1).walks;
+    expect(before).toHaveLength(1);
+    expect(before[0]).toMatchObject({to: 'a', head: 1});
+    const fading = computeRingState(visual, again + 3).walks.find((w) => w.to === 'a')!;
+    expect(fading.head).toBeGreaterThan(0);
+    expect(fading.head).toBeLessThan(1);
+    expect(computeRingState(visual, again + 12).walks.some((w) => w.to === 'a')).toBe(false);
+  });
+
+  it('never gives the key the colour of the node that left, and never pulses that node', () => {
+    for (let frame = leave; frame <= secondArrival + 40; frame++) {
+      const state = computeRingState(visual, frame);
+      const color = keyOf(state, 'k4').color;
+      expect(color).not.toBe(COLOR_HEX.cyan);
+      if (frame < secondArrival) expect(color).toBe(COLOR_HEX.amber);
+      if (frame >= again) expect(nodeOf(state, 'a').pulse).toBe(0);
+    }
+    expect(firstArrival).toBeGreaterThan(again);
+    expect(keyOf(computeRingState(visual, secondArrival + 20), 'k4')).toMatchObject({owner: 'b', color: COLOR_HEX.violet});
+  });
+
+  it('shows at most one live dot per key', () => {
+    for (let frame = 0; frame <= secondArrival + 40; frame++) {
+      const live = computeRingState(visual, frame).walks.filter((w) => w.head >= 1);
+      expect(live.length).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('details of a join or a leave', () => {
+  it('sweeps the new colour across a run of pieces as one stroke, not piece by piece', () => {
+    // b owns two pieces, cut at hidden d: 40..100 and 100..160. When b leaves both go to c.
+    const visual = ring([{frame: 50, do: 'remove', node: 'b'}]);
+    const at = (frame: number) => {
+      const arcs = computeRingState(visual, frame).ownedArcs;
+      return {first: arcs.find((arc) => arc.key === 'piece-d')!, second: arcs.find((arc) => arc.key === 'piece-b')!};
+    };
+    const start = 50 + REMOVE_DELAY;
+    expect(at(start)).toMatchObject({first: {owner: 'c', prevColor: COLOR_HEX.violet, sweep: 0}, second: {owner: 'c', sweep: 0}});
+    const early = at(start + 6);
+    expect(early.first.sweep).toBeGreaterThan(0);
+    expect(early.first.sweep).toBeLessThan(1);
+    expect(early.second.sweep).toBe(0);
+    const late = at(start + 12);
+    expect(late.first.sweep).toBe(1);
+    expect(late.second.sweep).toBeGreaterThan(0);
+    expect(late.second.sweep).toBeLessThan(1);
+    expect(at(start + 30)).toMatchObject({first: {sweep: 1}, second: {sweep: 1}});
+  });
+
+  it('sweeps the whole ring towards the node that takes all of it', () => {
+    const visual = ring(
+      [
+        {frame: 10, do: 'remove', node: 'a'},
+        {frame: 10, do: 'remove', node: 'b'},
+        {frame: 60, do: 'add', node: 'b'},
+      ],
+      {nodes: [nodes[0]!, nodes[1]!]},
+    );
+    // Pieces: 40..160 ends at b, 160..40 ends at a. The sweep starts just after b and ends on it.
+    const mid = computeRingState(visual, 60 + ADD_DELAY + 9).ownedArcs;
+    expect(mid.find((arc) => arc.key === 'piece-a')!.sweep).toBeGreaterThan(mid.find((arc) => arc.key === 'piece-b')!.sweep);
+    const done = computeRingState(visual, 200).ownedArcs;
+    expect(done.every((arc) => arc.owner === 'b' && arc.sweep === 1)).toBe(true);
+  });
+
+  it('does not call it a move when keys find their first node or lose their last', () => {
+    const visual = ring(
+      [
+        {frame: 0, do: 'place', keys: allKeys},
+        {frame: 20, do: 'remove', node: 'a'},
+        {frame: 60, do: 'remove', node: 'b'},
+        {frame: 120, do: 'add', node: 'a'},
+      ],
+      {nodes: [nodes[0]!, nodes[1]!]},
+    );
+    expect(computeRingState(visual, 20 + REMOVE_DELAY + 20).tally).toMatchObject({moved: 4, total: 6});
+    for (let frame = 60; frame < 400; frame += 2) expect(computeRingState(visual, frame).tally).toBeNull();
+    expect(computeRingState(visual, 300).keys.every((key) => key.owner === 'a' && key.color === COLOR_HEX.cyan)).toBe(true);
+  });
+
+  it('takes the count away when keys are placed or looked up next', () => {
+    const visual = ring([
+      {frame: 0, do: 'place', keys: allKeys},
+      {frame: 100, do: 'add', node: 'd'},
+      {frame: 150, do: 'place', keys: ['k1']},
+    ]);
+    expect(computeRingState(visual, 149).tally).not.toBeNull();
+    expect(computeRingState(visual, 150 + 12).tally).toBeNull();
+  });
+
+  it('badges a first join "new" and a return "back"', () => {
+    const visual = ring([
+      {frame: 10, do: 'add', node: 'd'},
+      {frame: 100, do: 'remove', node: 'd'},
+      {frame: 200, do: 'add', node: 'd'},
+    ]);
+    expect(nodeOf(computeRingState(visual, 30), 'd').badge?.text).toBe('new');
+    expect(nodeOf(computeRingState(visual, 220), 'd').badge?.text).toBe('back');
+    expect(nodeOf(computeRingState(visual, 400), 'd').badge).toBeNull();
+  });
+
+  it('keeps a glow steady when the same thing is highlighted again', () => {
+    const visual = ring([
+      {frame: 10, do: 'highlight', ids: ['a', 'b']},
+      {frame: 60, do: 'highlight', ids: ['a'], color: 'pink'},
+    ]);
+    for (let frame = 30; frame < 90; frame++) expect(nodeOf(computeRingState(visual, frame), 'a').glow).toBe(1);
+    expect(nodeOf(computeRingState(visual, 61), 'a').glowColor).toBe(COLOR_HEX.pink);
+    expect(nodeOf(computeRingState(visual, 61), 'b').glowColor).toBe(COLOR_HEX.violet);
   });
 });
 
@@ -680,7 +862,12 @@ describe('ring layout', () => {
   });
 
   it('is deterministic', () => {
-    expect(layoutRing(largest, STAGE)).toEqual(layoutRing(largest, STAGE));
+    const snapshot = (): string => {
+      const layout = layoutRing(largest, STAGE);
+      const angles = Array.from({length: 72}, (_, i) => layout.angleOf(i * 5));
+      return JSON.stringify([layout, angles, layout.arcOf(300, 120), layout.walkOf('k1', 'n2', 33)]);
+    };
+    expect(snapshot()).toBe(snapshot());
   });
 
   it('describes arcs as SVG paths, including a full circle', () => {
@@ -689,6 +876,137 @@ describe('ring layout', () => {
     expect(arcPath(centre, 50, 0, 90)).toBe('M 100.00 50.00 A 50.00 50.00 0 0 1 150.00 100.00');
     expect(arcPath(centre, 50, 0, 270)).toContain(' 0 1 1 ');
     expect(arcPath(centre, 50, 0, 360).match(/A /g)).toHaveLength(2);
+  });
+});
+
+describe('ring layout when positions crowd', () => {
+  const cardsOf = (visual: Pick<ResolvedRing, 'nodes' | 'keys'>, stage: Rect = STAGE) => Object.values(layoutRing(visual, stage).nodes);
+  const node = (id: string, pos: number, hidden = false) => ({id, label: 'shard-00', pos, hidden});
+  const between = (from: number, angle: number, to: number): boolean => clockwise(from, angle) <= clockwise(from, to) + 1e-6;
+
+  it('eases apart two nodes that hash close together, wherever on the ring they are', () => {
+    for (const stage of [STAGE, STAGE_WITH_CAPTIONS]) {
+      for (let pos = 0; pos < 360; pos += 15) {
+        for (const gap of [0.5, 5, 12, 20]) {
+          const [first, second] = cardsOf({nodes: [node('a', pos), node('b', (pos + gap) % 360)]}, stage);
+          expect(intersect(first!, second!)).toBe(false);
+          expect(within(first!, stage) && within(second!, stage)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('leaves well-spaced nodes exactly where they hash', () => {
+    const layout = layoutRing(ring([]), STAGE);
+    for (let degrees = 0; degrees < 360; degrees += 7) expect(layout.angleOf(degrees)).toBeCloseTo(degrees, 9);
+    expect(layout.arcOf(300, 120)).toEqual({from: 300, span: 120});
+  });
+
+  it('fits eight bunched nodes on the ring without an overlap, in their true order', () => {
+    const bunched = {nodes: [350, 355, 0, 8, 20, 31, 40, 60].map((pos, i) => node(`n${i}`, pos, i === 2))};
+    for (const stage of [STAGE, STAGE_WITH_CAPTIONS]) {
+      const layout = layoutRing(bunched, stage);
+      const cards = Object.values(layout.nodes);
+      for (let i = 0; i < cards.length; i++) {
+        expect(within(cards[i]!, stage)).toBe(true);
+        for (let j = i + 1; j < cards.length; j++) expect(intersect(cards[i]!, cards[j]!)).toBe(false);
+      }
+      // Going once round from the first node meets the others in the order of their positions.
+      const turns = bunched.nodes.map((n) => clockwise(layout.angleOf(350), layout.angleOf(n.pos)));
+      expect(turns).toEqual([...turns].sort((x, y) => x - y));
+    }
+  });
+
+  it('copes with nodes on the very same position', () => {
+    const layout = layoutRing({nodes: [node('a', 90), node('b', 90), node('c', 90)], keys: [{id: 'k', label: 'k', pos: 90}, {id: 'j', label: 'j', pos: 200}]}, STAGE);
+    const cards = Object.values(layout.nodes);
+    for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) expect(intersect(cards[i]!, cards[j]!)).toBe(false);
+    expect(numbersIn([layout.keys, layout.entries, layout.arcOf(0, 180), layout.walkOf('j', 'a', 250)]).every(Number.isFinite)).toBe(true);
+    // The first of them is the owner, so it is the first one a dot walking clockwise reaches.
+    expect(layout.nodes.a!.cy).toBeLessThan(layout.nodes.b!.cy);
+    expect(layout.nodes.b!.cy).toBeLessThan(layout.nodes.c!.cy);
+  });
+
+  it('never changes the order of anything round the ring', () => {
+    const bunched = {nodes: [350, 355, 0, 8, 20, 31, 40, 60].map((pos, i) => node(`n${i}`, pos))};
+    const layout = layoutRing(bunched, STAGE);
+    let previous = 0;
+    for (let degrees = 0.5; degrees < 360; degrees += 0.5) {
+      const span = layout.arcOf(350, degrees).span;
+      expect(span).toBeGreaterThanOrEqual(previous);
+      previous = span;
+    }
+    expect(layout.arcOf(350, 360).span).toBe(360);
+    expect(layout.arcOf(350, 0).span).toBe(0);
+  });
+
+  it('keeps every key between the two nodes it is really between', () => {
+    const visual = {
+      nodes: [node('a', 80), node('b', 100), node('c', 200, true), node('d', 300)],
+      keys: [10, 60, 79, 80, 81, 88, 99, 150, 250, 299].map((pos, i) => ({id: `k${i}`, label: `key:${i}`, pos})),
+    };
+    for (const stage of [STAGE, STAGE_WITH_CAPTIONS]) {
+      const layout = layoutRing(visual, stage);
+      const sorted = [...visual.nodes].sort((x, y) => x.pos - y.pos);
+      for (const key of visual.keys) {
+        const next = sorted.find((n) => n.pos >= key.pos) ?? sorted[0]!;
+        const before = sorted[(sorted.indexOf(next) - 1 + sorted.length) % sorted.length]!;
+        const marker = layout.keys[key.id]!.angle;
+        expect(between(layout.angleOf(before.pos), marker, layout.angleOf(next.pos))).toBe(true);
+        // Clear of both cards, so it is plain which side of each node the key is on.
+        for (const card of Object.values(layout.nodes)) {
+          const e = edges(card);
+          const dot = layout.keys[key.id]!.dot;
+          expect(dot.x > e.left && dot.x < e.right && dot.y > e.top && dot.y < e.bottom).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('spaces out the markers of keys that hash almost together', () => {
+    const visual = {nodes: [node('a', 0), node('b', 180)], keys: [90, 90.5, 91, 91.2].map((pos, i) => ({id: `k${i}`, label: 'k', pos}))};
+    const layout = layoutRing(visual, STAGE);
+    const dots = visual.keys.map((key) => layout.keys[key.id]!.dot);
+    for (let i = 1; i < dots.length; i++) {
+      expect(Math.hypot(dots[i]!.x - dots[i - 1]!.x, dots[i]!.y - dots[i - 1]!.y)).toBeGreaterThan(22);
+      expect(layout.keys[`k${i}`]!.angle).toBeGreaterThan(layout.keys[`k${i - 1}`]!.angle);
+    }
+  });
+
+  it('walks a dot only as far as the edge of its node, even across the top of the ring', () => {
+    // A key at 359 belongs to the node at 0. Its marker sits beside the card, so the walk is a short hop, not a lap.
+    const visual = {nodes: [node('a', 0), node('b', 180)], keys: [{id: 'near', label: 'k', pos: 359}, {id: 'far', label: 'k', pos: 181}, {id: 'mid', label: 'k', pos: 270}]};
+    const layout = layoutRing(visual, STAGE);
+    const near = layout.walkOf('near', 'a', 1);
+    expect(near.span).toBeGreaterThan(0);
+    expect(near.span).toBeLessThan(15);
+    const mid = layout.walkOf('mid', 'a', 90);
+    expect(mid.from).toBe(270);
+    expect(mid.span).toBeGreaterThan(60);
+    expect(mid.span).toBeLessThan(90);
+    // Just past b, a key walks nearly half the ring to reach a.
+    const far = layout.walkOf('far', 'a', 179);
+    expect(far.span).toBeGreaterThan(130);
+    expect(far.span).toBeLessThan(180);
+    expect(layout.walkOf('missing', 'a', 10).span).toBe(0);
+    expect(layout.walkOf('near', 'missing', 10).span).toBe(0);
+  });
+
+  it('maps arcs across the top of the ring and round all of it', () => {
+    const layout = layoutRing(ring([]), STAGE);
+    expect(layout.arcOf(300, 100)).toEqual({from: 300, span: 100});
+    expect(layout.arcOf(10, 360)).toEqual({from: 10, span: 360});
+    expect(layout.arcOf(10, 0).span).toBe(0);
+  });
+
+  it('sizes a callout by how wide its letters really are', () => {
+    const width = STAGE.width - 24;
+    expect(calloutFontSize('Round robin', width)).toBe(TYPE.callout);
+    expect(calloutFontSize('Its keys walk on to the next node', width)).toBe(TYPE.callout);
+    const capitals = calloutFontSize('WARM CACHE MISSES OVERWHELM DATABASE', width);
+    expect(capitals).toBeLessThan(TYPE.callout);
+    expect(capitals).toBeGreaterThanOrEqual(34);
+    expect(calloutFontSize('W'.repeat(36), width)).toBe(34);
   });
 });
 

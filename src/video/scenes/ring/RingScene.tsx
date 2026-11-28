@@ -5,9 +5,8 @@ import type {ResolvedRing} from '../../../core/resolve';
 import {clamp01} from '../../kit/anim';
 import {boxExit, onCircle} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
-import {fitFontSize} from '../../kit/text';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
-import {arcPath, layoutRing} from './layout';
+import {arcPath, calloutFontSize, layoutRing} from './layout';
 import {computeRingState, mixHex} from './state';
 
 export type RingSceneProps = {
@@ -23,6 +22,8 @@ const KEY_DOT_RADIUS = 10;
 const DROP_DISTANCE = 46;
 /** Pixels between the dots of a walker's trail. */
 const TRAIL_SPACING = 15;
+/** A note is kept this much narrower than the stage. */
+const NOTE_MARGIN = 24;
 
 /** A consistent-hashing ring: nodes on the ring, keys walking clockwise to their owner. */
 export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0}) => {
@@ -60,30 +61,37 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
         {/* Each stretch of the ring carries the colour of the node that owns it. */}
         {state.ownedArcs.map((arc) => {
           if (arc.opacity <= 0.01) return null;
-          const layers: Array<{color: string; span: number; id: string}> = [];
-          if (arc.prevColor && arc.sweep < 1) layers.push({color: arc.prevColor, span: arc.span, id: 'prev'});
-          if (arc.color && arc.sweep > 0) layers.push({color: arc.color, span: arc.span * arc.sweep, id: 'now'});
+          // The new owner's colour sweeps clockwise over the stretch and the old one gives way ahead of it.
+          const swept = arc.span * arc.sweep;
+          const layers: Array<{color: string; from: number; span: number; id: string}> = [];
+          if (arc.prevColor && arc.sweep < 1) layers.push({color: arc.prevColor, from: arc.from + swept, span: arc.span - swept, id: 'prev'});
+          if (arc.color && arc.sweep > 0) layers.push({color: arc.color, from: arc.from, span: swept, id: 'now'});
           return (
             <g key={arc.key} opacity={arc.opacity}>
-              {layers.map((layer) => (
-                <g key={layer.id}>
-                  <path d={arcPath(centre, radius, arc.from, layer.span)} fill="none" stroke={hexToRgba(layer.color, layer.id === 'now' ? 0.2 : 0.14)} strokeWidth={20} />
-                  <path d={arcPath(centre, radius, arc.from, layer.span)} fill="none" stroke={hexToRgba(layer.color, layer.id === 'now' ? 0.78 : 0.5)} strokeWidth={4} />
-                </g>
-              ))}
+              {layers.map((layer) => {
+                const shown = layout.arcOf(layer.from, layer.span);
+                const d = arcPath(centre, radius, shown.from, shown.span);
+                return (
+                  <g key={layer.id}>
+                    <path d={d} fill="none" stroke={hexToRgba(layer.color, layer.id === 'now' ? 0.2 : 0.14)} strokeWidth={20} />
+                    <path d={d} fill="none" stroke={hexToRgba(layer.color, layer.id === 'now' ? 0.78 : 0.5)} strokeWidth={4} />
+                  </g>
+                );
+              })}
             </g>
           );
         })}
 
         {state.litArcs.map((arc) => {
-          const span = arc.span * arc.draw;
-          if (span <= 0.05) return null;
-          const end = onCircle(centre, radius, arc.from + span);
-          const start = onCircle(centre, radius, arc.from);
+          const shown = layout.arcOf(arc.from, arc.span * arc.draw);
+          if (shown.span <= 0.05) return null;
+          const end = onCircle(centre, radius, shown.from + shown.span);
+          const start = onCircle(centre, radius, shown.from);
+          const d = arcPath(centre, radius, shown.from, shown.span);
           return (
             <g key={arc.key} opacity={arc.opacity}>
-              <path d={arcPath(centre, radius, arc.from, span)} fill="none" stroke={hexToRgba(arc.color, 0.22)} strokeWidth={46} />
-              <path d={arcPath(centre, radius, arc.from, span)} fill="none" stroke={arc.color} strokeWidth={10} strokeLinecap="round" />
+              <path d={d} fill="none" stroke={hexToRgba(arc.color, 0.22)} strokeWidth={46} />
+              <path d={d} fill="none" stroke={arc.color} strokeWidth={10} strokeLinecap="round" />
               {/* A closed ring has no ends to mark. */}
               {arc.span < 359.9 ? (
                 <>
@@ -95,12 +103,11 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
           );
         })}
 
-        {/* Dots walking from a key to its owner; they slide in underneath the node card. */}
+        {/* Dots walking from a key's marker to its owner; they slip under the edge of the node card. */}
         {state.walks.map((walk) => {
-          // Start where the key's marker is drawn, which can be a little off its true position.
-          const shift = (layout.keys[walk.keyId]?.angle ?? walk.from) - walk.from;
-          const from = walk.from + shift;
-          const travelled = Math.max(0, walk.span - shift) * walk.t;
+          const path = layout.walkOf(walk.keyId, walk.to, walk.span);
+          const from = path.from;
+          const travelled = path.span * walk.t;
           const headAngle = from + travelled;
           const head = onCircle(centre, radius, headAngle);
           const stepDegrees = (TRAIL_SPACING / circumference) * 360;
@@ -251,10 +258,14 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
             color: note.color,
             fontFamily: theme.fontLatin,
             fontWeight: 700,
-            // The longest note the schema allows is a touch wider than the stage at full size.
-            fontSize: Math.max(TYPE.small, fitFontSize(note.text, stage.width - 56, TYPE.callout)),
+            fontSize: calloutFontSize(note.text, stage.width - NOTE_MARGIN),
             lineHeight: 1.15,
-            whiteSpace: 'nowrap',
+            // A note too wide even at its smallest size wraps onto a second line, which still fits the callout strip.
+            width: 'max-content',
+            maxWidth: stage.width - NOTE_MARGIN,
+            boxSizing: 'border-box',
+            textAlign: 'center',
+            textWrap: 'balance',
             boxShadow: `0 10px 30px rgba(0, 0, 0, 0.5), 0 0 26px ${hexToRgba(note.color, 0.25)}`,
           }}
         >

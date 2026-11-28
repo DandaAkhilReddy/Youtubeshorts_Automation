@@ -255,11 +255,11 @@ server.registerTool(
   {
     title: 'Produce a Short',
     description:
-      'Make the finished 59-second MP4 for one topic in one language: voice-over, animation synced to it, mix, and verification that the file is exactly 59.000 s at 1080x1920. Takes two to four minutes. With voice "tts" it spends ElevenLabs credits unless that exact narration is cached; "silent" is free and only for checking visuals. Does not upload.',
+      'Make the finished 59-second MP4 for one topic in one language: voice-over, animation synced to it, mix, and verification that the file is exactly 59.000 s at 1080x1920. Takes two to four minutes. With voice "tts" it spends ElevenLabs credits (about one per character of narration) unless that exact narration was recorded before; "cached" only ever reuses such a recording and fails if there is none, so it is free; "silent" is free and only for checking visuals. Does not upload.',
     inputSchema: {
       topicId,
       language,
-      voice: z.enum(['tts', 'silent']).describe('"tts" for the real voice-over (costs credits), "silent" for a free visual check'),
+      voice: z.enum(['tts', 'cached', 'silent']).describe('"tts" for the real voice-over (costs credits unless already recorded), "cached" to re-render with the recording that exists (free, fails if there is none), "silent" for a free visual check'),
     },
     annotations: {readOnlyHint: false, openWorldHint: true},
   },
