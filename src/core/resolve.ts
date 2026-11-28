@@ -6,7 +6,7 @@
  * rendering deterministic.
  */
 import type {Brand} from './brand';
-import {FPS, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
+import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
 import type {Language} from './languages';
 import type {
   DiagramStep,
@@ -78,11 +78,24 @@ export const LATE_STEP_FRAMES = 24;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
+/**
+ * Second at which a scene's picture takes over from the one before it. The
+ * pause between two scenes belongs to the new diagram, which uses it to build
+ * itself; but the scene before is not replaced the instant its last word ends.
+ */
+export function sceneStartSeconds(timing: VoiceTiming, index: number): number {
+  if (index === 0) return 0;
+  const firstWord = timing.scenes[index]!.start;
+  const previousEnd = timing.scenes[index - 1]!.end;
+  const wanted = Math.max(previousEnd + SCENE_HOLD_S, firstWord - SCENE_PRE_ROLL_S);
+  return Math.max(0, Math.min(wanted, firstWord - MIN_SCENE_PRE_ROLL_S));
+}
+
 function sceneStarts(timing: VoiceTiming): number[] {
   const count = timing.scenes.length;
   const starts: number[] = [];
   for (let i = 0; i < count; i++) {
-    const wanted = i === 0 ? 0 : framesFromSeconds(Math.max(0, timing.scenes[i]!.start - SCENE_PRE_ROLL_S));
+    const wanted = framesFromSeconds(sceneStartSeconds(timing, i));
     const earliest = i === 0 ? 0 : starts[i - 1]! + MIN_SCENE_FRAMES;
     const latest = TOTAL_FRAMES - (count - i) * MIN_SCENE_FRAMES;
     starts.push(clamp(wanted, earliest, Math.max(earliest, latest)));

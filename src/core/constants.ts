@@ -32,8 +32,16 @@ export const MAX_TEMPO = 1.07;
 /** Extra pause that may be inserted between two scenes when a take runs short. */
 export const MAX_SCENE_GAP_S = 0.6;
 
-/** A scene's visuals start this long before its first word. */
-export const SCENE_PRE_ROLL_S = 0.2;
+/**
+ * A scene's picture replaces the previous one up to this long before its first
+ * word, so the new diagram builds itself in the pause and is there when the
+ * voice starts to describe it.
+ */
+export const SCENE_PRE_ROLL_S = 0.6;
+/** The previous scene stays at least this long after its last word, so it is not cut off mid-thought. */
+export const SCENE_HOLD_S = 0.25;
+/** Whatever the pause, a scene is on screen at least this long before its first word. */
+export const MIN_SCENE_PRE_ROLL_S = 0.1;
 
 export const framesFromSeconds = (seconds: number): number => Math.round(seconds * FPS);
 export const secondsFromFrames = (frames: number): number => frames / FPS;

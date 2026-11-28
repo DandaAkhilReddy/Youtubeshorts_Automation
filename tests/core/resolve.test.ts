@@ -3,10 +3,10 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, TOTAL_FRAMES} from '../../src/core/constants';
 import {LANGUAGES} from '../../src/core/languages';
-import {LATE_STEP_FRAMES, resolveStoryboard} from '../../src/core/resolve';
+import {LATE_STEP_FRAMES, resolveStoryboard, sceneStartSeconds} from '../../src/core/resolve';
 import {buildCues, buildSrt} from '../../src/core/srt';
 import {storyboardSchema} from '../../src/core/storyboard';
-import {estimateTiming} from '../../src/core/timing';
+import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
 
 const sample = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
 
@@ -85,6 +85,36 @@ describe('resolveStoryboard', () => {
     const timing = estimateTiming(sample, 'en');
     timing.scenes.pop();
     expect(() => resolveStoryboard(sample, timing, {brand: DEFAULT_BRAND})).toThrow(/stale/);
+  });
+});
+
+describe('sceneStartSeconds', () => {
+  const timing = (pause: number): VoiceTiming => ({
+    language: 'en',
+    source: 'tts',
+    scenes: [
+      {start: 0.3, end: 10, cueTimes: {}, words: []},
+      {start: 10 + pause, end: 20, cueTimes: {}, words: []},
+    ],
+  });
+
+  it('starts the first scene with the video', () => {
+    expect(sceneStartSeconds(timing(1), 0)).toBe(0);
+  });
+
+  it('gives a new diagram the pause before its first word to build itself', () => {
+    expect(sceneStartSeconds(timing(1), 1)).toBeCloseTo(10.4, 9);
+    expect(sceneStartSeconds(timing(2.5), 1)).toBeCloseTo(11.9, 9);
+  });
+
+  it('does not replace a scene the instant its last word ends', () => {
+    // Half a second of pause: the old scene keeps a quarter of it.
+    expect(sceneStartSeconds(timing(0.5), 1)).toBeCloseTo(10.25, 9);
+  });
+
+  it('still shows a scene before its first word when there is hardly a pause', () => {
+    expect(sceneStartSeconds(timing(0.2), 1)).toBeCloseTo(10.1, 9);
+    expect(sceneStartSeconds(timing(0.05), 1)).toBeLessThan(10.05);
   });
 });
 

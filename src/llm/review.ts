@@ -6,11 +6,11 @@
  * break: the diagram sits still, a language's cues come in another order, the
  * Hindi is written in Latin letters, a description is over YouTube's byte limit.
  */
-import {SCENE_PRE_ROLL_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
+import {sceneStartSeconds} from '../core/resolve';
 import {checkStoryboard, sceneCueRefs, storyboardLanguages, validateStoryboard} from '../core/validate';
 import {
   DESCRIPTION_MAX_BYTES,
@@ -209,7 +209,7 @@ function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
   const timing = estimateTiming(storyboard, language);
   return storyboard.scenes.map((scene, index) => {
     const sceneTiming = timing.scenes[index]!;
-    const start = index === 0 ? 0 : Math.max(0, sceneTiming.start - SCENE_PRE_ROLL_S);
+    const start = sceneStartSeconds(timing, index);
     const steps = sceneCueRefs(scene).map((ref) => {
       const percent = /^@(\d+)%$/.exec(ref.at);
       if (ref.at === '@start') return start;
