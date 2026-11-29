@@ -169,8 +169,11 @@ export const SWEEP_FRAMES = 5;
 export const HOLD_FRAMES = 6;
 /** Frames a mark takes to fade once its word is over. */
 export const FADE_FRAMES = 4;
-/** Frames a page takes to be written onto the board, from left to right. */
-export const WRITE_FRAMES = 5;
+/**
+ * Frames a page takes to be written onto the board, from left to right. Pages change about every second, so this
+ * stays short: a page is almost whole on its second frame.
+ */
+export const WRITE_FRAMES = 3;
 
 /**
  * Every word of a page at `frame`. A word is marked from its first frame until the next word starts, or a moment
