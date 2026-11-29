@@ -165,7 +165,7 @@
             "at": "miss",
             "do": "badge",
             "id": "cancel",
-            "text": "wrong tool",
+            "text": "wrong",
             "color": "red"
           },
           {

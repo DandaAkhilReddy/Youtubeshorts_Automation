@@ -116,6 +116,49 @@ describe('lintStoryboard: diagrams', () => {
     expect(warnings({...base, steps: [{at: '@start', do: 'store', id: 't1', text: 'run 1 pass'}]})).toEqual([]);
     expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't1', text: 'pass'}]})).toEqual([]);
   });
+
+  it('warns about a badge that covers the head of an arrow entering its box, and says how long it may be', () => {
+    const base = fourTools(['search', 'refund', 'cancel', 'Grader']);
+    if (base.type !== 'diagram') throw new Error('expected a diagram');
+    const found = warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'wrong tool'}]});
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/steps\[0\]: the badge "wrong tool" on "t2" covers the end of the arrow between it and "agent"\. Keep it to (\d) characters/);
+    // The advice is one the author can follow: a badge of that length is accepted.
+    const room = Number(/Keep it to (\d) characters/.exec(found[0]!)![1]);
+    expect(room).toBeGreaterThanOrEqual(4);
+    expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'wrong tool'.slice(0, room)}]})).toEqual([]);
+    expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'wrong tool'.slice(0, room + 1)}]})).toHaveLength(1);
+    // Nothing arrives at the top of the first row, so its badge can be long.
+    expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 'agent', text: 'wrong tool'}]})).toEqual([]);
+  });
+
+  it('warns about a message label that would be drawn over a box or over an arrow label', () => {
+    const visual: Visual = {
+      type: 'diagram',
+      rows: [['user', 'llm'], ['host'], ['tool']],
+      nodes: [
+        {id: 'user', kind: 'user', label: 'User'},
+        {id: 'llm', kind: 'llm', label: 'LLM'},
+        {id: 'host', kind: 'agent', label: 'Host'},
+        {id: 'tool', kind: 'tool', label: 'Tool'},
+      ],
+      edges: [
+        {from: 'user', to: 'llm'},
+        {from: 'llm', to: 'host'},
+        {from: 'host', to: 'tool', label: 'MCP'},
+      ],
+      steps: [
+        {at: '@start', do: 'send', path: ['user', 'llm'], label: 'hello'},
+        {at: '@start', do: 'send', path: ['tool', 'host'], label: 'result'},
+        {at: '@start', do: 'send', path: ['llm', 'host'], label: 'pick'},
+        {at: '@start', do: 'send', path: ['user', 'llm']},
+      ],
+    };
+    const found = warnings(visual);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatch(/steps\[0\]: the message label "hello" is drawn over a box: "user" and "llm" sit side by side/);
+    expect(found[1]).toMatch(/steps\[1\]: the message label "result" travels over the arrow label "MCP" between "tool" and "host"/);
+  });
 });
 
 describe('lintStoryboard: sequences, rings and logs', () => {

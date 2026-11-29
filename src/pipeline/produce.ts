@@ -10,7 +10,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import {mixTrack, type MixReport} from '../audio/mix';
+import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
 import {writeWav} from '../audio/pcm';
 import {seedFromText, synthPad} from '../audio/synth';
 import {TOTAL_SAMPLES} from '../core/constants';
@@ -80,6 +80,7 @@ export type ProduceReport = {
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
 export type ProduceStages = {
+  checkMusic: typeof checkMusic;
   narrate: typeof narrate;
   mixTrack: typeof mixTrack;
   renderShort: typeof renderShort;
@@ -146,7 +147,7 @@ function musicFile(config: Config, topicId: string): string | null {
 
 export async function produceShort(options: ProduceOptions, stages: Partial<ProduceStages> = {}): Promise<ProduceResult> {
   const {topicId, language, config} = options;
-  const run: ProduceStages = {narrate, mixTrack, renderShort, muxShort, verifyShort, ...stages};
+  const run: ProduceStages = {checkMusic, narrate, mixTrack, renderShort, muxShort, verifyShort, ...stages};
   const stage = (name: string): void => options.onStage?.(name);
   const narrated = options.voice !== 'silent';
   const out = outputPaths(topicId, language, narrated ? 'final' : 'preview');
@@ -160,6 +161,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }
+
+  // A music file that cannot be used has to be found out now, before a voice-over is paid for.
+  const music = musicFile(config, topicId);
+  if (music !== null) await run.checkMusic(music);
 
   let timing: VoiceTiming;
   let narration: NarrationResult | null = null;
@@ -180,7 +185,6 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   fs.writeFileSync(out.timing, JSON.stringify(savedTiming, null, 2));
 
   stage('mix');
-  const music = musicFile(config, topicId);
   let mix: MixReport | null = null;
   if (!narrated && music === null) {
     // Nothing to normalise: write silence of the exact length.

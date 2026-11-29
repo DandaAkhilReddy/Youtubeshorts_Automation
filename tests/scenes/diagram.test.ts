@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import type {ResolvedDiagram} from '../../src/core/resolve';
 import {CARD, fitCardText} from '../../src/video/kit/card';
-import {MAX_DATA_ROWS, layoutDiagram, nodeTexts} from '../../src/video/scenes/diagram/layout';
+import {pointOn, reverseCurve, route, type Box} from '../../src/video/kit/geometry';
+import {MAX_DATA_ROWS, MESSAGE_LABEL_HALF, layoutDiagram, messageLabelY, nodeTexts} from '../../src/video/scenes/diagram/layout';
 import {BURST_STAGGER, HOP_FRAMES, LATE_RESERVE, MIN_HOP_FRAMES, REVEAL_LEAD, computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 
@@ -326,5 +327,43 @@ describe('layoutDiagram', () => {
     expect(Math.min(...xs)).toBeLessThan(centre);
     expect(Math.max(...xs)).toBeGreaterThan(centre);
     expect(layout.routeStyle).toBe('straight');
+  });
+});
+
+describe('messageLabelY', () => {
+  const upper: Box = {cx: 300, cy: 300, w: 240, h: 180};
+  const lower: Box = {cx: 560, cy: 620, w: 240, h: 180};
+  const floorOfUpper = upper.cy + upper.h / 2;
+  const roofOfLower = lower.cy - lower.h / 2;
+
+  it('keeps a label between two rows clear of both rows, whichever way the message travels', () => {
+    const down = route(upper, lower);
+    for (const curve of [down, reverseCurve(down)]) {
+      for (const t of [0, 0.05, 0.3, 0.5, 0.7, 0.95, 1]) {
+        const y = messageLabelY(curve, pointOn(curve, t).y);
+        expect(y - MESSAGE_LABEL_HALF).toBeGreaterThan(floorOfUpper + 3.9);
+        expect(y + MESSAGE_LABEL_HALF).toBeLessThan(roofOfLower - 3.9);
+      }
+    }
+  });
+
+  it('leaves the label level with its dot in the middle of the way', () => {
+    const curve = route(upper, lower);
+    const middle = pointOn(curve, 0.5).y;
+    expect(messageLabelY(curve, middle)).toBeCloseTo(middle);
+  });
+
+  it('centres the label when the rows are too close for it to move at all', () => {
+    const close: Box = {...lower, cy: upper.cy + upper.h / 2 + 50 + lower.h / 2};
+    const curve = route(upper, close);
+    const centre = (floorOfUpper + close.cy - close.h / 2) / 2;
+    for (const t of [0, 0.5, 1]) expect(messageLabelY(curve, pointOn(curve, t).y)).toBeCloseTo(centre);
+  });
+
+  it('does not move a label on an arrow between neighbours in a row, or on a slanted chord', () => {
+    const beside: Box = {...upper, cx: upper.cx + 400};
+    expect(messageLabelY(route(upper, beside), 300)).toBe(300);
+    const chord = route(upper, lower, 'straight');
+    expect(messageLabelY(chord, pointOn(chord, 0).y)).toBe(pointOn(chord, 0).y);
   });
 });

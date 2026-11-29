@@ -70,4 +70,13 @@ describe('addNarrationLanguages', () => {
     expect(requests).toEqual([]);
     expect(result).toEqual({storyboard: complete, attempts: 0, warnings: []});
   });
+
+  it('does not hand back a storyboard whose picture has a layout error, although only words were added', async () => {
+    // The writer of a language is never shown the picture's problems, so the check on what is handed back is the only one that sees this.
+    vi.mocked(lintStoryboard).mockReturnValue([{level: 'error', path: 'scenes[0].visual.nodes[0].label', message: 'the label does not fit its card'}]);
+    const {client, requests} = fakeClient([languagePack('te')]);
+
+    await expect(addNarrationLanguages({topic, storyboard: storyboard(['en', 'hi']), languages: ['te'], config, client})).rejects.toThrow(/the label does not fit its card/);
+    expect(requests).toHaveLength(1);
+  });
 });

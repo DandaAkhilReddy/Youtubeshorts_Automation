@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createBundleStore, sourceFingerprint, type BundleStore} from '../../src/render/render';
 
 const HOLD_BUNDLE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'hold-bundle.ts');
@@ -175,6 +175,21 @@ describe('createBundleStore', () => {
     expect(fs.existsSync(path.join(dir, 'bundle.js'))).toBe(true);
   });
 
+  it.each([
+    ['the bundle', (bundle: string): string => bundle],
+    ['the whole directory of the process', (bundle: string): string => path.dirname(bundle)],
+  ])('builds again when something else has removed %s', async (_what, target) => {
+    const {builds, where} = fakeStore();
+    const first = await where();
+    // What a temp directory clean-up does to a process that has been up for days.
+    fs.rmSync(target(first), {recursive: true});
+    const second = await where();
+    expect(builds).toHaveLength(2);
+    expect(fs.existsSync(path.join(second, 'bundle.js'))).toBe(true);
+    expect(await where()).toBe(second);
+    expect(tempEntries()).toHaveLength(1);
+  });
+
   it('removes everything on dispose', async () => {
     const {store, where} = fakeStore();
     await where();
@@ -216,6 +231,24 @@ describe('createBundleStore', () => {
       expect(fs.existsSync(path.join(recent, '1', 'bundle.js'))).toBe(true);
     });
 
+    it('still builds when an abandoned directory cannot be removed', async () => {
+      // Another user's directory in a shared temp directory: looking is allowed, deleting is not.
+      const stuck = leftBy(await deadPid(), 120);
+      const rmSync = fs.rmSync;
+      const refused = vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
+        if (target === stuck) throw Object.assign(new Error(`EACCES: permission denied, rmdir '${stuck}'`), {code: 'EACCES'});
+        rmSync(target, options);
+      });
+      try {
+        const dir = await fakeStore().where();
+        expect(refused).toHaveBeenCalledWith(stuck, expect.anything());
+        expect(fs.existsSync(path.join(dir, 'bundle.js'))).toBe(true);
+        expect(fs.existsSync(stuck)).toBe(true);
+      } finally {
+        refused.mockRestore();
+      }
+    });
+
     it('leaves anything that is not a bundle directory', async () => {
       const other = path.join(temp, 'remotion-webpack-bundle-xyz');
       fs.mkdirSync(other);
@@ -238,11 +271,11 @@ describe('a process that built a bundle', () => {
       child.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
       child.stdout.on('data', (chunk: Buffer) => {
         stdout += chunk.toString('utf8');
-        const reported = /^bundle (.+)$/m.exec(stdout)?.[1];
+        const reported = /^bundle (.+) (present|missing)$/m.exec(stdout);
         if (!reported || bundle) return;
-        bundle = reported;
-        // The bundle is on disk while the process is alive.
-        if (!fs.existsSync(path.join(bundle, 'bundle.js'))) reject(new Error(`no bundle at ${bundle}`));
+        bundle = reported[1]!;
+        // The process itself says whether the bundle was on disk while it used it.
+        if (reported[2] !== 'present') reject(new Error(`no bundle at ${bundle}`));
         if (signal) child.kill(signal);
       });
       child.on('error', reject);

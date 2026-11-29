@@ -4,15 +4,24 @@
  * nothing is paid for on behalf of a language that cannot be finished.
  */
 import fs from 'node:fs';
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Language} from '../../src/core/languages';
 import {storyboardLanguages} from '../../src/core/validate';
 import {runDaily, type DailyDeps, type DailyOptions, type Writer} from '../../src/pipeline/daily';
 import {storyboardPath} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort} from '../../src/pipeline/produce';
 import {loadLedger, saveLedger} from '../../src/pipeline/topics';
+import {buildVideoMetadata, checkVideoMetadata} from '../../src/youtube/metadata';
 import {CHANNEL, NEW_VIDEO_ID, fakeYoutube} from '../youtube/fake';
 import {TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
+
+// The real check, wrapped so that one test can make it object to a title. A storyboard that passes validation
+// never fails it, so the path that turns its objection into a skipped language cannot be reached otherwise.
+vi.mock('../../src/youtube/metadata', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/youtube/metadata')>();
+  return {...actual, checkVideoMetadata: vi.fn(actual.checkVideoMetadata)};
+});
+const {checkVideoMetadata: realCheckVideoMetadata} = await vi.importActual<typeof import('../../src/youtube/metadata')>('../../src/youtube/metadata');
 
 const CLIENT = {YT_CLIENT_ID: 'client-id', YT_CLIENT_SECRET: 'client-secret'};
 const ALL_TOKENS = {...CLIENT, YT_REFRESH_TOKEN_EN: 'token-en', YT_REFRESH_TOKEN_HI: 'token-hi', YT_REFRESH_TOKEN_TE: 'token-te'};
@@ -47,7 +56,10 @@ beforeEach(() => {
   lines = [];
   written = [];
 });
-afterEach(() => project.remove());
+afterEach(() => {
+  vi.mocked(checkVideoMetadata).mockImplementation(realCheckVideoMetadata);
+  project.remove();
+});
 
 function daily(overrides: Partial<DailyOptions> & {env?: NodeJS.ProcessEnv; deps?: Partial<DailyDeps>} = {}) {
   const {env, deps, ...options} = overrides;
@@ -169,6 +181,20 @@ describe('runDaily', () => {
       expect(produced.calls).toEqual([]);
       expect(summary.failures[0]).toMatchObject({language: 'te', stage: 'upload'});
       expect(summary.failures[0]!.message).toContain('expired or was revoked');
+    });
+
+    it('skips a language whose title or description YouTube would refuse, once the storyboard is there and before its voice is recorded', async () => {
+      const hindi = buildVideoMetadata(sampleStoryboard(), 'hi', {episode: 1});
+      vi.mocked(checkVideoMetadata).mockImplementation((metadata) => (metadata.title === hindi.title ? ['the title is longer than 100 characters'] : realCheckVideoMetadata(metadata)));
+
+      const summary = await daily();
+
+      expect(voiced()).toEqual(['narrate en', 'narrate te']);
+      expect(summary.failures).toHaveLength(1);
+      expect(summary.failures[0]).toMatchObject({language: 'hi', stage: 'upload'});
+      expect(summary.failures[0]!.message).toContain('the title is longer than 100 characters');
+      expect(summary.published.map((entry) => entry.language)).toEqual(['en', 'te']);
+      expect(firstLine(/^\[hi\] FAILED upload/)).toBeLessThan(firstLine(/^\[en\] voice$/));
     });
 
     it('does not ask about languages that are already published', async () => {

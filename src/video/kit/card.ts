@@ -6,6 +6,7 @@
  * a label is too long for its box.
  */
 import {TYPE} from '../theme';
+import type {Box} from './geometry';
 import {fitFontSize, fitsWidth, textWidth, type Fitted} from './text';
 
 export const CARD = {
@@ -143,4 +144,22 @@ export function cardMinHeight(label: string, width: number, scale: number, sub?:
 export function cardIconSize(height: number, textHeight: number, scale: number): number {
   const room = height - textHeight - CARD.chrome;
   return room < CARD.iconMin ? 0 : Math.round(Math.min(room, Math.max(CARD.iconMin, CARD.icon * scale)));
+}
+
+/** The chip on a card's top right corner. */
+export const BADGE = {
+  fontSize: TYPE.small,
+  lineHeight: 1.2,
+  padX: 14,
+  padY: 4,
+  /** How far it reaches beyond the card's right edge, and above its top edge. */
+  overhangX: 12,
+  overhangY: 22,
+} as const;
+
+/** The space a badge takes once it is fully shown, given the box of its card. */
+export function badgeBox(text: string, card: Box): Box {
+  const w = textWidth(text, BADGE.fontSize, 'mono') + 2 * BADGE.padX;
+  const h = BADGE.fontSize * BADGE.lineHeight + 2 * BADGE.padY;
+  return {cx: card.cx + card.w / 2 + BADGE.overhangX - w / 2, cy: card.cy - card.h / 2 - BADGE.overhangY + h / 2, w, h};
 }

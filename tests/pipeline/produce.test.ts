@@ -61,6 +61,32 @@ describe('a narrated run', () => {
     expect(unpublishableReason(TOPIC, 'hi')).toMatch(/no finished video/);
   });
 
+  it('finds out that the music cannot be used before the voice is paid for', async () => {
+    const bed = path.join(project.root, 'bed.mp3');
+    fs.writeFileSync(bed, 'not audio');
+    project.config.audio.music = bed;
+    const {stages, calls} = fakeStages();
+    stages.checkMusic = async (file) => {
+      calls.push(`music ${path.basename(file)}`);
+      throw new Error(`The music file "${file}" has no audio stream.`);
+    };
+
+    await expect(produce('tts', stages)).rejects.toThrow(/no audio stream/);
+
+    expect(calls).toEqual(['music bed.mp3']);
+  });
+
+  it('checks a usable music file once, before the voice', async () => {
+    const bed = path.join(project.root, 'bed.mp3');
+    fs.writeFileSync(bed, 'stands in for audio');
+    project.config.audio.music = bed;
+    const {stages, calls} = fakeStages();
+
+    await produce('tts', stages);
+
+    expect(calls.slice(0, 2)).toEqual(['music', 'narrate hi']);
+  });
+
   it('leaves nothing uploadable when the render fails', async () => {
     await produce('cached');
     const failing = fakeStages().stages;

@@ -69,6 +69,10 @@ describe('voiceTrackProblem', () => {
   it('allows the last sound to fade a little before the aligned end of the last word', () => {
     expect(voiceTrackProblem(spoken(53.2), scenes)).toBeNull();
   });
+
+  it('rejects a last scene that stops two seconds short: that is a missing word, not a fading consonant', () => {
+    expect(voiceTrackProblem(spoken(51.8), scenes)).toMatch(/the voice stops at 51\.8 s, but the narration should run until 53\.8 s/);
+  });
 });
 
 describe('narrationCost', () => {

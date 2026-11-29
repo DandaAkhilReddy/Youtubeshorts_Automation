@@ -13,9 +13,15 @@ export const DEFAULT_TIMEOUT_MS = 5 * 60_000;
 export type RunResult = {stdout: Buffer; stderr: string};
 
 export type RunOptions = {
-  /** Stop the command and fail when it is still running after this long. Defaults to `DEFAULT_TIMEOUT_MS`. */
+  /**
+   * Stop the command and fail when it is still running after this long. Defaults to
+   * `DEFAULT_TIMEOUT_MS`; pass `Infinity` for a command that may take as long as it needs.
+   */
   timeoutMs?: number;
 };
+
+/** The longest delay a timer can hold. Node runs a timer set for longer after one millisecond. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 const stderrTail = (stderr: string): string => stderr.trimEnd().split('\n').slice(-12).join('\n');
 
@@ -71,7 +77,7 @@ export function run(command: string, args: string[], input?: Buffer, options: Ru
       child.stdout.destroy();
       child.stderr.destroy();
       reject(new CommandTimeoutError(command, args, timeoutMs, stderr()));
-    }, timeoutMs);
+    }, Math.min(timeoutMs, MAX_TIMER_MS));
 
     child.on('error', (error) => {
       clearTimeout(timer);

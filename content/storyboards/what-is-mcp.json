@@ -1,0 +1,839 @@
+{
+  "schemaVersion": 1,
+  "topicId": "what-is-mcp",
+  "title": "What Is MCP?",
+  "kicker": "MCP",
+  "hook": "3 apps. 3 tools. 9 integrations.",
+  "scenes": [
+    {
+      "id": "mess",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat",
+            "ide",
+            "agent"
+          ],
+          [
+            "github",
+            "db",
+            "files"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "agent",
+            "label": "Chat App"
+          },
+          {
+            "id": "ide",
+            "kind": "agent",
+            "label": "IDE"
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "github",
+            "kind": "service",
+            "label": "GitHub"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB"
+          },
+          {
+            "id": "files",
+            "kind": "file",
+            "label": "Files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "github",
+            "hidden": true
+          },
+          {
+            "from": "chat",
+            "to": "db",
+            "hidden": true
+          },
+          {
+            "from": "chat",
+            "to": "files",
+            "hidden": true
+          },
+          {
+            "from": "ide",
+            "to": "github",
+            "hidden": true
+          },
+          {
+            "from": "ide",
+            "to": "db",
+            "hidden": true
+          },
+          {
+            "from": "ide",
+            "to": "files",
+            "hidden": true
+          },
+          {
+            "from": "agent",
+            "to": "github",
+            "hidden": true
+          },
+          {
+            "from": "agent",
+            "to": "db",
+            "hidden": true
+          },
+          {
+            "from": "agent",
+            "to": "files",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "apps",
+            "do": "pulse",
+            "ids": [
+              "chat",
+              "ide",
+              "agent"
+            ]
+          },
+          {
+            "at": "tools",
+            "do": "pulse",
+            "ids": [
+              "github",
+              "db",
+              "files"
+            ]
+          },
+          {
+            "at": "chat",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "gh",
+            "do": "send",
+            "path": [
+              "chat",
+              "github"
+            ],
+            "label": "custom",
+            "color": "red"
+          },
+          {
+            "at": "odb",
+            "do": "send",
+            "path": [
+              "chat",
+              "db"
+            ],
+            "label": "custom",
+            "color": "red"
+          },
+          {
+            "at": "fs",
+            "do": "send",
+            "path": [
+              "chat",
+              "files"
+            ],
+            "label": "custom",
+            "color": "red"
+          },
+          {
+            "at": "fs",
+            "do": "badge",
+            "id": "chat",
+            "text": "3 custom",
+            "color": "red"
+          },
+          {
+            "at": "ide",
+            "do": "broadcast",
+            "from": "ide",
+            "to": [
+              "github",
+              "db",
+              "files"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "ide",
+            "do": "badge",
+            "id": "ide",
+            "text": "3 custom",
+            "color": "red"
+          },
+          {
+            "at": "agent",
+            "do": "broadcast",
+            "from": "agent",
+            "to": [
+              "github",
+              "db",
+              "files"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "agent",
+            "do": "badge",
+            "id": "agent",
+            "text": "3 custom",
+            "color": "red"
+          },
+          {
+            "at": "nine",
+            "do": "highlight",
+            "ids": [
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "ide>github",
+              "ide>db"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "nine",
+            "do": "highlight",
+            "ids": [
+              "ide>files",
+              "agent>github",
+              "agent>db",
+              "agent>files"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "nine",
+            "do": "note",
+            "text": "9 custom integrations",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{apps}Three AI apps. {tools}Three tools. That is nine integrations. The {chat}chat app needs custom code for {gh}GitHub, the {odb}orders database, and your {fs}files. So does the {ide}IDE. So does the {agent}agent. {nine}Nine, all yours to maintain.",
+        "hi": "{apps}तीन AI apps, {tools}तीन tools। मतलब नौ integrations। {chat}Chat app को custom code चाहिए: {gh}GitHub का, {odb}orders database का, {fs}files का। {ide}IDE को भी। {agent}Agent को भी। {nine}नौ के नौ आपको maintain करने हैं।",
+        "te": "{apps}మూడు AI apps, {tools}మూడు tools. అంటే తొమ్మిది integrations. {chat}Chat app కి custom code కావాలి: {gh}GitHub కి, {odb}orders database కి, {fs}files కి. {ide}IDE కీ, {agent}agent కీ అంతే. {nine}తొమ్మిదీ మీరే maintain చేయాలి."
+      }
+    },
+    {
+      "id": "standard",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat",
+            "ide",
+            "agent"
+          ],
+          [
+            "github",
+            "db",
+            "files"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "agent",
+            "label": "Chat App"
+          },
+          {
+            "id": "ide",
+            "kind": "agent",
+            "label": "IDE"
+          },
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "github",
+            "kind": "service",
+            "label": "GitHub"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB"
+          },
+          {
+            "id": "files",
+            "kind": "file",
+            "label": "Files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "github"
+          },
+          {
+            "from": "chat",
+            "to": "db"
+          },
+          {
+            "from": "chat",
+            "to": "files"
+          },
+          {
+            "from": "ide",
+            "to": "github"
+          },
+          {
+            "from": "ide",
+            "to": "db"
+          },
+          {
+            "from": "ide",
+            "to": "files"
+          },
+          {
+            "from": "agent",
+            "to": "github"
+          },
+          {
+            "from": "agent",
+            "to": "db"
+          },
+          {
+            "from": "agent",
+            "to": "files"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "ide>github",
+              "ide>db"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "ide>files",
+              "agent>github",
+              "agent>db",
+              "agent>files"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "mcp",
+            "do": "note",
+            "text": "MCP: Model Context Protocol",
+            "color": "green"
+          },
+          {
+            "at": "wrap",
+            "do": "clear"
+          },
+          {
+            "at": "wrap",
+            "do": "set",
+            "id": "github",
+            "kind": "mcp",
+            "sub": "MCP server"
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "chat",
+              "github",
+              "chat"
+            ],
+            "label": "MCP",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "ide",
+              "github",
+              "ide"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "agent",
+              "github",
+              "agent"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "hosts",
+            "do": "badge",
+            "id": "chat",
+            "text": "host",
+            "color": "green"
+          },
+          {
+            "at": "hosts",
+            "do": "badge",
+            "id": "ide",
+            "text": "host",
+            "color": "green"
+          },
+          {
+            "at": "hosts",
+            "do": "badge",
+            "id": "agent",
+            "text": "host",
+            "color": "green"
+          },
+          {
+            "at": "db",
+            "do": "set",
+            "id": "db",
+            "kind": "mcp",
+            "sub": "MCP server"
+          },
+          {
+            "at": "files",
+            "do": "set",
+            "id": "files",
+            "kind": "mcp",
+            "sub": "MCP server"
+          },
+          {
+            "at": "once",
+            "do": "broadcast",
+            "from": "chat",
+            "to": [
+              "github",
+              "db",
+              "files"
+            ],
+            "label": "MCP",
+            "color": "green"
+          },
+          {
+            "at": "same",
+            "do": "broadcast",
+            "from": "ide",
+            "to": [
+              "github",
+              "db",
+              "files"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "same",
+            "do": "broadcast",
+            "from": "agent",
+            "to": [
+              "github",
+              "db",
+              "files"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "same",
+            "do": "highlight",
+            "ids": [
+              "chat",
+              "ide",
+              "agent",
+              "github",
+              "db",
+              "files"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "MCP, the {mcp}Model Context Protocol, is one open standard. {wrap}Wrap GitHub once as an MCP server, and {every}every app that speaks MCP can use it. Those apps are called {hosts}hosts. Same for the {db}database and the {files}files. Each side is {once}built once, and every arrow speaks the {same}same protocol.",
+        "hi": "MCP, यानी {mcp}Model Context Protocol, एक open standard है। {wrap}GitHub को एक बार MCP server में wrap कीजिए, तो MCP समझने वाला {every}हर app उसे use कर पाएगा। इन apps को {hosts}host कहते हैं। {db}Database और {files}files भी ऐसे ही। हर app, हर server {once}एक बार बनता है, हर arrow पर {same}वही protocol।",
+        "te": "MCP, అంటే {mcp}Model Context Protocol, ఒక open standard. {wrap}GitHub ని ఒక్కసారి MCP server గా wrap చేస్తే, MCP మాట్లాడే {every}ప్రతి app వాడగలదు. ఈ apps నే {hosts}hosts అంటారు. {db}Database, {files}files కూడా అంతే. ప్రతి side {once}ఒక్కసారే build అవుతుంది, ప్రతి arrow లో {same}అదే protocol."
+      }
+    },
+    {
+      "id": "offers",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "Chat App"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "GitHub"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "pair",
+            "do": "highlight",
+            "ids": [
+              "host>server"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "pair",
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "label": "MCP",
+            "color": "green"
+          },
+          {
+            "at": "server",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "tools",
+            "do": "store",
+            "id": "server",
+            "text": "tools"
+          },
+          {
+            "at": "resources",
+            "do": "store",
+            "id": "server",
+            "text": "resources"
+          },
+          {
+            "at": "prompts",
+            "do": "store",
+            "id": "server",
+            "text": "prompts"
+          },
+          {
+            "at": "host",
+            "do": "clear"
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host",
+              "host>llm",
+              "llm"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "llm",
+            "do": "set",
+            "id": "llm",
+            "sub": "owned by host"
+          },
+          {
+            "at": "use",
+            "do": "send",
+            "path": [
+              "server",
+              "host",
+              "llm"
+            ],
+            "label": "tools",
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Zoom in on one {pair}pair. The {server}server offers three things: {tools}tools the model can ask for, {resources}resources to read, and {prompts}prompts, ready-made templates. The {host}host owns the {llm}LLM, and decides how to {use}use them.",
+        "hi": "अब एक {pair}pair देखिए। {server}Server तीन चीज़ें देता है: {tools}tools, जो model माँगता है। {resources}Resources, पढ़ने के लिए। और {prompts}prompts, यानी तैयार templates। {host}Host के पास {llm}LLM है, इनका {use}use वही तय करता है।",
+        "te": "ఒక్క {pair}pair చూద్దాం. {server}Server ఇచ్చేవి మూడు: model అడిగే {tools}tools, చదవడానికి {resources}resources, ఇంకా {prompts}prompts, అంటే ముందే రాసిన templates. {host}Host దగ్గరే {llm}LLM ఉంది, ఇవి ఎలా {use}వాడాలో తేల్చేది host."
+      }
+    },
+    {
+      "id": "scope",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "Chat App"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "GitHub"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true,
+            "label": "MCP"
+          }
+        ],
+        "steps": [
+          {
+            "at": "wire",
+            "do": "highlight",
+            "ids": [
+              "host>server"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "wire",
+            "do": "send",
+            "path": [
+              "host",
+              "server",
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "llm",
+            "do": "highlight",
+            "ids": [
+              "host>llm",
+              "llm"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "llm",
+            "do": "note",
+            "text": "Host to LLM: not defined by MCP",
+            "color": "amber"
+          },
+          {
+            "at": "swap",
+            "do": "set",
+            "id": "host",
+            "sub": "IDE"
+          },
+          {
+            "at": "swap",
+            "do": "send",
+            "path": [
+              "host",
+              "server",
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "again",
+            "do": "set",
+            "id": "host",
+            "sub": "Agent"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "host",
+              "server",
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "once",
+            "do": "set",
+            "id": "server",
+            "sub": "built once"
+          },
+          {
+            "at": "once",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "MCP only defines {wire}this conversation. It {llm}does not decide how the app uses its LLM. {swap}Swap the chat app for the IDE, or the {again}agent. Your server stays the same. Build it {once}once, and every host can use it.",
+        "hi": "MCP बस {wire}यह बातचीत define करता है। App अपना {llm}LLM कैसे use करे, यह MCP तय नहीं करता। Chat app की जगह {swap}IDE लगाइए, या {again}agent। Server वही रहता है। {once}एक बार बनाइए, हर host के काम आएगा।",
+        "te": "MCP చెప్పేది {wire}host, server ఎలా మాట్లాడుకోవాలో మాత్రమే. App తన {llm}LLM ని ఎలా వాడాలో కాదు. Chat app బదులు {swap}IDE పెట్టండి, లేదా {again}agent. Server అదే. {once}ఒక్కసారి build చేయండి, ప్రతి host వాడగలదు."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "3 AI apps, 3 tools, 9 integrations. MCP fixes that | What Is MCP?",
+      "description": "Without a standard, every AI app needs custom code for every tool. MCP, the Model Context Protocol, is one open protocol between AI apps (hosts) and the servers that give them tools, resources and prompts, so you wrap a system once and every host can use it. It only defines how the two sides talk, not how the app uses its LLM.\n\nOne concept a day, explained with animated diagrams.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "what is mcp",
+        "mcp server",
+        "mcp host",
+        "ai agents",
+        "llm tools",
+        "tool calling",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    },
+    "hi": {
+      "title": "MCP kya hai? 9 integrations ki jagah ek protocol | MCP in Hindi",
+      "description": "Standard के बिना हर AI app को हर tool के लिए अलग custom code चाहिए: तीन apps और तीन tools, यानी नौ integrations। MCP, यानी Model Context Protocol, AI apps (hosts) और servers के बीच एक open protocol है: किसी system को एक बार MCP server में wrap कीजिए, तो हर host उसके tools, resources और prompts use कर सकता है। MCP सिर्फ़ यह तय करता है कि दोनों तरफ़ बात कैसे होगी, यह नहीं कि app अपना LLM कैसे use करे।\n\nरोज़ एक concept, animated diagrams के साथ।",
+      "tags": [
+        "mcp",
+        "mcp in hindi",
+        "mcp kya hai",
+        "what is mcp",
+        "model context protocol",
+        "mcp server",
+        "mcp host",
+        "ai agents hindi",
+        "system design hindi"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#hindi"
+      ]
+    },
+    "te": {
+      "title": "MCP ante enti? 9 integrations badulu okate protocol | MCP in Telugu",
+      "description": "Standard లేకపోతే ప్రతి AI app కి ప్రతి tool కోసం వేరే custom code రాయాలి: మూడు apps, మూడు tools అంటే తొమ్మిది integrations. MCP, అంటే Model Context Protocol, AI apps (hosts) కి, servers కి మధ్య ఒక open protocol: ఒక system ని ఒక్కసారి MCP server గా wrap చేస్తే, ప్రతి host దాని tools, resources, prompts వాడుకోగలదు. MCP చెప్పేది host, server ఎలా మాట్లాడుకోవాలో మాత్రమే, app తన LLM ని ఎలా వాడాలో కాదు.\n\nరోజుకో concept, animated diagrams తో.",
+      "tags": [
+        "mcp",
+        "mcp in telugu",
+        "mcp ante enti",
+        "what is mcp",
+        "model context protocol",
+        "mcp server",
+        "mcp host",
+        "ai agents telugu",
+        "system design telugu"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#telugu"
+      ]
+    }
+  }
+}

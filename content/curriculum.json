@@ -46,7 +46,7 @@
         "A host connected to three servers creates three clients, one per server.",
         "A server cannot read the full conversation or see other servers. The host enforces that boundary."
       ],
-      "visualHint": "Diagram. A dashed group 'Host' holds an LLM box and three Client boxes. Below, outside the group, three MCP servers: Files, GitHub, Database. One edge from each client to its own server only. Clients appear one at a time as each server is connected. A message goes from client 1 to the Files server and back while the other two servers are dimmed: a server only talks to its own client.",
+      "visualHint": "Diagram. A dashed group 'Host' holds an LLM box and three Client boxes. Below, outside the group, three MCP servers: Files, Database, Search. One edge from each client to its own server only. Clients appear one at a time as each server is connected. A message goes from client 1 to the Files server and back while the other two servers are dimmed: a server only talks to its own client.",
       "visuals": [
         "diagram"
       ]

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {CARD, cardIconSize, cardMinHeight, fitCardText, sharedLabelSize} from '../../src/video/kit/card';
+import {BADGE, CARD, badgeBox, cardIconSize, cardMinHeight, fitCardText, sharedLabelSize} from '../../src/video/kit/card';
 import {METRIC_CHARS, METRIC_WIDTHS} from '../../src/video/kit/metrics.gen';
 import {calloutFontSize, fitFontSize, textWidth} from '../../src/video/kit/text';
 import {TYPE} from '../../src/video/theme';
@@ -146,5 +146,26 @@ describe('card heights and icons', () => {
     expect(cardIconSize(text + CARD.chrome + CARD.iconMin, text, 1)).toBe(CARD.iconMin);
     expect(cardIconSize(text + CARD.chrome + CARD.iconMin - 1, text, 1)).toBe(0);
     expect(cardIconSize(400, text, 0.5)).toBe(Math.round(CARD.icon * 0.5));
+  });
+});
+
+describe('badgeBox', () => {
+  const card = {cx: 500, cy: 400, w: 240, h: 180};
+
+  it('hangs off the top right corner of its card', () => {
+    const badge = badgeBox('new', card);
+    expect(badge.cx + badge.w / 2).toBeCloseTo(card.cx + card.w / 2 + BADGE.overhangX);
+    expect(badge.cy - badge.h / 2).toBeCloseTo(card.cy - card.h / 2 - BADGE.overhangY);
+    expect(badge.h).toBeCloseTo(BADGE.fontSize * BADGE.lineHeight + 2 * BADGE.padY);
+  });
+
+  it('grows to the left by one character width per character', () => {
+    const short = badgeBox('ok', card);
+    const long = badgeBox('untrusted', card);
+    expect(long.cx + long.w / 2).toBeCloseTo(short.cx + short.w / 2);
+    expect(long.w - short.w).toBeCloseTo(7 * textWidth('x', BADGE.fontSize, 'mono'));
+    // Nine characters reach past the middle of a card this wide; six do not.
+    expect(long.cx - long.w / 2).toBeLessThan(card.cx);
+    expect(badgeBox('remote', card).cx - badgeBox('remote', card).w / 2).toBeGreaterThan(card.cx);
   });
 });

@@ -16,8 +16,8 @@ import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type Resolved
 import type {DiagramVisual, SequenceVisual, Storyboard} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
-import {CARD, cardIconSize, fitCardText} from './kit/card';
-import {pointOn, route, type Box} from './kit/geometry';
+import {BADGE, CARD, badgeBox, cardIconSize, fitCardText} from './kit/card';
+import {leavesSideways, pointOn, route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
 import {layoutDiagram, nodeTexts} from './scenes/diagram/layout';
 import {layoutLog} from './scenes/log/layout';
@@ -36,6 +36,17 @@ const right = (rect: Rect): number => rect.x + rect.width;
 const overlap = (a: Box, b: Box, margin = 0): boolean =>
   Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - margin && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - margin;
 const quote = (text: string): string => `"${text}"`;
+
+/** Length of an arrowhead and half its width, as the diagram draws them. */
+const HEAD_LENGTH = 16;
+const HEAD_HALF = 9;
+
+/** Whether the end of an arrow, with its head, lies under something drawn over the diagram. */
+function endIsUnder(cover: Box, curve: Curve, end: 'start' | 'finish'): boolean {
+  const back = Math.min(1, HEAD_LENGTH / Math.max(1, curve.length));
+  const points = end === 'finish' ? [curve.p1, pointOn(curve, 1 - back)] : [curve.p0, pointOn(curve, back)];
+  return points.some((p) => Math.abs(p.x - cover.cx) < cover.w / 2 + HEAD_HALF && Math.abs(p.y - cover.cy) < cover.h / 2);
+}
 
 /** About how many characters of `text` fit a width at a font size, for the advice in a message. */
 function roomFor(text: string, width: number, fontSize: number, font: 'latin' | 'mono'): number {
@@ -152,16 +163,53 @@ function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, 
     if (hit) add('warning', `${path}.edges[${pills[i]!.index}]`, `the arrow label ${quote(pills[i]!.label)} is drawn over the box ${quote(hit.id)}. Shorten it.`);
   }
 
+  // Message labels ride beside their dot. Between two boxes that sit side by side that is on top of
+  // a box, and on an arrow with a label of its own the two labels cross.
+  for (const [index, step] of (raw.steps ?? []).entries()) {
+    if ((step.do !== 'send' && step.do !== 'broadcast') || !step.label) continue;
+    const stepPath = `${path}.steps[${index}]`;
+    const hops = step.do === 'send' ? step.path.slice(1).map((to, i) => [step.path[i]!, to] as const) : step.to.map((to) => [step.from, to] as const);
+    for (const [a, b] of hops) {
+      const from = layout.boxes[a];
+      const to = layout.boxes[b];
+      if (!from || !to) continue;
+      const arrow = (visual.edges ?? []).find((edge) => (edge.from === a && edge.to === b) || (edge.from === b && edge.to === a));
+      if (arrow?.label) {
+        add('warning', stepPath, `the message label ${quote(step.label)} travels over the arrow label ${quote(arrow.label)} between ${quote(a)} and ${quote(b)}. Label the message or the arrow, not both.`);
+      }
+      if (layout.routeStyle === 'flow' && leavesSideways(route(from, to, layout.routeStyle))) {
+        add('warning', stepPath, `the message label ${quote(step.label)} is drawn over a box: ${quote(a)} and ${quote(b)} sit side by side, and a label rides beside its dot. Send this message without a label, or say it with a note.`);
+      }
+    }
+  }
+
   // Badges hang off the top right corner of a box; stored rows are centred under it.
   for (const [index, step] of (raw.steps ?? []).entries()) {
     const stepPath = `${path}.steps[${index}]`;
     if (step.do === 'badge' && step.text !== '') {
       const box = layout.boxes[step.id];
       if (!box) continue;
-      const width = textWidth(step.text, TYPE.small, 'mono') + 28;
-      const badgeRight = box.cx + box.w / 2 + 12;
-      if (badgeRight - width < stage.x - SLACK || badgeRight > right(stage) + SLACK + 12) {
-        add('warning', stepPath, `the badge ${quote(step.text)} on ${quote(step.id)} reaches outside the stage. Shorten it to about ${roomFor(step.text, box.w, TYPE.small, 'mono')} characters.`);
+      const badge = badgeBox(step.text, box);
+      if (badge.cx - badge.w / 2 < stage.x - SLACK || badge.cx + badge.w / 2 > right(stage) + SLACK + BADGE.overhangX) {
+        add('warning', stepPath, `the badge ${quote(step.text)} on ${quote(step.id)} reaches outside the stage. Shorten it to about ${roomFor(step.text, box.w, BADGE.fontSize, 'mono')} characters.`);
+      }
+      // An arrow that ends under the badge loses its head: the badge is drawn over the diagram.
+      for (const edge of visual.edges ?? []) {
+        if (edge.from !== step.id && edge.to !== step.id) continue;
+        const from = layout.boxes[edge.from];
+        const to = layout.boxes[edge.to];
+        if (!from || !to) continue;
+        const curve = route(from, to, layout.routeStyle);
+        const end = edge.to === step.id ? 'finish' : 'start';
+        if (!endIsUnder(badge, curve, end)) continue;
+        const tip = end === 'finish' ? curve.p1 : curve.p0;
+        const other = edge.to === step.id ? edge.from : edge.to;
+        const room = Math.floor((badge.cx + badge.w / 2 - (tip.x + HEAD_HALF) - 2 * BADGE.padX) / textWidth('x', BADGE.fontSize, 'mono'));
+        add(
+          'warning',
+          stepPath,
+          `the badge ${quote(step.text)} on ${quote(step.id)} covers the end of the arrow between it and ${quote(other)}. ${room >= 2 ? `Keep it to ${room} characters` : 'Leave it out'}, or say it with the box's second line.`,
+        );
       }
     }
     if (step.do === 'store') {

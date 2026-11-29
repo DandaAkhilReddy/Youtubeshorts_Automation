@@ -21,9 +21,10 @@ const store = createBundleStore({
 });
 
 await store.use(async (serveUrl) => {
-  console.log(`bundle ${serveUrl}`);
+  // Checked here, while the bundle is in use: by the time the parent reads this line the process may already have ended and cleaned up.
+  console.log(`bundle ${serveUrl} ${fs.existsSync(path.join(serveUrl, 'bundle.js')) ? 'present' : 'missing'}`);
 });
 
 if (ending === 'exit') process.exit(3);
-// Stay up until a signal arrives.
-if (ending === 'wait') setInterval(() => undefined, 1000);
+// Stay up until a signal arrives. Not for ever: a test that fails before it sends one must not leave this process behind.
+if (ending === 'wait') setTimeout(() => process.exit(4), 120_000);

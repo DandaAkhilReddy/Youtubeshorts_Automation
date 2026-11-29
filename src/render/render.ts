@@ -105,15 +105,28 @@ const isRunning = (pid: number): boolean => {
  * Remove bundle directories whose process was killed before it could clean up.
  * The age limit protects a process this one cannot see, such as one in another
  * container that shares the temp directory: its pid would look dead from here.
+ *
+ * This is housekeeping. A directory that cannot be removed, such as another
+ * user's in a shared temp directory, is left where it is and never stops a render.
  */
 function removeAbandonedBundles(tempDir: string): void {
-  for (const name of fs.readdirSync(tempDir)) {
+  let names: string[];
+  try {
+    names = fs.readdirSync(tempDir);
+  } catch {
+    return;
+  }
+  for (const name of names) {
     if (!name.startsWith(BUNDLE_DIR_PREFIX)) continue;
     const pid = Number(/^(\d+)-/.exec(name.slice(BUNDLE_DIR_PREFIX.length))?.[1]);
     if (!pid || isRunning(pid)) continue;
     const dir = path.join(tempDir, name);
-    const stat = fs.statSync(dir, {throwIfNoEntry: false});
-    if (stat && Date.now() - stat.mtimeMs >= ABANDONED_AFTER_MS) fs.rmSync(dir, {recursive: true, force: true});
+    try {
+      const stat = fs.statSync(dir, {throwIfNoEntry: false});
+      if (stat && Date.now() - stat.mtimeMs >= ABANDONED_AFTER_MS) fs.rmSync(dir, {recursive: true, force: true});
+    } catch {
+      // Not ours to remove.
+    }
   }
 }
 
@@ -160,7 +173,7 @@ export type BundleStore = {
   dispose(): void;
 };
 
-type StoredBundle = {dir: string; fingerprint: string; ready: Promise<string>; users: number};
+type StoredBundle = {dir: string; fingerprint: string; ready: Promise<string>; users: number; built: boolean};
 
 /**
  * Keeps one bundle that matches the sources, in a directory that belongs to this
@@ -193,22 +206,39 @@ export function createBundleStore(options: BundleStoreOptions): BundleStore {
     if (bundle !== current && bundle.users === 0) fs.rmSync(bundle.dir, {recursive: true, force: true});
   };
 
+  /**
+   * Whether the files of a finished bundle are still there. A temp directory is
+   * not this process's alone: a clean-up job, or the sweep of a process that cannot
+   * see this one, may empty it while a long-lived process is between renders.
+   */
+  const onDisk = (bundle: StoredBundle): boolean => !bundle.built || fs.existsSync(bundle.dir);
+
   const upToDate = (): StoredBundle => {
     // Taken before the build starts, so an edit made while it runs counts as newer than the bundle.
     const fingerprint = sourceFingerprint(options.sources);
-    if (current && current.fingerprint === fingerprint) return current;
+    if (current && current.fingerprint === fingerprint && onDisk(current)) return current;
     const replaced = current;
+    // The whole home directory may have gone with the bundle; a new one is then made.
+    if (home !== null && !fs.existsSync(home)) {
+      dirsToRemoveAtExit.delete(home);
+      home = null;
+    }
     const dir = path.join(homeDir(), String(++built));
     const ready = (async () => {
       await options.build(dir);
       return dir;
     })();
-    const bundle: StoredBundle = {dir, fingerprint, users: 0, ready};
+    const bundle: StoredBundle = {dir, fingerprint, users: 0, built: false, ready};
     current = bundle;
-    // A failed build is not kept, so the next render tries again instead of failing for ever.
-    bundle.ready.catch(() => {
-      if (current === bundle) current = null;
-    });
+    ready.then(
+      () => {
+        bundle.built = true;
+      },
+      // A failed build is not kept, so the next render tries again instead of failing for ever.
+      () => {
+        if (current === bundle) current = null;
+      },
+    );
     if (replaced) retire(replaced);
     return bundle;
   };

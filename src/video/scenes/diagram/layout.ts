@@ -1,7 +1,7 @@
 import type {ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName} from '../../../core/storyboard';
 import {CARD, fitCardText, sharedLabelSize} from '../../kit/card';
-import {onCircle, type Box, type RouteStyle} from '../../kit/geometry';
+import {ROUTE_PAD, leavesVertically, onCircle, type Box, type Curve, type RouteStyle} from '../../kit/geometry';
 import type {Rect} from '../../theme';
 
 export type DiagramLayout = {
@@ -189,4 +189,22 @@ export function layoutDiagram(visual: LayoutInput, stage: Rect): DiagramLayout {
   );
 
   return {boxes, groups, scale, labelSize, dataRows, routeStyle};
+}
+
+/** Half the height of the label that travels with a message. */
+export const MESSAGE_LABEL_HALF = 24;
+/** Room kept between that label and the rows it travels between. */
+const MESSAGE_LABEL_GAP = 4;
+
+/**
+ * Height at which a message label is drawn while its dot is at height `y` on
+ * `curve`. Between two rows the label stays in the corridor between them, so it
+ * never rides onto the boxes beside the path; the dot goes on into the box alone.
+ */
+export function messageLabelY(curve: Curve, y: number): number {
+  if (!leavesVertically(curve)) return y;
+  const inset = MESSAGE_LABEL_HALF + MESSAGE_LABEL_GAP - ROUTE_PAD;
+  const low = Math.min(curve.p0.y, curve.p1.y) + inset;
+  const high = Math.max(curve.p0.y, curve.p1.y) - inset;
+  return low > high ? (low + high) / 2 : Math.min(Math.max(y, low), high);
 }

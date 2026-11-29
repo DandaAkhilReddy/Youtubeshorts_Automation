@@ -64,6 +64,13 @@ describe('run', () => {
     expect(result.stdout.toString('utf8')).toBe('done');
   });
 
+  it('takes a limit longer than a timer can hold as no limit, not as one that has already passed', async () => {
+    for (const limit of [Infinity, 2 ** 31]) {
+      const result = await node('setTimeout(() => process.stdout.write("done"), 200)', limit);
+      expect(result.stdout.toString('utf8')).toBe('done');
+    }
+  });
+
   it('has a default limit long enough for any real command and far shorter than a job', () => {
     expect(DEFAULT_TIMEOUT_MS).toBeGreaterThanOrEqual(2 * 60_000);
     expect(DEFAULT_TIMEOUT_MS).toBeLessThanOrEqual(10 * 60_000);

@@ -8,7 +8,7 @@ import {Callout, calloutMaxWidth, calloutWidth, stripClear, type StripWindow} fr
 import {NodeCard} from '../../kit/NodeCard';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
 import {textWidth} from '../../kit/text';
-import {MAX_DATA_ROWS, layoutDiagram} from './layout';
+import {MAX_DATA_ROWS, MESSAGE_LABEL_HALF, layoutDiagram, messageLabelY} from './layout';
 import {computeDiagramState, edgeKey} from './state';
 
 export type DiagramSceneProps = {
@@ -192,9 +192,10 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           // Keep the label on the side of the path that has more room, and inside the stage.
           const side = head.x > stage.x + stage.width / 2 ? -1 : 1;
           const x = Math.min(Math.max(head.x + side * (labelWidth / 2 + 28), stage.x + labelWidth / 2), stage.x + stage.width - labelWidth / 2);
+          const y = messageLabelY(curve, head.y);
           return (
-            <g key={packet.key} opacity={packet.opacity} transform={`translate(${x.toFixed(1)}, ${head.y.toFixed(1)})`}>
-              <rect x={-labelWidth / 2} y={-24} width={labelWidth} height={48} rx={14} fill={theme.bg} stroke={packet.color} strokeWidth={2.5} />
+            <g key={packet.key} opacity={packet.opacity} transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)})`}>
+              <rect x={-labelWidth / 2} y={-MESSAGE_LABEL_HALF} width={labelWidth} height={2 * MESSAGE_LABEL_HALF} rx={14} fill={theme.bg} stroke={packet.color} strokeWidth={2.5} />
               <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={packet.color}>
                 {packet.label}
               </text>

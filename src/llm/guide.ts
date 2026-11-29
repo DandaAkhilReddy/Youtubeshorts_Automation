@@ -274,7 +274,7 @@ export const GUIDE_EXAMPLE_SCENE: Scene = {
       {at: 'crash', do: 'fail', ids: ['s2']},
       {at: 'health', do: 'broadcast', from: 'lb', to: ['s1', 's2', 's3'], label: 'health?', color: 'amber', outcome: 'ok'},
       {at: 'stops', do: 'dim', ids: ['s2', 'lb>s2']},
-      {at: 'stops', do: 'badge', id: 's2', text: 'removed', color: 'red'},
+      {at: 'stops', do: 'badge', id: 's2', text: 'out', color: 'red'},
       {at: 'others', do: 'send', path: ['users', 'lb', 's1'], count: 2, outcome: 'ok'},
       {at: 'others', do: 'highlight', ids: ['s1', 's3'], color: 'green'},
       {at: '@88%', do: 'send', path: ['users', 'lb', 's3'], count: 2, outcome: 'ok'},
@@ -459,7 +459,7 @@ Hook and problem usually share the first scene. The mechanism takes one or two s
 
 **The hook.** A viewer decides in about two seconds whether to swipe away, and three things have to work together in that time:
 
-- **The picture.** The first frame already shows the first scene's boxes. There is no intro and no fade.
+- **The picture.** The first scene's boxes pop in from the very first frame and are all there within half a second. There is no intro and no title card.
 - **The \`hook\` line.** A stake line of at most ${HOOK_MAX_WORDS} words, shown large in the strip under the diagram from the first frame and gone after ${seconds(HOOK_ON_SCREEN_S)} seconds: "1 server. 1 million users.", "Two buyers. One last ticket." It is read, not spoken, so digits are fine here and nowhere else. It states the stake of the first scene; it is not the title again and not a full sentence. If it uses a number, the number is plainly an illustration (section 11).
 - **The voice.** Start on the stake or the question, with no greeting and no "in this video". Put a cue marker on one of the first four or five words so that something moves within the first ${HOOK_MOTION_BY_S} seconds.
 
@@ -534,6 +534,9 @@ ${stepTable(diagramStepSchema, DIAGRAM_STEPS)}
 - **One arrow per pair of nodes.** Messages can travel along it in either direction. Set \`both\` when the arrowheads should show that. Use \`dashed\` for a link that is optional, asynchronous or not there yet.
 - **Labels are short English names**, at most ${limit(prop(itemsOf(diagram, 'nodes'), 'label'), 'maxLength')} characters, in Title Case: "Load Balancer", "Orders DB", "Cache". No sentences, no abbreviations a beginner would not know. The same thing keeps the same id and label in every scene.
 - **Edge labels and message labels are one or two words:** "HTTPS", "req 1", "ack", "health?".
+- **Label a message or its arrow, not both.** A message label travels along the arrow and would pass over the arrow's own label.
+- **No label on a message between two boxes of the same row.** The label rides beside its dot, and between neighbours that is on top of a box. Send that message without a label, or say it with a note.
+- **Badges are one short word.** A badge hangs off the top right corner of its box. On a box that an arrow enters from above, more than about six characters cover the arrowhead; use the box's second line for anything longer.
 - **Plain characters only.** Everything drawn on screen (labels, second lines, badges, notes, stored rows, the title, the hook) uses Latin letters, digits and common punctuation. No arrows, check marks, emoji or other symbols, and no Hindi or Telugu script: the video's fonts cannot draw them, and the validator rejects them.
 - **One label size per scene.** All the boxes of a scene share the size of the label with the least room, so one long name in a crowded row makes every label small. Shorten that name, or move its box to a row with fewer boxes.
 - **Few notes.** A note is a caption of a few words for the one thing the picture cannot show ("Single point of failure", "Round robin"). One per scene is plenty, ${MAX_NOTES_PER_SCENE} is the limit. Never put a sentence on screen: the voice explains, the picture shows.
@@ -627,6 +630,7 @@ The audience is developers, and one wrong claim costs the channel its credibilit
 - **Say the true thing simply.** Simplify by leaving details out, never by saying something false. "The balancer stops sending traffic to a server that fails its health checks" is simple and true. "A load balancer guarantees zero downtime" is simple and false.
 - **No invented facts.** No statistics, dates, version numbers, benchmark figures or quotes unless they are in the topic's key points. If a number is only an illustration, make that obvious: "say a thousand requests a second".
 - **No claims about how a named company's system works.** A familiar situation is a fine setting (a flash sale, a cricket final, a ticket rush at ten in the morning). "This is how Netflix does it" is a claim you cannot check.
+- **The part that breaks or attacks has no brand.** A real product may appear as a neutral example ("a host, like Claude Desktop or VS Code"). The server that is buggy, slow, hostile or leaking is always generic: a Search server, a Payments service, Server 2.
 - **Use the standard name** for the concept and its parts, and say what it is called: "this is called round robin".
 - **Every mechanism has a cost. Say it** when it matters: a cache can serve stale data, replication lags, a queue hides a slow consumer until it is full.
 - **The picture must be as true as the words.** A message goes only where a real one would go. A node that the narration says is down has had a \`fail\` step.

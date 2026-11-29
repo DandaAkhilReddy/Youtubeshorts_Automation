@@ -71,6 +71,9 @@ export const boxExit = (box: Box, target: Point, pad = 0): Point => {
 
 export type RouteStyle = 'flow' | 'straight';
 
+/** An arrow starts and ends this far outside the boxes it joins. */
+export const ROUTE_PAD = 10;
+
 /**
  * Route an arrow from box `a` to box `b`.
  *
@@ -78,7 +81,7 @@ export type RouteStyle = 'flow' | 'straight';
  * reads well for tiers stacked top to bottom. "straight" draws a chord between
  * the two boxes, which reads well when nodes sit on a circle.
  */
-export function route(a: Box, b: Box, style: RouteStyle = 'flow', pad = 10): Curve {
+export function route(a: Box, b: Box, style: RouteStyle = 'flow', pad = ROUTE_PAD): Curve {
   const dx = b.cx - a.cx;
   const dy = b.cy - a.cy;
 
@@ -102,6 +105,12 @@ export function route(a: Box, b: Box, style: RouteStyle = 'flow', pad = 10): Cur
   const bend = (p1.x - p0.x) * 0.5;
   return makeCurve(p0, {x: p0.x + bend, y: p0.y}, {x: p1.x - bend, y: p1.y}, p1);
 }
+
+/** Whether a curve leaves its first box through the top or the bottom, as arrows between two rows do. */
+export const leavesVertically = (curve: Curve): boolean => Math.abs(curve.c1.x - curve.p0.x) < 0.01 && Math.abs(curve.c1.y - curve.p0.y) > 0.01;
+
+/** Whether a curve leaves its first box through the left or the right side, as arrows between neighbours in a row do. */
+export const leavesSideways = (curve: Curve): boolean => Math.abs(curve.c1.y - curve.p0.y) < 0.01 && Math.abs(curve.c1.x - curve.p0.x) > 0.01;
 
 /** Triangle for an arrowhead whose tip is at `tip`, pointing along `angle` degrees. */
 export const arrowHead = (tip: Point, angle: number, size = 16): string => {

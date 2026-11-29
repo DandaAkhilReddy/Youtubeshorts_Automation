@@ -4,7 +4,7 @@ import {TYPE, hexToRgba, theme} from '../theme';
 import {clamp01} from './anim';
 import type {Box} from './geometry';
 import {KindIcon, StatusMark} from './icons';
-import {CARD, fitCardText, cardIconSize} from './card';
+import {BADGE, CARD, fitCardText, cardIconSize} from './card';
 
 export type NodeCardProps = {
   box: Box;
@@ -30,8 +30,7 @@ export type NodeCardProps = {
   mark?: {type: 'ok' | 'fail'; strength: number} | null;
 };
 
-/** Size of the chip on a card's corner and of the rows of data under it. */
-export const BADGE_SIZE = TYPE.small;
+/** Size of the rows of data under a card. */
 export const ROW_SIZE = TYPE.small;
 
 /**
@@ -170,16 +169,16 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         <div
           style={{
             position: 'absolute',
-            right: -12,
-            top: -22,
-            padding: '4px 14px',
+            right: -BADGE.overhangX,
+            top: -BADGE.overhangY,
+            padding: `${BADGE.padY}px ${BADGE.padX}px`,
             borderRadius: 999,
             background: badge.color,
             color: '#07101F',
             fontFamily: theme.fontMono,
             fontWeight: 700,
-            fontSize: BADGE_SIZE,
-            lineHeight: 1.2,
+            fontSize: BADGE.fontSize,
+            lineHeight: BADGE.lineHeight,
             whiteSpace: 'nowrap',
             boxShadow: `0 6px 18px ${hexToRgba(badge.color, 0.45)}`,
             // A badge stays legible even when its node is dimmed: it is usually why the node was dimmed.

@@ -106,6 +106,9 @@ export function fakeStages(): {stages: ProduceStages; calls: string[]} {
   const calls: string[] = [];
   let renders = 0;
   const stages: ProduceStages = {
+    checkMusic: async () => {
+      calls.push('music');
+    },
     narrate: async (options) => {
       calls.push(`narrate ${options.language}`);
       fs.writeFileSync(options.outputFile, 'voice');
