@@ -5,8 +5,9 @@ import {LANGUAGES} from '../../src/core/languages';
 import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
+import {loadConfig} from '../../src/pipeline/config';
 import {lintStoryboard} from '../../src/video/lint';
-import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
+import {STAGE, STAGE_WITH_CAPTIONS, stageFor} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
 
@@ -899,14 +900,16 @@ describe('lintStoryboard: sequences, rings and logs', () => {
 
 describe('lintStoryboard: the storyboards in the repository', () => {
   const dir = path.resolve(__dirname, '../../content/storyboards');
+  // Laid out on the stage the channel's videos are drawn on, as `validate` lays them out: shorter if it burns captions in.
+  const stage = stageFor(loadConfig().brand);
   for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
     it(`${file} has nothing to report, in any of its languages`, () => {
       const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect(lintStoryboard(result.storyboard)).toEqual([]);
+      expect(lintStoryboard(result.storyboard, {stage})).toEqual([]);
       for (const language of LANGUAGES.filter((language) => result.storyboard.scenes.every((scene) => scene.narration[language] !== undefined))) {
-        expect(lintStoryboard(result.storyboard, {timing: estimateTiming(result.storyboard, language)}), language).toEqual([]);
+        expect(lintStoryboard(result.storyboard, {timing: estimateTiming(result.storyboard, language), stage}), language).toEqual([]);
       }
     });
   }
@@ -953,12 +956,28 @@ describe('lintStoryboard: on the stage of a channel that burns captions in', () 
     expect(said(conversation(3, 4), STAGE_WITH_CAPTIONS)).toEqual([]);
   });
 
-  it('finds no error in the storyboards of the repository on the shorter stage, so captions can be switched on', () => {
-    const dir = path.resolve(__dirname, '../../content/storyboards');
-    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
-      const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
+  // The channel's storyboards are held to the stage it draws on (above), never to one it does not: a storyboard
+  // that is right for the channel must not be refused because of captions it does not burn in.
+  it('refuses on the shorter stage a picture the full stage holds', () => {
+    const ids = Array.from({length: 9}, (_, index) => `n${index}`);
+    const circle = around({type: 'diagram', layout: 'circle', rows: [ids.slice(0, 4), ids.slice(4, 8), ids.slice(8)], nodes: ids.map((id, index) => ({id, kind: 'server', label: `Node ${index + 1}`}))});
+    const errorsOn = (stage: typeof STAGE): string[] => lintStoryboard(circle, {stage}).filter((issue) => issue.level === 'error').map((issue) => `${issue.path}: ${issue.message}`);
+    expect(errorsOn(STAGE)).toEqual([]);
+    expect(errorsOn(STAGE_WITH_CAPTIONS)).toEqual(['scenes[0].visual.rows: 9 boxes do not fit on a circle without overlapping. Use at most 10, or lay them out in rows.']);
+  });
+
+  it('lays out the fixed storyboards of the tests without an error on the shorter stage too', () => {
+    // They do not change, unlike the channel's, and hold every kind of scene: a stage made too small for the
+    // pictures the guide asks for shows here, whatever the channel burns in.
+    const fixtures = path.resolve(__dirname, '../fixtures');
+    const files = [...fs.readdirSync(fixtures).filter((name) => name.endsWith('.json')).map((name) => path.join(fixtures, name)), path.resolve(__dirname, '../llm/written-from-guide.json')];
+    const kinds = new Set<string>();
+    for (const file of files) {
+      const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
       if (!result.ok) throw new Error(`${file} is not valid`);
-      expect(lintStoryboard(result.storyboard, {stage: STAGE_WITH_CAPTIONS}).filter((issue) => issue.level === 'error'), file).toEqual([]);
+      for (const scene of result.storyboard.scenes) kinds.add(scene.visual.type);
+      expect(lintStoryboard(result.storyboard, {stage: STAGE_WITH_CAPTIONS}).filter((issue) => issue.level === 'error'), path.basename(file)).toEqual([]);
     }
+    expect([...kinds].sort()).toEqual(['diagram', 'log', 'ring', 'sequence']);
   });
 });

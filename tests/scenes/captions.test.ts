@@ -15,7 +15,7 @@ import {validateStoryboard} from '../../src/core/validate';
 import {Captions} from '../../src/video/chrome/Captions';
 import {design} from '../../src/video/design';
 import {SketchCaptions} from '../../src/video/design/sketch/Captions';
-import {CAPTION, FADE_FRAMES, HOLD_FRAMES, captionStates, captionText, layoutCaptions, pageWritten, wordFace, wordWidth, type CaptionLayout} from '../../src/video/design/sketch/captions';
+import {CAPTION, FADE_FRAMES, HOLD_FRAMES, captionStates, captionText, layoutCaptions, pageWritten, wordFace, wordWidth, type CaptionLayout, type PlacedWord} from '../../src/video/design/sketch/captions';
 import {WIDTH_SLACK, indicWidth} from '../../src/video/kit/scripts';
 import {textWidth} from '../../src/video/kit/text';
 import {TEMPLATES} from '../../src/video/templates';
@@ -40,31 +40,46 @@ const page = (texts: string[], from = 10, step = 12, length = 10): CaptionPage =
   words: texts.map((text, index) => ({text, from: from + step * index, to: from + step * index + length})),
 });
 
-/** Every caption page of every storyboard in the repository, in every language it is narrated in. */
-const repositoryPages = (): Array<{name: string; language: Language; page: CaptionPage}> =>
+type ShownPage = {name: string; language: Language; page: CaptionPage};
+
+/** Every caption page of a storyboard file, in every language it is narrated in, paged as a video pages it. */
+function pagesOf(file: string): ShownPage[] {
+  const name = path.basename(file);
+  const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
+  if (!result.ok) throw new Error(`${name} is not valid`);
+  const storyboard = result.storyboard;
+  return LANGUAGES.filter((language) => storyboard.scenes.every((scene) => scene.narration[language] !== undefined)).flatMap((language) =>
+    resolveStoryboard(storyboard, estimateTiming(storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: true}}).captions.map((page) => ({name, language, page})),
+  );
+}
+
+/** The channel's storyboards: today's, and every one written after the widths below were measured. */
+const STORYBOARDS = path.join(ROOT, 'content', 'storyboards');
+const storyboardFiles = (): string[] =>
   fs
-    .readdirSync(path.join(ROOT, 'content', 'storyboards'))
+    .readdirSync(STORYBOARDS)
     .filter((name) => name.endsWith('.json'))
-    .flatMap((name) => {
-      const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'storyboards', name), 'utf8')));
-      if (!result.ok) throw new Error(`${name} is not valid`);
-      const storyboard = result.storyboard;
-      return LANGUAGES.filter((language) => storyboard.scenes.every((scene) => scene.narration[language] !== undefined)).flatMap((language) =>
-        resolveStoryboard(storyboard, estimateTiming(storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: true}}).captions.map((page) => ({name, language, page})),
-      );
-    });
+    .map((name) => path.join(STORYBOARDS, name));
+/** Narration that does not change, in all three languages, whose every word was measured: written by a reviewer from the guide alone. */
+const MEASURED_NARRATION = path.join(ROOT, 'tests', 'llm', 'written-from-guide.json');
 
 /** Chrome's widths of words in the caption faces, in thousandths of an em (scripts/measure-caption-widths.mjs). */
 const measured = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'measured', 'caption-widths.json'), 'utf8')) as Record<'devanagari' | 'telugu' | 'shantell', Record<string, number>>;
+const measuredWidth = (word: PlacedWord): number | undefined => (word.face.metrics === 'devanagari' || word.face.metrics === 'telugu' ? measured[word.face.metrics] : measured.shantell)[word.text];
 
-/** What a laid-out page takes across on screen, line by line, with the widths Chrome sets its words at. */
-const realWidths = (layout: CaptionLayout): number[] =>
+/**
+ * What a laid-out page takes across on screen, line by line: a word at the width Chrome sets it at. A word Chrome
+ * has not measured, such as one of narration written since, is taken at what the layout counted for it, its font
+ * tables' width with the margin kept for error (`WIDTH_SLACK`), to which the ratio tests below hold Chrome. With
+ * `unmeasured: 'refused'` such a word is a mistake of the test: the fixed words it lays out must all be measured.
+ */
+const realWidths = (layout: CaptionLayout, unmeasured: 'counted' | 'refused'): number[] =>
   layout.lines.map((line) => {
     const words = line.words.map((word) => {
-      const table = word.face.metrics === 'devanagari' || word.face.metrics === 'telugu' ? measured[word.face.metrics] : measured.shantell;
-      const real = table[word.text];
-      if (real === undefined) throw new Error(`"${word.text}" was not measured; add it to scripts/measure-caption-widths.mjs`);
-      return (real * layout.fontSize) / 1000;
+      const real = measuredWidth(word);
+      if (real !== undefined) return (real * layout.fontSize) / 1000;
+      if (unmeasured === 'refused') throw new Error(`"${word.text}" has no width measured in Chrome; run node scripts/measure-caption-widths.mjs again`);
+      return word.width * (1 + WIDTH_SLACK);
     });
     return words.reduce((sum, width) => sum + width, 0) + layout.gap * (words.length - 1);
   });
@@ -78,6 +93,20 @@ function expectFits(layout: CaptionLayout, what: string): void {
   // The highlighter reaches past the first and the last word of a line; it stays in the strip too.
   for (const line of layout.lines) expect(line.width + 2 * layout.reach, what).toBeLessThanOrEqual(CAPTIONS.width + 0.01);
 }
+
+/**
+ * A page of narration laid out as the whiteboard lays it out, held to everything a page may not do, with its words
+ * as wide as Chrome sets them wherever it has measured them. Whatever the narration says: a word nobody measured
+ * and a page too long for one large line are both allowed, since the layout shrinks or breaks such a page.
+ */
+function expectPageFits(texts: readonly string[], what: string): CaptionLayout {
+  const layout = layoutCaptions(texts, CAPTIONS);
+  expectFits(layout, what);
+  for (const real of realWidths(layout, 'counted')) expect(real + 2 * layout.reach, what).toBeLessThanOrEqual(CAPTIONS.width);
+  return layout;
+}
+
+const shownAs = ({name, language, page: shown}: ShownPage): string => `${name} ${language} "${shown.words.map((word) => word.text).join(' ')}"`;
 
 describe('captions as a piece of the design', () => {
   it('is the first design\'s in every look but the whiteboard', () => {
@@ -152,15 +181,43 @@ describe('whiteboard captions: widths against how Chrome sets the words', () => 
 });
 
 describe('whiteboard captions: laying out a page', () => {
-  it('fits every page of every storyboard, in every language, on one line at full size', () => {
+  // A new storyboard is committed several times a week, by the daily job too. Its pages are checked like the
+  // others, but with nothing it says ruled out in advance: no word has to be measured and no page has to fit one line.
+  it('fits every page of every storyboard of the channel inside its strip, in every language', () => {
     applyTemplate('sketch');
-    const pages = repositoryPages();
+    const pages = storyboardFiles().flatMap(pagesOf);
     expect(new Set(pages.map((entry) => entry.language))).toEqual(new Set(LANGUAGES));
-    for (const {name, language, page: shown} of pages) {
-      const what = `${name} ${language} "${shown.words.map((word) => word.text).join(' ')}"`;
-      const layout = layoutCaptions(shown.words.map((word) => word.text), CAPTIONS);
+    for (const shown of pages) expectPageFits(shown.page.words.map((word) => word.text), shownAs(shown));
+  });
+
+  it('checks a page with words Chrome has not measured against the font tables, so a new storyboard needs no browser', () => {
+    applyTemplate('sketch');
+    const pages = [
+      ['Every', 'Kubernetes', 'user'],
+      ['हर', 'कुबेरनेट्स', 'cluster'],
+      ['ప్రతి', 'కుబెర్నెటీస్‌లో', 'pod'],
+    ];
+    for (const words of pages) {
+      const what = words.join(' ');
+      expect(words.some((word) => Object.values(measured).every((table) => table[word] === undefined)), what).toBe(true);
+      expectPageFits(words, what);
+    }
+    // Such a word is taken at what the layout counted for it, with the margin kept for error.
+    const alone = layoutCaptions(['Kubernetes'], CAPTIONS);
+    expect(realWidths(alone, 'counted')[0]).toBeCloseTo(alone.lines[0]!.width, 6);
+    expect(() => realWidths(alone, 'refused')).toThrow('"Kubernetes" has no width measured in Chrome; run node scripts/measure-caption-widths.mjs again');
+  });
+
+  it('writes narration whose every word was measured at full size, on one line, no wider than Chrome sets it', () => {
+    applyTemplate('sketch');
+    const pages = pagesOf(MEASURED_NARRATION);
+    expect(new Set(pages.map((entry) => entry.language))).toEqual(new Set(LANGUAGES));
+    expect(pages.length).toBeGreaterThan(150);
+    for (const shown of pages) {
+      const what = shownAs(shown);
+      const layout = layoutCaptions(shown.page.words.map((word) => word.text), CAPTIONS);
       expectFits(layout, what);
-      for (const [index, real] of realWidths(layout).entries()) expect(real + 2 * layout.reach, what).toBeLessThanOrEqual(CAPTIONS.width);
+      for (const real of realWidths(layout, 'refused')) expect(real + 2 * layout.reach, what).toBeLessThanOrEqual(CAPTIONS.width);
       expect(layout.lines, what).toHaveLength(1);
       expect(layout.fontSize, what).toBe(CAPTION.max);
     }
@@ -182,7 +239,7 @@ describe('whiteboard captions: laying out a page', () => {
       expect(layout.lines.flatMap((line) => line.words.map((word) => word.text))).toEqual(words);
       // What Chrome sets is narrower still, wherever the words were measured.
       if (words.every((word) => Object.values(measured).some((table) => table[word] !== undefined))) {
-        for (const real of realWidths(layout)) expect(real + 2 * layout.reach).toBeLessThanOrEqual(CAPTIONS.width);
+        for (const real of realWidths(layout, 'refused')) expect(real + 2 * layout.reach).toBeLessThanOrEqual(CAPTIONS.width);
       }
     });
   }
