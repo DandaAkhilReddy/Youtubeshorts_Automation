@@ -4,11 +4,10 @@ import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {clamp01} from '../../kit/anim';
 import {angleOn, arrowHead, pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
-import {Callout, calloutMaxWidth, calloutWidth, stripClear, type StripWindow} from '../../kit/Callout';
+import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
-import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
-import {textWidth} from '../../kit/text';
-import {MAX_DATA_ROWS, MESSAGE_LABEL_HALF, layoutDiagram, messageLabelY} from './layout';
+import {COLOR_HEX, TYPE, hexToRgba, theme, type Rect} from '../../theme';
+import {MAX_DATA_ROWS, edgeLabelBox, layoutDiagram, messageLabelBox, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
 
 export type DiagramSceneProps = {
@@ -100,7 +99,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           const lit = clamp01(edge.active + edge.glow);
           const color = edge.glow > edge.active ? edge.glowColor : edge.activeColor;
           const opacity = edge.opacity * (1 - 0.75 * edge.dim);
-          const mid = pointOn(curve, 0.5);
+          const tag = edge.label ? edgeLabelBox(curve, edge.label) : null;
           return (
             <g key={edge.key} opacity={opacity}>
               {lit > 0.02 ? (
@@ -122,10 +121,10 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
               {edge.both && edge.draw > 0.9 ? (
                 <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180)} fill={lit > 0.02 ? color : hexToRgba('#94A3B8', 0.9)} opacity={(edge.draw - 0.9) * 10} />
               ) : null}
-              {edge.label && edge.draw > 0.6 ? (
+              {tag && edge.draw > 0.6 ? (
                 <g opacity={clamp01((edge.draw - 0.6) * 2.5)}>
-                  <rect x={mid.x - (textWidth(edge.label, TYPE.small, 'mono') + 24) / 2} y={mid.y - 21} width={textWidth(edge.label, TYPE.small, 'mono') + 24} height={42} rx={11} fill={theme.bg} stroke={hexToRgba('#94A3B8', 0.35)} strokeWidth={1.5} />
-                  <text x={mid.x} y={mid.y + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
+                  <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={11} fill={theme.bg} stroke={hexToRgba('#94A3B8', 0.35)} strokeWidth={1.5} />
+                  <text x={tag.cx} y={tag.cy + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
                     {edge.label}
                   </text>
                 </g>
@@ -188,15 +187,10 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           if (!packet.label) return null;
           const curve = travelCurve(packet.from, packet.to);
           if (!curve) return null;
-          const head = pointOn(curve, packet.t);
-          const labelWidth = textWidth(packet.label, TYPE.technical, 'mono') + 28;
-          // Keep the label on the side of the path that has more room, and inside the stage.
-          const side = head.x > stage.x + stage.width / 2 ? -1 : 1;
-          const x = Math.min(Math.max(head.x + side * (labelWidth / 2 + 28), stage.x + labelWidth / 2), stage.x + stage.width - labelWidth / 2);
-          const y = messageLabelY(curve, head.y);
+          const tag = messageLabelBox(curve, packet.t, packet.label, stage);
           return (
-            <g key={packet.key} opacity={packet.opacity} transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)})`}>
-              <rect x={-labelWidth / 2} y={-MESSAGE_LABEL_HALF} width={labelWidth} height={2 * MESSAGE_LABEL_HALF} rx={14} fill={theme.bg} stroke={packet.color} strokeWidth={2.5} />
+            <g key={packet.key} opacity={packet.opacity} transform={`translate(${tag.cx.toFixed(1)}, ${tag.cy.toFixed(1)})`}>
+              <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={14} fill={theme.bg} stroke={packet.color} strokeWidth={2.5} />
               <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={packet.color}>
                 {packet.label}
               </text>
@@ -207,15 +201,10 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
 
       {state.notes.map((note) => {
         const anchor = note.near ? layout.boxes[note.near] : undefined;
-        const maxWidth = calloutMaxWidth(stage);
-        const half = calloutWidth(note.text, maxWidth) / 2;
-        const strip = calloutCentre(stage);
-        // A note about one box sits above it, pulled in from the sides of the stage; any other goes in the strip below.
-        const x = anchor ? Math.min(Math.max(anchor.cx, stage.x + half), stage.x + stage.width - half) : strip.x;
-        const y = anchor ? anchor.cy - anchor.h / 2 - 52 : strip.y;
+        const place = noteBox(note.text, anchor, stage);
         // Only a note in the strip shares its place with the hook and the end card; one above a box does not.
         const appear = anchor ? note.appear : note.appear * stripClear(frame, stripBusy);
-        return <Callout key={note.key} text={note.text} x={x} y={y} color={note.color} appear={appear} maxWidth={maxWidth} />;
+        return <Callout key={note.key} text={note.text} x={place.cx} y={place.cy} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
       })}
     </div>
   );

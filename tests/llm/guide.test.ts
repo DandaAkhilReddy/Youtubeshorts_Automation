@@ -32,6 +32,7 @@ import {
   wordsFor,
 } from '../../src/llm/guide';
 import {reviewStoryboard} from '../../src/llm/review';
+import {lintStoryboard} from '../../src/video/lint';
 import {GUIDE_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {storyboard} from './fixtures';
 
@@ -154,6 +155,8 @@ describe('storyboardGuide', () => {
     expect(checkStoryboard(board).filter((issue) => issue.level === 'error' && !lengthOnly(issue.path))).toEqual([]);
     const review = reviewStoryboard(raw, {languages: ['en', 'hi', 'te']});
     expect(review.findings.filter((finding) => !lengthOnly(finding.path))).toEqual([]);
+    // And nothing it asks to be drawn covers anything else.
+    expect(lintStoryboard(board)).toEqual([]);
   });
 
   it('shows an example that passes its own rules', () => {

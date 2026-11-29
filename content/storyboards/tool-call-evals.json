@@ -683,6 +683,24 @@
         ],
         "steps": [
           {
+            "at": "@start",
+            "do": "store",
+            "id": "grader",
+            "text": "run 1 pass"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "grader",
+            "text": "run 2 fail"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "grader",
+            "text": "run 3 pass"
+          },
+          {
             "at": "tasks",
             "do": "badge",
             "id": "tasks",
@@ -753,6 +771,24 @@
               "grader"
             ],
             "color": "green"
+          },
+          {
+            "at": "@end",
+            "do": "store",
+            "id": "grader",
+            "text": "run 4 pass"
+          },
+          {
+            "at": "@end",
+            "do": "store",
+            "id": "grader",
+            "text": "run 5 pass"
+          },
+          {
+            "at": "@end",
+            "do": "store",
+            "id": "grader",
+            "text": "run 6 pass"
           }
         ]
       },

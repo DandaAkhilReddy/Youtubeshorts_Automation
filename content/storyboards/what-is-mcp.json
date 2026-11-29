@@ -658,7 +658,8 @@
           {
             "id": "llm",
             "kind": "llm",
-            "label": "LLM"
+            "label": "LLM",
+            "sub": "owned by host"
           },
           {
             "id": "server",
@@ -686,6 +687,24 @@
           }
         ],
         "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "tools"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "resources"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "prompts"
+          },
           {
             "at": "wire",
             "do": "highlight",

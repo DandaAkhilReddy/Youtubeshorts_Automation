@@ -17,9 +17,11 @@ import type {DiagramVisual, SequenceVisual, Storyboard} from '../core/storyboard
 import {estimateTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {BADGE, CARD, badgeBox, cardIconSize, fitCardText} from './kit/card';
-import {leavesSideways, pointOn, route, type Box, type Curve} from './kit/geometry';
+import {pointOn, route, type Box, type Curve, type Point} from './kit/geometry';
 import {textWidth} from './kit/text';
-import {layoutDiagram, nodeTexts} from './scenes/diagram/layout';
+import {samePicture} from './scenes/carry';
+import {groupTitleBox, layoutDiagram, nodeTexts, noteBox, type DiagramLayout} from './scenes/diagram/layout';
+import {labelOverlaps, type Covered} from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
 import {layoutRing} from './scenes/ring/layout';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
@@ -37,16 +39,83 @@ const overlap = (a: Box, b: Box, margin = 0): boolean =>
   Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - margin && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - margin;
 const quote = (text: string): string => `"${text}"`;
 
-/** Length of an arrowhead and half its width, as the diagram draws them. */
+/** Length of an arrowhead and half its width at the back, as the diagram draws them. */
 const HEAD_LENGTH = 16;
 const HEAD_HALF = 9;
+/** A card swells by a few percent when it glows or pulses, and what hangs off it moves with it. */
+const SWELL = 4;
 
-/** Whether the end of an arrow, with its head, lies under something drawn over the diagram. */
-function endIsUnder(cover: Box, curve: Curve, end: 'start' | 'finish'): boolean {
-  const back = Math.min(1, HEAD_LENGTH / Math.max(1, curve.length));
-  const points = end === 'finish' ? [curve.p1, pointOn(curve, 1 - back)] : [curve.p0, pointOn(curve, back)];
-  return points.some((p) => Math.abs(p.x - cover.cx) < cover.w / 2 + HEAD_HALF && Math.abs(p.y - cover.cy) < cover.h / 2);
+/** The tip of an arrow at one of its ends, and the middle of the back of the head drawn there. */
+function headOf(curve: Curve, end: 'start' | 'finish'): {tip: Point; back: Point} {
+  const t = Math.min(1, HEAD_LENGTH / Math.max(1, curve.length));
+  return end === 'finish' ? {tip: curve.p1, back: pointOn(curve, 1 - t)} : {tip: curve.p0, back: pointOn(curve, t)};
 }
+
+/** Whether a point is within `margin` of a chip with round ends, such as a badge. */
+function nearPill(p: Point, pill: Box, margin: number): boolean {
+  const r = pill.h / 2;
+  const left = pill.cx - pill.w / 2 + r;
+  const right = pill.cx + pill.w / 2 - r;
+  const dx = p.x < left ? left - p.x : p.x > right ? p.x - right : 0;
+  return Math.hypot(dx, p.y - pill.cy) < r + margin;
+}
+
+/** Whether the end of an arrow, with its head, is under a badge. The head is a point at its tip and widest at its back. */
+function headIsUnderBadge(badge: Box, curve: Curve, end: 'start' | 'finish'): boolean {
+  const {tip, back} = headOf(curve, end);
+  return nearPill(tip, badge, SWELL) || nearPill(back, badge, HEAD_HALF + SWELL);
+}
+
+/** Whether the end of an arrow, with its head, is under a box drawn over the diagram, such as a note. */
+function headIsUnderBox(cover: Box, curve: Curve, end: 'start' | 'finish'): boolean {
+  const {tip, back} = headOf(curve, end);
+  return [tip, back].some((p) => Math.abs(p.x - cover.cx) < cover.w / 2 + HEAD_HALF && Math.abs(p.y - cover.cy) < cover.h / 2);
+}
+
+/** For each step as the scene plays it, in order of time, where the author listed it. */
+function listedAt(raw: DiagramVisual, visual: ResolvedDiagram): number[] {
+  const body = (step: object): string => JSON.stringify(Object.fromEntries(Object.entries(step).filter(([key]) => key !== 'at' && key !== 'frame')));
+  const listed = (raw.steps ?? []).map((step, index) => ({index, body: body(step), taken: false}));
+  return visual.steps.map((step) => {
+    const match = listed.find((entry) => !entry.taken && entry.body === body(step));
+    if (match) match.taken = true;
+    return match?.index ?? 0;
+  });
+}
+
+const coveredName = (covered: Covered): string => {
+  switch (covered.kind) {
+    case 'box':
+      return `the box ${quote(covered.id)}`;
+    case 'badge':
+      return `the badge ${quote(covered.text)} on ${quote(covered.id)}`;
+    case 'row':
+      return `the stored row ${quote(covered.text)} under ${quote(covered.id)}`;
+    case 'arrow label':
+      return `the arrow label ${quote(covered.text)} between ${quote(covered.from)} and ${quote(covered.to)}`;
+    case 'group title':
+      return `the title of the group ${quote(covered.text)}`;
+    case 'message label':
+      return `the message label ${quote(covered.text)}`;
+  }
+};
+
+const coveredAdvice = (covered: Covered): string => {
+  switch (covered.kind) {
+    case 'box':
+      return 'A label rides beside its dot, so it only has room on an arrow between two rows. Send this message without a label, or say it with a note.';
+    case 'badge':
+      return 'Set the badge from a later cue, once the message has arrived, or send the message without a label.';
+    case 'row':
+      return 'Send the message without a label, or from a cue before the row is stored.';
+    case 'arrow label':
+      return 'Label the message or the arrow, not both.';
+    case 'group title':
+      return 'Send the message without a label, or shorten the title.';
+    case 'message label':
+      return 'Label only one of the two messages, or send them from different cues.';
+  }
+};
 
 /** About how many characters of `text` fit a width at a font size, for the advice in a message. */
 function roomFor(text: string, width: number, fontSize: number, font: 'latin' | 'mono'): number {
@@ -78,8 +147,11 @@ function checkCard(what: string, label: string, sub: string | undefined, box: Bo
   }
 }
 
-/** `raw` is the scene as the author wrote it, whose step order the paths in the issues follow; `visual` is the same scene as it is drawn. */
-function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, add: Add): void {
+/**
+ * `raw` is the scene as the author wrote it, whose step order the paths in the issues follow; `visual` is the same
+ * scene as it is drawn. `sceneFrames` is its length when another scene follows it.
+ */
+function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, add: Add, sceneFrames?: number): void {
   const stage = STAGE;
   const layout = layoutDiagram(visual, stage);
   const indexOf = new Map(visual.nodes.map((node, index) => [node.id, index]));
@@ -163,27 +235,62 @@ function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, 
     if (hit) add('warning', `${path}.edges[${pills[i]!.index}]`, `the arrow label ${quote(pills[i]!.label)} is drawn over the box ${quote(hit.id)}. Shorten it.`);
   }
 
-  // Message labels ride beside their dot. Between two boxes that sit side by side that is on top of
-  // a box, and on an arrow with a label of its own the two labels cross.
-  for (const [index, step] of (raw.steps ?? []).entries()) {
-    if ((step.do !== 'send' && step.do !== 'broadcast') || !step.label) continue;
-    const stepPath = `${path}.steps[${index}]`;
-    const hops = step.do === 'send' ? step.path.slice(1).map((to, i) => [step.path[i]!, to] as const) : step.to.map((to) => [step.from, to] as const);
-    for (const [a, b] of hops) {
-      const from = layout.boxes[a];
-      const to = layout.boxes[b];
-      if (!from || !to) continue;
-      const arrow = (visual.edges ?? []).find((edge) => (edge.from === a && edge.to === b) || (edge.from === b && edge.to === a));
-      if (arrow?.label) {
-        add('warning', stepPath, `the message label ${quote(step.label)} travels over the arrow label ${quote(arrow.label)} between ${quote(a)} and ${quote(b)}. Label the message or the arrow, not both.`);
-      }
-      if (layout.routeStyle === 'flow' && leavesSideways(route(from, to, layout.routeStyle))) {
-        add('warning', stepPath, `the message label ${quote(step.label)} is drawn over a box: ${quote(a)} and ${quote(b)} sit side by side, and a label rides beside its dot. Send this message without a label, or say it with a note.`);
+  // An arrow drawn behind a box, or through the title of a group, reads as going somewhere else.
+  const curves = (visual.edges ?? []).map((edge, index) => {
+    const from = layout.boxes[edge.from];
+    const to = layout.boxes[edge.to];
+    return from && to ? {edge, index, curve: route(from, to, layout.routeStyle)} : null;
+  });
+  const along = (curve: Curve): Point[] => Array.from({length: 23}, (_, i) => pointOn(curve, (i + 1) / 24));
+  const within = (p: Point, box: Box, grow: number): boolean => Math.abs(p.x - box.cx) < box.w / 2 + grow && Math.abs(p.y - box.cy) < box.h / 2 + grow;
+  for (const entry of curves) {
+    if (!entry) continue;
+    const {edge, index, curve} = entry;
+    const points = along(curve);
+    const behind = placed.find(({id, box}) => id !== edge.from && id !== edge.to && points.some((p) => within(p, box, -6)));
+    if (behind) {
+      add(
+        'warning',
+        `${path}.edges[${index}]`,
+        `the arrow between ${quote(edge.from)} and ${quote(edge.to)} runs behind the box ${quote(behind.id)}. Join boxes that are in neighbouring rows, or next to each other in one row.`,
+      );
+    }
+    for (const [groupIndex, group] of layout.groups.entries()) {
+      if (points.some((p) => within(p, groupTitleBox(group.box, group.label), 2))) {
+        add(
+          'warning',
+          `${path}.groups[${groupIndex}]`,
+          `the arrow between ${quote(edge.from)} and ${quote(edge.to)} is drawn through the title ${quote(group.label)} of its group. Shorten the title, or list another member of the group first.`,
+        );
       }
     }
   }
 
-  // Badges hang off the top right corner of a box; stored rows are centred under it.
+  // What the label of a travelling message is drawn over, found by playing the scene.
+  const listed = listedAt(raw, visual);
+  for (const found of labelOverlaps(visual, layout, stage, sceneFrames)) {
+    add(
+      'warning',
+      `${path}.steps[${listed[found.step] ?? 0}]`,
+      `the message label ${quote(found.label)} is drawn over ${coveredName(found.covered)} on its way from ${quote(found.from)} to ${quote(found.to)}. ${coveredAdvice(found.covered)}`,
+    );
+  }
+
+  // Arrows that are never on screen cannot be covered by anything.
+  const revealed = new Set<string>();
+  for (const step of visual.steps) {
+    const pairs = step.do === 'send' ? step.path.slice(1).map((to, i) => [step.path[i]!, to]) : step.do === 'broadcast' ? step.to.map((to) => [step.from, to]) : [];
+    for (const [a, b] of pairs) revealed.add(`${a}>${b}`).add(`${b}>${a}`);
+    if (step.do === 'show') {
+      for (const ref of step.ids) {
+        const [a, b] = ref.split('>');
+        if (a && b) revealed.add(`${a}>${b}`).add(`${b}>${a}`);
+      }
+    }
+  }
+  const drawn = curves.filter((entry): entry is NonNullable<typeof entry> => entry !== null && (!entry.edge.hidden || revealed.has(`${entry.edge.from}>${entry.edge.to}`)));
+
+  // Badges hang off the top right corner of a box; stored rows are centred under it; a note about a box sits above it.
   for (const [index, step] of (raw.steps ?? []).entries()) {
     const stepPath = `${path}.steps[${index}]`;
     if (step.do === 'badge' && step.text !== '') {
@@ -194,21 +301,34 @@ function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, 
         add('warning', stepPath, `the badge ${quote(step.text)} on ${quote(step.id)} reaches outside the stage. Shorten it to about ${roomFor(step.text, box.w, BADGE.fontSize, 'mono')} characters.`);
       }
       // An arrow that ends under the badge loses its head: the badge is drawn over the diagram.
-      for (const edge of visual.edges ?? []) {
+      for (const {edge, curve} of drawn) {
         if (edge.from !== step.id && edge.to !== step.id) continue;
-        const from = layout.boxes[edge.from];
-        const to = layout.boxes[edge.to];
-        if (!from || !to) continue;
-        const curve = route(from, to, layout.routeStyle);
+        // The start of an arrow has a head only when the arrow has one at both ends.
+        if (edge.from === step.id && edge.to !== step.id && !edge.both) continue;
         const end = edge.to === step.id ? 'finish' : 'start';
-        if (!endIsUnder(badge, curve, end)) continue;
-        const tip = end === 'finish' ? curve.p1 : curve.p0;
+        if (!headIsUnderBadge(badge, curve, end)) continue;
         const other = edge.to === step.id ? edge.from : edge.to;
-        const room = Math.floor((badge.cx + badge.w / 2 - (tip.x + HEAD_HALF) - 2 * BADGE.padX) / textWidth('x', BADGE.fontSize, 'mono'));
+        // The longest badge that clears the head, found the way this one was found to cover it.
+        let room = Array.from(step.text).length - 1;
+        while (room > 0 && headIsUnderBadge(badgeBox('x'.repeat(room), box), curve, end)) room--;
         add(
           'warning',
           stepPath,
-          `the badge ${quote(step.text)} on ${quote(step.id)} covers the end of the arrow between it and ${quote(other)}. ${room >= 2 ? `Keep it to ${room} characters` : 'Leave it out'}, or say it with the box's second line.`,
+          `the badge ${quote(step.text)} on ${quote(step.id)} covers the head of the arrow between it and ${quote(other)}. ${room >= 2 ? `Keep it to ${room} characters` : 'Leave it out'}, or say it with the box's second line.`,
+        );
+      }
+    }
+    if (step.do === 'note' && step.near !== undefined) {
+      const anchor = layout.boxes[step.near];
+      if (!anchor) continue;
+      const note = noteBox(step.text, anchor, stage);
+      const hit = drawn.find(({edge, curve}) => (edge.to === step.near && headIsUnderBox(note, curve, 'finish')) || (edge.from === step.near && headIsUnderBox(note, curve, 'start')));
+      if (hit) {
+        const other = hit.edge.to === step.near ? hit.edge.from : hit.edge.to;
+        add(
+          'warning',
+          stepPath,
+          `the note near ${quote(step.near)} is drawn over the end of the arrow between it and ${quote(other)}. Leave out "near", so that the note goes in the strip under the diagram, or put it near a box that no arrow enters from above.`,
         );
       }
     }
@@ -299,7 +419,8 @@ export function lintStoryboard(storyboard: Storyboard): Issue[] {
     const raw = storyboard.scenes[index]!.visual;
     switch (scene.visual.type) {
       case 'diagram':
-        if (raw.type === 'diagram') lintDiagram(raw, scene.visual, path, add);
+        // The last scene never leaves, so its messages are not hurried: the renderer is told no length for it.
+        if (raw.type === 'diagram') lintDiagram(raw, scene.visual, path, add, index === props.scenes.length - 1 ? undefined : scene.durationInFrames);
         break;
       case 'sequence':
         if (raw.type === 'sequence') lintSequence(raw, scene.visual, path, add);
@@ -312,5 +433,43 @@ export function lintStoryboard(storyboard: Storyboard): Issue[] {
         break;
     }
   });
+  // A scene that declares the boxes of the scene before it is meant to continue its picture. When
+  // it does not, the stage empties and fills again for no reason the author can see.
+  props.scenes.forEach((scene, index) => {
+    const before = props.scenes[index - 1]?.visual;
+    const visual = scene.visual;
+    if (!before || before.type !== 'diagram' || visual.type !== 'diagram') return;
+    const members = (v: ResolvedDiagram): string => JSON.stringify([v.layout ?? 'rows', v.rows, (v.groups ?? []).map((group) => [group.id, group.members])]);
+    if (members(before) !== members(visual) || samePicture(before, visual, STAGE)) return;
+    const reason = whyRebuilt(layoutDiagram(before, STAGE), layoutDiagram(visual, STAGE), before, visual);
+    if (reason) {
+      add('warning', `scenes[${index}].visual`, `this scene shows the same boxes as the scene before it, but the picture fades out and is built again instead of carrying on: ${reason.why}. ${reason.fix}.`);
+    }
+  });
   return issues;
+}
+
+/**
+ * What keeps two diagrams with the same boxes from being one picture, and what
+ * the author can do about it. Null when nothing can be done: a scene that starts
+ * to store rows needs room for them that the scene before did not keep.
+ */
+function whyRebuilt(first: DiagramLayout, second: DiagramLayout, before: ResolvedDiagram, visual: ResolvedDiagram): {why: string; fix: string} | null {
+  const stores = (v: ResolvedDiagram): boolean => v.steps.some((step) => step.do === 'store');
+  const moved = Object.keys(first.boxes).some((id) => {
+    const a = first.boxes[id]!;
+    const b = second.boxes[id];
+    return !b || Math.abs(a.cx - b.cx) >= 0.5 || Math.abs(a.cy - b.cy) >= 0.5 || Math.abs(a.w - b.w) >= 0.5 || Math.abs(a.h - b.h) >= 0.5;
+  });
+  if (moved && stores(before) !== stores(visual)) {
+    if (!stores(before)) return null;
+    return {why: 'the scene before keeps room under its boxes for stored rows and this one stores none, which moves every box', fix: 'Store the rows that are still there again in this scene, at "@start"'};
+  }
+  if (moved) {
+    return {why: 'the boxes are other sizes, because one of the two scenes shows a second line or a longer label that needs more height', fix: 'Give the boxes the same second lines in both scenes'};
+  }
+  return {
+    why: `its labels are drawn at ${Math.round(second.labelSize)} px and those before at ${Math.round(first.labelSize)} px, because the label with the least room differs`,
+    fix: 'Keep that label the same in both scenes',
+  };
 }

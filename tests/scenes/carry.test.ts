@@ -160,8 +160,9 @@ describe('samePicture', () => {
 
   it('finds the scenes of the committed storyboards that keep their picture', () => {
     expect(carriedScenes('content/storyboards/mcp-host-client-server.json')).toEqual(['client', 'three', 'wall']);
-    // Scene 3 keeps room for stored rows that scene 4 does not need, so that pair is two pictures.
-    expect(carriedScenes('content/storyboards/what-is-mcp.json')).toEqual(['standard']);
+    expect(carriedScenes('content/storyboards/what-is-mcp.json')).toEqual(['standard', 'scope']);
+    // 'runs' starts to store rows under its last row, which 'eval' kept no room for: a new picture.
+    expect(carriedScenes('content/storyboards/tool-call-evals.json')).toEqual(['start']);
     expect(carriedScenes('content/storyboards/load-balancing.json')).toEqual(['failure']);
     expect(carriedScenes('content/storyboards/mcp-tool-call-flow.json')).toEqual(['call']);
     expect(carriedScenes('tests/fixtures/ring-consistent-hashing.json')).toEqual(['leave']);

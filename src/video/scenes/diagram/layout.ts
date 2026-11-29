@@ -1,8 +1,9 @@
 import type {ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName} from '../../../core/storyboard';
 import {CARD, MARK, fitCardText, sharedLabelSize} from '../../kit/card';
-import {ROUTE_PAD, leavesVertically, onCircle, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
-import type {Rect} from '../../theme';
+import {ROUTE_PAD, leavesVertically, onCircle, pointOn, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
+import {calloutFontSize, calloutMaxWidth, calloutWidth, textWidth} from '../../kit/text';
+import {TYPE, calloutCentre, type Rect} from '../../theme';
 
 export type DiagramLayout = {
   boxes: Record<string, Box>;
@@ -253,4 +254,64 @@ export function messageLabelY(curve: Curve, y: number): number {
   const low = Math.min(curve.p0.y, curve.p1.y) + inset;
   const high = Math.max(curve.p0.y, curve.p1.y) - inset;
   return low > high ? (low + high) / 2 : Math.min(Math.max(y, low), high);
+}
+
+// ---------------------------------------------------------------------------
+// Where the small things of a diagram are drawn. The scene draws them from
+// these boxes and the lint tests them against each other, so what the lint
+// reports is what is on screen.
+// ---------------------------------------------------------------------------
+
+/** How much wider than its text the label of a travelling message is, and how far from its dot it rides. */
+const MESSAGE_LABEL_PAD = 28;
+const MESSAGE_LABEL_OFFSET = 28;
+
+/**
+ * The label of a message that is at `t` along `curve`. It rides beside its dot,
+ * on the side of the path that has more room. The side is chosen once, from the
+ * middle of the path, so a label never jumps across its own dot on the way.
+ */
+export function messageLabelBox(curve: Curve, t: number, label: string, stage: Rect): Box {
+  const head = pointOn(curve, t);
+  const w = textWidth(label, TYPE.technical, 'mono') + MESSAGE_LABEL_PAD;
+  const side = pointOn(curve, 0.5).x > stage.x + stage.width / 2 ? -1 : 1;
+  const cx = Math.min(Math.max(head.x + side * (w / 2 + MESSAGE_LABEL_OFFSET), stage.x + w / 2), stage.x + stage.width - w / 2);
+  return {cx, cy: messageLabelY(curve, head.y), w, h: 2 * MESSAGE_LABEL_HALF};
+}
+
+/** The label an arrow carries at its middle. */
+export function edgeLabelBox(curve: Curve, label: string): Box {
+  const middle = pointOn(curve, 0.5);
+  return {cx: middle.x, cy: middle.y, w: textWidth(label, TYPE.small, 'mono') + 24, h: 42};
+}
+
+/** The title of a group, written in capitals inside the top left corner of its frame. */
+export function groupTitleBox(frame: Box, label: string): Box {
+  const w = textWidth(label.toUpperCase(), TYPE.small, 'mono') + Array.from(label).length * 1.5;
+  const h = TYPE.small * 1.3;
+  return {cx: frame.cx - frame.w / 2 + 25 + w / 2, cy: frame.cy - frame.h / 2 + 13 + h / 2, w, h};
+}
+
+/** The `index`-th row of stored data shown under a card. */
+export function dataRowBox(card: Box, text: string, index: number): Box {
+  const h = DATA_ROW_PITCH - 4;
+  return {cx: card.cx, cy: card.cy + card.h / 2 + DATA_ROW_OFFSET + index * DATA_ROW_PITCH + h / 2, w: textWidth(text, TYPE.small, 'mono') + 28, h};
+}
+
+/** How far above its box a note about that box is centred. */
+const NOTE_LIFT = 52;
+
+/**
+ * A note. One about a box sits above that box, pulled in from the sides of the
+ * stage; any other goes in the strip under the diagram.
+ */
+export function noteBox(text: string, anchor: Box | undefined, stage: Rect): Box {
+  const maxWidth = calloutMaxWidth(stage);
+  const w = calloutWidth(text, maxWidth);
+  const h = calloutFontSize(text, maxWidth) * 1.15 + 25;
+  if (!anchor) {
+    const strip = calloutCentre(stage);
+    return {cx: strip.x, cy: strip.y, w, h};
+  }
+  return {cx: Math.min(Math.max(anchor.cx, stage.x + w / 2), stage.x + stage.width - w / 2), cy: anchor.cy - anchor.h / 2 - NOTE_LIFT, w, h};
 }

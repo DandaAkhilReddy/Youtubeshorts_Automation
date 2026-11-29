@@ -1,17 +1,10 @@
 import React from 'react';
-import {hexToRgba, theme, type Rect} from '../theme';
+import {hexToRgba, theme} from '../theme';
 import {clamp01} from './anim';
-import {CALLOUT_CHROME, calloutFontSize, textWidth} from './text';
+import {calloutFontSize} from './text';
 
-/** Room a callout keeps to the sides of the stage. */
-const STAGE_MARGIN = 24;
-
-/** Widest a callout may be on this stage. */
-export const calloutMaxWidth = (stage: Rect): number => stage.width - STAGE_MARGIN;
-
-/** Width of the box a callout is drawn in. A text too long for one line at the smallest size takes the full width and wraps. */
-export const calloutWidth = (text: string, maxWidth: number): number =>
-  Math.min(maxWidth, textWidth(text, calloutFontSize(text, maxWidth)) + CALLOUT_CHROME);
+// The sizes of a callout are plain arithmetic and live with the other text measurements.
+export {calloutMaxWidth, calloutWidth} from './text';
 
 /**
  * A stretch of a scene, in its own frames, during which the strip under the

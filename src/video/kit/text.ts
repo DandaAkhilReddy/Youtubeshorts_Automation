@@ -4,7 +4,7 @@
  * font files by scripts/gen-fonts.mjs, so a label is as wide on screen as it was
  * computed to be: capitals are not mistaken for average letters.
  */
-import {TYPE} from '../theme';
+import {TYPE, type Rect} from '../theme';
 import {METRIC_CHARS, METRIC_WIDTHS} from './metrics.gen';
 
 /** "latin" is the label font at weight 700, "heavy" the same family at 800 (title, hook), "mono" the technical font. */
@@ -48,3 +48,12 @@ export const CALLOUT_MIN = 34;
 /** Font size at which a callout fits `maxWidth` on one line, between `CALLOUT_MIN` and the usual callout size. */
 export const calloutFontSize = (text: string, maxWidth: number): number =>
   Math.max(CALLOUT_MIN, fitFontSize(text, maxWidth - CALLOUT_CHROME, TYPE.callout));
+
+/** Room a callout keeps to the sides of the stage. */
+const CALLOUT_STAGE_MARGIN = 24;
+
+/** Widest a callout may be on this stage. */
+export const calloutMaxWidth = (stage: Rect): number => stage.width - CALLOUT_STAGE_MARGIN;
+
+/** Width of the box a callout is drawn in. A text too long for one line at the smallest size takes the full width and wraps. */
+export const calloutWidth = (text: string, maxWidth: number): number => Math.min(maxWidth, textWidth(text, calloutFontSize(text, maxWidth)) + CALLOUT_CHROME);

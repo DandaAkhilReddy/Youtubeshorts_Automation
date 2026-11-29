@@ -327,7 +327,7 @@
             "at": "promote",
             "do": "badge",
             "id": "f1",
-            "text": "new leader",
+            "text": "leader",
             "color": "amber"
           },
           {
