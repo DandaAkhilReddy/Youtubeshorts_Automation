@@ -8,10 +8,28 @@ import {LANGUAGES, isLanguage, type Language} from '../core/languages';
 import {episodeNumber, isPublished, type Curriculum, type Ledger, type Topic} from '../pipeline/topics';
 import {isPosted, sortSlots, type Manifest, type Slot} from './manifest';
 import {dayTimes, type Schedule} from './settings';
-import {WEEKDAYS, WEEKDAY_SHORT, isDate, shortDay, weekDates, weekdayShort, zonedTimeToUtc, type LocalDate} from './time';
+import {WEEKDAYS, WEEKDAY_SHORT, addDays, daysBetween, isDate, shortDay, todayIn, weekDates, weekLabel, weekStartOf, weekdayShort, zonedTimeToUtc, type LocalDate} from './time';
 
 /** A slot is only planned when its time is at least this far away: enough to make it and for the owner to look at it. */
 export const PLAN_LEAD_MS = 3 * 3_600_000;
+
+/** The week that contains today, on the owner's clocks. */
+export const currentWeek = (now: Date, schedule: Pick<Schedule, 'timezone' | 'weekStartsOn'>): string =>
+  weekLabel(weekStartOf(todayIn(schedule.timezone, now), schedule.weekStartsOn), schedule.weekStartsOn);
+
+/** The week after the current one: what Friday's production makes. */
+export const comingWeek = (now: Date, schedule: Pick<Schedule, 'timezone' | 'weekStartsOn'>): string =>
+  weekLabel(addDays(weekStartOf(todayIn(schedule.timezone, now), schedule.weekStartsOn), 7), schedule.weekStartsOn);
+
+/**
+ * The week the owner is most likely asking about: in the last three days of a
+ * week (the weekend review) the coming one, otherwise the current one.
+ */
+export function reviewWeek(now: Date, schedule: Pick<Schedule, 'timezone' | 'weekStartsOn'>): string {
+  const today = todayIn(schedule.timezone, now);
+  const intoWeek = daysBetween(weekStartOf(today, schedule.weekStartsOn), today);
+  return intoWeek >= 4 ? comingWeek(now, schedule) : currentWeek(now, schedule);
+}
 
 export const slotId = (date: LocalDate, index: number, language: Language): string => `${date}-${index}-${language}`;
 

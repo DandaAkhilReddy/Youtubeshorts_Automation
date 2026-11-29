@@ -1,0 +1,106 @@
+/**
+ * Approving and skipping from a terminal or through Claude: the same moves the
+ * owner makes on a phone, on the local storage backend.
+ */
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import type {Config} from '../../src/pipeline/config';
+import {decideSlots, weekStatus} from '../../src/pipeline/review';
+import {saveLedger} from '../../src/pipeline/topics';
+import {loadManifest} from '../../src/schedule/manifest';
+import {scratchProject, type ScratchProject} from './project';
+import {WEEK, filesIn, makeWeek, moveByHand, weekConfig} from './weekFixture';
+
+/** Saturday 28 November, 12:00 in Kolkata: the owner reviews week 49. */
+const SATURDAY = new Date('2026-11-28T06:30:00Z');
+
+let project: ScratchProject;
+let config: Config;
+
+beforeEach(() => {
+  project = scratchProject();
+  config = weekConfig(project.config, 'UC_channel');
+  makeWeek(config, [
+    {topicId: 'load-balancing', date: '2026-11-30', language: 'en', folder: 'Review'},
+    {topicId: 'load-balancing', date: '2026-11-30', language: 'hi', folder: 'Review'},
+    {topicId: 'caching', date: '2026-12-01', language: 'en', folder: 'Review'},
+    {topicId: 'caching', date: '2026-12-01', language: 'hi', folder: null, patch: {status: 'planned', videoSha256: null, metadata: null}},
+  ]);
+});
+afterEach(() => project.remove());
+
+const decide = (decision: 'approve' | 'skip', selectors: string[], at = SATURDAY) => decideSlots({config, week: null, decision, selectors, now: () => at, deps: {env: {}}});
+
+describe('weekStatus', () => {
+  it('shows the week being reviewed as the folders have it, and changes nothing', async () => {
+    moveByHand('2026-11-30 Mon 1 EN Load Balancing.mp4', 'Review', 'Approved');
+    const status = await weekStatus({config, week: null, now: () => SATURDAY, deps: {env: {}}});
+    expect(status.week).toBe(WEEK);
+    expect(status.text).toMatch(/20:30 EN {2}Load Balancing +approved +\[2026-11-30-1-en\]/);
+    expect(status.text).toMatch(/2 videos wait for a decision/);
+    // Only shown, not recorded.
+    expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('review');
+  });
+
+  it('says which weeks have a plan when the one asked for has none', async () => {
+    const status = await weekStatus({config, week: '2026-W50', now: () => SATURDAY, deps: {env: {}}});
+    expect(status.manifest).toBeNull();
+    expect(status.text).toBe('There is no plan for week 2026-W50. Weeks with a plan: 2026-W49.');
+  });
+
+  it('shows the last recorded state, and says so, when storage cannot be opened', async () => {
+    const status = await weekStatus({config: {...config, storage: {...config.storage, backend: 'onedrive'}}, week: WEEK, now: () => SATURDAY, deps: {env: {}}});
+    expect(status.manifest).not.toBeNull();
+    expect(status.text).toMatch(/warning: Could not open the storage, so this is the last recorded state: Cannot open OneDrive: ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN are not set/);
+  });
+});
+
+describe('decideSlots', () => {
+  it('approves by moving the files to Approved, the same as a move on the phone', async () => {
+    const result = await decide('approve', ['mon']);
+    expect(result.changed.map((entry) => `${entry.slotId} ${entry.from}->${entry.to}`)).toEqual(['2026-11-30-1-hi review->approved', '2026-11-30-1-en review->approved']);
+    expect(filesIn('Approved')).toHaveLength(6);
+    expect(filesIn('Review')).toHaveLength(3);
+    expect(loadManifest(WEEK)!.slots.filter((slot) => slot.status === 'approved').map((slot) => slot.approvedAt)).toEqual([SATURDAY.toISOString(), SATURDAY.toISOString()]);
+    expect(result.text).toMatch(/^Approved 2:/);
+  });
+
+  it('skips by moving to Skipped, can take a skip back, and skipping something not made yet keeps it from being made', async () => {
+    await decide('skip', ['caching']);
+    expect(filesIn('Skipped')).toHaveLength(3);
+    expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-12-01-1-hi')!.status).toBe('skipped');
+    const back = await decide('approve', ['2026-12-01-1-en']);
+    expect(back.changed).toHaveLength(1);
+    expect(filesIn('Approved')).toHaveLength(3);
+    expect(filesIn('Skipped')).toEqual([]);
+  });
+
+  it('brings along the captions and record of a video whose .mp4 alone was moved', async () => {
+    moveByHand('2026-11-30 Mon 1 HI Load Balancing.mp4', 'Review', 'Skipped');
+    await decide('approve', ['2026-11-30-1-hi']);
+    expect(filesIn('Approved')).toEqual(['2026-11-30 Mon 1 HI Load Balancing.json', '2026-11-30 Mon 1 HI Load Balancing.mp4', '2026-11-30 Mon 1 HI Load Balancing.srt']);
+  });
+
+  it('leaves alone, and says why, what cannot take the decision', async () => {
+    saveLedger({published: [{topicId: 'load-balancing', language: 'en', videoId: 'v1', url: 'https://www.youtube.com/shorts/v1', channelId: 'UC_channel', privacyStatus: 'private', publishedAt: '2026-11-28T06:00:00.000Z'}]});
+    const approve = await decide('approve', ['all']);
+    expect(approve.unchanged.map((entry) => `${entry.slotId}: ${entry.why}`)).toEqual(['2026-11-30-1-en: already on YouTube: https://www.youtube.com/shorts/v1', '2026-12-01-1-hi: it has not been made yet (not made yet)']);
+    const skip = await decide('skip', ['2026-11-30-1-en']);
+    expect(skip.unchanged[0]!.why).toMatch(/already on YouTube \(https:\/\/www\.youtube\.com\/shorts\/v1\)[\s\S]*set it to Private, or delete it, before then/);
+  });
+
+  it('refuses a video whose time has passed', async () => {
+    const result = await decide('approve', ['2026-11-30-1-hi'], new Date('2026-11-30T14:00:00Z'));
+    expect(result.changed).toEqual([]);
+    expect(result.unchanged[0]!.why).toMatch(/its time has passed/);
+  });
+
+  it('says to run the publish job by hand when a video is approved close to its time', async () => {
+    // Monday 16:00 in Kolkata: Hindi goes out at 19:00.
+    const result = await decide('approve', ['2026-11-30-1-hi'], new Date('2026-11-30T10:30:00Z'));
+    expect(result.notes[0]).toMatch(/goes out in about 3 hours; the publish job may not run before then\. Run "Publish approved Shorts"/);
+  });
+
+  it('names the videos of the week when a selector matches none', async () => {
+    await expect(decide('approve', ['fri/te'])).rejects.toThrow(/"fri\/te" names no video of week 2026-W49\. Its videos: 2026-11-30-1-hi, 2026-11-30-1-en, 2026-12-01-1-hi, 2026-12-01-1-en/);
+  });
+});

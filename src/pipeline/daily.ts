@@ -263,6 +263,9 @@ export type DailyOptions = {
 
 export type DailyFailure = {language: Language | null; stage: 'topic' | 'storyboard' | 'produce' | 'upload'; message: string};
 
+/** What writing a storyboard and producing a video need from a run's options; the weekly run shares them. */
+export type MakeOptions = Pick<DailyOptions, 'config' | 'writeStoryboard' | 'log'>;
+
 export type DailySummary = {
   topicId: string | null;
   produced: Array<Pick<ProduceResult, 'language' | 'video'>>;
@@ -277,7 +280,7 @@ export type DailySummary = {
  * publishes in, whichever of them this run makes: one that lacks a language can
  * never be finished by a later run, and the series would stop at this topic.
  */
-async function ensureStoryboard(topic: Topic, options: DailyOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[]): Promise<void> {
+export async function ensureStoryboard(topic: Topic, options: MakeOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[]): Promise<void> {
   const {config} = options;
   if (!fs.existsSync(storyboardPath(topic.id))) {
     if (!options.writeStoryboard) {
@@ -315,10 +318,17 @@ async function ensureStoryboard(topic: Topic, options: DailyOptions, languages: 
 }
 
 /** Produce one language, asking for a tighter script when the recorded narration runs long. */
-async function produceWithFit(topic: Topic, language: Language, options: DailyOptions, deps: DailyDeps, episode: number | null): Promise<ProduceResult> {
+export async function produceWithFit(
+  topic: Topic,
+  language: Language,
+  options: MakeOptions,
+  deps: Pick<DailyDeps, 'produceShort' | 'writer'>,
+  episode: number | null,
+  voice: 'tts' | 'silent' = 'tts',
+): Promise<ProduceResult> {
   for (let round = 0; ; round++) {
     try {
-      return await deps.produceShort({topicId: topic.id, language, config: options.config, episode, voice: 'tts', onStage: (stage) => options.log(`[${language}] ${stage}`)});
+      return await deps.produceShort({topicId: topic.id, language, config: options.config, episode, voice, onStage: (stage) => options.log(`[${language}] ${stage}`)});
     } catch (error) {
       if (!(error instanceof NarrationTooLongError) || !options.writeStoryboard || round >= MAX_SHORTEN_ROUNDS) throw error;
       options.log(`[${language}] narration ran ${error.speechSeconds.toFixed(1)} s; asking for a shorter script (round ${round + 1})`);
@@ -349,6 +359,15 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
     options.log(`Done: ${summary.produced.length} produced, ${summary.published.length} uploaded, ${summary.failures.length} failed`);
     return summary;
   };
+  // In review mode the owner approves every video before it goes out (src/pipeline/publisher.ts); this run would post unreviewed.
+  if (options.upload && config.mode === 'review') {
+    const why =
+      'config/channel.json has "mode": "review": videos are made for the week, approved by you, and published by the publish job at their times. ' +
+      'This daily run would upload a video nobody approved, so it uploads nothing in review mode. Use --no-upload to only make the video, or set "mode" to "auto".';
+    options.log(why);
+    summary.failures.push({language: null, stage: 'upload', message: why});
+    return summary;
+  }
   const curriculum = loadCurriculum();
   const ledger = loadLedger();
 

@@ -33,6 +33,8 @@ export type ServerDeps = {
   publishShort: typeof import('../pipeline/daily').publishShort;
   renderStills: typeof import('../render/render').renderStills;
   verifyShort: typeof import('../render/verify').verifyShort;
+  /** The storage the week tools read and move files in (OneDrive or the local folder, as config/channel.json says). */
+  openStorage: typeof import('../storage/index').openStorage;
 };
 
 type ToolResult = {content: Array<{type: 'text'; text: string} | {type: 'image'; data: string; mimeType: string}>; isError?: boolean};
@@ -379,6 +381,71 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
           // Says so when the failed upload left a video on YouTube.
           return failed(uploadFailureMessage(error));
         }
+      }),
+  );
+
+  // -------------------------------------------------------------------------
+  // The weekly review: see a week, approve videos, skip videos. Approving and
+  // skipping move the files in storage exactly as the owner would on a phone.
+  // -------------------------------------------------------------------------
+
+  const week = z.string().regex(/^\d{4}-W\d{2}$/).optional().describe('ISO week, e.g. "2026-W50". Default: the week being reviewed (the coming one from Friday on, otherwise the current one)');
+  const slots = z
+    .array(z.string().min(1))
+    .min(1)
+    .describe('Which videos: slot ids ("2026-12-01-1-en"), days ("tue", "2026-12-01"), languages ("hi"), topic ids, or "all"; join with "/" for both at once ("tue/en")');
+  const reviewDeps = async () => ({openStorage: deps.openStorage ?? (await import('../storage/index')).openStorage, env: process.env});
+  const slotRows = (manifest: import('../schedule/manifest').Manifest | null) =>
+    (manifest?.slots ?? []).map((slot) => ({id: slot.id, date: slot.date, time: slot.time, language: slot.language, topicId: slot.topicId, title: slot.title, status: slot.status, ...(slot.url ? {url: slot.url} : {})}));
+
+  server.registerTool(
+    'week_status',
+    {
+      title: 'Week status',
+      description:
+        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, public, missed). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
+      inputSchema: {week},
+      annotations: {readOnlyHint: true, openWorldHint: true},
+    },
+    ({week: label}) =>
+      guarded(async () => {
+        const {weekStatus} = await import('../pipeline/review');
+        const status = await weekStatus({config: loadConfig(), week: label ?? null, deps: await reviewDeps()});
+        return text({week: status.week, summary: status.text, warnings: status.warnings, videos: slotRows(status.manifest)});
+      }),
+  );
+
+  server.registerTool(
+    'approve_slots',
+    {
+      title: 'Approve videos of a week',
+      description:
+        "Approve videos of a week: moves their files to the week's Approved folder, from where the publish job uploads each one to its channel ahead of its time, scheduled to go public then. Approving decides that a video is posted under the owner's name: call it only when the owner has asked, in this conversation, to approve these videos, and pass confirm: true. Videos left in Review are never posted. Says which videos could not be approved and why (not made yet, already on YouTube, time passed).",
+      inputSchema: {week, slots, confirm: z.literal(true).describe('Must be true: confirms the owner asked to approve these videos')},
+      annotations: {readOnlyHint: false, destructiveHint: false, openWorldHint: true},
+    },
+    ({week: label, slots: selectors}) =>
+      guarded(async () => {
+        const {decideSlots} = await import('../pipeline/review');
+        const result = await decideSlots({config: loadConfig(), week: label ?? null, selectors, decision: 'approve', deps: await reviewDeps()});
+        return text({week: result.week, summary: result.text, approved: result.changed, leftAsTheyWere: result.unchanged, notes: result.notes});
+      }),
+  );
+
+  server.registerTool(
+    'skip_slots',
+    {
+      title: 'Skip videos of a week',
+      description:
+        "Skip videos of a week: moves their files to the week's Skipped folder; a skipped video is never posted (a video not made yet is then not made). A skip can be taken back with approve_slots until the video's time. A video already on YouTube cannot be skipped here: the result says to set it to Private in YouTube Studio.",
+      inputSchema: {week, slots},
+      annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true},
+    },
+    ({week: label, slots: selectors}) =>
+      guarded(async () => {
+        const {decideSlots} = await import('../pipeline/review');
+        const result = await decideSlots({config: loadConfig(), week: label ?? null, selectors, decision: 'skip', deps: await reviewDeps()});
+        return text({week: result.week, summary: result.text, skipped: result.changed, leftAsTheyWere: result.unchanged, notes: result.notes});
       }),
   );
 
