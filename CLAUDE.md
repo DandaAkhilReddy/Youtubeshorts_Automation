@@ -14,6 +14,7 @@ npm run yts -- produce <topic> --silent -l en        # free preview without voic
 npm run yts -- produce <topic> --cached              # re-render with the recorded take; fails rather than spend
 npm run yts -- produce <topic> -l en                 # real voice-over: SPENDS ElevenLabs credits
 npm run yts -- credits                               # ElevenLabs credits left
+npm run yts -- personas                              # narrator personas, the rotation, who narrates next (free)
 npm run yts -- topics --next                         # what the daily job would make next
 ```
 
@@ -32,6 +33,7 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 - **The guide is generated.** `docs/STORYBOARD_GUIDE.md` comes from `src/llm/guide.ts`; after changing the schema, the timing constants or the speaking rates, run `npm run guide`, or a test fails.
 - **Generated font data.** `src/video/fonts.gen.ts`, `src/video/kit/metrics.gen.ts` and `src/core/glyphs.gen.ts` come from `npm run fonts`. Text is fitted with those widths, never by measuring in a browser.
 - **Hindi and Telugu narration** is conversational and code-mixed: native script, technical terms in English in Latin script. Measured speaking rates live in `src/core/languages.ts`; a script that is too long cannot be fixed in the mix.
+- **Narrator personas.** A storyboard's `persona` says who narrates each language: that narration is written in the persona's tone and recorded with its voice (`src/tts/persona.ts`, README "Narrator personas"). A storyboard without it uses the default voices. `produce` refuses a persona `config/channel.json` cannot voice before anything is spent; fix the config rather than deleting the field. Changing a voiced narration's persona, or a persona's voice or settings, records it again and spends credits. A roast jabs at decisions, never at people, and never swears (`src/llm/tone.ts`).
 - **Secrets** never go in the repository, in `config/`, or in a setup script. See the README for where each one lives.
 
 ## In a Claude Code cloud session
