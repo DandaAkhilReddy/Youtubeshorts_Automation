@@ -18,6 +18,7 @@ import {runWeekly, type WeeklyOptions} from '../../src/pipeline/weekly';
 import {loadManifest, manifestPath, overridesPath, saveManifest} from '../../src/schedule/manifest';
 import {LocalStorage} from '../../src/storage/local';
 import {castPersonas, withPersonas, type PublishDay} from '../../src/tts/persona';
+import {fakeClient, storyboard as draftFromModel} from '../llm/fixtures';
 import {fakeStages, onlyLanguages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
 
 /** Friday 27 November 2026, 21:07 in Kolkata: the weekly job's time. Week 49 starts on Monday the 30th. */
@@ -499,6 +500,39 @@ describe('runWeekly', () => {
     expect(lines.join('\n')).toContain('making it again (the channel burns captions in since; it needs your approval again)');
     const record = JSON.parse(fs.readFileSync(path.join(storageRoot(), WEEK, 'Review', '2026-11-30 Mon 1 HI Load Balancing.json'), 'utf8'));
     expect(record).toMatchObject({template: project.config.brand.template, burnCaptions: true});
+  });
+
+  describe('words no narrator may say', () => {
+    it('makes nothing of a topic whose storyboard the writer cannot get clean, and leaves no storyboard to commit', async () => {
+      const real = await import('../../src/llm/generate');
+      // The model answers every request, repairs included, with a storyboard that swears.
+      const dirty = draftFromModel(['en']);
+      dirty.scenes[1]!.narration.en = `This retry loop is bullshit. ${dirty.scenes[1]!.narration.en}`;
+      const {client, requests} = fakeClient(Array.from({length: real.MAX_REPAIR_ROUNDS + 1}, () => dirty));
+      const swearing: Writer = {...writer, generateStoryboard: (input) => real.generateStoryboard({...input, client})};
+      const summary = await weekly({days: '2', deps: {writer: async () => swearing}});
+      expect(requests).toHaveLength(real.MAX_REPAIR_ROUNDS + 1);
+      expect(summary.failures.map((failure) => `${failure.slotId} ${failure.stage}`).sort()).toEqual(['2026-12-01-1-en storyboard', '2026-12-01-1-hi storyboard', '2026-12-01-1-te storyboard']);
+      expect(summary.failures[0]!.message).toMatch(/remove "bullshit"/i);
+      expect(runs.some((run) => run.topicId === 'caching')).toBe(false);
+      // weekly.yml commits content/storyboards: nothing is there to commit.
+      expect(fs.existsSync(storyboardPath('caching'))).toBe(false);
+      // Monday's topic, whose storyboard is clean, is made as usual.
+      expect(summary.stored).toHaveLength(3);
+    });
+
+    it('makes nothing of a committed storyboard with such a word, whoever wrote it', async () => {
+      const dirty = sampleStoryboard();
+      dirty.scenes[0]!.narration.hi = `${dirty.scenes[0]!.narration.hi} WTF.`;
+      project.writeStoryboard(dirty);
+      for (const voice of ['silent', 'tts'] as const) {
+        runs = [];
+        const summary = await weekly({days: '1', voice});
+        expect(runs, voice).toEqual([]);
+        expect(summary.failures.map((failure) => failure.stage), voice).toEqual(['storyboard', 'storyboard', 'storyboard']);
+        expect(summary.failures[0]!.message, voice).toMatch(/scenes\[0\]\.narration\.hi: remove "WTF"/);
+      }
+    });
   });
 
   describe('who narrates', () => {
