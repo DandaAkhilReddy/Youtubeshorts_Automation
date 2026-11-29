@@ -701,6 +701,126 @@ describe('a scene started early', () => {
   }
 });
 
+describe('what a carried scene sets up at its start', () => {
+  const tenKeys = Array.from({length: 10}, (_, index) => ({id: `k${index}`, label: `key:${index}`, pos: 2 + index * 6}));
+  /** Ten keys on the ring from the start: a step places at most eight. */
+  const placeAll: ResolvedRing['steps'] = [
+    {frame: 0, do: 'place', keys: tenKeys.slice(0, 8).map((key) => key.id)},
+    {frame: 0, do: 'place', keys: tenKeys.slice(8).map((key) => key.id)},
+  ];
+  const lanes = ['a', 'b', 'c', 'd'].map((id) => ({id, label: id.toUpperCase()}));
+  const eight = Array.from({length: 8}, (_, index): ResolvedLog['steps'][number] => ({frame: 0, do: 'append', lane: 'a', text: `e${index}`}));
+  const rows = [
+    ['n0', 'n1', 'n2', 'n3'],
+    ['n4', 'n5', 'n6', 'n7'],
+    ['n8', 'n9', 'n10', 'n11'],
+    ['n12', 'n13'],
+  ];
+
+  /**
+   * The starts that take longest to come to rest, for each kind of scene and within what the schema
+   * allows. On a ring it is a node that leaves, or joins, and takes every key with it: up to ten dots
+   * walk to their new owner one after the other, the last of them nearly all the way round, and the
+   * count of keys that moved stays up for a while. In a log it is entries copied from lane to lane
+   * down all four lanes. A diagram has nothing that lasts as long.
+   */
+  const slowest: Array<[string, ResolvedVisual]> = [
+    [
+      'a node leaves the ring and its ten keys walk round to the other one',
+      {
+        type: 'ring',
+        nodes: [
+          {id: 'a', label: 'A', pos: 0},
+          {id: 'b', label: 'B', pos: 300},
+        ],
+        keys: tenKeys,
+        steps: [...placeAll, {frame: 0, do: 'remove', node: 'b'}],
+      },
+    ],
+    [
+      'a node joins the ring and takes all ten keys',
+      {
+        type: 'ring',
+        nodes: [
+          {id: 'a', label: 'A', pos: 0},
+          {id: 'b', label: 'B', pos: 300, hidden: true},
+        ],
+        keys: tenKeys,
+        steps: [...placeAll, {frame: 0, do: 'add', node: 'b'}],
+      },
+    ],
+    [
+      'eight entries copied down four lanes, committed and read',
+      {
+        type: 'log',
+        lanes,
+        capacity: 8,
+        steps: [
+          ...eight,
+          {frame: 0, do: 'replicate', from: 'a', to: ['b']},
+          {frame: 0, do: 'replicate', from: 'b', to: ['c']},
+          {frame: 0, do: 'replicate', from: 'c', to: ['d']},
+          {frame: 0, do: 'commit', index: 8},
+          {frame: 0, do: 'read', lane: 'd', index: 8},
+        ],
+      },
+    ],
+    [
+      'a lane emptied, then filled again and passed down the lanes',
+      {
+        type: 'log',
+        lanes,
+        capacity: 8,
+        steps: [
+          ...eight.slice(0, 4).map((step) => ({...step, lane: 'b'})),
+          {frame: 0, do: 'truncate', lane: 'b', count: 4},
+          ...eight,
+          {frame: 0, do: 'replicate', from: 'a', to: ['b']},
+          {frame: 0, do: 'replicate', from: 'b', to: ['c']},
+          {frame: 0, do: 'replicate', from: 'c', to: ['d']},
+        ],
+      },
+    ],
+    [
+      'a full diagram with every kind of state',
+      {
+        type: 'diagram',
+        rows,
+        nodes: rows.flat().map((id, index) => ({id, kind: 'service' as const, label: id, hidden: index > 6})),
+        edges: [
+          {from: 'n0', to: 'n4'},
+          {from: 'n4', to: 'n8', hidden: true},
+        ],
+        steps: [
+          {frame: 0, do: 'show', ids: ['n7', 'n8', 'n9', 'n10', 'n11', 'n12', 'n13', 'n4>n8']},
+          {frame: 0, do: 'fail', ids: ['n1']},
+          {frame: 0, do: 'recover', ids: ['n1']},
+          {frame: 0, do: 'fail', ids: ['n2']},
+          {frame: 0, do: 'badge', id: 'n3', text: 'busy'},
+          {frame: 0, do: 'store', id: 'n13', text: 'row'},
+          {frame: 0, do: 'set', id: 'n5', sub: 'v2'},
+          {frame: 0, do: 'dim', ids: ['n6']},
+          {frame: 0, do: 'highlight', ids: ['n0']},
+          {frame: 0, do: 'hide', ids: ['n12']},
+        ],
+      },
+    ],
+  ];
+
+  // A walk or a count that is made to last longer must not leave a carried scene half settled on its first frame.
+  it(`has come to rest within the ${CARRY_PRE_ROLL} frames it is given, even where that takes longest`, () => {
+    for (const [name, visual] of slowest) {
+      const rolled = preRoll(visual, CARRY_PRE_ROLL);
+      // Every step is state, set up before the first frame: nothing of it is left to play.
+      expect(rolled, name).toEqual(visual);
+      const atRest = drawn(rolled, CARRY_PRE_ROLL + 1000, {});
+      for (let frame = CARRY_PRE_ROLL; frame <= CARRY_PRE_ROLL + 2 * CARRY_FRAMES; frame++) {
+        expect(drawn(rolled, frame, {}), `${name}, frame ${frame - CARRY_PRE_ROLL} of the scene`).toBe(atRest);
+      }
+    }
+  });
+});
+
 describe('sceneFade', () => {
   const plain: SceneRole = {isFirst: false, isLast: false, carried: false, continues: false};
   const LENGTH = 300;
