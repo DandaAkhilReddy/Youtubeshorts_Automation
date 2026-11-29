@@ -451,8 +451,8 @@ Each scene has three fields:
 
 **To continue a picture, declare it again unchanged:** the same nodes with the same ids, in the same rows, with the same groups. When the boxes land in the same places at the same sizes, the new scene takes over without a cut. The boxes stand still, and only what differs between the two scenes dissolves. In such a scene:
 
-- State to keep is set again at \`"@start"\`, listed first: a badge, a highlight, a \`fail\`, a \`hide\`, a changed second line, the entries of a log, the keys of a ring. It is in place on the scene's first frame, with no animation.
-- Messages, pulses and notes cued at \`"@start"\` still play as the scene begins, and so does any step listed after them there.
+- State to keep is set again at \`"@start"\`: a badge, a highlight, a \`fail\`, a \`hide\`, a changed second line, the entries of a log, the keys of a ring. It is in place on the scene's first frame, with no animation, wherever it is listed among the steps.
+- Messages, pulses and notes cued at \`"@start"\` still play as the scene begins. A \`clear\` listed after one of them there waits for it, and so does whatever is listed after that \`clear\`.
 - The start of such a scene shows nothing new, so it is not movement: the rule of a step every few seconds runs straight across it.
 - A box that arrives in a later scene is declared from the first scene on, with \`hidden\`, so the layout does not move when it appears.
 - Anything that changes where the boxes are, or how large their text is, makes it a new picture, which fades out and builds itself again: a box more or less; stored rows under the last row (room is kept for them); a longer label or log entry, when that makes all of them smaller.

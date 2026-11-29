@@ -319,7 +319,65 @@ describe('preRoll', () => {
     expect(visual.steps.map((step) => step.frame)).toEqual([0, 0, 0, 0, 0, 40]);
   });
 
-  it('keeps steps that share the start in the order they are listed: what follows a watched step is watched too', () => {
+  it('has state cued at the start in place wherever it is listed, also after a note, a pulse or a message', () => {
+    const state: ResolvedDiagram['steps'] = [
+      {frame: 0, do: 'badge', id: 's1', text: 'busy'},
+      {frame: 0, do: 'fail', ids: ['s2']},
+      {frame: 0, do: 'highlight', ids: ['lb']},
+    ];
+    const watched: ResolvedDiagram['steps'] = [
+      {frame: 0, do: 'note', text: 'Round robin'},
+      {frame: 0, do: 'pulse', ids: ['users']},
+      {frame: 0, do: 'send', path: ['users', 'lb']},
+      {frame: 0, do: 'broadcast', from: 'lb', to: ['s1', 's2']},
+    ];
+    for (const first of watched) {
+      const rolled = preRoll(diagram({steps: [first, ...state]}), BY) as ResolvedDiagram;
+      expect(rolled.steps.map((step) => `${step.do}@${step.frame}`)).toEqual([`${first.do}@${BY}`, 'badge@0', 'fail@0', 'highlight@0']);
+      // From the scene's first frame on the badge is there, the box is down and the glow is on: nothing
+      // pops in, shakes or fades in a second time over what the scene before left standing.
+      for (const frame of [0, 1, 2, 4, 8, 14]) {
+        const node = (id: string) => computeDiagramState(rolled, BY + frame).nodes.find((entry) => entry.id === id)!;
+        expect(node('s1').badge!.appear, `${first.do}, frame ${frame}`).toBeCloseTo(1, 3);
+        expect(node('s2').failed, `${first.do}, frame ${frame}`).toBe(1);
+        expect(Math.abs(node('s2').shake), `${first.do}, frame ${frame}`).toBe(0);
+        expect(node('lb').glow, `${first.do}, frame ${frame}`).toBe(1);
+      }
+    }
+
+    // The keys of a ring and the entries of a log, listed after a note: seated and landed, with no walk and no flash.
+    const ring: ResolvedRing = {
+      type: 'ring',
+      nodes: [
+        {id: 'a', label: 'A', pos: 40},
+        {id: 'b', label: 'B', pos: 200},
+      ],
+      keys: [{id: 'k', label: 'user:7', pos: 100}],
+      steps: [
+        {frame: 0, do: 'note', text: 'Clockwise'},
+        {frame: 0, do: 'place', keys: ['k']},
+      ],
+    };
+    const log: ResolvedLog = {
+      type: 'log',
+      lanes: [{id: 'leader', label: 'Leader'}],
+      steps: [
+        {frame: 0, do: 'note', text: 'Append only'},
+        {frame: 0, do: 'append', lane: 'leader', text: 'x=1'},
+      ],
+    };
+    for (const frame of [0, 5, 10, 20]) {
+      const onRing = computeRingState(preRoll(ring, BY) as ResolvedRing, BY + frame);
+      expect(onRing.keys[0]).toMatchObject({seat: 1, owner: 'b', flash: 0});
+      expect(onRing.keys[0]!.appear).toBeCloseTo(1, 3);
+      expect(onRing.walks).toEqual([]);
+      const entry = computeLogState(preRoll(log, BY) as ResolvedLog, BY + frame).lanes[0]!.cells[0]!.entry!;
+      expect(entry.appear).toBeCloseTo(1, 3);
+      expect(entry.flash).toBe(0);
+    }
+  });
+
+  it('keeps a clear in its place in the list: after a watched step at the start it plays, and so does what is listed after it', () => {
     const visual = diagram({
       steps: [
         {frame: 0, do: 'highlight', ids: ['lb']},
@@ -335,8 +393,31 @@ describe('preRoll', () => {
       expect(computeDiagramState(rolled, frame + BY).notes).toEqual([]);
       expect(computeDiagramState(visual, frame).notes).toEqual([]);
     }
-    expect(playedWhenCarried('diagram', ['send', 'badge', 'highlight'], [false, true, true])).toEqual([true, false, false]);
-    expect(playedWhenCarried('log', ['append', 'note', 'append'], [true, true, true])).toEqual([false, true, true]);
+
+    // A clear with no watched step before it is state like the rest: what it clears was never seen.
+    const tidy = preRoll(
+      diagram({
+        steps: [
+          {frame: 0, do: 'highlight', ids: ['lb']},
+          {frame: 0, do: 'clear'},
+          {frame: 0, do: 'highlight', ids: ['s1']},
+          {frame: 0, do: 'note', text: 'Round robin'},
+        ],
+      }),
+      BY,
+    ) as ResolvedDiagram;
+    expect(tidy.steps.map((step) => `${step.do}@${step.frame}`)).toEqual(['highlight@0', 'clear@0', 'highlight@0', `note@${BY}`]);
+    const glow = (id: string): number => computeDiagramState(tidy, BY).nodes.find((node) => node.id === id)!.glow;
+    expect(glow('lb')).toBe(0);
+    expect(glow('s1')).toBe(1);
+
+    const start = (count: number): boolean[] => Array.from({length: count}, () => true);
+    expect(playedWhenCarried('diagram', ['pulse', 'badge', 'clear', 'badge'], start(4))).toEqual([true, false, true, true]);
+    expect(playedWhenCarried('diagram', ['badge', 'clear', 'note', 'badge'], start(4))).toEqual([false, false, true, false]);
+    expect(playedWhenCarried('ring', ['note', 'place', 'add', 'clear', 'highlight'], start(5))).toEqual([true, false, false, true, true]);
+    expect(playedWhenCarried('log', ['append', 'note', 'append'], start(3))).toEqual([false, true, false]);
+    // Only what is cued at the start can be in place, and a message cued later is not a watched step of the start.
+    expect(playedWhenCarried('diagram', ['send', 'badge', 'clear', 'highlight'], [false, true, true, true])).toEqual([true, false, false, false]);
     expect(playedWhenCarried('sequence', ['message', 'message'], [true, false])).toEqual([true, true]);
   });
 

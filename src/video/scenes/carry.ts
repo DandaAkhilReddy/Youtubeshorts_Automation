@@ -146,10 +146,9 @@ export function samePicture(a: ResolvedVisual, b: ResolvedVisual, stage: Rect): 
 
 /**
  * Steps that are watched happening rather than leaving something behind. At the
- * `@start` of a carried scene they still play, and so does whatever is listed
- * after them there; everything cued there before them (a badge, a highlight, a
- * failed node, entries already in a log) is simply in place, as it was when the
- * scene before ended.
+ * `@start` of a carried scene they still play. Everything else cued there (a
+ * badge, a highlight, a failed node, entries already in a log) is simply in
+ * place, as it was when the scene before ended.
  */
 const PLAYED = {
   diagram: new Set(['send', 'broadcast', 'pulse', 'note']),
@@ -160,22 +159,25 @@ const PLAYED = {
 /**
  * For each step of a scene, in the order the steps are listed, whether a carried
  * scene shows it happening. False for a step that is cued at the start and only
- * sets something up: that is in place before the scene's first frame.
+ * sets something up: that is in place before the scene's first frame, wherever
+ * it is listed. A badge listed after a note must not pop in a second time.
  *
- * Steps that share a moment run in the order they are listed. So among those
- * cued at the start, once one is watched happening, the ones listed after it
- * wait for it and are watched too.
+ * One step cannot be taken out of the order it is listed in: a `clear` removes
+ * what the steps before it put up, notes included. So a `clear` that follows a
+ * watched step at the start waits for it, and what is listed after that `clear`
+ * waits too, or the `clear` would wipe it out again.
  */
 export function playedWhenCarried(type: ResolvedVisual['type'], kinds: readonly string[], atStart: readonly boolean[]): boolean[] {
   // Every message of a sequence is an arrow that is watched being drawn.
   if (type === 'sequence') return kinds.map(() => true);
   const played: ReadonlySet<string> = PLAYED[type];
-  let playing = false;
+  let watched = false;
+  let waiting = false;
   return kinds.map((kind, index) => {
     if (!atStart[index]) return true;
-    if (!playing && !played.has(kind)) return false;
-    playing = true;
-    return true;
+    watched ||= played.has(kind);
+    waiting ||= watched && kind === 'clear';
+    return waiting || played.has(kind);
   });
 }
 
@@ -185,7 +187,9 @@ function later<T extends {frame: number; do: string}>(type: 'diagram' | 'ring' |
     steps.map((step) => step.do),
     steps.map((step) => step.frame <= 0),
   );
-  // What stays at the start is listed before everything that moves, so the steps are still in the order they happen.
+  // Every step keeps its place in the list, so the list is no longer in order of time: state that is
+  // in place may be listed after a note that plays later. That changes nothing. What plays does not
+  // depend on having come first, and a `clear`, which does, takes everything after it along.
   return steps.map((step, index): T => (played[index] ? {...step, frame: step.frame + by} : step));
 }
 
