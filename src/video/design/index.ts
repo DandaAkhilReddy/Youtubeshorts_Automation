@@ -7,6 +7,7 @@ import type {Design} from './types';
 export type {
   ArrowLabelProps,
   BadgeProps,
+  CaptionsProps,
   CardIconProps,
   CardInk,
   CardShellProps,

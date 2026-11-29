@@ -6,9 +6,10 @@ import {LANGUAGES} from '../../src/core/languages';
 import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
+import {loadConfig} from '../../src/pipeline/config';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
-import {HEADER, applyTemplate} from '../../src/video/theme';
+import {HEADER, STAGE, STAGE_WITH_CAPTIONS, applyTemplate, stageFor} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
 
@@ -1067,15 +1068,84 @@ describe('lintStoryboard: a note against the header', () => {
 
 describe('lintStoryboard: the storyboards in the repository', () => {
   const dir = path.resolve(__dirname, '../../content/storyboards');
+  // Laid out on the stage the channel's videos are drawn on, as `validate` lays them out: shorter if it burns captions in.
+  const stage = stageFor(loadConfig().brand);
   for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
     it(`${file} has nothing to report, in any of its languages`, () => {
       const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect(lintStoryboard(result.storyboard)).toEqual([]);
+      expect(lintStoryboard(result.storyboard, {stage})).toEqual([]);
       for (const language of LANGUAGES.filter((language) => result.storyboard.scenes.every((scene) => scene.narration[language] !== undefined))) {
-        expect(lintStoryboard(result.storyboard, {timing: estimateTiming(result.storyboard, language)}), language).toEqual([]);
+        expect(lintStoryboard(result.storyboard, {timing: estimateTiming(result.storyboard, language), stage}), language).toEqual([]);
       }
     });
   }
+});
+
+describe('lintStoryboard: on the stage of a channel that burns captions in', () => {
+  const actors = [
+    {id: 'user', kind: 'user' as const, label: 'User'},
+    {id: 'llm', kind: 'llm' as const, label: 'LLM'},
+    {id: 'host', kind: 'agent' as const, label: 'Host'},
+    {id: 'server', kind: 'mcp' as const, label: 'Server'},
+  ];
+  const hops = [['user', 'host'], ['host', 'llm'], ['llm', 'host'], ['host', 'server'], ['server', 'host'], ['host', 'llm'], ['llm', 'user']] as const;
+  /** Two scenes of one conversation between the same four actors, with `first` and then `second` messages. */
+  const conversation = (first: number, second: number): Storyboard => {
+    const messages = (count: number) => hops.slice(0, count).map(([from, to], index) => ({at: `@${10 + 10 * index}%`, from, to, label: `m${index + 1}`}));
+    const result = validateStoryboard({
+      schemaVersion: 1,
+      topicId: 'lint-probe',
+      title: 'Lint Probe',
+      scenes: [
+        {id: 'a', visual: {type: 'sequence', actors, messages: messages(first)}, narration: {en: 'One sentence for the first scene, long enough to give it some time on screen.'}},
+        {id: 'b', visual: {type: 'sequence', actors, messages: messages(second)}, narration: {en: 'And a second sentence, just as long, that carries the same picture on.'}},
+      ],
+      youtube: {en: {title: 'Lint probe', description: 'Probe.', tags: [], hashtags: []}},
+    });
+    if (!result.ok) throw new Error(`probe is not a valid storyboard: ${JSON.stringify(result.issues)}`);
+    return result.storyboard;
+  };
+  const said = (board: Storyboard, stage?: typeof STAGE): string[] => lintStoryboard(board, stage ? {stage} : {}).map((issue) => `${issue.path}: ${issue.message}`);
+
+  it('lays the scenes out on the full stage unless it is given another', () => {
+    for (const [first, second] of [[4, 7], [3, 4]] as const) expect(said(conversation(first, second))).toEqual(said(conversation(first, second), STAGE));
+  });
+
+  it('says what the shorter stage changes, as the renderer will draw it', () => {
+    // Seven messages shrink the actor cards on the shorter stage only: there the picture is built again.
+    expect(said(conversation(4, 7))).toEqual([]);
+    const shorter = said(conversation(4, 7), STAGE_WITH_CAPTIONS);
+    expect(shorter).toHaveLength(1);
+    expect(shorter[0]).toMatch(/^scenes\[1\]\.visual: this scene shows the same actors as the scene before it, .*its actor cards are \d+\.\d px shorter than before, because it has 7 messages and the scene before 4\./);
+    // And the other way round: on the shorter stage these cards stay where they were.
+    expect(said(conversation(3, 4))).toHaveLength(1);
+    expect(said(conversation(3, 4), STAGE_WITH_CAPTIONS)).toEqual([]);
+  });
+
+  // The channel's storyboards are held to the stage it draws on (above), never to one it does not: a storyboard
+  // that is right for the channel must not be refused because of captions it does not burn in.
+  it('refuses on the shorter stage a picture the full stage holds', () => {
+    const ids = Array.from({length: 9}, (_, index) => `n${index}`);
+    const circle = around({type: 'diagram', layout: 'circle', rows: [ids.slice(0, 4), ids.slice(4, 8), ids.slice(8)], nodes: ids.map((id, index) => ({id, kind: 'server', label: `Node ${index + 1}`}))});
+    const errorsOn = (stage: typeof STAGE): string[] => lintStoryboard(circle, {stage}).filter((issue) => issue.level === 'error').map((issue) => `${issue.path}: ${issue.message}`);
+    expect(errorsOn(STAGE)).toEqual([]);
+    expect(errorsOn(STAGE_WITH_CAPTIONS)).toEqual(['scenes[0].visual.rows: 9 boxes do not fit on a circle without overlapping. Use at most 10, or lay them out in rows.']);
+  });
+
+  it('lays out the fixed storyboards of the tests without an error on the shorter stage too', () => {
+    // They do not change, unlike the channel's, and hold every kind of scene: a stage made too small for the
+    // pictures the guide asks for shows here, whatever the channel burns in.
+    const fixtures = path.resolve(__dirname, '../fixtures');
+    const files = [...fs.readdirSync(fixtures).filter((name) => name.endsWith('.json')).map((name) => path.join(fixtures, name)), path.resolve(__dirname, '../llm/written-from-guide.json')];
+    const kinds = new Set<string>();
+    for (const file of files) {
+      const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
+      if (!result.ok) throw new Error(`${file} is not valid`);
+      for (const scene of result.storyboard.scenes) kinds.add(scene.visual.type);
+      expect(lintStoryboard(result.storyboard, {stage: STAGE_WITH_CAPTIONS}).filter((issue) => issue.level === 'error'), path.basename(file)).toEqual([]);
+    }
+    expect([...kinds].sort()).toEqual(['diagram', 'log', 'ring', 'sequence']);
+  });
 });

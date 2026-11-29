@@ -55,8 +55,8 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 | Command | What it does |
 |---|---|
 | `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, whether anything in a diagram is drawn over something else (it plays each diagram scene as it is drawn, in every language, to see), and which languages are still missing |
-| `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>]` | Renders preview frames (free), in another template if you name one |
-| `npm run yts -- templates <topic> [-l <lang>] [--only <names>]` | Renders the same video in every template, to choose the channel's look by (free) |
+| `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>] [--captions]` | Renders preview frames (free), in another template if you name one, with burned-in captions if you ask for them |
+| `npm run yts -- templates <topic> [-l <lang>] [--only <names>] [--captions]` | Renders the same video in every template, to choose the channel's look by (free). `--captions` burns captions into the samples |
 | `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded |
 | `npm run yts -- verify <file>` | Runs the 59.000 s gate on any MP4 |
 | `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
@@ -111,7 +111,7 @@ To compare them on a real video:
 npm run yts -- templates load-balancing -l en
 ```
 
-That writes one sample per template to `out/load-balancing/en/templates/<name>/`, with the recorded voice when there is one and without a voice otherwise. It never spends credits, and a sample can never be uploaded. To choose, set `"template"` under `"brand"` in `config/channel.json`; every video made after that uses it. A video you made before choosing is still in the old look, and `upload` refuses it for that reason: produce the topic again to redraw it (`--cached` reuses its voice, so it costs nothing).
+That writes one sample per template to `out/load-balancing/en/templates/<name>/`, with the recorded voice when there is one and without a voice otherwise. With `--captions` each sample has burned-in captions and goes to `templates/<name>-captions/` instead, so you can see them before switching them on (see [Languages and voices](#languages-and-voices)). It never spends credits, and a sample can never be uploaded. To choose, set `"template"` under `"brand"` in `config/channel.json`; every video made after that uses it. A video you made before choosing is still in the old look, and `upload` refuses it for that reason: produce the topic again to redraw it (`--cached` reuses its voice, so it costs nothing).
 
 A template is one file of settings in `src/video/templates/`. Its drawing code is a design in `src/video/design/`: a design is handed the place and the state of every box, line and message by the shared layout, and only decides how to draw it, so what `validate` measured holds in every design. `tests/scenes/templates.test.ts` holds every template to the same legibility rules: text against what it is written on, each colour against cards and background, red for failure and green for success.
 
@@ -127,7 +127,13 @@ A template is one file of settings in `src/video/templates/`. Its drawing code i
 
 All use the `eleven_v4` model, the only current ElevenLabs family that speaks Telugu. To change a voice, put another voice id in `config/channel.json` (`npm run yts -- voices` lists the ones in your account; any Voice Library id works on a paid plan). Your own cloned voice works too; set `youtube.containsSyntheticMedia` according to YouTube's disclosure rules if you use a clone of a real person.
 
-Hindi and Telugu narration is conversational and code-mixed: native script, with technical terms left in English. Diagram labels are English in every language. Nothing of the narration is drawn on screen; a caption track is uploaded with each video instead. Set `brand.burnCaptions` to `true` if you want word-by-word subtitles drawn into the video.
+Hindi and Telugu narration is conversational and code-mixed: native script, with technical terms left in English. Diagram labels are English in every language. Nothing of the narration is drawn on screen; a caption track is uploaded with each video instead.
+
+Set `brand.burnCaptions` to `true` if you want the narration drawn into the video as well, a few words at a time under the diagram. In `sketch` they are written on the whiteboard in ink, with no panel behind them: the word being said is marked with a highlighter, words already said are in full ink and the ones to come a little lighter. English is in the board's handwriting; in Hindi and Telugu each word is in a face that can draw it (Anek Devanagari, Anek Telugu), so the English terms keep the handwriting, even with a Hindi or Telugu ending joined to them. A page is at most two lines and is sized from the font files so that it never runs past its strip (`src/video/design/sketch/captions.ts`). The other templates draw the first design's captions, a dark chip with the spoken word in the accent colour. To make room, the diagram's stage is 190 px shorter with captions on, and every check of a storyboard (`validate`, `produce`, the daily job, the MCP tools, the script writer) lays it out on that shorter stage, so a picture that no longer fits is reported before anything is made. It is off by default; look at a sample first:
+
+```bash
+npm run yts -- templates load-balancing -l hi --only sketch --captions
+```
 
 The background bed is generated by code (`src/audio/synth.ts`), so it has no licence attached. Set `audio.music` to `"none"` for voice only, or to a path to your own track.
 

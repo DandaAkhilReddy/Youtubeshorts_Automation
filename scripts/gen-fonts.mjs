@@ -1,7 +1,8 @@
 // Generates three files from the @fontsource packages in node_modules:
 //
 //   src/video/fonts.gen.ts        the font faces the Remotion bundle carries
-//   src/video/kit/metrics.gen.ts  how wide every character of the label fonts is
+//   src/video/kit/metrics.gen.ts  how wide every character of the label fonts is, and of the faces
+//                                 burned-in captions write Hindi and Telugu in
 //   src/core/glyphs.gen.ts        which characters those fonts can draw at all
 //
 // Fonts are imported as files, so a render never touches the network, and text
@@ -35,6 +36,13 @@ const MEASURED = [
 // title with these widths. They take no part in deciding which characters are allowed on screen: a text that needs
 // a character one of them lacks is set in Anek Latin instead (see `canDraw` in src/video/kit/text.ts).
 const DISPLAY = [['shantell', 'shantell-sans', 700, 'Shantell Sans 700: display and label face of the "sketch" design']];
+// Faces burned-in captions write Hindi and Telugu words in, measured too: [name used by the layout code, package,
+// subset, weight, what it is for]. Every character a face draws in the range it is loaded for is listed, marks
+// included; how those widths add up to the width of a word is in src/video/kit/scripts.ts.
+const SCRIPTS = [
+  ['devanagari', 'anek-devanagari', 'devanagari', 600, 'Anek Devanagari 600: Hindi words of burned-in captions'],
+  ['telugu', 'anek-telugu', 'telugu', 600, 'Anek Telugu 600: Telugu words of burned-in captions'],
+];
 // Every face on-screen English text can be set in. A character has to exist in all of them to be allowed.
 const LATIN_FACES = [
   ['anek-latin', 500],
@@ -196,6 +204,23 @@ const displayTables = DISPLAY.map(([name, pkg, weight, purpose]) => {
   return `  /** ${purpose}. */\n  ${name}: [${widths.join(', ')}],`;
 });
 
+/** Whether a code point is in a CSS unicode-range such as "U+0900-097F,U+200C-200D,U+25CC". */
+const inRange = (code, range) =>
+  range.split(',').some((part) => {
+    const [from, to] = part.trim().replace(/^U\+/i, '').split('-');
+    return code >= parseInt(from, 16) && code <= parseInt(to ?? from, 16);
+  });
+// A face is only used for the characters of the range it is loaded for; the browser draws the rest in the next
+// family of the stack, so only those are listed. Pairs of [code point, width], in hex so they can be read.
+const scriptTables = SCRIPTS.map(([name, pkg, subset, weight, purpose]) => {
+  const range = JSON.parse(fs.readFileSync(path.join(fontsDir, pkg, 'unicode.json'), 'utf8'))[subset];
+  const own = readAdvances(path.join(fontsDir, pkg, 'files', `${pkg}-${subset}-${weight}-normal.woff`));
+  const codes = [...own.keys()].filter((code) => inRange(code, range)).sort((a, b) => a - b);
+  if (codes.length < 60) throw new Error(`${pkg} ${weight} maps only ${codes.length} characters of ${range}`);
+  const pairs = codes.map((code) => `[0x${code.toString(16).padStart(4, '0')}, ${own.get(code)}]`);
+  return `  /** ${purpose}. */\n  ${name}: [${pairs.join(', ')}],`;
+});
+
 fs.writeFileSync(
   path.join(root, 'src', 'video', 'kit', 'metrics.gen.ts'),
   `${HEADER}
@@ -215,9 +240,19 @@ ${tables.join('\n')}
 export const DISPLAY_WIDTHS = {
 ${displayTables.join('\n')}
 } as const;
+
+/**
+ * The Indic faces burned-in captions write Hindi and Telugu words in: every character each one draws, as
+ * [code point, width in thousandths of an em]. A word is not the sum of its characters; see src/video/kit/scripts.ts.
+ */
+export const SCRIPT_WIDTHS = {
+${scriptTables.join('\n')}
+} as const;
 `,
 );
-console.log(`Wrote src/video/kit/metrics.gen.ts with the widths of ${drawable.length} characters in ${MEASURED.length} label fonts and ${DISPLAY.length} display faces`);
+console.log(
+  `Wrote src/video/kit/metrics.gen.ts with the widths of ${drawable.length} characters in ${MEASURED.length} label fonts and ${DISPLAY.length} display faces, and of ${SCRIPTS.length} caption scripts`,
+);
 
 fs.writeFileSync(
   path.join(root, 'src', 'core', 'glyphs.gen.ts'),

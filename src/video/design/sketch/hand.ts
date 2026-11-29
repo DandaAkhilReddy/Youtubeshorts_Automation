@@ -178,6 +178,30 @@ export function handPatch(w: number, h: number, o: {inset: number; radius: numbe
 }
 
 /**
+ * One pull of a highlighter across a w x h band, from left to right. The tip is a chisel held at a slant, so both
+ * ends are cut on the same slant, `slant` px across; the long edges bow a little with the hand and drift up or
+ * down from one end to the other. Those stay put; only the wavering of the edges, `jitter` px, is redrawn on
+ * every boil. A closed, filled outline, smooth except where the tip turns.
+ */
+export function handHighlight(w: number, h: number, o: {seed: number; boil: number; slant: number; bow: number; jitter: number}): string {
+  const count = Math.max(2, Math.round(w / 46));
+  const bow = signed(o.seed, 50) * o.bow;
+  const drift = signed(o.seed, 51) * o.bow * 0.8;
+  const wobble = (index: number): number => signed(o.seed + 613 * (o.boil + 1), index) * o.jitter;
+  const lean = Math.min(o.slant, w / 3);
+  const edge = (from: number, to: number, y: number, offset: number): Point[] =>
+    Array.from({length: count + 1}, (_, i) => {
+      const t = i / count;
+      const x = from + (to - from) * t;
+      const along = x / Math.max(1, w);
+      return {x, y: y + bow * Math.sin(Math.PI * along) + drift * (along - 0.5) + wobble(offset + i)};
+    });
+  // Clockwise from the top of the left end: along the top, down the right end, back along the bottom.
+  const points = [...edge(lean, w, 0, 0), ...edge(w - lean, 0, h, 100)];
+  return smooth(points, true);
+}
+
+/**
  * A marker line along a curve. Its two ends stay exactly where the layout put them (an arrow ends at the edge of
  * its box); in between it bows and wavers a little.
  */

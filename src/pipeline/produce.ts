@@ -25,8 +25,9 @@ import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, type NarrationResult} from '../tts/narrate';
+import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
-import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type SavedTiming} from './inspect';
+import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
 export type ProduceOptions = {
@@ -48,6 +49,11 @@ export type ProduceOptions = {
    * never pays for a voice: it takes the recorded take ("cached") or none ("silent").
    */
   sample?: TemplateId;
+  /**
+   * With `sample`: burn captions into it whatever the channel's brand says, so the owner can see them before
+   * switching them on. It lands in a folder of its own, out/<topic>/<lang>/templates/<template>-captions/.
+   */
+  captions?: boolean;
   concurrency?: number | null;
   onStage?: (stage: string) => void;
   onRenderProgress?: (fraction: number) => void;
@@ -85,6 +91,8 @@ export type ProduceReport = {
   videoSha256: string;
   /** The template the video was drawn in. A report written before there were templates has none: that video is in the first one. */
   template?: TemplateId;
+  /** Whether captions were burned in. A report written before they could be has none: they were not. */
+  burnCaptions?: boolean;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -113,13 +121,14 @@ export type LoadedStoryboard = {
  * Read and fully check a storyboard from content/storyboards.
  *
  * `languages` are the ones the channel publishes in; a storyboard that lacks
- * some of them loads, with a warning that says so.
+ * some of them loads, with a warning that says so. It is laid out on the
+ * channel's stage unless `options` names the stage of a video drawn otherwise.
  */
-export function loadStoryboard(topicId: string, languages: readonly Language[]): LoadedStoryboard {
+export function loadStoryboard(topicId: string, languages: readonly Language[], options: InspectOptions = {}): LoadedStoryboard {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) throw new Error(`No storyboard for "${topicId}" at ${path.relative(PATHS.root, file)}`);
   const bytes = fs.readFileSync(file);
-  const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), languages);
+  const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), languages, options);
   if (!inspection.ok) throw new Error(`Storyboard "${topicId}" is invalid:\n${formatIssues(inspection.issues)}`);
   if (inspection.storyboard.topicId !== topicId) {
     throw new Error(`Storyboard file ${topicId}.json declares topicId "${inspection.storyboard.topicId}"; they must match`);
@@ -162,14 +171,21 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   if (options.sample !== undefined && options.voice === 'tts') {
     throw new Error('A template sample never pays for a voice-over: make it with the recorded take ("cached") or without a voice ("silent").');
   }
-  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample} : narrated ? 'final' : 'preview');
+  if (options.captions && options.sample === undefined) {
+    throw new Error('Captions can be switched on for a template sample only. For the channel\'s own videos, set "burnCaptions" under "brand" in config/channel.json.');
+  }
+  const captioned = options.sample !== undefined && options.captions === true;
+  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample, ...(captioned ? {captions: true} : {})} : narrated ? 'final' : 'preview');
+  // The look the video is drawn in, and so the stage its diagrams are laid out on, which the checks below use too.
+  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {}), ...(captioned ? {burnCaptions: true} : {})};
+  const diagramStage = stageFor(brand);
   fs.mkdirSync(out.dir, {recursive: true});
   // A run that stops halfway must not leave the previous video looking like the result of this one.
   // The report goes first: without it nothing in the folder can be published.
   for (const file of [out.report, out.video, out.captions]) fs.rmSync(file, {force: true});
 
   stage('storyboard');
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages);
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }
@@ -186,7 +202,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     timing = narration.timing;
     warnings.push(...narration.warnings);
     // The storyboard was checked with timing estimated from its text. Now it is known when things really happen.
-    for (const issue of takeOnlyIssues(storyboard, timing)) warnings.push(`${issue.path}: ${issue.message}`);
+    for (const issue of takeOnlyIssues(storyboard, timing, {stage: diagramStage})) warnings.push(`${issue.path}: ${issue.message}`);
   } else {
     timing = estimateTiming(storyboard, language);
     writeWav(out.voice, [new Float32Array(TOTAL_SAMPLES)]);
@@ -209,7 +225,6 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   }
 
   stage('render');
-  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {})};
   const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null});
   fs.writeFileSync(out.props, JSON.stringify(props));
   await run.renderShort(props, out.silentVideo, {
@@ -229,7 +244,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   stage('verify');
   // A preview has no narration to measure, so only the structural checks apply to it.
   const verify = await run.verifyShort(out.video, {deep: narrated});
-  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video), template: brand.template};
+  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video), template: brand.template, burnCaptions: brand.burnCaptions};
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);
 

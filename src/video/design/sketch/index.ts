@@ -1,6 +1,7 @@
 import {classic} from '../classic';
 import type {Design} from '../types';
 import {SketchBackdrop} from './Backdrop';
+import {SketchCaptions} from './Captions';
 import {SketchEndCard} from './EndCard';
 import {sketchEntrance} from './entrance';
 import {SketchGroupFrame} from './GroupFrame';
@@ -19,7 +20,8 @@ import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessage
  * draws itself in; the lines boil a little, so the board looks alive even while nothing happens. Boxes are double
  * marker loops with a highlighter wash, arrows are black marker lines that are traced over in colour while a
  * message runs along them, and the hook and the end card are sticky notes. Notes, labels, badges, stored rows and
- * ticks are written by hand too (Writing.tsx). The hand itself is in hand.ts.
+ * ticks are written by hand too (Writing.tsx). Burned-in captions are written in ink under the diagram, with a
+ * highlighter pulled across the word being said. The hand itself is in hand.ts.
  */
 export const sketch: Design = {
   ...classic,
@@ -35,6 +37,7 @@ export const sketch: Design = {
   Packet: SketchPacket,
   SequenceArrow: SketchSequenceArrow,
   GroupFrame: SketchGroupFrame,
+  Captions: SketchCaptions,
   lineLayer: () => ({}),
   entrance: sketchEntrance,
   Note: SketchNote,

@@ -6,7 +6,8 @@
  *
  * Every place that shows a storyboard's state to its author (the validate
  * command, the MCP tools, the loader, the script writer) goes through here, so
- * they cannot disagree about whether a storyboard is finished.
+ * they cannot disagree about whether a storyboard is finished. That includes
+ * the stage it is laid out on: the channel's, unless a caller names another.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -15,7 +16,22 @@ import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
 import {lintIssues, lintStoryboard} from '../video/lint';
+import {stageFor, type Rect} from '../video/theme';
+import {loadConfig} from './config';
 import {storyboardPath} from './paths';
+
+/**
+ * How a storyboard is checked. `stage` is the stage its video draws diagrams on. Without it, the channel's
+ * (`channelStage`), so that no caller can check on another stage than the one the channel draws on by forgetting
+ * it. Only what is drawn otherwise, such as a template sample with captions, names one.
+ */
+export type InspectOptions = {stage?: Rect};
+
+/**
+ * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
+ * burns captions in (`stageFor` in src/video/theme.ts, which the renderer uses too).
+ */
+export const channelStage = (): Rect => stageFor(loadConfig().brand);
 
 export type Inspection = {
   /** The validator's findings followed by the layout's, errors and warnings alike. */
@@ -40,12 +56,12 @@ export type Inspection = {
  * author writes the English first and looks at the picture before translating.
  * It is reported, not refused, and it is not ready for the daily job.
  */
-export function inspectStoryboard(input: unknown, languages: readonly Language[]): Inspection {
+export function inspectStoryboard(input: unknown, languages: readonly Language[], options: InspectOptions = {}): Inspection {
   const validated = validateStoryboard(input);
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard)];
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage()})];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
@@ -63,10 +79,11 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
  * advice is new (a badge that crowds an arrow may be shorter still, because its
  * box is drawn larger while the arrow is there), only the advice is reported.
  */
-export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming): Issue[] {
+export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming, options: InspectOptions = {}): Issue[] {
   const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;
-  const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language)});
-  return lintIssues(storyboard, {timing}).flatMap(({level, path, message, fact, advice}): Issue[] => {
+  const stage = options.stage ?? channelStage();
+  const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language), stage});
+  return lintIssues(storyboard, {timing, stage}).flatMap(({level, path, message, fact, advice}): Issue[] => {
     const known = estimated.filter((issue) => issue.path === path && issue.fact === fact);
     if (known.length === 0) return [{level, path, message: `only with ${voice}, ${message}`}];
     if (known.some((issue) => issue.advice === advice)) return [];
@@ -100,11 +117,11 @@ export type StoryboardStatus = {
 };
 
 /** The state of a topic's storyboard file, for listings. Never throws: a file that cannot be read counts as invalid. */
-export function storyboardStatus(topicId: string, languages: readonly Language[]): StoryboardStatus {
+export function storyboardStatus(topicId: string, languages: readonly Language[], options: InspectOptions = {}): StoryboardStatus {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) return {hasStoryboard: false, valid: null, missingLanguages: [], readyForDaily: false};
   try {
-    const inspection = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages);
+    const inspection = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options);
     return {hasStoryboard: true, valid: inspection.ok, missingLanguages: inspection.missingLanguages, readyForDaily: inspection.readyForDaily};
   } catch {
     return {hasStoryboard: true, valid: false, missingLanguages: [], readyForDaily: false};

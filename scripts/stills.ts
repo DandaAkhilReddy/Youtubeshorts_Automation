@@ -22,6 +22,7 @@ import {formatIssues, validateStoryboard} from '../src/core/validate';
 import {brandFor, loadConfig} from '../src/pipeline/config';
 import {renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
+import {stageFor} from '../src/video/theme';
 
 const captions = process.argv.includes('--captions');
 // --template=<name> draws the frames in that template instead of the channel's.
@@ -44,13 +45,13 @@ if (!isLanguage(language)) {
 const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
-// Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
-const layoutIssues = lintStoryboard(result.storyboard);
-if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
-
 const channel = brandFor(loadConfig(), language);
 const brand = {...channel, burnCaptions: captions || channel.burnCaptions, template: template ?? channel.template};
 console.log(`Template: ${brand.template}${template ? '' : ", the channel's (config/channel.json)"}`);
+// Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
+// It is laid out on the stage these frames are drawn on: the shorter one when captions are burned in.
+const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand)});
+if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
 const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand, episode: 1});
 for (const scene of props.scenes) {
   const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
