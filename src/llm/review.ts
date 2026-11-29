@@ -26,6 +26,7 @@ import {
   NOTE_ON_SCREEN_S,
   READABLE_TITLE_CHARS,
 } from './guide';
+import {forbiddenWords} from './tone';
 
 export type Finding = {
   /**
@@ -50,6 +51,10 @@ const MIN_NATIVE_SHARE = 0.25;
 
 /** Characters a voice model reads out unpredictably or skips. Sentence punctuation, quotes and hyphens are fine. */
 const UNSPEAKABLE = /[%&=+*#@~^|\\/<>()[\]\u2190-\u21ff]|\p{Extended_Pictographic}/gu;
+
+/** What the writer is told about words no tone allows (src/llm/tone.ts). */
+const forbiddenMessage = (words: readonly string[]): string =>
+  `remove ${words.map((word) => `"${word}"`).join(', ')}: no tone allows profanity or calling anyone a name. A roast aims at the decision, never at the person`;
 
 function nativeShare(text: string, script: RegExp): number {
   let native = 0;
@@ -86,6 +91,11 @@ function narrationFindings(storyboard: Storyboard, language: Language, add: (fin
         path,
         message: `take the symbols out of the narration (found ${[...new Set(symbols)].map((symbol) => `"${symbol}"`).join(', ')}) and say them as words: "percent", "and", "or", "equals"`,
       });
+    }
+
+    const forbidden = forbiddenWords(parsed.text);
+    if (forbidden.length > 0) {
+      add({severity: 'error', path, message: forbiddenMessage(forbidden)});
     }
 
     if (script && nativeShare(parsed.text, script.letter) < MIN_NATIVE_SHARE) {
@@ -128,7 +138,11 @@ function youtubeFindings(storyboard: Storyboard, language: Language, recentTitle
     if (/[<>]/.test(meta[field])) {
       add({severity: 'error', path: `${path}.${field}`, message: 'remove "<" and ">"; YouTube rejects an upload that has them here'});
     }
+    const forbidden = forbiddenWords(meta[field]);
+    if (forbidden.length > 0) add({severity: 'error', path: `${path}.${field}`, message: forbiddenMessage(forbidden)});
   }
+  const forbiddenTags = forbiddenWords(meta.tags.join(' , '));
+  if (forbiddenTags.length > 0) add({severity: 'error', path: `${path}.tags`, message: forbiddenMessage(forbiddenTags)});
   const bytes = new TextEncoder().encode(meta.description).length;
   if (bytes > DESCRIPTION_MAX_BYTES) {
     add({

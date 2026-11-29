@@ -25,8 +25,15 @@ export type TtsRequest = {
   language: Language;
   stability: number;
   similarityBoost: number;
+  /** Style exaggeration, only when a persona's voice sets it. */
+  style?: number;
+  /** Speaking speed, only when a persona's voice sets it. */
+  speed?: number;
   seed: number;
 };
+
+/** Voice settings a request carries only when a persona sets them. */
+const OPTIONAL_SETTINGS = ['style', 'speed'] as const;
 
 export type TtsTake = {
   /** Path of the cached MP3. */
@@ -79,12 +86,23 @@ export function describeElevenLabsError(error: unknown): string {
   return `ElevenLabs ${status} ${code}: ${message}${hint[status] ? `\n  ${hint[status]}` : ''}`;
 }
 
-const cacheKey = (request: TtsRequest): string =>
-  crypto.createHash('sha256').update(JSON.stringify([1, request.text, request.voiceId, request.modelId, request.language, request.stability, request.similarityBoost, request.seed])).digest('hex').slice(0, 24);
+/**
+ * The folder a take is kept in: a hash of everything the voice service is sent.
+ * The voice id and every setting are part of it, so a narration read by another
+ * persona, or by the same voice with other settings, is another take. Settings
+ * only a persona sets join the hash only when they are set, which keeps every
+ * take recorded before personas existed under the name it was saved with.
+ */
+export function takeCacheKey(request: TtsRequest): string {
+  const optional = Object.fromEntries(OPTIONAL_SETTINGS.filter((key) => request[key] !== undefined).map((key) => [key, request[key]]));
+  const key: unknown[] = [1, request.text, request.voiceId, request.modelId, request.language, request.stability, request.similarityBoost, request.seed];
+  if (Object.keys(optional).length > 0) key.push(optional);
+  return crypto.createHash('sha256').update(JSON.stringify(key)).digest('hex').slice(0, 24);
+}
 
 /** The cached take for an identical earlier request, if there is one. Costs nothing. */
 export function findCachedTake(request: TtsRequest, cacheDir: string): TtsTake | null {
-  const dir = path.join(cacheDir, cacheKey(request));
+  const dir = path.join(cacheDir, takeCacheKey(request));
   const audioFile = path.join(dir, 'take.mp3');
   const alignmentFile = path.join(dir, 'alignment.json');
   if (!fs.existsSync(audioFile) || !fs.existsSync(alignmentFile)) return null;
@@ -96,7 +114,7 @@ export function findCachedTake(request: TtsRequest, cacheDir: string): TtsTake |
 export async function synthesize(request: TtsRequest, cacheDir: string): Promise<TtsTake> {
   const cached = findCachedTake(request, cacheDir);
   if (cached) return cached;
-  const dir = path.join(cacheDir, cacheKey(request));
+  const dir = path.join(cacheDir, takeCacheKey(request));
   const audioFile = path.join(dir, 'take.mp3');
   const alignmentFile = path.join(dir, 'alignment.json');
 
@@ -109,7 +127,12 @@ export async function synthesize(request: TtsRequest, cacheDir: string): Promise
         languageCode: request.language,
         outputFormat: 'mp3_44100_128',
         seed: request.seed,
-        voiceSettings: {stability: request.stability, similarityBoost: request.similarityBoost},
+        voiceSettings: {
+          stability: request.stability,
+          similarityBoost: request.similarityBoost,
+          ...(request.style !== undefined ? {style: request.style} : {}),
+          ...(request.speed !== undefined ? {speed: request.speed} : {}),
+        },
       })
       .withRawResponse();
   } catch (error) {

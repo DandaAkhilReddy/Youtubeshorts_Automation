@@ -1,0 +1,462 @@
+/**
+ * Narrator personas: who speaks a narration, with which voice, in which tone.
+ *
+ * The default narrator is the voice per language under `voice.voices` in
+ * config/channel.json, speaking in the teacher tone. A storyboard that names no
+ * persona is narrated by it, exactly as before personas existed. A persona
+ * (`voice.personas`) has a voice of its own per language, optional settings for
+ * each voice, a tone and a style note. The rotation (`voice.rotation`) picks the
+ * persona of a topic in each language.
+ *
+ * The pick is made once, when the narration of a language is written, and it is
+ * recorded in the storyboard (`persona`). Everything after that reads it from
+ * there: the writer writes in that persona's tone, the voice-over is recorded
+ * with that persona's voice, the upload is tagged with it. A rotation changed
+ * later, or a run on another day, cannot hand a script written for one persona
+ * to another persona's voice. A persona the config can no longer voice stops the
+ * run before anything is paid for; it never falls back to a voice the script was
+ * not written for.
+ *
+ * Nothing here touches the disk or the network.
+ */
+import {z} from 'zod';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
+import {idSchema, type Storyboard} from '../core/storyboard';
+import type {Issue} from '../core/validate';
+import {TONE_IDS, type ToneId} from '../llm/tone';
+import type {Config} from '../pipeline/config';
+
+/** The id that stands for the default narrator, the voices under `voice.voices`. No persona may take it. */
+export const DEFAULT_PERSONA = 'default';
+
+/** The time zone "today" is counted in unless the rotation names another. The channels publish on Indian time. */
+export const DEFAULT_TIME_ZONE = 'Asia/Kolkata';
+
+// ---------------------------------------------------------------------------
+// What config/channel.json may say
+// ---------------------------------------------------------------------------
+
+/**
+ * The speaking rates scripts are written to were measured at speed 1.0. About
+ * ten percent either way, the timeline absorbs the difference: a faster voice
+ * leaves a longer hold at the end, a slower one is sped up by at most seven
+ * percent. Further out, every script would run short or be sent back.
+ */
+export const SPEED_RANGE = {min: 0.9, max: 1.1} as const;
+
+export const personaVoiceSchema = z.strictObject({
+  /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. */
+  id: z.string().min(1),
+  name: z.string(),
+  /** In place of `voice.stability` for this voice. Lower is more expressive and less predictable. */
+  stability: z.number().min(0).max(1).optional(),
+  /** In place of `voice.similarityBoost` for this voice. */
+  similarityBoost: z.number().min(0).max(1).optional(),
+  /** Style exaggeration. The eleven_v4 models do not use it. */
+  style: z.number().min(0).max(1).optional(),
+  /** Speaking speed, 1.0 being the voice's own. The eleven_v3 and eleven_v4 models do not use it. */
+  speed: z.number().min(SPEED_RANGE.min).max(SPEED_RANGE.max).optional(),
+});
+
+export const personaSchema = z.strictObject({
+  /** What storyboards and the rotation call this persona. */
+  id: idSchema.refine((id) => id !== DEFAULT_PERSONA, `"${DEFAULT_PERSONA}" stands for the voices under voice.voices; give the persona another id`),
+  /** Shown in listings and logs, e.g. "The Roaster". */
+  name: z.string().min(1).max(40),
+  /** How its narration is written. src/llm/tone.ts says what each tone does and never does. */
+  tone: z.enum(TONE_IDS),
+  /** How this narrator talks, in a sentence or two. The script writer gets it with the tone's rules, which it cannot override. */
+  style: z.string().max(400).optional(),
+  /** A voice per language. A persona narrates only the languages it has a voice for. */
+  voices: z.strictObject({en: personaVoiceSchema.optional(), hi: personaVoiceSchema.optional(), te: personaVoiceSchema.optional()}),
+});
+
+/** A persona id, or "default" for the default narrator. */
+const castSchema = idSchema;
+
+/** Languages that always get the same narrator, whatever the rule says. */
+const pinsSchema = z.strictObject({en: castSchema.optional(), hi: castSchema.optional(), te: castSchema.optional()});
+
+export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', {timeZone: zone});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const rotationSchema = z.discriminatedUnion('by', [
+  z.strictObject({
+    /** One persona narrates every topic. */
+    by: z.literal('fixed'),
+    persona: castSchema,
+    languages: pinsSchema.optional(),
+  }),
+  z.strictObject({
+    /** The weekday of the day a video is for picks its persona. A weekday left out gets the default narrator. */
+    by: z.literal('weekday'),
+    weekdays: z.strictObject({
+      mon: castSchema.optional(),
+      tue: castSchema.optional(),
+      wed: castSchema.optional(),
+      thu: castSchema.optional(),
+      fri: castSchema.optional(),
+      sat: castSchema.optional(),
+      sun: castSchema.optional(),
+    }),
+    /** The time zone "today" is counted in when a run is not told the day. */
+    timeZone: z.string().refine(isTimeZone, 'must be an IANA time zone, such as "Asia/Kolkata"').optional(),
+    languages: pinsSchema.optional(),
+  }),
+  z.strictObject({
+    /** The personas take turns by episode: the first narrates episode 1, the second episode 2, and so on, round again at the end. */
+    by: z.literal('cycle'),
+    cycle: z.array(castSchema).min(1).max(30),
+    languages: pinsSchema.optional(),
+  }),
+]);
+
+export type Persona = z.infer<typeof personaSchema>;
+export type PersonaVoice = z.infer<typeof personaVoiceSchema>;
+export type Rotation = z.infer<typeof rotationSchema>;
+
+/** Settings a model family does not use, from ElevenLabs' text-to-speech guide (as of November 2026). */
+const UNUSED_SETTINGS: ReadonlyArray<{model: RegExp; settings: ReadonlyArray<'style' | 'speed'>; quote: string}> = [
+  {model: /^eleven_v4(?:_|$)/, settings: ['style', 'speed'], quote: 'Style and Speed sliders are not available in Eleven v4'},
+  {model: /^eleven_v3(?:_|$)/, settings: ['speed'], quote: 'Speed is not available for the Eleven v3 model'},
+];
+
+type VoiceSection = {model: string; personas?: Persona[]; rotation?: Rotation};
+
+/**
+ * What the schema of the voice section cannot say on its own: persona ids are
+ * unique, everything the rotation names exists, a pinned language has a voice,
+ * and no voice sets something the model ignores. Changing such a setting would
+ * change nothing you can hear, and still record every narration again.
+ */
+export function checkPersonaConfig(voice: VoiceSection, ctx: z.RefinementCtx): void {
+  const personas = voice.personas ?? [];
+  const ids = personas.map((persona) => persona.id);
+  const issue = (path: Array<string | number>, message: string): void => ctx.addIssue({code: 'custom', path, message});
+
+  personas.forEach((persona, index) => {
+    if (ids.indexOf(persona.id) !== index) issue(['personas', index, 'id'], `another persona already has the id "${persona.id}"`);
+    if (LANGUAGES.every((language) => persona.voices[language] === undefined)) {
+      issue(['personas', index, 'voices'], 'give the persona a voice for at least one language: it narrates only the languages it has a voice for');
+    }
+    for (const language of LANGUAGES) {
+      const own = persona.voices[language];
+      if (own === undefined) continue;
+      for (const rule of UNUSED_SETTINGS) {
+        if (!rule.model.test(voice.model)) continue;
+        for (const setting of rule.settings) {
+          if (own[setting] === undefined) continue;
+          issue(
+            ['personas', index, 'voices', language, setting],
+            `${voice.model} does not use ${setting} (ElevenLabs: "${rule.quote}"). Leave it out: it would change nothing you can hear, and a changed voice setting records the narration again, which costs credits`,
+          );
+        }
+      }
+    }
+  });
+
+  const rotation = voice.rotation;
+  if (rotation === undefined) return;
+  const named = (id: string, path: Array<string | number>): void => {
+    if (id !== DEFAULT_PERSONA && !ids.includes(id)) {
+      issue(['rotation', ...path], `"${id}" is not a persona. Use "${DEFAULT_PERSONA}" or one of voice.personas: ${ids.map((known) => `"${known}"`).join(', ') || 'there are none yet'}`);
+    }
+  };
+  switch (rotation.by) {
+    case 'fixed':
+      named(rotation.persona, ['persona']);
+      break;
+    case 'weekday':
+      for (const day of WEEKDAYS) {
+        const id = rotation.weekdays[day];
+        if (id !== undefined) named(id, ['weekdays', day]);
+      }
+      break;
+    case 'cycle':
+      rotation.cycle.forEach((id, index) => named(id, ['cycle', index]));
+      break;
+  }
+  for (const language of LANGUAGES) {
+    const pin = rotation.languages?.[language];
+    if (pin === undefined) continue;
+    named(pin, ['languages', language]);
+    const persona = personas.find((candidate) => candidate.id === pin);
+    if (persona !== undefined && persona.voices[language] === undefined) {
+      const name = LANGUAGE_INFO[language].name;
+      issue(['rotation', 'languages', language], `${name} is pinned to "${pin}", which has no ${name} voice. Give it one under voice.personas, or pin another persona`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Who speaks a narration
+// ---------------------------------------------------------------------------
+
+/** One narrator in one language: what the writer writes for and what the voice service is asked for. */
+export type Narrator = {
+  /** The persona's id, or "default". */
+  persona: string;
+  /** For prompts, listings and logs. */
+  name: string;
+  tone: ToneId;
+  /** The owner's note on how this narrator talks. Empty for the default narrator. */
+  style: string;
+  voice: {id: string; name: string};
+  /** What the voice service is sent with the text, besides the model and the seed. */
+  settings: {stability: number; similarityBoost: number; style?: number; speed?: number};
+};
+
+/** A persona the config cannot voice in a language. Raised before anything is written or recorded. */
+export class PersonaError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PersonaError';
+  }
+}
+
+const languageName = (language: Language): string => LANGUAGE_INFO[language].name;
+
+/** The narrator a persona id stands for in one language. Throws PersonaError when the config cannot voice it. */
+export function narratorFor(config: Config, personaId: string, language: Language): Narrator {
+  const {voice} = config;
+  if (personaId === DEFAULT_PERSONA) {
+    return {
+      persona: DEFAULT_PERSONA,
+      name: 'Default narrator',
+      tone: 'teacher',
+      style: '',
+      voice: {id: voice.voices[language].id, name: voice.voices[language].name},
+      settings: {stability: voice.stability, similarityBoost: voice.similarityBoost},
+    };
+  }
+  const personas = voice.personas ?? [];
+  const persona = personas.find((candidate) => candidate.id === personaId);
+  if (persona === undefined) {
+    throw new PersonaError(
+      `"${personaId}" is not a narrator persona in config/channel.json (voice.personas has ${personas.map((known) => `"${known.id}"`).join(', ') || 'none'}).`,
+    );
+  }
+  const own = persona.voices[language];
+  if (own === undefined) {
+    throw new PersonaError(`The persona "${persona.id}" (${persona.name}) has no ${languageName(language)} voice in config/channel.json (voices.${language}).`);
+  }
+  return {
+    persona: persona.id,
+    name: persona.name,
+    tone: persona.tone,
+    style: persona.style ?? '',
+    voice: {id: own.id, name: own.name},
+    settings: {
+      stability: own.stability ?? voice.stability,
+      similarityBoost: own.similarityBoost ?? voice.similarityBoost,
+      ...(own.style !== undefined ? {style: own.style} : {}),
+      ...(own.speed !== undefined ? {speed: own.speed} : {}),
+    },
+  };
+}
+
+/** The persona a storyboard names for a language, or "default" when it names none. */
+export const personaOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language): string => storyboard.persona?.[language] ?? DEFAULT_PERSONA;
+
+/**
+ * The narrator of a storyboard in one language. A persona the config cannot
+ * voice is an error, never a fallback: the narration was written for that
+ * persona, and any other voice would read it in a tone it was not written for.
+ */
+export function storyboardNarrator(config: Config, storyboard: Pick<Storyboard, 'persona' | 'topicId'>, language: Language): Narrator {
+  const id = personaOf(storyboard, language);
+  try {
+    return narratorFor(config, id, language);
+  } catch (error) {
+    if (!(error instanceof PersonaError)) throw error;
+    throw new PersonaError(
+      `The ${languageName(language)} narration of "${storyboard.topicId}" was written for the persona "${id}": ${error.message}\n` +
+        `  Add the persona, or its ${languageName(language)} voice, to config/channel.json. To have another persona speak it instead, change persona.${language} in the storyboard and rewrite that narration in the new persona's tone. Nothing was recorded.`,
+    );
+  }
+}
+
+/** Every persona a storyboard names that the config cannot voice, as validator issues. */
+export function personaProblems(config: Config, storyboard: Pick<Storyboard, 'persona'>): Issue[] {
+  const issues: Issue[] = [];
+  for (const language of LANGUAGES) {
+    const id = storyboard.persona?.[language];
+    if (id === undefined) continue;
+    try {
+      narratorFor(config, id, language);
+    } catch (error) {
+      if (!(error instanceof PersonaError)) throw error;
+      issues.push({level: 'error', path: `persona.${language}`, message: `${error.message} The ${languageName(language)} voice-over cannot be recorded until the config has it.`});
+    }
+  }
+  return issues;
+}
+
+/**
+ * The storyboard with the persona of each given language recorded. A language
+ * narrated by the default narrator is not written down, and the field is left
+ * out when no language has a persona. Languages not given keep what they had.
+ */
+export function withPersonas(storyboard: Storyboard, personas: Partial<Record<Language, string>>): Storyboard {
+  const merged: Partial<Record<Language, string>> = {...storyboard.persona, ...personas};
+  const named = LANGUAGES.filter((language) => merged[language] !== undefined && merged[language] !== DEFAULT_PERSONA);
+  const {persona: _previous, scenes, youtube, ...head} = storyboard;
+  // In the order a storyboard file is read: the header, who narrates, then the scenes.
+  return {...head, ...(named.length > 0 ? {persona: Object.fromEntries(named.map((language) => [language, merged[language]!]))} : {}), scenes, youtube};
+}
+
+// ---------------------------------------------------------------------------
+// The rotation
+// ---------------------------------------------------------------------------
+
+export type CastInput = {
+  topicId: string;
+  /** The day the video is for, written YYYY-MM-DD. A weekday rotation goes by it. */
+  day: string;
+  /** The topic's position in the curriculum, which a cycle goes by. Null when it is not known. */
+  episode: number | null;
+};
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The weekday of a day written YYYY-MM-DD. The same everywhere: a calendar day has no time zone. */
+export function weekdayOf(day: string): Weekday {
+  const match = DAY.exec(day);
+  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
+  if (date === null || date.toISOString().slice(0, 10) !== day) throw new RangeError(`"${day}" is not a day written as YYYY-MM-DD`);
+  return WEEKDAYS[date.getUTCDay()]!;
+}
+
+/** The calendar day an instant falls on in a time zone, as YYYY-MM-DD. */
+export function calendarDay(instant: Date, timeZone: string = DEFAULT_TIME_ZONE): string {
+  const parts = new Intl.DateTimeFormat('en-US', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find((entry) => entry.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** Today in the time zone the rotation counts days in. */
+export function todayFor(config: Config, now: Date = new Date()): string {
+  const rotation = config.voice.rotation;
+  return calendarDay(now, rotation?.by === 'weekday' ? (rotation.timeZone ?? DEFAULT_TIME_ZONE) : DEFAULT_TIME_ZONE);
+}
+
+/** A stable number for a text (32-bit FNV-1a), the same on every machine and every run. */
+function stableHash(text: string): number {
+  let hash = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(text)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+  return hash;
+}
+
+/** What the rule of the rotation picks for a topic, before pins and voices are considered. */
+function ruleFor(rotation: Rotation, input: CastInput): string {
+  switch (rotation.by) {
+    case 'fixed':
+      return rotation.persona;
+    case 'weekday':
+      return rotation.weekdays[weekdayOf(input.day)] ?? DEFAULT_PERSONA;
+    case 'cycle': {
+      // By episode, so "every third video" means every third video. A topic outside the curriculum still always gets the same turn.
+      const turn = input.episode !== null && Number.isInteger(input.episode) && input.episode >= 1 ? input.episode - 1 : stableHash(input.topicId);
+      return rotation.cycle[turn % rotation.cycle.length]!;
+    }
+  }
+}
+
+/**
+ * The persona the rotation gives one language of one topic, or "default". The
+ * same input always gives the same answer, so a run repeated for the same topic
+ * and day picks the same narrator.
+ */
+export function castPersona(config: Config, input: CastInput, language: Language): string {
+  // A malformed day is a caller's mistake, reported whichever rule is configured.
+  weekdayOf(input.day);
+  const rotation = config.voice.rotation;
+  if (rotation === undefined) return DEFAULT_PERSONA;
+  const pinned = rotation.languages?.[language];
+  if (pinned !== undefined) return pinned;
+  const picked = ruleFor(rotation, input);
+  if (picked === DEFAULT_PERSONA) return DEFAULT_PERSONA;
+  // A persona narrates only the languages it has a voice for. Elsewhere the default narrator
+  // speaks, and the narration is written in its tone, so the script still matches its voice.
+  const persona = (config.voice.personas ?? []).find((candidate) => candidate.id === picked);
+  return persona?.voices[language] !== undefined ? picked : DEFAULT_PERSONA;
+}
+
+/** `castPersona` for several languages at once. */
+export function castPersonas(config: Config, input: CastInput, languages: readonly Language[]): Record<Language, string> {
+  return Object.fromEntries(languages.map((language) => [language, castPersona(config, input, language)])) as Record<Language, string>;
+}
+
+/**
+ * Who narrates each language of a topic, decided the way the writer and the
+ * voice-over decide it: a language its storyboard already narrates keeps the
+ * persona recorded for it, and any other language gets the persona the
+ * storyboard names in advance, or else the rotation's pick.
+ */
+export function narratorsOfTopic(
+  config: Config,
+  storyboard: Pick<Storyboard, 'persona' | 'scenes'> | null,
+  input: CastInput,
+  languages: readonly Language[],
+): Record<Language, string> {
+  return Object.fromEntries(
+    languages.map((language) => {
+      const written = storyboard !== null && storyboard.scenes.some((scene) => scene.narration[language] !== undefined);
+      return [language, written ? personaOf(storyboard, language) : (storyboard?.persona?.[language] ?? castPersona(config, input, language))];
+    }),
+  ) as Record<Language, string>;
+}
+
+// ---------------------------------------------------------------------------
+// In words, for `yts personas`
+// ---------------------------------------------------------------------------
+
+const settingsInWords = (own: PersonaVoice): string =>
+  (['stability', 'similarityBoost', 'style', 'speed'] as const)
+    .filter((key) => own[key] !== undefined)
+    .map((key) => `${key} ${own[key]}`)
+    .join(', ');
+
+/** What the rotation does, in one sentence. */
+export function rotationInWords(config: Config): string {
+  const rotation = config.voice.rotation;
+  const personas = config.voice.personas ?? [];
+  if (rotation === undefined) {
+    const unused = personas.length > 0 ? ` ${personas.map((persona) => `"${persona.id}"`).join(', ')} ${personas.length === 1 ? 'is' : 'are'} defined but never picked.` : '';
+    return `Rotation: none. The default narrator speaks every video.${unused}`;
+  }
+  const rule =
+    rotation.by === 'fixed'
+      ? `"${rotation.persona}" narrates every topic`
+      : rotation.by === 'weekday'
+        ? `by the weekday of the day a video is for, counted in ${rotation.timeZone ?? DEFAULT_TIME_ZONE}: ${(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((day) => `${day} ${rotation.weekdays[day] ?? DEFAULT_PERSONA}`).join(', ')}`
+        : `in turns by episode: ${rotation.cycle.map((id, index) => `${index + 1}. ${id}`).join(', ')}, then round again`;
+  const pins = LANGUAGES.filter((language) => rotation.languages?.[language] !== undefined).map((language) => `${language} always ${rotation.languages![language]}`);
+  return `Rotation: ${rule}${pins.length > 0 ? `; ${pins.join(', ')}` : ''}. A persona without a voice for a language leaves that language to the default narrator.`;
+}
+
+/** The narrators and their voices, then the rotation, one line each. */
+export function describePersonas(config: Config): string[] {
+  const {voice} = config;
+  const lines = ['"default": the default narrator, teacher tone'];
+  for (const language of LANGUAGES) lines.push(`  ${language}  ${voice.voices[language].name || '(unnamed)'} (${voice.voices[language].id})`);
+  for (const persona of voice.personas ?? []) {
+    lines.push(`"${persona.id}": ${persona.name}, ${persona.tone} tone${persona.style ? `. ${persona.style}` : ''}`);
+    for (const language of LANGUAGES) {
+      const own = persona.voices[language];
+      const settings = own === undefined ? '' : settingsInWords(own);
+      lines.push(own === undefined ? `  ${language}  no voice: the default narrator speaks this language instead` : `  ${language}  ${own.name || '(unnamed)'} (${own.id})${settings ? `  ${settings}` : ''}`);
+    }
+  }
+  lines.push(rotationInWords(config));
+  return lines;
+}

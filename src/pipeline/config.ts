@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {TEMPLATE_IDS, type Brand} from '../core/brand';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
+import {checkPersonaConfig, personaSchema, rotationSchema} from '../tts/persona';
 import {PATHS} from './paths';
 
 const voiceRefSchema = z.strictObject({
@@ -40,7 +41,11 @@ export const configSchema = z.strictObject({
     similarityBoost: z.number().min(0).max(1),
     seed: z.number().int().min(0),
     voices: z.strictObject({en: voiceRefSchema, hi: voiceRefSchema, te: voiceRefSchema}),
-  }),
+    /** Narrators with voices and a tone of their own. The voices above are the default narrator. See README, "Narrator personas". */
+    personas: z.array(personaSchema).max(12).optional(),
+    /** Which persona narrates which topic, in which language. Without it the default narrator speaks every video. */
+    rotation: rotationSchema.optional(),
+  }).superRefine(checkPersonaConfig),
   audio: z.strictObject({
     /** "pad" for the built-in generated bed, "none" for voice only, or a path to your own track. */
     music: z.string().min(1),

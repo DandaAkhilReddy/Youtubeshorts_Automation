@@ -42,6 +42,7 @@ import {
   type YoutubeMeta,
 } from '../core/storyboard';
 import {narrationBudget} from './budget';
+import {EVERY_TONE, TONES, TONE_IDS} from './tone';
 
 // ---------------------------------------------------------------------------
 // Rules that the guide states and generation checks enforce
@@ -287,6 +288,17 @@ export const GUIDE_EXAMPLE_SCENE: Scene = {
   },
 };
 
+/**
+ * The example scene's narration in the roast tone: the same picture, markers and
+ * facts, about the same length, a jab at a decision and then the mechanism said
+ * straight. A test holds it to the same checks as any narration.
+ */
+export const GUIDE_ROAST_NARRATION: Scene['narration'] = {
+  en: 'Pretending servers never crash is the real bug. Server two just {crash}crashed. The load balancer keeps sending {health}health checks. Server two stays silent, so the balancer {stops}stops sending it traffic. Requests flow to the {others}healthy servers, and users never notice.',
+  hi: 'Servers कभी crash नहीं होंगे, ये सोचना ही असली bug है। Server two अभी {crash}crash हुआ। Load balancer हर server को {health}health checks भेजता रहता है। Server two चुप, तो balancer उसे traffic भेजना {stops}बंद कर देता है। Requests {others}healthy servers पर जाती हैं, users को पता भी नहीं चलता।',
+  te: 'Servers ఎప్పటికీ crash అవ్వవు అనుకోవడమే bug. Server two {crash}crash అయింది. Load balancer ప్రతి server కి {health}health checks పంపుతూ ఉంటుంది. Server two reply ఇవ్వదు, కాబట్టి balancer దానికి traffic {stops}ఆపేస్తుంది. Requests {others}healthy servers కి వెళ్తాయి, users కి తేడా కూడా తెలియదు.',
+};
+
 /** YouTube text that goes with the example, one per language, showing the title conventions. */
 export const GUIDE_EXAMPLE_YOUTUBE: {en: YoutubeMeta; hi: YoutubeMeta; te: YoutubeMeta} = {
   en: {
@@ -359,6 +371,15 @@ function budgetTable(): string {
 
 const styleList = (): string =>
   LANGUAGES.map((language) => `- **${LANGUAGE_INFO[language].name} (\`${language}\`).** ${LANGUAGE_INFO[language].style}`).join('\n');
+
+const bullets = (lines: readonly string[]): string => lines.map((line) => `- ${line}`).join('\n');
+
+/** What each tone does and never does, from src/llm/tone.ts, the same rules each request repeats for its narrator. */
+const toneList = (): string =>
+  TONE_IDS.map((id) => {
+    const tone = TONES[id];
+    return `**${capitalise(id)}.** ${tone.speaker}\n\nIt does this:\n\n${bullets(tone.does)}\n\nIt never does this:\n\n${bullets(tone.never)}`;
+  }).join('\n\n');
 
 /** JSON on one line, with a space after every colon and comma. */
 function inlineJson(value: unknown): string {
@@ -436,6 +457,7 @@ The file lives at \`content/storyboards/<topicId>.json\`.
 | \`title\` | The concept name shown in the header, in English (${describeType(prop(storyboard, 'title'))}). |
 | \`kicker\` | Optional small label above the title: the area of system design (${describeType(prop(storyboard, 'kicker'))}). |
 | \`hook\` | The stake line shown large under the opening picture for the first ${seconds(HOOK_ON_SCREEN_S)} seconds, in English, the same in every language (${describeType(prop(storyboard, 'hook'))}, at most ${HOOK_MAX_WORDS} words). The schema lets you leave it out; always write one. See section 2. |
+| \`persona\` | Optional: who narrates each language, as the id of a narrator persona from \`config/channel.json\`, per language (\`{"en": "roast", "hi": "roast"}\`). A language it leaves out is narrated by the channel's default narrator, in the teacher tone. The pipeline sets it when it writes a narration. Set it yourself only to a persona the config defines, and write that language's narration in that persona's tone. See section 10. |
 | \`scenes\` | ${minScenes} to ${maxScenes} scenes, played in order. Four or five is right for most topics. |
 | \`youtube\` | Title, description, tags and hashtags, one block per language. See section 12. |
 
@@ -635,6 +657,18 @@ For every language:
 - **${otherNames} narration is in its own script** (${otherLanguages.map((l) => LANGUAGE_INFO[l].nativeName).join(', ')}), with only the English technical terms in Latin letters. Do not write ${otherNamesOr} in Latin letters in the narration.
 - Everything on screen (labels, notes, badges, the header title) is English in all three videos.
 
+### Tone: who is talking
+
+Every narration is spoken by a narrator, and every narrator speaks in one tone. The request for a narration names its narrator and that narrator's tone; a narration written without such a request is for the channel's default narrator, in the teacher tone. The tone changes the words and the attitude. It never changes the picture, the cue markers, the facts, the order of the key points or the length budget.
+
+${toneList()}
+
+In every tone:
+
+${bullets(EVERY_TONE)}
+
+The narrator of each language is recorded in the storyboard's \`persona\` field, and that narrator's voice reads the narration, so each narration is written for the narrator its request names. The languages of one storyboard can have different narrators: the Hindi video can be a roast while the English one is taught. Section 13 shows one scene in both tones.
+
 ## 11. Accuracy
 
 The audience is developers, and one wrong claim costs the channel its credibility.
@@ -679,6 +713,14 @@ The YouTube block for that storyboard:
 
 ${codeBlock(GUIDE_EXAMPLE_YOUTUBE)}
 
+The same scene in the roast tone. The visual and its steps are exactly the ones above; only the narration is new:
+
+${codeBlock(GUIDE_ROAST_NARRATION)}
+
+- The jab is aimed at a decision, assuming a server never crashes, and never at the viewer or anyone else. It is spoken while the new picture builds itself, so the screen is not still for it.
+- Right after it the mechanism is said straight: the health checks, the traffic taken away, the requests that go on to the healthy servers.
+- The same four markers in the same order, before the same English terms, and each narration is about as long as its teacher version.
+
 ## 14. Checklist
 
 Structure
@@ -708,6 +750,7 @@ Words
 - [ ] No digits and no symbols in narration.
 - [ ] Technical terms are English in Latin script and match the labels on screen.
 - [ ] ${otherNames} narration is natural speech in its own script, with the same cue markers in the same order as the English.
+- [ ] Each narration is in the tone its request names. A roast jabs at decisions, never at people, and never swears.
 - [ ] Nothing is invented: no made-up numbers, no claims about named companies, nothing false for the sake of simplicity.
 
 YouTube

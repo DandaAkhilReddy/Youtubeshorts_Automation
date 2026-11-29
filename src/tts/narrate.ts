@@ -14,6 +14,7 @@ import type {VoiceTiming} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import {PATHS} from '../pipeline/paths';
 import {creditStatus, findCachedTake, synthesize, type TtsRequest, type TtsTake} from './elevenlabs';
+import {storyboardNarrator, type Narrator} from './persona';
 import {buildNarrationScript, timingFromAlignment} from './take';
 
 export type NarrationResult = {
@@ -22,6 +23,8 @@ export type NarrationResult = {
   timing: VoiceTiming;
   stats: {
     voice: string;
+    /** The persona that narrated, or "default". Reports written before there were personas have none: their narrator was the default. */
+    persona?: string;
     model: string;
     characters: number;
     /** Credits the API reported for this take. Null when the take came from the cache. */
@@ -101,27 +104,35 @@ export function voiceTrackProblem(track: Float32Array, scenes: ReadonlyArray<{st
   return null;
 }
 
-/** The request a narration is recorded with. It is also what a recorded take is found by. */
-function takeRequest(text: string, language: Language, config: Config): TtsRequest {
+/**
+ * The request a narration is recorded with: the voice and settings of the
+ * narrator the storyboard names for the language. It is also what a recorded
+ * take is found by, so another narrator never reuses this one's take.
+ */
+function takeRequest(text: string, language: Language, narrator: Narrator, config: Config): TtsRequest {
   return {
     text,
-    voiceId: config.voice.voices[language].id,
+    voiceId: narrator.voice.id,
     modelId: config.voice.model,
     language,
-    stability: config.voice.stability,
-    similarityBoost: config.voice.similarityBoost,
+    stability: narrator.settings.stability,
+    similarityBoost: narrator.settings.similarityBoost,
+    ...(narrator.settings.style !== undefined ? {style: narrator.settings.style} : {}),
+    ...(narrator.settings.speed !== undefined ? {speed: narrator.settings.speed} : {}),
     seed: config.voice.seed,
   };
 }
 
 /**
  * What the voice-over of a storyboard costs in one language: about one credit
- * per character, or nothing when this exact narration has been recorded with
- * the current voice settings. Reads the take cache only.
+ * per character, or nothing when this exact narration has been recorded by its
+ * narrator with the current voice settings. Reads the take cache only. Throws
+ * PersonaError when the storyboard names a persona the config cannot voice.
  */
 export function narrationCost(storyboard: Storyboard, language: Language, config: Config, cacheDir: string = PATHS.ttsCache): {characters: number; recorded: boolean} {
+  const narrator = storyboardNarrator(config, storyboard, language);
   const script = buildNarrationScript(storyboard, language);
-  return {characters: codePointLength(script.text), recorded: findCachedTake(takeRequest(script.text, language, config), cacheDir) !== null};
+  return {characters: codePointLength(script.text), recorded: findCachedTake(takeRequest(script.text, language, narrator, config), cacheDir) !== null};
 }
 
 /** A path as the owner would type it: relative to the project when it is inside it. */
@@ -133,14 +144,15 @@ const displayPath = (file: string): string => {
 /** Generate (or reuse) the narration take and fit it to the timeline. */
 export async function narrate(options: NarrateOptions): Promise<NarrationResult> {
   const {storyboard, language, config} = options;
-  const voice = config.voice.voices[language];
+  // First, before the cache or the voice service is asked anything: a script is only ever read by the narrator it was written for.
+  const narrator = storyboardNarrator(config, storyboard, language);
   const script = buildNarrationScript(storyboard, language);
   const characters = codePointLength(script.text);
   const cacheDir = options.cacheDir ?? PATHS.ttsCache;
   const service: VoiceService = {findCachedTake, synthesize, creditStatus, ...options.service};
   const warnings: string[] = [];
 
-  const request = takeRequest(script.text, language, config);
+  const request = takeRequest(script.text, language, narrator, config);
   const take = await synthesizeWithBudget(service, request, cacheDir, characters, options.cachedOnly ?? false);
   const samples = await decodeTake(take.audioFile);
   const takeSeconds = samples.length / SAMPLE_RATE;
@@ -175,7 +187,8 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
     voiceFile: options.outputFile,
     timing: fitted.timing,
     stats: {
-      voice: voice.name || voice.id,
+      voice: narrator.voice.name || narrator.voice.id,
+      persona: narrator.persona,
       model: config.voice.model,
       characters,
       creditsCharged: take.creditsCharged,
@@ -196,7 +209,7 @@ async function synthesizeWithBudget(service: VoiceService, request: TtsRequest, 
   if (cached) return cached;
   if (cachedOnly) {
     throw new Error(
-      `No recorded take matches this ${LANGUAGE_INFO[request.language].name} narration: the script or the voice settings changed since it was recorded, or it never was. ` +
+      `No recorded take matches this ${LANGUAGE_INFO[request.language].name} narration: the script, its narrator or the voice settings changed since it was recorded, or it never was. ` +
         `Recording it costs about ${characters} ElevenLabs credits; run without the cached-only option once the owner agrees to that.`,
     );
   }

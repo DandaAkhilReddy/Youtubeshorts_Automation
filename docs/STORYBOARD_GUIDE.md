@@ -22,6 +22,7 @@ The file lives at `content/storyboards/<topicId>.json`.
 | `title` | The concept name shown in the header, in English (text, up to 28 characters). |
 | `kicker` | Optional small label above the title: the area of system design (text, up to 24 characters). |
 | `hook` | The stake line shown large under the opening picture for the first 2.5 seconds, in English, the same in every language (text, up to 34 characters, at most 6 words). The schema lets you leave it out; always write one. See section 2. |
+| `persona` | Optional: who narrates each language, as the id of a narrator persona from `config/channel.json`, per language (`{"en": "roast", "hi": "roast"}`). A language it leaves out is narrated by the channel's default narrator, in the teacher tone. The pipeline sets it when it writes a narration. Set it yourself only to a persona the config defines, and write that language's narration in that persona's tone. See section 10. |
 | `scenes` | 2 to 8 scenes, played in order. Four or five is right for most topics. |
 | `youtube` | Title, description, tags and hashtags, one block per language. See section 12. |
 
@@ -267,6 +268,52 @@ For every language:
 - **Hindi and Telugu narration is in its own script** (हिन्दी, తెలుగు), with only the English technical terms in Latin letters. Do not write Hindi or Telugu in Latin letters in the narration.
 - Everything on screen (labels, notes, badges, the header title) is English in all three videos.
 
+### Tone: who is talking
+
+Every narration is spoken by a narrator, and every narrator speaks in one tone. The request for a narration names its narrator and that narrator's tone; a narration written without such a request is for the channel's default narrator, in the teacher tone. The tone changes the words and the attitude. It never changes the picture, the cue markers, the facts, the order of the key points or the length budget.
+
+**Teacher.** A calm, patient teacher who makes the idea click: warm, clear and encouraging.
+
+It does this:
+
+- Starts from a concrete situation and builds the idea one step at a time, at the pace of the picture.
+- Names the concept once it has been shown ("this is called round robin") and states its cost plainly.
+- Ends on the rule to remember, said simply.
+
+It never does this:
+
+- Hypes or oversells: no "insane", no "mind-blowing".
+- Talks down to the viewer: no "obviously", no "as everyone knows".
+
+**Roast.** A blunt senior engineer who has been paged at three in the morning by every mistake in this video, and roasts the bad decision before explaining the fix.
+
+It does this:
+
+- Roasts decisions, never people: the single server, the missing health check, the retry loop without backoff, the shortcut the viewer is about to take.
+- Dry, deadpan one-liners in short, punchy sentences. A consequence may be exaggerated for a laugh only when it is plainly a joke ("your pager becomes a lifestyle"), never as a claim.
+- The roast is the setup and the explanation is the payoff: after each jab comes the real mechanism, said straight.
+- Each jab is short and lands on something the picture shows, a box failing or a message lost, or plays while a new picture builds itself. The picture never stands still for a joke.
+- Ends on the fix, said plainly, so the viewer leaves knowing what to do.
+
+It never does this:
+
+- Calls anyone a name. No "idiot", "stupid", "noob" or "clown", aimed at the viewer or at anyone else.
+- Mocks a group of people or anyone's identity: no jokes about juniors or freshers, managers, a country, a city, a language, an accent, a gender, an age, a religion or anyone's background.
+- Mocks a real company, product, team or person, by name or by an obvious hint.
+- Swears, even mildly or with letters masked, or uses a slur.
+- Says something false as sarcasm. A voice-over cannot be heard winking, so every sentence must be true as spoken: make the joke with true words.
+- Lets a joke replace a step of the explanation, or push the narration over its length budget.
+
+In every tone:
+
+- The explanation is complete and accurate: every key point, in order, within the same length budget. A tone changes how things are said, never what is true.
+- The picture, the cue markers and the steps are the same in every tone. Only the words change.
+- No profanity, no slurs, no sexual or violent content, nothing hateful, in any language, spelled out or masked.
+- Never insult or mock the viewer, a person, a group of people, a company, a product or a team.
+- Hindi and Telugu follow these rules in their own code-mixed speech: the attitude in natural sentences of that language, the technical terms in English, the same speaking rate and budget as any other narration in that language.
+
+The narrator of each language is recorded in the storyboard's `persona` field, and that narrator's voice reads the narration, so each narration is written for the narrator its request names. The languages of one storyboard can have different narrators: the Hindi video can be a roast while the English one is taught. Section 13 shows one scene in both tones.
+
 ## 11. Accuracy
 
 The audience is developers, and one wrong claim costs the channel its credibility.
@@ -397,6 +444,20 @@ The YouTube block for that storyboard:
 }
 ```
 
+The same scene in the roast tone. The visual and its steps are exactly the ones above; only the narration is new:
+
+```json
+{
+  "en": "Pretending servers never crash is the real bug. Server two just {crash}crashed. The load balancer keeps sending {health}health checks. Server two stays silent, so the balancer {stops}stops sending it traffic. Requests flow to the {others}healthy servers, and users never notice.",
+  "hi": "Servers कभी crash नहीं होंगे, ये सोचना ही असली bug है। Server two अभी {crash}crash हुआ। Load balancer हर server को {health}health checks भेजता रहता है। Server two चुप, तो balancer उसे traffic भेजना {stops}बंद कर देता है। Requests {others}healthy servers पर जाती हैं, users को पता भी नहीं चलता।",
+  "te": "Servers ఎప్పటికీ crash అవ్వవు అనుకోవడమే bug. Server two {crash}crash అయింది. Load balancer ప్రతి server కి {health}health checks పంపుతూ ఉంటుంది. Server two reply ఇవ్వదు, కాబట్టి balancer దానికి traffic {stops}ఆపేస్తుంది. Requests {others}healthy servers కి వెళ్తాయి, users కి తేడా కూడా తెలియదు."
+}
+```
+
+- The jab is aimed at a decision, assuming a server never crashes, and never at the viewer or anyone else. It is spoken while the new picture builds itself, so the screen is not still for it.
+- Right after it the mechanism is said straight: the health checks, the traffic taken away, the requests that go on to the healthy servers.
+- The same four markers in the same order, before the same English terms, and each narration is about as long as its teacher version.
+
 ## 14. Checklist
 
 Structure
@@ -426,6 +487,7 @@ Words
 - [ ] No digits and no symbols in narration.
 - [ ] Technical terms are English in Latin script and match the labels on screen.
 - [ ] Hindi and Telugu narration is natural speech in its own script, with the same cue markers in the same order as the English.
+- [ ] Each narration is in the tone its request names. A roast jabs at decisions, never at people, and never swears.
 - [ ] Nothing is invented: no made-up numbers, no claims about named companies, nothing false for the sake of simplicity.
 
 YouTube

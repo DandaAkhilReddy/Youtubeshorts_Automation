@@ -10,6 +10,13 @@
  * than the API's schema-constrained output accepts, so the English storyboard is
  * requested as plain JSON and checked here. The language and shortening replies
  * are small, flat objects, and those do use constrained output.
+ *
+ * Who narrates: before the first request, each language to be written is given
+ * its narrator (src/tts/persona.ts), from the channel's rotation unless the
+ * caller or the storyboard already names one. Each narration is written in its
+ * narrator's tone, and the narrator is recorded in the storyboard's `persona`
+ * field by this module, never by the model, so the voice-over later uses the
+ * voice the words were written for.
  */
 import {BetaFallbackState} from '@anthropic-ai/sdk';
 import {z} from 'zod';
@@ -18,7 +25,17 @@ import type {Storyboard} from '../core/storyboard';
 import {formatIssues} from '../core/validate';
 import type {Config} from '../pipeline/config';
 import {inspectStoryboard} from '../pipeline/inspect';
-import type {Topic} from '../pipeline/topics';
+import {episodeNumber, loadCurriculum, type Topic} from '../pipeline/topics';
+import {
+  DEFAULT_PERSONA,
+  PersonaError,
+  castPersonas,
+  narratorFor,
+  storyboardNarrator,
+  todayFor,
+  withPersonas,
+  type Narrator,
+} from '../tts/persona';
 import {spokenLength} from './budget';
 import {createLlmClient, maxOutputTokens, refusalFallbackParams, type LlmClient, type LlmRequest} from './client';
 import {LlmRefusalError, LlmRequestError, StoryboardGenerationError, describeApiError} from './errors';
@@ -247,10 +264,11 @@ const firstSentence = (text: string): string => /^[^\n]*?[.!?](?=\s|$)/.exec(tex
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
- * The English draft with the fields the writer has no say in set from the topic,
- * and anything written for another language dropped: those come from their own request.
+ * The English draft with the fields the writer has no say in set from the topic
+ * and the narrator, and anything written for another language dropped: those
+ * come from their own request.
  */
-function normaliseEnglishDraft(reply: unknown, topic: Topic): unknown {
+function normaliseEnglishDraft(reply: unknown, topic: Topic, narrator: Narrator): unknown {
   if (!isRecord(reply)) return reply;
   const scenes = Array.isArray(reply.scenes)
     ? reply.scenes.map((scene: unknown) => {
@@ -266,6 +284,8 @@ function normaliseEnglishDraft(reply: unknown, topic: Topic): unknown {
     title: topic.title,
     kicker: topic.kicker,
     ...(reply.hook !== undefined && reply.hook !== null ? {hook: reply.hook} : {}),
+    // Whatever the model wrote here, the narrator it was asked to write for is the one recorded.
+    ...(narrator.persona !== DEFAULT_PERSONA ? {persona: {en: narrator.persona}} : {}),
     scenes,
     youtube,
   };
@@ -307,15 +327,17 @@ const replyShapeFinding = (error: z.ZodError): Finding => ({
   message: `the reply does not have the requested shape: ${error.issues.map((issue) => `${issue.path.join('.') || 'value'}: ${issue.message}`).join('; ')}`,
 });
 
-function checkLanguagePack(base: Storyboard, language: Language, recentTitles: readonly string[], reply: unknown): Checked<Storyboard> {
+function checkLanguagePack(base: Storyboard, language: Language, narrator: Narrator, recentTitles: readonly string[], reply: unknown): Checked<Storyboard> {
   const parsed = narrationReplySchema.safeParse(reply);
   if (!parsed.success) return {value: null, findings: [replyShapeFinding(parsed.error)]};
   const merged = withNarration(base, language, parsed.data.narration);
   if (merged.findings.length > 0) return {value: null, findings: merged.findings};
 
-  const youtube = {...merged.storyboard.youtube, [language]: parsed.data.youtube};
+  // The narration is recorded with the narrator it was written for.
+  const narrated = withPersonas(merged.storyboard, {[language]: narrator.persona});
+  const youtube = {...narrated.youtube, [language]: parsed.data.youtube};
   const candidate = {
-    ...merged.storyboard,
+    ...narrated,
     youtube: {en: youtube.en, ...(youtube.hi !== undefined ? {hi: youtube.hi} : {}), ...(youtube.te !== undefined ? {te: youtube.te} : {})},
   };
   const review = reviewStoryboard(candidate, {languages: [language], recentTitles});
@@ -377,36 +399,55 @@ function finalCheck(storyboard: Storyboard, what: string, attempts: number): Sto
   return result.storyboard;
 }
 
-/** The storyboard with only its English words: what every other language is written from. */
+/**
+ * The storyboard with only its English words: what every other language is
+ * written from. Who narrates the English is left out; each request names its
+ * own narrator, and says so when the English was written in another tone.
+ */
 function englishOnly(storyboard: Storyboard): Storyboard {
+  const {persona: _persona, ...rest} = storyboard;
   return {
-    ...storyboard,
+    ...rest,
     scenes: storyboard.scenes.map((scene) => ({...scene, narration: {en: scene.narration.en}})),
     youtube: {en: storyboard.youtube.en},
   };
 }
 
-/** Have each language written and merged into `base`, one request per language. */
+/** Who the English of a storyboard was written for, or null when the config no longer knows that persona. */
+function englishNarratorOf(config: Config, storyboard: Storyboard): Narrator | null {
+  try {
+    return storyboardNarrator(config, storyboard, 'en');
+  } catch (error) {
+    if (error instanceof PersonaError) return null;
+    throw error;
+  }
+}
+
+/** Have each language written for its narrator and merged into `base`, one request per language. */
 async function writeLanguages(input: {
   session: Session;
   topic: Topic;
   base: Storyboard;
   languages: readonly Language[];
+  narrators: Partial<Record<Language, Narrator>>;
   recentTitles: readonly string[];
 }): Promise<{storyboard: Storyboard; attempts: number; warnings: string[]}> {
   const {session, topic, recentTitles} = input;
   const english = englishOnly(input.base);
+  const englishNarrator = englishNarratorOf(session.config, input.base);
   let storyboard = input.base;
   let attempts = 0;
   const warnings: string[] = [];
   for (const language of input.languages) {
+    const narrator = input.narrators[language];
+    if (narrator === undefined) throw new Error(`No narrator was cast for ${LANGUAGE_INFO[language].name}; this is a bug in the script writer.`);
     const added = await converge<Storyboard>({
       session,
       // Each language is written from the English alone, so no language is a translation of a translation.
-      request: languageRequest({topic, storyboard: english, language}),
+      request: languageRequest({topic, storyboard: english, language, narrator, englishNarrator}),
       format: LANGUAGE_PACK_FORMAT,
       what: `the ${LANGUAGE_INFO[language].name} narration for "${topic.id}"`,
-      check: (reply) => checkLanguagePack(storyboard, language, recentTitles, reply),
+      check: (reply) => checkLanguagePack(storyboard, language, narrator, recentTitles, reply),
     });
     storyboard = added.value;
     attempts += added.attempts;
@@ -416,54 +457,125 @@ async function writeLanguages(input: {
 }
 
 // ---------------------------------------------------------------------------
+// Who narrates
+// ---------------------------------------------------------------------------
+
+/** How the narrators of a run are chosen. Everything is optional: by default the channel's rotation decides, for today. */
+export type CastOptions = {
+  /** Narrate these languages with these personas ("default" for the default narrator), whatever the rotation says. */
+  personas?: Partial<Record<Language, string>>;
+  /** The day the video is for, written YYYY-MM-DD, which a weekday rotation goes by. Defaults to today in the rotation's time zone. */
+  day?: string;
+  /** The topic's position in the series, which a cycle rotation goes by. Defaults to its place in content/curriculum.json. */
+  episode?: number | null;
+};
+
+/** The topic's position in content/curriculum.json, or null when the file or the topic is not there. */
+function episodeInCurriculum(topicId: string): number | null {
+  try {
+    return episodeNumber(loadCurriculum(), topicId);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The narrator of each language about to be written: the persona the caller
+ * names, else the one the storyboard already names for it, else the rotation's
+ * pick. Every one is checked against the config here, before any request, so
+ * a persona the config cannot voice costs nothing.
+ */
+function castNarrators(
+  config: Config,
+  topic: Topic,
+  options: CastOptions,
+  languages: readonly Language[],
+  recorded: Storyboard['persona'],
+): Partial<Record<Language, Narrator>> {
+  const open = languages.filter((language) => options.personas?.[language] === undefined && recorded?.[language] === undefined);
+  const rotation = config.voice.rotation;
+  const picked: Partial<Record<Language, string>> =
+    open.length === 0
+      ? {}
+      : castPersonas(
+          config,
+          {
+            topicId: topic.id,
+            day: options.day ?? todayFor(config),
+            episode: options.episode !== undefined ? options.episode : rotation?.by === 'cycle' ? episodeInCurriculum(topic.id) : null,
+          },
+          open,
+        );
+  const narrators: Partial<Record<Language, Narrator>> = {};
+  for (const language of languages) {
+    const id = options.personas?.[language] ?? recorded?.[language] ?? picked[language] ?? DEFAULT_PERSONA;
+    try {
+      narrators[language] = narratorFor(config, id, language);
+    } catch (error) {
+      if (!(error instanceof PersonaError)) throw error;
+      throw new PersonaError(`Cannot write the ${LANGUAGE_INFO[language].name} narration of "${topic.id}": ${error.message} Nothing was requested.`);
+    }
+  }
+  return narrators;
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
-export async function generateStoryboard(input: {
-  topic: Topic;
-  languages: Language[];
-  config: Config;
-  /** YouTube titles of recent videos, so the new one does not repeat them. */
-  recentTitles?: string[];
-  /** Defaults to the client for `config.llm`. Tests pass a fake. */
-  client?: LlmClient;
-}): Promise<{storyboard: Storyboard; attempts: number; warnings: string[]}> {
+export async function generateStoryboard(
+  input: {
+    topic: Topic;
+    languages: Language[];
+    config: Config;
+    /** YouTube titles of recent videos, so the new one does not repeat them. */
+    recentTitles?: string[];
+    /** Defaults to the client for `config.llm`. Tests pass a fake. */
+    client?: LlmClient;
+  } & CastOptions,
+): Promise<{storyboard: Storyboard; attempts: number; warnings: string[]}> {
   const {topic, config} = input;
   const recentTitles = input.recentTitles ?? [];
-  const session = openSession(config, input.client);
   const others = LANGUAGES.filter((language) => language !== 'en' && input.languages.includes(language));
+  const narrators = castNarrators(config, topic, input, ['en', ...others], undefined);
+  const englishNarrator = narrators.en!;
+  const session = openSession(config, input.client);
 
   const english = await converge<Storyboard>({
     session,
-    request: englishRequest({topic, recentTitles}),
+    request: englishRequest({topic, recentTitles, narrator: englishNarrator}),
     what: `the storyboard for "${topic.id}"`,
     check: (reply) => {
-      const review = reviewStoryboard(normaliseEnglishDraft(reply, topic), {languages: ['en'], recentTitles});
+      const review = reviewStoryboard(normaliseEnglishDraft(reply, topic, englishNarrator), {languages: ['en'], recentTitles});
       return {value: review.storyboard, findings: withInspection(review, ['en'])};
     },
   });
 
-  const added = await writeLanguages({session, topic, base: english.value, languages: others, recentTitles});
+  const added = await writeLanguages({session, topic, base: english.value, languages: others, narrators, recentTitles});
   const attempts = english.attempts + added.attempts;
   return {storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, attempts), attempts, warnings: [...english.warnings, ...added.warnings]};
 }
 
 /**
  * Add the languages an existing storyboard does not have yet. The picture and
- * the languages already written are left exactly as they are.
+ * the languages already written are left exactly as they are. A language the
+ * storyboard already names a persona for is written for that persona.
  */
-export async function addNarrationLanguages(input: {
-  topic: Topic;
-  storyboard: Storyboard;
-  languages: Language[];
-  config: Config;
-  recentTitles?: string[];
-  client?: LlmClient;
-}): Promise<{storyboard: Storyboard; attempts: number; warnings: string[]}> {
+export async function addNarrationLanguages(
+  input: {
+    topic: Topic;
+    storyboard: Storyboard;
+    languages: Language[];
+    config: Config;
+    recentTitles?: string[];
+    client?: LlmClient;
+  } & CastOptions,
+): Promise<{storyboard: Storyboard; attempts: number; warnings: string[]}> {
   const {topic, storyboard, config} = input;
   const missing = LANGUAGES.filter((language) => language !== 'en' && input.languages.includes(language) && storyboard.scenes.some((scene) => scene.narration[language] === undefined));
   if (missing.length === 0) return {storyboard, attempts: 0, warnings: []};
-  const added = await writeLanguages({session: openSession(config, input.client), topic, base: storyboard, languages: missing, recentTitles: input.recentTitles ?? []});
+  const narrators = castNarrators(config, topic, input, missing, storyboard.persona);
+  const added = await writeLanguages({session: openSession(config, input.client), topic, base: storyboard, languages: missing, narrators, recentTitles: input.recentTitles ?? []});
   return {...added, storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, added.attempts)};
 }
 
@@ -491,13 +603,15 @@ export async function shortenNarration(input: {
     );
   }
 
+  // The shorter version is for the same narrator, and a persona the config no longer has stops here, before a request.
+  const narrator = storyboardNarrator(config, storyboard, language);
   const total = storyboard.scenes.reduce((sum, scene) => sum + spokenLength(scene.narration[language] ?? ''), 0);
   const allowedChars = Math.floor(total * (targetSeconds / actualSeconds));
   const what = `a shorter ${name} narration for "${storyboard.topicId}"`;
 
   const shortened = await converge<Storyboard>({
     session: openSession(config, input.client),
-    request: shortenRequest({storyboard, language, actualSeconds, targetSeconds, allowedChars}),
+    request: shortenRequest({storyboard, language, actualSeconds, targetSeconds, allowedChars, narrator}),
     format: NARRATION_FORMAT,
     what,
     check: (reply) => checkShortened(storyboard, language, allowedChars, reply),

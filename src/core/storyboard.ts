@@ -346,6 +346,20 @@ export const storyboardSchema = z.strictObject({
    * seconds, over the opening diagram ("1 server. 1 million users."). English.
    */
   hook: z.string().min(1).max(34).optional(),
+  /**
+   * Who narrates each language: the id of a narrator persona in
+   * config/channel.json (`voice.personas`). A language it does not name is
+   * narrated by the channel's default voice. The narration of a language is
+   * written in its persona's tone and recorded with its persona's voice, so the
+   * two always match.
+   */
+  persona: z
+    .strictObject({
+      en: idSchema.optional(),
+      hi: idSchema.optional(),
+      te: idSchema.optional(),
+    })
+    .optional(),
   scenes: z.array(sceneSchema).min(2).max(8),
   youtube: z.strictObject({
     en: youtubeMetaSchema,

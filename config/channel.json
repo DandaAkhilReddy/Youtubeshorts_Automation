@@ -29,7 +29,29 @@
         "id": "ge94MQm6fYaUCnxz1us6",
         "name": "Srinu - Energetic, Confident Telugu"
       }
-    }
+    },
+    "personas": [
+      {
+        "id": "roast",
+        "name": "The Roaster",
+        "tone": "roast",
+        "style": "A tired, funny staff engineer in a code review: deadpan, quick, a little smug about having seen this outage before. One jab, then a proper explanation.",
+        "voices": {
+          "en": {
+            "id": "UgBBYS2sOqTuMpoF3BR0",
+            "name": "Mark - Natural Conversations"
+          },
+          "hi": {
+            "id": "FZkK3TvQ0pjyDmT8fzIW",
+            "name": "Bunty - Punchy, Crisp and Reel King"
+          },
+          "te": {
+            "id": "ge94MQm6fYaUCnxz1us6",
+            "name": "Srinu - Energetic, Confident Telugu"
+          }
+        }
+      }
+    ]
   },
   "audio": {
     "music": "pad",
