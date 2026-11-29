@@ -19,7 +19,6 @@ import {formatIssues} from '../core/validate';
 import type {Config} from '../pipeline/config';
 import {inspectStoryboard} from '../pipeline/inspect';
 import type {Topic} from '../pipeline/topics';
-import {stageFor, type Rect} from '../video/theme';
 import {spokenLength} from './budget';
 import {createLlmClient, maxOutputTokens, refusalFallbackParams, type LlmClient, type LlmRequest} from './client';
 import {LlmRefusalError, LlmRequestError, StoryboardGenerationError, describeApiError} from './errors';
@@ -362,18 +361,18 @@ function checkShortened(base: Storyboard, language: Language, allowedChars: numb
  * picture gets them in the same report as everything else, so a box that does
  * not fit is sent back like any other mistake.
  */
-function withInspection(review: Review, languages: readonly Language[], stage: Rect): Finding[] {
+function withInspection(review: Review, languages: readonly Language[]): Finding[] {
   if (review.storyboard === null) return review.findings;
   const reported = new Set(review.findings.map((finding) => `${finding.path}\n${finding.message}`));
-  const added: Finding[] = inspectStoryboard(review.storyboard, languages, {stage})
+  const added: Finding[] = inspectStoryboard(review.storyboard, languages)
     .issues.filter((issue) => !reported.has(`${issue.path}\n${issue.message}`))
     .map((issue) => ({severity: issue.level === 'error' ? 'error' : 'improve', path: issue.path, message: issue.message}));
   return [...review.findings, ...added];
 }
 
 /** The same inspection an author's storyboard goes through has the last word on anything this module hands back. */
-function finalCheck(storyboard: Storyboard, what: string, attempts: number, stage: Rect): Storyboard {
-  const result = inspectStoryboard(storyboard, [], {stage});
+function finalCheck(storyboard: Storyboard, what: string, attempts: number): Storyboard {
+  const result = inspectStoryboard(storyboard, []);
   if (!result.ok) throw new StoryboardGenerationError(what, attempts, formatIssues(result.issues));
   return result.storyboard;
 }
@@ -440,13 +439,13 @@ export async function generateStoryboard(input: {
     what: `the storyboard for "${topic.id}"`,
     check: (reply) => {
       const review = reviewStoryboard(normaliseEnglishDraft(reply, topic), {languages: ['en'], recentTitles});
-      return {value: review.storyboard, findings: withInspection(review, ['en'], stageFor(config.brand))};
+      return {value: review.storyboard, findings: withInspection(review, ['en'])};
     },
   });
 
   const added = await writeLanguages({session, topic, base: english.value, languages: others, recentTitles});
   const attempts = english.attempts + added.attempts;
-  return {storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, attempts, stageFor(config.brand)), attempts, warnings: [...english.warnings, ...added.warnings]};
+  return {storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, attempts), attempts, warnings: [...english.warnings, ...added.warnings]};
 }
 
 /**
@@ -465,7 +464,7 @@ export async function addNarrationLanguages(input: {
   const missing = LANGUAGES.filter((language) => language !== 'en' && input.languages.includes(language) && storyboard.scenes.some((scene) => scene.narration[language] === undefined));
   if (missing.length === 0) return {storyboard, attempts: 0, warnings: []};
   const added = await writeLanguages({session: openSession(config, input.client), topic, base: storyboard, languages: missing, recentTitles: input.recentTitles ?? []});
-  return {...added, storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, added.attempts, stageFor(config.brand))};
+  return {...added, storyboard: finalCheck(added.storyboard, `the storyboard for "${topic.id}"`, added.attempts)};
 }
 
 export async function shortenNarration(input: {
@@ -503,5 +502,5 @@ export async function shortenNarration(input: {
     what,
     check: (reply) => checkShortened(storyboard, language, allowedChars, reply),
   });
-  return finalCheck(shortened.value, what, shortened.attempts, stageFor(config.brand));
+  return finalCheck(shortened.value, what, shortened.attempts);
 }

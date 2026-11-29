@@ -45,7 +45,6 @@ program
     const {loadConfig} = await import('./pipeline/config');
     const {inspectStoryboard, missingLanguagesNote} = await import('./pipeline/inspect');
     const {PATHS, storyboardPath} = await import('./pipeline/paths');
-    const {stageFor} = await import('./video/theme');
     const config = loadConfig();
     const ids = topics.length > 0 ? topics : fs.readdirSync(PATHS.storyboards).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
     let failed = 0;
@@ -57,8 +56,7 @@ program
         failed++;
         continue;
       }
-      // Laid out on the stage the channel's videos use: shorter when captions are burned in.
-      const result = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages, {stage: stageFor(config.brand)});
+      const result = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages);
       console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
       if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
       // Not an error: an author may still be working in English. But the daily job cannot make this topic yet.
@@ -271,16 +269,14 @@ program
     const {loadConfig} = await import('./pipeline/config');
     const {isPublished, loadCurriculum, loadLedger, nextTopic} = await import('./pipeline/topics');
     const {missingLanguagesNote, storyboardStatus} = await import('./pipeline/inspect');
-    const {stageFor} = await import('./video/theme');
     const config = loadConfig();
-    const stage = stageFor(config.brand);
     const curriculum = loadCurriculum();
     const ledger = loadLedger();
     if (options.next) {
       const topic = nextTopic(curriculum, ledger, config.languages);
       console.log(topic ? `${topic.id}: ${topic.title} (${topic.kicker})\n${topic.summary}` : 'Every topic is published in every language.');
       if (topic) {
-        const status = storyboardStatus(topic.id, config.languages, {stage});
+        const status = storyboardStatus(topic.id, config.languages);
         const state = !status.hasStoryboard ? 'none yet' : status.valid ? (missingLanguagesNote(status.missingLanguages) ?? 'ready') : 'has errors; run validate';
         console.log(`Storyboard: ${state}`);
       }
@@ -288,7 +284,7 @@ program
     }
     curriculum.topics.forEach((topic, index) => {
       const published = config.languages.map((language) => (isPublished(ledger, topic.id, language) ? language : '--')).join(' ');
-      const status = storyboardStatus(topic.id, config.languages, {stage});
+      const status = storyboardStatus(topic.id, config.languages);
       const storyboard = status.hasStoryboard ? 'storyboard' : '          ';
       // A storyboard the daily job cannot make as it is: say what is wrong with it, on the row.
       const blocked = !status.hasStoryboard ? '' : !status.valid ? '  (storyboard has errors)' : status.missingLanguages.length > 0 ? `  (storyboard lacks ${status.missingLanguages.join(', ')})` : '';

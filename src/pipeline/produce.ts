@@ -121,7 +121,8 @@ export type LoadedStoryboard = {
  * Read and fully check a storyboard from content/storyboards.
  *
  * `languages` are the ones the channel publishes in; a storyboard that lacks
- * some of them loads, with a warning that says so.
+ * some of them loads, with a warning that says so. It is laid out on the
+ * channel's stage unless `options` names the stage of a video drawn otherwise.
  */
 export function loadStoryboard(topicId: string, languages: readonly Language[], options: InspectOptions = {}): LoadedStoryboard {
   const file = storyboardPath(topicId);

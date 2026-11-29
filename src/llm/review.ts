@@ -13,8 +13,9 @@ import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
 import {resolveStoryboard, sceneStartSeconds, type ResolvedScene} from '../core/resolve';
 import {checkStoryboard, sceneCueRefs, storyboardLanguages, validateStoryboard} from '../core/validate';
+import {channelStage} from '../pipeline/inspect';
 import {changesAtStart, playedWhenCarried, samePicture} from '../video/scenes/carry';
-import {STAGE} from '../video/theme';
+import type {Rect} from '../video/theme';
 import {
   DESCRIPTION_MAX_BYTES,
   HASHTAG_COUNT,
@@ -213,9 +214,10 @@ type SceneClock = {
 
 /**
  * When each step fires, in seconds on the video timeline, using the estimated
- * timing. Mirrors how core/resolve places steps.
+ * timing. Mirrors how core/resolve places steps. Whether a scene carries the
+ * picture of the one before on depends on the `stage` it is drawn on.
  */
-function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
+function sceneClocks(storyboard: Storyboard, language: Language, stage: Rect): SceneClock[] {
   const timing = estimateTiming(storyboard, language);
   // The scenes as they are drawn, to know which of them keep the picture of the scene before.
   let drawn: ResolvedScene[] | null = null;
@@ -236,8 +238,8 @@ function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
       return sceneTiming.cueTimes[ref.at];
     });
     const before = index > 0 && drawn !== null ? drawn[index - 1]!.visual : null;
-    const carried = before !== null && samePicture(before, drawn![index]!.visual, STAGE);
-    const newAtStart = index > 0 && (!carried || changesAtStart(before!, drawn![index]!.visual, STAGE));
+    const carried = before !== null && samePicture(before, drawn![index]!.visual, stage);
+    const newAtStart = index > 0 && (!carried || changesAtStart(before!, drawn![index]!.visual, stage));
     const kinds = scene.visual.type === 'sequence' ? scene.visual.messages.map(() => 'message') : (scene.visual.steps ?? []).map((step) => step.do);
     const seen = carried
       ? playedWhenCarried(
@@ -350,6 +352,12 @@ export type ReviewOptions = {
    * such as the one shortening a narration, they are advice it cannot act on.
    */
   picture?: boolean;
+  /**
+   * The stage the video draws diagrams on, which decides whether a scene carries the picture of the one before
+   * on and so whether its start shows something new. Without it, the channel's (`channelStage` in
+   * src/pipeline/inspect.ts), as every other check of a storyboard takes it.
+   */
+  stage?: Rect;
 };
 
 export type Review = {
@@ -393,9 +401,10 @@ export function reviewStoryboard(candidate: unknown, options: ReviewOptions): Re
 
   // Timing can only be estimated for a storyboard whose cues all resolve.
   if (validatorPassed) {
+    const stage = options.stage ?? channelStage();
     for (const language of options.languages) {
       if (!present.includes(language)) continue;
-      const clocks = sceneClocks(storyboard, language);
+      const clocks = sceneClocks(storyboard, language, stage);
       motionFindings(storyboard, language, clocks, language === 'en', add);
       // Reported once, on the English timing: the picture is the same in every language.
       if (language === 'en') stripFindings(storyboard, clocks, add);

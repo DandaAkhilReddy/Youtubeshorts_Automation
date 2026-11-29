@@ -6,7 +6,8 @@
  *
  * Every place that shows a storyboard's state to its author (the validate
  * command, the MCP tools, the loader, the script writer) goes through here, so
- * they cannot disagree about whether a storyboard is finished.
+ * they cannot disagree about whether a storyboard is finished. That includes
+ * the stage it is laid out on: the channel's, unless a caller names another.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -15,14 +16,22 @@ import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
 import {lintStoryboard} from '../video/lint';
-import type {Rect} from '../video/theme';
+import {stageFor, type Rect} from '../video/theme';
+import {loadConfig} from './config';
 import {storyboardPath} from './paths';
 
 /**
- * How a storyboard is checked for the channel. `stage` is the stage its videos draw diagrams on, `stageFor(brand)`
- * in src/video/theme.ts: shorter when captions are burned in. Without it, the full stage.
+ * How a storyboard is checked. `stage` is the stage its video draws diagrams on. Without it, the channel's
+ * (`channelStage`), so that no caller can check on another stage than the one the channel draws on by forgetting
+ * it. Only what is drawn otherwise, such as a template sample with captions, names one.
  */
 export type InspectOptions = {stage?: Rect};
+
+/**
+ * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
+ * burns captions in (`stageFor` in src/video/theme.ts, which the renderer uses too).
+ */
+export const channelStage = (): Rect => stageFor(loadConfig().brand);
 
 export type Inspection = {
   /** The validator's findings followed by the layout's, errors and warnings alike. */
@@ -52,7 +61,7 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage})];
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage()})];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
@@ -67,8 +76,9 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
  */
 export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming, options: InspectOptions = {}): Issue[] {
   const same = (a: Issue, b: Issue): boolean => a.path === b.path && a.message === b.message;
-  const estimated = lintStoryboard(storyboard, {timing: estimateTiming(storyboard, timing.language), stage: options.stage});
-  return lintStoryboard(storyboard, {timing, stage: options.stage}).filter((issue) => !estimated.some((known) => same(known, issue)));
+  const stage = options.stage ?? channelStage();
+  const estimated = lintStoryboard(storyboard, {timing: estimateTiming(storyboard, timing.language), stage});
+  return lintStoryboard(storyboard, {timing, stage}).filter((issue) => !estimated.some((known) => same(known, issue)));
 }
 
 const languageNames = (languages: readonly Language[]): string => languages.map((language) => LANGUAGE_INFO[language].name).join(', ');
