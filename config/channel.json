@@ -19,8 +19,8 @@
     "seed": 59,
     "voices": {
       "en": {
-        "id": "UgBBYS2sOqTuMpoF3BR0",
-        "name": "Mark - Natural Conversations"
+        "id": "W2IW4V30ewwauqELaemh",
+        "name": "Owner clone"
       },
       "hi": {
         "id": "FZkK3TvQ0pjyDmT8fzIW",
@@ -41,7 +41,7 @@
     "privacyStatus": "private",
     "publishAfterHours": null,
     "categoryId": "27",
-    "containsSyntheticMedia": false,
+    "containsSyntheticMedia": true,
     "notifySubscribers": true,
     "uploadCaptions": true,
     "channels": {
