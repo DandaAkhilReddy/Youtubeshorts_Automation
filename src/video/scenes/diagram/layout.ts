@@ -86,12 +86,27 @@ function placeCircle(visual: LayoutInput, area: Rect): Placement {
 }
 
 /** How many rows of stored data each node will be asked to show: one per `store` step, at most the newest few. */
-function storedRows(visual: LayoutInput): Map<string, number> {
+export function storedRows(visual: Pick<LayoutInput, 'steps'>): Map<string, number> {
   const counts = new Map<string, number>();
   for (const step of visual.steps ?? []) {
     if (step.do === 'store') counts.set(step.id, Math.min(MAX_DATA_ROWS, (counts.get(step.id) ?? 0) + 1));
   }
   return counts;
+}
+
+/** A number of stored rows, and the box that stores that many. */
+export type StoredRoom = {count: number; id: string | null};
+
+/**
+ * The room a diagram drawn in rows keeps for stored data: for the most rows any
+ * box of its last row stores, under that row, and for the most any other box
+ * stores, between the rows (for two at most: more would push the rows too far apart).
+ */
+export function storedRoom(visual: Pick<LayoutInput, 'rows' | 'steps'>): {under: StoredRoom; between: StoredRoom} {
+  const stored = storedRows(visual);
+  const most = (ids: readonly string[], limit: number): StoredRoom =>
+    ids.reduce<StoredRoom>((best, id) => (Math.min(limit, stored.get(id) ?? 0) > best.count ? {count: Math.min(limit, stored.get(id)!), id} : best), {count: 0, id: null});
+  return {under: most(visual.rows[visual.rows.length - 1] ?? [], MAX_DATA_ROWS), between: most(visual.rows.slice(0, -1).flat(), 2)};
 }
 
 /** Tiers stacked top to bottom, each row centred. */
@@ -104,12 +119,11 @@ function placeRows(visual: LayoutInput, area: Rect): Placement {
   const widthOf = (row: readonly string[]): number => Math.min(fitWidth(row.length), narrowest * 1.35);
 
   // Stored data hangs under its box. Under the last row it needs room kept free at the bottom of
-  // the stage; between two rows it needs the rows a little further apart (for two rows of data at most).
-  const stored = storedRows(visual);
-  const wanted = visual.rows.map((row) => Math.max(0, ...row.map((id) => stored.get(id) ?? 0)));
+  // the stage; between two rows it needs the rows a little further apart.
+  const room = storedRoom(visual);
   const dataHeight = (count: number): number => (count > 0 ? DATA_ROW_OFFSET + count * DATA_ROW_PITCH : 0);
-  const reserve = dataHeight(wanted[rowCount - 1] ?? 0);
-  const between = dataHeight(Math.min(2, Math.max(0, ...wanted.slice(0, -1))));
+  const reserve = dataHeight(room.under.count);
+  const between = dataHeight(room.between.count);
 
   const pitch = Math.min(maxPitch, (area.height - reserve) / rowCount);
   const top = area.y + (area.height - reserve - pitch * rowCount) / 2;
@@ -163,10 +177,10 @@ const MARK_DROP = 6;
 /**
  * A mark sits just outside the bottom left corner of its card, where a card
  * drawn in rows has no text, no badge and no arrow, and where it cannot meet the
- * mark of a neighbour. A card at the left edge of the stage has its mark pulled
- * in just far enough to stay inside. On a circle, where an arrow can end
- * anywhere, the mark takes the bottom right corner when an arrow ends on the
- * left one and the right one is free.
+ * mark of a neighbour. A card at the edge of the stage has its mark pulled in
+ * just far enough to stay inside. On a circle, where an arrow can end anywhere,
+ * the mark takes the bottom right corner when an arrow ends on the left one and
+ * the right one is clearer.
  */
 function markPlaces(boxes: Record<string, Box>, visual: LayoutInput, routeStyle: RouteStyle, stage: Rect): Record<string, Point> {
   const ends = new Map<string, Point[]>();
@@ -185,14 +199,16 @@ function markPlaces(boxes: Record<string, Box>, visual: LayoutInput, routeStyle:
     const left = box.cx - box.w / 2;
     const top = box.cy - box.h / 2;
     const y = box.cy + box.h / 2 + MARK.out;
-    const clearance = (x: number): number => Math.min(Infinity, ...(ends.get(id) ?? []).map((end) => Math.hypot(end.x - x, end.y - y)));
-    const corner = left - MARK.out;
-    const other = left + box.w + MARK.out;
-    let x = Math.min(Math.max(corner, minX), maxX);
-    if (routeStyle === 'straight' && other <= maxX + 0.5 && clearance(x) < MARK_CLEAR && clearance(other) > clearance(x)) x = other;
-    // Pulled in under the card, the mark would reach the bottom of its text; lower, it does not.
-    const drop = Math.min(MARK_DROP, Math.max(0, x - corner - 4));
-    places[id] = {x: x - left, y: y + (x === other ? 0 : drop) - top};
+    /** A mark at the corner at `corner`, kept inside the stage. Pulled in under the card it would reach the bottom of its text; lower, it does not. */
+    const at = (corner: number): Point => {
+      const x = Math.min(Math.max(corner, minX), maxX);
+      return {x, y: y + Math.min(MARK_DROP, Math.max(0, Math.abs(x - corner) - 4))};
+    };
+    const clearance = (place: Point): number => Math.min(Infinity, ...(ends.get(id) ?? []).map((end) => Math.hypot(end.x - place.x, end.y - place.y)));
+    const usual = at(left - MARK.out);
+    const other = at(left + box.w + MARK.out);
+    const place = routeStyle === 'straight' && clearance(usual) < MARK_CLEAR && clearance(other) > clearance(usual) ? other : usual;
+    places[id] = {x: place.x - left, y: place.y - top};
   }
   return places;
 }
@@ -262,22 +278,50 @@ export function messageLabelY(curve: Curve, y: number): number {
 // reports is what is on screen.
 // ---------------------------------------------------------------------------
 
-/** How much wider than its text the label of a travelling message is, and how far from its dot it rides. */
+/** Radius of the dot a message travels as. */
+export const MESSAGE_DOT_RADIUS = 13;
+/** How much wider than its text the label of a travelling message is, and how far from the centre of its dot it rides. */
 const MESSAGE_LABEL_PAD = 28;
 const MESSAGE_LABEL_OFFSET = 28;
 
 /**
- * The label of a message that is at `t` along `curve`. It rides beside its dot,
- * on one side for the whole way, so it never jumps across its own dot. The side
- * is the one with more room where the message arrives: that is where it is read,
- * and a label squeezed by the edge of the stage there would sit on the arrowhead.
+ * The side of its dot a message label rides on along `curve`: 1 for the right, -1 for the left.
+ * One side for the whole way, so that a label never jumps across its own dot.
+ *
+ * It is the side on which the label has room beside the dot from one end of the
+ * arrow to the other. When both sides have that, the one with more room where the
+ * message arrives: that is where it is read. When neither has, as on an arrow from
+ * one edge of the stage to the other, the side with room where it arrives, because
+ * a label held back by the edge of the stage there would sit on the arrowhead.
  */
+function messageLabelSide(curve: Curve, width: number, stage: Rect): 1 | -1 {
+  const reach = MESSAGE_LABEL_OFFSET + width;
+  const xs = [0, 0.5, 1].map((t) => pointOn(curve, t).x);
+  const hasRoom = (side: 1 | -1): boolean => xs.every((x) => (side > 0 ? x + reach <= stage.x + stage.width : x - reach >= stage.x));
+  const roomier: 1 | -1 = curve.p1.x > stage.x + stage.width / 2 ? -1 : 1;
+  return hasRoom(roomier) || !hasRoom(-roomier as 1 | -1) ? roomier : (-roomier as 1 | -1);
+}
+
+/** The label of a message that is at `t` along `curve`: beside its dot, and inside the stage. */
 export function messageLabelBox(curve: Curve, t: number, label: string, stage: Rect): Box {
   const head = pointOn(curve, t);
   const w = textWidth(label, TYPE.technical, 'mono') + MESSAGE_LABEL_PAD;
-  const side = curve.p1.x > stage.x + stage.width / 2 ? -1 : 1;
+  const side = messageLabelSide(curve, w, stage);
   const cx = Math.min(Math.max(head.x + side * (w / 2 + MESSAGE_LABEL_OFFSET), stage.x + w / 2), stage.x + stage.width - w / 2);
   return {cx, cy: messageLabelY(curve, head.y), w, h: 2 * MESSAGE_LABEL_HALF};
+}
+
+/**
+ * How much of that label is drawn, 0 to 1. An arrow from one edge of the stage
+ * to the other leaves the label no room beside its dot where the message sets
+ * off: held back by the edge of the stage, it would sit on its own dot. So it is
+ * left out there, and comes in as the dot makes room for it.
+ */
+export function messageLabelShown(curve: Curve, t: number, label: string, stage: Rect): number {
+  const box = messageLabelBox(curve, t, label, stage);
+  // From the centre of the dot to the near edge of the label: the full offset, unless the stage held the label back.
+  const clear = Math.abs(box.cx - pointOn(curve, t).x) - box.w / 2;
+  return Math.min(1, Math.max(0, (clear - MESSAGE_DOT_RADIUS) / (MESSAGE_LABEL_OFFSET - MESSAGE_DOT_RADIUS)));
 }
 
 /** The label an arrow carries at its middle. */
@@ -286,11 +330,42 @@ export function edgeLabelBox(curve: Curve, label: string): Box {
   return {cx: middle.x, cy: middle.y, w: textWidth(label, TYPE.small, 'mono') + 24, h: 42};
 }
 
-/** The title of a group, written in capitals inside the top left corner of its frame. */
+/** Length of the head of an arrow, from its tip to its back, in a look whose heads are of the usual size. */
+export const ARROW_HEAD = 16;
+
+/** How much of an arrow's head is drawn, 0 to 1, when `draw` of its line is: the head comes last. */
+export const arrowHeadShown = (draw: number): number => Math.min(1, Math.max(0, (draw - 0.9) * 10));
+
+/** How much of the label at an arrow's middle is drawn, 0 to 1, when `draw` of its line is. */
+export const edgeLabelShown = (draw: number): number => Math.min(1, Math.max(0, (draw - 0.6) * 2.5));
+
+/** Space between the letters of a group's title. */
+export const GROUP_TITLE_SPACING = 1.5;
+/** How far inside the corner of its frame a group's title starts. */
+const GROUP_TITLE_INSET = {x: 25, y: 13};
+
+/** Width of a group title of this many characters: capitals of a font in which every character is as wide as the next. */
+export const groupTitleWidth = (characters: number): number => characters * (textWidth('X', TYPE.small, 'mono') + GROUP_TITLE_SPACING);
+
+/** The line a group's title is written on, in capitals, inside the top left corner of its frame. */
 export function groupTitleBox(frame: Box, label: string): Box {
-  const w = textWidth(label.toUpperCase(), TYPE.small, 'mono') + Array.from(label).length * 1.5;
+  const w = textWidth(label.toUpperCase(), TYPE.small, 'mono') + Array.from(label).length * GROUP_TITLE_SPACING;
   const h = TYPE.small * 1.3;
-  return {cx: frame.cx - frame.w / 2 + 25 + w / 2, cy: frame.cy - frame.h / 2 + 13 + h / 2, w, h};
+  return {cx: frame.cx - frame.w / 2 + GROUP_TITLE_INSET.x + w / 2, cy: frame.cy - frame.h / 2 + GROUP_TITLE_INSET.y + h / 2, w, h};
+}
+
+/**
+ * The part of that line the letters fill. Capitals of the technical font are
+ * 0.73 of its size tall and stand on a baseline 1.01 of its size below the top
+ * of the line; the rest of the line is room for descenders, which capitals do
+ * not have. A thin line may cross that room without touching the title.
+ */
+export function groupTitleInk(frame: Box, label: string): Box {
+  const line = groupTitleBox(frame, label);
+  const top = line.cy - line.h / 2 + TYPE.small * 0.28;
+  const bottom = line.cy - line.h / 2 + TYPE.small * 1.01;
+  // The space after the last letter is empty too.
+  return {cx: line.cx - GROUP_TITLE_SPACING / 2, cy: (top + bottom) / 2, w: line.w - GROUP_TITLE_SPACING, h: bottom - top};
 }
 
 /** The `index`-th row of stored data shown under a card. */

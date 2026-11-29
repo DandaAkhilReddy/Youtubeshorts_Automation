@@ -3,9 +3,9 @@ import {Sequence, useCurrentFrame} from 'remotion';
 import type {ResolvedVisual} from '../../core/resolve';
 import type {StripWindow} from '../kit/Callout';
 import type {Rect} from '../theme';
-import {CARRY_PRE_ROLL, preRoll} from './carry';
 import {DiagramScene} from './diagram/DiagramScene';
 import {LogScene} from './log/LogScene';
+import {playScene} from './play';
 import {RingScene} from './ring/RingScene';
 import {SequenceScene} from './sequence/SequenceScene';
 import {sceneFade} from './transition';
@@ -34,15 +34,9 @@ export type SceneVisualProps = {
 export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false}) => {
   const frame = useCurrentFrame();
   const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues});
-  const entranceLead = isFirst ? 9 : 0;
-
-  // A carried scene is run from before its first frame: its boxes are already standing when it takes over.
-  const early = carried ? CARRY_PRE_ROLL : 0;
-  const shown = useMemo(() => (early > 0 ? preRoll(visual, early) : visual), [visual, early]);
+  const {visual: shown, early, entranceLead, sceneFrames} = useMemo(() => playScene(visual, durationInFrames, {isFirst, isLast, carried}), [visual, durationInFrames, isFirst, isLast, carried]);
+  // The strip's windows are in the scene's frames; what is drawn counts in the frames of the visual it draws.
   const busy = useMemo(() => (early > 0 ? stripBusy?.map(([from, to]) => [from + early, to + early] as const) : stripBusy), [stripBusy, early]);
-
-  // The last scene never leaves, so its messages have no deadline to meet.
-  const sceneFrames = isLast ? undefined : durationInFrames + early;
 
   let content: React.ReactNode;
   switch (shown.type) {

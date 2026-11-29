@@ -1,46 +1,195 @@
 /**
- * What the label of a travelling message is drawn over, found by replaying the
- * scene. Every frame during which a labelled message is in flight is laid out
- * as the renderer lays it out, and the label is tested against everything else
- * that is on screen at that moment.
+ * What is drawn over what in a diagram, found by replaying the scene as the
+ * renderer plays it. Every frame is laid out as it is drawn, and whatever is on
+ * screen at that moment is tested against what else is.
  *
- * Time matters, which is why this is a replay and not a look at the layout: a
- * badge that appears once the message has landed is not in its way, and one
- * that is already there is.
+ * Time matters, which is why this is a replay and not a look at the layout. A
+ * badge that appears once a message has landed is not in the way of its label,
+ * and one that is already there is. An arrow that is declared now and shown in a
+ * later scene runs behind nothing, and a note that has gone covers no arrowhead.
  *
  * Pure: no React.
  */
 import type {ResolvedDiagram} from '../../../core/resolve';
-import {badgeBox} from '../../kit/card';
-import {reverseCurve, route, type Box, type Curve} from '../../kit/geometry';
+import {badgeBox, cardSwell, markShown, markSize} from '../../kit/card';
+import {angleOn, arrowHeadCorners, pointOn, reverseCurve, route, segmentDistance, type Box, type Curve, type Point} from '../../kit/geometry';
 import type {Rect} from '../../theme';
-import {MAX_DATA_ROWS, dataRowBox, edgeLabelBox, groupTitleBox, messageLabelBox, type DiagramLayout} from './layout';
+import type {ScenePlay} from '../play';
+import {
+  ARROW_HEAD,
+  MAX_DATA_ROWS,
+  arrowHeadShown,
+  dataRowBox,
+  edgeLabelBox,
+  edgeLabelShown,
+  groupTitleBox,
+  groupTitleInk,
+  messageLabelBox,
+  messageLabelShown,
+  noteBox,
+  type DiagramLayout,
+} from './layout';
 import {BURST_STAGGER, HOP_FRAMES, computeDiagramState, edgeKey} from './state';
 
+/** Something a message label or a note is drawn over; a message label goes under a note. */
 export type Covered =
   | {kind: 'box'; id: string}
   | {kind: 'badge'; id: string; text: string}
   | {kind: 'row'; id: string; text: string}
+  | {kind: 'mark'; id: string; type: 'ok' | 'fail'}
   | {kind: 'arrow label'; from: string; to: string; text: string}
   | {kind: 'group title'; id: string; text: string}
+  | {kind: 'note'; near: string; text: string}
   | {kind: 'message label'; step: number; text: string};
 
-export type LabelOverlap = {
-  /** Index in `visual.steps` of the step that sends the message. */
-  step: number;
-  label: string;
-  /** The arrow the message was on when its label covered something. */
-  from: string;
-  to: string;
-  covered: Covered;
+/**
+ * Two things that are on screen together, one drawn over the other. `step` is an
+ * index in the steps of the scene as it is played, `edge` and `other` in its
+ * edges; a group is named by its id.
+ */
+export type Overlap =
+  | {kind: 'label'; step: number; label: string; from: string; to: string; covered: Covered}
+  | {kind: 'arrow behind box'; edge: number; box: string}
+  | {kind: 'arrow through title'; edge: number; group: string}
+  | {kind: 'arrow labels'; edge: number; other: number}
+  | {kind: 'arrow label over box'; edge: number; box: string}
+  | {
+      kind: 'badge over arrow';
+      step: number;
+      edge: number;
+      /** The head of the arrow, the end of its line just behind the head, or the start of an arrow that has no head there. */
+      part: 'head' | 'end' | 'start';
+      /** False when the badge only reaches the arrow while its card is drawn larger. */
+      atRest: boolean;
+      /** The largest its card was drawn while badge and arrow were on screen together, 1 being its size at rest. */
+      swell: number;
+    }
+  /** A note about a box, over the head of an arrow, or over the start of one that has no head there. */
+  | {kind: 'note over arrow'; step: number; edge: number; part: 'head' | 'start'}
+  | {kind: 'note over'; step: number; covered: Covered};
+
+/** Pairs the layout alone puts on top of each other. Whether they are ever on screen together is for the replay to find. */
+export type Clashes = {
+  behind: Array<{edge: number; box: string}>;
+  through: Array<{edge: number; group: string}>;
+  /** Two arrow labels: the arrow listed later, then the one listed earlier. */
+  labels: Array<{edge: number; other: number}>;
+  labelOverBox: Array<{edge: number; box: string}>;
 };
 
 /** Two things that overlap by less than this many pixels only touch. */
 const TOUCH = 3;
-/** A label or a badge that is still fading in is not in anybody's way yet. */
+/** Something that is still fading in, or has nearly faded out, is not in anybody's way. */
 const THERE = 0.6;
+/** Half the width of the line an arrow is drawn with in the first design. */
+const LINE_HALF = 1.75;
+/** An arrow that slips behind a card for less than this is still seen to pass it. */
+const BEHIND = 8;
+/**
+ * How long after it fires, or after its last message has landed, a step can
+ * still change what is on screen. A note stays up longest, about three seconds;
+ * a tick, a pulse, a badge or a box popping in is over well within that.
+ */
+const AFTERMATH = 100;
 
-const overlap = (a: Box, b: Box): boolean => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - TOUCH && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - TOUCH;
+const overlap = (a: Box, b: Box, margin = TOUCH): boolean => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - margin && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - margin;
+
+const inside = (p: Point, box: Box, grow = 0): boolean => Math.abs(p.x - box.cx) <= box.w / 2 + grow && Math.abs(p.y - box.cy) <= box.h / 2 + grow;
+
+/** Points along a curve, about two pixels apart, from parameter `from` to `to`. */
+function along(curve: Curve, from = 0, to = 1): Point[] {
+  const count = Math.max(1, Math.ceil((curve.length * Math.abs(to - from)) / 2));
+  return Array.from({length: count + 1}, (_, index) => pointOn(curve, from + ((to - from) * index) / count));
+}
+
+/**
+ * How many pixels of a line are hidden behind a card: all of its width under the
+ * card. Corners count as card, as they are in a look that draws square ones; in a
+ * look with round corners a line that only cuts a corner shows a little more.
+ */
+function hiddenLength(line: readonly Point[], card: Box): number {
+  const under = (p: Point): boolean => Math.abs(p.x - card.cx) <= card.w / 2 - LINE_HALF && Math.abs(p.y - card.cy) <= card.h / 2 - LINE_HALF;
+  let hidden = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!;
+    const b = line[i]!;
+    if (under({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2})) hidden += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  return hidden;
+}
+
+/** Whether the line of an arrow crosses the letters of a group's title, given the frame of the group. */
+export function arrowThroughTitle(curve: Curve, frame: Box, title: string): boolean {
+  const ink = groupTitleInk(frame, title);
+  return along(curve).some((p) => inside(p, ink, LINE_HALF));
+}
+
+const curvesOf = (visual: Pick<ResolvedDiagram, 'edges'>, layout: DiagramLayout): Array<Curve | null> =>
+  (visual.edges ?? []).map((edge) => {
+    const from = layout.boxes[edge.from];
+    const to = layout.boxes[edge.to];
+    return from && to ? route(from, to, layout.routeStyle) : null;
+  });
+
+/** What the layout of a scene puts on top of each other, whenever it is shown. The same in every language. */
+export function layoutClashes(visual: Pick<ResolvedDiagram, 'nodes' | 'edges'>, layout: DiagramLayout): Clashes {
+  const edges = visual.edges ?? [];
+  const curves = curvesOf(visual, layout);
+  const cards = visual.nodes.flatMap((node) => (layout.boxes[node.id] ? [{id: node.id, box: layout.boxes[node.id]!}] : []));
+  const clashes: Clashes = {behind: [], through: [], labels: [], labelOverBox: []};
+  const tags: Array<{edge: number; box: Box}> = [];
+  edges.forEach((edge, index) => {
+    const curve = curves[index];
+    if (!curve) return;
+    const line = along(curve);
+    for (const {id, box} of cards) {
+      if (id !== edge.from && id !== edge.to && hiddenLength(line, box) >= BEHIND) clashes.behind.push({edge: index, box: id});
+    }
+    for (const group of layout.groups) {
+      if (arrowThroughTitle(curve, group.box, group.label)) clashes.through.push({edge: index, group: group.id});
+    }
+    if (!edge.label) return;
+    const tag = edgeLabelBox(curve, edge.label);
+    for (const other of tags) if (overlap(tag, other.box, 0)) clashes.labels.push({edge: index, other: other.edge});
+    for (const {id, box} of cards) if (overlap(tag, box, 6)) clashes.labelOverBox.push({edge: index, box: id});
+    tags.push({edge: index, box: tag});
+  });
+  return clashes;
+}
+
+/** The corners of the head an arrow has at one of its ends, as the layout sizes it. */
+const headAt = (curve: Curve, end: 'start' | 'finish'): [Point, Point, Point] =>
+  end === 'finish' ? arrowHeadCorners(curve.p1, angleOn(curve, 1), ARROW_HEAD) : arrowHeadCorners(curve.p0, angleOn(curve, 0) + 180, ARROW_HEAD);
+
+/** A box that hangs off a card, as it is drawn while the card is `swell` times its size: it grows and moves with the card, about the card's centre. */
+export const swollen = (box: Box, card: Box, swell: number): Box => ({
+  cx: card.cx + (box.cx - card.cx) * swell,
+  cy: card.cy + (box.cy - card.cy) * swell,
+  w: box.w * swell,
+  h: box.h * swell,
+});
+
+/**
+ * What a badge covers of an arrow, at the end of the arrow that meets the badged
+ * card: its head (when it has one there), or else its line. Exact: the badge is
+ * the pill it is drawn as and the head the triangle. The line counts as covered
+ * once the badge reaches its middle; less than that only narrows it.
+ */
+export function badgeOverArrow(badge: Box, curve: Curve, end: 'start' | 'finish', headed: boolean): 'head' | 'line' | null {
+  const r = badge.h / 2;
+  // A pill is everything within `r` of the line between the centres of its two round ends.
+  const a = {x: badge.cx - (badge.w / 2 - r), y: badge.cy};
+  const b = {x: badge.cx + (badge.w / 2 - r), y: badge.cy};
+  const reach = (p: Point, q: Point): number => segmentDistance(a, b, p, q);
+  if (headed) {
+    const [tip, left, right] = headAt(curve, end);
+    if (Math.min(reach(tip, left), reach(left, right), reach(right, tip)) < r) return 'head';
+  }
+  // The half of the line nearer the card: a badge reaches no further.
+  const line = end === 'finish' ? along(curve, 0.5, 1) : along(curve, 0, 0.5);
+  for (let i = 1; i < line.length; i++) if (reach(line[i - 1]!, line[i]!) < r) return 'line';
+  return null;
+}
 
 const nameOf = (covered: Covered): string => {
   switch (covered.kind) {
@@ -50,84 +199,171 @@ const nameOf = (covered: Covered): string => {
     case 'row':
     case 'group title':
       return `${covered.kind} ${covered.id} ${covered.text}`;
+    case 'mark':
+      return `mark ${covered.id} ${covered.type}`;
     case 'arrow label':
       return `arrow label ${covered.from}>${covered.to}`;
+    case 'note':
+      return `note ${covered.near} ${covered.text}`;
     case 'message label':
       return `message label ${covered.step}`;
   }
 };
 
-/**
- * Every thing a message label of this scene is drawn over, once each. `sceneFrames`
- * is the length of the scene when another one follows it, as the renderer is told.
- */
-export function labelOverlaps(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, sceneFrames?: number): LabelOverlap[] {
-  const curves = new Map<string, Curve>();
-  for (const edge of visual.edges ?? []) {
-    const a = layout.boxes[edge.from];
-    const b = layout.boxes[edge.to];
-    if (a && b) curves.set(edgeKey(edge.from, edge.to), route(a, b, layout.routeStyle));
-  }
+export type SceneReplay = {
+  /** The scene as it is played: see play.ts. */
+  play: ScenePlay<ResolvedDiagram>;
+  /** Length of the scene in frames. */
+  durationInFrames: number;
+  layout: DiagramLayout;
+  stage: Rect;
+  /** `layoutClashes` of the same scene. */
+  clashes: Clashes;
+};
+
+/** Everything in a scene that is drawn over something else while both are on screen, once each. */
+export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: SceneReplay): Overlap[] {
+  const {visual} = play;
+  const edges = visual.edges ?? [];
+  const curves = curvesOf(visual, layout);
+  const curveOf = new Map(edges.flatMap((edge, index) => (curves[index] ? [[edgeKey(edge.from, edge.to), curves[index]!] as const] : [])));
+  const keyOf = (index: number): string => edgeKey(edges[index]!.from, edges[index]!.to);
   const travel = (from: string, to: string): Curve | null => {
-    const forward = curves.get(edgeKey(from, to));
+    const forward = curveOf.get(edgeKey(from, to));
     if (forward) return forward;
-    const backward = curves.get(edgeKey(to, from));
+    const backward = curveOf.get(edgeKey(to, from));
     return backward ? reverseCurve(backward) : null;
   };
+  /** The heads of each arrow: one where it ends, and one where it starts when it points both ways. */
+  const heads = edges.map((edge, index) => {
+    const curve = curves[index];
+    if (!curve) return [];
+    return [headAt(curve, 'finish'), ...(edge.both ? [headAt(curve, 'start')] : [])];
+  });
+  /** Where an arrow leaves its box, and where it is a head's length on: what a note can hide of an arrow that has no head there. */
+  const starts = edges.map((_, index) => {
+    const curve = curves[index];
+    return curve ? [curve.p0, pointOn(curve, Math.min(1, ARROW_HEAD / Math.max(1, curve.length)))] : [];
+  });
+  const titles = layout.groups.map((group) => ({id: group.id, text: group.label, box: groupTitleBox(group.box, group.label)}));
 
-  // The frames worth looking at: while a message that carries a label is on its way.
-  const frames = new Set<number>();
-  for (const step of visual.steps) {
-    if ((step.do !== 'send' && step.do !== 'broadcast') || !step.label) continue;
-    const hops = step.do === 'send' ? step.path.length - 1 : 1;
-    const burst = step.do === 'send' ? (step.count ?? 1) : 1;
-    const last = step.frame + hops * HOP_FRAMES + (burst - 1) * BURST_STAGGER;
-    for (let frame = step.frame; frame <= last; frame++) frames.add(frame);
-  }
+  const found = new Map<string, Overlap>();
+  const report = (key: string, overlap: Overlap): void => {
+    if (!found.has(key)) found.set(key, overlap);
+  };
+  /** Badge and arrow that have been on screen together: what the badge covered at rest, what else when its card was larger, and how large that was. */
+  const badged = new Map<string, {step: number; edge: number; headed: boolean; rest: 'head' | 'line' | null; grown: 'head' | 'line' | null; swell: number}>();
 
-  const found = new Map<string, LabelOverlap>();
-  for (const frame of [...frames].sort((a, b) => a - b)) {
-    const state = computeDiagramState(visual, frame, {sceneFrames});
-    const labels = state.packets.flatMap((packet) => {
-      if (!packet.label || packet.opacity < THERE) return [];
-      const curve = travel(packet.from, packet.to);
-      // A packet's key starts with the index of its step.
-      return curve ? [{step: Number(packet.key.split('-')[0]), text: packet.label, from: packet.from, to: packet.to, box: messageLabelBox(curve, packet.t, packet.label, stage)}] : [];
-    });
-    if (labels.length === 0) continue;
+  // The scene is on screen from `early` on, and its opening is over within `AFTERMATH`. Once its
+  // last step has played out too, every frame is the same.
+  const first = play.early;
+  const over = visual.steps.map((step) => {
+    const hops = step.do === 'send' ? step.path.length - 1 : step.do === 'broadcast' ? 1 : 0;
+    const burst = step.do === 'send' ? (step.count ?? 1) - 1 : 0;
+    return step.frame + hops * HOP_FRAMES + burst * BURST_STAGGER;
+  });
+  const last = Math.min(first + durationInFrames - 1, Math.max(first, ...over) + AFTERMATH);
 
+  for (let frame = first; frame <= last; frame++) {
+    const state = computeDiagramState(visual, frame, {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames});
+    const boxThere = new Set(state.nodes.filter((node) => node.appear >= THERE && layout.boxes[node.id]).map((node) => node.id));
+    const arrowThere = new Set(state.edges.filter((edge) => edge.opacity * arrowHeadShown(edge.draw) >= THERE).map((edge) => edge.key));
+    const tagThere = new Set(state.edges.filter((edge) => edge.opacity * edgeLabelShown(edge.draw) >= THERE).map((edge) => edge.key));
+    const titleThere = new Set(state.groups.filter((group) => group.appear >= THERE).map((group) => group.id));
+
+    for (const {edge, box} of clashes.behind) {
+      if (arrowThere.has(keyOf(edge)) && boxThere.has(box)) report(`behind ${edge} ${box}`, {kind: 'arrow behind box', edge, box});
+    }
+    for (const {edge, group} of clashes.through) {
+      if (arrowThere.has(keyOf(edge)) && titleThere.has(group)) report(`through ${edge} ${group}`, {kind: 'arrow through title', edge, group});
+    }
+    for (const {edge, other} of clashes.labels) {
+      if (tagThere.has(keyOf(edge)) && tagThere.has(keyOf(other))) report(`labels ${edge} ${other}`, {kind: 'arrow labels', edge, other});
+    }
+    for (const {edge, box} of clashes.labelOverBox) {
+      if (tagThere.has(keyOf(edge)) && boxThere.has(box)) report(`label over box ${edge} ${box}`, {kind: 'arrow label over box', edge, box});
+    }
+
+    // Everything a message label or a note could be drawn over.
     const things: Array<{covered: Covered; box: Box}> = [];
     for (const node of state.nodes) {
       const card = layout.boxes[node.id];
-      if (!card || node.appear < THERE) continue;
+      if (!card || !boxThere.has(node.id)) continue;
       things.push({covered: {kind: 'box', id: node.id}, box: card});
-      if (node.badge && node.badge.appear >= THERE) things.push({covered: {kind: 'badge', id: node.id, text: node.badge.text}, box: badgeBox(node.badge.text, card)});
       node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS)).forEach((row, index) => {
         if (row.appear >= THERE) things.push({covered: {kind: 'row', id: node.id, text: row.text}, box: dataRowBox(card, row.text, index)});
       });
+      const at = layout.marks[node.id];
+      if (node.mark && at && markShown(node.mark.strength) >= THERE) {
+        const size = markSize(node.mark.strength);
+        things.push({covered: {kind: 'mark', id: node.id, type: node.mark.type}, box: {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size}});
+      }
+      if (!node.badge || node.badge.appear < THERE) continue;
+      const pill = badgeBox(node.badge.text, card);
+      things.push({covered: {kind: 'badge', id: node.id, text: node.badge.text}, box: pill});
+
+      // The badge against the arrows of its card. It is the last badge step so far that put it there.
+      const step = visual.steps.reduce((latest, candidate, index) => (candidate.do === 'badge' && candidate.id === node.id && candidate.frame <= frame ? index : latest), -1);
+      const swell = cardSwell(node);
+      edges.forEach((edge, index) => {
+        const curve = curves[index];
+        if (!curve || (edge.from !== node.id && edge.to !== node.id) || !arrowThere.has(keyOf(index))) return;
+        const end = edge.to === node.id ? 'finish' : 'start';
+        const headed = end === 'finish' || edge.both === true;
+        const key = `${step} ${index}`;
+        const seen = badged.get(key) ?? {step, edge: index, headed, rest: badgeOverArrow(pill, curve, end, headed), grown: null, swell: 1};
+        badged.set(key, seen);
+        seen.swell = Math.max(seen.swell, swell);
+        if (seen.rest === null && seen.grown !== 'head' && swell > 1) seen.grown = badgeOverArrow(swollen(pill, card, swell), curve, end, headed) ?? seen.grown;
+      });
     }
     for (const edge of state.edges) {
-      const curve = curves.get(edge.key);
-      if (curve && edge.label && edge.draw >= THERE && edge.opacity >= THERE) {
-        things.push({covered: {kind: 'arrow label', from: edge.from, to: edge.to, text: edge.label}, box: edgeLabelBox(curve, edge.label)});
-      }
+      const curve = curveOf.get(edge.key);
+      if (curve && edge.label && tagThere.has(edge.key)) things.push({covered: {kind: 'arrow label', from: edge.from, to: edge.to, text: edge.label}, box: edgeLabelBox(curve, edge.label)});
     }
-    for (const group of layout.groups) {
-      const shown = state.groups.find((entry) => entry.id === group.id);
-      if (shown && shown.appear >= THERE) things.push({covered: {kind: 'group title', id: group.id, text: group.label}, box: groupTitleBox(group.box, group.label)});
+    for (const title of titles) {
+      if (titleThere.has(title.id)) things.push({covered: {kind: 'group title', id: title.id, text: title.text}, box: title.box});
     }
 
+    // A note about a box is drawn over the diagram, above everything on it: the head of any arrow, a
+    // label, a badge, a row or a title. A message label in flight goes under it.
+    const notes: Array<{covered: Covered; box: Box}> = [];
+    for (const note of state.notes) {
+      const anchor = note.near === undefined ? undefined : layout.boxes[note.near];
+      if (note.near === undefined || !anchor || note.appear < THERE) continue;
+      const step = Number(note.key.slice('note-'.length));
+      const box = noteBox(note.text, anchor, stage);
+      heads.forEach((triangles, index) => {
+        if (!arrowThere.has(keyOf(index))) return;
+        if (triangles.some((corners) => corners.some((corner) => inside(corner, box)))) report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'head'});
+        else if (!edges[index]!.both && starts[index]!.some((point) => inside(point, box))) report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'start'});
+      });
+      for (const thing of things) if (overlap(box, thing.box)) report(`note ${step} ${nameOf(thing.covered)}`, {kind: 'note over', step, covered: thing.covered});
+      notes.push({covered: {kind: 'note', near: note.near, text: note.text}, box});
+    }
+    things.push(...notes);
+
+    const labels = state.packets.flatMap((packet) => {
+      if (!packet.label) return [];
+      const curve = travel(packet.from, packet.to);
+      if (!curve || packet.opacity * messageLabelShown(curve, packet.t, packet.label, stage) < THERE) return [];
+      // A packet's key starts with the index of its step.
+      return [{step: Number(packet.key.split('-')[0]), text: packet.label, from: packet.from, to: packet.to, box: messageLabelBox(curve, packet.t, packet.label, stage)}];
+    });
     for (const label of labels) {
-      const report = (covered: Covered): void => {
-        const key = `${label.step} ${nameOf(covered)}`;
-        if (!found.has(key)) found.set(key, {step: label.step, label: label.text, from: label.from, to: label.to, covered});
-      };
-      for (const thing of things) if (overlap(label.box, thing.box)) report(thing.covered);
-      // Two labels on top of each other are reported once, by the message that was listed first.
+      const cover = (covered: Covered): void => report(`label ${label.step} ${nameOf(covered)}`, {kind: 'label', step: label.step, label: label.text, from: label.from, to: label.to, covered});
+      for (const thing of things) if (overlap(label.box, thing.box)) cover(thing.covered);
+      // Two labels on top of each other are reported once, by the message that sets off first.
       for (const other of labels) {
-        if (other.step > label.step && overlap(label.box, other.box)) report({kind: 'message label', step: other.step, text: other.text});
+        if (other.step > label.step && overlap(label.box, other.box)) cover({kind: 'message label', step: other.step, text: other.text});
       }
     }
+  }
+
+  for (const [key, seen] of badged) {
+    const part = seen.rest ?? seen.grown;
+    if (part === null) continue;
+    report(`badge ${key}`, {kind: 'badge over arrow', step: seen.step, edge: seen.edge, part: !seen.headed ? 'start' : part === 'head' ? 'head' : 'end', atRest: seen.rest !== null, swell: seen.swell});
   }
   return [...found.values()];
 }

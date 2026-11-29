@@ -26,7 +26,7 @@ import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, type NarrationResult} from '../tts/narrate';
 import {brandFor, type Config} from './config';
-import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, type SavedTiming} from './inspect';
+import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type SavedTiming} from './inspect';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
 export type ProduceOptions = {
@@ -185,6 +185,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     narration = await run.narrate({storyboard, language, config, outputFile: out.voice, cachedOnly: options.voice === 'cached'});
     timing = narration.timing;
     warnings.push(...narration.warnings);
+    // The storyboard was checked with timing estimated from its text. Now it is known when things really happen.
+    for (const issue of takeOnlyIssues(storyboard, timing)) {
+      warnings.push(`${issue.path}: only with the recorded ${LANGUAGE_INFO[language].name} voice, ${issue.message}`);
+    }
   } else {
     timing = estimateTiming(storyboard, language);
     writeWav(out.voice, [new Float32Array(TOTAL_SAMPLES)]);
