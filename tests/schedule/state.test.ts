@@ -47,6 +47,13 @@ describe('reconcile', () => {
     expect(warnings.join('\n')).toMatch(/What Is MCP\.mp4 is in none of the week's folders/);
   });
 
+  it('does not look for the files of a video skipped before it was made', () => {
+    const skippedEarly = manifestOf(WEEK, [slotOf('caching', '2026-12-02', 'en', {status: 'skipped'})]);
+    const {manifest, warnings} = run(skippedEarly, {});
+    expect(manifest.slots[0]!.status).toBe('skipped');
+    expect(warnings).toEqual([]);
+  });
+
   it('keeps the decisions it had when storage was not looked at', () => {
     const approved = run(week(), {Approved: ['2026-11-30 Mon 1 EN Load Balancing.mp4'], Review: ['2026-11-30 Mon 1 HI Load Balancing.mp4', '2026-12-01 Tue 1 EN What Is MCP.mp4']}).manifest;
     expect(run(approved, null).manifest.slots.map((slot) => slot.status)).toEqual(['review', 'approved', 'review', 'planned']);

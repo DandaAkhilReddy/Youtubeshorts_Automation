@@ -230,7 +230,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       // The storyboard: written or completed first, for every language this week still needs, so no video is made from a version about to change.
       const languagesWanted = [...new Set(candidates().map((slot) => slot.language))];
       try {
-        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles);
+        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title));
         const {storyboard} = loadStoryboard(topic.id, config.languages);
         const {buildVideoMetadata, checkVideoMetadata} = await import('../youtube/metadata');
         for (const slot of candidates()) {
@@ -239,7 +239,9 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
         }
       } catch (error) {
         for (const slot of candidates()) {
-          update({...slot, status: 'failed', attempts: slot.attempts + 1, lastError: message(error)});
+          // A video made before keeps its place (the publish job refuses it while its storyboard differs); one not made yet failed.
+          const made = slot.status === 'review' || slot.status === 'approved';
+          update({...slot, status: made ? slot.status : 'failed', attempts: slot.attempts + 1, lastError: message(error)});
           fail({slotId: slot.id, topicId, stage: 'storyboard', message: message(error)});
         }
         await save();
@@ -277,7 +279,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             continue;
           }
 
-          const report = JSON.parse(fs.readFileSync(outputPaths(topic.id, slot.language).report, 'utf8')) as ProduceReport;
+          // The record of the run that made this file sits next to it (report.json in the same folder).
+          const report = JSON.parse(fs.readFileSync(path.join(path.dirname(produced.video), path.basename(outputPaths(topic.id, slot.language).report)), 'utf8')) as ProduceReport;
           const {storyboard} = loadStoryboard(topic.id, config.languages);
           const {buildVideoMetadata} = await import('../youtube/metadata');
           const target = config.schedule.autoApprove ? 'Approved' : 'Review';
@@ -288,6 +291,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             videoSha256: report.videoSha256,
             storyboardSha256: report.storyboardSha256,
             template: report.template ?? config.brand.template,
+            narrated: report.narration !== null && report.narration !== undefined,
             hasCaptions: produced.captions !== null,
             producedAt: now.toISOString(),
             attempts: slot.attempts + 1,
@@ -296,7 +300,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
           };
           try {
             // A video made again replaces the old one wherever it was, so an approval of the old pictures cannot carry over.
-            if (why === 'remade' && seen) await removeSlotFiles(storage, slot, week, seen, ['Review', 'Approved']);
+            // (A copy in Skipped stays: the owner's no holds until they move it.)
+            if (seen) await removeSlotFiles(storage, slot, week, seen, ['Review', 'Approved']);
             const folder = weekFolder(week, target);
             await storage.upload(produced.video, folder, slotFile(made, 'mp4'));
             if (produced.captions) await storage.upload(produced.captions, folder, slotFile(made, 'srt'));
@@ -325,8 +330,9 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
   if (!dryRun && storage) await saveWeek(manifest, storage, {now, log, readme: true, notes: readmeNotes});
   const waiting = manifest.slots.filter((slot) => slot.status === 'review').length;
   log(
-    `Done: ${summary.produced.length} made, ${summary.stored.length} put in ${storage ? storage.where : 'nothing (dry run)'}, ${summary.failures.length} failed. ` +
-      (storage ? `${waiting} video${waiting === 1 ? '' : 's'} wait in ${week}/Review for your approval.` : ''),
+    storage
+      ? `Done: ${summary.produced.length} made, ${summary.stored.length} put in ${storage.where}, ${summary.failures.length} failed. ${waiting} video${waiting === 1 ? '' : 's'} wait in ${week}/Review for your approval.`
+      : `Done: ${summary.produced.length} made (dry run: nothing stored or recorded), ${summary.failures.length} failed.`,
   );
   return summary;
 }

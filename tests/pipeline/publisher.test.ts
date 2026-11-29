@@ -164,6 +164,14 @@ describe('runPublish', () => {
       expect(loadLedger().published).toEqual([]);
     });
 
+    it('a video made without a voice, which the 59-second gate cannot tell from one with', async () => {
+      makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved', patch: {narrated: false}}]);
+      const summary = await publish();
+      expect(inserts()).toEqual([]);
+      expect(verified).toEqual([]);
+      expect(summary.failures[0]!.message).toMatch(/made without a voice-over \(a preview\), and a preview is never uploaded/);
+    });
+
     it('a video that fails the 59-second gate', async () => {
       makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
       const summary = await publish({deps: {verifyShort: async (file) => ({ok: false, file, checks: [{name: 'container duration', ok: false, expected: '59.000 s', actual: '58.900000 s'}], durationSeconds: 58.9, frames: 1767, integratedLufs: null, truePeakDb: null})}});

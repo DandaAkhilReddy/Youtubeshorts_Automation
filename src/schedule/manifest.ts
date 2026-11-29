@@ -69,6 +69,8 @@ export const slotSchema = z.strictObject({
   videoSha256: z.string().nullable(),
   storyboardSha256: z.string().nullable(),
   template: z.string().nullable(),
+  /** Made with a voice-over. A video without one is a preview and is never uploaded; a record that does not say counts as without. */
+  narrated: z.boolean().default(false),
   hasCaptions: z.boolean(),
   producedAt: z.string().nullable(),
   /** How many times making it was attempted. */

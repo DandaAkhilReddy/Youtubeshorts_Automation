@@ -97,7 +97,8 @@ export function reconcile(manifest: Manifest, input: ReconcileInput): ReconcileR
     }
     if (slot.status === 'missed') return slot;
 
-    if (seen !== null && IN_STORAGE.includes(slot.status)) {
+    // Only a video that was made has files to look for: one skipped before it was made has none.
+    if (seen !== null && IN_STORAGE.includes(slot.status) && slot.videoSha256 !== null) {
       const decision = folderDecision(slot, seen);
       if (decision.warning) warnings.push(`${slotLabel(slot)}: ${decision.warning}`);
       if (decision.status !== slot.status) {

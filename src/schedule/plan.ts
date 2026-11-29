@@ -71,6 +71,7 @@ export function newSlot(input: {date: LocalDate; index: number; language: Langua
     videoSha256: null,
     storyboardSha256: null,
     template: null,
+    narrated: false,
     hasCaptions: false,
     producedAt: null,
     attempts: 0,
@@ -86,15 +87,16 @@ export function newSlot(input: {date: LocalDate; index: number; language: Langua
 
 /**
  * Whether a slot of another week still holds its topic. A posted video holds
- * it for good, and so does a video waiting for its time or for the owner. A
- * slot whose time passed without a post gives the topic back, so a week the
- * owner did not get to does not leave holes in the series.
+ * it for good, and so does a skip: the owner said no, and only the owner's own
+ * list brings the topic back. A video waiting for its time or for the owner
+ * holds it too. A slot whose time passed without a post or a decision gives
+ * the topic back, so a week the owner did not get to leaves no hole in the series.
  */
 export function holdsTopic(slot: Slot, now: Date): 'posted' | 'pending' | 'skipped' | null {
   if (isPosted(slot.status)) return 'posted';
+  if (slot.status === 'skipped') return 'skipped';
   if (slot.status === 'missed') return null;
   if (Date.parse(slot.publishAt) <= now.getTime()) return null;
-  if (slot.status === 'skipped') return 'skipped';
   return 'pending';
 }
 

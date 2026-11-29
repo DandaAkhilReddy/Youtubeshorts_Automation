@@ -54,6 +54,7 @@ export function makeWeek(config: Config, slots: readonly FixtureSlot[], week = W
       videoSha256: crypto.createHash('sha256').update(video).digest('hex'),
       storyboardSha256: sha256File(storyboardPath(topicId)),
       template: config.brand.template,
+      narrated: true,
       hasCaptions: true,
       producedAt: '2026-11-27T16:00:00.000Z',
       attempts: 1,

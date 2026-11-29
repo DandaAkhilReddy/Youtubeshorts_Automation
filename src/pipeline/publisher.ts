@@ -303,6 +303,11 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
         refuse('the week does not record its title, description or file hash; run the weekly job for this week again to make it.');
         continue;
       }
+      // The 59-second gate cannot tell: a preview's background music fills the audio track as a voice would.
+      if (!slot.narrated) {
+        refuse(`it was made without a voice-over (a preview), and a preview is never uploaded. Run the weekly job for ${week} again to make it with the voice.`);
+        continue;
+      }
       const storyboardNow = fs.existsSync(storyboardPath(slot.topicId)) ? sha256File(storyboardPath(slot.topicId)) : null;
       if (storyboardNow !== slot.storyboardSha256) {
         refuse(`its storyboard changed after the video was made, so the video no longer matches it. Run the weekly job for ${week} again: it makes the video again and puts it in Review for your approval.`);

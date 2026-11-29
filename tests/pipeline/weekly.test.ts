@@ -115,7 +115,7 @@ describe('runWeekly', () => {
     expect(review).toContain('2026-12-06 Sun 1 TE Cdn.mp4');
 
     const manifest = loadManifest(WEEK)!;
-    expect(manifest.slots.every((slot) => slot.status === 'review' && slot.videoSha256 !== null && slot.metadata !== null && slot.hasCaptions)).toBe(true);
+    expect(manifest.slots.every((slot) => slot.status === 'review' && slot.videoSha256 !== null && slot.metadata !== null && slot.hasCaptions && slot.narrated)).toBe(true);
     // The same record in storage, and a README for the phone.
     expect(JSON.parse(fs.readFileSync(path.join(storageRoot(), WEEK, 'week.json'), 'utf8')).slots).toHaveLength(21);
     const readme = fs.readFileSync(path.join(storageRoot(), WEEK, 'README.txt'), 'utf8');
@@ -242,6 +242,38 @@ describe('runWeekly', () => {
     expect(inFolder('Review')).toHaveLength(9);
     expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('review');
     expect(lines.join('\n')).toMatch(/making it again \(its storyboard or the channel look changed since; it needs your approval again\)/);
+  });
+
+  it('keeps a made video where it is when its storyboard is changed into one that does not load, and says why', async () => {
+    await weekly({days: '1'});
+    const broken = sampleStoryboard();
+    broken.scenes[1]!.id = broken.scenes[0]!.id;
+    project.writeStoryboard(broken);
+    runs = [];
+    const summary = await weekly({days: '1'});
+    expect(runs).toEqual([]);
+    expect(summary.failures.map((failure) => failure.stage)).toEqual(['storyboard', 'storyboard', 'storyboard']);
+    const slots = loadManifest(WEEK)!.slots;
+    expect(slots.every((slot) => slot.status === 'review' && /is invalid/.test(slot.lastError ?? ''))).toBe(true);
+    expect(inFolder('Review')).toHaveLength(9);
+  });
+
+  it('clears an old copy left in Approved before it puts a video it made again', async () => {
+    await weekly({days: '1'});
+    // A run lost its record after storing Monday's English; the owner had already approved that file.
+    const manifestFile = manifestPath(WEEK);
+    const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    for (const slot of manifest.slots) if (slot.id === '2026-11-30-1-en') Object.assign(slot, {status: 'planned', videoSha256: null, storyboardSha256: null, metadata: null, producedAt: null});
+    fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+    fs.rmSync(path.join(storageRoot(), WEEK, 'week.json'));
+    const approved = path.join(storageRoot(), WEEK, 'Approved');
+    fs.mkdirSync(approved, {recursive: true});
+    fs.renameSync(path.join(storageRoot(), WEEK, 'Review', '2026-11-30 Mon 1 EN Load Balancing.mp4'), path.join(approved, '2026-11-30 Mon 1 EN Load Balancing.mp4'));
+    runs = [];
+    await weekly({days: '1'});
+    expect(runs.map((run) => run.language)).toEqual(['en']);
+    expect(inFolder('Approved')).toEqual([]);
+    expect(inFolder('Review')).toContain('2026-11-30 Mon 1 EN Load Balancing.mp4');
   });
 
   it('makes the languages made before a script was tightened again in the same run, so none is left stale', async () => {

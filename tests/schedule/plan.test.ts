@@ -47,6 +47,12 @@ describe('planWeek', () => {
     expect([...new Set(manifest.slots.map((slot) => slot.topicId))].slice(0, 3)).toEqual(['mcp-tools-list', 'caching', 'sharding']);
   });
 
+  it('does not plan a skipped topic again by itself, even after its time, but does when the owner lists it', () => {
+    const earlier = manifestOf('2026-W48', [slotOf('load-balancing', '2026-11-23', 'en', made({status: 'skipped'}))]);
+    expect(plan({otherWeeks: [earlier], languages: ['en']}).manifest.slots[0]!.topicId).toBe('what-is-mcp');
+    expect(plan({otherWeeks: [earlier], languages: ['en'], overrides: ['load-balancing']}).manifest.slots[0]!.topicId).toBe('load-balancing');
+  });
+
   it('places the owner\'s topics first, and lets them take back a topic that was skipped, never one that is posted', () => {
     const earlier = manifestOf('2026-W50', [
       slotOf('cdn', '2026-12-08', 'en', made({status: 'skipped'})),

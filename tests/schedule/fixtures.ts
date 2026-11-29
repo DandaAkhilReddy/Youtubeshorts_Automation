@@ -76,6 +76,7 @@ export const made = (patch: Partial<Slot> = {}): Partial<Slot> => ({
   videoSha256: 'a'.repeat(64),
   storyboardSha256: 'b'.repeat(64),
   template: 'sketch',
+  narrated: true,
   hasCaptions: true,
   producedAt: FRIDAY.toISOString(),
   attempts: 1,
