@@ -192,4 +192,13 @@ describe('mergeManifests', () => {
     expect(mergeManifests(repo, null)).toBe(repo);
     expect(mergeManifests(repo, manifestOf(NEXT_WEEK, []))).toBe(repo);
   });
+
+  it('keeps the latest decision when both copies got as far, such as a skip of a video not made yet', () => {
+    const planned = slotOf('caching', '2026-12-02', 'en');
+    const repo = manifestOf(WEEK, [planned], {updatedAt: '2026-11-27T16:00:00.000Z'});
+    const stored = manifestOf(WEEK, [{...planned, status: 'skipped'}], {updatedAt: '2026-11-28T09:00:00.000Z'});
+    expect(mergeManifests(repo, stored).slots[0]!.status).toBe('skipped');
+    // An older copy does not undo a newer one.
+    expect(mergeManifests({...stored, updatedAt: '2026-11-29T00:00:00.000Z'}, {...repo, updatedAt: '2026-11-28T00:00:00.000Z'}).slots[0]!.status).toBe('skipped');
+  });
 });

@@ -202,12 +202,14 @@ function progress(slot: Slot): number {
 export function mergeManifests(primary: Manifest, other: Manifest | null): Manifest {
   if (other === null || other.week !== primary.week) return primary;
   const theirs = new Map(other.slots.map((slot) => [slot.id, slot]));
+  const otherIsNewer = other.updatedAt > primary.updatedAt;
   const slots = primary.slots.map((slot) => {
     const twin = theirs.get(slot.id);
     if (!twin || twin.topicId !== slot.topicId) return slot;
-    if (progress(twin) > progress(slot)) return twin;
-    if (progress(twin) === progress(slot) && twin.videoSha256 === slot.videoSha256 && (twin.checkedAt ?? '') > (slot.checkedAt ?? '')) return twin;
-    return slot;
+    if (progress(twin) !== progress(slot)) return progress(twin) > progress(slot) ? twin : slot;
+    // As far along in both: the copy written last holds the latest decision. A skip of a video not made yet
+    // has no file to show it, and is recorded only in the copy that the decision wrote.
+    return otherIsNewer ? twin : slot;
   });
   const known = new Set(slots.map((slot) => slot.id));
   // A slot only the other copy has was planned by a run whose commit was lost.

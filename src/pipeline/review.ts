@@ -148,7 +148,8 @@ export async function decideSlots(options: ReviewOptions & {selectors: readonly 
   }
 
   const age = signInAge(options.config, deps.env, now);
-  await saveWeek(manifest, storage, {now, log, readme: true, notes: age?.message ? [age.message] : []});
+  // Storage only: the decision is the folders, and the publish job records it in the repository.
+  await saveWeek(manifest, storage, {now, log, readme: true, notes: age?.message ? [age.message] : [], repository: false});
   result.manifest = manifest;
   const verb = options.decision === 'approve' ? 'Approved' : 'Skipped';
   result.text = [

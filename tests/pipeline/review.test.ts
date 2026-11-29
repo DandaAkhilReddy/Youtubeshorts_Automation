@@ -2,13 +2,15 @@
  * Approving and skipping from a terminal or through Claude: the same moves the
  * owner makes on a phone, on the local storage backend.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import type {Config} from '../../src/pipeline/config';
 import {decideSlots, weekStatus} from '../../src/pipeline/review';
 import {saveLedger} from '../../src/pipeline/topics';
 import {loadManifest} from '../../src/schedule/manifest';
 import {scratchProject, type ScratchProject} from './project';
-import {WEEK, filesIn, makeWeek, moveByHand, weekConfig} from './weekFixture';
+import {WEEK, filesIn, makeWeek, moveByHand, storageRoot, weekConfig} from './weekFixture';
 
 /** Saturday 28 November, 12:00 in Kolkata: the owner reviews week 49. */
 const SATURDAY = new Date('2026-11-28T06:30:00Z');
@@ -60,18 +62,28 @@ describe('decideSlots', () => {
     expect(result.changed.map((entry) => `${entry.slotId} ${entry.from}->${entry.to}`)).toEqual(['2026-11-30-1-hi review->approved', '2026-11-30-1-en review->approved']);
     expect(filesIn('Approved')).toHaveLength(6);
     expect(filesIn('Review')).toHaveLength(3);
-    expect(loadManifest(WEEK)!.slots.filter((slot) => slot.status === 'approved').map((slot) => slot.approvedAt)).toEqual([SATURDAY.toISOString(), SATURDAY.toISOString()]);
+    expect(result.manifest.slots.filter((slot) => slot.status === 'approved').map((slot) => slot.approvedAt)).toEqual([SATURDAY.toISOString(), SATURDAY.toISOString()]);
     expect(result.text).toMatch(/^Approved 2:/);
+    // Recorded in storage, not in the checkout, where it would collide with the workflows' commits.
+    expect(loadManifest(WEEK)!.slots.every((slot) => slot.status !== 'approved')).toBe(true);
+    const stored = JSON.parse(fs.readFileSync(path.join(storageRoot(), WEEK, 'week.json'), 'utf8')) as {slots: Array<{status: string}>};
+    expect(stored.slots.filter((slot) => slot.status === 'approved')).toHaveLength(2);
   });
 
   it('skips by moving to Skipped, can take a skip back, and skipping something not made yet keeps it from being made', async () => {
-    await decide('skip', ['caching']);
+    const skipped = await decide('skip', ['caching']);
     expect(filesIn('Skipped')).toHaveLength(3);
-    expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-12-01-1-hi')!.status).toBe('skipped');
+    expect(skipped.manifest.slots.find((slot) => slot.id === '2026-12-01-1-hi')!.status).toBe('skipped');
     const back = await decide('approve', ['2026-12-01-1-en']);
     expect(back.changed).toHaveLength(1);
     expect(filesIn('Approved')).toHaveLength(3);
     expect(filesIn('Skipped')).toEqual([]);
+  });
+
+  it('remembers a skip of a video not made yet, which has no file to show it', async () => {
+    await decide('skip', ['2026-12-01-1-hi']);
+    const status = await weekStatus({config, week: null, now: () => SATURDAY, deps: {env: {}}});
+    expect(status.manifest!.slots.find((slot) => slot.id === '2026-12-01-1-hi')!.status).toBe('skipped');
   });
 
   it('brings along the captions and record of a video whose .mp4 alone was moved', async () => {

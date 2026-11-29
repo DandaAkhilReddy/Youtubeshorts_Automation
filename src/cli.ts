@@ -435,7 +435,7 @@ for (const decision of ['approve', 'skip'] as const) {
       const {decideSlots} = await import('./pipeline/review');
       const result = await decideSlots({config: loadConfig(), week: options.week ?? null, selectors: videos, decision, log: (line) => console.log(line)});
       console.log(result.text);
-      console.log(`(The week's record in content/weeks/${result.week}.json was updated too. It need not be committed: the publish job reads approvals from storage.)`);
+      console.log(`(Recorded next to the videos in storage. The repository's copy, content/weeks/${result.week}.json, is brought up to date by the next publish run; nothing needs committing.)`);
     });
 }
 

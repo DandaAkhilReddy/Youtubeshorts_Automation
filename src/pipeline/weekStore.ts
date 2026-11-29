@@ -40,10 +40,14 @@ export async function scanWeek(storage: Storage, week: string): Promise<Seen> {
  * Write the week to the repository and, when there is storage, next to its
  * videos, with the README the owner reads. A storage write that fails is
  * reported, not thrown: the repository's copy is the one that counts.
+ *
+ * `repository: false` writes only the storage copy: for decisions made from
+ * the owner's own checkout, which would otherwise be left with changes that
+ * collide with the workflows' commits. The next publish run records them.
  */
-export async function saveWeek(manifest: Manifest, storage: Storage | null, options: {now: Date; log: (line: string) => void; readme?: boolean; notes?: readonly string[]}): Promise<void> {
+export async function saveWeek(manifest: Manifest, storage: Storage | null, options: {now: Date; log: (line: string) => void; readme?: boolean; notes?: readonly string[]; repository?: boolean}): Promise<void> {
   const next = {...manifest, updatedAt: options.now.toISOString()};
-  saveManifest(next);
+  if (options.repository !== false) saveManifest(next);
   if (!storage) return;
   try {
     await storage.writeText(weekFolder(next.week), MANIFEST_FILE, serializeManifest(next));
