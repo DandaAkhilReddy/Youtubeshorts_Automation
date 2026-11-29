@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {quotaSchema} from '../../src/schedule/settings';
-import {dueForCheck, dueForUpload, formatWeekStatus, quotaToday, reconcile, seenFromListing, weekReadme} from '../../src/schedule/state';
+import {dueForCheck, dueForUpload, formatWeekStatus, quotaToday, reconcile, scheduleChanges, seenFromListing, weekReadme} from '../../src/schedule/state';
 import {FRIDAY, WEEK, emptyLedger, made, manifestOf, publication, schedule, slotOf} from './fixtures';
 
 /** Saturday 28 November, 12:00 in Kolkata: the owner is reviewing week 49. */
@@ -88,6 +88,66 @@ describe('reconcile', () => {
   });
 });
 
+describe('slots kept free for the owner', () => {
+  const sundays = () => schedule({reserved: [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}]});
+
+  it('never lets a video made for a slot before it was kept free be approved or uploaded, and gives it back when the reservation goes', () => {
+    const listing = {Approved: ['2026-11-30 Mon 1 EN Load Balancing.mp4']};
+    const kept = reconcile(week(), {seen: seenFromListing(listing), ledger: emptyLedger(), now: SATURDAY, minLeadMinutes: 20, reserved: sundays().reserved});
+    expect(kept.manifest.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('reserved');
+    expect(kept.changes).toContain('Mon 30 Nov 20:30 EN Load Balancing: review -> reserved (kept free for on-camera video)');
+    expect(dueForUpload(kept.manifest, new Date('2026-11-29T06:41:00Z'), sundays()).map((slot) => slot.id)).toEqual([]);
+    // It is not missed at its time either: the slot is the owner's.
+    expect(reconcile(kept.manifest, {seen: seenFromListing(listing), ledger: emptyLedger(), now: new Date('2026-11-30T16:00:00Z'), minLeadMinutes: 20, reserved: sundays().reserved}).manifest.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('reserved');
+    const back = reconcile(kept.manifest, {seen: seenFromListing(listing), ledger: emptyLedger(), now: SATURDAY, minLeadMinutes: 20});
+    expect(back.manifest.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('approved');
+  });
+
+  it('says in README.txt and week status which slots are the owner\'s, also when the week has no video there', () => {
+    const view = {...sundays(), reserved: [{weekday: 'monday' as const, languages: ['en' as const], note: 'on-camera video'}, {weekday: 'sunday' as const, languages: ['hi' as const], note: 'live Q&A'}]};
+    const manifest = reconcile(week(), {seen: null, ledger: emptyLedger(), now: SATURDAY, minLeadMinutes: 20, reserved: view.reserved}).manifest;
+    const readme = weekReadme(manifest, SATURDAY, [], view);
+    expect(readme).toContain('KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)\nMon 30 Nov 20:30  EN  on-camera video\nSun 6 Dec 19:00  HI  live Q&A');
+    expect(readme).toContain('Sun 6 Dec 19:00  HI  (yours)  -  kept free for live Q&A');
+    expect(readme).toContain('Mon 30 Nov 20:30  EN  Load Balancing  -  not posted: the slot is kept free for on-camera video');
+    const status = formatWeekStatus(manifest, SATURDAY, view);
+    expect(status).toMatch(/1 slot kept free for your own video\./);
+    expect(status).toMatch(/Sun 6 Dec\n {2}19:00 HI {2}\(yours\) +kept free for live Q&A; nothing is made or posted {3}\[2026-12-06-1-hi\]/);
+  });
+});
+
+describe('a video taken out of Approved after its upload', () => {
+  const uploaded = () =>
+    manifestOf(WEEK, [
+      slotOf('load-balancing', '2026-11-30', 'en', made({status: 'scheduled', videoId: 'v1', url: 'u1'})),
+      slotOf('load-balancing', '2026-11-30', 'hi', made({status: 'scheduled', videoId: 'v2', url: 'u2'})),
+      slotOf('what-is-mcp', '2026-12-01', 'en', made({status: 'withdrawn', videoId: 'v3', url: 'u3'})),
+    ]);
+  const changes = (listing: Parameters<typeof seenFromListing>[0], now = new Date('2026-11-29T12:41:00Z'), manifest = uploaded()) =>
+    scheduleChanges(manifest, seenFromListing(listing), now, schedule()).map(({slot, change}) => `${change} ${slot.id}`);
+
+  it('is taken off the schedule when its .mp4 is in Skipped, or back in Review, before its time', () => {
+    expect(changes({Skipped: ['2026-11-30 Mon 1 EN Load Balancing.mp4'], Review: ['2026-11-30 Mon 1 HI Load Balancing.mp4']})).toEqual(['withdraw 2026-11-30-1-hi', 'withdraw 2026-11-30-1-en']);
+  });
+
+  it('is left alone when its files were tidied away or are where the publish job put them, and after its time', () => {
+    expect(changes({Posted: ['2026-11-30 Mon 1 HI Load Balancing.mp4']})).toEqual([]);
+    expect(changes({})).toEqual([]);
+    expect(changes({Skipped: ['2026-11-30 Mon 1 EN Load Balancing.mp4']}, new Date('2026-11-30T15:01:00Z'))).toEqual([]);
+  });
+
+  it('is scheduled again when the owner moves it back to Approved in time', () => {
+    expect(changes({Approved: ['2026-12-01 Tue 1 EN What Is MCP.mp4']})).toEqual(['reschedule 2026-12-01-1-en']);
+    // Closer to its time than an upload is allowed: it stays off.
+    expect(changes({Approved: ['2026-12-01 Tue 1 EN What Is MCP.mp4']}, new Date('2026-12-01T14:45:00Z'))).toEqual([]);
+  });
+
+  it('is never touched in a slot kept free for the owner', () => {
+    const reserved = schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi']}]});
+    expect(scheduleChanges(uploaded(), seenFromListing({Skipped: ['2026-11-30 Mon 1 EN Load Balancing.mp4']}), new Date('2026-11-29T12:41:00Z'), reserved)).toEqual([]);
+  });
+});
+
 describe('what is due', () => {
   it('uploads approved videos up to the configured hours ahead, never too close to their time', () => {
     const manifest = run(week(), {Approved: ['2026-11-30 Mon 1 EN Load Balancing.mp4', '2026-11-30 Mon 1 HI Load Balancing.mp4', '2026-12-01 Tue 1 EN What Is MCP.mp4']}).manifest;
@@ -147,5 +207,14 @@ describe('what the owner reads', () => {
     expect(text).toContain('The OneDrive sign-in runs out on 20 February 2027.');
     expect(text).toContain('Mon 30 Nov 19:00  HI  Load Balancing  -  in Review');
     expect(text).toContain('Wed 2 Dec 20:30  EN  Caching  -  not made yet');
+  });
+
+  it('says when the week\'s videos are uploaded, and what moving one to Skipped does after that', () => {
+    const text = weekReadme(week(), FRIDAY, [], schedule());
+    expect(text).toContain('The publish job uploads each approved video up to 36 hours before its time, private and scheduled,');
+    // Monday 19:00 in Kolkata, less 36 hours.
+    expect(text).toContain("This week's first videos can go up from Sun 29 Nov 07:00.");
+    expect(text).toContain('Move it to Skipped before its time: the next publish run\ntakes it off YouTube\'s schedule and it stays private there.');
+    expect(text).toContain('After its time it is public: only YouTube Studio can take it down.');
   });
 });

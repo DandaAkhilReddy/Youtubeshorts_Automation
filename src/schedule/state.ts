@@ -8,11 +8,11 @@
  * Pure functions: the runs that touch storage and YouTube hand in what they
  * saw and get back the manifest as it should now read.
  */
-import {LANGUAGE_INFO} from '../core/languages';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Ledger, Publication} from '../pipeline/topics';
 import {FOLDERS, IN_STORAGE, isPosted, slotFile, sortSlots, type Folder, type Manifest, type Slot, type SlotStatus} from './manifest';
-import type {Quota, Schedule} from './settings';
-import {longDay, quotaDay, shortDay, zonedParts} from './time';
+import {reservationFor, reservedCells, type Quota, type ReservedCell, type Schedule} from './settings';
+import {longDay, quotaDay, shortDay, weekDates, zonedIso, zonedParts} from './time';
 
 /** Where each file of a week was seen: file name to the folders it is in. */
 export type Seen = Map<string, Folder[]>;
@@ -55,6 +55,8 @@ export type ReconcileInput = {
   ledger: Ledger;
   now: Date;
   minLeadMinutes: number;
+  /** The slots kept free for the owner (schedule.reserved); none when left out. */
+  reserved?: Schedule['reserved'];
 };
 
 export type ReconcileResult = {manifest: Manifest; changes: string[]; warnings: string[]};
@@ -97,6 +99,17 @@ export function reconcile(manifest: Manifest, input: ReconcileInput): ReconcileR
     }
     if (slot.status === 'missed') return slot;
 
+    // A slot kept free for the owner's own video is never made or posted, whatever was made for it before the reservation.
+    const reservation = reservationFor({reserved: input.reserved ?? []}, slot.date, slot.index, slot.language);
+    if (reservation && slot.status !== 'skipped') {
+      if (slot.status !== 'reserved') set({status: 'reserved'}, `kept free for ${reservation.note}`);
+      return slot;
+    }
+    if (!reservation && slot.status === 'reserved') {
+      // The reservation was taken away: the slot is what its files say again.
+      set({status: slot.videoSha256 === null ? 'planned' : 'review'}, 'no longer kept free for the owner');
+    }
+
     // Only a video that was made has files to look for: one skipped before it was made has none.
     if (seen !== null && IN_STORAGE.includes(slot.status) && slot.videoSha256 !== null) {
       const decision = folderDecision(slot, seen);
@@ -122,11 +135,12 @@ export function reconcile(manifest: Manifest, input: ReconcileInput): ReconcileR
 }
 
 /** Approved videos whose time is close enough to upload them now, earliest first. */
-export function dueForUpload(manifest: Manifest, now: Date, schedule: Pick<Schedule, 'uploadAheadHours' | 'minLeadMinutes'>): Slot[] {
+export function dueForUpload(manifest: Manifest, now: Date, schedule: Pick<Schedule, 'uploadAheadHours' | 'minLeadMinutes'> & Partial<Pick<Schedule, 'reserved'>>): Slot[] {
   const from = now.getTime() + schedule.minLeadMinutes * 60_000;
   const to = now.getTime() + schedule.uploadAheadHours * 3_600_000;
   return manifest.slots
     .filter((slot) => slot.status === 'approved' && Date.parse(slot.publishAt) > from && Date.parse(slot.publishAt) <= to)
+    .filter((slot) => reservationFor({reserved: schedule.reserved ?? []}, slot.date, slot.index, slot.language) === null)
     .sort((a, b) => a.publishAt.localeCompare(b.publishAt));
 }
 
@@ -139,6 +153,35 @@ export function dueForCheck(manifest: Manifest, now: Date): Slot[] {
   });
 }
 
+/** Whether the owner has taken a video out of Approved: its .mp4 is in Skipped, or back in Review and nowhere else that counts. */
+export function movedOutOfApproved(folders: readonly Folder[]): boolean {
+  if (folders.includes('Skipped')) return true;
+  return folders.includes('Review') && !folders.includes('Approved') && !folders.includes('Posted');
+}
+
+export type ScheduleChange = {slot: Slot; change: 'withdraw' | 'reschedule'};
+
+/**
+ * Uploaded videos whose folder says otherwise before their time. The folder is
+ * the owner's decision until a video goes public, also after its upload: one
+ * moved to Skipped (or back to Review) is taken off YouTube's schedule, and one
+ * taken off and then moved back to Approved is scheduled again.
+ */
+export function scheduleChanges(manifest: Manifest, seen: Seen, now: Date, schedule: Pick<Schedule, 'minLeadMinutes'> & Partial<Pick<Schedule, 'reserved'>>): ScheduleChange[] {
+  const changes: ScheduleChange[] = [];
+  for (const slot of manifest.slots) {
+    if (slot.videoId === null) continue;
+    if (reservationFor({reserved: schedule.reserved ?? []}, slot.date, slot.index, slot.language)) continue;
+    const at = Date.parse(slot.publishAt);
+    const folders = seen.get(slotFile(slot, 'mp4')) ?? [];
+    if (slot.status === 'scheduled' && at > now.getTime() && movedOutOfApproved(folders)) changes.push({slot, change: 'withdraw'});
+    if (slot.status === 'withdrawn' && at - schedule.minLeadMinutes * 60_000 > now.getTime() && folders.includes('Approved') && !folders.includes('Skipped')) {
+      changes.push({slot, change: 'reschedule'});
+    }
+  }
+  return changes;
+}
+
 export type QuotaState = {uploadsUsed: number; uploadsLeft: number; unitsUsed: number; unitsLeft: number; canUpload: boolean; reason: string | null};
 
 /**
@@ -146,13 +189,13 @@ export type QuotaState = {uploadsUsed: number; uploadsLeft: number; unitsUsed: n
  * upload of the day is in it the moment it succeeds, whichever run made it.
  * `checks` counts the read calls this run made on top.
  */
-export function quotaToday(ledger: Ledger, now: Date, quota: Quota, checks = 0): QuotaState {
+export function quotaToday(ledger: Ledger, now: Date, quota: Quota, checks = 0, extraUnits = 0): QuotaState {
   const today = quotaDay(now);
   const uploadsUsed = ledger.published.filter((entry) => {
     const at = Date.parse(entry.publishedAt);
     return !Number.isNaN(at) && quotaDay(at) === today;
   }).length;
-  const unitsUsed = uploadsUsed * quota.unitsPerVideo + checks * quota.unitsPerCheck;
+  const unitsUsed = uploadsUsed * quota.unitsPerVideo + checks * quota.unitsPerCheck + extraUnits;
   const uploadsLeft = Math.max(0, quota.uploadsPerDay - uploadsUsed);
   const unitsLeft = Math.max(0, quota.unitsPerDay - unitsUsed);
   const reason =
@@ -174,7 +217,9 @@ const STATUS_TEXT: Record<SlotStatus, string> = {
   review: 'in Review',
   approved: 'approved',
   skipped: 'skipped',
+  reserved: 'not posted: the slot is kept free for your own video',
   scheduled: 'on YouTube, goes public at its time',
+  withdrawn: 'taken off its schedule; private on YouTube',
   public: 'public',
   'held-private': 'STILL PRIVATE after its time',
   removed: 'no longer on YouTube',
@@ -183,36 +228,93 @@ const STATUS_TEXT: Record<SlotStatus, string> = {
 
 export const statusText = (status: SlotStatus): string => STATUS_TEXT[status];
 
+/** How often the publish job runs (.github/workflows/publish.yml): a decision closer to a video's time than this may come too late. */
+export const PUBLISH_EVERY_HOURS = 6;
+
 function counts(manifest: Manifest): string {
   const tally = new Map<SlotStatus, number>();
   for (const slot of manifest.slots) tally.set(slot.status, (tally.get(slot.status) ?? 0) + 1);
   return [...tally.entries()].map(([status, count]) => `${count} ${statusText(status)}`).join(', ') || 'no videos';
 }
 
+/** What a week shows beyond its record: the slots kept free for the owner, and when its videos are uploaded. */
+export type WeekView = Pick<Schedule, 'reserved' | 'publishAt' | 'perChannelPerDay' | 'uploadAheadHours'>;
+
+/** The slots of a week kept free for the owner that have no video in the record (a reservation made before the week was planned). */
+export function freeReservedCells(manifest: Manifest, view: WeekView | undefined): ReservedCell[] {
+  if (!view) return [];
+  const dates = weekDates(manifest.week, manifest.weekStartsOn);
+  return reservedCells(view, dates).filter((cell) => !manifest.slots.some((slot) => slot.date === cell.date && slot.index === cell.index && slot.language === cell.language));
+}
+
+const reservedNote = (manifest: Manifest, view: WeekView | undefined, slot: Pick<Slot, 'date' | 'index' | 'language'>): string | null =>
+  view ? (reservationFor(view, slot.date, slot.index, slot.language)?.note ?? null) : null;
+
+/** A slot's state in words; a slot kept free for the owner says what for. */
+function slotStatusText(manifest: Manifest, view: WeekView | undefined, slot: Slot): string {
+  const note = slot.status === 'reserved' ? reservedNote(manifest, view, slot) : null;
+  return note ? `not posted: the slot is kept free for ${note}` : statusText(slot.status);
+}
+
+/** Local date and time, then language: the order a week reads in. */
+const byLocalTime = (a: {date: string; time: string; language: Language}, b: {date: string; time: string; language: Language}): number =>
+  a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || LANGUAGES.indexOf(a.language) - LANGUAGES.indexOf(b.language);
+
 /** One line per video, grouped by day, for the CLI and the MCP tool. */
-export function formatWeekStatus(manifest: Manifest, now: Date): string {
-  const lines = [`Week ${manifest.week}: ${longDay(manifest.firstDay)} to ${longDay(manifest.lastDay)}, times in ${manifest.timezone}.`, `${manifest.slots.length} videos: ${counts(manifest)}.`];
+export function formatWeekStatus(manifest: Manifest, now: Date, view?: WeekView): string {
+  const free = freeReservedCells(manifest, view);
+  const lines = [
+    `Week ${manifest.week}: ${longDay(manifest.firstDay)} to ${longDay(manifest.lastDay)}, times in ${manifest.timezone}.`,
+    `${manifest.slots.length} videos: ${counts(manifest)}.${free.length > 0 ? ` ${free.length} slot${free.length === 1 ? '' : 's'} kept free for your own video${free.length === 1 ? '' : 's'}.` : ''}`,
+  ];
+  type Row = {date: string; time: string; language: Language; text: string};
+  const rows: Row[] = sortSlots(manifest.slots).map((slot) => {
+    const extra = slot.url ? `  ${slot.url}` : slot.lastError && (slot.status === 'failed' || slot.status === 'approved') ? `  (${slot.lastError.split('\n')[0]})` : '';
+    return {date: slot.date, time: slot.time, language: slot.language, text: `  ${slot.time} ${slot.language.toUpperCase()}  ${slot.title.padEnd(28)} ${slotStatusText(manifest, view, slot)}${extra}   [${slot.id}]`};
+  });
+  for (const cell of free) {
+    rows.push({date: cell.date, time: cell.time, language: cell.language, text: `  ${cell.time} ${cell.language.toUpperCase()}  ${'(yours)'.padEnd(28)} kept free for ${cell.note}; nothing is made or posted   [${cell.id}]`});
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || LANGUAGES.indexOf(a.language as Language) - LANGUAGES.indexOf(b.language as Language));
   let day = '';
-  for (const slot of sortSlots(manifest.slots)) {
-    if (slot.date !== day) {
-      day = slot.date;
+  for (const row of rows) {
+    if (row.date !== day) {
+      day = row.date;
       lines.push('', shortDay(day));
     }
-    const extra = slot.url ? `  ${slot.url}` : slot.lastError && (slot.status === 'failed' || slot.status === 'approved') ? `  (${slot.lastError.split('\n')[0]})` : '';
-    lines.push(`  ${slot.time} ${slot.language.toUpperCase()}  ${slot.title.padEnd(28)} ${statusText(slot.status)}${extra}   [${slot.id}]`);
+    lines.push(row.text);
   }
   const {date, time} = zonedParts(now, manifest.timezone);
   lines.push('', `As of ${date} ${time}.`);
   return lines.join('\n');
 }
 
+/** "Sun 29 Nov 07:00": when the first video of a week can be uploaded, in the week's own time. */
+function firstUploadTime(manifest: Manifest, view: WeekView | undefined): string | null {
+  const first = sortSlots(manifest.slots)[0];
+  if (!first || !view) return null;
+  const from = Date.parse(first.publishAt) - view.uploadAheadHours * 3_600_000;
+  const local = zonedIso(from, manifest.timezone);
+  return `${shortDay(local.slice(0, 10))} ${local.slice(11, 16)}`;
+}
+
 /**
  * The README.txt of a week's folder: written for someone reading it on a phone
  * in the OneDrive app, between two videos.
  */
-export function weekReadme(manifest: Manifest, now: Date, extra: readonly string[] = []): string {
+export function weekReadme(manifest: Manifest, now: Date, extra: readonly string[] = [], view?: WeekView): string {
   const {date, time} = zonedParts(now, manifest.timezone);
-  const rows = sortSlots(manifest.slots).map((slot) => `${shortDay(slot.date)} ${slot.time}  ${slot.language.toUpperCase()}  ${slot.title}  -  ${statusText(slot.status)}`);
+  const free = freeReservedCells(manifest, view);
+  const ahead = view?.uploadAheadHours ?? 36;
+  const first = firstUploadTime(manifest, view);
+  const rows = [
+    ...manifest.slots.map((slot) => ({...slot, text: `${shortDay(slot.date)} ${slot.time}  ${slot.language.toUpperCase()}  ${slot.title}  -  ${slotStatusText(manifest, view, slot)}`})),
+    ...free.map((cell) => ({...cell, text: `${shortDay(cell.date)} ${cell.time}  ${cell.language.toUpperCase()}  (yours)  -  kept free for ${cell.note}`})),
+  ].sort(byLocalTime);
+  const owners = [
+    ...free,
+    ...manifest.slots.filter((slot) => slot.status === 'reserved').map((slot) => ({date: slot.date, time: slot.time, language: slot.language, note: reservedNote(manifest, view, slot) ?? 'your own video'})),
+  ].sort(byLocalTime);
   return [
     `YouTube Shorts, week ${manifest.week}`,
     `${longDay(manifest.firstDay)} to ${longDay(manifest.lastDay)}`,
@@ -221,17 +323,22 @@ export function weekReadme(manifest: Manifest, now: Date, extra: readonly string
     'HOW TO APPROVE',
     '1. Open the Review folder and watch the videos.',
     '2. Move each video you want posted to the Approved folder, and each one you do not want to Skipped.',
-    '   Moving the .mp4 is enough: its .srt and .json follow it on the next run.',
-    '3. That is all. The publish job uploads approved videos to YouTube up to a day and a half ahead,',
-    '   private and scheduled, and YouTube makes each one public at its time.',
+    '   Moving the .mp4 is enough: the publish job moves its .srt and .json after it.',
+    `3. That is all. The publish job uploads each approved video up to ${ahead} hours before its time, private and scheduled,`,
+    `   and YouTube makes it public at its time.${first ? ` This week's first videos can go up from ${first}.` : ''}`,
     '',
     'Anything still in Review when its time comes is NOT posted. Nothing in Skipped is ever posted.',
+    `Changed your mind after a video was uploaded (it is in Posted)? Move it to Skipped before its time: the next publish run`,
+    `takes it off YouTube's schedule and it stays private there. The job runs every ${PUBLISH_EVERY_HOURS} hours, so when its time is closer than that,`,
+    'also set it to Private in YouTube Studio. After its time it is public: only YouTube Studio can take it down.',
     'Approving less than a day before the time? Run "Publish approved Shorts" on GitHub (Actions tab) so it is not missed.',
-    'Changed your mind about a video in Posted? It is already on YouTube: open it in YouTube Studio and set it to Private before its time.',
+    ...(owners.length > 0
+      ? ['', 'KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)', ...owners.map((cell) => `${shortDay(cell.date)} ${cell.time}  ${cell.language.toUpperCase()}  ${cell.note}`)]
+      : []),
     ...(extra.length > 0 ? ['', ...extra] : []),
     '',
     'THE WEEK',
-    ...(rows.length > 0 ? rows : ['(nothing planned)']),
+    ...(rows.length > 0 ? rows.map((row) => row.text) : ['(nothing planned)']),
     '',
     `Updated ${date} ${time}.`,
     '',

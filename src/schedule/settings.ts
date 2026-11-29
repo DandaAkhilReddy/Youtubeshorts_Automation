@@ -9,7 +9,31 @@
  */
 import {z} from 'zod';
 import {LANGUAGES, type Language} from '../core/languages';
-import {WEEK_STARTS, isTime, isTimeZone} from './time';
+import {WEEKDAYS, isTime, isTimeZone, weekdayName, type LocalDate} from './time';
+
+/**
+ * The days a scheduled week may start on. The weekly run makes the coming week
+ * on Friday, so both leave the weekend to review it; a week starting on Saturday
+ * would start the morning after it was made, and the Saturday catch-up run would
+ * make the week after instead of finishing that one.
+ */
+export const SCHEDULE_WEEK_STARTS = ['monday', 'sunday'] as const;
+
+/**
+ * Slots kept free for the owner's own videos, such as one recorded on camera
+ * every Sunday: the weekly run plans and makes nothing there, and the publish
+ * job never touches them.
+ */
+const reservationSchema = z.strictObject({
+  weekday: z.enum(WEEKDAYS),
+  /** The channels kept free that day. */
+  languages: z.array(z.enum(LANGUAGES)).min(1),
+  /** Which of the day's videos, 1 for the earliest; left out, every video of that day in these languages. */
+  index: z.number().int().min(1).max(6).optional(),
+  /** What the slot is for, shown in the week's README.txt and in week status. */
+  note: z.string().trim().min(1).max(120).default("the owner's own video"),
+});
+export type Reservation = z.output<typeof reservationSchema>;
 
 /**
  * "review": a week is made on Friday, the owner approves videos over the
@@ -32,7 +56,7 @@ export const scheduleSchema = z
   .strictObject({
     /** IANA zone the publish times and the calendar week are read in. */
     timezone: z.string().refine(isTimeZone, {message: 'not a time zone; use an IANA name such as "Asia/Kolkata"'}).default('Asia/Kolkata'),
-    weekStartsOn: z.enum(WEEK_STARTS).default('monday'),
+    weekStartsOn: z.enum(SCHEDULE_WEEK_STARTS, {message: 'use "monday" or "sunday": the week is made on Friday and reviewed over the weekend before it starts'}).default('monday'),
     /** Videos per channel per day. Each needs its own time in publishAt. */
     perChannelPerDay: z.number().int().min(1).max(6).default(1),
     /** Local publish time per language: one time, or a list when a channel posts more than once a day. */
@@ -43,8 +67,19 @@ export const scheduleSchema = z
     uploadAheadHours: z.number().min(1).max(168).default(36),
     /** A video is not uploaded when its time is closer than this: YouTube needs a publish time in the future once the upload is done. */
     minLeadMinutes: z.number().int().min(5).max(720).default(20),
+    /** Slots kept free for the owner's own videos: [{"weekday": "sunday", "languages": ["en"], "note": "on-camera video"}]. */
+    reserved: z.array(reservationSchema).default([]),
   })
   .superRefine((schedule, context) => {
+    schedule.reserved.forEach((reservation, position) => {
+      if (reservation.index !== undefined && reservation.index > schedule.perChannelPerDay) {
+        context.addIssue({
+          code: 'custom',
+          path: ['reserved', position, 'index'],
+          message: `there ${schedule.perChannelPerDay === 1 ? 'is 1 video' : `are ${schedule.perChannelPerDay} videos`} a day per channel, so there is no video ${reservation.index} to keep free`,
+        });
+      }
+    });
     for (const language of LANGUAGES) {
       const times = schedule.publishAt[language];
       if (new Set(times).size !== times.length) {
@@ -85,8 +120,11 @@ export const storageSchema = z.strictObject({
     .strictObject({
       /** "delegated": you sign in once and store a refresh token. "app": the app signs in as itself, in a tenant you control. */
       auth: z.enum(['delegated', 'app']).default('delegated'),
-      /** The sign-in authority: "common" accepts personal and work accounts. App-only needs your tenant id (or ONEDRIVE_TENANT_ID). */
-      tenant: z.string().min(1).default('common'),
+      /**
+       * The sign-in authority. "consumers" accepts personal Microsoft accounts only: the channel's OneDrive is the owner's
+       * personal one, and a work or school account cannot be used by mistake. "common" accepts both; app-only needs a tenant id.
+       */
+      tenant: z.string().min(1).default('consumers'),
       /**
        * Whose drive: "me" with a delegated sign-in. App-only names it:
        * "users/<user id or sign-in name>", "drives/<drive id>" or "sites/<site id>". ONEDRIVE_DRIVE overrides it.
@@ -118,4 +156,28 @@ export const quotaSchema = z.strictObject({
 export type Quota = z.output<typeof quotaSchema>;
 
 /** The times of the day's videos of one channel, earliest first, as many as perChannelPerDay. */
-export const dayTimes = (schedule: Schedule, language: Language): string[] => schedule.publishAt[language].slice(0, schedule.perChannelPerDay);
+export const dayTimes = (schedule: Pick<Schedule, 'publishAt' | 'perChannelPerDay'>, language: Language): string[] => schedule.publishAt[language].slice(0, schedule.perChannelPerDay);
+
+/** The reservation that keeps a slot (a day, the video's number that day, a channel) free for the owner, or null. */
+export function reservationFor(schedule: Pick<Schedule, 'reserved'>, date: LocalDate, index: number, language: Language): Reservation | null {
+  const weekday = weekdayName(date);
+  return schedule.reserved.find((reservation) => reservation.weekday === weekday && reservation.languages.includes(language) && (reservation.index === undefined || reservation.index === index)) ?? null;
+}
+
+/** A slot kept free for the owner, on a date of a week. */
+export type ReservedCell = {id: string; date: LocalDate; index: number; time: string; language: Language; note: string};
+
+/** The slots of these dates that are kept free for the owner, in the order of the day. */
+export function reservedCells(schedule: Pick<Schedule, 'reserved' | 'publishAt' | 'perChannelPerDay'>, dates: readonly LocalDate[]): ReservedCell[] {
+  const cells: ReservedCell[] = [];
+  for (const date of dates) {
+    for (let index = 1; index <= schedule.perChannelPerDay; index++) {
+      for (const language of LANGUAGES) {
+        const reservation = reservationFor(schedule, date, index, language);
+        const time = dayTimes(schedule, language)[index - 1];
+        if (reservation && time !== undefined) cells.push({id: `${date}-${index}-${language}`, date, index, time, language, note: reservation.note});
+      }
+    }
+  }
+  return cells.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || LANGUAGES.indexOf(a.language) - LANGUAGES.indexOf(b.language));
+}

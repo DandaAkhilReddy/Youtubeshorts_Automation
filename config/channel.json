@@ -78,7 +78,8 @@
     },
     "autoApprove": false,
     "uploadAheadHours": 36,
-    "minLeadMinutes": 20
+    "minLeadMinutes": 20,
+    "reserved": []
   },
   "storage": {
     "backend": "onedrive",
@@ -86,7 +87,7 @@
     "localDir": "out/storage",
     "onedrive": {
       "auth": "delegated",
-      "tenant": "common",
+      "tenant": "consumers",
       "drive": "me"
     }
   },

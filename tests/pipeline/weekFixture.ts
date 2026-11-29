@@ -78,6 +78,7 @@ export function makeWeek(config: Config, slots: readonly FixtureSlot[], week = W
     createdAt: '2026-11-27T15:40:00.000Z',
     updatedAt: '2026-11-27T16:00:00.000Z',
     slots: sortSlots(built),
+    replaced: [],
   };
   saveManifest(manifest);
   return manifest;

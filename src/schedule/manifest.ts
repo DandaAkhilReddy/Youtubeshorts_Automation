@@ -27,17 +27,19 @@ export type Folder = (typeof FOLDERS)[number];
  * review        in Review, waiting for the owner
  * approved      in Approved: will be uploaded ahead of its time
  * skipped       in Skipped, or gone from every folder: never posted
+ * reserved      the slot is kept free for the owner's own video (schedule.reserved): never made or posted
  * scheduled     on YouTube, private, set to go public at its time
+ * withdrawn     on YouTube, but taken off its schedule before its time because the owner moved it out of Approved; private
  * public        seen public after its time
  * held-private  still private after its time: YouTube did not publish it
- * removed       no longer on YouTube
+ * removed       no longer on YouTube, or YouTube rejected it
  * missed        its time came and it had not been uploaded
  */
-export const SLOT_STATUSES = ['planned', 'failed', 'review', 'approved', 'skipped', 'scheduled', 'public', 'held-private', 'removed', 'missed'] as const;
+export const SLOT_STATUSES = ['planned', 'failed', 'review', 'approved', 'skipped', 'reserved', 'scheduled', 'withdrawn', 'public', 'held-private', 'removed', 'missed'] as const;
 export type SlotStatus = (typeof SLOT_STATUSES)[number];
 
 /** Statuses of a video that is on YouTube (or was): it must never be uploaded again. */
-export const POSTED: readonly SlotStatus[] = ['scheduled', 'public', 'held-private', 'removed'];
+export const POSTED: readonly SlotStatus[] = ['scheduled', 'withdrawn', 'public', 'held-private', 'removed'];
 export const isPosted = (status: SlotStatus): boolean => POSTED.includes(status);
 /** Statuses of a video that exists in storage and has not been posted. */
 export const IN_STORAGE: readonly SlotStatus[] = ['review', 'approved', 'skipped'];
@@ -98,6 +100,11 @@ export const manifestSchema = z.strictObject({
   createdAt: z.string(),
   updatedAt: z.string(),
   slots: z.array(slotSchema),
+  /**
+   * Skipped slots whose day the owner gave to another topic (one they listed for the week). Kept so the skipped
+   * topic stays out of later weeks, as a skip does; nothing else looks at them.
+   */
+  replaced: z.array(slotSchema).default([]),
 });
 export type Manifest = z.infer<typeof manifestSchema>;
 
@@ -201,21 +208,38 @@ function progress(slot: Slot): number {
  */
 export function mergeManifests(primary: Manifest, other: Manifest | null): Manifest {
   if (other === null || other.week !== primary.week) return primary;
-  const theirs = new Map(other.slots.map((slot) => [slot.id, slot]));
+  // A slot that either copy records as replaced by the owner's topic is gone from the week in both.
+  const key = (slot: Slot): string => `${slot.id}/${slot.topicId}`;
+  const replaced = new Map([...primary.replaced, ...other.replaced].map((slot) => [key(slot), slot]));
+  const live = (slot: Slot): boolean => !replaced.has(key(slot));
+  const theirs = new Map(other.slots.filter(live).map((slot) => [slot.id, slot]));
   const otherIsNewer = other.updatedAt > primary.updatedAt;
-  const slots = primary.slots.map((slot) => {
+  const slots: Slot[] = [];
+  for (const slot of primary.slots) {
     const twin = theirs.get(slot.id);
-    if (!twin || twin.topicId !== slot.topicId) return slot;
-    if (progress(twin) !== progress(slot)) return progress(twin) > progress(slot) ? twin : slot;
+    theirs.delete(slot.id);
+    if (!live(slot)) {
+      if (twin) slots.push(twin);
+      continue;
+    }
+    if (!twin || twin.topicId !== slot.topicId) {
+      slots.push(slot);
+      continue;
+    }
+    if (progress(twin) !== progress(slot)) slots.push(progress(twin) > progress(slot) ? twin : slot);
     // As far along in both: the copy written last holds the latest decision. A skip of a video not made yet
     // has no file to show it, and is recorded only in the copy that the decision wrote.
-    return otherIsNewer ? twin : slot;
-  });
-  const known = new Set(slots.map((slot) => slot.id));
+    else slots.push(otherIsNewer ? twin : slot);
+  }
   // A slot only the other copy has was planned by a run whose commit was lost.
-  const extra = other.slots.filter((slot) => !known.has(slot.id) && !slots.some((mine) => mine.date === slot.date && mine.index === slot.index && mine.language === slot.language));
-  return {...primary, slots: sortSlots([...slots, ...extra]), updatedAt: primary.updatedAt > other.updatedAt ? primary.updatedAt : other.updatedAt};
+  for (const slot of theirs.values()) {
+    if (!slots.some((mine) => mine.date === slot.date && mine.index === slot.index && mine.language === slot.language)) slots.push(slot);
+  }
+  return {...primary, slots: sortSlots(slots), replaced: sortSlots([...replaced.values()]), updatedAt: primary.updatedAt > other.updatedAt ? primary.updatedAt : other.updatedAt};
 }
+
+/** A manifest as text without its updatedAt, to tell whether anything but the time of writing changed. */
+export const manifestContent = (manifest: Manifest): string => serializeManifest({...manifest, updatedAt: ''});
 
 const LANGUAGE_ORDER = new Map(LANGUAGES.map((language, index) => [language, index]));
 

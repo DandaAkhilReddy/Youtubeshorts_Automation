@@ -27,12 +27,32 @@ describe('planWeek', () => {
     expect(manifest.slots.find((slot) => slot.topicId === 'mcp-tools-list' && slot.language === 'te')!.baseName).toBe('2026-12-02 Wed 1 TE tools list Tool Discovery');
   });
 
-  it('leaves out topics already published, and plans only the languages a topic still lacks', () => {
+  it('leaves out topics already published, plans only the languages a topic still lacks, and gives the other channels the next topic that day', () => {
     const ledger = {published: [publication('load-balancing', 'en', 'v1'), publication('load-balancing', 'hi', 'v2'), publication('load-balancing', 'te', 'v3'), publication('what-is-mcp', 'en', 'v4')]};
     const {manifest} = plan({ledger});
     const first = manifest.slots.filter((slot) => slot.date === '2026-11-30');
-    expect(first.map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi what-is-mcp', 'te what-is-mcp']);
+    // English already has What Is MCP, so it goes on with the next topic instead of having nothing on Monday.
+    expect(first.map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi what-is-mcp', 'te what-is-mcp', 'en mcp-tools-list']);
+    expect(manifest.slots).toHaveLength(21);
     expect(manifest.slots.some((slot) => slot.topicId === 'load-balancing')).toBe(false);
+  });
+
+  it('gives a topic that one channel missed that channel\'s next day, and leaves no channel without a video', () => {
+    // Week 48: Load Balancing went out in Hindi and Telugu; the English video was left in Review and missed.
+    const earlier = manifestOf('2026-W48', [
+      slotOf('load-balancing', '2026-11-23', 'hi', made({status: 'scheduled', videoId: 'h', url: 'uh'})),
+      slotOf('load-balancing', '2026-11-23', 'te', made({status: 'scheduled', videoId: 't', url: 'ut'})),
+      slotOf('load-balancing', '2026-11-23', 'en', made({status: 'missed'})),
+    ]);
+    const ledger = {published: [publication('load-balancing', 'hi', 'h'), publication('load-balancing', 'te', 't')]};
+    const {manifest, notes} = plan({ledger, otherWeeks: [earlier]});
+    expect(manifest.slots).toHaveLength(21);
+    const monday = manifest.slots.filter((slot) => slot.date === '2026-11-30');
+    expect(monday.map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi what-is-mcp', 'te what-is-mcp', 'en load-balancing']);
+    // English runs one topic behind the other two from then on.
+    expect(manifest.slots.filter((slot) => slot.date === '2026-12-01').map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi mcp-tools-list', 'te mcp-tools-list', 'en what-is-mcp']);
+    for (const date of manifest.slots.map((slot) => slot.date)) expect(manifest.slots.filter((slot) => slot.date === date).map((slot) => slot.language).sort()).toEqual(['en', 'hi', 'te']);
+    expect(notes).toEqual([]);
   });
 
   it('leaves out topics planned in another week while they are pending or posted, and takes back those whose time passed unposted', () => {
@@ -59,9 +79,10 @@ describe('planWeek', () => {
       slotOf('replication', '2026-12-08', 'hi', made({status: 'scheduled', videoId: 'r', url: 'u'})),
     ]);
     const {manifest, notes} = plan({otherWeeks: [earlier], languages: ['en', 'hi'], overrides: ['cdn', 'queues', 'replication']});
-    const order = [...new Set(manifest.slots.map((slot) => slot.topicId))];
-    expect(order.slice(0, 4)).toEqual(['cdn', 'queues', 'replication', 'load-balancing']);
-    // Replication is posted in Hindi, so only English is planned for it.
+    const order = (language: string) => manifest.slots.filter((slot) => slot.language === language).map((slot) => slot.topicId);
+    expect(order('en').slice(0, 4)).toEqual(['cdn', 'queues', 'replication', 'load-balancing']);
+    // Replication is posted in Hindi, so only English is planned for it, and Hindi has the next topic that day.
+    expect(order('hi').slice(0, 4)).toEqual(['cdn', 'queues', 'load-balancing', 'what-is-mcp']);
     expect(manifest.slots.filter((slot) => slot.topicId === 'replication').map((slot) => slot.language)).toEqual(['en']);
     expect(notes).toEqual([]);
   });
@@ -137,6 +158,70 @@ describe('planWeek', () => {
   });
 });
 
+describe('planWeek with the owner\'s decisions', () => {
+  /** The whole week planned on Friday and made: every video in Review. */
+  const madeWeek = () => {
+    const first = plan();
+    return {...first.manifest, slots: first.manifest.slots.map((slot) => ({...slot, ...made()}))};
+  };
+  const SATURDAY = new Date('2026-11-28T03:37:00Z');
+
+  it('puts a topic the owner lists after Friday on a day they skipped, and keeps the skipped topic out of later weeks', () => {
+    const skipped = {...madeWeek(), slots: madeWeek().slots.map((slot) => (slot.date === '2026-12-02' ? {...slot, status: 'skipped' as const} : slot))};
+    const again = plan({existing: skipped, overrides: ['cdn'], now: SATURDAY});
+    const wednesday = again.manifest.slots.filter((slot) => slot.date === '2026-12-02');
+    expect(wednesday.map((slot) => `${slot.language} ${slot.topicId} ${slot.status}`)).toEqual(['hi cdn planned', 'te cdn planned', 'en cdn planned']);
+    expect(again.added).toHaveLength(3);
+    expect(again.manifest.replaced.map((slot) => `${slot.id} ${slot.topicId} ${slot.status}`)).toEqual(['2026-12-02-1-hi mcp-tools-list skipped', '2026-12-02-1-te mcp-tools-list skipped', '2026-12-02-1-en mcp-tools-list skipped']);
+    expect(again.notes).toContain('Wed 2 Dec: "CDN" takes the place of the skipped "tools/list: Tool Discovery" in en, hi, te.');
+    // The skip still holds its topic: the next week does not plan it again by itself.
+    const next = planWeek({week: NEXT_WEEK, schedule: schedule(), languages: LANGS, curriculum: CURRICULUM, ledger: emptyLedger(), otherWeeks: [again.manifest], existing: null, overrides: [], now: SATURDAY});
+    expect(next.manifest.slots.some((slot) => slot.topicId === 'mcp-tools-list')).toBe(false);
+    // Planning again changes nothing.
+    expect(plan({existing: again.manifest, overrides: ['cdn'], now: SATURDAY}).added).toEqual([]);
+  });
+
+  it('never fills a skipped day with a topic the owner did not ask for', () => {
+    const skipped = {...madeWeek(), slots: madeWeek().slots.map((slot) => (slot.date === '2026-12-02' ? {...slot, status: 'skipped' as const} : slot))};
+    const again = plan({existing: skipped, now: SATURDAY});
+    expect(again.added).toEqual([]);
+    expect(again.manifest.replaced).toEqual([]);
+  });
+
+  it('says why a topic the owner lists cannot go into a week that is full, or that skipped it', () => {
+    const full = plan({existing: madeWeek(), overrides: ['cdn'], now: SATURDAY});
+    expect(full.added).toEqual([]);
+    expect(full.notes[0]).toMatch(/^"cdn" was asked for, but week 2026-W49 has no free day for it in en, hi, te: .*Skip a day's video \(npm run yts -- week skip <day>\) and run the weekly job again/);
+    const skippedCaching = {...madeWeek(), slots: madeWeek().slots.map((slot) => (slot.topicId === 'caching' && slot.language === 'hi' ? {...slot, status: 'skipped' as const} : slot))};
+    expect(plan({existing: skippedCaching, overrides: ['caching'], now: SATURDAY}).notes).toEqual(['"caching" was asked for, but it is in week 2026-W49 already and was skipped in hi. To have that video posted after all, move its .mp4 back to Approved.']);
+  });
+
+  it('keeps the owner\'s reserved slots free, and gives that topic to the channel\'s next day', () => {
+    const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
+    const {manifest} = plan({schedule: sundays});
+    expect(manifest.slots).toHaveLength(20);
+    expect(manifest.slots.filter((slot) => slot.date === '2026-12-06').map((slot) => slot.language)).toEqual(['hi', 'te']);
+    // Planning again does not fill it either.
+    expect(plan({schedule: sundays, existing: manifest}).added).toEqual([]);
+    // The week after: English gets the topic Hindi and Telugu had on Sunday.
+    const next = planWeek({week: NEXT_WEEK, schedule: sundays, languages: LANGS, curriculum: CURRICULUM, ledger: emptyLedger(), otherWeeks: [manifest], existing: null, overrides: [], now: FRIDAY});
+    const sunday = manifest.slots.find((slot) => slot.date === '2026-12-06')!.topicId;
+    expect(next.manifest.slots.find((slot) => slot.date === '2026-12-07' && slot.language === 'en')!.topicId).toBe(sunday);
+  });
+
+  it('keeps only the named video of the day free when a channel posts more than once a day', () => {
+    const twice = schedule({perChannelPerDay: 2, publishAt: {en: ['09:00', '20:30'], hi: ['08:00', '19:00'], te: ['08:30', '19:30']}, reserved: [{weekday: 'monday', languages: ['en', 'te'], index: 2}]});
+    const {manifest} = plan({schedule: twice, dates: ['2026-11-30']});
+    expect(manifest.slots.map((slot) => `${slot.index} ${slot.language}`)).toEqual(['1 hi', '1 te', '1 en', '2 hi']);
+  });
+
+  it('counts the topics left for later weeks in each language', () => {
+    expect(plan().topicsLeft).toEqual({en: 3, hi: 3, te: 3});
+    const ledger = {published: [publication('cdn', 'hi', 'c')]};
+    expect(plan({ledger, languages: ['en', 'hi']}).topicsLeft).toEqual({en: 3, hi: 2});
+  });
+});
+
 describe('names', () => {
   it('keeps a title a file name every system accepts', () => {
     expect(safeTitle('What Is MCP?')).toBe('What Is MCP');
@@ -191,6 +276,17 @@ describe('mergeManifests', () => {
     expect(merged.slots.map((slot) => slot.status)).toEqual(['scheduled', 'review']);
     expect(mergeManifests(repo, null)).toBe(repo);
     expect(mergeManifests(repo, manifestOf(NEXT_WEEK, []))).toBe(repo);
+  });
+
+  it('takes a day the owner gave to another topic from whichever copy knows it', () => {
+    const skippedSlot = slotOf('caching', '2026-12-02', 'en', made({status: 'skipped'}));
+    const replacement = slotOf('cdn', '2026-12-02', 'en');
+    const behind = manifestOf(WEEK, [skippedSlot], {updatedAt: '2026-11-27T16:00:00.000Z'});
+    const ahead = manifestOf(WEEK, [replacement], {updatedAt: '2026-11-28T04:00:00.000Z', replaced: [skippedSlot]});
+    for (const merged of [mergeManifests(behind, ahead), mergeManifests(ahead, behind)]) {
+      expect(merged.slots.map((slot) => `${slot.id} ${slot.topicId}`)).toEqual(['2026-12-02-1-en cdn']);
+      expect(merged.replaced.map((slot) => slot.topicId)).toEqual(['caching']);
+    }
   });
 
   it('keeps the latest decision when both copies got as far, such as a skip of a video not made yet', () => {

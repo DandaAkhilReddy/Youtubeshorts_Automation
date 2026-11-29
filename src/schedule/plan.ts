@@ -7,7 +7,7 @@
 import {LANGUAGES, isLanguage, type Language} from '../core/languages';
 import {episodeNumber, isPublished, type Curriculum, type Ledger, type Topic} from '../pipeline/topics';
 import {isPosted, sortSlots, type Manifest, type Slot} from './manifest';
-import {dayTimes, type Schedule} from './settings';
+import {dayTimes, reservationFor, type Schedule} from './settings';
 import {WEEKDAYS, WEEKDAY_SHORT, addDays, daysBetween, isDate, shortDay, todayIn, weekDates, weekLabel, weekStartOf, weekdayShort, zonedTimeToUtc, type LocalDate} from './time';
 
 /** A slot is only planned when its time is at least this far away: enough to make it and for the owner to look at it. */
@@ -90,12 +90,13 @@ export function newSlot(input: {date: LocalDate; index: number; language: Langua
  * it for good, and so does a skip: the owner said no, and only the owner's own
  * list brings the topic back. A video waiting for its time or for the owner
  * holds it too. A slot whose time passed without a post or a decision gives
- * the topic back, so a week the owner did not get to leaves no hole in the series.
+ * the topic back, so a week the owner did not get to leaves no hole in the
+ * series, and so does a slot kept free for the owner's own video.
  */
 export function holdsTopic(slot: Slot, now: Date): 'posted' | 'pending' | 'skipped' | null {
   if (isPosted(slot.status)) return 'posted';
   if (slot.status === 'skipped') return 'skipped';
-  if (slot.status === 'missed') return null;
+  if (slot.status === 'missed' || slot.status === 'reserved') return null;
   if (Date.parse(slot.publishAt) <= now.getTime()) return null;
   return 'pending';
 }
@@ -112,22 +113,42 @@ export type PlanInput = {
   existing: Manifest | null;
   /** The days to fill; all seven when left out. */
   dates?: readonly LocalDate[];
-  /** Topic ids to place first, in this order. */
+  /** Topic ids to place first, in this order. In a week planned already they take a day the owner skipped. */
   overrides: readonly string[];
   now: Date;
 };
 
-export type Plan = {manifest: Manifest; added: Slot[]; notes: string[]};
+export type Plan = {
+  manifest: Manifest;
+  added: Slot[];
+  notes: string[];
+  /** Days and channels left empty because every topic is published or planned there. */
+  unfilled: Array<{date: LocalDate; index: number; languages: Language[]}>;
+  /** Per language of the run, how many topics of the curriculum are still free for later weeks. */
+  topicsLeft: Partial<Record<Language, number>>;
+};
 
 const languageNames = (languages: readonly Language[]): string => languages.join(', ');
 
+type Candidate = {topic: Topic; kind: 'sticky' | 'override' | 'curriculum'};
+
+/**
+ * Plan a week: give every channel one topic per video of the day.
+ *
+ * Normally a topic goes out on one day in every language. Each channel is
+ * filled on its own, though, so a topic that one channel still lacks (its video
+ * there was missed, or that day was kept free for the owner) takes that
+ * channel's next day while the other channels go on with the next topic,
+ * instead of leaving them without a video.
+ */
 export function planWeek(input: PlanInput): Plan {
   const {week, schedule, curriculum, ledger, now} = input;
   const languages = LANGUAGES.filter((language) => input.languages.includes(language));
   const dates = [...(input.dates ?? weekDates(week, schedule.weekStartsOn))].sort();
   const allDates = weekDates(week, schedule.weekStartsOn);
   const notes: string[] = [];
-  const existing = input.existing?.slots ?? [];
+  let existing = [...(input.existing?.slots ?? [])];
+  const replaced = [...(input.existing?.replaced ?? [])];
   const byId = new Map(curriculum.topics.map((topic) => [topic.id, topic]));
 
   for (const date of dates) {
@@ -141,14 +162,14 @@ export function planWeek(input: PlanInput): Plan {
   const holders = new Map<string, Array<'posted' | 'pending' | 'skipped'>>();
   for (const manifest of input.otherWeeks) {
     if (manifest.week === week) continue;
-    for (const slot of manifest.slots) {
+    for (const slot of [...manifest.slots, ...manifest.replaced]) {
       const held = holdsTopic(slot, now);
       if (held === null) continue;
       const key = `${slot.topicId}/${slot.language}`;
       holders.set(key, [...(holders.get(key) ?? []), held]);
     }
   }
-  const inThisWeek = new Set(existing.map((slot) => `${slot.topicId}/${slot.language}`));
+  const inThisWeek = new Set([...existing, ...replaced].map((slot) => `${slot.topicId}/${slot.language}`));
   /** Languages this topic can still be planned in. An override may take back a topic that was skipped or missed elsewhere, never one that is posted or pending. */
   const freeLanguages = (topicId: string, override: boolean): Language[] =>
     languages.filter((language) => {
@@ -163,74 +184,110 @@ export function planWeek(input: PlanInput): Plan {
     const time = dayTimes(schedule, language)[index - 1]!;
     return zonedTimeToUtc(date, time, schedule.timezone).getTime() - now.getTime() < PLAN_LEAD_MS;
   };
-  const place = (topic: Topic, date: LocalDate, index: number, wanted: readonly Language[]): Language[] => {
-    const placed: Language[] = [];
-    for (const language of wanted) {
-      if (tooSoon(date, index, language)) continue;
-      added.push(newSlot({date, index, language, topic, episode: episodeNumber(curriculum, topic.id), schedule}));
-      inThisWeek.add(`${topic.id}/${language}`);
-      placed.push(language);
-    }
-    return placed;
-  };
+  const at = (date: LocalDate, index: number, language: Language): Slot | undefined =>
+    existing.find((slot) => slot.date === date && slot.index === index && slot.language === language);
 
-  // Positions already given a topic: add the languages of this run that they lack.
+  const overrides: Candidate[] = [...new Set(input.overrides)].map((id) => ({topic: byId.get(id)!, kind: 'override'}));
+  const curriculumCandidates: Candidate[] = curriculum.topics.map((topic) => ({topic, kind: 'curriculum'}));
+  const placedOverrides = new Map<string, Language[]>();
+  const unfilled: Plan['unfilled'] = [];
+  const exhausted = new Set<Language>();
+
   for (const date of dates) {
     for (let index = 1; index <= schedule.perChannelPerDay; index++) {
-      const there = existing.filter((slot) => slot.date === date && slot.index === index);
-      if (there.length === 0) continue;
-      const topic = byId.get(there[0]!.topicId);
-      if (!topic) {
-        notes.push(`${shortDay(date)}: the topic "${there[0]!.topicId}" is no longer in the curriculum; its slots are left as they are.`);
+      // The channels with no video at this time yet, and those whose video the owner skipped (only the owner's own topics take those).
+      const open: Language[] = [];
+      const skipped: Language[] = [];
+      let waiting = 0;
+      for (const language of languages) {
+        if (reservationFor(schedule, date, index, language)) continue;
+        const there = at(date, index, language);
+        if (there && there.status !== 'skipped') continue;
+        if (tooSoon(date, index, language)) continue;
+        if (there) skipped.push(language);
+        else open.push(language);
+        waiting++;
+      }
+      const freeHere = languages.filter((language) => !reservationFor(schedule, date, index, language) && !at(date, index, language));
+      if (waiting === 0) {
+        if (freeHere.length > 0 && existing.every((slot) => slot.date !== date || slot.index !== index)) {
+          notes.push(`${shortDay(date)}${schedule.perChannelPerDay > 1 ? ` video ${index}` : ''}: its time is too close or has passed; nothing is planned for it.`);
+        }
         continue;
       }
-      const missing = freeLanguages(topic.id, true).filter((language) => !there.some((slot) => slot.language === language));
-      const placed = place(topic, date, index, missing);
-      if (placed.length > 0) notes.push(`${shortDay(date)}: added ${languageNames(placed)} to "${topic.title}".`);
+
+      // The topics already at this time first, so a channel added later gets the same topic as the others; then the owner's, then the curriculum.
+      const sticky: Candidate[] = [];
+      for (const slot of existing.filter((entry) => entry.date === date && entry.index === index && entry.status !== 'skipped')) {
+        const topic = byId.get(slot.topicId);
+        if (!topic) {
+          if (!notes.some((note) => note.includes(`"${slot.topicId}" is no longer in the curriculum`))) {
+            notes.push(`${shortDay(date)}: the topic "${slot.topicId}" is no longer in the curriculum; its slots are left as they are.`);
+          }
+          continue;
+        }
+        if (!sticky.some((candidate) => candidate.topic.id === topic.id)) sticky.push({topic, kind: 'sticky'});
+      }
+
+      for (const candidate of [...sticky, ...overrides, ...curriculumCandidates]) {
+        const pool = candidate.kind === 'override' ? [...open, ...skipped] : open;
+        if (pool.length === 0) {
+          if (candidate.kind === 'curriculum') break;
+          continue;
+        }
+        const free = freeLanguages(candidate.topic.id, candidate.kind !== 'curriculum').filter((language) => pool.includes(language));
+        if (free.length === 0) continue;
+        for (const language of free) {
+          const old = at(date, index, language);
+          if (old) {
+            // A skipped video's day given to the owner's topic: the skip is kept on record, so its topic stays out of later weeks.
+            existing = existing.filter((slot) => slot !== old);
+            replaced.push(old);
+            skipped.splice(skipped.indexOf(language), 1);
+          } else {
+            open.splice(open.indexOf(language), 1);
+          }
+          added.push(newSlot({date, index, language, topic: candidate.topic, episode: episodeNumber(curriculum, candidate.topic.id), schedule}));
+          inThisWeek.add(`${candidate.topic.id}/${language}`);
+        }
+        if (candidate.kind === 'sticky') notes.push(`${shortDay(date)}: added ${languageNames(free)} to "${candidate.topic.title}".`);
+        if (candidate.kind === 'override') {
+          placedOverrides.set(candidate.topic.id, [...(placedOverrides.get(candidate.topic.id) ?? []), ...free]);
+          const taken = replaced.filter((slot) => slot.date === date && slot.index === index && free.includes(slot.language));
+          if (taken.length > 0) notes.push(`${shortDay(date)}: "${candidate.topic.title}" takes the place of the skipped "${taken[0]!.title}" in ${languageNames(taken.map((slot) => slot.language))}.`);
+        }
+      }
+
+      if (open.length > 0) {
+        unfilled.push({date, index, languages: [...open]});
+        const fresh = open.filter((language) => !exhausted.has(language));
+        if (fresh.length > 0) {
+          notes.push(`Every topic in content/curriculum.json is published or planned in ${languageNames(fresh)}: ${shortDay(date)} and the days after it have nothing to make there. Add topics to the curriculum.`);
+          for (const language of fresh) exhausted.add(language);
+        }
+      }
     }
   }
 
-  // Free positions, in order, take the next topics: the owner's list first, then the curriculum.
-  const positions: Array<{date: LocalDate; index: number}> = [];
-  for (const date of dates) {
-    for (let index = 1; index <= schedule.perChannelPerDay; index++) {
-      if (existing.some((slot) => slot.date === date && slot.index === index)) continue;
-      if (languages.every((language) => tooSoon(date, index, language))) {
-        notes.push(`${shortDay(date)}${schedule.perChannelPerDay > 1 ? ` video ${index}` : ''}: its time is too close or has passed; nothing is planned for it.`);
-        continue;
-      }
-      positions.push({date, index});
+  for (const {topic} of overrides) {
+    const placed = placedOverrides.get(topic.id) ?? [];
+    const stillFree = freeLanguages(topic.id, true);
+    const skippedHere = existing.filter((slot) => slot.topicId === topic.id && slot.status === 'skipped').map((slot) => slot.language);
+    const inWeek = languages.some((language) => inThisWeek.has(`${topic.id}/${language}`));
+    if (stillFree.length > 0) {
+      notes.push(
+        `"${topic.id}" was asked for, but week ${week} has no free day for it in ${languageNames(stillFree)}: every day there has a video that is made, planned or on YouTube, or is too close. ` +
+          'Skip a day\'s video (npm run yts -- week skip <day>) and run the weekly job again to put it there, or list it for a later week.',
+      );
+    } else if (placed.length === 0 && skippedHere.length > 0) {
+      notes.push(`"${topic.id}" was asked for, but it is in week ${week} already and was skipped in ${languageNames(skippedHere)}. To have that video posted after all, move its .mp4 back to Approved.`);
+    } else if (placed.length === 0 && !inWeek) {
+      notes.push(`"${topic.id}" was asked for, but it is already published or planned in ${languageNames(languages)}; it was left out.`);
     }
   }
 
-  const candidates: Array<{topic: Topic; override: boolean}> = [
-    ...input.overrides.map((id) => ({topic: byId.get(id)!, override: true})),
-    ...curriculum.topics.map((topic) => ({topic, override: false})),
-  ];
-  for (const id of new Set(input.overrides)) {
-    if (freeLanguages(id, true).length === 0 && !existing.some((slot) => slot.topicId === id)) {
-      notes.push(`"${id}" was asked for, but it is already published or planned in ${languageNames(languages)}; it was left out.`);
-    }
-  }
-  // A topic goes out on one day in every language, so one that this week already holds is not placed a second time.
-  const used = new Set(existing.map((slot) => slot.topicId));
-  for (const position of positions) {
-    let placed = false;
-    for (const {topic, override} of candidates) {
-      if (used.has(topic.id)) continue;
-      const free = freeLanguages(topic.id, override);
-      if (free.length === 0) continue;
-      // A topic whose languages are all too close at this position stays available for a later one.
-      if (place(topic, position.date, position.index, free).length === 0) continue;
-      used.add(topic.id);
-      placed = true;
-      break;
-    }
-    if (!placed) {
-      notes.push(`Every topic in content/curriculum.json is published or planned in ${languageNames(languages)}: ${shortDay(position.date)} and the days after it have nothing to make. Add topics to the curriculum.`);
-      break;
-    }
-  }
+  const topicsLeft: Plan['topicsLeft'] = {};
+  for (const language of languages) topicsLeft[language] = curriculum.topics.filter((topic) => freeLanguages(topic.id, false).includes(language)).length;
 
   const stamp = now.toISOString();
   const manifest: Manifest = {
@@ -243,8 +300,9 @@ export function planWeek(input: PlanInput): Plan {
     createdAt: input.existing?.createdAt ?? stamp,
     updatedAt: stamp,
     slots: sortSlots([...existing, ...added]),
+    replaced: sortSlots(replaced),
   };
-  return {manifest, added, notes};
+  return {manifest, added, notes, unfilled, topicsLeft};
 }
 
 // ---------------------------------------------------------------------------

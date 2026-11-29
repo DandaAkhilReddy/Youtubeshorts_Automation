@@ -60,6 +60,7 @@ export function manifestOf(week: string, slots: Slot[], extra: Partial<Manifest>
     updatedAt: FRIDAY.toISOString(),
     slots: sortSlots(slots),
     ...extra,
+    replaced: extra.replaced ?? [],
   };
 }
 
