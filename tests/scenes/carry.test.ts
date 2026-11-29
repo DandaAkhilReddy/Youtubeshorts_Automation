@@ -304,6 +304,12 @@ function withoutStartSteps(visual: ResolvedVisual): ResolvedVisual {
   }
 }
 
+/**
+ * A head start after which every opening is long over. Not longer than it has to be: a spring is
+ * worked out frame by frame from where it started, and a test that waits for it can time out on a busy machine.
+ */
+const LONG_AGO = 1000;
+
 describe('a scene started early', () => {
   const files = [
     ...fs.readdirSync(path.join(ROOT, 'content/storyboards')).map((name) => `content/storyboards/${name}`),
@@ -322,7 +328,7 @@ describe('a scene started early', () => {
         for (let frame = 0; frame < scene.durationInFrames; frame += 7) {
           const early = drawn(rolled, frame + CARRY_PRE_ROLL, {sceneFrames: scene.durationInFrames + CARRY_PRE_ROLL});
           // The same scene with an opening that ended long ago.
-          const settled = drawn(visual, frame, {entranceLead: 100_000, sceneFrames: scene.durationInFrames});
+          const settled = drawn(visual, frame, {entranceLead: LONG_AGO, sceneFrames: scene.durationInFrames});
           expect(early, `${scene.id}, frame ${frame}`).toBe(settled);
         }
       }
