@@ -14,6 +14,11 @@ export {ROW_SIZE} from './card';
 
 export type NodeCardProps = {
   box: Box;
+  /**
+   * A name that stays with this box: its node, actor or lane id. A design that draws every box a little
+   * differently draws it from this, so a box whose label changes keeps its outline. Without it, the label is used.
+   */
+  id?: string;
   /** Size of the icon relative to a full-size card. Text sizes are fitted to the box instead. */
   scale: number;
   kind: NodeKind;
@@ -66,6 +71,7 @@ const GAP = 4;
  */
 export const NodeCard: React.FC<NodeCardProps> = ({
   box,
+  id,
   scale,
   kind,
   label,
@@ -91,7 +97,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const drawing = design();
   const energy = clamp01(glow + pulse + changed);
   const down = failed > 0.5;
-  const seed = seedOf(label);
+  const seed = seedOf(id ?? label);
   const ink = drawing.cardInk({color, failed, energy});
   const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub, {labelMax, height: box.h});
   const iconSize = cardIconSize(box.h, textHeight, scale);
@@ -99,6 +105,9 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const transformScale = coming.scale * cardSwell({glow, pulse, changed});
   const faded = 1 - 0.72 * dim;
   const setting = labelSetting(fitted.lines, fitted.fontSize);
+  // The icon, the label and the second line stand in a column, centred in the box, `GAP` apart.
+  const column = textHeight + (iconSize > 0 ? iconSize + GAP : 0) + (sub ? GAP : 0);
+  const text = {top: (box.h - column) / 2, bottom: (box.h + column) / 2};
   // What hangs off the card is drawn in the card's own coordinates, where the layout measured it.
   const left = box.cx - box.w / 2;
   const top = box.cy - box.h / 2;
@@ -131,6 +140,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         appear={appear}
         clip={coming.clip}
         seed={seed}
+        text={text}
       >
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
           {iconSize > 0 ? (
@@ -175,7 +185,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
       ) : null}
 
       {badge && badge.appear > 0.01 ? (
-        <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} color={badge.color} appear={badge.appear} dim={dim} seed={seedOf(`${label} ${badge.text}`)} />
+        <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} color={badge.color} appear={badge.appear} dim={dim} seed={seedOf(`${id ?? label} ${badge.text}`)} />
       ) : null}
 
       {rows.length > 0 ? (
@@ -195,7 +205,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
           type={mark.type}
           strength={mark.strength}
           box={{cx: markAt?.x ?? -MARK.out, cy: markAt?.y ?? box.h + MARK.out, w: markSize(mark.strength), h: markSize(mark.strength)}}
-          seed={seedOf(`${label} ${mark.type}`)}
+          seed={seedOf(`${id ?? label} ${mark.type}`)}
         />
       ) : null}
     </div>

@@ -103,7 +103,7 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
       {state.actors.map((actor) => {
         const box = layout.boxes[actor.id];
         if (!box) return null;
-        return <NodeCard key={actor.id} box={box} scale={layout.cardScale} kind={actor.kind} label={actor.label} labelMax={layout.labelSize} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} />;
+        return <NodeCard key={actor.id} box={box} id={actor.id} scale={layout.cardScale} kind={actor.kind} label={actor.label} labelMax={layout.labelSize} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} />;
       })}
     </div>
   );

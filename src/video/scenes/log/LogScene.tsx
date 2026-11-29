@@ -361,6 +361,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
           <LaneLabel
             key={index}
             box={box}
+            id={lane.id}
             scale={layout.scale}
             kind={lane.kind}
             label={lane.label}

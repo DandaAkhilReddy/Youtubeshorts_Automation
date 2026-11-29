@@ -104,9 +104,11 @@ export type LoopOptions = {
   overshoot: number;
   /** How far outward the end of the stroke has drifted by the time it passes its start, in px. */
   drift: number;
+  /** How far outward the stroke starts, in px. By default a touch inside the line: a third of `drift` inward. */
+  lead?: number;
   /** Largest bow of a side, in px. */
   bow: number;
-  /** Bow every side outwards, as a hand circling something does, instead of either way. */
+  /** Bow every side outwards, as a hand circling something does, instead of either way; with a negative `bow`, inwards. */
   outward?: boolean;
   /** Largest push of one point that is redrawn on every boil, in px. */
   jitter: number;
@@ -135,7 +137,7 @@ export function handLoop(w: number, h: number, o: LoopOptions): Stroke {
     const bow = p.side < 4 ? (bows[p.side] ?? 0) * Math.sin(Math.PI * p.u) : 0;
     const jitter = signed(o.seed + 977 * (o.boil + 1), p.index) * o.jitter;
     // The stroke starts a touch inside the line and leaves it outwards as it closes.
-    const drift = o.drift * smoothstep(0.86, 1 + overshoot / perimeter, tau) - 0.35 * o.drift * (1 - smoothstep(0, 0.08, tau));
+    const drift = o.drift * smoothstep(0.86, 1 + overshoot / perimeter, tau) + (o.lead ?? -0.35 * o.drift) * (1 - smoothstep(0, 0.08, tau));
     const out = bow + jitter + drift;
     return {x: p.x + p.nx * out, y: p.y + p.ny * out};
   };

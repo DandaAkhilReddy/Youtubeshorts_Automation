@@ -140,6 +140,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
           <NodeCard
             key={node.id}
             box={box}
+            id={node.id}
             scale={layout.cardScale}
             kind="server"
             label={node.label}

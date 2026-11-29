@@ -113,6 +113,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           <NodeCard
             key={node.id}
             box={box}
+            id={node.id}
             scale={s}
             kind={node.kind}
             label={node.label}

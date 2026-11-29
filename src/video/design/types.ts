@@ -43,6 +43,8 @@ export type CardState = {
 export type CardShellProps = CardState & {
   /** A clip for the body while the box is being drawn in, from the design's own `entrance`. */
   clip: string | undefined;
+  /** Where the icon, the label and the second line are, from the top of the box: a mark under the text goes below `bottom`. */
+  text: {top: number; bottom: number};
   /** The icon, the label and the second line, already sized and centred in the box. Draw them once. */
   children: React.ReactNode;
 };

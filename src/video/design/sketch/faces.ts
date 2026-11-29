@@ -1,6 +1,6 @@
 import type {FontName} from '../../kit/text';
 import {canDraw} from '../../kit/text';
-import {theme} from '../../theme';
+import {TYPE, theme} from '../../theme';
 
 export type SetFace = {family: string; weight: number; metrics: FontName};
 
@@ -13,3 +13,6 @@ export function faceFor(text: string, fallback: 'heavy' | 'latin' | 'mono'): Set
   if (face && canDraw(text, face.metrics)) return face;
   return {family: fallback === 'mono' ? theme.fontMono : theme.fontLatin, weight: fallback === 'heavy' ? 800 : 700, metrics: fallback};
 }
+
+/** The smallest size anything is handwritten at: nothing on a diagram goes below `TYPE.small`. */
+export const HAND_LEAST = TYPE.small;

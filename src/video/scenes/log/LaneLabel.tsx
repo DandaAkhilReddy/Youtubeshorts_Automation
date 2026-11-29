@@ -10,6 +10,8 @@ import {theme} from '../../theme';
 
 export type LaneLabelProps = {
   box: Box;
+  /** The lane's id: what a design draws this block from, so it keeps its drawing whatever its label. */
+  id?: string;
   scale: number;
   /** Null draws the block without an icon. */
   kind: NodeKind | null;
@@ -30,10 +32,10 @@ export type LaneLabelProps = {
  * NodeCard, so it looks exactly like the same box in a diagram scene; a lane
  * without one gets the same panel with only its label.
  */
-export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, labelMax, color, appear, failed, shake, glow, glowColor, pulse}) => {
+export const LaneLabel: React.FC<LaneLabelProps> = ({box, id, scale, kind, label, labelMax, color, appear, failed, shake, glow, glowColor, pulse}) => {
   if (kind !== null) {
     return (
-      <NodeCard box={box} scale={scale} kind={kind} label={label} labelMax={labelMax} color={color} appear={appear} failed={failed} shake={shake} glow={glow} glowColor={glowColor} pulse={pulse} />
+      <NodeCard box={box} id={id} scale={scale} kind={kind} label={label} labelMax={labelMax} color={color} appear={appear} failed={failed} shake={shake} glow={glow} glowColor={glowColor} pulse={pulse} />
     );
   }
   if (appear <= 0.001) return null;
@@ -45,6 +47,8 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, la
   const ink = drawing.cardInk({color, failed, energy});
   const fitted = fitCardText(label, box.w, undefined, {labelMax}).label;
   const setting = labelSetting(fitted.lines, fitted.fontSize);
+  // The label alone, centred in the block.
+  const lines = fitted.lines.length * fitted.fontSize * CARD.lineHeight;
   // The block may sit on the very edge of the stage, so a cross cannot hang off a corner the way a badge
   // would. The whole block is crossed out instead, corner to corner, behind the label.
   const inset = Math.min(20, box.h * 0.2);
@@ -74,7 +78,8 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, la
         dim={0}
         appear={appear}
         clip={coming.clip}
-        seed={seedOf(label)}
+        seed={seedOf(id ?? label)}
+        text={{top: (box.h - lines) / 2, bottom: (box.h + lines) / 2}}
       >
         <div
           style={{
