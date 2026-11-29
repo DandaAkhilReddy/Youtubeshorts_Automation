@@ -25,8 +25,19 @@ import {BADGE, CARD, badgeBox, cardIconSize, fitCardText, sharedLabelSize} from 
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
-import {dataRowBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
-import {arrowThroughTitle, badgeOverArrow, layoutClashes, sceneOverlaps, swollen, type Covered, type Overlap} from './scenes/diagram/overlaps';
+import {dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
+import {
+  arrowThroughTitle,
+  badgeOverArrow,
+  labelHidesHead,
+  layoutClashes,
+  sceneOverlaps,
+  swollen,
+  tagOverBox,
+  type Covered,
+  type Overlap,
+  type SwellCause,
+} from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
 import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
@@ -39,6 +50,21 @@ type Add = (level: Issue['level'], path: string, message: string) => void;
 const COMFORTABLE_LABEL = 30;
 /** How far outside the stage something small (a badge, a row of data) may reach before it is reported. */
 const SLACK = 12;
+/**
+ * The bottom of the header, a little above the stage: a note about a box whose top is higher reaches into the
+ * header. It is the middle of the first design's progress line, which runs along the header's lower edge, 6 px
+ * tall. The whiteboard ends its header with the line under the title (the topic, the language tag and the
+ * channel's mark), and its tag comes down to within about 4 px of this under the largest titles of the curriculum,
+ * in every language; under a smaller title it ends higher and leaves the rest of the header empty
+ * (tests/scenes/lint.test.ts measures it). The header is kept for the header either way.
+ */
+export const HEADER_BOTTOM = HEADER.y + HEADER.height - 3;
+/**
+ * How far past its box the frame of a group is drawn. The whiteboard draws it as a loose loop
+ * (src/video/design/sketch/GroupFrame.tsx): its sides bow out by up to 4.5 px and wobble by 1.3, and where the
+ * stroke runs on past its start it drifts out up to 5 px more. Two frames closer than twice this meet.
+ */
+const FRAME_REACH = 6;
 
 const right = (rect: Rect): number => rect.x + rect.width;
 const overlap = (a: Box, b: Box, margin = 0): boolean =>
@@ -148,6 +174,28 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, path: strin
     }
   }
 
+  // Two frames must keep apart too, by more than a frame drawn by hand reaches past its box. Said for the group listed later.
+  const frames = (visual.groups ?? []).flatMap((group, index) => {
+    const frame = layout.groups.find((entry) => entry.id === group.id)?.box;
+    return frame ? [{index, group, frame}] : [];
+  });
+  for (const [i, a] of frames.entries()) {
+    for (const b of frames.slice(i + 1)) {
+      if (!overlap(a.frame, b.frame, -2 * FRAME_REACH)) continue;
+      const shared = b.group.members.find((id) => a.group.members.includes(id));
+      // Frames side by side share most of their height; frames one above the other most of their width.
+      const across = (a.frame.w + b.frame.w) / 2 - Math.abs(a.frame.cx - b.frame.cx);
+      const down = (a.frame.h + b.frame.h) / 2 - Math.abs(a.frame.cy - b.frame.cy);
+      const advice =
+        shared !== undefined
+          ? `A box is drawn inside one frame only: take ${quote(shared)} out of one of them.`
+          : across <= down
+            ? 'Put a box that is in neither group between them in their row, or give the row fewer boxes.'
+            : 'Put a row of boxes that are in neither group between them, or use fewer rows.';
+      add('warning', `${path}.groups[${b.index}]`, `the frames of the groups ${quote(a.group.label)} and ${quote(b.group.label)} run into each other. ${advice}`);
+    }
+  }
+
   // Badges hang off the top right corner of a box; stored rows are centred under it; a note about a box sits above it.
   for (const step of [...visual.steps].sort((a, b) => listedAt(visual, a) - listedAt(visual, b))) {
     const stepPath = `${path}.steps[${listedAt(visual, step)}]`;
@@ -162,9 +210,8 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, path: strin
     if (step.do === 'note' && step.near !== undefined) {
       const anchor = layout.boxes[step.near];
       const note = anchor ? noteBox(step.text, anchor, stage) : null;
-      // The header ends in its progress line, a little above the stage.
-      if (note && note.cy - note.h / 2 < HEADER.y + HEADER.height - 3) {
-        add('warning', stepPath, `the note near ${quote(step.near)} is drawn over the progress line of the header: there is no room for a note above ${quote(step.near)}. ${NOTE_ADVICE}`);
+      if (note && note.cy - note.h / 2 < HEADER_BOTTOM) {
+        add('warning', stepPath, `the note near ${quote(step.near)} reaches into the header: there is no room for a note above ${quote(step.near)}. ${NOTE_ADVICE}`);
       }
     }
     if (step.do === 'store') {
@@ -262,6 +309,20 @@ const coveredAdvice = (covered: Covered, from: string, to: string, circle: boole
   }
 };
 
+/** What a card is drawn larger by, named by the step the author wrote: "as it is for a moment when ...". */
+const SWELLS: Record<SwellCause, string> = {
+  message: 'a message reaches it',
+  ping: 'a pulse step pings it',
+  recover: 'a recover step brings it back up',
+  set: 'a set step changes it',
+};
+
+/** "when a, when b and when c". */
+const whenAll = (causes: readonly string[]): string => {
+  const whens = causes.map((cause) => `when ${cause}`);
+  return whens.length > 1 ? `${whens.slice(0, -1).join(', ')} and ${whens[whens.length - 1]}` : (whens[0] ?? '');
+};
+
 /** Every overlap the replay of a scene found, in words. `visual` is the scene as it was played. */
 function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram, layout: DiagramLayout, path: string): Finding[] {
   const edges = visual.edges ?? [];
@@ -271,6 +332,24 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
   const curveOf = (index: number): Curve => route(layout.boxes[edges[index]!.from]!, layout.boxes[edges[index]!.to]!, layout.routeStyle);
   const findings: Finding[] = [];
   const labelledOverBox = new Set<number>();
+  /**
+   * The longest label an arrow can carry, in characters, short of the one it has: one that lies on no box and leaves
+   * the arrow's head to show. Its label is written in a font in which every character is as wide as the next.
+   */
+  const labelRoom = (index: number): number => {
+    const curve = curveOf(index);
+    const clear = (length: number): boolean => {
+      const tag = edgeLabelBox(curve, 'x'.repeat(length));
+      return !labelHidesHead(tag, curve, edges[index]!.both === true) && !Object.values(layout.boxes).some((card) => tagOverBox(tag, card));
+    };
+    let room = Array.from(edges[index]!.label ?? '').length - 1;
+    while (room > 0 && !clear(room)) room--;
+    return room;
+  };
+  const labelAdvice = (index: number): string => {
+    const room = labelRoom(index);
+    return room > 0 ? `Keep it to ${plural(room, 'character')}.` : 'No label fits on this arrow: leave it off, or say it with a note.';
+  };
 
   for (const found of overlaps) {
     switch (found.kind) {
@@ -317,7 +396,14 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
         // Said once for each label, however many boxes it lies on.
         if (labelledOverBox.has(found.edge)) break;
         labelledOverBox.add(found.edge);
-        findings.push({path: `${path}.edges[${found.edge}]`, fact: `the arrow label ${quote(edges[found.edge]!.label ?? '')} is drawn over the box ${quote(found.box)}`, advice: 'Shorten it.'});
+        findings.push({path: `${path}.edges[${found.edge}]`, fact: `the arrow label ${quote(edges[found.edge]!.label ?? '')} is drawn over the box ${quote(found.box)}`, advice: labelAdvice(found.edge)});
+        break;
+      case 'arrow label over head':
+        findings.push({
+          path: `${path}.edges[${found.edge}]`,
+          fact: `the arrow label ${quote(edges[found.edge]!.label ?? '')} between ${ends(found.edge)} hides the head of its arrow`,
+          advice: labelAdvice(found.edge),
+        });
         break;
       case 'badge over arrow': {
         const step = visual.steps[found.step];
@@ -339,7 +425,7 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
         findings.push({
           path: stepPath(found.step),
           fact: !found.atRest
-            ? `${badge} crowds ${arrow}: it covers part of it while the box is drawn a little larger, as it is for a moment when a message reaches it or its value changes`
+            ? `${badge} crowds ${arrow}: it covers part of it while the box is drawn a little larger, as it is for a moment ${whenAll(found.causes.map((cause) => SWELLS[cause]))}`
             : found.part === 'start'
               ? `the arrow between ${quote(step.id)} and ${other} starts under ${badge}`
               : `${badge} covers ${arrow}`,
