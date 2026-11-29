@@ -335,6 +335,11 @@ export class OneDriveStorage implements Storage {
     return (await this.content(found, label)).toString('utf8');
   }
 
+  async exists(folder: string, name: string): Promise<boolean> {
+    const found = await this.item(`${folder}/${name}`);
+    return found !== null && found.file !== undefined;
+  }
+
   async download(folder: string, name: string, localFile: string): Promise<void> {
     const label = `${folder}/${name}`;
     const found = await this.item(label);

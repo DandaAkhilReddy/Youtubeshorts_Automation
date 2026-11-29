@@ -65,6 +65,11 @@ export class LocalStorage implements Storage {
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
   }
 
+  async exists(folder: string, name: string): Promise<boolean> {
+    const file = this.resolve(folder, name);
+    return fs.existsSync(file) && fs.statSync(file).isFile();
+  }
+
   async download(folder: string, name: string, localFile: string): Promise<void> {
     const source = this.resolve(folder, name);
     if (!fs.existsSync(source)) throw new StorageError(`There is no ${folder}/${name} in ${this.root}`, {reason: 'not-found'});

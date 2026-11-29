@@ -85,6 +85,17 @@ describe.each(backends)('%s', (_name, open) => {
     expect(await storage.readText('2026-W49', 'week.json')).toBeNull();
   });
 
+  it('says whether a file is there right now, and that a folder is not a file', async () => {
+    const storage = open();
+    expect(await storage.exists('2026-W49/Approved', 'a.mp4')).toBe(false);
+    await storage.writeText('2026-W49/Approved', 'a.mp4', 'x');
+    expect(await storage.exists('2026-W49/Approved', 'a.mp4')).toBe(true);
+    expect(await storage.exists('2026-W49', 'Approved')).toBe(false);
+    await storage.move('2026-W49/Approved', 'a.mp4', '2026-W49/Skipped');
+    expect(await storage.exists('2026-W49/Approved', 'a.mp4')).toBe(false);
+    expect(await storage.exists('2026-W49/Skipped', 'a.mp4')).toBe(true);
+  });
+
   it('refuses to download a file that is not there', async () => {
     await expect(open().download('2026-W49/Approved', 'nothing.mp4', path.join(dir, 'x.mp4'))).rejects.toThrow(/nothing\.mp4/);
   });

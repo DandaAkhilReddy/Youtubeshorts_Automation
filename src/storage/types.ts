@@ -26,6 +26,8 @@ export interface Storage {
   writeText(folder: string, name: string, text: string): Promise<void>;
   /** The text of a file, or null when there is no such file. */
   readText(folder: string, name: string): Promise<string | null>;
+  /** Whether folder/name is a file there right now: one look-up, for a decision that must not rely on an older listing. */
+  exists(folder: string, name: string): Promise<boolean>;
   /** Copy folder/name to a local file. Throws when there is no such file. */
   download(folder: string, name: string, localFile: string): Promise<void>;
   /** Move folder/name into toFolder under the same name. Creates toFolder. A file of that name already there is left alone: "exists". */
