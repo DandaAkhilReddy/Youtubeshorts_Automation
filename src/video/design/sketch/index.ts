@@ -9,6 +9,7 @@ import {SketchHook} from './Hook';
 import {SketchIcon} from './Icon';
 import {sketchInk} from './ink';
 import {SketchPacket} from './Packet';
+import {SketchSequenceArrow} from './SequenceArrow';
 import {SketchShell} from './Shell';
 import {SketchWire} from './Wire';
 
@@ -30,6 +31,7 @@ export const sketch: Design = {
   cardInk: sketchInk,
   Wire: SketchWire,
   Packet: SketchPacket,
+  SequenceArrow: SketchSequenceArrow,
   GroupFrame: SketchGroupFrame,
   lineLayer: () => ({}),
   entrance: sketchEntrance,

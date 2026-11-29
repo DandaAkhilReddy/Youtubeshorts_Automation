@@ -15,6 +15,8 @@ import type {HeaderProps} from '../chrome/Header';
 import type {HookProps} from '../chrome/Hook';
 import type {Entrance} from '../kit/entrance';
 import type {Box, Curve, Point} from '../kit/geometry';
+import type {MessageGeometry} from '../scenes/sequence/layout';
+import type {MessageState} from '../scenes/sequence/state';
 
 /** A box at one moment: its size and everything a storyboard can do to it, each strength from 0 to 1. */
 export type CardState = {
@@ -84,6 +86,15 @@ export type PacketProps = {
   halo?: number;
 };
 
+/** A message of a sequence scene at one moment: what it is, how far it has got, and where its line runs. */
+export type SequenceArrowProps = {
+  message: MessageState;
+  geometry: MessageGeometry;
+  /** How heavy the lines of this scene are: smaller in a crowded one. */
+  weight: number;
+  seed: number;
+};
+
 export type GroupFrameProps = {
   box: Box;
   label: string;
@@ -111,6 +122,11 @@ export type Design = {
   Wire: React.FC<WireProps>;
   /** A travelling message, in every kind of scene. SVG. */
   Packet: React.FC<PacketProps>;
+  /**
+   * The line and head of a message in a sequence scene, drawn as far as the message has got. The scene draws its
+   * label, the travelling dot and the cross of a failed message. SVG.
+   */
+  SequenceArrow: React.FC<SequenceArrowProps>;
   /** The frame around the boxes of a group, with its title. */
   GroupFrame: React.FC<GroupFrameProps>;
 

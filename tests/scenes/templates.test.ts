@@ -245,7 +245,7 @@ describe('applyTemplate', () => {
 });
 
 describe('designs', () => {
-  const PIECES = ['Backdrop', 'Header', 'Hook', 'EndCard', 'CardShell', 'CardIcon', 'cardInk', 'Wire', 'Packet', 'GroupFrame', 'lineLayer', 'entrance'] as const;
+  const PIECES = ['Backdrop', 'Header', 'Hook', 'EndCard', 'CardShell', 'CardIcon', 'cardInk', 'Wire', 'Packet', 'SequenceArrow', 'GroupFrame', 'lineLayer', 'entrance'] as const;
 
   it('has drawing code for every look, complete', () => {
     for (const id of TEMPLATE_IDS) {

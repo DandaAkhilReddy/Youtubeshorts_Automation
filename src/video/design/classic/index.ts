@@ -6,6 +6,7 @@ import {entrance} from '../../kit/entrance';
 import type {Design} from '../types';
 import {ClassicGroupFrame} from './GroupFrame';
 import {ClassicPacket} from './Packet';
+import {ClassicSequenceArrow} from './SequenceArrow';
 import {ClassicIcon, ClassicShell, classicInk} from './Shell';
 import {ClassicWire} from './Wire';
 
@@ -24,6 +25,7 @@ export const classic: Design = {
   cardInk: classicInk,
   Wire: ClassicWire,
   Packet: ClassicPacket,
+  SequenceArrow: ClassicSequenceArrow,
   GroupFrame: ClassicGroupFrame,
   lineLayer: () => ({}),
   entrance,
