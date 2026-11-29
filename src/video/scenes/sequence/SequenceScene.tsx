@@ -2,10 +2,11 @@ import React, {useMemo} from 'react';
 import {useCurrentFrame} from 'remotion';
 import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedSequence} from '../../../core/resolve';
+import {design} from '../../design';
 import {clamp01, lerp} from '../../kit/anim';
+import {chipBorder, chipEdge, chipRadius} from '../../kit/chip';
 import {angleOn, arrowHead, pointOn, type Point} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
-import {PacketHead} from '../../kit/Packet';
 import {hexToRgba, theme, type Rect} from '../../theme';
 import {HEAD_SIZE, MARK_RADIUS, layoutSequence, type MessageGeometry} from './layout';
 import {computeSequenceState, type MessageState} from './state';
@@ -66,8 +67,9 @@ type MessageProps = {message: MessageState; geometry: MessageGeometry; fontSize:
 const MessageArrow: React.FC<MessageProps> = ({message, geometry, weight}) => {
   const {path, ghost} = geometry;
   const {color, kind, fresh} = message;
-  const stroke = 3.5 * weight;
-  const headSize = HEAD_SIZE * weight;
+  const stroke = theme.stroke.width * weight;
+  // Heads grow with the look's lines, but only as far as the labels beside them leave room.
+  const headSize = HEAD_SIZE * weight * Math.min(1.3, theme.stroke.head);
   const head = clamp01(message.head);
   const tip = path.p1;
   const angle = angleOn(path, 1);
@@ -76,10 +78,16 @@ const MessageArrow: React.FC<MessageProps> = ({message, geometry, weight}) => {
   const drawn = Math.min(message.progress * path.length, path.length - inset);
   const dash = kind === 'reply' ? 13 * weight : null;
   const opacity = lerp(0.62, 1, fresh);
+  // In a look that outlines everything in one colour the arrow is drawn in it, over a band of the message's own colour.
+  const ink = theme.outline;
+  const line = ink ?? color;
 
   return (
     <g>
-      {fresh > 0.02 && drawn > 1 ? (
+      {ink && drawn > 1 ? (
+        <path d={path.d} fill="none" stroke={color} strokeWidth={stroke * 2.6} strokeLinecap="round" strokeDasharray={strokePattern(drawn, path.length, null, 0)} opacity={lerp(0.5, 1, fresh)} />
+      ) : null}
+      {!ink && fresh > 0.02 && drawn > 1 ? (
         <path d={path.d} fill="none" stroke={hexToRgba(color, 0.3 * fresh)} strokeWidth={stroke * 4} strokeLinecap="round" strokeDasharray={strokePattern(drawn, path.length, null, 0)} />
       ) : null}
       {ghost && head > 0.02 ? (
@@ -87,12 +95,12 @@ const MessageArrow: React.FC<MessageProps> = ({message, geometry, weight}) => {
       ) : null}
       <g opacity={opacity}>
         {drawn > 0.5 ? (
-          <path d={path.d} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={strokePattern(drawn, path.length, dash, 10 * weight)} />
+          <path d={path.d} fill="none" stroke={line} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={strokePattern(drawn, path.length, dash, 10 * weight)} />
         ) : null}
-        <circle cx={path.p0.x} cy={path.p0.y} r={5.5 * weight * clamp01(message.appear)} fill={color} />
-        {head > 0.02 && (kind === 'call' || kind === 'reply') ? <path d={arrowHead(tip, angle, headSize * (0.5 + 0.5 * message.head))} fill={color} opacity={head} /> : null}
+        <circle cx={path.p0.x} cy={path.p0.y} r={5.5 * weight * clamp01(message.appear)} fill={line} />
+        {head > 0.02 && (kind === 'call' || kind === 'reply') ? <path d={arrowHead(tip, angle, headSize * (0.5 + 0.5 * message.head))} fill={line} opacity={head} /> : null}
         {head > 0.02 && kind === 'async' ? (
-          <path d={openHead(tip, angle, headSize * 1.15 * (0.5 + 0.5 * message.head))} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" opacity={head} />
+          <path d={openHead(tip, angle, headSize * 1.15 * (0.5 + 0.5 * message.head))} fill="none" stroke={line} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" opacity={head} />
         ) : null}
       </g>
       {kind !== 'fail' && message.impact > 0.02 ? (
@@ -122,19 +130,23 @@ const MessageLabel: React.FC<MessageProps> = ({message, geometry, fontSize}) => 
   const {pill} = geometry;
   const {color, fresh} = message;
   const appear = clamp01(message.appear);
+  const solid = theme.chips.fill === 'solid';
+  const drop = theme.chips.drop;
   return (
     <g transform={`translate(${pill.cx.toFixed(1)}, ${pill.cy.toFixed(1)}) scale(${(0.8 + 0.2 * message.appear).toFixed(3)})`} opacity={appear}>
+      {drop > 0 ? <rect x={-pill.w / 2 + drop} y={-pill.h / 2 + drop} width={pill.w} height={pill.h} rx={chipRadius(pill.h * 0.3)} fill={chipEdge(color)} /> : null}
       <rect
         x={-pill.w / 2}
         y={-pill.h / 2}
         width={pill.w}
         height={pill.h}
-        rx={pill.h * 0.3}
-        fill={theme.chip}
-        stroke={hexToRgba(color, lerp(0.4, 1, fresh))}
-        strokeWidth={lerp(2, 2.5, fresh)}
+        rx={chipRadius(pill.h * 0.3)}
+        // A label that is no longer the newest calms down: its border thins, or its fill sinks back towards the chip colour.
+        fill={solid ? blend(theme.chip, color, lerp(0.6, 1, fresh)) : theme.chip}
+        stroke={theme.chips.borderColor ?? hexToRgba(color, lerp(0.4, 1, fresh))}
+        strokeWidth={chipBorder(lerp(2, 2.5, fresh))}
       />
-      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={blend(theme.textCalm, color, fresh)} style={{whiteSpace: 'pre'}}>
+      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={solid ? theme.onColor : blend(theme.textCalm, color, fresh)} style={{whiteSpace: 'pre'}}>
         {message.label}
       </text>
     </g>
@@ -145,14 +157,10 @@ const MessageDot: React.FC<MessageProps> = ({message, geometry, weight}) => {
   if (message.dot <= 0.01) return null;
   const {path} = geometry;
   const radius = 11 * weight;
-  const head = pointOn(path, message.progress);
-  const trail = [0.05, 0.1, 0.15, 0.2, 0.26].map((back) => pointOn(path, Math.max(0, message.progress - back)));
+  const Packet = design().Packet;
   return (
     <g opacity={message.dot}>
-      {trail.map((p, index) => (
-        <circle key={index} cx={p.x} cy={p.y} r={radius * (0.8 - index * 0.12)} fill={hexToRgba(message.color, 0.34 - index * 0.06)} />
-      ))}
-      <PacketHead x={head.x} y={head.y} r={radius} color={message.color} />
+      <Packet at={(back) => pointOn(path, Math.max(0, message.progress - back))} r={radius} color={message.color} />
     </g>
   );
 };
@@ -171,6 +179,8 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
+        {/* The lines are one group, which a design can give a filter of its own; text is kept out of it. */}
+        <g {...design().lineLayer()}>
         {layout.lifelines.map((lifeline) => {
           const actor = state.actors.find((entry) => entry.id === lifeline.id);
           if (!actor || actor.lifeline <= 0.001) return null;
@@ -178,8 +188,8 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
           const end = lerp(lifeline.top, lifeline.bottom, actor.lifeline);
           return (
             <g key={lifeline.id} opacity={clamp01(actor.appear)}>
-              <line x1={lifeline.x} y1={lifeline.top} x2={lifeline.x} y2={end} stroke={hexToRgba(actor.color, 0.42 + 0.3 * lit)} strokeWidth={3} strokeLinecap="round" strokeDasharray="3 12" />
-              <circle cx={lifeline.x} cy={end} r={5} fill={hexToRgba(actor.color, 0.7)} />
+              <line x1={lifeline.x} y1={lifeline.top} x2={lifeline.x} y2={end} stroke={hexToRgba(theme.outline ?? actor.color, 0.42 + 0.3 * lit)} strokeWidth={(3 * theme.stroke.width) / 3.5} strokeLinecap="round" strokeDasharray="3 12" />
+              <circle cx={lifeline.x} cy={end} r={5} fill={hexToRgba(theme.outline ?? actor.color, 0.7)} />
             </g>
           );
         })}
@@ -187,6 +197,7 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
         {drawn.map((props) => (
           <MessageArrow key={props.message.index} {...props} />
         ))}
+        </g>
         {drawn.map((props) => (
           <MessageLabel key={props.message.index} {...props} />
         ))}

@@ -1,3 +1,4 @@
+import {CLASSIC} from './classic';
 import type {Look} from './types';
 
 /** The look the project started with: neon on deep navy. */
@@ -5,6 +6,7 @@ export const midnight: Look = {
   id: 'midnight',
   title: 'Midnight',
   about: 'Deep navy with a drifting dot grid, glowing neon boxes, messages as bright dots that bounce in.',
+  ...CLASSIC,
   colors: {
     cyan: '#22D3EE',
     violet: '#A78BFA',
@@ -32,6 +34,6 @@ export const midnight: Look = {
   cardSheen: 'rgba(255, 255, 255, 0.06)',
   glow: 1,
   accent: null,
-  card: {radius: 28, border: 3.5, rest: 0.55, fill: 'gradient'},
+  card: {radius: 28, border: 3.5, rest: 0.55, fill: 'gradient', surface: 'panel', tint: 0},
   motion: {bounce: true, entrance: 'pop', packet: 'dot'},
 };

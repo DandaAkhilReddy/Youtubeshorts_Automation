@@ -5,8 +5,8 @@ import type {ResolvedRing} from '../../../core/resolve';
 import {clamp01} from '../../kit/anim';
 import {boxExit, onCircle} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
+import {design} from '../../design';
 import {NodeCard} from '../../kit/NodeCard';
-import {PacketHead} from '../../kit/Packet';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
 import {arcPath, layoutRing} from './layout';
 import {computeRingState, mixHex} from './state';
@@ -48,6 +48,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
     return d;
   }, [centre, radius]);
 
+  const Packet = design().Packet;
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
@@ -112,7 +113,6 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
           const from = path.from;
           const travelled = path.span * walk.t;
           const headAngle = from + travelled;
-          const head = onCircle(centre, radius, headAngle);
           const stepDegrees = (TRAIL_SPACING / circumference) * 360;
           return (
             <g key={walk.key}>
@@ -124,12 +124,8 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
               ) : null}
               {walk.head > 0.01 ? (
                 <g opacity={walk.head}>
-                  {[1, 2, 3, 4].map((n) => {
-                    const back = Math.min(travelled, n * stepDegrees);
-                    const p = onCircle(centre, radius, headAngle - back);
-                    return <circle key={n} cx={p.x} cy={p.y} r={WALKER_RADIUS * (0.86 - n * 0.12)} fill={hexToRgba(walk.color, 0.4 - n * 0.07)} />;
-                  })}
-                  <PacketHead x={head.x} y={head.y} r={WALKER_RADIUS} color={walk.color} halo={0.24} />
+                  {/* The tail follows the ring: a twentieth of the way back is one step of the tail. */}
+                  <Packet at={(back) => onCircle(centre, radius, headAngle - Math.min(travelled, (back / 0.05) * stepDegrees))} r={WALKER_RADIUS} color={walk.color} halo={0.24} />
                 </g>
               ) : null}
             </g>

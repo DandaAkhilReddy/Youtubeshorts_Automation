@@ -21,6 +21,12 @@ const FONTS = [
   ['anek-devanagari', ['devanagari'], [600, 800]],
   ['anek-telugu', ['telugu'], [600, 800]],
   ['jetbrains-mono', ['latin'], [500, 700]],
+  // Display faces: each belongs to one design, which sets its title, hook and end card in it.
+  ['archivo-black', ['latin'], [400]],
+  ['sora', ['latin'], [700]],
+  ['baloo-2', ['latin'], [800]],
+  ['shantell-sans', ['latin'], [700]],
+  ['unbounded', ['latin'], [800]],
 ];
 
 // Fonts that diagram text is measured in: [name used by the layout code, package, weight, what it is for].
@@ -28,6 +34,16 @@ const MEASURED = [
   ['latin', 'anek-latin', 700, 'Anek Latin 700: box labels and callouts'],
   ['heavy', 'anek-latin', 800, 'Anek Latin 800: the title and the opening hook'],
   ['mono', 'jetbrains-mono', 700, 'JetBrains Mono: technical labels (500 and 700 share their widths)'],
+];
+// Display faces, measured too: [name used by the layout code, package, weight, what it is for]. A design fits its
+// title with these widths. They take no part in deciding which characters are allowed on screen: a text that needs
+// a character one of them lacks is set in Anek Latin instead (see `canDraw` in src/video/kit/text.ts).
+const DISPLAY = [
+  ['archivo', 'archivo-black', 400, 'Archivo Black: display face of the "pop" design'],
+  ['sora', 'sora', 700, 'Sora 700: display face of the "glass" design'],
+  ['baloo', 'baloo-2', 800, 'Baloo 2 800: display face of the "blocks" design'],
+  ['shantell', 'shantell-sans', 700, 'Shantell Sans 700: display and label face of the "sketch" design'],
+  ['unbounded', 'unbounded', 800, 'Unbounded 800: display face of the "vivid" design'],
 ];
 // Every face on-screen English text can be set in. A character has to exist in all of them to be allowed.
 const LATIN_FACES = [
@@ -183,6 +199,12 @@ const tables = MEASURED.map(([name, pkg, weight, purpose]) => {
   const widths = drawable.map((code) => advances.get(`${pkg}-${weight}`).get(code));
   return `  /** ${purpose}. */\n  ${name}: [${widths.join(', ')}],`;
 });
+// A display face may lack a character the label fonts have: its width is then -1.
+const displayTables = DISPLAY.map(([name, pkg, weight, purpose]) => {
+  const own = readAdvances(woff(pkg, weight));
+  const widths = drawable.map((code) => own.get(code) ?? -1);
+  return `  /** ${purpose}. */\n  ${name}: [${widths.join(', ')}],`;
+});
 
 fs.writeFileSync(
   path.join(root, 'src', 'video', 'kit', 'metrics.gen.ts'),
@@ -195,9 +217,17 @@ export const METRIC_CHARS = ${JSON.stringify(chars)};
 export const METRIC_WIDTHS = {
 ${tables.join('\n')}
 } as const;
+
+/**
+ * The same for the display faces, which only titles and other large text are set in. A width of -1 marks a
+ * character the face cannot draw.
+ */
+export const DISPLAY_WIDTHS = {
+${displayTables.join('\n')}
+} as const;
 `,
 );
-console.log(`Wrote src/video/kit/metrics.gen.ts with the widths of ${drawable.length} characters in ${MEASURED.length} fonts`);
+console.log(`Wrote src/video/kit/metrics.gen.ts with the widths of ${drawable.length} characters in ${MEASURED.length} label fonts and ${DISPLAY.length} display faces`);
 
 fs.writeFileSync(
   path.join(root, 'src', 'core', 'glyphs.gen.ts'),

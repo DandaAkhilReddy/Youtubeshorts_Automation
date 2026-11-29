@@ -1,6 +1,7 @@
 import React from 'react';
 import {hexToRgba, shadowColor, theme} from '../theme';
 import {clamp01} from './anim';
+import {chipBorder, chipDrop, chipEdge, chipFace, chipRadius} from './chip';
 import {calloutFontSize} from './text';
 
 // The sizes of a callout are plain arithmetic and live with the other text measurements.
@@ -48,6 +49,7 @@ export type CalloutProps = {
  */
 export const Callout: React.FC<CalloutProps> = ({text, x, y, color, appear, maxWidth}) => {
   if (appear <= 0.001) return null;
+  const face = chipFace(color, 0.94);
   return (
     <div
       style={{
@@ -57,10 +59,10 @@ export const Callout: React.FC<CalloutProps> = ({text, x, y, color, appear, maxW
         transform: `translate(-50%, -50%) scale(${(0.8 + 0.2 * appear).toFixed(3)})`,
         opacity: clamp01(appear),
         padding: '10px 22px',
-        borderRadius: 16,
-        background: hexToRgba(theme.chip, 0.94),
-        border: `2.5px solid ${color}`,
-        color,
+        borderRadius: chipRadius(16),
+        background: face.fill,
+        border: `${chipBorder(2.5)}px solid ${chipEdge(color)}`,
+        color: face.text,
         fontFamily: theme.fontLatin,
         fontWeight: 700,
         fontSize: calloutFontSize(text, maxWidth),
@@ -71,7 +73,7 @@ export const Callout: React.FC<CalloutProps> = ({text, x, y, color, appear, maxW
         boxSizing: 'border-box',
         textAlign: 'center',
         textWrap: 'balance',
-        boxShadow: `0 10px 30px ${shadowColor(0.5)}, 0 0 26px ${hexToRgba(color, 0.25 * theme.glow)}`,
+        boxShadow: chipDrop() ?? `0 10px 30px ${shadowColor(0.5)}, 0 0 26px ${hexToRgba(color, 0.25 * theme.glow)}`,
       }}
     >
       {text}

@@ -1,3 +1,4 @@
+import {CLASSIC} from './classic';
 import type {Look} from './types';
 
 /** A phosphor screen: green on black, hard edges. */
@@ -5,6 +6,7 @@ export const terminal: Look = {
   id: 'terminal',
   title: 'Terminal',
   about: 'Black screen with scan lines, sharp-cornered boxes in phosphor green, amber and red that flicker on, messages as square blocks.',
+  ...CLASSIC,
   colors: {
     cyan: '#22D3EE',
     violet: '#A3E635',
@@ -32,6 +34,6 @@ export const terminal: Look = {
   cardSheen: 'rgba(134, 239, 172, 0.05)',
   glow: 1.1,
   accent: 'green',
-  card: {radius: 4, border: 2.5, rest: 0.85, fill: 'gradient'},
+  card: {radius: 4, border: 2.5, rest: 0.85, fill: 'gradient', surface: 'panel', tint: 0},
   motion: {bounce: false, entrance: 'snap', packet: 'square'},
 };

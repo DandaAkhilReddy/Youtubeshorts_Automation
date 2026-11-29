@@ -1,5 +1,21 @@
 import type {TemplateId} from '../../core/brand';
 import type {ColorName} from '../../core/storyboard';
+import type {FontName} from '../kit/text';
+
+/**
+ * Who draws the boxes, the lines, the messages and the header. The first five looks share the "classic" drawing
+ * code and differ in colours and motion; each of the others has drawing code of its own in src/video/design.
+ */
+export type DesignId = 'classic' | 'pop' | 'glass' | 'blocks' | 'sketch' | 'vivid';
+
+/** A typeface a design sets text in. */
+export type Face = {
+  /** CSS font-family, ending in the label font as a fallback. */
+  family: string;
+  weight: number;
+  /** Its table of character widths in src/video/kit/text.ts. */
+  metrics: FontName;
+};
 
 /**
  * Everything that makes one template look and move the way it does. A template
@@ -12,6 +28,16 @@ export type Look = {
   title: string;
   /** One line on what it looks like. */
   about: string;
+  /** The drawing code this look uses. */
+  design: DesignId;
+
+  /** The face of the title, the hook and the end card. Null for the label font at its heaviest. */
+  display: Face | null;
+  /**
+   * A face for the labels of boxes. Null for the label font. A label is always fitted to its box with the label
+   * font's widths; in another face it is then drawn at the largest size that is no wider, so it still fits.
+   */
+  labelFace: (Face & {/** Largest size relative to the fitted one. */ max: number}) | null;
 
   /**
    * What the storyboard's colour names look like on this background. Red stays
@@ -41,6 +67,11 @@ export type Look = {
   onColor: string;
   /** The bright centre of a travelling dot. */
   spark: string;
+  /**
+   * One colour that every coloured shape is outlined in, when that outline is what sets shapes off from the
+   * background. Null when shapes stand out by their own colour.
+   */
+  outline: string | null;
 
   /** Colour of drop shadows, as "r, g, b". */
   shadowRgb: string;
@@ -66,6 +97,36 @@ export type Look = {
     rest: number;
     /** "gradient" fills the card with `panelTop` to `panel`; "outline" leaves it almost see-through, like a drawing. */
     fill: 'gradient' | 'outline';
+    /**
+     * What the label of a box is written on, which is what it has to be readable against: "panel" is the card
+     * fill above, in `text`; "color" is the box's own colour, in `onColor`; "tint" is `panel` with `tint` of the
+     * box's colour mixed in, in `text`. src/video/templates/surfaces.ts turns this into colours.
+     */
+    surface: 'panel' | 'color' | 'tint';
+    /** For "tint": the share of the box's colour, 0 to 1. */
+    tint: number;
+  };
+
+  /** The small boxes of text drawn over the picture: message labels, arrow labels, stored rows, notes, badges. */
+  chips: {
+    /** Corners: 1 as the first design draws them, 0 square. */
+    round: number;
+    /** Border width relative to the first design. */
+    border: number;
+    /** One colour for every border, or null for each chip's own colour. */
+    borderColor: string | null;
+    /** A hard shadow under each chip, in px down and to the right. 0 for none. */
+    drop: number;
+    /** "plain": filled with `chip`, text in the chip's own colour. "solid": filled with its own colour, text in `onColor`. */
+    fill: 'plain' | 'solid';
+  };
+
+  /** The lines of a diagram. */
+  stroke: {
+    /** Width of an arrow in px. */
+    width: number;
+    /** Size of arrowheads relative to the first design. */
+    head: number;
   };
 
   motion: {

@@ -1,3 +1,4 @@
+import {CLASSIC} from './classic';
 import type {Look} from './types';
 
 /** Warm and loud: plum sky going to orange. */
@@ -5,6 +6,7 @@ export const sunset: Look = {
   id: 'sunset',
   title: 'Sunset',
   about: 'Plum-to-orange evening sky, dark rounded cards with warm colours, bouncy pop-ins and glowing dots.',
+  ...CLASSIC,
   colors: {
     cyan: '#5EEAD4',
     violet: '#C4A5FF',
@@ -32,6 +34,6 @@ export const sunset: Look = {
   cardSheen: 'rgba(255, 255, 255, 0.07)',
   glow: 1,
   accent: 'amber',
-  card: {radius: 36, border: 3.5, rest: 0.62, fill: 'gradient'},
+  card: {radius: 36, border: 3.5, rest: 0.62, fill: 'gradient', surface: 'panel', tint: 0},
   motion: {bounce: true, entrance: 'pop', packet: 'dot'},
 };

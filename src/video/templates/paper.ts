@@ -1,3 +1,4 @@
+import {CLASSIC} from './classic';
 import type {Look} from './types';
 
 /** A light page: ink on warm paper. */
@@ -5,6 +6,7 @@ export const paper: Look = {
   id: 'paper',
   title: 'Paper',
   about: 'Warm off-white page, white cards with soft shadows and dark text, strong ink colours, boxes that slide up into place.',
+  ...CLASSIC,
   colors: {
     cyan: '#0E7490',
     violet: '#7C3AED',
@@ -32,6 +34,6 @@ export const paper: Look = {
   cardSheen: 'rgba(255, 255, 255, 0)',
   glow: 0.45,
   accent: 'blue',
-  card: {radius: 22, border: 3.5, rest: 0.85, fill: 'gradient'},
+  card: {radius: 22, border: 3.5, rest: 0.85, fill: 'gradient', surface: 'panel', tint: 0},
   motion: {bounce: false, entrance: 'rise', packet: 'dot'},
 };

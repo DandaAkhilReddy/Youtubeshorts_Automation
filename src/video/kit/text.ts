@@ -5,20 +5,29 @@
  * computed to be: capitals are not mistaken for average letters.
  */
 import {TYPE, type Rect} from '../theme';
-import {METRIC_CHARS, METRIC_WIDTHS} from './metrics.gen';
+import {DISPLAY_WIDTHS, METRIC_CHARS, METRIC_WIDTHS} from './metrics.gen';
 
 /** "latin" is the label font at weight 700, "heavy" the same family at 800 (title, hook), "mono" the technical font. */
-export type FontName = keyof typeof METRIC_WIDTHS;
+export type LabelFont = keyof typeof METRIC_WIDTHS;
+/** The display faces: each is the title face of one design. */
+export type DisplayFont = keyof typeof DISPLAY_WIDTHS;
+export type FontName = LabelFont | DisplayFont;
 
 const WIDTHS = Object.fromEntries(
-  Object.entries(METRIC_WIDTHS).map(([font, widths]) => [font, new Map(Array.from(METRIC_CHARS, (char, index) => [char, widths[index]!]))]),
+  Object.entries({...METRIC_WIDTHS, ...DISPLAY_WIDTHS}).map(([font, widths]) => [font, new Map(Array.from(METRIC_CHARS, (char, index) => [char, widths[index]!]))]),
 ) as Record<FontName, Map<string, number>>;
 
 /**
  * Width assumed for a character the fonts cannot draw, in thousandths of an em:
  * that of a wide capital. The validator keeps such characters off the screen.
  */
-const UNKNOWN: Record<FontName, number> = {latin: 700, heavy: 720, mono: 600};
+const UNKNOWN: Record<FontName, number> = {latin: 700, heavy: 720, mono: 600, archivo: 950, sora: 900, baloo: 800, shantell: 880, unbounded: 1100};
+
+/**
+ * Whether a face has every character of `text`. Only a display face can lack one (the label fonts define what is
+ * allowed on screen); a text it cannot draw whole is set in the label font instead, so that no line mixes two faces.
+ */
+export const canDraw = (text: string, font: FontName): boolean => Array.from(text).every((char) => (WIDTHS[font].get(char) ?? -1) >= 0);
 
 export type Fitted = {lines: string[]; fontSize: number};
 
@@ -26,7 +35,10 @@ export type Fitted = {lines: string[]; fontSize: number};
 export function textWidth(text: string, fontSize: number, font: FontName = 'latin'): number {
   const widths = WIDTHS[font];
   let units = 0;
-  for (const char of text) units += widths.get(char) ?? UNKNOWN[font];
+  for (const char of text) {
+    const width = widths.get(char);
+    units += width === undefined || width < 0 ? UNKNOWN[font] : width;
+  }
   return (units * fontSize) / 1000;
 }
 

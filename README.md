@@ -82,7 +82,9 @@ The video is a fixed 1770 frames. The audio is assembled by sample index to exac
 
 ## Templates: the look of the channel
 
-A template is the look of a video: its background, its colours, the shape of its boxes and the way things move. It never changes what is drawn or when, so one storyboard gives the same diagram, in step with the same voice, in every template.
+A template is the look of a video. It never changes what is drawn or when, so one storyboard gives the same diagram, in step with the same voice, in every template.
+
+The first five share one design and differ in background, colours, the shape of the boxes and the way things move. The other five are designs of their own: each draws its boxes, arrows, messages, header and backdrop its own way, and sets its title in its own typeface.
 
 | Template | What it looks like |
 |---|---|
@@ -91,6 +93,11 @@ A template is the look of a video: its background, its colours, the shape of its
 | `paper` | Warm off-white page, white cards with soft shadows and dark text, strong ink colours, boxes that slide up into place |
 | `sunset` | Plum-to-orange evening sky, dark rounded cards with warm colours, bouncy pop-ins and glowing dots |
 | `terminal` | Black screen with scan lines, sharp-cornered boxes in phosphor green, amber and red that flicker on, messages as square blocks |
+| `pop` | Signal yellow with flat, bright boxes in thick black outlines and hard shadows, a heavy poster title, boxes that slam into place |
+| `glass` | Frosted-glass cards floating over a slow aurora, icons in glowing bubbles, messages as comets of light |
+| `blocks` | Raised 3D blocks on a pale floor that press down like keys when a message lands, chunky rounded lines and a friendly rounded title |
+| `sketch` | A whiteboard: boxes and arrows in hand-drawn marker lines that draw themselves in and keep a slight wobble, highlighter fills, hand-lettered text |
+| `vivid` | Boxes filled with deep colour gradients on near-black, joined by thick cables that light up as data streams through them, a wide heavy title |
 
 To compare them on a real video:
 
@@ -100,7 +107,7 @@ npm run yts -- templates load-balancing -l en
 
 That writes one sample per template to `out/load-balancing/en/templates/<name>/`, with the recorded voice when there is one and without a voice otherwise. It never spends credits, and a sample can never be uploaded. To choose, set `"template"` under `"brand"` in `config/channel.json`; every video made after that uses it. A video you made before choosing is still in the old look, and `upload` refuses it for that reason: produce the topic again to redraw it (`--cached` reuses its voice, so it costs nothing).
 
-A template is one file in `src/video/templates/` plus a background in `src/video/chrome/backgrounds/`. `tests/scenes/templates.test.ts` holds every template to the same legibility rules: text against what it is written on, each colour against cards and background, red for failure and green for success.
+A template is one file of settings in `src/video/templates/`. Its drawing code is a design in `src/video/design/`: a design is handed the place and the state of every box, line and message by the shared layout, and only decides how to draw it, so what `validate` measured holds in every design. `tests/scenes/templates.test.ts` holds every template to the same legibility rules: text against what it is written on, each colour against cards and background, red for failure and green for success.
 
 ## Languages and voices
 

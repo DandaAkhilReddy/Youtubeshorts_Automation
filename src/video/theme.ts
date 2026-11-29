@@ -23,6 +23,8 @@ const themeOf = (look: Look): Theme => ({
   ...look,
   colors: {...look.colors},
   card: {...look.card},
+  chips: {...look.chips},
+  stroke: {...look.stroke},
   motion: {...look.motion},
   ok: look.colors.green,
   fail: look.colors.red,

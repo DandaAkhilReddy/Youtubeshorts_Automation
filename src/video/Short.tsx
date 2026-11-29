@@ -1,11 +1,10 @@
 import React, {useMemo} from 'react';
 import {AbsoluteFill, Sequence} from 'remotion';
 import type {RenderProps} from '../core/resolve';
-import {Background} from './chrome/Background';
 import {Captions} from './chrome/Captions';
-import {END_CARD_DELAY, EndCard} from './chrome/EndCard';
-import {Header} from './chrome/Header';
-import {HOOK_FRAMES, Hook} from './chrome/Hook';
+import {END_CARD_DELAY} from './chrome/EndCard';
+import {HOOK_FRAMES} from './chrome/Hook';
+import {design} from './design';
 import './fonts.gen';
 import {SceneVisual} from './scenes/SceneVisual';
 import {samePicture} from './scenes/carry';
@@ -19,6 +18,8 @@ import {STAGE, STAGE_WITH_CAPTIONS, accentColor, applyTemplate} from './theme';
 export const Short: React.FC<RenderProps> = (props) => {
   // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template.
   applyTemplate(props.brand.template);
+  // The design of that template draws the backdrop, the header, the hook and the end card; the scenes ask it for the rest.
+  const {Defs, Backdrop, Header, Hook, EndCard} = design();
   const accent = accentColor(props.brand.accent);
   const stage = props.brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE;
   const lastIndex = props.scenes.length - 1;
@@ -29,7 +30,14 @@ export const Short: React.FC<RenderProps> = (props) => {
 
   return (
     <AbsoluteFill>
-      <Background accent={accent} />
+      <Backdrop accent={accent} />
+      {Defs ? (
+        <svg width={0} height={0} style={{position: 'absolute'}}>
+          <defs>
+            <Defs />
+          </defs>
+        </svg>
+      ) : null}
       <Header seriesName={props.brand.seriesName} kicker={props.kicker} title={props.title} episode={props.episode} accent={accent} />
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate'}}>

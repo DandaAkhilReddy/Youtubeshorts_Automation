@@ -1,11 +1,14 @@
 import React from 'react';
 import type {NodeKind} from '../../core/storyboard';
-import {TYPE, borderStrength, cardFill, hexToRgba, shadowColor, theme} from '../theme';
+import {design} from '../design';
+import {TYPE, hexToRgba, theme} from '../theme';
 import {clamp01} from './anim';
-import {entrance} from './entrance';
+import {chipBorder, chipDrop, chipEdge, chipRadius} from './chip';
 import type {Box} from './geometry';
-import {KindIcon, StatusMark} from './icons';
+import {StatusMark} from './icons';
 import {BADGE, CARD, MARK, fitCardText, cardIconSize} from './card';
+import {seedOf} from './seed';
+import {canDraw, textWidth} from './text';
 
 export type NodeCardProps = {
   box: Box;
@@ -37,9 +40,25 @@ export type NodeCardProps = {
 export const ROW_SIZE = TYPE.small;
 
 /**
+ * How a label that was fitted in the label font is set in the look's own label
+ * face: at the largest size at which no line is wider than it was fitted to be,
+ * so it still fits its box. A label the face cannot draw whole stays in the
+ * label font.
+ */
+export function labelSetting(lines: readonly string[], fontSize: number): {fontFamily: string; fontWeight: number; fontSize: number} {
+  const face = theme.labelFace;
+  if (!face || !lines.every((line) => canDraw(line, face.metrics))) return {fontFamily: theme.fontLatin, fontWeight: 700, fontSize};
+  const room = Math.min(face.max, ...lines.map((line) => textWidth(line, 1, 'latin') / Math.max(0.001, textWidth(line, 1, face.metrics))));
+  return {fontFamily: face.family, fontWeight: face.weight, fontSize: fontSize * room};
+}
+
+/**
  * One box in a diagram: icon, label, optional second line, with every state a
  * storyboard can put it in (highlighted, dimmed, failed, badged, holding data).
  * Used by every scene type so boxes look the same everywhere.
+ *
+ * What is in the box and how large it is set is decided here, the same in every
+ * design. The design of the look in use draws the box itself.
  */
 export const NodeCard: React.FC<NodeCardProps> = ({
   box,
@@ -64,15 +83,18 @@ export const NodeCard: React.FC<NodeCardProps> = ({
 }) => {
   if (appear <= 0.001) return null;
 
-  const ring = glowColor ?? color;
+  const drawing = design();
   const energy = clamp01(glow + pulse + changed);
   const down = failed > 0.5;
-  const borderColor = down ? hexToRgba(theme.fail, 0.9) : hexToRgba(color, borderStrength(energy));
+  const seed = seedOf(label);
+  const ink = drawing.cardInk({color, failed, energy});
   const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub, {labelMax, height: box.h});
   const iconSize = cardIconSize(box.h, textHeight, scale);
-  const coming = entrance(appear);
+  const coming = drawing.entrance(appear);
   const transformScale = coming.scale * (1 + 0.05 * pulse + 0.035 * glow + 0.06 * changed);
   const faded = 1 - 0.72 * dim;
+  const setting = labelSetting(fitted.lines, fitted.fontSize);
+  const drop = chipDrop();
 
   return (
     <div
@@ -83,56 +105,52 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         width: box.w,
         height: box.h,
         opacity: coming.opacity,
-        transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px) scale(${transformScale.toFixed(4)})`,
+        transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px)${coming.rotate ? ` rotate(${coming.rotate.toFixed(2)}deg)` : ''} scale(${transformScale.toFixed(4)})`,
       }}
     >
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          opacity: faded,
-          clipPath: coming.clip,
-          borderRadius: theme.card.radius * Math.max(scale, 0.75),
-          background: cardFill(),
-          border: `${theme.card.border}px solid ${borderColor}`,
-          boxShadow: [
-            `0 14px 36px ${shadowColor(0.55)}`,
-            `0 0 ${18 + 46 * energy}px ${hexToRgba(down ? theme.fail : ring, (0.14 + 0.5 * energy) * theme.glow)}`,
-            `inset 0 1px 0 ${theme.cardSheen}`,
-          ].join(', '),
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 4,
-        }}
+      <drawing.CardShell
+        w={box.w}
+        h={box.h}
+        scale={scale}
+        color={color}
+        glowColor={glowColor ?? color}
+        glow={glow}
+        pulse={pulse}
+        changed={changed}
+        energy={energy}
+        failed={failed}
+        dim={dim}
+        appear={appear}
+        clip={coming.clip}
+        seed={seed}
       >
-        {iconSize > 0 ? (
-          <div style={{opacity: 1 - 0.65 * failed, filter: down ? 'grayscale(1)' : undefined}}>
-            <KindIcon kind={kind} size={iconSize} color={color} strokeWidth={3} />
+        <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4}}>
+          {iconSize > 0 ? (
+            <div style={{opacity: 1 - 0.65 * failed, filter: down ? 'grayscale(1)' : undefined}}>
+              <drawing.CardIcon kind={kind} size={iconSize} color={ink.icon} boxColor={color} seed={seed} />
+            </div>
+          ) : null}
+          <div
+            style={{
+              ...setting,
+              // The line keeps the height it was fitted with, whatever face and size the label is drawn in.
+              lineHeight: setting.fontSize === fitted.fontSize ? CARD.lineHeight : `${(fitted.fontSize * CARD.lineHeight).toFixed(2)}px`,
+              color: ink.label,
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {fitted.lines.map((line, index) => (
+              <div key={index}>{line}</div>
+            ))}
           </div>
-        ) : null}
-        <div
-          style={{
-            fontFamily: theme.fontLatin,
-            fontWeight: 700,
-            fontSize: fitted.fontSize,
-            lineHeight: CARD.lineHeight,
-            color: down ? hexToRgba(theme.fail, 0.92) : theme.text,
-            textAlign: 'center',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {fitted.lines.map((line, index) => (
-            <div key={index}>{line}</div>
-          ))}
+          {sub ? (
+            <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: CARD.subLineHeight, color: ink.sub, whiteSpace: 'nowrap'}}>
+              {sub}
+            </div>
+          ) : null}
         </div>
-        {sub ? (
-          <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: CARD.subLineHeight, color: theme.textDim, whiteSpace: 'nowrap'}}>
-            {sub}
-          </div>
-        ) : null}
-      </div>
+      </drawing.CardShell>
 
       {failed > 0.02 && iconSize > 0 ? (
         <div
@@ -155,7 +173,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             right: -BADGE.overhangX,
             top: -BADGE.overhangY,
             padding: `${BADGE.padY}px ${BADGE.padX}px`,
-            borderRadius: 999,
+            borderRadius: 999 * Math.min(1, theme.chips.round),
             background: badge.color,
             color: theme.onColor,
             fontFamily: theme.fontMono,
@@ -163,7 +181,9 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             fontSize: BADGE.fontSize,
             lineHeight: BADGE.lineHeight,
             whiteSpace: 'nowrap',
-            boxShadow: `0 6px 18px ${hexToRgba(badge.color, 0.45)}`,
+            // An outline is drawn outside the badge, so that it stays the size the layout measured.
+            outline: theme.chips.borderColor ? `${chipBorder(2.5)}px solid ${theme.chips.borderColor}` : undefined,
+            boxShadow: drop ?? `0 6px 18px ${hexToRgba(badge.color, 0.45)}`,
             // A badge stays legible even when its node is dimmed: it is usually why the node was dimmed.
             opacity: 0.55 + 0.45 * faded,
             transform: `scale(${badge.appear.toFixed(3)})`,
@@ -181,9 +201,10 @@ export const NodeCard: React.FC<NodeCardProps> = ({
               key={index}
               style={{
                 padding: '2px 12px',
-                borderRadius: 10,
+                borderRadius: chipRadius(10),
                 background: hexToRgba(theme.chip, 0.94),
-                border: `2px solid ${hexToRgba(color, 0.6)}`,
+                border: `${chipBorder(2)}px solid ${theme.chips.borderColor ?? hexToRgba(color, 0.6)}`,
+                boxShadow: drop ?? undefined,
                 color: theme.text,
                 fontFamily: theme.fontMono,
                 fontWeight: 500,
@@ -211,7 +232,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             height: MARK.size,
             borderRadius: '50%',
             background: theme.chip,
-            border: `3.5px solid ${mark.type === 'ok' ? theme.ok : theme.fail}`,
+            border: `3.5px solid ${chipEdge(mark.type === 'ok' ? theme.ok : theme.fail)}`,
+            boxShadow: drop ?? undefined,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

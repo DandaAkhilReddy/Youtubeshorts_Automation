@@ -12,7 +12,9 @@ export const HOOK_FRAMES = 76;
  * first second of a Short decides whether it gets watched, and leaves as soon as
  * the diagram starts doing the talking.
  */
-export const Hook: React.FC<{text: string; accent: string; stage: Rect}> = ({text, accent, stage}) => {
+export type HookProps = {text: string; accent: string; stage: Rect};
+
+export const Hook: React.FC<HookProps> = ({text, accent, stage}) => {
   const frame = useCurrentFrame();
   if (frame >= HOOK_FRAMES) return null;
   const centre = calloutCentre(stage);

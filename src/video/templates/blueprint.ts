@@ -1,3 +1,4 @@
+import {CLASSIC} from './classic';
 import type {Look} from './types';
 
 /** An engineering drawing: pale lines on blueprint blue. */
@@ -5,6 +6,7 @@ export const blueprint: Look = {
   id: 'blueprint',
   title: 'Blueprint',
   about: 'Blueprint blue with a drawing grid, boxes as pale outlines with square corners that are drawn in from the left, messages as rings.',
+  ...CLASSIC,
   colors: {
     cyan: '#67E8F9',
     violet: '#D8B4FE',
@@ -32,6 +34,6 @@ export const blueprint: Look = {
   cardSheen: 'rgba(255, 255, 255, 0.08)',
   glow: 0.7,
   accent: 'cyan',
-  card: {radius: 8, border: 2.5, rest: 0.9, fill: 'outline'},
+  card: {radius: 8, border: 2.5, rest: 0.9, fill: 'outline', surface: 'panel', tint: 0},
   motion: {bounce: false, entrance: 'wipe', packet: 'ring'},
 };

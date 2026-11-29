@@ -20,7 +20,16 @@ export function endCardScale(line: string, handle: string | null, stage: Rect): 
 }
 
 /** A small pill that slides in once the narration has finished. The diagram stays on screen behind it. */
-export const EndCard: React.FC<{from: number; line: string; handle: string | null; accent: string; stage: Rect}> = ({from, line, handle, accent, stage}) => {
+export type EndCardProps = {
+  /** The frame of the last spoken word. */
+  from: number;
+  line: string;
+  handle: string | null;
+  accent: string;
+  stage: Rect;
+};
+
+export const EndCard: React.FC<EndCardProps> = ({from, line, handle, accent, stage}) => {
   const frame = useCurrentFrame();
   const appear = pop(frame, from + END_CARD_DELAY);
   if (appear <= 0.01) return null;

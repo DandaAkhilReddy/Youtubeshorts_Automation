@@ -5,7 +5,7 @@ import type {ResolvedLog} from '../../../core/resolve';
 import {clamp01, lerp} from '../../kit/anim';
 import {arrowHead} from '../../kit/geometry';
 import {StatusMark} from '../../kit/icons';
-import {PacketHead} from '../../kit/Packet';
+import {design} from '../../design';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {COLOR_HEX, calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
 import {LaneLabel} from './LaneLabel';
@@ -382,13 +382,10 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
           const from = {x: cellCentre(layout, packet.from, packet.slot).x, y: copyRun(layout, packet.from, packet.to, packet.slot).edge};
           const to = cellCentre(layout, packet.to, packet.slot);
           const at = (t: number): number => lerp(from.y, to.y, clamp01(t));
-          const y = at(packet.t);
-          return (
+          const Packet = design().Packet;
+  return (
             <g key={packet.key} opacity={packet.opacity}>
-              {[0.05, 0.1, 0.15, 0.2, 0.26].map((back, i) => (
-                <circle key={i} cx={from.x} cy={at(packet.t - back)} r={r * (0.8 - i * 0.12)} fill={hexToRgba(packet.color, 0.34 - i * 0.06)} />
-              ))}
-              <PacketHead x={from.x} y={y} r={r} color={packet.color} />
+              <Packet at={(back) => ({x: from.x, y: at(packet.t - back)})} r={r} color={packet.color} />
             </g>
           );
         })}

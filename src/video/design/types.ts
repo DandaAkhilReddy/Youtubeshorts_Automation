@@ -1,0 +1,121 @@
+/**
+ * What a design draws. A design is the drawing code behind a look: how a box is
+ * built, what a line and a travelling message look like, how the header is set.
+ *
+ * It never decides where anything is or when anything happens. Every piece is
+ * handed a place and a state that the shared layout and the scene's state
+ * function worked out, and draws that. So one storyboard gives the same picture,
+ * in step with the same voice, in every design, and what `validate` measured
+ * holds in all of them.
+ */
+import type React from 'react';
+import type {NodeKind} from '../../core/storyboard';
+import type {EndCardProps} from '../chrome/EndCard';
+import type {HeaderProps} from '../chrome/Header';
+import type {HookProps} from '../chrome/Hook';
+import type {Entrance} from '../kit/entrance';
+import type {Box, Curve, Point} from '../kit/geometry';
+
+/** A box at one moment: its size and everything a storyboard can do to it, each strength from 0 to 1. */
+export type CardState = {
+  w: number;
+  h: number;
+  /** Size of the box's icon relative to a full-size card; small in a crowded scene. */
+  scale: number;
+  /** The box's own colour, and the colour it lights up in. */
+  color: string;
+  glowColor: string;
+  /** Highlighted, hit by a message, value just changed; `energy` is the three together. */
+  glow: number;
+  pulse: number;
+  changed: number;
+  energy: number;
+  failed: number;
+  dim: number;
+  /** How far in the box is: 0 absent, 1 in place, a little over 1 while it bounces. */
+  appear: number;
+  /** A number that is always the same for this box, for a design that draws each box a little differently. */
+  seed: number;
+};
+
+export type CardShellProps = CardState & {
+  /** A clip for the body while the box is being drawn in, from the design's own `entrance`. */
+  clip: string | undefined;
+  /** The icon, the label and the second line, already sized and centred in the box. Draw them once. */
+  children: React.ReactNode;
+};
+
+/** The colours of what is written and drawn inside a box. */
+export type CardInk = {label: string; sub: string; icon: string};
+
+export type CardIconProps = {
+  kind: NodeKind;
+  /** The square the icon may fill, in px. */
+  size: number;
+  /** The ink colour from `cardInk`. */
+  color: string;
+  /** The box's own colour. */
+  boxColor: string;
+  seed: number;
+};
+
+export type WireProps = {
+  curve: Curve;
+  /** How much of the line is drawn, from its start: 0 to 1. */
+  draw: number;
+  /** 0 to 1: a message is on it, or it is highlighted. */
+  lit: number;
+  /** Its colour while lit. */
+  color: string;
+  /** Declared dashed in the storyboard: a looser kind of link. */
+  dashed: boolean;
+  /** An arrowhead where it ends, or at both ends. */
+  heads: 'end' | 'both';
+  seed: number;
+};
+
+export type PacketProps = {
+  /** Where the message is (`back` 0) and where it was a little earlier (`back` up to about 0.3 of its way), for a tail. */
+  at: (back: number) => Point;
+  /** Radius of its head in px. */
+  r: number;
+  color: string;
+  /** Strength of the soft light around it, 0 to 1. */
+  halo?: number;
+};
+
+export type GroupFrameProps = {
+  box: Box;
+  label: string;
+  color: string;
+  glow: number;
+  dim: number;
+  appear: number;
+  seed: number;
+};
+
+export type Design = {
+  /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
+  Defs: React.FC | null;
+  Backdrop: React.FC<{accent: string}>;
+  Header: React.FC<HeaderProps>;
+  Hook: React.FC<HookProps>;
+  EndCard: React.FC<EndCardProps>;
+
+  /** The body of a box. It fills the box it is put in and draws `children` inside it. */
+  CardShell: React.FC<CardShellProps>;
+  CardIcon: React.FC<CardIconProps>;
+  cardInk: (state: {color: string; failed: number; energy: number}) => CardInk;
+
+  /** An arrow of a diagram. SVG: it is drawn inside a <g>. */
+  Wire: React.FC<WireProps>;
+  /** A travelling message, in every kind of scene. SVG. */
+  Packet: React.FC<PacketProps>;
+  /** The frame around the boxes of a group, with its title. */
+  GroupFrame: React.FC<GroupFrameProps>;
+
+  /** Attributes for the SVG group that holds the lines of a scene, such as a filter from `Defs`. */
+  lineLayer: () => React.SVGAttributes<SVGGElement>;
+  /** How a box that is `appear` of the way in is placed and shown. */
+  entrance: (appear: number) => Entrance;
+};

@@ -6,10 +6,14 @@ import fs from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND, TEMPLATE_IDS} from '../../src/core/brand';
 import type {ColorName} from '../../src/core/storyboard';
+import {DESIGNS, design} from '../../src/video/design';
+import {labelSetting} from '../../src/video/kit/NodeCard';
 import {pop} from '../../src/video/kit/anim';
 import {entrance} from '../../src/video/kit/entrance';
+import {canDraw, textWidth} from '../../src/video/kit/text';
 import {TEMPLATES} from '../../src/video/templates';
 import {midnight} from '../../src/video/templates/midnight';
+import {labelInk, labelSurfaces} from '../../src/video/templates/surfaces';
 import {COLOR_HEX, accentColor, applyTemplate, borderStrength, cardFill, shadowColor, theme} from '../../src/video/theme';
 
 afterEach(() => applyTemplate(DEFAULT_BRAND.template));
@@ -66,23 +70,42 @@ describe('templates', () => {
       });
 
       it('keeps text readable on everything it is written on', () => {
-        // Labels on cards, the title on the background, notes and stored rows on chips.
-        for (const surface of [look.panel, look.panelTop, look.bg, look.bgSoft, look.chip]) {
+        // The title on the background, notes and stored rows on chips.
+        for (const surface of [look.bg, look.bgSoft, look.chip]) {
           expect(contrast(look.text, surface), `text on ${surface}`).toBeGreaterThanOrEqual(7);
           expect(contrast(look.textCalm, surface), `calm text on ${surface}`).toBeGreaterThanOrEqual(4.5);
           expect(contrast(look.textDim, surface), `dim text on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+        // The label of a box, on whatever this look writes it on, for a box of every colour.
+        for (const name of NAMES) {
+          for (const surface of labelSurfaces(look, look.colors[name])) {
+            // On a panel the label is ordinary text; on a colour it is large bold type, which needs less.
+            expect(contrast(labelInk(look), surface), `label of a ${name} box on ${surface}`).toBeGreaterThanOrEqual(look.card.surface === 'panel' ? 7 : 4.5);
+            if (look.card.surface !== 'color') expect(contrast(look.textDim, surface), `second line of a ${name} box on ${surface}`).toBeGreaterThanOrEqual(4.5);
+          }
         }
       });
 
       it('keeps every colour visible as a border, an icon and an arrow, and readable as the text of a label', () => {
         for (const name of NAMES) {
           const color = look.colors[name];
-          // Borders and icons on a card, arrows and dots on the background: graphics need 3 to 1.
-          for (const surface of [look.panel, look.panelTop, look.bg, look.bgSoft]) expect(contrast(color, surface), `${name} on ${surface}`).toBeGreaterThanOrEqual(3);
-          // The label of a travelling message is written in the message's colour on a chip.
-          expect(contrast(color, look.chip), `${name} as text on a chip`).toBeGreaterThanOrEqual(4.5);
-          // A badge is the other way round: text on a chip filled with the colour.
+          if (look.outline === null) {
+            // Arrows and dots on the background, borders and icons on a card: graphics need 3 to 1.
+            for (const surface of [look.bg, look.bgSoft, ...(look.card.surface === 'panel' ? [look.panel, look.panelTop] : [])]) {
+              expect(contrast(color, surface), `${name} on ${surface}`).toBeGreaterThanOrEqual(3);
+            }
+          } else {
+            // Every shape is outlined: it is the outline that has to stand out, from the shape and from the background.
+            expect(contrast(look.outline, color), `the outline around ${name}`).toBeGreaterThanOrEqual(3);
+          }
+          // The label of a travelling message: in the message's colour on a chip, or in `onColor` on a chip of that colour.
+          if (look.chips.fill === 'plain') expect(contrast(color, look.chip), `${name} as text on a chip`).toBeGreaterThanOrEqual(4.5);
+          // A badge is text on a chip filled with the colour, in every look.
           expect(contrast(look.onColor, color), `text on a ${name} badge`).toBeGreaterThanOrEqual(4.5);
+        }
+        if (look.outline !== null) {
+          expect(look.outline).toMatch(HEX);
+          for (const surface of [look.bg, look.bgSoft, look.chip]) expect(contrast(look.outline, surface), `the outline on ${surface}`).toBeGreaterThanOrEqual(3);
         }
       });
 
@@ -105,9 +128,22 @@ describe('templates', () => {
       it('has a shape and a motion the drawing code knows', () => {
         expect(look.card.radius).toBeGreaterThanOrEqual(0);
         expect(look.card.radius).toBeLessThanOrEqual(40);
-        expect(look.card.border).toBeGreaterThanOrEqual(2);
-        expect(look.card.border).toBeLessThanOrEqual(5);
+        expect(look.card.border).toBeGreaterThanOrEqual(0);
+        expect(look.card.border).toBeLessThanOrEqual(6);
         expect(['gradient', 'outline']).toContain(look.card.fill);
+        expect(['panel', 'color', 'tint']).toContain(look.card.surface);
+        expect(look.card.tint).toBeGreaterThanOrEqual(0);
+        expect(look.card.tint).toBeLessThanOrEqual(1);
+        expect(look.chips.round).toBeGreaterThanOrEqual(0);
+        expect(look.chips.round).toBeLessThanOrEqual(2);
+        expect(look.chips.border).toBeGreaterThan(0);
+        expect(look.chips.drop).toBeGreaterThanOrEqual(0);
+        expect(look.chips.drop).toBeLessThanOrEqual(8);
+        // Lines thick enough to see on a phone and thin enough not to swallow the labels that ride on them.
+        expect(look.stroke.width).toBeGreaterThanOrEqual(2.5);
+        expect(look.stroke.width).toBeLessThanOrEqual(8);
+        expect(look.stroke.head).toBeGreaterThanOrEqual(0.8);
+        expect(look.stroke.head).toBeLessThanOrEqual(1.6);
         expect(['pop', 'rise', 'fade', 'wipe', 'snap']).toContain(look.motion.entrance);
         expect(look.card.rest).toBeGreaterThanOrEqual(0.5);
         expect(look.card.rest).toBeLessThanOrEqual(1);
@@ -115,7 +151,7 @@ describe('templates', () => {
         expect(['dot', 'ring', 'square']).toContain(look.motion.packet);
         expect(look.shadow).toBeGreaterThanOrEqual(0);
         expect(look.shadow).toBeLessThanOrEqual(1);
-        expect(look.glow).toBeGreaterThan(0);
+        expect(look.glow).toBeGreaterThanOrEqual(0);
         expect(look.glow).toBeLessThanOrEqual(1.2);
       });
     });
@@ -164,7 +200,7 @@ describe('applyTemplate', () => {
     const peak = (): number => Math.max(...Array.from({length: 40}, (_, frame) => pop(frame, 0)));
     applyTemplate('midnight');
     expect(peak()).toBeGreaterThan(1.02);
-    expect(entrance(0.5)).toEqual({opacity: 0.5, scale: 0.55 + 0.45 * 0.5, rise: 0, clip: undefined});
+    expect(entrance(0.5)).toEqual({opacity: 0.5, scale: 0.55 + 0.45 * 0.5, rise: 0, rotate: 0, clip: undefined});
     // Slides up into place.
     applyTemplate('paper');
     expect(peak()).toBeLessThanOrEqual(1.0001);
@@ -177,7 +213,7 @@ describe('applyTemplate', () => {
     expect(entrance(0)).toMatchObject({opacity: 0, scale: 1, rise: 0});
     expect(entrance(0.5)).toMatchObject({opacity: 1, scale: 1});
     expect(entrance(0.5).clip).toMatch(/^inset\(-40px \d+(\.\d+)?% -40px -40px\)$/);
-    expect(entrance(1)).toEqual({opacity: 1, scale: 1, rise: 0, clip: undefined});
+    expect(entrance(1)).toEqual({opacity: 1, scale: 1, rise: 0, rotate: 0, clip: undefined});
     // Comes on in two steps, never at an in-between size.
     applyTemplate('terminal');
     expect([0, 0.1, 0.3, 0.6, 1].map((a) => entrance(a).opacity)).toEqual([0, 0, 0.5, 1, 1]);
@@ -205,5 +241,81 @@ describe('applyTemplate', () => {
     expect(cardFill()).toBe(`linear-gradient(165deg, ${midnight.panelTop} 0%, ${midnight.panel} 100%)`);
     applyTemplate('blueprint');
     expect(cardFill()).toContain('rgba(');
+  });
+});
+
+describe('designs', () => {
+  const PIECES = ['Backdrop', 'Header', 'Hook', 'EndCard', 'CardShell', 'CardIcon', 'cardInk', 'Wire', 'Packet', 'GroupFrame', 'lineLayer', 'entrance'] as const;
+
+  it('has drawing code for every look, complete', () => {
+    for (const id of TEMPLATE_IDS) {
+      const drawing = DESIGNS[TEMPLATES[id].design];
+      expect(drawing, id).toBeDefined();
+      for (const piece of PIECES) expect(typeof drawing[piece], `${id}.${piece}`).toBe('function');
+    }
+  });
+
+  it('follows the template in use', () => {
+    applyTemplate('midnight');
+    expect(design()).toBe(DESIGNS.classic);
+    applyTemplate('paper');
+    expect(design()).toBe(DESIGNS.classic);
+    for (const id of TEMPLATE_IDS) {
+      applyTemplate(id);
+      expect(design()).toBe(DESIGNS[TEMPLATES[id].design]);
+    }
+  });
+
+  it('brings a box in whole: at the end of its entrance nothing is left of the way in', () => {
+    for (const id of TEMPLATE_IDS) {
+      applyTemplate(id);
+      const {opacity, scale, rise, rotate, clip} = design().entrance(1);
+      expect({opacity, scale, rise, rotate, clip}, id).toEqual({opacity: 1, scale: 1, rise: 0, rotate: 0, clip: undefined});
+      expect(design().entrance(0).opacity, id).toBe(0);
+    }
+  });
+
+  it('gives a box ink for every state', () => {
+    for (const id of TEMPLATE_IDS) {
+      applyTemplate(id);
+      for (const failed of [0, 1]) {
+        const ink = design().cardInk({color: TEMPLATES[id].colors.cyan, failed, energy: 0});
+        for (const key of ['label', 'sub', 'icon'] as const) expect(ink[key].length, `${id}.${key}`).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it('can set the usual titles in its display face, and measures them', () => {
+    for (const id of TEMPLATE_IDS) {
+      const face = TEMPLATES[id].display;
+      if (!face) continue;
+      for (const title of ['Load Balancing', 'What Is MCP?', 'Host, Client, Server', 'How a Tool Call Flows', 'Evals for Tool Calls', 'Consistent Hashing 101']) {
+        expect(canDraw(title, face.metrics), `${id}: ${title}`).toBe(true);
+        expect(textWidth(title, 80, face.metrics)).toBeGreaterThan(100);
+      }
+      expect(face.family).toContain('"Anek Latin"');
+    }
+  });
+
+  it('never draws a label wider in its own face than the label was fitted', () => {
+    const labels = ['Load Balancer', 'Server 1', 'MCP Server', 'Users', 'cancel_order', 'Eval Tasks', 'WWWW MMMM', 'iiii llll', 'Chat App', 'Host', 'A', '0123456789'];
+    for (const id of TEMPLATE_IDS) {
+      applyTemplate(id);
+      const face = TEMPLATES[id].labelFace;
+      for (const label of labels) {
+        const lines = label.split(' ');
+        const drawn = labelSetting(lines, 40);
+        if (!face) {
+          expect(drawn).toEqual({fontFamily: '"Anek Latin", sans-serif', fontWeight: 700, fontSize: 40});
+          continue;
+        }
+        expect(drawn.fontSize, `${id}: ${label}`).toBeLessThanOrEqual(40 * face.max + 1e-9);
+        for (const line of lines) expect(textWidth(line, drawn.fontSize, face.metrics), `${id}: ${line}`).toBeLessThanOrEqual(textWidth(line, 40, 'latin') + 0.01);
+      }
+      if (face) {
+        // A label the face cannot draw whole stays in the label font, so no line mixes two faces.
+        expect(labelSetting(['a\u2215b'], 40).fontFamily === face.family).toBe(canDraw('a\u2215b', face.metrics));
+      }
+    }
   });
 });

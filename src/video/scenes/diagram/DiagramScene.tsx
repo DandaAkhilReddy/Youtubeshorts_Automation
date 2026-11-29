@@ -2,11 +2,13 @@ import React, {useMemo} from 'react';
 import {useCurrentFrame} from 'remotion';
 import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
+import {design} from '../../design';
 import {clamp01} from '../../kit/anim';
-import {angleOn, arrowHead, pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
+import {chipBorder, chipEdge, chipFace, chipRadius} from '../../kit/chip';
+import {pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
-import {PacketHead} from '../../kit/Packet';
+import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, TYPE, hexToRgba, theme, type Rect} from '../../theme';
 import {MAX_DATA_ROWS, edgeLabelBox, layoutDiagram, messageLabelBox, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
@@ -41,6 +43,8 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
 
   const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames});
   const s = layout.scale;
+  const drawing = design();
+  const drop = theme.chips.drop;
 
   /** Curve a message travels along, in its direction of travel. */
   const travelCurve = (from: string, to: string): Curve | null => {
@@ -57,79 +61,36 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         const g = state.groups.find((entry) => entry.id === group.id);
         if (!g || g.appear <= 0.01) return null;
         const color = g.glow > 0.05 ? g.glowColor : group.color ? COLOR_HEX[group.color] : COLOR_HEX.slate;
-        return (
-          <div
-            key={group.id}
-            style={{
-              position: 'absolute',
-              left: group.box.cx - group.box.w / 2,
-              top: group.box.cy - group.box.h / 2,
-              width: group.box.w,
-              height: group.box.h,
-              borderRadius: theme.card.radius + 2,
-              border: `3px dashed ${hexToRgba(color, 0.5 + 0.4 * g.glow)}`,
-              background: hexToRgba(color, 0.05 + 0.06 * g.glow),
-              opacity: g.appear * (1 - 0.7 * g.dim),
-            }}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                left: 22,
-                top: 10,
-                fontFamily: theme.fontMono,
-                fontWeight: 700,
-                fontSize: TYPE.small,
-                letterSpacing: 1.5,
-                textTransform: 'uppercase',
-                color: hexToRgba(color, 0.95),
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {group.label}
-            </div>
-          </div>
-        );
+        return <drawing.GroupFrame key={group.id} box={group.box} label={group.label} color={color} glow={g.glow} dim={g.dim} appear={g.appear} seed={seedOf(group.id)} />;
       })}
 
       {/* Arrows and travelling messages. */}
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
+        {/* The lines are one group, which a design can give a filter of its own; text is kept out of it. */}
+        <g {...drawing.lineLayer()}>
+          {state.edges.map((edge) => {
+            const curve = curves.get(edge.key);
+            if (!curve || edge.draw <= 0.001 || edge.opacity <= 0.01) return null;
+            const lit = clamp01(edge.active + edge.glow);
+            const color = edge.glow > edge.active ? edge.glowColor : edge.activeColor;
+            return (
+              <g key={edge.key} opacity={edge.opacity * (1 - 0.75 * edge.dim)}>
+                <drawing.Wire curve={curve} draw={edge.draw} lit={lit} color={color} dashed={edge.dashed ?? false} heads={edge.both ? 'both' : 'end'} seed={seedOf(edge.key)} />
+              </g>
+            );
+          })}
+        </g>
         {state.edges.map((edge) => {
           const curve = curves.get(edge.key);
-          if (!curve || edge.draw <= 0.001 || edge.opacity <= 0.01) return null;
-          const lit = clamp01(edge.active + edge.glow);
-          const color = edge.glow > edge.active ? edge.glowColor : edge.activeColor;
-          const opacity = edge.opacity * (1 - 0.75 * edge.dim);
-          const tag = edge.label ? edgeLabelBox(curve, edge.label) : null;
+          if (!curve || !edge.label || edge.draw <= 0.6 || edge.opacity <= 0.01) return null;
+          const tag = edgeLabelBox(curve, edge.label);
           return (
-            <g key={edge.key} opacity={opacity}>
-              {lit > 0.02 ? (
-                <path d={curve.d} fill="none" stroke={hexToRgba(color, 0.35 * lit)} strokeWidth={14} strokeLinecap="round" strokeDasharray={`${curve.length} ${curve.length}`} strokeDashoffset={curve.length * (1 - edge.draw)} />
-              ) : null}
-              <path
-                d={curve.d}
-                fill="none"
-                stroke={lit > 0.02 ? hexToRgba(color, 0.55 + 0.45 * lit) : theme.line}
-                strokeWidth={3.5}
-                strokeLinecap="round"
-                strokeDasharray={edge.dashed ? '4 14' : `${curve.length} ${curve.length}`}
-                strokeDashoffset={edge.dashed ? 0 : curve.length * (1 - edge.draw)}
-                opacity={edge.dashed ? edge.draw : 1}
-              />
-              {edge.draw > 0.9 ? (
-                <path d={arrowHead(curve.p1, angleOn(curve, 1))} fill={lit > 0.02 ? color : hexToRgba(theme.neutral, 0.9)} opacity={(edge.draw - 0.9) * 10} />
-              ) : null}
-              {edge.both && edge.draw > 0.9 ? (
-                <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180)} fill={lit > 0.02 ? color : hexToRgba(theme.neutral, 0.9)} opacity={(edge.draw - 0.9) * 10} />
-              ) : null}
-              {tag && edge.draw > 0.6 ? (
-                <g opacity={clamp01((edge.draw - 0.6) * 2.5)}>
-                  <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={11} fill={theme.chip} stroke={hexToRgba(theme.neutral, 0.35)} strokeWidth={1.5} />
-                  <text x={tag.cx} y={tag.cy + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
-                    {edge.label}
-                  </text>
-                </g>
-              ) : null}
+            <g key={edge.key} opacity={edge.opacity * (1 - 0.75 * edge.dim) * clamp01((edge.draw - 0.6) * 2.5)}>
+              {drop > 0 ? <rect x={tag.cx - tag.w / 2 + drop} y={tag.cy - tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={chipEdge(theme.text)} /> : null}
+              <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={theme.chip} stroke={theme.chips.borderColor ?? hexToRgba(theme.neutral, 0.35)} strokeWidth={chipBorder(1.5)} />
+              <text x={tag.cx} y={tag.cy + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
+                {edge.label}
+              </text>
             </g>
           );
         })}
@@ -137,14 +98,9 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         {state.packets.map((packet) => {
           const curve = travelCurve(packet.from, packet.to);
           if (!curve) return null;
-          const head = pointOn(curve, packet.t);
-          const trail = [0.05, 0.1, 0.15, 0.2, 0.26].map((back) => pointOn(curve, Math.max(0, packet.t - back)));
           return (
             <g key={packet.key} opacity={packet.opacity}>
-              {trail.map((p, index) => (
-                <circle key={index} cx={p.x} cy={p.y} r={PACKET_RADIUS * (0.8 - index * 0.12)} fill={hexToRgba(packet.color, 0.34 - index * 0.06)} />
-              ))}
-              <PacketHead x={head.x} y={head.y} r={PACKET_RADIUS} color={packet.color} />
+              <drawing.Packet at={(back) => pointOn(curve, Math.max(0, packet.t - back))} r={PACKET_RADIUS} color={packet.color} />
             </g>
           );
         })}
@@ -187,10 +143,12 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           const curve = travelCurve(packet.from, packet.to);
           if (!curve) return null;
           const tag = messageLabelBox(curve, packet.t, packet.label, stage);
+          const face = chipFace(packet.color);
           return (
             <g key={packet.key} opacity={packet.opacity} transform={`translate(${tag.cx.toFixed(1)}, ${tag.cy.toFixed(1)})`}>
-              <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={14} fill={theme.chip} stroke={packet.color} strokeWidth={2.5} />
-              <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={packet.color}>
+              {drop > 0 ? <rect x={-tag.w / 2 + drop} y={-tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={chipEdge(packet.color)} /> : null}
+              <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={face.fill} stroke={chipEdge(packet.color)} strokeWidth={chipBorder(2.5)} />
+              <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={face.text}>
                 {packet.label}
               </text>
             </g>
