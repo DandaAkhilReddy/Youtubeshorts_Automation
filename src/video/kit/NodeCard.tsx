@@ -1,14 +1,16 @@
 import React from 'react';
 import type {NodeKind} from '../../core/storyboard';
 import {design} from '../design';
-import {TYPE, hexToRgba, theme} from '../theme';
+import {dataRowBox} from '../scenes/diagram/layout';
+import {theme} from '../theme';
 import {clamp01} from './anim';
-import {chipBorder, chipDrop, chipEdge, chipRadius} from './chip';
 import type {Box} from './geometry';
 import {StatusMark} from './icons';
-import {BADGE, CARD, MARK, cardIconSize, cardSwell, fitCardText, markShown, markSize} from './card';
+import {CARD, MARK, badgeBox, cardIconSize, cardSwell, fitCardText, markSize} from './card';
 import {seedOf} from './seed';
 import {canDraw, textWidth} from './text';
+
+export {ROW_SIZE} from './card';
 
 export type NodeCardProps = {
   box: Box;
@@ -31,13 +33,12 @@ export type NodeCardProps = {
   changed?: number;
   badge?: {text: string; color: string; appear: number} | null;
   rows?: Array<{text: string; appear: number}>;
+  /** Every row the box stores in the scene, shown yet or not: a design sets them all alike. Defaults to the rows shown. */
+  storedTexts?: readonly string[];
   mark?: {type: 'ok' | 'fail'; strength: number} | null;
   /** Centre of the mark, measured from the card's top left corner. Defaults to just outside the bottom left corner. */
   markAt?: {x: number; y: number};
 };
-
-/** Size of the rows of data under a card. */
-export const ROW_SIZE = TYPE.small;
 
 /**
  * How a label that was fitted in the label font is set in the look's own label
@@ -51,6 +52,9 @@ export function labelSetting(lines: readonly string[], fontSize: number): {fontF
   const room = Math.min(face.max, ...lines.map((line) => textWidth(line, 1, 'latin') / Math.max(0.001, textWidth(line, 1, face.metrics))));
   return {fontFamily: face.family, fontWeight: face.weight, fontSize: fontSize * room};
 }
+
+/** Space between the icon, the label and the second line of a card. */
+const GAP = 4;
 
 /**
  * One box in a diagram: icon, label, optional second line, with every state a
@@ -78,6 +82,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   changed = 0,
   badge = null,
   rows = [],
+  storedTexts,
   mark = null,
   markAt,
 }) => {
@@ -94,7 +99,10 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const transformScale = coming.scale * cardSwell({glow, pulse, changed});
   const faded = 1 - 0.72 * dim;
   const setting = labelSetting(fitted.lines, fitted.fontSize);
-  const drop = chipDrop();
+  // What hangs off the card is drawn in the card's own coordinates, where the layout measured it.
+  const left = box.cx - box.w / 2;
+  const top = box.cy - box.h / 2;
+  const local = (b: Box): Box => ({...b, cx: b.cx - left, cy: b.cy - top});
 
   return (
     <div
@@ -124,7 +132,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         clip={coming.clip}
         seed={seed}
       >
-        <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4}}>
+        <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
           {iconSize > 0 ? (
             <div style={{opacity: 1 - 0.65 * failed, filter: down ? 'grayscale(1)' : undefined}}>
               <drawing.CardIcon kind={kind} size={iconSize} color={ink.icon} boxColor={color} seed={seed} />
@@ -167,82 +175,28 @@ export const NodeCard: React.FC<NodeCardProps> = ({
       ) : null}
 
       {badge && badge.appear > 0.01 ? (
-        <div
-          style={{
-            position: 'absolute',
-            right: -BADGE.overhangX,
-            top: -BADGE.overhangY,
-            padding: `${BADGE.padY}px ${BADGE.padX}px`,
-            borderRadius: 999 * Math.min(1, theme.chips.round),
-            background: badge.color,
-            color: theme.onColor,
-            fontFamily: theme.fontMono,
-            fontWeight: 700,
-            fontSize: BADGE.fontSize,
-            lineHeight: BADGE.lineHeight,
-            whiteSpace: 'nowrap',
-            // An outline is drawn outside the badge, so that it stays the size the layout measured.
-            outline: theme.chips.borderColor ? `${chipBorder(2.5)}px solid ${theme.chips.borderColor}` : undefined,
-            boxShadow: drop ?? `0 6px 18px ${hexToRgba(badge.color, 0.45)}`,
-            // A badge stays legible even when its node is dimmed: it is usually why the node was dimmed.
-            opacity: 0.55 + 0.45 * faded,
-            transform: `scale(${badge.appear.toFixed(3)})`,
-            transformOrigin: '80% 80%',
-          }}
-        >
-          {badge.text}
-        </div>
+        <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} color={badge.color} appear={badge.appear} dim={dim} seed={seedOf(`${label} ${badge.text}`)} />
       ) : null}
 
       {rows.length > 0 ? (
-        <div style={{position: 'absolute', left: 0, right: 0, top: box.h + 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, opacity: faded}}>
-          {rows.map((row, index) => (
-            <div
-              key={index}
-              style={{
-                padding: '2px 12px',
-                borderRadius: chipRadius(10),
-                background: hexToRgba(theme.chip, 0.94),
-                border: `${chipBorder(2)}px solid ${theme.chips.borderColor ?? hexToRgba(color, 0.6)}`,
-                boxShadow: drop ?? undefined,
-                color: theme.text,
-                fontFamily: theme.fontMono,
-                fontWeight: 500,
-                fontSize: ROW_SIZE,
-                lineHeight: 1.25,
-                whiteSpace: 'nowrap',
-                opacity: clamp01(row.appear),
-                transform: `scale(${(0.7 + 0.3 * row.appear).toFixed(3)})`,
-              }}
-            >
-              {row.text}
-            </div>
-          ))}
-        </div>
+        <drawing.DataRows
+          rows={rows.map((row, index) => ({...row, box: local(dataRowBox(box, row.text, index))}))}
+          texts={storedTexts ?? rows.map((row) => row.text)}
+          color={color}
+          card={{w: box.w, h: box.h}}
+          dim={dim}
+          seed={seed}
+        />
       ) : null}
 
       {/* Drawn last: for the second it is up, a mark may cover the end of a row of data, never the other way round. */}
       {mark && mark.strength > 0.02 ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: (markAt?.x ?? -MARK.out) - MARK.size / 2,
-            top: (markAt?.y ?? box.h + MARK.out) - MARK.size / 2,
-            width: MARK.size,
-            height: MARK.size,
-            borderRadius: '50%',
-            background: theme.chip,
-            border: `3.5px solid ${chipEdge(mark.type === 'ok' ? theme.ok : theme.fail)}`,
-            boxShadow: drop ?? undefined,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: markShown(mark.strength),
-            transform: `scale(${(markSize(mark.strength) / MARK.size).toFixed(3)})`,
-          }}
-        >
-          <StatusMark type={mark.type} size={34} color={mark.type === 'ok' ? theme.ok : theme.fail} />
-        </div>
+        <drawing.Mark
+          type={mark.type}
+          strength={mark.strength}
+          box={{cx: markAt?.x ?? -MARK.out, cy: markAt?.y ?? box.h + MARK.out, w: markSize(mark.strength), h: markSize(mark.strength)}}
+          seed={seedOf(`${label} ${mark.type}`)}
+        />
       ) : null}
     </div>
   );

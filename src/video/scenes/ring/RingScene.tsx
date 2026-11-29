@@ -7,7 +7,8 @@ import {boxExit, onCircle} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {design} from '../../design';
 import {NodeCard} from '../../kit/NodeCard';
-import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
+import {COLOR_HEX, TYPE, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
+import {noteBox} from '../diagram/layout';
 import {arcPath, layoutRing} from './layout';
 import {computeRingState, keySwell, mixHex} from './state';
 
@@ -35,7 +36,6 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
   const state = computeRingState(visual, frame, {entranceLead});
   const {centre, radius} = layout;
   const circumference = 2 * Math.PI * radius;
-  const callout = calloutCentre(stage);
 
   const ticks = useMemo(() => {
     let d = '';
@@ -241,7 +241,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
       ) : null}
 
       {state.notes.map((note) => (
-        <Callout key={note.key} text={note.text} x={callout.x} y={callout.y} color={note.color} appear={note.appear * stripClear(frame, stripBusy)} maxWidth={calloutMaxWidth(stage)} />
+        <Callout key={note.key} text={note.text} box={noteBox(note.text, undefined, stage)} color={note.color} appear={note.appear * stripClear(frame, stripBusy)} maxWidth={calloutMaxWidth(stage)} />
       ))}
     </div>
   );

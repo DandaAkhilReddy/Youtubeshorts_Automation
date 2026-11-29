@@ -4,7 +4,24 @@ import {classic} from './classic';
 import {sketch} from './sketch';
 import type {Design} from './types';
 
-export type {CardIconProps, CardInk, CardShellProps, CardState, Design, GroupFrameProps, PacketProps, SequenceArrowProps, WireProps} from './types';
+export type {
+  ArrowLabelProps,
+  BadgeProps,
+  CardIconProps,
+  CardInk,
+  CardShellProps,
+  CardState,
+  DataRowsProps,
+  Design,
+  GroupFrameProps,
+  MarkProps,
+  MessageLabelProps,
+  NoteProps,
+  PacketProps,
+  SequenceArrowProps,
+  SequenceLabelProps,
+  WireProps,
+} from './types';
 
 export const DESIGNS: Record<DesignId, Design> = {classic, sketch};
 

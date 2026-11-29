@@ -105,6 +105,58 @@ export type GroupFrameProps = {
   seed: number;
 };
 
+// The small things written over the picture. Each is handed the box the layout gave it, which is the box the
+// layout checks test, and draws inside it: no shadow, outline or letter may reach past it.
+
+/** A short note: in the strip under the stage, or above the box it is about. */
+export type NoteProps = {
+  text: string;
+  /** Where it goes (`noteBox`). A text too long for one line even at the smallest size wraps, as wide as `maxWidth`. */
+  box: Box;
+  maxWidth: number;
+  color: string;
+  /** 0 = absent, 1 = fully in. */
+  appear: number;
+  seed: number;
+};
+
+/** The label an arrow carries at its middle (`edgeLabelBox`). SVG, in a group that sets how much of it is shown. */
+export type ArrowLabelProps = {box: Box; text: string; seed: number};
+
+/** The label that rides beside a message travelling a diagram (`messageLabelBox`). SVG. */
+export type MessageLabelProps = {box: Box; text: string; color: string; opacity: number; seed: number};
+
+/** The label of a message in a sequence scene, measured at `fontSize` in the technical font. SVG. */
+export type SequenceLabelProps = {
+  box: Box;
+  text: string;
+  color: string;
+  fontSize: number;
+  /** How far in it is: 0 absent, 1 in place. */
+  appear: number;
+  /** 1 while it is the newest message; it calms down to 0 once a later one is sent. */
+  fresh: number;
+  seed: number;
+};
+
+/** The badge on a card's top right corner (`badgeBox`), in the card's own coordinates. */
+export type BadgeProps = {box: Box; text: string; color: string; appear: number; dim: number; seed: number};
+
+/** The rows of data a card stores, each in its own box under the card (`dataRowBox`), in the card's own coordinates. */
+export type DataRowsProps = {
+  rows: Array<{text: string; appear: number; box: Box}>;
+  /** Every row the card stores in the scene, shown or not yet: a design sets them all alike. */
+  texts: readonly string[];
+  /** The card's own colour, and its size. */
+  color: string;
+  card: {w: number; h: number};
+  dim: number;
+  seed: number;
+};
+
+/** The tick or cross a message leaves on a card: its centre and its size now (`markSize`), in the card's own coordinates. */
+export type MarkProps = {type: 'ok' | 'fail'; strength: number; box: Box; seed: number};
+
 export type Design = {
   /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
   Defs: React.FC | null;
@@ -134,4 +186,13 @@ export type Design = {
   lineLayer: () => React.SVGAttributes<SVGGElement>;
   /** How a box that is `appear` of the way in is placed and shown. */
   entrance: (appear: number) => Entrance;
+
+  Note: React.FC<NoteProps>;
+  ArrowLabel: React.FC<ArrowLabelProps>;
+  MessageLabel: React.FC<MessageLabelProps>;
+  SequenceLabel: React.FC<SequenceLabelProps>;
+  /** The badge, the rows and the mark hang off a card and are drawn in its coordinates, so they move with it. */
+  Badge: React.FC<BadgeProps>;
+  DataRows: React.FC<DataRowsProps>;
+  Mark: React.FC<MarkProps>;
 };

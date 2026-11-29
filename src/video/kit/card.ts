@@ -160,6 +160,9 @@ export type CardStir = {glow?: number; pulse?: number; changed?: number};
  */
 export const cardSwell = ({pulse = 0, changed = 0}: CardStir): number => 1 + 0.05 * pulse + 0.06 * changed;
 
+/** Size of the rows of data under a card. */
+export const ROW_SIZE = TYPE.small;
+
 /** The chip on a card's top right corner. */
 export const BADGE = {
   fontSize: TYPE.small,

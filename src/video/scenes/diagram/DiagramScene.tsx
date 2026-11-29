@@ -4,12 +4,11 @@ import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {design} from '../../design';
 import {clamp01} from '../../kit/anim';
-import {chipBorder, chipEdge, chipFace, chipRadius} from '../../kit/chip';
 import {pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
-import {COLOR_HEX, TYPE, hexToRgba, theme, type Rect} from '../../theme';
+import {COLOR_HEX, type Rect} from '../../theme';
 import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelShown, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
 
@@ -39,10 +38,16 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     return map;
   }, [visual.edges, layout]);
 
+  // Every row each box stores in the scene, so that a design can set them all alike from the first one on.
+  const stored = useMemo(() => {
+    const texts = new Map<string, string[]>();
+    for (const step of visual.steps) if (step.do === 'store') texts.set(step.id, [...(texts.get(step.id) ?? []), step.text]);
+    return texts;
+  }, [visual.steps]);
+
   const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames});
   const s = layout.scale;
   const drawing = design();
-  const drop = theme.chips.drop;
 
   /** Curve a message travels along, in its direction of travel. */
   const travelCurve = (from: string, to: string): Curve | null => {
@@ -82,14 +87,9 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           const curve = curves.get(edge.key);
           const shown = edgeLabelShown(edge.draw);
           if (!curve || !edge.label || shown <= 0 || edge.opacity <= 0.01) return null;
-          const tag = edgeLabelBox(curve, edge.label);
           return (
             <g key={edge.key} opacity={edge.opacity * (1 - 0.75 * edge.dim) * shown}>
-              {drop > 0 ? <rect x={tag.cx - tag.w / 2 + drop} y={tag.cy - tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={chipEdge(theme.text)} /> : null}
-              <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={theme.chip} stroke={theme.chips.borderColor ?? hexToRgba(theme.neutral, 0.35)} strokeWidth={chipBorder(1.5)} />
-              <text x={tag.cx} y={tag.cy + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
-                {edge.label}
-              </text>
+              <drawing.ArrowLabel box={edgeLabelBox(curve, edge.label)} text={edge.label} seed={seedOf(`${edge.key} ${edge.label}`)} />
             </g>
           );
         })}
@@ -129,6 +129,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             changed={node.changed}
             badge={node.badge}
             rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
+            storedTexts={stored.get(node.id)}
             mark={node.mark}
             markAt={layout.marks[node.id]}
           />
@@ -142,17 +143,8 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           const curve = travelCurve(packet.from, packet.to);
           if (!curve) return null;
           const tag = messageLabelBox(curve, packet.t, packet.label, stage);
-          const face = chipFace(packet.color);
           const shown = packet.opacity * messageLabelShown(curve, packet.t, packet.label, stage);
-          return (
-            <g key={packet.key} opacity={shown} transform={`translate(${tag.cx.toFixed(1)}, ${tag.cy.toFixed(1)})`}>
-              {drop > 0 ? <rect x={-tag.w / 2 + drop} y={-tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={chipEdge(packet.color)} /> : null}
-              <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={face.fill} stroke={chipEdge(packet.color)} strokeWidth={chipBorder(2.5)} />
-              <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={face.text}>
-                {packet.label}
-              </text>
-            </g>
-          );
+          return <drawing.MessageLabel key={packet.key} box={tag} text={packet.label} color={packet.color} opacity={shown} seed={seedOf(packet.key)} />;
         })}
       </svg>
 
@@ -161,7 +153,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         const place = noteBox(note.text, anchor, stage);
         // Only a note in the strip shares its place with the hook and the end card; one above a box does not.
         const appear = anchor ? note.appear : note.appear * stripClear(frame, stripBusy);
-        return <Callout key={note.key} text={note.text} x={place.cx} y={place.cy} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
+        return <Callout key={note.key} text={note.text} box={place} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
       })}
     </div>
   );
