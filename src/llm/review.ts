@@ -6,12 +6,15 @@
  * break: the diagram sits still, a language's cues come in another order, the
  * Hindi is written in Latin letters, a description is over YouTube's byte limit.
  */
+import {DEFAULT_BRAND} from '../core/brand';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
-import {sceneStartSeconds} from '../core/resolve';
+import {resolveStoryboard, sceneStartSeconds, type ResolvedScene} from '../core/resolve';
 import {checkStoryboard, sceneCueRefs, storyboardLanguages, validateStoryboard} from '../core/validate';
+import {playedWhenCarried, samePicture} from '../video/scenes/carry';
+import {STAGE} from '../video/theme';
 import {
   DESCRIPTION_MAX_BYTES,
   HASHTAG_COUNT,
@@ -198,6 +201,10 @@ type SceneClock = {
   voiceEnd: number;
   /** Second at which each step (or sequence message) fires, in the order they are listed. Undefined for a cue the narration lacks. */
   steps: Array<number | undefined>;
+  /** The scene keeps the picture of the one before it: its start shows nothing new. */
+  carried: boolean;
+  /** Whether each step is seen happening. False for what a carried scene has in place before its first frame. */
+  seen: boolean[];
   words: Array<{text: string; start: number}>;
 };
 
@@ -207,17 +214,34 @@ type SceneClock = {
  */
 function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
   const timing = estimateTiming(storyboard, language);
+  // The scenes as they are drawn, to know which of them keep the picture of the scene before.
+  let drawn: ResolvedScene[] | null = null;
+  try {
+    drawn = resolveStoryboard(storyboard, timing, {brand: DEFAULT_BRAND}).scenes;
+  } catch {
+    // A cue this language's narration lacks; that is reported elsewhere.
+  }
   return storyboard.scenes.map((scene, index) => {
     const sceneTiming = timing.scenes[index]!;
     const start = sceneStartSeconds(timing, index);
-    const steps = sceneCueRefs(scene).map((ref) => {
+    const refs = sceneCueRefs(scene);
+    const steps = refs.map((ref) => {
       const percent = /^@(\d+)%$/.exec(ref.at);
       if (ref.at === '@start') return start;
       if (ref.at === '@end') return sceneTiming.end;
       if (percent) return sceneTiming.start + (Number(percent[1]) / 100) * (sceneTiming.end - sceneTiming.start);
       return sceneTiming.cueTimes[ref.at];
     });
-    return {start, voiceEnd: sceneTiming.end, steps, words: sceneTiming.words.map((word) => ({text: word.text, start: word.start}))};
+    const carried = index > 0 && drawn !== null && samePicture(drawn[index - 1]!.visual, drawn[index]!.visual, STAGE);
+    const kinds = scene.visual.type === 'sequence' ? scene.visual.messages.map(() => 'message') : (scene.visual.steps ?? []).map((step) => step.do);
+    const seen = carried
+      ? playedWhenCarried(
+          scene.visual.type,
+          kinds,
+          refs.map((ref) => ref.at === '@start'),
+        )
+      : refs.map(() => true);
+    return {start, voiceEnd: sceneTiming.end, steps, carried, seen, words: sceneTiming.words.map((word) => ({text: word.text, start: word.start}))};
   });
 }
 
@@ -227,9 +251,12 @@ type Moment = {seconds: number; scene: number};
 function moments(clocks: SceneClock[]): Moment[] {
   const events: Moment[] = [];
   clocks.forEach((clock, scene) => {
-    // A new scene draws a new picture, which counts as something happening.
-    if (scene > 0) events.push({seconds: clock.start, scene});
-    for (const seconds of clock.steps) if (seconds !== undefined) events.push({seconds, scene});
+    // A new picture counts as something happening. A picture that is carried on does not, and
+    // neither does what such a scene has in place when it starts.
+    if (scene > 0 && !clock.carried) events.push({seconds: clock.start, scene});
+    clock.steps.forEach((seconds, index) => {
+      if (seconds !== undefined && clock.seen[index]) events.push({seconds, scene});
+    });
   });
   return events.sort((a, b) => a.seconds - b.seconds);
 }

@@ -33,7 +33,15 @@ Each scene has three fields:
 | `visual` | One of the four visual types (sections 4 to 8). |
 | `narration` | The spoken text per language, with cue markers: `en` always, plus `hi` and `te`. Up to 900 characters per scene and language. |
 
-**Every scene draws its own picture from scratch.** Nothing carries over from the scene before: not the boxes, not a highlight, not a failed node. To continue a picture, declare the same nodes with the same ids, rows and edges again; the viewer sees one diagram that keeps evolving. To change the picture, declare a different one.
+**Every scene declares its whole picture.** No state carries over from the scene before: not a highlight, not a badge, not a failed node. To change the picture, declare a different one: the old one fades out and the new one builds itself.
+
+**To continue a picture, declare it again unchanged:** the same nodes with the same ids, in the same rows, with the same groups. When the boxes land in the same places at the same sizes, the new scene takes over without a cut. The boxes stand still, and only what differs between the two scenes dissolves. In such a scene:
+
+- State to keep is set again at `"@start"`, listed first: a badge, a highlight, a `fail`, a `hide`, a changed second line, the entries of a log, the keys of a ring. It is in place on the scene's first frame, with no animation.
+- Messages, pulses and notes cued at `"@start"` still play as the scene begins, and so does any step listed after them there.
+- The start of such a scene shows nothing new, so it is not movement: the rule of a step every few seconds runs straight across it.
+- A box that arrives in a later scene is declared from the first scene on, with `hidden`, so the layout does not move when it appears.
+- Anything that changes where the boxes are, or how large their text is, makes it a new picture, which fades out and builds itself again: a box more or less; stored rows under the last row (room is kept for them); a longer label, log entry or one more ring key, when that makes all of them smaller; in a sequence, enough extra messages to shrink the actor cards.
 
 ## 2. The 59 seconds
 
@@ -143,7 +151,7 @@ With `"layout": "circle"`, `rows` is still required and still lists every node o
 - **Edge labels and message labels are one or two words:** "HTTPS", "req 1", "ack", "health?".
 - **Label a message or its arrow, not both.** A message label travels along the arrow and would pass over the arrow's own label.
 - **No label on a message between two boxes of the same row.** The label rides beside its dot, and between neighbours that is on top of a box. Send that message without a label, or say it with a note.
-- **Badges are one short word.** A badge hangs off the top right corner of its box. On a box that an arrow enters from above, more than about six characters cover the arrowhead; use the box's second line for anything longer.
+- **Badges are one short word.** A badge hangs off the top right corner of its box. On a box that an arrow enters from above, a long badge covers the arrowhead: about six characters fit in a row of three boxes, four in a row of four, and the validator says how many. Use the box's second line for anything longer.
 - **Plain characters only.** Everything drawn on screen (labels, second lines, badges, notes, stored rows, the title, the hook) uses Latin letters, digits and common punctuation. No arrows, check marks, emoji or other symbols, and no Hindi or Telugu script: the video's fonts cannot draw them, and the validator rejects them.
 - **One label size per scene.** All the boxes of a scene share the size of the label with the least room, so one long name in a crowded row makes every label small. Shorten that name, or move its box to a row with fewer boxes.
 - **Few notes.** A note is a caption of a few words for the one thing the picture cannot show ("Single point of failure", "Round robin"). One per scene is plenty, 2 is the limit. Never put a sentence on screen: the voice explains, the picture shows.

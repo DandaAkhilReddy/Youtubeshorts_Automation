@@ -1,0 +1,378 @@
+/**
+ * Carrying a picture across a scene boundary: when it happens, and that a scene
+ * started early shows exactly what it would have shown, only without its opening.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import {describe, expect, it} from 'vitest';
+import {DEFAULT_BRAND} from '../../src/core/brand';
+import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedScene, type ResolvedSequence, type ResolvedVisual} from '../../src/core/resolve';
+import {estimateTiming} from '../../src/core/timing';
+import {validateStoryboard} from '../../src/core/validate';
+import {CARRY_PRE_ROLL, playedWhenCarried, preRoll, samePicture} from '../../src/video/scenes/carry';
+import {computeDiagramState} from '../../src/video/scenes/diagram/state';
+import {computeLogState} from '../../src/video/scenes/log/state';
+import {computeRingState} from '../../src/video/scenes/ring/state';
+import {computeSequenceState} from '../../src/video/scenes/sequence/state';
+import {CARRY_FRAMES, ENTER_FRAMES, EXIT_FRAMES, sceneFade, type SceneRole} from '../../src/video/scenes/transition';
+import {STAGE} from '../../src/video/theme';
+
+const ROOT = path.resolve(__dirname, '../..');
+
+function scenesOf(file: string): ResolvedScene[] {
+  const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')));
+  if (!result.ok) throw new Error(`${file} is not a valid storyboard`);
+  return resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, 'en'), {brand: DEFAULT_BRAND}).scenes;
+}
+
+/** Which scenes of a storyboard continue the one before them, by scene id. */
+const carriedScenes = (file: string): string[] => {
+  const scenes = scenesOf(file);
+  return scenes.filter((scene, index) => index > 0 && samePicture(scenes[index - 1]!.visual, scene.visual, STAGE)).map((scene) => scene.id);
+};
+
+const diagram = (overrides: Partial<ResolvedDiagram> = {}): ResolvedDiagram => ({
+  type: 'diagram',
+  rows: [['users'], ['lb'], ['s1', 's2']],
+  nodes: [
+    {id: 'users', kind: 'user', label: 'Users'},
+    {id: 'lb', kind: 'loadbalancer', label: 'Load Balancer'},
+    {id: 's1', kind: 'server', label: 'Server 1'},
+    {id: 's2', kind: 'server', label: 'Server 2'},
+  ],
+  edges: [
+    {from: 'users', to: 'lb'},
+    {from: 'lb', to: 's1'},
+    {from: 'lb', to: 's2'},
+  ],
+  steps: [],
+  ...overrides,
+});
+
+const sequence = (messages: ResolvedSequence['messages'], actors = ['host', 'server']): ResolvedSequence => ({
+  type: 'sequence',
+  actors: actors.map((id) => ({id, kind: 'server', label: id})),
+  messages,
+});
+
+describe('samePicture', () => {
+  it('holds when the same boxes stand in the same places, whatever they say and whatever happens in them', () => {
+    const before = diagram({steps: [{frame: 30, do: 'send', path: ['users', 'lb', 's1']}]});
+    const after = diagram({
+      nodes: diagram().nodes.map((node) => (node.id === 's2' ? {...node, label: 'Replica', sub: 'eu-west'} : node)),
+      steps: [
+        {frame: 0, do: 'badge', id: 's1', text: 'busy'},
+        {frame: 50, do: 'fail', ids: ['s2']},
+      ],
+    });
+    expect(samePicture(before, after, STAGE)).toBe(true);
+  });
+
+  it('does not hold when a box is added, moved or renamed', () => {
+    const base = diagram();
+    const third = diagram({rows: [['users'], ['lb'], ['s1', 's2', 's3']], nodes: [...base.nodes, {id: 's3', kind: 'server', label: 'Server 3'}]});
+    const swapped = diagram({rows: [['users'], ['lb'], ['s2', 's1']]});
+    const renamed = diagram({
+      rows: [['users'], ['lb'], ['s1', 'db']],
+      nodes: base.nodes.map((node) => (node.id === 's2' ? {...node, id: 'db'} : node)),
+      edges: [
+        {from: 'users', to: 'lb'},
+        {from: 'lb', to: 's1'},
+        {from: 'lb', to: 'db'},
+      ],
+    });
+    for (const other of [third, swapped, renamed]) expect(samePicture(base, other, STAGE)).toBe(false);
+  });
+
+  it('does not hold when the same boxes are laid out differently', () => {
+    const base = diagram();
+    // Room is kept under the last row for the data it will be given, which moves every row up.
+    const storing = diagram({steps: [{frame: 40, do: 'store', id: 's1', text: 'order 42'}]});
+    const framed = diagram({groups: [{id: 'pool', label: 'Pool', members: ['s1', 's2']}]});
+    const circle = diagram({layout: 'circle'});
+    for (const other of [storing, framed, circle]) expect(samePicture(base, other, STAGE)).toBe(false);
+  });
+
+  it('does not hold when a longer label makes every label of the second scene smaller', () => {
+    const row = (label: string): ResolvedDiagram => ({
+      type: 'diagram',
+      rows: [['agent'], ['t1', 't2', 't3', 't4']],
+      nodes: [{id: 'agent', kind: 'agent', label: 'Agent'}, ...['search', 'refund', 'cancel', label].map((text, index) => ({id: `t${index + 1}`, kind: 'tool' as const, label: text}))],
+      steps: [],
+    });
+    expect(samePicture(row('grade'), row('audit'), STAGE)).toBe(true);
+    // The boxes do not move, but all five labels would change size at the cut.
+    expect(samePicture(row('grade'), row('Orchestrator'), STAGE)).toBe(false);
+    expect(samePicture(row('grade'), {...row('grade'), steps: [{frame: 90, do: 'set', id: 't4', label: 'Orchestrator'}]}, STAGE)).toBe(false);
+  });
+
+  it('never holds between two kinds of scene', () => {
+    expect(samePicture(diagram(), sequence([{frame: 10, from: 'host', to: 'server', label: 'call'}]), STAGE)).toBe(false);
+  });
+
+  it('holds for a sequence with the same actors and as many messages, whatever the messages are', () => {
+    const first = sequence([
+      {frame: 10, from: 'host', to: 'server', label: 'tools/list'},
+      {frame: 40, from: 'server', to: 'host', label: 'tools', kind: 'reply'},
+    ]);
+    const second = sequence([
+      {frame: 10, from: 'host', to: 'server', label: 'tools/call'},
+      {frame: 40, from: 'server', to: 'host', label: 'result', kind: 'reply'},
+    ]);
+    expect(samePicture(first, second, STAGE)).toBe(true);
+    expect(samePicture(first, sequence(second.messages, ['host', 'server', 'llm']), STAGE)).toBe(false);
+    // A longer conversation gets smaller actor cards, so it is another picture.
+    const longer = sequence([...second.messages, ...[70, 100, 130, 160, 190, 220].map((frame) => ({frame, from: 'host', to: 'server', label: `call ${frame}`}))]);
+    expect(samePicture(first, longer, STAGE)).toBe(false);
+  });
+
+  it('holds for a ring with the same nodes, and for a log with the same lanes and length', () => {
+    const ring = (pos: number): ResolvedRing => ({
+      type: 'ring',
+      nodes: [
+        {id: 'a', label: 'Cache A', pos: 40},
+        {id: 'b', label: 'Cache B', pos},
+        {id: 'c', label: 'Cache C', pos: 280},
+      ],
+      steps: [],
+    });
+    expect(samePicture(ring(160), {...ring(160), steps: [{frame: 20, do: 'note', text: 'Only one arc moves'}]}, STAGE)).toBe(true);
+    expect(samePicture(ring(160), ring(200), STAGE)).toBe(false);
+    // Key markers make room for one another: another key moves the ones both scenes have.
+    const keyed = (keys: NonNullable<ResolvedRing['keys']>): ResolvedRing => ({...ring(160), keys});
+    const k1 = {id: 'k1', label: 'user:7', pos: 80};
+    expect(samePicture(keyed([k1]), keyed([k1]), STAGE)).toBe(true);
+    expect(samePicture(keyed([k1]), keyed([k1, {id: 'k2', label: 'cart:3', pos: 85}]), STAGE)).toBe(false);
+
+    const log = (capacity: number): ResolvedLog => ({
+      type: 'log',
+      lanes: [
+        {id: 'leader', label: 'Leader'},
+        {id: 'follower', label: 'Follower'},
+      ],
+      capacity,
+      steps: [],
+    });
+    const appends = (text: string): ResolvedLog => ({...log(6), steps: [{frame: 20, do: 'append', lane: 'leader', text}]});
+    expect(samePicture(appends('x=1'), appends('y=2'), STAGE)).toBe(true);
+    expect(samePicture(log(6), log(8), STAGE)).toBe(false);
+  });
+
+  it('finds the scenes of the committed storyboards that keep their picture', () => {
+    expect(carriedScenes('content/storyboards/mcp-host-client-server.json')).toEqual(['client', 'three', 'wall']);
+    // Scene 3 keeps room for stored rows that scene 4 does not need, so that pair is two pictures.
+    expect(carriedScenes('content/storyboards/what-is-mcp.json')).toEqual(['standard']);
+    expect(carriedScenes('content/storyboards/load-balancing.json')).toEqual(['failure']);
+    expect(carriedScenes('content/storyboards/mcp-tool-call-flow.json')).toEqual(['call']);
+    expect(carriedScenes('tests/fixtures/ring-consistent-hashing.json')).toEqual(['leave']);
+  });
+});
+
+describe('preRoll', () => {
+  const BY = CARRY_PRE_ROLL;
+
+  it('leaves what a diagram sets up at the start in place, and moves everything that is watched', () => {
+    const visual = diagram({
+      steps: [
+        {frame: 0, do: 'badge', id: 's1', text: 'busy'},
+        {frame: 0, do: 'fail', ids: ['s2']},
+        {frame: 0, do: 'send', path: ['users', 'lb']},
+        {frame: 0, do: 'note', text: 'Round robin'},
+        {frame: 0, do: 'pulse', ids: ['lb']},
+        {frame: 40, do: 'highlight', ids: ['s1']},
+      ],
+    });
+    const rolled = preRoll(visual, BY) as ResolvedDiagram;
+    expect(rolled.steps.map((step) => `${step.do}@${step.frame}`)).toEqual(['badge@0', 'fail@0', `send@${BY}`, `note@${BY}`, `pulse@${BY}`, `highlight@${40 + BY}`]);
+    // The scene it was made from is untouched.
+    expect(visual.steps.map((step) => step.frame)).toEqual([0, 0, 0, 0, 0, 40]);
+  });
+
+  it('keeps steps that share the start in the order they are listed: what follows a watched step is watched too', () => {
+    const visual = diagram({
+      steps: [
+        {frame: 0, do: 'highlight', ids: ['lb']},
+        {frame: 0, do: 'note', text: 'Round robin'},
+        {frame: 0, do: 'clear'},
+        {frame: 0, do: 'badge', id: 's1', text: 'busy'},
+      ],
+    });
+    const rolled = preRoll(visual, BY) as ResolvedDiagram;
+    expect(rolled.steps.map((step) => `${step.do}@${step.frame}`)).toEqual(['highlight@0', `note@${BY}`, `clear@${BY}`, `badge@${BY}`]);
+    // A note cleared in the same breath never shows, carried or not.
+    for (const frame of [0, 10, 40]) {
+      expect(computeDiagramState(rolled, frame + BY).notes).toEqual([]);
+      expect(computeDiagramState(visual, frame).notes).toEqual([]);
+    }
+    expect(playedWhenCarried('diagram', ['send', 'badge', 'highlight'], [false, true, true])).toEqual([true, false, false]);
+    expect(playedWhenCarried('log', ['append', 'note', 'append'], [true, true, true])).toEqual([false, true, true]);
+    expect(playedWhenCarried('sequence', ['message', 'message'], [true, false])).toEqual([true, true]);
+  });
+
+  it('keeps a box that the scene hides at its start out of the picture', () => {
+    const visual = diagram({
+      steps: [
+        {frame: 0, do: 'hide', ids: ['s2']},
+        {frame: 60, do: 'show', ids: ['s2']},
+      ],
+    });
+    const appear = (rolledFrame: number): number => computeDiagramState(preRoll(visual, BY) as ResolvedDiagram, rolledFrame + BY).nodes.find((node) => node.id === 's2')!.appear;
+    expect(appear(0)).toBe(0);
+    expect(appear(59)).toBe(0);
+    expect(appear(90)).toBeCloseTo(1, 1);
+  });
+
+  it('shows the badge of a carried scene fully there on its first frame, while a message cued there only sets off', () => {
+    const visual = diagram({
+      steps: [
+        {frame: 0, do: 'badge', id: 's1', text: 'busy'},
+        {frame: 0, do: 'send', path: ['users', 'lb']},
+      ],
+    });
+    const first = computeDiagramState(preRoll(visual, BY) as ResolvedDiagram, BY);
+    expect(first.nodes.find((node) => node.id === 's1')!.badge!.appear).toBeCloseTo(1, 3);
+    expect(first.nodes.every((node) => Math.abs(node.appear - 1) < 0.001)).toBe(true);
+    expect(first.edges.every((edge) => edge.draw === 1)).toBe(true);
+    expect(first.packets).toHaveLength(1);
+    expect(first.packets[0]!.t).toBe(0);
+    // Without the early start the same frame is the middle of the opening pop-in.
+    expect(computeDiagramState(visual, 0).nodes.some((node) => node.appear < 0.5)).toBe(true);
+  });
+
+  it('moves every message of a sequence, and only the notes cued at the start of a ring or a log', () => {
+    const rolled = preRoll(sequence([{frame: 0, from: 'host', to: 'server', label: 'call'}]), BY) as ResolvedSequence;
+    expect(rolled.messages[0]!.frame).toBe(BY);
+
+    const ring = preRoll(
+      {
+        type: 'ring',
+        nodes: [
+          {id: 'a', label: 'A', pos: 40},
+          {id: 'b', label: 'B', pos: 200},
+        ],
+        keys: [{id: 'k', label: 'user:7', pos: 10}],
+        steps: [
+          {frame: 0, do: 'place', keys: ['k']},
+          {frame: 0, do: 'note', text: 'Clockwise'},
+        ],
+      },
+      BY,
+    ) as ResolvedRing;
+    expect(ring.steps.map((step) => `${step.do}@${step.frame}`)).toEqual(['place@0', `note@${BY}`]);
+
+    const log = preRoll(
+      {
+        type: 'log',
+        lanes: [{id: 'leader', label: 'Leader'}],
+        steps: [
+          {frame: 0, do: 'append', lane: 'leader', text: 'x=1'},
+          {frame: 0, do: 'note', text: 'Append only'},
+        ],
+      },
+      BY,
+    ) as ResolvedLog;
+    expect(log.steps.map((step) => `${step.do}@${step.frame}`)).toEqual(['append@0', `note@${BY}`]);
+  });
+});
+
+/** What a scene draws at a frame, with its numbers rounded so that two ways of getting there can be compared. */
+function drawn(visual: ResolvedVisual, frame: number, options: {entranceLead?: number; sceneFrames?: number}): string {
+  const state =
+    visual.type === 'diagram'
+      ? computeDiagramState(visual, frame, options)
+      : visual.type === 'sequence'
+        ? computeSequenceState(visual, frame, options)
+        : visual.type === 'ring'
+          ? computeRingState(visual, frame, options)
+          : computeLogState(visual, frame, options);
+  // `key` only tells React which element is which; some are built from frame numbers.
+  return JSON.stringify(state, (key, value: unknown) => (key === 'key' ? undefined : typeof value === 'number' ? Math.round(value * 1000) / 1000 + 0 : value));
+}
+
+/** The scene without the steps cued at its very start, which a carried scene treats differently on purpose. */
+function withoutStartSteps(visual: ResolvedVisual): ResolvedVisual {
+  switch (visual.type) {
+    case 'diagram':
+      return {...visual, steps: visual.steps.filter((step) => step.frame > 0)};
+    case 'sequence':
+      return visual;
+    case 'ring':
+      return {...visual, steps: visual.steps.filter((step) => step.frame > 0)};
+    case 'log':
+      return {...visual, steps: visual.steps.filter((step) => step.frame > 0)};
+  }
+}
+
+describe('a scene started early', () => {
+  const files = [
+    ...fs.readdirSync(path.join(ROOT, 'content/storyboards')).map((name) => `content/storyboards/${name}`),
+    ...fs.readdirSync(path.join(ROOT, 'tests/fixtures')).map((name) => `tests/fixtures/${name}`),
+  ].filter((file) => file.endsWith('.json'));
+
+  // The whole idea rests on this: a scene's state depends on how long ago things happened, never on
+  // the number of the frame. Every kind of scene is checked on every storyboard in the repository.
+  for (const file of files) {
+    it(`draws what it would have drawn, minus its opening: ${file}`, () => {
+      const kinds = new Set<string>();
+      for (const scene of scenesOf(file)) {
+        const visual = withoutStartSteps(scene.visual);
+        const rolled = preRoll(visual, CARRY_PRE_ROLL);
+        kinds.add(visual.type);
+        for (let frame = 0; frame < scene.durationInFrames; frame += 7) {
+          const early = drawn(rolled, frame + CARRY_PRE_ROLL, {sceneFrames: scene.durationInFrames + CARRY_PRE_ROLL});
+          // The same scene with an opening that ended long ago.
+          const settled = drawn(visual, frame, {entranceLead: 100_000, sceneFrames: scene.durationInFrames});
+          expect(early, `${scene.id}, frame ${frame}`).toBe(settled);
+        }
+      }
+      expect(kinds.size).toBeGreaterThan(0);
+    });
+  }
+});
+
+describe('sceneFade', () => {
+  const plain: SceneRole = {isFirst: false, isLast: false, carried: false, continues: false};
+  const LENGTH = 300;
+
+  it('lets a new picture rise in and an old one sink away, as before', () => {
+    expect(sceneFade(0, LENGTH, plain)).toMatchObject({opacity: 0, additive: false});
+    expect(sceneFade(0, LENGTH, plain).slide).toBeGreaterThan(0);
+    expect(sceneFade(ENTER_FRAMES, LENGTH, plain)).toMatchObject({opacity: 1, additive: false});
+    expect(Math.abs(sceneFade(ENTER_FRAMES, LENGTH, plain).slide)).toBe(0);
+    expect(sceneFade(LENGTH - EXIT_FRAMES, LENGTH, plain).opacity).toBe(1);
+    expect(sceneFade(LENGTH, LENGTH, plain).opacity).toBe(0);
+    expect(sceneFade(LENGTH - 1, LENGTH, plain).slide).toBeLessThan(0);
+  });
+
+  it('shows the first scene whole on frame 0 and never takes the last one away', () => {
+    expect(sceneFade(0, LENGTH, {...plain, isFirst: true})).toMatchObject({opacity: 1, additive: false});
+    expect(Math.abs(sceneFade(0, LENGTH, {...plain, isFirst: true}).slide)).toBe(0);
+    expect(sceneFade(LENGTH + 500, LENGTH, {...plain, isLast: true}).opacity).toBe(1);
+  });
+
+  it('dissolves a scene into the one that continues it: the two opacities always add up to one, and neither moves', () => {
+    const leaving: SceneRole = {...plain, continues: true};
+    const arriving: SceneRole = {...plain, carried: true};
+    // The scene that leaves is whole up to its last frame of its own.
+    expect(sceneFade(LENGTH - 1, LENGTH, leaving)).toMatchObject({opacity: 1, additive: false});
+    for (let t = 0; t <= CARRY_FRAMES + 3; t++) {
+      const out = sceneFade(LENGTH + t, LENGTH, leaving);
+      const into = sceneFade(t, 200, arriving);
+      expect(out.opacity + into.opacity).toBeCloseTo(1, 10);
+      expect(Math.abs(out.slide)).toBe(0);
+      expect(Math.abs(into.slide)).toBe(0);
+      // Added to the scene underneath while that one is still there, painted normally afterwards.
+      expect(into.additive).toBe(t < CARRY_FRAMES);
+      expect(out.additive).toBe(false);
+    }
+    expect(sceneFade(CARRY_FRAMES, 200, arriving).opacity).toBe(1);
+    expect(sceneFade(LENGTH + CARRY_FRAMES, LENGTH, leaving).opacity).toBe(0);
+  });
+
+  it('handles a scene that both continues the one before and is continued by the next', () => {
+    const middle: SceneRole = {...plain, carried: true, continues: true};
+    expect(sceneFade(CARRY_FRAMES, LENGTH, middle).opacity).toBe(1);
+    expect(sceneFade(LENGTH + CARRY_FRAMES / 2, LENGTH, middle).opacity).toBeCloseTo(0.5);
+    expect(sceneFade(LENGTH + CARRY_FRAMES / 2, LENGTH, middle).additive).toBe(false);
+  });
+});

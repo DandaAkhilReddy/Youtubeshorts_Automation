@@ -1,7 +1,7 @@
 import type {ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName} from '../../../core/storyboard';
-import {CARD, fitCardText, sharedLabelSize} from '../../kit/card';
-import {ROUTE_PAD, leavesVertically, onCircle, type Box, type Curve, type RouteStyle} from '../../kit/geometry';
+import {CARD, MARK, fitCardText, sharedLabelSize} from '../../kit/card';
+import {ROUTE_PAD, leavesVertically, onCircle, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
 import type {Rect} from '../../theme';
 
 export type DiagramLayout = {
@@ -13,6 +13,8 @@ export type DiagramLayout = {
   labelSize: number;
   /** How many rows of stored data fit under each box before they would reach the row below or leave the stage. */
   dataRows: Record<string, number>;
+  /** Where the tick or cross a message leaves on each card is drawn: its centre, measured from the card's top left corner. */
+  marks: Record<string, Point>;
   routeStyle: RouteStyle;
 };
 
@@ -40,7 +42,7 @@ const clearanceFor = (pitch: number): number => Math.min(ROW_CLEARANCE, Math.max
 const sizing = (rowCount: number): {maxWidth: number; maxPitch: number} =>
   rowCount <= 2 ? {maxWidth: 310, maxPitch: 440} : rowCount === 3 ? {maxWidth: 270, maxPitch: 350} : {maxWidth: CARD_W, maxPitch: 300};
 
-type LayoutInput = Pick<ResolvedDiagram, 'layout' | 'rows' | 'groups'> & Partial<Pick<ResolvedDiagram, 'nodes' | 'steps'>>;
+type LayoutInput = Pick<ResolvedDiagram, 'layout' | 'rows' | 'groups'> & Partial<Pick<ResolvedDiagram, 'nodes' | 'steps' | 'edges'>>;
 
 /** Every label and second line a node shows during the scene: what it starts with, and what `set` steps turn it into. */
 export function nodeTexts(visual: Partial<Pick<ResolvedDiagram, 'nodes' | 'steps'>>): Array<{id: string; label: string; sub?: string}> {
@@ -150,6 +152,50 @@ function groupBoxes(visual: LayoutInput, boxes: Record<string, Box>): DiagramLay
   });
 }
 
+/** Half the width of a mark at its largest: it swells a little as it lands. */
+const MARK_REACH = (MARK.size / 2) * 1.1;
+/** A mark this close to the end of an arrow is drawn on it. */
+const MARK_CLEAR = MARK_REACH + 10;
+/** A mark pulled in from its corner is lowered by up to this much, so it still clears the text of its card. */
+const MARK_DROP = 6;
+
+/**
+ * A mark sits just outside the bottom left corner of its card, where a card
+ * drawn in rows has no text, no badge and no arrow, and where it cannot meet the
+ * mark of a neighbour. A card at the left edge of the stage has its mark pulled
+ * in just far enough to stay inside. On a circle, where an arrow can end
+ * anywhere, the mark takes the bottom right corner when an arrow ends on the
+ * left one and the right one is free.
+ */
+function markPlaces(boxes: Record<string, Box>, visual: LayoutInput, routeStyle: RouteStyle, stage: Rect): Record<string, Point> {
+  const ends = new Map<string, Point[]>();
+  for (const edge of visual.edges ?? []) {
+    const from = boxes[edge.from];
+    const to = boxes[edge.to];
+    if (!from || !to) continue;
+    const curve = route(from, to, routeStyle);
+    ends.set(edge.from, [...(ends.get(edge.from) ?? []), curve.p0]);
+    ends.set(edge.to, [...(ends.get(edge.to) ?? []), curve.p1]);
+  }
+  const minX = stage.x + MARK_REACH;
+  const maxX = stage.x + stage.width - MARK_REACH;
+  const places: Record<string, Point> = {};
+  for (const [id, box] of Object.entries(boxes)) {
+    const left = box.cx - box.w / 2;
+    const top = box.cy - box.h / 2;
+    const y = box.cy + box.h / 2 + MARK.out;
+    const clearance = (x: number): number => Math.min(Infinity, ...(ends.get(id) ?? []).map((end) => Math.hypot(end.x - x, end.y - y)));
+    const corner = left - MARK.out;
+    const other = left + box.w + MARK.out;
+    let x = Math.min(Math.max(corner, minX), maxX);
+    if (routeStyle === 'straight' && other <= maxX + 0.5 && clearance(x) < MARK_CLEAR && clearance(other) > clearance(x)) x = other;
+    // Pulled in under the card, the mark would reach the bottom of its text; lower, it does not.
+    const drop = Math.min(MARK_DROP, Math.max(0, x - corner - 4));
+    places[id] = {x: x - left, y: y + (x === other ? 0 : drop) - top};
+  }
+  return places;
+}
+
 export function layoutDiagram(visual: LayoutInput, stage: Rect): DiagramLayout {
   const circle = visual.layout === 'circle';
   const place = (area: Rect): Placement => (circle ? placeCircle(visual, area) : placeRows(visual, area));
@@ -188,7 +234,7 @@ export function layoutDiagram(visual: LayoutInput, stage: Rect): DiagramLayout {
     }),
   );
 
-  return {boxes, groups, scale, labelSize, dataRows, routeStyle};
+  return {boxes, groups, scale, labelSize, dataRows, marks: markPlaces(boxes, visual, routeStyle, stage), routeStyle};
 }
 
 /** Half the height of the label that travels with a message. */

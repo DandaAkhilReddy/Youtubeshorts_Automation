@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import type {ResolvedDiagram} from '../../src/core/resolve';
 import {CARD, fitCardText} from '../../src/video/kit/card';
 import {pointOn, reverseCurve, route, type Box} from '../../src/video/kit/geometry';
+import {MARK} from '../../src/video/kit/card';
 import {MAX_DATA_ROWS, MESSAGE_LABEL_HALF, layoutDiagram, messageLabelY, nodeTexts} from '../../src/video/scenes/diagram/layout';
 import {BURST_STAGGER, HOP_FRAMES, LATE_RESERVE, MIN_HOP_FRAMES, REVEAL_LEAD, computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
@@ -365,5 +366,105 @@ describe('messageLabelY', () => {
     expect(messageLabelY(route(upper, beside), 300)).toBe(300);
     const chord = route(upper, lower, 'straight');
     expect(messageLabelY(chord, pointOn(chord, 0).y)).toBe(pointOn(chord, 0).y);
+  });
+});
+
+describe('computeDiagramState: hiding at the start', () => {
+  const hides = (id: string, more: ResolvedDiagram['steps'] = []): ResolvedDiagram => ({...visual, steps: [{frame: 0, do: 'hide', ids: [id]}, ...more]});
+
+  it('keeps a box hidden at the start out of every frame, wherever it is in the list of nodes', () => {
+    for (const id of ['users', 'lb', 's1', 's2']) {
+      for (const frame of [0, 3, 9, 30, 200]) {
+        for (const entranceLead of [0, 9]) {
+          expect(computeDiagramState(hides(id), frame, {entranceLead}).nodes.find((n) => n.id === id)!.appear, `${id} at ${frame}`).toBe(0);
+        }
+      }
+    }
+  });
+
+  it('pops it in when a later step shows it, and draws its arrow only then', () => {
+    const scene = hides('s2', [{frame: 60, do: 'show', ids: ['s2']}]);
+    const at = (frame: number) => computeDiagramState(scene, frame);
+    expect(at(59).nodes.find((n) => n.id === 's2')!.appear).toBe(0);
+    expect(at(59).edges.find((e) => e.key === 'lb>s2')!.draw).toBe(0);
+    expect(at(64).nodes.find((n) => n.id === 's2')!.appear).toBeGreaterThan(0.3);
+    expect(at(100).nodes.find((n) => n.id === 's2')!.appear).toBeCloseTo(1, 2);
+    expect(at(100).edges.find((e) => e.key === 'lb>s2')!.draw).toBe(1);
+  });
+
+  it('does the same for a group and for an arrow', () => {
+    const grouped: ResolvedDiagram = {...visual, groups: [{id: 'pool', label: 'Pool', members: ['s1', 's2']}], steps: [{frame: 0, do: 'hide', ids: ['pool', 'users>lb']}]};
+    for (const frame of [0, 5, 80]) {
+      const state = computeDiagramState(grouped, frame);
+      expect(state.groups[0]!.appear).toBe(0);
+      expect(state.edges.find((e) => e.key === 'users>lb')!.draw).toBe(0);
+    }
+  });
+});
+
+describe('layoutDiagram: where the tick or cross of a card goes', () => {
+  const reach = (MARK.size / 2) * 1.1;
+  /** Centre of a card's mark on the stage. */
+  const markOf = (layout: ReturnType<typeof layoutDiagram>, id: string): {x: number; y: number} => {
+    const box = layout.boxes[id]!;
+    return {x: box.cx - box.w / 2 + layout.marks[id]!.x, y: box.cy - box.h / 2 + layout.marks[id]!.y};
+  };
+
+  it('is just outside the bottom left corner of the card', () => {
+    const layout = layoutDiagram({rows: [['a'], ['b', 'c', 'd']], layout: 'rows'}, STAGE);
+    for (const id of ['a', 'c', 'd']) {
+      expect(layout.marks[id]!.x).toBe(-MARK.out);
+      expect(layout.marks[id]!.y).toBeCloseTo(layout.boxes[id]!.h + MARK.out);
+    }
+  });
+
+  it('is pulled in, and lowered a little, for a card at the left edge of the stage', () => {
+    // A row of four fills the stage: its first box has no room on its left.
+    const layout = layoutDiagram({rows: [['a'], ['b', 'c', 'd', 'e']], layout: 'rows'}, STAGE);
+    const box = layout.boxes.b!;
+    expect(box.cx - box.w / 2).toBeCloseTo(STAGE.x);
+    expect(markOf(layout, 'b').x - reach).toBeCloseTo(STAGE.x);
+    // Lower than a mark at its corner, so that its top stays under the card's text, which ends 17 px above the border.
+    expect(layout.marks.b!.y).toBeGreaterThan(box.h + MARK.out);
+    expect(layout.marks.b!.y - MARK.size / 2).toBeGreaterThanOrEqual(box.h - 17);
+    for (const id of ['c', 'd', 'e']) expect(layout.marks[id]!.x).toBe(-MARK.out);
+  });
+
+  it('never meets the mark of the card beside it, and stays inside the stage, on every layout the schema allows', () => {
+    const shapes = [[['a']], [['a', 'b']], [['a', 'b', 'c']], [['a', 'b', 'c', 'd']], [['a'], ['b'], ['c'], ['d']], [['a', 'b', 'c', 'd'], ['e', 'f', 'g', 'h']]];
+    for (const rows of shapes) {
+      for (const kind of ['rows', 'circle'] as const) {
+        const layout = layoutDiagram({rows, layout: kind}, STAGE);
+        const ids = Object.keys(layout.boxes);
+        for (const id of ids) {
+          const mark = markOf(layout, id);
+          expect(mark.x - reach, `${kind} ${JSON.stringify(rows)} ${id}`).toBeGreaterThanOrEqual(STAGE.x - 0.5);
+          expect(mark.x + reach, `${kind} ${JSON.stringify(rows)} ${id}`).toBeLessThanOrEqual(STAGE.x + STAGE.width + 0.5);
+          for (const other of ids) {
+            if (other === id) continue;
+            const theirs = markOf(layout, other);
+            expect(Math.hypot(mark.x - theirs.x, mark.y - theirs.y), `${kind} ${JSON.stringify(rows)} ${id}/${other}`).toBeGreaterThan(2 * reach);
+          }
+        }
+      }
+    }
+  });
+
+  it('moves to the other corner on a circle when an arrow ends on the left one', () => {
+    // Eight boxes on a circle, clockwise from the top: b is at the upper right, f straight across at the lower left.
+    const rows = [['a', 'b', 'c', 'd'], ['e', 'f', 'g', 'h']];
+    const alone = layoutDiagram({rows, layout: 'circle'}, STAGE);
+    expect(alone.marks.b!.x).toBe(-MARK.out);
+
+    // The chord from b to f leaves b through its bottom edge, right beside the bottom left corner.
+    const joined = layoutDiagram({rows, layout: 'circle', edges: [{from: 'b', to: 'f'}]}, STAGE);
+    const box = joined.boxes.b!;
+    const end = route(box, joined.boxes.f!, 'straight').p0;
+    const leftCorner = {x: box.cx - box.w / 2 - MARK.out, y: box.cy + box.h / 2 + MARK.out};
+    expect(Math.hypot(end.x - leftCorner.x, end.y - leftCorner.y)).toBeLessThan(reach);
+    expect(joined.marks.b!.x).toBeCloseTo(box.w + MARK.out);
+    expect(joined.marks.b!.y).toBeCloseTo(box.h + MARK.out);
+    // f is entered through its top edge, far from both bottom corners: it keeps the left one.
+    expect(joined.marks.f!.x).toBe(-MARK.out);
   });
 });

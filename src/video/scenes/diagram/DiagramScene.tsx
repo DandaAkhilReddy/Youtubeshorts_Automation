@@ -177,6 +177,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             badge={node.badge}
             rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
             mark={node.mark}
+            markAt={layout.marks[node.id]}
           />
         );
       })}

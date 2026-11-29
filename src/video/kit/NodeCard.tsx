@@ -4,7 +4,7 @@ import {TYPE, hexToRgba, theme} from '../theme';
 import {clamp01} from './anim';
 import type {Box} from './geometry';
 import {KindIcon, StatusMark} from './icons';
-import {BADGE, CARD, fitCardText, cardIconSize} from './card';
+import {BADGE, CARD, MARK, fitCardText, cardIconSize} from './card';
 
 export type NodeCardProps = {
   box: Box;
@@ -28,6 +28,8 @@ export type NodeCardProps = {
   badge?: {text: string; color: string; appear: number} | null;
   rows?: Array<{text: string; appear: number}>;
   mark?: {type: 'ok' | 'fail'; strength: number} | null;
+  /** Centre of the mark, measured from the card's top left corner. Defaults to just outside the bottom left corner. */
+  markAt?: {x: number; y: number};
 };
 
 /** Size of the rows of data under a card. */
@@ -57,6 +59,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   badge = null,
   rows = [],
   mark = null,
+  markAt,
 }) => {
   if (appear <= 0.001) return null;
 
@@ -142,29 +145,6 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         </div>
       ) : null}
 
-      {mark && mark.strength > 0.02 ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: -30,
-            width: 60,
-            height: 60,
-            marginLeft: -30,
-            borderRadius: '50%',
-            background: theme.bg,
-            border: `3.5px solid ${mark.type === 'ok' ? theme.ok : theme.fail}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: clamp01(mark.strength * 1.6),
-            transform: `scale(${(0.6 + 0.5 * clamp01(mark.strength * 1.6)).toFixed(3)})`,
-          }}
-        >
-          <StatusMark type={mark.type} size={34} color={mark.type === 'ok' ? theme.ok : theme.fail} />
-        </div>
-      ) : null}
-
       {badge && badge.appear > 0.01 ? (
         <div
           style={{
@@ -214,6 +194,29 @@ export const NodeCard: React.FC<NodeCardProps> = ({
               {row.text}
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {/* Drawn last: for the second it is up, a mark may cover the end of a row of data, never the other way round. */}
+      {mark && mark.strength > 0.02 ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: (markAt?.x ?? -MARK.out) - MARK.size / 2,
+            top: (markAt?.y ?? box.h + MARK.out) - MARK.size / 2,
+            width: MARK.size,
+            height: MARK.size,
+            borderRadius: '50%',
+            background: theme.bg,
+            border: `3.5px solid ${mark.type === 'ok' ? theme.ok : theme.fail}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: clamp01(mark.strength * 1.6),
+            transform: `scale(${(0.6 + 0.5 * clamp01(mark.strength * 1.6)).toFixed(3)})`,
+          }}
+        >
+          <StatusMark type={mark.type} size={34} color={mark.type === 'ok' ? theme.ok : theme.fail} />
         </div>
       ) : null}
     </div>

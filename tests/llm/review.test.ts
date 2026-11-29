@@ -155,6 +155,28 @@ describe('reviewStoryboard', () => {
     expect(text.split('\n')).toHaveLength(1);
   });
 
+  it('measures a quiet stretch across the start of a scene that keeps its picture', () => {
+    // Every scene of the fixture draws the same picture, so each one continues the one before it
+    // and its start shows nothing new.
+    const board = storyboard(['en']);
+    const visual = board.scenes[2]!.visual;
+    if (visual.type === 'diagram') visual.steps = visual.steps!.filter((step) => step.at !== 'one');
+    board.scenes[2]!.narration.en = board.scenes[2]!.narration.en.replace('{one}', '');
+    const text = report(board, ['en']);
+    // From the last step of the second scene to the first of the third nothing moves for 7 seconds,
+    // though each scene on its own is still for less than the limit.
+    expect(text).toMatch(/IMPROVE scenes\[1\]\.visual: nothing new happens on screen for about 7 seconds, from 22s to 29s/);
+    expect(text.split('\n')).toHaveLength(1);
+
+    // The same gap is fine when the third scene draws another picture: that picture building itself is something new.
+    const other = structuredClone(board);
+    const next = other.scenes[2]!.visual;
+    if (next.type === 'diagram') {
+      next.rows = [['users'], ['lb'], ['s2', 's1']];
+    }
+    expect(report(other, ['en'])).toBe('');
+  });
+
   it('checks the YouTube text against what the upload accepts', () => {
     const board = edit((b) => {
       b.youtube.en.title = 'Load balancing <explained>';

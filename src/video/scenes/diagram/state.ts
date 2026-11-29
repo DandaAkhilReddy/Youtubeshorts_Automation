@@ -170,18 +170,24 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     list.push({frame: at, show});
     toggles.set(key, list);
   };
+  // What a step hides as the scene starts was never there: it does not pop in first, and a later `show` brings it in.
+  const hiddenAtStart = new Set<string>();
+  for (const s of visual.steps) {
+    if (s.do === 'hide' && s.frame <= 0) for (const ref of s.ids) hiddenAtStart.add(refKey(ref));
+  }
   /** When each node that is there from the start pops in. A message never brings that forward: the opening keeps its rhythm. */
   const entrance = new Map<string, number>();
   visual.nodes.forEach((node, index) => {
-    if (node.hidden) return;
+    if (node.hidden || hiddenAtStart.has(node.id)) return;
     entrance.set(node.id, index * ENTRANCE_STAGGER - lead);
     toggle(node.id, index * ENTRANCE_STAGGER - lead, true);
   });
   groupsDef.forEach((group) => {
-    if (!group.hidden) toggle(group.id, -lead, true);
+    if (!group.hidden && !hiddenAtStart.has(group.id)) toggle(group.id, -lead, true);
   });
   edgesDef.forEach((edge) => {
-    if (!edge.hidden) toggle(edgeKey(edge.from, edge.to), -Infinity, true);
+    const key = edgeKey(edge.from, edge.to);
+    if (!edge.hidden && !hiddenAtStart.has(key)) toggle(key, -Infinity, true);
   });
   for (const s of visual.steps) {
     if (s.do === 'show' || s.do === 'hide') {

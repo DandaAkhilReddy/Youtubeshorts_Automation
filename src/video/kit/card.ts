@@ -163,3 +163,14 @@ export function badgeBox(text: string, card: Box): Box {
   const h = BADGE.fontSize * BADGE.lineHeight + 2 * BADGE.padY;
   return {cx: card.cx + card.w / 2 + BADGE.overhangX - w / 2, cy: card.cy - card.h / 2 - BADGE.overhangY + h / 2, w, h};
 }
+
+/**
+ * The tick or cross a message leaves on the card it ends at. It sits on the
+ * bottom left corner, a little outside it, where a card holds no text and no
+ * badge. A layout may move it (see the diagram's `marks`).
+ */
+export const MARK = {
+  size: 60,
+  /** How far outside the corner the centre of the mark is, sideways and below. */
+  out: 8,
+} as const;
