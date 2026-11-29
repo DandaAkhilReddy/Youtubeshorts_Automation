@@ -64,7 +64,15 @@ export async function acquireLease(storage: Storage, options: {runId: string; no
 
   let mine = await write(options.now());
   const now = options.now();
-  const others = (await storage.list(LEASE_FOLDER))
+  let files;
+  try {
+    files = await storage.list(LEASE_FOLDER);
+  } catch (error) {
+    // Not knowing who else holds it, this run does not hold it either, and leaves nothing behind that would block the next one.
+    await storage.remove(LEASE_FOLDER, mine.name).catch(() => false);
+    throw error;
+  }
+  const others = files
     .map((file) => ({file: file.name, lease: parseLeaseName(file.name)}))
     .filter((entry): entry is {file: string; lease: {expiresAt: number; runId: string}} => entry.lease !== null && entry.lease.runId !== runId);
   for (const stale of others.filter((entry) => entry.lease.expiresAt <= now)) await storage.remove(LEASE_FOLDER, stale.file).catch(() => false);

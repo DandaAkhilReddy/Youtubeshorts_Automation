@@ -462,7 +462,14 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           continue;
         }
 
-        if (lease) await lease.renew(clock().getTime());
+        if (lease) {
+          try {
+            await lease.renew(clock().getTime());
+          } catch (error) {
+            fail({slotId: slot.id, stage: 'storage', message: `${label}: could not renew this run's lease in storage, so it uploads nothing more: ${message(error).split('\n')[0]}`});
+            break;
+          }
+        }
         const seen = seenByWeek.get(week)!;
         const video = path.join(scratch, slotFile(slot, 'mp4'));
         const captions = path.join(scratch, slotFile(slot, 'srt'));

@@ -70,6 +70,15 @@ describe('acquireLease', () => {
     expect('heldBy' in (await acquireLease(storage, {runId: 'local-y', now: () => T0 + LEASE_MS + 60_000}))).toBe(true);
   });
 
+  it('holds nothing and leaves nothing behind when the folder cannot be read', async () => {
+    const broken: LocalStorage = Object.create(storage);
+    broken.list = async () => {
+      throw new Error('Could not reach OneDrive');
+    };
+    await expect(acquireLease(broken, {runId: 'github-3-1', now: () => T0})).rejects.toThrow(/Could not reach OneDrive/);
+    expect(files()).toEqual([]);
+  });
+
   it('names a run after its GitHub run, or at random on a computer', () => {
     expect(leaseRunId({GITHUB_RUN_ID: '123456', GITHUB_RUN_ATTEMPT: '2'})).toBe('github-123456-2');
     expect(leaseRunId({})).toMatch(/^local-[0-9a-f]{8}$/);

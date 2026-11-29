@@ -391,6 +391,19 @@ describe('runWeekly', () => {
     expect(lines.join('\n')).toMatch(/Mon 30 Nov 19:00 HI Load Balancing: making it again \(it was made without a voice-over; it needs your approval again\)/);
   });
 
+  it('does not store a video that came out without a voice in a voiced run, and does not keep making it', async () => {
+    const summary = await weekly({days: '1', languages: ['te'], deps: {produceShort: async (options) => {
+      runs.push(options);
+      return produceShort({...options, voice: 'silent'}, produced.stages);
+    }}});
+    expect(runs).toHaveLength(1);
+    expect(summary.stored).toEqual([]);
+    expect(summary.failures.map((failure) => `${failure.slotId} ${failure.stage}`)).toEqual(['2026-11-30-1-te produce']);
+    expect(summary.failures[0]!.message).toMatch(/came out without a voice-over although this run asked for one, so it was not stored/);
+    expect(inFolder('Review')).toEqual([]);
+    expect(loadManifest(WEEK)!.slots[0]!.status).toBe('failed');
+  });
+
   it('stops starting videos when its time is up, cleanly, and the next run makes the rest', async () => {
     // Each look at the clock is ten minutes later.
     let calls = 0;

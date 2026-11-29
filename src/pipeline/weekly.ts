@@ -373,6 +373,10 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
           try {
             produced = await produceWithFit(topic, slot.language, options_, deps, slot.episode, options.voice);
             for (const warning of produced.warnings) log(`[${slot.language}] warning: ${warning}`);
+            // A voiced run must give a voiced video: one without would only be refused at publish, and making it again would not help.
+            if (options.voice === 'tts' && (produced.narration === null || produced.narration === undefined)) {
+              throw new Error('the video came out without a voice-over although this run asked for one, so it was not stored (the publish job would refuse it). Check the voice step, then run the weekly job again.');
+            }
             summary.produced.push(slot.id);
           } catch (error) {
             excluded.add(slot.id);
