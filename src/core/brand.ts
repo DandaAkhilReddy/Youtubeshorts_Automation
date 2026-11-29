@@ -17,6 +17,8 @@ export type Brand = {
   burnCaptions: boolean;
   /** The look of the video: its background, colours, the shape of its boxes and how things move. */
   template: TemplateId;
+  /** A short mark of the channel written on every video, such as its web address. Null draws none. */
+  watermark: string | null;
 };
 
 export const DEFAULT_BRAND: Brand = {
@@ -26,4 +28,5 @@ export const DEFAULT_BRAND: Brand = {
   accent: 'cyan',
   burnCaptions: false,
   template: 'midnight',
+  watermark: null,
 };

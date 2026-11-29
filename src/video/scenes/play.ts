@@ -11,8 +11,12 @@ import type {ResolvedVisual} from '../../core/resolve';
 import {CARRY_PRE_ROLL, preRoll} from './carry';
 import type {SceneRole} from './transition';
 
-/** The first scene starts its opening pop-in this many frames early, so that frame 0 of the video is not empty. */
-const FIRST_SCENE_LEAD = 9;
+/**
+ * The first scene starts its opening this many frames early, so that its boxes are whole on frame 0. That frame
+ * is the picture a feed shows before the video plays: it must not hold a half-drawn box or a label cut mid-word.
+ * The slowest opening of a committed storyboard needs 25 frames (five boxes drawn in turn).
+ */
+export const FIRST_SCENE_LEAD = 27;
 
 export type ScenePlay<V extends ResolvedVisual = ResolvedVisual> = {
   /** The visual that is drawn: the scene's own, or for a carried scene the same one started early. */

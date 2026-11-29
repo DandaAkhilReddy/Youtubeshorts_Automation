@@ -11,6 +11,8 @@ export type HeaderProps = {
   title: string;
   episode: number | null;
   accent: string;
+  /** The channel's mark, written small in the header of every video; null for none. */
+  watermark?: string | null;
 };
 
 /**
@@ -18,7 +20,7 @@ export type HeaderProps = {
  * settles into place during the first second, so the very first frames say what
  * the video is about without a separate title card.
  */
-export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episode, accent}) => {
+export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episode, accent, watermark = null}) => {
   const frame = useCurrentFrame();
   const intro = settle(frame, 2);
   // Long titles shrink so they always fit on one line, and open only as large as the header has room for.
@@ -90,6 +92,12 @@ export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episod
           }}
         />
       </div>
+      {watermark ? (
+        // The channel's mark sits just under the progress line, at its right end: above the stage, clear of the badge.
+        <div style={{position: 'absolute', right: 0, top: HEADER.height + 8, fontFamily: theme.fontMono, fontWeight: 500, fontSize: 22, color: theme.textDim, whiteSpace: 'nowrap'}}>
+          {watermark}
+        </div>
+      ) : null}
     </div>
   );
 };

@@ -14,9 +14,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 /** `mix` for colours that are six-digit hex, as every colour of a look is; anything else is left as it is. */
 const tone = (a: string, b: string, t: number): string => (HEX.test(a) && HEX.test(b) ? mix(a, b, t) : a);
 
-/** How much of the box's colour is in its wash: at rest, and at most (highlighted). The look's `card.tint` is the most. */
+/** How much of the box's colour is in its wash at rest. The most, when highlighted, is the look's `card.tint`: the legibility test checks labels against it. */
 export const WASH_REST = 0.11;
-export const WASH_MOST = 0.26;
 
 /**
  * The box of the whiteboard. Its outline is two passes of a marker in the box's colour, each a loop with bowed
@@ -48,7 +47,8 @@ export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowC
   const washIn = clamp01((shown - 0.55) / 0.4);
 
   // A wash that is stronger while highlighted, and a little while a value has just changed; greyed out once the box is down.
-  const share = Math.min(WASH_MOST, WASH_REST + (WASH_MOST - WASH_REST) * clamp01(glow + 0.5 * changed));
+  const most = theme.card.tint;
+  const share = Math.min(most, WASH_REST + (most - WASH_REST) * clamp01(glow + 0.5 * changed));
   const wash = tone(tone(theme.panel, color, share), tone(theme.panel, theme.neutral, 0.08), 0.6 * down);
   // Laid on a little off the outline, the way a highlighter never quite follows a marker line.
   const shift = {x: (unit(seed, 3) < 0.5 ? -1 : 1) * (3 + 3 * unit(seed, 13)), y: (unit(seed, 4) < 0.5 ? -1 : 1) * (2 + 3 * unit(seed, 14))};
@@ -88,18 +88,19 @@ const Underline: React.FC<{w: number; h: number; seed: number; boil: number; sha
 
 /** The ring scribbled round a box that a message has just reached: drawn on quickly, gone as quickly. */
 const Ring: React.FC<{w: number; h: number; radius: number; seed: number; boil: number; share: number; color: string; width: number}> = ({w, h, radius, seed, boil, share, color, width}) => {
-  // Rounder than the box and bulging outwards: a loop drawn round it, not a second border. It stays within about
-  // 20 px of the box, and its corners still clear the box's own.
-  const ring = handLoop(w, h, {inset: -10, radius: radius + 24, seed: seed + 29, boil, start: 0.35 + 0.3 * unit(seed, 9), overshoot: 80, drift: 4, bow: 5, outward: true, jitter: 1.3});
+  // A loop scribbled just inside the box, rounder than its outline. Not outside: arrowheads end 10 px from a box and
+  // the cards of a sequence stand 14 px apart, and a ring out there would be drawn over them (more so while the card
+  // swells with the hit).
+  const ring = handLoop(w, h, {inset: 7, radius: Math.max(6, radius - 2), seed: seed + 29, boil, start: 0.35 + 0.3 * unit(seed, 9), overshoot: 70, drift: 0, bow: 2, outward: true, jitter: 1.1});
   return <path d={ring.d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" opacity={clamp01(share * 2.4)} {...drawn(ring, clamp01(share * 1.8))} />;
 };
 
-/** Three short strokes flicked off the top left corner: this box's value has just changed. */
+/** Three short strokes flicked up and to the right off the top left corner: this box's value has just changed. They point into the board above the box, never out past the stage's left edge. */
 const Flicks: React.FC<{seed: number; boil: number; share: number; color: string; width: number}> = ({seed, boil, share, color, width}) => {
   const reach = clamp01(share * 1.8);
   return (
     <g opacity={clamp01(share * 2.4)}>
-      {[196, 225, 254].map((angle, index) => {
+      {[280, 302, 324].map((angle, index) => {
         const a = ((angle + (unit(seed + boil, 20 + index) * 2 - 1) * 4) * Math.PI) / 180;
         const near = 7;
         const far = near + (index === 1 ? 22 : 16) * reach;

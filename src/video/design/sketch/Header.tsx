@@ -26,6 +26,11 @@ const RING_INSET = 4;
 const TOPIC_MAX = 34;
 /** The underline of a short title still runs this share of the way across: it is the progress line. */
 const UNDER_LEAST = 0.62;
+/** The channel's mark, at the right end of the topic line: never larger than this, never smaller than `MARK_LEAST`. */
+const MARK_MOST = 28;
+const MARK_LEAST = 18;
+/** Between the topic and the mark. */
+const MARK_GAP = 24;
 
 /**
  * The heading of the whiteboard, written by hand: the episode number circled at the left, the title on one line
@@ -33,7 +38,7 @@ const UNDER_LEAST = 0.62;
  * it has got is how far the video has got. Under that, the area of system design the video belongs to, in small
  * blue handwriting. All of it is on the board from the first frame.
  */
-export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent}) => {
+export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent, watermark = null}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const seed = seedOf(title);
@@ -63,6 +68,14 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
 
   const topicFace = kicker ? faceFor(kicker, 'latin') : null;
   const topicSize = kicker && topicFace ? Math.min(TOPIC_MAX, 0.75 * fontSize, fitFontSize(kicker, HEADER.width - left - 8, TOPIC_MAX, topicFace.metrics)) : 0;
+  const topicBaseline = underY + 14 + topicSize;
+
+  // The channel's mark is written in grey at the right end of the topic line, in what room the topic leaves.
+  const markFace = watermark ? faceFor(watermark, 'latin') : null;
+  const topicEnd = kicker && topicFace ? left + 2 + textWidth(kicker, topicSize, topicFace.metrics) : left;
+  const markRoom = HEADER.width - 4 - (topicEnd + MARK_GAP);
+  const markSize = watermark && markFace ? Math.min(MARK_MOST, topicSize || MARK_MOST, fitFontSize(watermark, markRoom, MARK_MOST, markFace.metrics)) : 0;
+  const showMark = watermark !== null && markFace !== null && markSize >= MARK_LEAST;
 
   return (
     <svg
@@ -79,9 +92,7 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
           </text>
         </g>
       ) : null}
-      <text x={left} y={baseline} fontFamily={titleFace.family} fontWeight={titleFace.weight} fontSize={fontSize} fill={theme.text}>
-        {title}
-      </text>
+      {/* Drawn before the title, so that where the line runs under a descender the letter stays whole. */}
       {progress > 0.001 ? (
         <path
           d={under.d}
@@ -92,9 +103,17 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
           strokeDasharray={progress >= 0.999 ? undefined : revealPattern(under.length * progress, under.length, null, 0)}
         />
       ) : null}
+      <text x={left} y={baseline} fontFamily={titleFace.family} fontWeight={titleFace.weight} fontSize={fontSize} fill={theme.text}>
+        {title}
+      </text>
       {kicker && topicFace ? (
-        <text x={left + 2} y={underY + 14 + topicSize} fontFamily={topicFace.family} fontWeight={topicFace.weight} fontSize={topicSize} fill={accent}>
+        <text x={left + 2} y={topicBaseline} fontFamily={topicFace.family} fontWeight={topicFace.weight} fontSize={topicSize} fill={accent}>
           {kicker}
+        </text>
+      ) : null}
+      {showMark && markFace ? (
+        <text x={HEADER.width - 4} y={kicker ? topicBaseline : underY + 14 + markSize} textAnchor="end" fontFamily={markFace.family} fontWeight={markFace.weight} fontSize={markSize} fill={theme.textDim}>
+          {watermark}
         </text>
       ) : null}
     </svg>

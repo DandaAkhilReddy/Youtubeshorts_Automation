@@ -31,6 +31,8 @@ export const configSchema = z.strictObject({
     burnCaptions: z.boolean(),
     /** The look of every video of the channel. `yts templates <topic>` renders one video in each of them. */
     template: z.enum(TEMPLATE_IDS).default('midnight'),
+    /** Written small on every video, in the header: the channel's web address, for example. Plain Latin characters. */
+    watermark: z.string().min(1).max(24).nullable().default(null),
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),

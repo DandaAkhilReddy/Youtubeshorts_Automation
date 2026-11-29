@@ -32,7 +32,9 @@ export const SketchHook: React.FC<HookProps> = ({text, stage}) => {
       style={{
         left: centre.x,
         top: centre.y,
-        transform: `translate(-50%, calc(-50% + ${(off * 46).toFixed(1)}px)) rotate(${(tilt - off * 5).toFixed(2)}deg)`,
+        // tiltFor bounds the tilt for a turn about the middle; this note turns about a point near its top left, which
+        // lifts it by 0.3 of its width times the sine of the tilt. Taking that back keeps it inside its strip.
+        transform: `translate(-50%, calc(-50% + ${(off * 46 + 0.3 * width * Math.abs(Math.sin((tilt * Math.PI) / 180))).toFixed(1)}px)) rotate(${(tilt - off * 5).toFixed(2)}deg)`,
         transformOrigin: '20% 0%',
         opacity: clamp01(1 - off),
         padding: `${PAD_Y}px ${PAD_X}px`,

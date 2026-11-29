@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {ResolvedDiagram} from '../../src/core/resolve';
 import {CARRY_PRE_ROLL} from '../../src/video/scenes/carry';
-import {playScene} from '../../src/video/scenes/play';
+import {FIRST_SCENE_LEAD, playScene} from '../../src/video/scenes/play';
 
 const visual: ResolvedDiagram = {
   type: 'diagram',
@@ -21,7 +21,7 @@ const visual: ResolvedDiagram = {
 describe('playScene', () => {
   it('starts the opening of the first scene early, so that its first frame is not empty', () => {
     const play = playScene(visual, 300, {isFirst: true, isLast: false, carried: false});
-    expect(play).toEqual({visual, early: 0, entranceLead: 9, sceneFrames: 300});
+    expect(play).toEqual({visual, early: 0, entranceLead: FIRST_SCENE_LEAD, sceneFrames: 300});
   });
 
   it('runs a carried scene from before its first frame, with what it sets up at the start already in place', () => {

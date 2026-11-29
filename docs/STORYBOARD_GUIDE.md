@@ -62,7 +62,7 @@ Hook and problem usually share the first scene. The mechanism takes one or two s
 
 **The hook.** A viewer decides in about two seconds whether to swipe away, and three things have to work together in that time:
 
-- **The picture.** The first scene's boxes pop in from the very first frame and are all there within half a second. There is no intro and no title card.
+- **The picture.** The first scene's boxes are all there on the very first frame, which is the picture a feed shows before the video plays. There is no intro and no title card.
 - **The `hook` line.** A stake line of at most 6 words, shown large in the strip under the diagram from the first frame and gone after 2.5 seconds: "1 server. 1 million users.", "Two buyers. One last ticket." It is read, not spoken, so digits are fine here and nowhere else. It states the stake of the first scene; it is not the title again and not a full sentence. If it uses a number, the number is plainly an illustration (section 11).
 - **The voice.** Start on the stake or the question, with no greeting and no "in this video". Put a cue marker on one of the first four or five words so that something moves within the first 2 seconds.
 

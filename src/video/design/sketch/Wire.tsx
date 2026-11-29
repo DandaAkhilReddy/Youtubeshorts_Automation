@@ -13,10 +13,11 @@ const SPREAD = 25;
 const SPREAD_VARIES = 3;
 /**
  * Length of an arrowhead's strokes. The layout checks measure an arrowhead as the first design draws it, a
- * triangle `ARROW_HEAD` long and about 29 degrees wide at its point; at the widest spread the strokes reach
- * exactly as far back, so whatever the checks find clear of a head is clear of these.
+ * triangle `ARROW_HEAD` long and about 29 degrees wide at its point. At the narrowest spread the strokes reach
+ * exactly as far back as that triangle, and at the widest they stay inside its sides; only the round caps of the
+ * strokes (and their slight bow, under a pixel) reach past it. The look's `stroke.head` sizes sequence arrows only.
  */
-const HEAD = ARROW_HEAD / Math.cos(((SPREAD + SPREAD_VARIES) * Math.PI) / 180);
+const HEAD = ARROW_HEAD / Math.cos(((SPREAD - SPREAD_VARIES) * Math.PI) / 180);
 /** The dashes and gaps of a looser link, in px. */
 const DASH = 15;
 const GAP = 12;
