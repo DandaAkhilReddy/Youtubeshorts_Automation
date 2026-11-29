@@ -14,14 +14,17 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {LANGUAGE_INFO, type Language} from '../core/languages';
-import {isPosted, loadAllManifests, loadOverrides, slotFile, type Manifest, type Slot} from '../schedule/manifest';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
+import {storyboardSchema, type Storyboard} from '../core/storyboard';
+import {storyboardLanguages} from '../core/validate';
+import {isPosted, loadAllManifests, loadOverrides, publishDays, slotFile, type Manifest, type Slot} from '../schedule/manifest';
 import {comingWeek, parseDays, planWeek} from '../schedule/plan';
 import {reservationFor, reservedCells} from '../schedule/settings';
 import {reconcile, slotLabel, type Seen} from '../schedule/state';
 import {longDay, parseWeek, shortDay, weekDates, zonedIso} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import {StorageError, type Storage} from '../storage/types';
+import {PersonaError, castPersona, storyboardNarrator} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {Config} from './config';
 import {ensureStoryboard, produceWithFit, type MakeOptions, type Writer} from './daily';
@@ -135,6 +138,18 @@ function remadeBecause(slot: Slot, storyboardSha: string | null, config: Config)
 /** The hash produce records for the storyboard file (src/pipeline/produce.ts), or null when there is no file. */
 const storyboardSha = (topicId: string): string | null => (fs.existsSync(storyboardPath(topicId)) ? sha256File(storyboardPath(topicId)) : null);
 
+/** The languages a topic's storyboard file has narration for; none when there is no file, or it cannot be read. */
+function narratedLanguages(topicId: string): Language[] {
+  const file = storyboardPath(topicId);
+  if (!fs.existsSync(file)) return [];
+  try {
+    const parsed = storyboardSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+    return parsed.success ? storyboardLanguages(parsed.data) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Weeks of topics left below which the week's README.txt says to add some. */
 const TOPICS_WARNING_WEEKS = 3;
 /** Days of sign-in left at which the run is marked failed, so that GitHub emails the owner while there is still time to renew. */
@@ -230,6 +245,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
   let manifest: Manifest;
   let seen: Seen | null = null;
   let dates: string[];
+  /** The records of the other weeks, which plan the days the topics of this one go out on in other weeks. */
+  let otherWeeks: Manifest[] = [];
   const reconcileWith = (target: Manifest, scanned: Seen) => {
     const result = reconcile(target, {seen: scanned, ledger, now, minLeadMinutes: config.schedule.minLeadMinutes, reserved: config.schedule.reserved});
     for (const change of result.changes) log(change);
@@ -251,7 +268,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       languages: options.languages,
       curriculum,
       ledger,
-      otherWeeks: loadAllManifests().filter((other) => other.week !== week),
+      otherWeeks: (otherWeeks = loadAllManifests().filter((other) => other.week !== week)),
       existing,
       dates,
       overrides,
@@ -332,11 +349,24 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
 
       // The storyboard: written or completed first, for every language this week still needs, so no video is made from a version about to change.
       const languagesWanted = [...new Set(candidates().map((slot) => slot.language))];
+      let written: Storyboard;
       try {
-        // Narrators are cast for the day a video is published (src/tts/persona.ts): here, the topic's first day in this run.
+        // A narration's narrator is cast for the day its video is published (src/tts/persona.ts), as the daily run casts for
+        // today. Each channel is planned on its own, so a topic can go out on different days in different languages: each
+        // language is cast for the day of its own video, in this week or another. A language with no video of the topic
+        // planned yet is cast for the topic's first day in this run, and the log says so.
         const firstDay = candidates().map((slot) => slot.date).sort()[0]!;
-        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title), firstDay);
+        const planned = publishDays(topic.id, [manifest, ...otherWeeks]);
+        const days = Object.fromEntries(LANGUAGES.map((language) => [language, planned[language] ?? firstDay])) as Record<Language, string>;
+        const before = narratedLanguages(topic.id);
+        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title), days);
         const {storyboard} = loadStoryboard(topic.id, config.languages);
+        written = storyboard;
+        const guessed = storyboardLanguages(storyboard).filter((language) => !before.includes(language) && planned[language] === undefined);
+        if (guessed.length > 0) {
+          const names = guessed.map((language) => LANGUAGE_INFO[language].name).join(' and ');
+          log(`note: no ${names} video of "${topic.id}" is planned yet, so its narrator was cast for ${longDay(firstDay)}, the topic's first day in this run. The storyboard keeps that narrator.`);
+        }
         const {buildVideoMetadata, checkVideoMetadata} = await import('../youtube/metadata');
         for (const slot of candidates()) {
           const problems = checkVideoMetadata(buildVideoMetadata(storyboard, slot.language, {episode: slot.episode}));
@@ -353,9 +383,31 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
         continue;
       }
 
+      // Who narrates each video is recorded in its storyboard, and decides its voice. A video whose narrator the config
+      // cannot voice is not made: its voice-over would be refused anyway, and this way nothing is paid for it.
+      const excluded = new Set<string>();
+      for (const slot of candidates()) {
+        try {
+          const narrator = storyboardNarrator(config, written, slot.language);
+          const rotation = castPersona(config, {topicId, day: slot.date, episode: slot.episode}, slot.language);
+          if (rotation !== narrator.persona) {
+            log(
+              `[${slot.id}] note: its ${LANGUAGE_INFO[slot.language].name} narration is written for "${narrator.persona}", and the rotation picks "${rotation}" for ${longDay(slot.date)}. ` +
+                `The storyboard decides; to follow the rotation, change persona.${slot.language} and rewrite that narration in the new narrator's tone.`,
+            );
+          }
+        } catch (error) {
+          if (!(error instanceof PersonaError)) throw error;
+          excluded.add(slot.id);
+          const made = slot.status === 'review' || slot.status === 'approved';
+          update({...slot, status: made ? slot.status : 'failed', attempts: slot.attempts + 1, lastError: message(error)});
+          fail({slotId: slot.id, topicId, stage: 'storyboard', message: message(error)});
+        }
+      }
+      if (excluded.size > 0) await save();
+
       // In passes: a script tightened for one language changes the storyboard, which leaves the languages made
       // before it stale (they would be refused at upload). The next pass makes those again.
-      const excluded = new Set<string>();
       for (let pass = 1; pass <= MAX_PASSES && !stopped; pass++) {
         const waiting = candidates().filter((slot) => !excluded.has(slot.id));
         if (waiting.length === 0) break;

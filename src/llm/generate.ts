@@ -31,10 +31,12 @@ import {
   PersonaError,
   castPersonas,
   narratorFor,
+  publishDayOf,
   storyboardNarrator,
   weekdayOf,
   withPersonas,
   type Narrator,
+  type PublishDay,
 } from '../tts/persona';
 import {spokenLength} from './budget';
 import {createLlmClient, maxOutputTokens, refusalFallbackParams, type LlmClient, type LlmRequest} from './client';
@@ -466,11 +468,14 @@ export type CastOptions = {
   personas?: Partial<Record<Language, string>>;
   /**
    * The day the videos are published, written YYYY-MM-DD, which a weekday
-   * rotation goes by. There is no default: only the caller knows it, and a
-   * script written on Friday for Sunday's video is cast for Sunday. The daily
-   * run passes today, on the channels' clock (`todayFor` in src/tts/persona.ts).
+   * rotation goes by: one day for every language, or each language's own day.
+   * There is no default: only the caller knows it, and a script written on
+   * Friday for Sunday's video is cast for Sunday. The daily run passes today,
+   * on the channels' clock (`todayFor` in src/tts/persona.ts); the weekly run
+   * passes the day of each language's own video, since it plans each channel
+   * on its own.
    */
-  day: string;
+  day: PublishDay;
   /** The topic's position in the series, which a cycle rotation goes by. Defaults to its place in content/curriculum.json. */
   episode?: number | null;
 };
@@ -498,7 +503,7 @@ function castNarrators(
   recorded: Storyboard['persona'],
 ): Partial<Record<Language, Narrator>> {
   // A day that is not a calendar day is the caller's mistake, refused whoever narrates.
-  weekdayOf(options.day);
+  for (const language of languages) weekdayOf(publishDayOf(options.day, language));
   const open = languages.filter((language) => options.personas?.[language] === undefined && recorded?.[language] === undefined);
   const rotation = config.voice.rotation;
   const picked: Partial<Record<Language, string>> =

@@ -349,10 +349,20 @@ export function withPersonas(storyboard: Storyboard, personas: Partial<Record<La
 // The rotation
 // ---------------------------------------------------------------------------
 
+/**
+ * The day a topic's videos are published, written YYYY-MM-DD: one day for every
+ * language, or each language's own day when the channels show the topic on
+ * different days (the weekly schedule plans each channel on its own).
+ */
+export type PublishDay = string | Readonly<Record<Language, string>>;
+
+/** The day the video of one language is published. Anything else than a day is left for `weekdayOf` to refuse. */
+export const publishDayOf = (day: PublishDay, language: Language): string => (typeof day === 'object' && day !== null ? day[language] : day);
+
 export type CastInput = {
   topicId: string;
-  /** The day the video is published, written YYYY-MM-DD. A weekday rotation goes by it. */
-  day: string;
+  /** The day the video is published, for every language or per language. A weekday rotation goes by it. */
+  day: PublishDay;
   /** The topic's position in the curriculum, which a cycle goes by. Null when it is not known. */
   episode: number | null;
 };
@@ -388,7 +398,7 @@ function stableHash(text: string): number {
 }
 
 /** What the rule of the rotation picks for a topic, before pins and voices are considered. */
-function ruleFor(rotation: Rotation, input: CastInput): string {
+function ruleFor(rotation: Rotation, input: CastInput & {day: string}): string {
   switch (rotation.by) {
     case 'fixed':
       return rotation.persona;
@@ -408,13 +418,14 @@ function ruleFor(rotation: Rotation, input: CastInput): string {
  * and day picks the same narrator.
  */
 export function castPersona(config: Config, input: CastInput, language: Language): string {
+  const day = publishDayOf(input.day, language);
   // A malformed day is a caller's mistake, reported whichever rule is configured.
-  weekdayOf(input.day);
+  weekdayOf(day);
   const rotation = config.voice.rotation;
   if (rotation === undefined) return DEFAULT_PERSONA;
   const pinned = rotation.languages?.[language];
   if (pinned !== undefined) return pinned;
-  const picked = ruleFor(rotation, input);
+  const picked = ruleFor(rotation, {...input, day});
   if (picked === DEFAULT_PERSONA) return DEFAULT_PERSONA;
   // A persona narrates only the languages it has a voice for. Elsewhere the default narrator
   // speaks, and the narration is written in its tone, so the script still matches its voice.

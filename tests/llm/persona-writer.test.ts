@@ -142,6 +142,23 @@ describe('generateStoryboard with personas', () => {
     }
   });
 
+  it('casts each language for the day of its own video when the languages go out on different days', async () => {
+    const config = withRotation({by: 'weekday', weekdays: {sat: 'roast'}});
+    const {client, requests} = fakeClient([english(), languagePack('hi')]);
+    // The weekly schedule plans each channel on its own: here Hindi shows the topic on Saturday and English on Monday.
+    const {storyboard: written} = await generateStoryboard({topic, languages: ['en', 'hi'], config, day: {en: '2026-12-07', hi: '2026-12-05', te: '2026-12-05'}, client});
+    expect(written.persona).toEqual({hi: 'roast'});
+    expect(userText(requests[0]!)).toContain("spoken by the channel's default narrator, in the teacher tone");
+    expect(userText(requests[1]!)).toContain('spoken by The Roaster (persona "roast"), in the roast tone');
+    const added = await addNarrationLanguages({topic, storyboard: english(), languages: ['hi'], config, day: {en: '2026-12-05', hi: '2026-12-07', te: '2026-12-05'}, client: fakeClient([languagePack('hi')]).client});
+    expect(added.storyboard).not.toHaveProperty('persona');
+    // A day per language is checked like one day for all, before anything is asked.
+    const failing = fakeClient([english(), languagePack('hi')]);
+    const failure = await generateStoryboard({topic, languages: ['en', 'hi'], config, day: {en: '2026-12-07', hi: '2026-02-30', te: '2026-12-05'}, client: failing.client}).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(RangeError);
+    expect(failing.requests).toHaveLength(0);
+  });
+
   it('will not write without the day the video is published, or with a day that is not on the calendar, and asks nothing first', async () => {
     const config = withRotation({by: 'weekday', weekdays: {sat: 'roast'}});
     for (const day of [undefined, '2026-02-30', 'Saturday']) {

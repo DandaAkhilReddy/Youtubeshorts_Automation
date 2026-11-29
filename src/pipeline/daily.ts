@@ -21,7 +21,7 @@ import type {Storyboard} from '../core/storyboard';
 import {NarrationTooLongError} from '../core/timing';
 import {storyboardLanguages} from '../core/validate';
 import {verifyShort, formatReport} from '../render/verify';
-import {personaOf, todayFor} from '../tts/persona';
+import {personaOf, publishDayOf, todayFor, type PublishDay} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
@@ -278,16 +278,30 @@ export type DailySummary = {
 const narratorsLine = (storyboard: Storyboard, languages: readonly Language[]): string =>
   languages.map((language) => `${language} ${personaOf(storyboard, language)}`).join(', ');
 
+/** The day narrators were cast for, for the log: "2026-12-06", or "2026-12-01 (hi, te), 2026-12-02 (en)" when the languages go out on different days. */
+function castForLine(day: PublishDay, languages: readonly Language[]): string {
+  const byDay = new Map<string, Language[]>();
+  for (const language of languages) {
+    const date = publishDayOf(day, language);
+    byDay.set(date, [...(byDay.get(date) ?? []), language]);
+  }
+  if (byDay.size <= 1) return [...byDay.keys()][0] ?? publishDayOf(day, 'en');
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, spoken]) => `${date} (${spoken.join(', ')})`)
+    .join(', ');
+}
+
 /**
  * Make sure the topic has a storyboard with narration for every language of this run.
  *
  * A storyboard that is written here is written for every language the channel
  * publishes in, whichever of them this run makes: one that lacks a language can
  * never be finished by a later run, and the series would stop at this topic.
- * `day` is the day its videos are published, YYYY-MM-DD: the narrators of what
- * is written are cast for that day.
+ * `day` is the day its videos are published, YYYY-MM-DD, for every language or
+ * per language: the narrator of each language written is cast for its day.
  */
-export async function ensureStoryboard(topic: Topic, options: MakeOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[], day: string): Promise<void> {
+export async function ensureStoryboard(topic: Topic, options: MakeOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[], day: PublishDay): Promise<void> {
   const {config} = options;
   if (!fs.existsSync(storyboardPath(topic.id))) {
     if (!options.writeStoryboard) {
@@ -298,7 +312,7 @@ export async function ensureStoryboard(topic: Topic, options: MakeOptions, langu
     const {storyboard, attempts, warnings} = await generateStoryboard({topic, languages: [...config.languages], config, recentTitles, day});
     saveStoryboard(storyboard);
     options.log(`Storyboard written in ${attempts} attempt${attempts === 1 ? '' : 's'}`);
-    options.log(`  narrated by ${narratorsLine(storyboard, config.languages)} (cast for ${day})`);
+    options.log(`  narrated by ${narratorsLine(storyboard, config.languages)} (cast for ${castForLine(day, config.languages)})`);
     for (const warning of warnings) options.log(`  note: ${warning}`);
   }
 
@@ -322,7 +336,7 @@ export async function ensureStoryboard(topic: Topic, options: MakeOptions, langu
   const {addNarrationLanguages} = await writer();
   const added = await addNarrationLanguages({topic, storyboard, languages: toAdd, config, recentTitles, day});
   saveStoryboard(added.storyboard);
-  options.log(`  narrated by ${narratorsLine(added.storyboard, toAdd)} (cast for ${day})`);
+  options.log(`  narrated by ${narratorsLine(added.storyboard, toAdd)} (cast for ${castForLine(day, toAdd)})`);
   for (const warning of added.warnings) options.log(`  note: ${warning}`);
 }
 

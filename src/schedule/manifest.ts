@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {z} from 'zod';
-import {LANGUAGES} from '../core/languages';
+import {LANGUAGES, type Language} from '../core/languages';
 import {PATHS} from '../pipeline/paths';
 import {WEEK_STARTS} from './time';
 
@@ -43,6 +43,8 @@ export const POSTED: readonly SlotStatus[] = ['scheduled', 'withdrawn', 'public'
 export const isPosted = (status: SlotStatus): boolean => POSTED.includes(status);
 /** Statuses of a video that exists in storage and has not been posted. */
 export const IN_STORAGE: readonly SlotStatus[] = ['review', 'approved', 'skipped'];
+/** Statuses of a video that is still to go out, or went out: the day of its slot is a day its topic is published in its language. */
+const GOING_OUT: readonly SlotStatus[] = ['planned', 'failed', 'review', 'approved', 'scheduled', 'public', 'held-private'];
 
 const metadataSchema = z.strictObject({title: z.string(), description: z.string(), tags: z.array(z.string())});
 
@@ -164,6 +166,22 @@ export function listWeeks(): string[] {
 
 export function loadAllManifests(): Manifest[] {
   return listWeeks().map((week) => loadManifest(week)!);
+}
+
+/**
+ * The day each language's video of a topic is published, as the week records
+ * have it: the date of the earliest slot of the topic in that language that is
+ * still to go out, or went out. A language with no such slot is left out: its
+ * day is not known until a week gives it one.
+ */
+export function publishDays(topicId: string, manifests: readonly Manifest[]): Partial<Record<Language, string>> {
+  const days: Partial<Record<Language, string>> = {};
+  for (const slot of manifests.flatMap((manifest) => manifest.slots)) {
+    if (slot.topicId !== topicId || !GOING_OUT.includes(slot.status)) continue;
+    const known = days[slot.language];
+    if (known === undefined || slot.date < known) days[slot.language] = slot.date;
+  }
+  return days;
 }
 
 const overridesSchema = z.record(z.string().regex(/^\d{4}-W\d{2}$/), z.array(z.string()));
