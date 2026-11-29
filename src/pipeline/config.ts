@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {TEMPLATE_IDS, type Brand} from '../core/brand';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
+import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
 import {PATHS} from './paths';
 
 const voiceRefSchema = z.strictObject({
@@ -72,6 +73,12 @@ export const configSchema = z.strictObject({
     model: z.string().min(1),
     effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
   }),
+  // The weekly schedule (src/schedule/settings.ts). Each has defaults, so a config without them still loads.
+  /** "review": a week is made on Friday, the owner approves, approved videos go out at their times. "auto": the daily job uploads unreviewed. */
+  mode: modeSchema,
+  schedule: scheduleSchema.prefault({}),
+  storage: storageSchema.prefault({}),
+  quota: quotaSchema.prefault({}),
 });
 
 export type Config = z.infer<typeof configSchema>;

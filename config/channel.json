@@ -65,5 +65,35 @@
     "provider": "anthropic",
     "model": "claude-opus-5-5",
     "effort": "high"
+  },
+  "mode": "review",
+  "schedule": {
+    "timezone": "Asia/Kolkata",
+    "weekStartsOn": "monday",
+    "perChannelPerDay": 1,
+    "publishAt": {
+      "en": "20:30",
+      "hi": "19:00",
+      "te": "19:30"
+    },
+    "autoApprove": false,
+    "uploadAheadHours": 36,
+    "minLeadMinutes": 20
+  },
+  "storage": {
+    "backend": "onedrive",
+    "root": "YouTube Shorts",
+    "localDir": "out/storage",
+    "onedrive": {
+      "auth": "delegated",
+      "tenant": "common",
+      "drive": "me"
+    }
+  },
+  "quota": {
+    "unitsPerDay": 10000,
+    "uploadsPerDay": 100,
+    "unitsPerVideo": 460,
+    "unitsPerCheck": 1
   }
 }
