@@ -606,6 +606,30 @@ describe('computeLogState: steps on the same frame apply in the order they are w
     expect(lane(at(down, F + 30), 'a').failed).toBe(1);
   });
 
+  it('except that a fail or a recover holds for the whole frame, so a replicate written before it is still caught by it', () => {
+    const replicate: Step = {frame: F, do: 'replicate', from: 'a', to: ['b', 'c']};
+    const fail: Step = {frame: F, do: 'fail', lane: 'b'};
+    // The guide says so: the copies to a lane that fails at the same moment are lost, whichever is listed first.
+    for (const steps of [
+      [...seeded, replicate, fail],
+      [...seeded, fail, replicate],
+    ]) {
+      const state = at(visual(steps), F + 80);
+      expect(texts(state, 'b').slice(0, 3)).toEqual(['x', null, null]);
+      expect(lane(state, 'b').failed).toBe(1);
+      expect(texts(state, 'c').slice(0, 3)).toEqual(['x', 'y', 'z']);
+    }
+    // And a lane that comes back at that moment takes them, whichever is listed first.
+    const down: Step = {frame: 10, do: 'fail', lane: 'b'};
+    const recover: Step = {frame: F, do: 'recover', lane: 'b'};
+    for (const steps of [
+      [...seeded, down, replicate, recover],
+      [...seeded, down, recover, replicate],
+    ]) {
+      expect(texts(at(visual(steps), F + 80), 'b').slice(0, 3)).toEqual(['x', 'y', 'z']);
+    }
+  });
+
   it('clear removes what came before it on the frame and spares what comes after', () => {
     const kept = visual([{frame: F, do: 'clear'}, {frame: F, do: 'highlight', lanes: ['a']}, {frame: F, do: 'note', text: 'kept'}]);
     const gone = visual([{frame: F, do: 'highlight', lanes: ['a']}, {frame: F, do: 'note', text: 'gone'}, {frame: F, do: 'clear'}]);

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {BADGE, CARD, badgeBox, cardIconSize, cardMinHeight, fitCardText, sharedLabelSize} from '../../src/video/kit/card';
+import {BADGE, CARD, badgeBox, cardIconSize, cardMinHeight, cardSwell, fitCardText, sharedLabelSize} from '../../src/video/kit/card';
 import {METRIC_CHARS, METRIC_WIDTHS} from '../../src/video/kit/metrics.gen';
 import {calloutFontSize, fitFontSize, textWidth} from '../../src/video/kit/text';
 import {TYPE} from '../../src/video/theme';
@@ -146,6 +146,23 @@ describe('card heights and icons', () => {
     expect(cardIconSize(text + CARD.chrome + CARD.iconMin, text, 1)).toBe(CARD.iconMin);
     expect(cardIconSize(text + CARD.chrome + CARD.iconMin - 1, text, 1)).toBe(0);
     expect(cardIconSize(400, text, 0.5)).toBe(Math.round(CARD.icon * 0.5));
+  });
+});
+
+describe('cardSwell', () => {
+  it('lets a card swell for a moment when it is pinged or its value changes', () => {
+    expect(cardSwell({})).toBe(1);
+    expect(cardSwell({pulse: 1})).toBeCloseTo(1.05);
+    expect(cardSwell({changed: 1})).toBeCloseTo(1.06);
+    expect(cardSwell({pulse: 0.5})).toBeGreaterThan(1);
+    expect(cardSwell({pulse: 0.5})).toBeLessThan(cardSwell({pulse: 1}));
+  });
+
+  it('keeps a highlighted card at the size of its box', () => {
+    // A highlight often outlasts its scene. A card that is larger in one of two scenes that share
+    // a picture shows twice, a few pixels apart, while one dissolves into the other.
+    for (const glow of [0.2, 0.5, 1]) expect(cardSwell({glow})).toBe(1);
+    expect(cardSwell({glow: 1, pulse: 0.5, changed: 0.5})).toBe(cardSwell({pulse: 0.5, changed: 0.5}));
   });
 });
 

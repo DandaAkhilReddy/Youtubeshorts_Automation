@@ -1,5 +1,7 @@
+import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import type {Storyboard} from '../../src/core/storyboard';
+import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
+import {storyboardLanguages} from '../../src/core/validate';
 import {HOOK_MAX_WORDS, HOOK_MOTION_BY_S, MAX_QUIET_S} from '../../src/llm/guide';
 import {formatFindings, reviewStoryboard} from '../../src/llm/review';
 import {narration, storyboard} from './fixtures';
@@ -7,6 +9,22 @@ import {narration, storyboard} from './fixtures';
 const all = ['en', 'hi', 'te'] as const;
 const report = (board: unknown, languages: ReadonlyArray<'en' | 'hi' | 'te'> = all, recentTitles: string[] = []): string =>
   formatFindings(reviewStoryboard(board, {languages, recentTitles}).findings);
+
+type DiagramSteps = NonNullable<Extract<Storyboard['scenes'][number]['visual'], {type: 'diagram'}>['steps']>;
+
+/**
+ * What the review says about a committed storyboard and has not been dealt with, by the start of
+ * each finding. These are older than the test that runs the review over every committed storyboard,
+ * and dealing with them changes a storyboard that has been produced, which then has to be produced
+ * again. Any other finding fails the test, and so does one of these once it is gone.
+ */
+const KNOWN_FINDINGS: Record<string, string[]> = {
+  'load-balancing.json': [
+    'IMPROVE youtube.hi.title: the title is 80 characters',
+    'IMPROVE youtube.te.title: the title is 79 characters',
+    'IMPROVE scenes[0].narration.hi: nothing moves until about 4.0 seconds in',
+  ],
+};
 
 const edit = (change: (board: Storyboard) => void): Storyboard => {
   const board = storyboard(all);
@@ -155,13 +173,21 @@ describe('reviewStoryboard', () => {
     expect(text.split('\n')).toHaveLength(1);
   });
 
-  it('measures a quiet stretch across the start of a scene that keeps its picture', () => {
-    // Every scene of the fixture draws the same picture, so each one continues the one before it
-    // and its start shows nothing new.
+  /**
+   * The fixture with a quiet stretch across the start of its third scene. Every scene of the fixture
+   * draws the same picture, so each one continues the one before it. The second scene ends with
+   * Server 2 highlighted, which the third sets again at "@start": it opens as the second ended.
+   */
+  const quietAcrossStart = (): Storyboard => {
     const board = storyboard(['en']);
     const visual = board.scenes[2]!.visual;
-    if (visual.type === 'diagram') visual.steps = visual.steps!.filter((step) => step.at !== 'one');
+    if (visual.type === 'diagram') visual.steps = [{at: '@start', do: 'highlight', ids: ['s2'], color: 'green'}, ...visual.steps!.filter((step) => step.at !== 'one')];
     board.scenes[2]!.narration.en = board.scenes[2]!.narration.en.replace('{one}', '');
+    return board;
+  };
+
+  it('measures a quiet stretch across the start of a scene that keeps its picture', () => {
+    const board = quietAcrossStart();
     const text = report(board, ['en']);
     // From the last step of the second scene to the first of the third nothing moves for 7 seconds,
     // though each scene on its own is still for less than the limit.
@@ -175,6 +201,49 @@ describe('reviewStoryboard', () => {
       next.rows = [['users'], ['lb'], ['s2', 's1']];
     }
     expect(report(other, ['en'])).toBe('');
+  });
+
+  it('counts the start of a scene that keeps its picture when the picture changes there', () => {
+    const opensWith = (change: (steps: DiagramSteps) => DiagramSteps): string => {
+      const board = quietAcrossStart();
+      const visual = board.scenes[2]!.visual;
+      if (visual.type === 'diagram') visual.steps = change(visual.steps!);
+      return report(board, ['en']);
+    };
+    // The highlight the second scene ended with goes out as the third begins: that is something new on screen.
+    expect(opensWith((steps) => steps.filter((step) => step.at !== '@start'))).toBe('');
+    // So is a badge the second scene did not have.
+    expect(opensWith((steps) => [...steps, {at: '@start', do: 'badge', id: 's1', text: 'busy'}])).toBe('');
+    // A note at the start plays, wherever it is listed.
+    expect(opensWith((steps) => [...steps, {at: '@start', do: 'note', text: 'Round robin'}])).toBe('');
+    // State set again at the start is in place wherever it is listed: the scene still opens as the second ended.
+    expect(opensWith((steps) => [...steps.filter((step) => step.at !== '@start'), {at: '@start', do: 'highlight', ids: ['s2'], color: 'green'}])).toMatch(
+      /nothing new happens on screen for about 7 seconds, from 22s to 29s/,
+    );
+  });
+
+  it('has nothing to say about the committed storyboards, in any of their languages', () => {
+    const folder = new URL('../../content/storyboards/', import.meta.url);
+    const files = fs.readdirSync(folder).filter((name) => name.endsWith('.json'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const name of files) {
+      const raw: unknown = JSON.parse(fs.readFileSync(new URL(name, folder), 'utf8'));
+      const languages = storyboardLanguages(storyboardSchema.parse(raw));
+      expect(languages, name).toEqual(['en', 'hi', 'te']);
+      const said = formatFindings(reviewStoryboard(raw, {languages}).findings)
+        .split('\n')
+        .filter((line) => line !== '');
+      const known = KNOWN_FINDINGS[name] ?? [];
+      expect(
+        said.filter((line) => !known.some((start) => line.startsWith(start))),
+        name,
+      ).toEqual([]);
+      // A finding that has been dealt with comes off the list.
+      expect(
+        known.filter((start) => !said.some((line) => line.startsWith(start))),
+        name,
+      ).toEqual([]);
+    }
   });
 
   it('checks the YouTube text against what the upload accepts', () => {

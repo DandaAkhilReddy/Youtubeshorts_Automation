@@ -9,7 +9,7 @@ import {design} from '../../design';
 import {NodeCard} from '../../kit/NodeCard';
 import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
 import {arcPath, layoutRing} from './layout';
-import {computeRingState, mixHex} from './state';
+import {computeRingState, keySwell, mixHex} from './state';
 
 export type RingSceneProps = {
   visual: ResolvedRing;
@@ -207,7 +207,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
               whiteSpace: 'nowrap',
               boxShadow: `0 6px 18px ${shadowColor(0.5)}, 0 0 ${10 + 26 * energy}px ${hexToRgba(ringColor, (0.12 + 0.55 * energy) * theme.glow)}`,
               opacity: clamp01(key.appear) * (1 - 0.56 * key.dim),
-              transform: `scale(${((0.6 + 0.4 * key.appear) * (1 + 0.1 * key.flash + 0.06 * key.glow)).toFixed(4)})`,
+              transform: `scale(${((0.6 + 0.4 * key.appear) * keySwell(key)).toFixed(4)})`,
             }}
           >
             {key.label}

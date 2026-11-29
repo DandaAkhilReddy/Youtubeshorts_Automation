@@ -451,11 +451,14 @@ Each scene has three fields:
 
 **To continue a picture, declare it again unchanged:** the same nodes with the same ids, in the same rows, with the same groups. When the boxes land in the same places at the same sizes, the new scene takes over without a cut. The boxes stand still, and only what differs between the two scenes dissolves. In such a scene:
 
-- State to keep is set again at \`"@start"\`, listed first: a badge, a highlight, a \`fail\`, a \`hide\`, a changed second line, the entries of a log, the keys of a ring. It is in place on the scene's first frame, with no animation.
-- Messages, pulses and notes cued at \`"@start"\` still play as the scene begins, and so does any step listed after them there.
-- The start of such a scene shows nothing new, so it is not movement: the rule of a step every few seconds runs straight across it.
+- State to keep is set again at \`"@start"\`: a badge, a highlight, a \`fail\`, a \`hide\`, a changed second line, the entries of a log, the keys of a ring. It is in place on the scene's first frame, with no animation, wherever it is listed among the steps.
+- Messages, pulses and notes cued at \`"@start"\` still play as the scene begins. A \`clear\` listed after one of them there waits for it, and so does whatever is listed after that \`clear\`.
+- The start of such a scene is movement only when the picture changes there: state the scene before ended with goes out because it is not set again, state it did not have comes in, or, in a sequence, the messages of the scene before are cleared. A scene that opens just as the one before ended shows nothing new, and the rule of a step every few seconds runs straight across it.
 - A box that arrives in a later scene is declared from the first scene on, with \`hidden\`, so the layout does not move when it appears.
-- Anything that changes where the boxes are, or how large their text is, makes it a new picture, which fades out and builds itself again: a box more or less; stored rows under the last row (room is kept for them); a longer label, log entry or one more ring key, when that makes all of them smaller; in a sequence, enough extra messages to shrink the actor cards.
+- Anything that changes where the boxes are, or how large their text is, makes it a new picture, which fades out and builds itself again: a box more or less; stored rows under the last row (room is kept for them); a longer label or log entry, when that makes all of them smaller.
+- A sequence is a new picture when its number of messages moves the actor cards: a conversation of one message, one of two and a longer one each stand at another height on the stage, and enough messages more shrink the cards.
+- A ring is a new picture when a seventh key makes every key label smaller, and when the label of a key lands in another place. Key labels make room for one another and for the "new" badge of a node that joins, so declare a node that joined in the scene before \`hidden\` again and \`add\` it at \`"@start"\`: just declared, it has no badge, and a label beside it may move.
+- A log is a new picture when one of the two scenes has \`read\` steps and the other has none, and the same for \`commit\`: room is kept under the lanes for the pointer, and above them for the marker, only in a scene that uses it.
 
 ## 2. The ${DURATION_SECONDS} seconds
 
@@ -599,7 +602,7 @@ ${stepTable(logStepSchema, LOG_STEPS)}
 
 Entry text is tiny: "x=1", "A", "42". With a capacity of 7 or 8 the cells are narrow, so keep every entry to 3 or 4 characters there. Put the leader in the top lane. Positions in \`commit\` and \`read\` count from 1 and cannot go past the capacity, and a lane holds no more entries than the capacity.
 
-Every lane starts empty, in every scene. To open a scene on logs that already hold entries, add the \`append\`, \`replicate\` and \`commit\` steps that build them with \`"at": "@start"\`; steps that share a moment run in the order they are listed. To show a follower lagging, replicate to the other lanes and leave it out. To show one missing writes, \`fail\` it before the \`replicate\`.
+Every lane starts empty, in every scene. To open a scene on logs that already hold entries, add the \`append\`, \`replicate\` and \`commit\` steps that build them with \`"at": "@start"\`; steps that share a moment run in the order they are listed, except \`fail\` and \`recover\`, which hold for their whole moment: the copies a \`replicate\` sends to a lane that fails at the same moment are lost, whichever of the two is listed first. To show a follower lagging, replicate to the other lanes and leave it out. To show one missing writes, \`fail\` it before the \`replicate\`. To open on a follower that holds entries and is down, \`append\` them to it directly and \`fail\` it.
 
 ## 9. Pacing and length
 

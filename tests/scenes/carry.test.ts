@@ -9,10 +9,13 @@ import {DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedScene, type ResolvedSequence, type ResolvedVisual} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
-import {CARRY_PRE_ROLL, playedWhenCarried, preRoll, samePicture} from '../../src/video/scenes/carry';
+import {CARRY_PRE_ROLL, NEAR_ENOUGH, changesAtStart, playedWhenCarried, preRoll, sameBox, samePicture, sameTextSize} from '../../src/video/scenes/carry';
+import {layoutDiagram} from '../../src/video/scenes/diagram/layout';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {computeLogState} from '../../src/video/scenes/log/state';
+import {layoutRing} from '../../src/video/scenes/ring/layout';
 import {computeRingState} from '../../src/video/scenes/ring/state';
+import {layoutSequence} from '../../src/video/scenes/sequence/layout';
 import {computeSequenceState} from '../../src/video/scenes/sequence/state';
 import {CARRY_FRAMES, ENTER_FRAMES, EXIT_FRAMES, sceneFade, type SceneRole} from '../../src/video/scenes/transition';
 import {STAGE} from '../../src/video/theme';
@@ -138,11 +141,6 @@ describe('samePicture', () => {
     });
     expect(samePicture(ring(160), {...ring(160), steps: [{frame: 20, do: 'note', text: 'Only one arc moves'}]}, STAGE)).toBe(true);
     expect(samePicture(ring(160), ring(200), STAGE)).toBe(false);
-    // Key markers make room for one another: another key moves the ones both scenes have.
-    const keyed = (keys: NonNullable<ResolvedRing['keys']>): ResolvedRing => ({...ring(160), keys});
-    const k1 = {id: 'k1', label: 'user:7', pos: 80};
-    expect(samePicture(keyed([k1]), keyed([k1]), STAGE)).toBe(true);
-    expect(samePicture(keyed([k1]), keyed([k1, {id: 'k2', label: 'cart:3', pos: 85}]), STAGE)).toBe(false);
 
     const log = (capacity: number): ResolvedLog => ({
       type: 'log',
@@ -156,6 +154,138 @@ describe('samePicture', () => {
     const appends = (text: string): ResolvedLog => ({...log(6), steps: [{frame: 20, do: 'append', lane: 'leader', text}]});
     expect(samePicture(appends('x=1'), appends('y=2'), STAGE)).toBe(true);
     expect(samePicture(log(6), log(8), STAGE)).toBe(false);
+  });
+
+  it('takes a conversation of one or two messages, and a log that reads or commits, for pictures of their own, as the guide says', () => {
+    const talk = (count: number): ResolvedSequence => sequence(Array.from({length: count}, (_, index) => ({frame: 30 * index, from: 'host', to: 'server', label: `call ${index}`})));
+    // A short conversation is centred on the stage, so its actors stand lower than those of a longer one.
+    const actorAt = (count: number): number => layoutSequence(talk(count), STAGE).boxes.host!.cy;
+    expect(actorAt(1)).toBeGreaterThan(actorAt(2) + 50);
+    expect(actorAt(2)).toBeGreaterThan(actorAt(3) + 50);
+    expect(samePicture(talk(1), talk(2), STAGE)).toBe(false);
+    expect(samePicture(talk(2), talk(3), STAGE)).toBe(false);
+    expect(samePicture(talk(3), talk(4), STAGE)).toBe(true);
+
+    // Room is kept under the lanes for a read pointer, and above them for the commit marker, only in a scene that uses it.
+    const log = (...extra: ResolvedLog['steps']): ResolvedLog => ({
+      type: 'log',
+      lanes: [
+        {id: 'leader', label: 'Leader'},
+        {id: 'follower', label: 'Follower'},
+      ],
+      steps: [{frame: 0, do: 'append', lane: 'leader', text: 'x=1'}, ...extra],
+    });
+    const read = {frame: 40, do: 'read' as const, lane: 'follower', index: 1};
+    const commit = {frame: 60, do: 'commit' as const, index: 1};
+    expect(samePicture(log(), log(read), STAGE)).toBe(false);
+    expect(samePicture(log(), log(commit), STAGE)).toBe(false);
+    expect(samePicture(log(read), log(commit), STAGE)).toBe(false);
+    expect(samePicture(log(read), log({...read, frame: 0, index: 3}), STAGE)).toBe(true);
+    expect(samePicture(log(read, commit), log({...commit, frame: 0}, read), STAGE)).toBe(true);
+  });
+
+  it('compares where the keys of a ring are drawn, not how they are declared', () => {
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+    ];
+    const keys = [
+      {id: 'k1', label: 'user:7', pos: 10},
+      {id: 'k2', label: 'cart:3', pos: 75},
+      {id: 'k3', label: 'img:42', pos: 120},
+      {id: 'k4', label: 'sess:9', pos: 200},
+    ];
+    const ring = (declared: NonNullable<ResolvedRing['keys']>): ResolvedRing => ({type: 'ring', nodes, keys: declared, steps: []});
+    const change = (id: string, to: Partial<(typeof keys)[number]>): ResolvedRing => ring(keys.map((key) => (key.id === id ? {...key, ...to} : key)));
+
+    // No key that both scenes have moves: one key more, the same keys listed in another order, another label of the same length.
+    expect(samePicture(ring(keys.slice(0, 3)), ring(keys), STAGE)).toBe(true);
+    expect(samePicture(ring(keys), ring([keys[2]!, keys[0]!, keys[3]!, keys[1]!]), STAGE)).toBe(true);
+    expect(samePicture(ring(keys), change('k1', {label: 'user:9'}), STAGE)).toBe(true);
+
+    // A key at another position, a label that needs a wider pill, a key so close that the markers make room for each other.
+    expect(samePicture(ring(keys), change('k2', {pos: 60}), STAGE)).toBe(false);
+    expect(samePicture(ring(keys), change('k2', {label: 'cart:345'}), STAGE)).toBe(false);
+    expect(samePicture(ring(keys), ring([...keys, {id: 'k5', label: 'feed:1', pos: 77}]), STAGE)).toBe(false);
+    // A seventh key makes the labels of all of them smaller.
+    const six = [...keys, {id: 'k5', label: 'feed:1', pos: 245}, {id: 'k6', label: 'user:8', pos: 320}];
+    expect(samePicture(ring(six.slice(0, 5)), ring(six), STAGE)).toBe(true);
+    expect(samePicture(ring(six), ring([...six, {id: 'k7', label: 'tmp:4', pos: 300}]), STAGE)).toBe(false);
+  });
+
+  it('does not hold for a ring a node joined when the next scene, which just declares that node, draws a key label somewhere else', () => {
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+      {id: 'd', label: 'Cache D', pos: 220},
+    ];
+    const joining = nodes.map((node) => (node.id === 'd' ? {...node, hidden: true} : node));
+    const place = {frame: 0, do: 'place' as const, keys: ['k1']};
+    /** A scene in which the fourth node joins, the same ring with that node simply there, and with the node joining again as the scene starts. */
+    const scenes = (keyAt: number): {join: ResolvedRing; declared: ResolvedRing; joinedAgain: ResolvedRing} => {
+      const keys = [{id: 'k1', label: 'user:7', pos: keyAt}];
+      return {
+        join: {type: 'ring', nodes: joining, keys, steps: [place, {frame: 90, do: 'add', node: 'd'}]},
+        declared: {type: 'ring', nodes, keys, steps: [place]},
+        joinedAgain: {type: 'ring', nodes: joining, keys, steps: [place, {frame: 0, do: 'add', node: 'd'}]},
+      };
+    };
+    const pill = (visual: ResolvedRing) => layoutRing(visual, STAGE).keys.k1!.pill;
+
+    // Key labels keep clear of the "new" badge a node wears as it joins. A node that is just declared
+    // has no badge, and the label of a key beside it takes the place the badge kept free.
+    const near = scenes(195);
+    expect(Math.hypot(pill(near.join).cx - pill(near.declared).cx, pill(near.join).cy - pill(near.declared).cy)).toBeGreaterThan(100);
+    expect(samePicture(near.join, near.declared, STAGE)).toBe(false);
+    // Declared hidden and added again as the scene starts, the node keeps the room for its badge and the label stays.
+    expect(pill(near.joinedAgain)).toEqual(pill(near.join));
+    expect(samePicture(near.join, near.joinedAgain, STAGE)).toBe(true);
+
+    // A key on the other side of the ring was never near the badge: that ring carries on either way.
+    const far = scenes(100);
+    expect(pill(far.declared)).toEqual(pill(far.join));
+    expect(samePicture(far.join, far.declared, STAGE)).toBe(true);
+  });
+
+  it('allows for a difference too small to see', () => {
+    // One box renamed: no box moves, and every label of the picture is 0.8 px larger.
+    const labelled = (last: string): ResolvedDiagram => ({
+      type: 'diagram',
+      rows: [['a'], ['b'], ['c', 'd', 'e']],
+      nodes: ['Orders DB', 'refund_order', 'API', 'Coordinator', last].map((label, index) => ({id: 'abcde'[index]!, kind: 'service' as const, label})),
+      steps: [],
+    });
+    const apart = Math.abs(layoutDiagram(labelled('Conversation'), STAGE).labelSize - layoutDiagram(labelled('Database'), STAGE).labelSize);
+    expect(apart).toBeGreaterThan(0.5);
+    expect(apart).toBeLessThan(NEAR_ENOUGH.text);
+    expect(samePicture(labelled('Conversation'), labelled('Database'), STAGE)).toBe(true);
+
+    // A ninth message between four actors: their cards are one pixel shorter.
+    const actors = ['User', 'LLM', 'Host', 'MCP Server'].map((label, index) => ({id: `a${index}`, kind: 'service' as const, label}));
+    const talk = (count: number): ResolvedSequence => ({
+      type: 'sequence',
+      actors,
+      messages: Array.from({length: count}, (_, index) => ({frame: 30 * index, from: `a${index % 4}`, to: `a${(index + 1) % 4}`, label: `call ${index}`})),
+    });
+    const card = (count: number) => layoutSequence(talk(count), STAGE).boxes.a0!;
+    expect(card(8).h - card(9).h).toBe(1);
+    expect(samePicture(talk(8), talk(9), STAGE)).toBe(true);
+    // The eighth made them ten pixels shorter, and that shows.
+    expect(card(7).h - card(8).h).toBeGreaterThan(5);
+    expect(samePicture(talk(7), talk(8), STAGE)).toBe(false);
+  });
+
+  it('measures near enough by how far a side of a box moves and by the size of the text', () => {
+    const box = {cx: 300, cy: 500, w: 240, h: 180};
+    expect(sameBox(box, {...box, cx: box.cx + NEAR_ENOUGH.box})).toBe(true);
+    expect(sameBox(box, {...box, cy: box.cy - NEAR_ENOUGH.box - 0.25})).toBe(false);
+    // A box that grows about its middle moves each side by half of what it grows.
+    expect(sameBox(box, {...box, h: box.h + 2 * NEAR_ENOUGH.box})).toBe(true);
+    expect(sameBox(box, {...box, w: box.w + 2 * NEAR_ENOUGH.box + 0.5})).toBe(false);
+    expect(sameTextSize(40, 40 + NEAR_ENOUGH.text)).toBe(true);
+    expect(sameTextSize(40, 39.75 - NEAR_ENOUGH.text)).toBe(false);
   });
 
   it('finds the scenes of the committed storyboards that keep their picture', () => {
@@ -189,7 +319,65 @@ describe('preRoll', () => {
     expect(visual.steps.map((step) => step.frame)).toEqual([0, 0, 0, 0, 0, 40]);
   });
 
-  it('keeps steps that share the start in the order they are listed: what follows a watched step is watched too', () => {
+  it('has state cued at the start in place wherever it is listed, also after a note, a pulse or a message', () => {
+    const state: ResolvedDiagram['steps'] = [
+      {frame: 0, do: 'badge', id: 's1', text: 'busy'},
+      {frame: 0, do: 'fail', ids: ['s2']},
+      {frame: 0, do: 'highlight', ids: ['lb']},
+    ];
+    const watched: ResolvedDiagram['steps'] = [
+      {frame: 0, do: 'note', text: 'Round robin'},
+      {frame: 0, do: 'pulse', ids: ['users']},
+      {frame: 0, do: 'send', path: ['users', 'lb']},
+      {frame: 0, do: 'broadcast', from: 'lb', to: ['s1', 's2']},
+    ];
+    for (const first of watched) {
+      const rolled = preRoll(diagram({steps: [first, ...state]}), BY) as ResolvedDiagram;
+      expect(rolled.steps.map((step) => `${step.do}@${step.frame}`)).toEqual([`${first.do}@${BY}`, 'badge@0', 'fail@0', 'highlight@0']);
+      // From the scene's first frame on the badge is there, the box is down and the glow is on: nothing
+      // pops in, shakes or fades in a second time over what the scene before left standing.
+      for (const frame of [0, 1, 2, 4, 8, 14]) {
+        const node = (id: string) => computeDiagramState(rolled, BY + frame).nodes.find((entry) => entry.id === id)!;
+        expect(node('s1').badge!.appear, `${first.do}, frame ${frame}`).toBeCloseTo(1, 3);
+        expect(node('s2').failed, `${first.do}, frame ${frame}`).toBe(1);
+        expect(Math.abs(node('s2').shake), `${first.do}, frame ${frame}`).toBe(0);
+        expect(node('lb').glow, `${first.do}, frame ${frame}`).toBe(1);
+      }
+    }
+
+    // The keys of a ring and the entries of a log, listed after a note: seated and landed, with no walk and no flash.
+    const ring: ResolvedRing = {
+      type: 'ring',
+      nodes: [
+        {id: 'a', label: 'A', pos: 40},
+        {id: 'b', label: 'B', pos: 200},
+      ],
+      keys: [{id: 'k', label: 'user:7', pos: 100}],
+      steps: [
+        {frame: 0, do: 'note', text: 'Clockwise'},
+        {frame: 0, do: 'place', keys: ['k']},
+      ],
+    };
+    const log: ResolvedLog = {
+      type: 'log',
+      lanes: [{id: 'leader', label: 'Leader'}],
+      steps: [
+        {frame: 0, do: 'note', text: 'Append only'},
+        {frame: 0, do: 'append', lane: 'leader', text: 'x=1'},
+      ],
+    };
+    for (const frame of [0, 5, 10, 20]) {
+      const onRing = computeRingState(preRoll(ring, BY) as ResolvedRing, BY + frame);
+      expect(onRing.keys[0]).toMatchObject({seat: 1, owner: 'b', flash: 0});
+      expect(onRing.keys[0]!.appear).toBeCloseTo(1, 3);
+      expect(onRing.walks).toEqual([]);
+      const entry = computeLogState(preRoll(log, BY) as ResolvedLog, BY + frame).lanes[0]!.cells[0]!.entry!;
+      expect(entry.appear).toBeCloseTo(1, 3);
+      expect(entry.flash).toBe(0);
+    }
+  });
+
+  it('keeps a clear in its place in the list: after a watched step at the start it plays, and so does what is listed after it', () => {
     const visual = diagram({
       steps: [
         {frame: 0, do: 'highlight', ids: ['lb']},
@@ -205,8 +393,31 @@ describe('preRoll', () => {
       expect(computeDiagramState(rolled, frame + BY).notes).toEqual([]);
       expect(computeDiagramState(visual, frame).notes).toEqual([]);
     }
-    expect(playedWhenCarried('diagram', ['send', 'badge', 'highlight'], [false, true, true])).toEqual([true, false, false]);
-    expect(playedWhenCarried('log', ['append', 'note', 'append'], [true, true, true])).toEqual([false, true, true]);
+
+    // A clear with no watched step before it is state like the rest: what it clears was never seen.
+    const tidy = preRoll(
+      diagram({
+        steps: [
+          {frame: 0, do: 'highlight', ids: ['lb']},
+          {frame: 0, do: 'clear'},
+          {frame: 0, do: 'highlight', ids: ['s1']},
+          {frame: 0, do: 'note', text: 'Round robin'},
+        ],
+      }),
+      BY,
+    ) as ResolvedDiagram;
+    expect(tidy.steps.map((step) => `${step.do}@${step.frame}`)).toEqual(['highlight@0', 'clear@0', 'highlight@0', `note@${BY}`]);
+    const glow = (id: string): number => computeDiagramState(tidy, BY).nodes.find((node) => node.id === id)!.glow;
+    expect(glow('lb')).toBe(0);
+    expect(glow('s1')).toBe(1);
+
+    const start = (count: number): boolean[] => Array.from({length: count}, () => true);
+    expect(playedWhenCarried('diagram', ['pulse', 'badge', 'clear', 'badge'], start(4))).toEqual([true, false, true, true]);
+    expect(playedWhenCarried('diagram', ['badge', 'clear', 'note', 'badge'], start(4))).toEqual([false, false, true, false]);
+    expect(playedWhenCarried('ring', ['note', 'place', 'add', 'clear', 'highlight'], start(5))).toEqual([true, false, false, true, true]);
+    expect(playedWhenCarried('log', ['append', 'note', 'append'], start(3))).toEqual([false, true, false]);
+    // Only what is cued at the start can be in place, and a message cued later is not a watched step of the start.
+    expect(playedWhenCarried('diagram', ['send', 'badge', 'clear', 'highlight'], [false, true, true, true])).toEqual([true, false, false, false]);
     expect(playedWhenCarried('sequence', ['message', 'message'], [true, false])).toEqual([true, true]);
   });
 
@@ -276,6 +487,159 @@ describe('preRoll', () => {
   });
 });
 
+describe('changesAtStart', () => {
+  const before = diagram({
+    steps: [
+      {frame: 30, do: 'badge', id: 's1', text: 'busy', color: 'red'},
+      {frame: 60, do: 'fail', ids: ['s2']},
+      {frame: 80, do: 'highlight', ids: ['lb', 'users>lb'], color: 'green'},
+      {frame: 90, do: 'send', path: ['users', 'lb', 's1'], outcome: 'ok'},
+      {frame: 100, do: 'note', text: 'Round robin'},
+    ],
+  });
+  /** What a scene that continues `before` sets again as it starts, to open as `before` ended. */
+  const kept: ResolvedDiagram['steps'] = [
+    {frame: 0, do: 'badge', id: 's1', text: 'busy', color: 'red'},
+    {frame: 0, do: 'fail', ids: ['s2']},
+    {frame: 0, do: 'highlight', ids: ['lb', 'users>lb'], color: 'green'},
+  ];
+
+  it('is false when the scene opens as the one before it ended, whatever plays at its start or happens later', () => {
+    expect(changesAtStart(before, diagram({steps: kept}), STAGE)).toBe(false);
+    const busier = diagram({
+      steps: [{frame: 0, do: 'note', text: 'Still busy'}, {frame: 0, do: 'pulse', ids: ['lb']}, ...[...kept].reverse(), {frame: 50, do: 'recover', ids: ['s2']}, {frame: 70, do: 'clear'}],
+    });
+    expect(changesAtStart(before, busier, STAGE)).toBe(false);
+    // The message, its tick and the note of the scene before only passed through: nothing of them is left to differ.
+    expect(changesAtStart(diagram(), diagram({steps: [{frame: 40, do: 'send', path: ['users', 'lb'], outcome: 'ok'}]}), STAGE)).toBe(false);
+  });
+
+  it('is true when the scene opens on anything else', () => {
+    const opens = (steps: ResolvedDiagram['steps'], overrides: Partial<ResolvedDiagram> = {}): boolean => changesAtStart(before, diagram({steps, ...overrides}), STAGE);
+    // State the scene before ended with that is not set again: the badge, the failure and the glow go out.
+    expect(opens([])).toBe(true);
+    for (const dropped of kept) expect(opens(kept.filter((step) => step !== dropped)), dropped.do).toBe(true);
+    // State it did not have.
+    expect(opens([...kept, {frame: 0, do: 'badge', id: 's2', text: 'down'}])).toBe(true);
+    expect(opens([...kept, {frame: 0, do: 'dim', ids: ['users']}])).toBe(true);
+    expect(opens([...kept, {frame: 0, do: 'hide', ids: ['s1']}])).toBe(true);
+    expect(opens([...kept, {frame: 0, do: 'set', id: 'lb', sub: 'round robin'}])).toBe(true);
+    // The same state, said differently.
+    expect(opens(kept.map((step) => (step.do === 'badge' ? {...step, text: 'idle'} : step)))).toBe(true);
+    expect(opens(kept.map((step) => (step.do === 'highlight' ? {...step, color: 'amber' as const} : step)))).toBe(true);
+    expect(opens(kept, {nodes: diagram().nodes.map((node) => (node.id === 'users' ? {...node, label: 'Clients'} : node))})).toBe(true);
+    expect(opens(kept, {edges: diagram().edges!.map((edge) => (edge.to === 's1' ? {...edge, label: 'HTTP'} : edge))})).toBe(true);
+  });
+
+  it('does not count a colour that is not showing, or a row of data too old to be shown', () => {
+    // A highlight that was cleared leaves its colour behind in the state, but no glow on screen.
+    const cleared = diagram({
+      steps: [
+        {frame: 20, do: 'highlight', ids: ['s1'], color: 'green'},
+        {frame: 60, do: 'clear'},
+      ],
+    });
+    expect(changesAtStart(cleared, diagram(), STAGE)).toBe(false);
+
+    const stores = (texts: string[], frame: number): ResolvedDiagram => diagram({steps: texts.map((text) => ({frame, do: 'store' as const, id: 's1', text}))});
+    // Only the newest three rows are under the box at the end, so those three are all a scene has to store again.
+    expect(changesAtStart(stores(['run 1', 'run 2', 'run 3', 'run 4'], 40), stores(['run 2', 'run 3', 'run 4'], 0), STAGE)).toBe(false);
+    expect(changesAtStart(stores(['run 1', 'run 2', 'run 3', 'run 4'], 40), stores(['run 1', 'run 2', 'run 3'], 0), STAGE)).toBe(true);
+  });
+
+  it('does not tell what is drawn apart by the order it is declared in', () => {
+    const reordered = diagram({nodes: [...diagram().nodes].reverse(), edges: [...diagram().edges!].reverse(), steps: [...kept].reverse()});
+    expect(samePicture(before, reordered, STAGE)).toBe(true);
+    expect(changesAtStart(before, reordered, STAGE)).toBe(false);
+
+    // The nodes of a ring keep their order: a node with no colour of its own takes one by its place in the list.
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+    ];
+    const keys = [
+      {id: 'k1', label: 'user:7', pos: 100},
+      {id: 'k2', label: 'cart:3', pos: 200},
+    ];
+    const lit: ResolvedRing = {
+      type: 'ring',
+      nodes,
+      keys,
+      steps: [
+        {frame: 0, do: 'place', keys: ['k1', 'k2']},
+        {frame: 30, do: 'highlight', ids: ['k1', 'b']},
+        {frame: 30, do: 'arc', from: 40, to: 160},
+        {frame: 30, do: 'arc', from: 160, to: 280, color: 'green'},
+      ],
+    };
+    const again: ResolvedRing = {
+      type: 'ring',
+      nodes,
+      keys: [...keys].reverse(),
+      steps: [
+        {frame: 0, do: 'arc', from: 160, to: 280, color: 'green'},
+        {frame: 0, do: 'highlight', ids: ['b', 'k1']},
+        {frame: 0, do: 'place', keys: ['k2', 'k1']},
+        {frame: 0, do: 'arc', from: 40, to: 160},
+      ],
+    };
+    expect(samePicture(lit, again, STAGE)).toBe(true);
+    expect(changesAtStart(lit, again, STAGE)).toBe(false);
+    expect(changesAtStart(lit, {...again, nodes: [...nodes].reverse()}, STAGE)).toBe(true);
+  });
+
+  it('is always true for a sequence, whose messages are cleared when the next scene takes over', () => {
+    const talk = sequence([{frame: 10, from: 'host', to: 'server', label: 'tools/list'}]);
+    expect(changesAtStart(talk, talk, STAGE)).toBe(true);
+  });
+
+  it('compares a ring and a log by what is left standing in them', () => {
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+      {id: 'd', label: 'Cache D', pos: 220},
+    ];
+    const keys = [
+      {id: 'k1', label: 'user:7', pos: 100},
+      {id: 'k2', label: 'cart:3', pos: 195},
+    ];
+    const place = {frame: 0, do: 'place' as const, keys: ['k1', 'k2']};
+    const joining = nodes.map((node) => (node.id === 'd' ? {...node, hidden: true} : node));
+    const join: ResolvedRing = {type: 'ring', nodes: joining, keys, steps: [place, {frame: 90, do: 'add', node: 'd'}, {frame: 120, do: 'note', text: 'Only one key moved'}]};
+    // The node that joined is there, and the key it took has its colour: declared plainly, or joined again as the scene starts.
+    expect(changesAtStart(join, {type: 'ring', nodes, keys, steps: [place]}, STAGE)).toBe(false);
+    expect(changesAtStart(join, {type: 'ring', nodes: joining, keys, steps: [place, {frame: 0, do: 'add', node: 'd'}]}, STAGE)).toBe(false);
+    // Left hidden, the node is gone again; without the place step, so are the keys.
+    expect(changesAtStart(join, {type: 'ring', nodes: joining, keys, steps: [place]}, STAGE)).toBe(true);
+    expect(changesAtStart(join, {type: 'ring', nodes, keys, steps: []}, STAGE)).toBe(true);
+    expect(changesAtStart(join, {type: 'ring', nodes, keys, steps: [place, {frame: 0, do: 'arc', from: 160, to: 220}]}, STAGE)).toBe(true);
+
+    const lanes = [
+      {id: 'leader', label: 'Leader'},
+      {id: 'follower', label: 'Follower'},
+    ];
+    const log = (steps: ResolvedLog['steps']): ResolvedLog => ({type: 'log', lanes, steps});
+    const written = log([
+      {frame: 10, do: 'append', lane: 'leader', text: 'x=1'},
+      {frame: 40, do: 'replicate', from: 'leader', to: ['follower']},
+      {frame: 70, do: 'commit', index: 1},
+    ]);
+    const again: ResolvedLog['steps'] = [
+      {frame: 0, do: 'append', lane: 'leader', text: 'x=1'},
+      {frame: 0, do: 'replicate', from: 'leader', to: ['follower']},
+      {frame: 0, do: 'commit', index: 1},
+    ];
+    expect(changesAtStart(written, log(again), STAGE)).toBe(false);
+    expect(changesAtStart(written, log([...again, {frame: 30, do: 'append', lane: 'leader', text: 'y=2'}]), STAGE)).toBe(false);
+    // An entry more, a follower that was not brought up to date, a commit that is missing.
+    expect(changesAtStart(written, log([...again, {frame: 0, do: 'append', lane: 'leader', text: 'y=2'}]), STAGE)).toBe(true);
+    expect(changesAtStart(written, log(again.filter((step) => step.do !== 'replicate')), STAGE)).toBe(true);
+    expect(changesAtStart(written, log(again.filter((step) => step.do !== 'commit')), STAGE)).toBe(true);
+  });
+});
+
 /** What a scene draws at a frame, with its numbers rounded so that two ways of getting there can be compared. */
 function drawn(visual: ResolvedVisual, frame: number, options: {entranceLead?: number; sceneFrames?: number}): string {
   const state =
@@ -304,6 +668,12 @@ function withoutStartSteps(visual: ResolvedVisual): ResolvedVisual {
   }
 }
 
+/**
+ * A head start after which every opening is long over. Not longer than it has to be: a spring is
+ * worked out frame by frame from where it started, and a test that waits for it can time out on a busy machine.
+ */
+const LONG_AGO = 1000;
+
 describe('a scene started early', () => {
   const files = [
     ...fs.readdirSync(path.join(ROOT, 'content/storyboards')).map((name) => `content/storyboards/${name}`),
@@ -322,13 +692,133 @@ describe('a scene started early', () => {
         for (let frame = 0; frame < scene.durationInFrames; frame += 7) {
           const early = drawn(rolled, frame + CARRY_PRE_ROLL, {sceneFrames: scene.durationInFrames + CARRY_PRE_ROLL});
           // The same scene with an opening that ended long ago.
-          const settled = drawn(visual, frame, {entranceLead: 100_000, sceneFrames: scene.durationInFrames});
+          const settled = drawn(visual, frame, {entranceLead: LONG_AGO, sceneFrames: scene.durationInFrames});
           expect(early, `${scene.id}, frame ${frame}`).toBe(settled);
         }
       }
       expect(kinds.size).toBeGreaterThan(0);
     });
   }
+});
+
+describe('what a carried scene sets up at its start', () => {
+  const tenKeys = Array.from({length: 10}, (_, index) => ({id: `k${index}`, label: `key:${index}`, pos: 2 + index * 6}));
+  /** Ten keys on the ring from the start: a step places at most eight. */
+  const placeAll: ResolvedRing['steps'] = [
+    {frame: 0, do: 'place', keys: tenKeys.slice(0, 8).map((key) => key.id)},
+    {frame: 0, do: 'place', keys: tenKeys.slice(8).map((key) => key.id)},
+  ];
+  const lanes = ['a', 'b', 'c', 'd'].map((id) => ({id, label: id.toUpperCase()}));
+  const eight = Array.from({length: 8}, (_, index): ResolvedLog['steps'][number] => ({frame: 0, do: 'append', lane: 'a', text: `e${index}`}));
+  const rows = [
+    ['n0', 'n1', 'n2', 'n3'],
+    ['n4', 'n5', 'n6', 'n7'],
+    ['n8', 'n9', 'n10', 'n11'],
+    ['n12', 'n13'],
+  ];
+
+  /**
+   * The starts that take longest to come to rest, for each kind of scene and within what the schema
+   * allows. On a ring it is a node that leaves, or joins, and takes every key with it: up to ten dots
+   * walk to their new owner one after the other, the last of them nearly all the way round, and the
+   * count of keys that moved stays up for a while. In a log it is entries copied from lane to lane
+   * down all four lanes. A diagram has nothing that lasts as long.
+   */
+  const slowest: Array<[string, ResolvedVisual]> = [
+    [
+      'a node leaves the ring and its ten keys walk round to the other one',
+      {
+        type: 'ring',
+        nodes: [
+          {id: 'a', label: 'A', pos: 0},
+          {id: 'b', label: 'B', pos: 300},
+        ],
+        keys: tenKeys,
+        steps: [...placeAll, {frame: 0, do: 'remove', node: 'b'}],
+      },
+    ],
+    [
+      'a node joins the ring and takes all ten keys',
+      {
+        type: 'ring',
+        nodes: [
+          {id: 'a', label: 'A', pos: 0},
+          {id: 'b', label: 'B', pos: 300, hidden: true},
+        ],
+        keys: tenKeys,
+        steps: [...placeAll, {frame: 0, do: 'add', node: 'b'}],
+      },
+    ],
+    [
+      'eight entries copied down four lanes, committed and read',
+      {
+        type: 'log',
+        lanes,
+        capacity: 8,
+        steps: [
+          ...eight,
+          {frame: 0, do: 'replicate', from: 'a', to: ['b']},
+          {frame: 0, do: 'replicate', from: 'b', to: ['c']},
+          {frame: 0, do: 'replicate', from: 'c', to: ['d']},
+          {frame: 0, do: 'commit', index: 8},
+          {frame: 0, do: 'read', lane: 'd', index: 8},
+        ],
+      },
+    ],
+    [
+      'a lane emptied, then filled again and passed down the lanes',
+      {
+        type: 'log',
+        lanes,
+        capacity: 8,
+        steps: [
+          ...eight.slice(0, 4).map((step) => ({...step, lane: 'b'})),
+          {frame: 0, do: 'truncate', lane: 'b', count: 4},
+          ...eight,
+          {frame: 0, do: 'replicate', from: 'a', to: ['b']},
+          {frame: 0, do: 'replicate', from: 'b', to: ['c']},
+          {frame: 0, do: 'replicate', from: 'c', to: ['d']},
+        ],
+      },
+    ],
+    [
+      'a full diagram with every kind of state',
+      {
+        type: 'diagram',
+        rows,
+        nodes: rows.flat().map((id, index) => ({id, kind: 'service' as const, label: id, hidden: index > 6})),
+        edges: [
+          {from: 'n0', to: 'n4'},
+          {from: 'n4', to: 'n8', hidden: true},
+        ],
+        steps: [
+          {frame: 0, do: 'show', ids: ['n7', 'n8', 'n9', 'n10', 'n11', 'n12', 'n13', 'n4>n8']},
+          {frame: 0, do: 'fail', ids: ['n1']},
+          {frame: 0, do: 'recover', ids: ['n1']},
+          {frame: 0, do: 'fail', ids: ['n2']},
+          {frame: 0, do: 'badge', id: 'n3', text: 'busy'},
+          {frame: 0, do: 'store', id: 'n13', text: 'row'},
+          {frame: 0, do: 'set', id: 'n5', sub: 'v2'},
+          {frame: 0, do: 'dim', ids: ['n6']},
+          {frame: 0, do: 'highlight', ids: ['n0']},
+          {frame: 0, do: 'hide', ids: ['n12']},
+        ],
+      },
+    ],
+  ];
+
+  // A walk or a count that is made to last longer must not leave a carried scene half settled on its first frame.
+  it(`has come to rest within the ${CARRY_PRE_ROLL} frames it is given, even where that takes longest`, () => {
+    for (const [name, visual] of slowest) {
+      const rolled = preRoll(visual, CARRY_PRE_ROLL);
+      // Every step is state, set up before the first frame: nothing of it is left to play.
+      expect(rolled, name).toEqual(visual);
+      const atRest = drawn(rolled, CARRY_PRE_ROLL + 1000, {});
+      for (let frame = CARRY_PRE_ROLL; frame <= CARRY_PRE_ROLL + 2 * CARRY_FRAMES; frame++) {
+        expect(drawn(rolled, frame, {}), `${name}, frame ${frame - CARRY_PRE_ROLL} of the scene`).toBe(atRest);
+      }
+    }
+  });
 });
 
 describe('sceneFade', () => {

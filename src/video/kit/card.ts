@@ -146,6 +146,20 @@ export function cardIconSize(height: number, textHeight: number, scale: number):
   return room < CARD.iconMin ? 0 : Math.round(Math.min(room, Math.max(CARD.iconMin, CARD.icon * scale)));
 }
 
+/** What makes a card stand out, each from 0 to 1: a highlight that stays, a ping, the flash of a value that has just changed. */
+export type CardStir = {glow?: number; pulse?: number; changed?: number};
+
+/**
+ * How much larger than its box a card is drawn. It swells for a moment when it is
+ * pinged and when its value changes, and comes straight back.
+ *
+ * A highlight never changes the size. It stays for as long as the story needs it,
+ * often to the end of a scene that the next one continues, and a card that is a
+ * few percent larger in one of the two shows as doubled text and outlines while
+ * they dissolve. A highlight is light and colour only.
+ */
+export const cardSwell = ({pulse = 0, changed = 0}: CardStir): number => 1 + 0.05 * pulse + 0.06 * changed;
+
 /** The chip on a card's top right corner. */
 export const BADGE = {
   fontSize: TYPE.small,
