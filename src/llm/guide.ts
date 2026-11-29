@@ -282,8 +282,8 @@ export const GUIDE_EXAMPLE_SCENE: Scene = {
   },
   narration: {
     en: 'Now suppose server two {crash}crashes. The load balancer keeps sending small {health}health checks to every server. Server two does not answer, so the balancer {stops}stops sending it traffic. Requests flow to the {others}healthy servers, and your users never notice.',
-    hi: 'अब मान लीजिए server two {crash}crash हो गया। Load balancer हर server को छोटे-छोटे {health}health checks भेजता रहता है। Server two जवाब नहीं देता, तो balancer उसे traffic भेजना {stops}बंद कर देता है। Requests {others}healthy servers पर चली जाती हैं, और users को पता भी नहीं चलता।',
-    te: 'ఇప్పుడు server two {crash}crash అయిందనుకోండి. Load balancer ప్రతి server కి చిన్న {health}health checks పంపుతూనే ఉంటుంది. Server two reply ఇవ్వదు, కాబట్టి balancer దానికి traffic పంపడం {stops}ఆపేస్తుంది. Requests {others}healthy servers కి వెళ్తాయి, users కి తేడా కూడా తెలియదు.',
+    hi: 'अब मान लीजिए server two {crash}crash हो गया। Load balancer हर server को छोटे-छोटे {health}health checks भेजता रहता है। Server two जवाब नहीं देता, तो {stops}balancer उसे traffic भेजना बंद कर देता है। Requests {others}healthy servers पर चली जाती हैं, और users को पता भी नहीं चलता।',
+    te: 'ఇప్పుడు server two {crash}crash అయిందనుకోండి. Load balancer ప్రతి server కి చిన్న {health}health checks పంపుతూనే ఉంటుంది. Server two reply ఇవ్వదు, కాబట్టి {stops}balancer దానికి traffic పంపడం ఆపేస్తుంది. Requests {others}healthy servers కి వెళ్తాయి, users కి తేడా కూడా తెలియదు.',
   },
 };
 
@@ -497,7 +497,7 @@ Markers are never spoken. Rules:
 - Several steps can share one cue. They fire together.
 - Every cue that a step uses must be in that scene's narration **in every language**. Every marker in the narration should be used by at least one step.
 - **Every language's narration of a scene has the same markers in the same order as the English.** The steps are one list shared by all languages, and their order is part of the story: the box appears, then the message is sent, then the highlight is cleared.
-- Put the marker before the word that names what the step shows. Technical terms stay English in every language, so the marker usually sits before the same word everywhere: \`{health}health checks\` in English, Hindi and Telugu alike. When ${otherNames} word order moves a verb to the end of the sentence, keep the marker on the noun, or rephrase so the order of markers holds.
+- Put the marker before the word that names what the step shows. Technical terms stay English in every language, so the marker usually sits before the same word everywhere: \`{health}health checks\` in English, Hindi and Telugu alike. When ${otherNames} word order moves a verb to the end of the sentence, keep the marker on the noun, or rephrase so the order of markers holds. A marker on that verb would also fire later than in English, often by a second or two, and in every language a step has to come at least every ${MAX_QUIET_S} seconds.
 - Do not put a marker inside a word, and use curly braces for nothing else.
 
 Besides a cue id, \`at\` accepts three anchors that do not depend on a word: \`"@start"\` (the scene begins), \`"@end"\` (its narration ends) and a percentage such as \`"@40%"\` (that far through the scene's narration). Use them for motion that belongs to no particular word: a follow-up message while a sentence finishes, traffic that keeps flowing. Prefer cue ids for everything the narration names, because a percentage lands on different words in different languages.

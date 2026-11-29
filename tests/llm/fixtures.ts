@@ -56,6 +56,24 @@ export function narration(language: Language, cues: readonly string[] = CUES, sc
   return `${cues.map((cue) => `{${cue}}${filler(language, perCue - 2)}`).join('. ')}.`;
 }
 
+/**
+ * One scene's narration with a cue marker on another word, as a sentence that puts its verb last can put it: on
+ * the last word of its own sentence ('later'), or on the second word of the sentence before, just after the
+ * marker there ('earlier', so not for the first cue). The spoken words stay exactly the same; only the moment
+ * its step fires changes.
+ */
+export function narrationWithMovedCue(language: Language, cue: (typeof CUES)[number], move: 'earlier' | 'later'): string {
+  const marker = `{${cue}}`;
+  const sentences = narration(language)
+    .split('. ')
+    .map((sentence) => sentence.split(' '));
+  const at = sentences.findIndex((words) => words[0]!.startsWith(marker));
+  sentences[at]![0] = sentences[at]![0]!.slice(marker.length);
+  const [to, word] = move === 'later' ? [at, sentences[at]!.length - 1] : [at - 1, 1];
+  sentences[to]![word] = `${marker}${sentences[to]![word]}`;
+  return sentences.map((words) => words.join(' ')).join('. ');
+}
+
 const visual: Scene['visual'] = {
   type: 'diagram',
   rows: [['users'], ['lb'], ['s1', 's2']],
