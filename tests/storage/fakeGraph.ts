@@ -292,7 +292,9 @@ export function fakeGraph(options: {pageSize?: number; tokenLifetimeS?: number; 
         tokenForms.push(form);
         response = tokenEndpoint(form);
       }
-      else if (url.pathname.endsWith('/oauth2/v2.0/devicecode')) {
+      else if (url.pathname.endsWith('/oauth2/v2.0/devicecode') && new URLSearchParams(body.toString('utf8')).get('client_id') !== CLIENT_ID) {
+        response = signInFailure(400, 'unauthorized_client', 700016, 'Application was not found in the directory.');
+      } else if (url.pathname.endsWith('/oauth2/v2.0/devicecode')) {
         const code = nextId('device-code-');
         devices.set(code, {polls: 0, approveAfter: device.approveAfter, outcome: device.outcome});
         response = json(200, {device_code: code, user_code: 'ABCD-EFGH', verification_uri: 'https://microsoft.com/devicelogin', expires_in: 900, interval: 5, message: 'To sign in, use a web browser to open the page https://microsoft.com/devicelogin and enter the code ABCD-EFGH to authenticate.'});

@@ -257,6 +257,8 @@ What the uploader does on every run, so you know what the log lines mean:
 
 ### Switching to public
 
+**In review mode (`"mode": "review"`, the default)** none of this section's settings are used: the publish job uploads each video you approved as private with its slot's time as the publish time, and YouTube makes it public then ([WEEKLY_REVIEW.md](WEEKLY_REVIEW.md)). It needs all three `channelId` values (section 8), because a scheduled upload is refused for a channel the config does not name. After each slot's time it looks the video up, and if YouTube left it private the run fails once with what to do, which is the check the last paragraphs below ask you to make by hand. The two ways below are for the daily job (`"mode": "auto"`) and for `npm run yts -- upload`.
+
 First make sure all three `channelId` values are filled in (section 8). Then pick one of two ways:
 
 - **With a review window (recommended).** Leave `privacyStatus` on `"private"` and set `publishAfterHours`, for example to `6`. Each video is uploaded private and YouTube publishes it by itself six hours later. If you watch it and something is wrong, open it in Studio and change the visibility back to Private, or delete it, before the time is up. If you do nothing, it goes public.

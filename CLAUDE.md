@@ -15,6 +15,13 @@ npm run yts -- produce <topic> --cached              # re-render with the record
 npm run yts -- produce <topic> -l en                 # real voice-over: SPENDS ElevenLabs credits
 npm run yts -- credits                               # ElevenLabs credits left
 npm run yts -- topics --next                         # what the daily job would make next
+npm run yts -- week plan                             # which topic goes out when next week (free, changes nothing)
+npm run yts -- week produce --silent --days 1        # free rehearsal of the weekly run: previews, nothing stored or recorded
+npm run yts -- week status                           # the week being reviewed, as storage (OneDrive) has it now
+npm run yts -- week produce                          # the weekly run: SPENDS ElevenLabs credits, about 850 per video
+npm run yts -- week approve <videos>                 # decides that videos are posted; week skip keeps them off
+npm run yts -- publish --dry-run                     # what the publish job would upload now (changes nothing)
+npm run yts -- publish                               # PUBLISHES approved videos to YouTube
 ```
 
 Look at rendered frames with the Read tool before calling a visual change done. `scripts/stills.ts` renders any storyboard file, including ones under `tests/fixtures/`.
@@ -22,6 +29,8 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 ## Rules that are easy to break
 
 - **Spending and publishing need the owner's say-so.** `produce` without `--silent` or `--cached` spends ElevenLabs credits when the narration has no recorded take (about one per character, 750 to 900 per video per language). `upload` and `daily` publish to YouTube. Do neither unless the owner asked for it in this conversation. Takes in `.cache/tts` are free to reuse; use `--cached` whenever you only mean to re-render.
+- **The weekly schedule spends and publishes too.** `week produce` without `--silent` spends ElevenLabs credits (about 850 per video per language, about 18,000 for a week of 21). `publish` posts to YouTube. `week approve` (and the `approve_slots` MCP tool) decides that a video is posted. None of them without the owner's say-so in this conversation. `week plan`, `week status`, `publish --dry-run` and `week produce --silent` are free and safe.
+- **Review mode is the default.** With `"mode": "review"` in `config/channel.json` only videos the owner moved to Approved are posted, each at its slot's time, and `daily` uploads nothing. Never move videos into Approved, or change `mode` or `schedule.autoApprove`, on your own initiative. A week's record is `content/weeks/<week>.json`; approval is the folder an `.mp4` is in, and the ledger says what is posted: never edit either to make a video go out.
 - **Every video is exactly 59.000 s.** The numbers in `src/core/constants.ts` are a contract shared by the timeline planner, the renderer, the audio assembler and the verifier. `src/render/verify.ts` is the gate; never weaken a check to make a video pass.
 - **Rendering must be deterministic.** Scene components draw from a pure `state(visual, frame)` function. No `Math.random`, `Date`, timers, or state carried between frames. No CSS `filter: blur()` on large elements (it makes renders about four times slower).
 - **`src/core` is shared with the browser bundle.** No Node APIs there.
@@ -32,10 +41,11 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 - **The guide is generated.** `docs/STORYBOARD_GUIDE.md` comes from `src/llm/guide.ts`; after changing the schema, the timing constants or the speaking rates, run `npm run guide`, or a test fails.
 - **Generated font data.** `src/video/fonts.gen.ts`, `src/video/kit/metrics.gen.ts` and `src/core/glyphs.gen.ts` come from `npm run fonts`. Text is fitted with those widths, never by measuring in a browser.
 - **Hindi and Telugu narration** is conversational and code-mixed: native script, technical terms in English in Latin script. Measured speaking rates live in `src/core/languages.ts`; a script that is too long cannot be fixed in the mix.
-- **Secrets** never go in the repository, in `config/`, or in a setup script. See the README for where each one lives.
+- **Secrets** never go in the repository, in `config/`, or in a setup script. See the README for where each one lives. The OneDrive refresh token (`ONEDRIVE_REFRESH_TOKEN`) lasts about 90 days from the sign-in that made it; renewing it is `scripts/onedrive-auth.ts` on the owner's computer (docs/ONEDRIVE_SETUP.md). Never print a token.
 
 ## In a Claude Code cloud session
 
 - The ElevenLabs key is a network secret: the proxy adds it to requests for `api.elevenlabs.io`. The environment sets `ELEVENLABS_API_KEY=proxy-injected` as a placeholder. Every request to that host is billed to the owner, including ones made "just to check".
 - There is no model API key and no YouTube credential in the environment by design. Write storyboards yourself from the guide (or through the `youtube-shorts` MCP tools); uploads happen in GitHub Actions.
+- There is no OneDrive credential either, so `week status`, `week approve` and the week MCP tools cannot reach the owner's storage from a cloud session; they work from the owner's own computer, where `.env` holds the OneDrive sign-in. Everything else of the weekly schedule is tested with fakes (`tests/storage/fakeGraph.ts`, `tests/youtube/fake.ts`) and the local storage backend.
 - Rendering uses the pre-installed headless shell at `/opt/pw-browsers/chromium_headless_shell`; nothing is downloaded.

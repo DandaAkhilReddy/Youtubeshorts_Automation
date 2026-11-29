@@ -1,0 +1,273 @@
+name: Weekly Shorts
+
+# Makes the coming week's Shorts, every day in every configured language, and
+# puts them in storage (OneDrive) for the owner to review over the weekend.
+# Nothing is posted here: publish.yml posts what the owner approves.
+# SPENDS ElevenLabs credits: about 850 per video, about 18,000 for a week of
+# 21 videos (a recorded take is reused for free).
+#
+# Runs only when config/channel.json has "mode": "review" (the default).
+#
+# Needs these repository secrets (Settings -> Secrets and variables -> Actions):
+#   ELEVENLABS_API_KEY      voice-over
+#   ANTHROPIC_API_KEY       writes the storyboard when a topic has none yet
+#                           (or ANTHROPIC_FOUNDRY_API_KEY and ANTHROPIC_FOUNDRY_RESOURCE
+#                           when llm.provider in config/channel.json is "foundry")
+#   OneDrive, one of these sets (storage.onedrive.auth in config/channel.json):
+#     "delegated":          ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN (from scripts/onedrive-auth.ts)
+#     "app", with a secret: ONEDRIVE_CLIENT_ID, ONEDRIVE_TENANT_ID, ONEDRIVE_CLIENT_SECRET
+#     "app", no secret:     ONEDRIVE_CLIENT_ID, ONEDRIVE_TENANT_ID, and a federated credential
+#                           in Entra that trusts this repository's default branch
+# Repository variables ("Variables" tab), all optional:
+#   ONEDRIVE_SIGNED_IN      the date scripts/onedrive-auth.ts printed; runs warn two weeks
+#                           before that sign-in runs out (it lasts about 90 days)
+#   ONEDRIVE_DRIVE          app-only: users/<you@yourdomain>, drives/<id> or sites/<id>
+#   YTS_LLM_MAX_TOKENS, YTS_LLM_FALLBACK, YTS_FOUNDRY_FALLBACK_MODEL   as in daily.yml
+# See docs/ONEDRIVE_SETUP.md and docs/WEEKLY_REVIEW.md.
+
+on:
+  schedule:
+    # Friday 15:37 UTC = 21:07 IST. Not on the hour: GitHub delays jobs scheduled at :00.
+    - cron: '37 15 * * 5'
+    # Saturday 03:37 UTC = 09:07 IST: continues a Friday run that stopped halfway, and does
+    # nothing (in a few minutes) when the week is complete.
+    - cron: '37 3 * * 6'
+  workflow_dispatch:
+    inputs:
+      week:
+        description: 'ISO week, e.g. 2026-W50 (empty = the coming week)'
+        required: false
+        type: string
+      days:
+        description: 'Which days: 3 (the first three), mon-wed,sat, or 2026-12-01 (empty = all seven)'
+        required: false
+        type: string
+      topics:
+        description: 'Topic ids to make first, comma-separated (also read from content/weeks/overrides.json)'
+        required: false
+        type: string
+      languages:
+        description: 'Languages, comma-separated (empty = all in config/channel.json)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Dry run: make the videos and keep them as artifacts, but put nothing in storage and record nothing (still spends credits)'
+        required: false
+        type: boolean
+        default: false
+      silent:
+        description: 'Free preview: no voice-over, no credits, nothing stored or recorded'
+        required: false
+        type: boolean
+        default: false
+
+# One schedule run at a time, shared with publish.yml: both write the week's record.
+concurrency:
+  group: shorts-schedule
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  # Only the app-only OneDrive sign-in without a secret uses it, to ask GitHub for a token Entra trusts.
+  id-token: write
+
+jobs:
+  mode:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.read.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - name: Read the mode
+        id: read
+        run: |
+          mode="$(node -e "const c = JSON.parse(require('fs').readFileSync('config/channel.json', 'utf8')); console.log(c.mode ?? 'review')")"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [ "$mode" != "review" ]; then
+            echo "::notice::config/channel.json has \"mode\": \"$mode\". Weeks are made only in review mode; the daily job posts instead."
+          fi
+
+  week:
+    needs: mode
+    if: needs.mode.outputs.mode == 'review'
+    runs-on: ubuntu-latest
+    # 21 videos take about an hour to voice and render. A run that reaches this limit is
+    # continued by the next one (the Saturday run, or a manual one), which makes only what is missing.
+    timeout-minutes: 240
+    steps:
+      # The week's record on the default branch is what publish.yml reads. A week made from any
+      # other branch would be invisible to it, and made again.
+      - name: Check where the run was started from
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SILENT: ${{ inputs.silent }}
+        run: |
+          if [ "$REF_TYPE" != "branch" ]; then
+            echo "::error::Start this workflow from a branch. \"$REF_NAME\" is a $REF_TYPE, and the run has nowhere to record what it made."
+            exit 1
+          fi
+          if [ -z "$DEFAULT_BRANCH" ]; then
+            echo "::warning::Could not tell which branch is the default one, so the branch was not checked."
+            exit 0
+          fi
+          if [ "$INPUT_DRY_RUN" != "true" ] && [ "$INPUT_SILENT" != "true" ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::Weeks are made only from \"$DEFAULT_BRANCH\", whose record the publish job reads. Start the run from that branch, or switch on \"Dry run\" to try \"$REF_NAME\"."
+            exit 1
+          fi
+
+      # A re-run, and a run that waited behind another one, is handed the commit of its original
+      # event. Naming the branch checks out its tip instead, with the week records and storyboards
+      # that earlier runs pushed, so nothing is made twice.
+      - uses: actions/checkout@v7
+        id: checkout
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache the render browser
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.remotion
+          key: remotion-browser-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the render browser
+        run: npx remotion browser ensure
+
+      # The same takes as the daily job: a narration paid for once is reused, so making a video
+      # again (a re-run, a storyboard that only changed its picture) costs no credits.
+      - name: Restore earlier voice takes
+        id: restored-takes
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache/tts
+          key: voice-takes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: voice-takes-
+
+      - name: Make the week
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_FOUNDRY_API_KEY: ${{ secrets.ANTHROPIC_FOUNDRY_API_KEY }}
+          ANTHROPIC_FOUNDRY_RESOURCE: ${{ secrets.ANTHROPIC_FOUNDRY_RESOURCE }}
+          # An empty value counts as not set, so the secrets and variables that do not exist are harmless here.
+          ONEDRIVE_CLIENT_ID: ${{ secrets.ONEDRIVE_CLIENT_ID }}
+          ONEDRIVE_REFRESH_TOKEN: ${{ secrets.ONEDRIVE_REFRESH_TOKEN }}
+          ONEDRIVE_TENANT_ID: ${{ secrets.ONEDRIVE_TENANT_ID }}
+          ONEDRIVE_CLIENT_SECRET: ${{ secrets.ONEDRIVE_CLIENT_SECRET }}
+          ONEDRIVE_SIGNED_IN: ${{ vars.ONEDRIVE_SIGNED_IN }}
+          ONEDRIVE_DRIVE: ${{ vars.ONEDRIVE_DRIVE }}
+          # Inputs go through the environment so they can never be interpreted as shell.
+          INPUT_WEEK: ${{ inputs.week }}
+          INPUT_DAYS: ${{ inputs.days }}
+          INPUT_TOPICS: ${{ inputs.topics }}
+          INPUT_LANGUAGES: ${{ inputs.languages }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SILENT: ${{ inputs.silent }}
+          OPTIONAL_LLM_MAX_TOKENS: ${{ vars.YTS_LLM_MAX_TOKENS }}
+          OPTIONAL_LLM_FALLBACK: ${{ vars.YTS_LLM_FALLBACK }}
+          OPTIONAL_FOUNDRY_FALLBACK_MODEL: ${{ vars.YTS_FOUNDRY_FALLBACK_MODEL }}
+        run: |
+          if [ -n "$OPTIONAL_LLM_MAX_TOKENS" ]; then export YTS_LLM_MAX_TOKENS="$OPTIONAL_LLM_MAX_TOKENS"; fi
+          if [ -n "$OPTIONAL_LLM_FALLBACK" ]; then export YTS_LLM_FALLBACK="$OPTIONAL_LLM_FALLBACK"; fi
+          if [ -n "$OPTIONAL_FOUNDRY_FALLBACK_MODEL" ]; then export YTS_FOUNDRY_FALLBACK_MODEL="$OPTIONAL_FOUNDRY_FALLBACK_MODEL"; fi
+
+          # The "=" form keeps a value that starts with a dash from being read as another option.
+          args=()
+          if [ -n "$INPUT_WEEK" ]; then args+=("--week=$INPUT_WEEK"); fi
+          if [ -n "$INPUT_DAYS" ]; then args+=("--days=$INPUT_DAYS"); fi
+          if [ -n "$INPUT_TOPICS" ]; then args+=("--topics=$INPUT_TOPICS"); fi
+          if [ -n "$INPUT_LANGUAGES" ]; then args+=("--language=$INPUT_LANGUAGES"); fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ "$INPUT_SILENT" = "true" ]; then args+=(--silent); fi
+          npm run yts -- week produce "${args[@]}"
+
+      # Runs even when a video failed, so what was made is recorded and the next run continues
+      # from there. A dry run records nothing.
+      - name: Record the week
+        id: record
+        if: always() && steps.checkout.outcome == 'success' && inputs.dry_run != true && inputs.silent != true
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A content/storyboards
+          if [ -d content/weeks ]; then git add -A content/weeks; fi
+          if git diff --cached --quiet; then
+            echo "Nothing to record."
+            exit 0
+          fi
+          git commit -m "Record weekly Shorts run"
+
+          # The branch may have moved while the videos were being made (a publish run, an edit).
+          # Put the commit on top of whatever is there now and push; try again if someone pushed in between.
+          for attempt in 1 2 3 4; do
+            if [ "$attempt" -gt 1 ]; then sleep "$((attempt * 5))"; fi
+            if git pull --rebase --autostash origin "$BRANCH" && git push origin "HEAD:refs/heads/$BRANCH"; then
+              exit 0
+            fi
+            git rebase --abort 2> /dev/null || true
+          done
+          echo "::error::Could not push the record of this run to \"$BRANCH\". The week's record is also in storage (week.json in the week's folder), from where the next run picks it up; to be safe, commit the \"unrecorded\" artifact."
+          exit 1
+
+      - name: Keep what could not be recorded
+        if: always() && steps.record.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unrecorded-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            content/weeks/*.json
+            content/storyboards/*.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # Takes older than two weeks belong to topics published long ago; dropping them keeps the
+      # stored set small. A set is saved under a name made from the takes in it, and only when it
+      # differs from the one restored.
+      - name: Drop old voice takes
+        id: takes
+        if: always()
+        run: |
+          mkdir -p .cache/tts
+          find .cache/tts -mindepth 1 -maxdepth 1 -type d -mmin "+$((14 * 24 * 60))" -exec rm -rf -- {} +
+          names="$(find .cache/tts -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)"
+          if [ -n "$names" ]; then
+            echo "key=voice-takes-$(printf '%s\n' "$names" | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save voice takes
+        if: always() && steps.takes.outputs.key != '' && steps.takes.outputs.key != steps.restored-takes.outputs.cache-matched-key
+        uses: actions/cache/save@v6
+        with:
+          path: .cache/tts
+          key: ${{ steps.takes.outputs.key }}
+
+      # A real run's videos are in storage; a dry run's are only here.
+      - name: Keep the dry-run videos
+        if: always() && (inputs.dry_run == true || inputs.silent == true)
+        uses: actions/upload-artifact@v7
+        with:
+          name: week-preview-${{ github.run_id }}
+          path: |
+            out/**/*.mp4
+            !out/**/video-silent.mp4
+            out/**/*.srt
+          retention-days: 7
+          if-no-files-found: ignore

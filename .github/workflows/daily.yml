@@ -1,7 +1,11 @@
 name: Daily Shorts
 
 # Makes the next topic in every configured language and uploads each one to its
-# channel. Needs these repository secrets (Settings -> Secrets and variables -> Actions):
+# channel, without review. Uploads only when config/channel.json has "mode": "auto";
+# in "review" mode (the default) weekly.yml makes the week, the owner approves it and
+# publish.yml posts it, and this job does nothing unless started by hand with
+# "Upload to YouTube" switched off.
+# Needs these repository secrets (Settings -> Secrets and variables -> Actions):
 #   ELEVENLABS_API_KEY      voice-over
 #   ANTHROPIC_API_KEY       writes the storyboard when the topic has none yet
 #                           (or ANTHROPIC_FOUNDRY_API_KEY and ANTHROPIC_FOUNDRY_RESOURCE
@@ -43,7 +47,27 @@ permissions:
   contents: write
 
 jobs:
+  mode:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.read.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - name: Read the mode
+        id: read
+        run: |
+          mode="$(node -e "const c = JSON.parse(require('fs').readFileSync('config/channel.json', 'utf8')); console.log(c.mode ?? 'review')")"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [ "$mode" != "auto" ]; then
+            echo "::notice::config/channel.json has \"mode\": \"$mode\": videos are reviewed first (weekly.yml and publish.yml), so the daily job does not upload."
+          fi
+
   publish:
+    needs: mode
+    # In review mode only a run started by hand with uploading switched off goes ahead: it makes videos and posts nothing.
+    if: needs.mode.outputs.mode == 'auto' || (github.event_name == 'workflow_dispatch' && inputs.upload == false)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

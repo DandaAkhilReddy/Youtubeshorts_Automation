@@ -376,7 +376,8 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
       summary.uploaded.push({slotId: slot.id, url: result.url});
       log(`[${slot.id}] uploaded ${result.url} to "${result.channelTitle}", private until ${slot.publishAt}`);
       for (const warning of result.warnings) log(`[${slot.id}] upload warning: ${warning}`);
-      await saveWeek(manifests.get(week)!, null, {now: clock(), log});
+      // Recorded next to the videos too, so a run whose commit is lost is caught up from storage.
+      await saveWeek(manifests.get(week)!, storage, {now: clock(), log});
       try {
         for (const problem of await moveSlotFiles(storage, posted, week, seen, 'Posted')) log(`warning: ${problem}`);
       } catch (error) {
