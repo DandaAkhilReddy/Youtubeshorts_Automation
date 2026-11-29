@@ -71,6 +71,7 @@ export function newSlot(input: {date: LocalDate; index: number; language: Langua
     videoSha256: null,
     storyboardSha256: null,
     template: null,
+    burnCaptions: false,
     narrated: false,
     hasCaptions: false,
     producedAt: null,

@@ -210,6 +210,19 @@ describe('runPublish', () => {
       expect(loadManifest(WEEK)!.slots[0]!.lastError).toMatch(/storyboard changed/);
     });
 
+    it('a video drawn in another template, or with other burned-in captions, than the channel has now', async () => {
+      makeWeek(config, [
+        {topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved', patch: {template: 'paper'}},
+        {topicId: 'load-balancing', date: MONDAY, language: 'hi', folder: 'Approved', patch: {burnCaptions: true}},
+        {topicId: 'load-balancing', date: MONDAY, language: 'te', folder: 'Approved'},
+      ]);
+      const summary = await publish();
+      expect(summary.uploaded.map((entry) => entry.slotId)).toEqual(['2026-11-30-1-te']);
+      const why = (slotId: string): string => summary.failures.find((failure) => failure.slotId === slotId)?.message ?? '';
+      expect(why('2026-11-30-1-en')).toMatch(/drawn in the "paper" template and the channel now uses "sketch"/);
+      expect(why('2026-11-30-1-hi')).toMatch(/made with burned-in captions, and the channel has them off now \(brand\.burnCaptions\)\. Run the weekly job for 2026-W49 again/);
+    });
+
     it('a channel whose id is not configured, without trying its other videos', async () => {
       config.youtube.channels.te.channelId = null;
       makeWeek(config, [

@@ -461,6 +461,13 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           refuse(`it is drawn in the "${slot.template}" template and the channel now uses "${config.brand.template}". Run the weekly job for ${week} again to make it again.`);
           continue;
         }
+        // Burned-in captions are part of the look: with them on the picture and the caption track uploaded too, the narration would show twice.
+        if (slot.burnCaptions !== config.brand.burnCaptions) {
+          refuse(
+            `it was made ${slot.burnCaptions ? 'with' : 'without'} burned-in captions, and the channel has them ${config.brand.burnCaptions ? 'on' : 'off'} now (brand.burnCaptions). Run the weekly job for ${week} again to make it again.`,
+          );
+          continue;
+        }
 
         if (lease) {
           try {

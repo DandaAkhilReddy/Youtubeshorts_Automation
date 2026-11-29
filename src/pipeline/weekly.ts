@@ -107,6 +107,7 @@ export function sidecar(slot: Slot, manifest: Manifest, config: Config): string 
       videoSha256: slot.videoSha256,
       storyboardSha256: slot.storyboardSha256,
       template: slot.template,
+      burnCaptions: slot.burnCaptions,
       producedAt: slot.producedAt,
       howToApprove: 'Move the .mp4 to the Approved folder to have it posted at publishAt, or to Skipped to never post it. Its .srt and .json follow it.',
     },
@@ -121,9 +122,10 @@ function toMake(slot: Slot, storyboardSha: string | null, config: Config, now: D
   if (reservationFor(config.schedule, slot.date, slot.index, slot.language)) return null;
   if (Date.parse(slot.publishAt) - config.schedule.minLeadMinutes * 60_000 <= now.getTime()) return null;
   if (slot.status === 'planned' || slot.status === 'failed') return 'new';
-  // Made already: again only when the storyboard or the channel's look changed since, or it has no voice, because the publish job would refuse it.
+  // Made already: again only when the storyboard or the channel's look (its template, or burned-in captions) changed since, or it has no voice, because the publish job would refuse it.
   if (storyboardSha !== null && slot.storyboardSha256 !== storyboardSha) return 'remade';
   if (slot.template !== null && slot.template !== config.brand.template) return 'remade';
+  if (slot.burnCaptions !== config.brand.burnCaptions) return 'remade';
   if (!slot.narrated && voice === 'tts') return 'remade';
   return null;
 }
@@ -132,6 +134,7 @@ function toMake(slot: Slot, storyboardSha: string | null, config: Config, now: D
 function remadeBecause(slot: Slot, storyboardSha: string | null, config: Config): string {
   if (storyboardSha !== null && slot.storyboardSha256 !== storyboardSha) return 'its storyboard changed since';
   if (slot.template !== null && slot.template !== config.brand.template) return "the channel's look changed since";
+  if (slot.burnCaptions !== config.brand.burnCaptions) return config.brand.burnCaptions ? 'the channel burns captions in since' : 'the channel stopped burning captions in since';
   return 'it was made without a voice-over';
 }
 
@@ -458,6 +461,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             videoSha256: report.videoSha256,
             storyboardSha256: report.storyboardSha256,
             template: report.template ?? config.brand.template,
+            // A report that does not say was written before captions could be burned in, so it has none.
+            burnCaptions: report.burnCaptions ?? false,
             // From the run's own result, which the compiler checks, rather than from report.json.
             narrated: produced.narration !== null && produced.narration !== undefined,
             hasCaptions: produced.captions !== null,

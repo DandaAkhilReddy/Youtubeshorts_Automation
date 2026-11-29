@@ -382,7 +382,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Verify a Short',
       description:
-        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now, in the template the channel uses, is uploadable.',
+        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now, in the template the channel uses and with burned-in captions only if the channel burns them in, is uploadable.',
       inputSchema: {topicId, language},
       annotations: {readOnlyHint: true},
     },
@@ -392,7 +392,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const file = outputPaths(id, lang).video;
         if (!fs.existsSync(file)) return failed(`No narrated video at ${relative(file)}. Run produce_short with voice "tts" or "cached" first; a "silent" run only makes a preview.`);
         const report = await verifyShort(file, {deep: true});
-        const reason = unpublishableReason(id, lang, loadConfig().brand.template);
+        const {brand} = loadConfig();
+        const reason = unpublishableReason(id, lang, brand.template, brand.burnCaptions);
         return {...text({...report, file: relative(file), uploadable: report.ok && reason === null, ...(reason === null ? {} : {notUploadableBecause: reason})}), isError: !report.ok};
       }),
   );

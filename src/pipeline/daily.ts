@@ -83,9 +83,13 @@ export type Published = {
  * came from the storyboard as it is now, is the finished video of this topic.
  *
  * Given the template the channel uses, a video drawn in another one is refused
- * too: it is from before the owner chose the look of the channel.
+ * too: it is from before the owner chose the look of the channel. So is one
+ * made with burned-in captions when the channel has them off, and the other
+ * way round, given `burnCaptions`: the caption track is uploaded with every
+ * video, so burned-in captions the owner turned off would show the narration
+ * twice.
  */
-export function unpublishableReason(topicId: string, language: Language, template?: TemplateId): string | null {
+export function unpublishableReason(topicId: string, language: Language, template?: TemplateId, burnCaptions?: boolean): string | null {
   const out = outputPaths(topicId, language);
   if (!fs.existsSync(out.video)) return 'there is no finished video';
   let report: Partial<ProduceReport>;
@@ -108,6 +112,13 @@ export function unpublishableReason(topicId: string, language: Language, templat
   if (template !== undefined && drawnIn !== template) {
     return `the video is drawn in the "${drawnIn}" template and the channel now uses "${template}"`;
   }
+  // A report that does not say was written before captions could be burned in, so the video has none.
+  const burned = report.burnCaptions ?? false;
+  if (burnCaptions !== undefined && burned !== burnCaptions) {
+    return burned
+      ? 'the video has the narration burned in as captions, and the channel has them off now (brand.burnCaptions is false)'
+      : 'the video has no burned-in captions, and the channel burns them in now (brand.burnCaptions is true)';
+  }
   return null;
 }
 
@@ -120,7 +131,7 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   const {topicId, language, config, privacyStatus} = options;
   const now = options.now ?? deps.youtube?.now ?? (() => new Date());
   const out = outputPaths(topicId, language);
-  const reason = unpublishableReason(topicId, language, config.brand.template);
+  const reason = unpublishableReason(topicId, language, config.brand.template, config.brand.burnCaptions);
   if (reason !== null) {
     throw new Error(
       `Refusing to upload "${topicId}" in ${languageName(language)}: ${reason}.\n` +

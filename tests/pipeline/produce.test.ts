@@ -217,6 +217,25 @@ describe('a template sample', () => {
   });
 });
 
+describe('burned-in captions', () => {
+  it('are recorded in the report, and upload refuses a video made the other way than the channel has them now', async () => {
+    project.config.brand.burnCaptions = true;
+    project.writeConfig(project.config);
+    await produce('cached');
+    expect((JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'hi').report, 'utf8')) as ProduceReport).burnCaptions).toBe(true);
+    const {template} = project.config.brand;
+    expect(unpublishableReason(TOPIC, 'hi', template, true)).toBeNull();
+    // The owner turns them off again: this video would put the narration on the picture and under it as the caption track.
+    expect(unpublishableReason(TOPIC, 'hi', template, false)).toMatch(/has the narration burned in as captions, and the channel has them off now/);
+
+    project.config.brand.burnCaptions = false;
+    project.writeConfig(project.config);
+    await produce('cached');
+    expect(unpublishableReason(TOPIC, 'hi', template, false)).toBeNull();
+    expect(unpublishableReason(TOPIC, 'hi', template, true)).toMatch(/has no burned-in captions, and the channel burns them in now/);
+  });
+});
+
 describe('loadStoryboard', () => {
   it('loads a storyboard that lacks configured languages and says which', () => {
     project.writeStoryboard(onlyLanguages(sampleStoryboard(), ['en']));

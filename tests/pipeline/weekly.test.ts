@@ -486,6 +486,21 @@ describe('runWeekly', () => {
     expect(loadManifest(WEEK)!.replaced.map((slot) => slot.topicId)).toEqual(['sharding', 'sharding', 'sharding']);
   });
 
+  it('makes a video again when the channel turns burned-in captions on or off, and records which it has', async () => {
+    await weekly({days: '1'});
+    expect(loadManifest(WEEK)!.slots.map((slot) => slot.burnCaptions)).toEqual([false, false, false]);
+    runs = [];
+    project.config.brand.burnCaptions = true;
+    project.writeConfig(project.config);
+    const summary = await weekly({days: '1', now: () => new Date('2026-11-28T03:37:00Z')});
+    expect(summary.failures).toEqual([]);
+    expect(runs.map((run) => run.language).sort()).toEqual(['en', 'hi', 'te']);
+    expect(loadManifest(WEEK)!.slots.map((slot) => slot.burnCaptions)).toEqual([true, true, true]);
+    expect(lines.join('\n')).toContain('making it again (the channel burns captions in since; it needs your approval again)');
+    const record = JSON.parse(fs.readFileSync(path.join(storageRoot(), WEEK, 'Review', '2026-11-30 Mon 1 HI Load Balancing.json'), 'utf8'));
+    expect(record).toMatchObject({template: project.config.brand.template, burnCaptions: true});
+  });
+
   describe('who narrates', () => {
     /** Narrators as the real writer casts them: by the rotation, for the day it is told, each language for its own day. */
     const castingWriter = (config: Config, days: string[]): Writer => {
