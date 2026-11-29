@@ -129,13 +129,33 @@ describe('captions as a piece of the design', () => {
 describe('whiteboard captions: the face of each word', () => {
   it('writes Hindi and Telugu words in the Indic faces and keeps English terms in the handwriting', () => {
     applyTemplate('sketch');
-    expect(wordFace('सर्वर')).toMatchObject({family: '"Anek Devanagari", "Anek Latin", sans-serif', weight: 600, metrics: 'devanagari'});
+    expect(wordFace('सर्वर')).toMatchObject({family: '"Anek Devanagari", "Shantell Sans", "Anek Latin", sans-serif', weight: 600, metrics: 'devanagari'});
     expect(wordFace('है?')).toMatchObject({metrics: 'devanagari'});
-    expect(wordFace('సర్వర్‌కి')).toMatchObject({family: '"Anek Telugu", "Anek Latin", sans-serif', weight: 600, metrics: 'telugu'});
+    expect(wordFace('సర్వర్‌కి')).toMatchObject({family: '"Anek Telugu", "Shantell Sans", "Anek Latin", sans-serif', weight: 600, metrics: 'telugu'});
     expect(wordFace('server')).toMatchObject({family: TEMPLATES.sketch.display!.family, metrics: 'shantell'});
     expect(wordFace('p99')).toMatchObject({metrics: 'shantell'});
-    // A word with any Indic letter is set in that script's face; the browser draws the rest of it in Anek Latin.
+    // A word with any Indic letter is set in that script's face; the browser draws the rest of it with the faces after it.
     expect(wordFace('API-కి')).toMatchObject({metrics: 'telugu'});
+  });
+
+  it('writes the English part of a word with a Hindi or Telugu ending in the handwriting, and measures it so', () => {
+    applyTemplate('sketch');
+    // One word each: an English term with the ending that says "to the API" or "in the server".
+    for (const [word, indic, face] of [
+      ['API-कि', 'कि', '"Anek Devanagari"'],
+      ['API-కి', 'కి', '"Anek Telugu"'],
+      ['server‌లో', '‌లో', '"Anek Telugu"'],
+    ] as const) {
+      // The Indic face draws the letters of its script, and the browser draws the rest with the next face of the stack.
+      expect(wordFace(word).family, word).toBe(`${face}, "Shantell Sans", "Anek Latin", sans-serif`);
+      const english = word.slice(0, word.length - indic.length);
+      expect(wordWidth(word, 1000, wordFace(word)) - wordWidth(indic, 1000, wordFace(indic)), word).toBeCloseTo(textWidth(english, 1000, 'shantell'), 6);
+    }
+    // A character the handwriting lacks goes on to the label font, in the stack and in the count.
+    expect(wordWidth('कि→', 1000, wordFace('कि→')) - wordWidth('कि', 1000, wordFace('कि'))).toBeCloseTo(textWidth('→', 1000, 'latin'), 6);
+    // A look without a handwriting has none in the stack.
+    applyTemplate('midnight');
+    expect(wordFace('API-కి').family).toBe('"Anek Telugu", "Anek Latin", sans-serif');
   });
 
   it('falls back to the label font for a word the handwriting cannot draw', () => {
@@ -152,19 +172,21 @@ describe('whiteboard captions: the face of each word', () => {
     expect(wordWidth('server', 60, wordFace('server'))).toBeCloseTo(textWidth('server', 60, 'shantell'), 9);
     expect(wordWidth('सर्वर', 60, wordFace('सर्वर'))).toBeCloseTo(indicWidth('सर्वर', 60, 'devanagari'), 9);
     expect(wordWidth('సర్వర్', 60, wordFace('సర్వర్'))).toBeCloseTo(indicWidth('సర్వర్', 60, 'telugu'), 9);
-    // A question mark after a Hindi word is drawn, and measured, in Anek Latin.
+    // A question mark after a Hindi word is drawn, and measured, in the next face of the stack that has one.
+    expect(wordWidth('है?', 1000, wordFace('है?')) - wordWidth('है', 1000, wordFace('है'))).toBeCloseTo(textWidth('?', 1000, 'shantell'), 9);
     expect(indicWidth('है?', 1000, 'devanagari') - indicWidth('है', 1000, 'devanagari')).toBeCloseTo(textWidth('?', 1000, 'latin'), 9);
   });
 });
 
 describe('whiteboard captions: widths against how Chrome sets the words', () => {
-  const faces = [
-    ['devanagari', (word: string) => indicWidth(word, 1000, 'devanagari')],
-    ['telugu', (word: string) => indicWidth(word, 1000, 'telugu')],
-    ['shantell', (word: string) => textWidth(word, 1000, 'shantell')],
-  ] as const;
-  for (const [face, width] of faces) {
+  // Each word as the whiteboard measures it: in the face it writes the word in, with the rest of that face's stack.
+  const counted = (word: string): number => {
+    applyTemplate('sketch');
+    return wordWidth(word, 1000, wordFace(word));
+  };
+  for (const face of ['devanagari', 'telugu', 'shantell'] as const) {
     it(`never counts a word in ${face} narrower than it is, beyond the margin kept for it`, () => {
+      const width = counted;
       const words = Object.entries(measured[face]);
       expect(words.length).toBeGreaterThan(150);
       const ratios = words.map(([word, real]) => ({word, ratio: real / width(word)}));
@@ -345,7 +367,7 @@ describe('whiteboard captions: drawing a page', () => {
     expect(html.indexOf('<path ')).toBeLessThan(html.indexOf('>होते<'));
     expect(html.indexOf('<path ')).toBeGreaterThan(html.indexOf('>Viral<'));
     expect(html).toContain('font-family:&quot;Shantell Sans&quot;');
-    expect(html).toContain('font-family:&quot;Anek Devanagari&quot;, &quot;Anek Latin&quot;, sans-serif;font-weight:600');
+    expect(html).toContain('font-family:&quot;Anek Devanagari&quot;, &quot;Shantell Sans&quot;, &quot;Anek Latin&quot;, sans-serif;font-weight:600');
     // No panel behind the words: ink on the board.
     expect(html).not.toMatch(/background/);
   });

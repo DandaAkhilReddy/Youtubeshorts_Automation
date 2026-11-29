@@ -5,8 +5,8 @@
  * code-mixed: Devanagari or Telugu words with English terms in Latin script. A
  * word in an Indic script is set in Anek Devanagari or Anek Telugu and measured
  * here, with the widths scripts/gen-fonts.mjs reads from those font files; any
- * other character of it (a "?", a digit) is drawn by the next face of the stack,
- * Anek Latin, and measured with its widths.
+ * other character of it (the English of "server‌లో", a "?") is drawn by the next
+ * face of the stack that has it, and measured with that face's widths.
  *
  * An Indic word is not the sum of its characters: the font joins clusters of
  * them into other glyphs. A consonant before a virama becomes a half form in
@@ -23,7 +23,7 @@
  * Pure: no DOM, no Node APIs.
  */
 import {SCRIPT_WIDTHS} from './metrics.gen';
-import {textWidth} from './text';
+import {canDraw, textWidth, type FontName} from './text';
 
 export type IndicScript = keyof typeof SCRIPT_WIDTHS;
 
@@ -74,8 +74,11 @@ const RUU_EXTRA = 400;
 /** A Telugu consonant written under the one before it (a vattu) takes about this share of its own width. */
 const VATTU = 0.35;
 
-/** Width of `word` in thousandths of an em, set in the face of `script` with Anek Latin 700 for anything else. */
-function indicUnits(word: string, script: IndicScript): number {
+/**
+ * Width of `word` in thousandths of an em, set in the face of `script`. Any other character is drawn by the first
+ * of the `rest` faces that has it, as the browser goes down a font stack, or by the last of them.
+ */
+function indicUnits(word: string, script: IndicScript, rest: readonly FontName[]): number {
   const widths = WIDTHS[script];
   const virama = VIRAMA[script];
   const codes = Array.from(word, (char) => char.codePointAt(0)!);
@@ -86,11 +89,11 @@ function indicUnits(word: string, script: IndicScript): number {
   const before = (index: number): number => (at(index - 1) === NUKTA[script] ? index - 2 : index - 1);
 
   let units = 0;
-  let latin = '';
   codes.forEach((code, index) => {
     const own = widths.get(code);
     if (own === undefined) {
-      latin += String.fromCodePoint(code);
+      const char = String.fromCodePoint(code);
+      units += textWidth(char, 1000, rest.find((face) => canDraw(char, face)) ?? rest[rest.length - 1] ?? 'latin');
       return;
     }
     let width = own;
@@ -106,11 +109,12 @@ function indicUnits(word: string, script: IndicScript): number {
     }
     units += width;
   });
-  return units + (latin ? textWidth(latin, 1000, 'latin') : 0);
+  return units;
 }
 
 /**
- * Width in px of a word set in the Indic face of `script` at `fontSize`: the face draws the letters of its script
- * and Anek Latin 700 everything else, as the font stack does. Kerning is ignored.
+ * Width in px of a word set in the Indic face of `script` at `fontSize`: the face draws the letters of its script,
+ * and the `rest` of its font stack everything else, by default Anek Latin 700. Kerning is ignored.
  */
-export const indicWidth = (word: string, fontSize: number, script: IndicScript): number => (indicUnits(word, script) * fontSize) / 1000;
+export const indicWidth = (word: string, fontSize: number, script: IndicScript, rest: readonly FontName[] = ['latin']): number =>
+  (indicUnits(word, script, rest) * fontSize) / 1000;

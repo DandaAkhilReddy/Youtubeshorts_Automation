@@ -9,34 +9,39 @@ import {WIDTH_SLACK, indicWidth, scriptOf, type IndicScript} from '../../kit/scr
 import {canDraw, textWidth, type FontName} from '../../kit/text';
 import {theme, type Rect} from '../../theme';
 
-/** A face a word is written in: its CSS font stack, its weight, and the widths it is measured with. */
-export type WordFace = {family: string; weight: number; metrics: FontName | IndicScript};
-
 /**
- * The Indic faces, at the weight that sits beside the handwriting of the board: the heavier one they also come in
- * reads as bold next to it. Anything in a word that is not of the script is drawn by the next face of the stack.
+ * A face a word is written in: its CSS font stack, its weight, and the widths it is measured with. For an Indic
+ * face, `rest` are the faces after it in the stack, which draw whatever in the word is not of its script.
  */
-const INDIC_FACES: Record<IndicScript, WordFace> = {
-  devanagari: {family: '"Anek Devanagari", "Anek Latin", sans-serif', weight: 600, metrics: 'devanagari'},
-  telugu: {family: '"Anek Telugu", "Anek Latin", sans-serif', weight: 600, metrics: 'telugu'},
-};
+export type WordFace = {family: string; weight: number; metrics: FontName | IndicScript; rest?: readonly FontName[]};
+
+/** The Indic faces. Each draws only the letters of its script: the font files are loaded for that range alone. */
+const INDIC_FAMILY: Record<IndicScript, string> = {devanagari: '"Anek Devanagari"', telugu: '"Anek Telugu"'};
+/** The weight of the Indic faces that sits beside the handwriting of the board: the heavier one reads as bold next to it. */
+const INDIC_WEIGHT = 600;
 
 /**
  * The face a word is written in: Devanagari and Telugu words in Anek Devanagari and Anek Telugu, every other word
  * in the board's handwriting when it can draw all of it, and otherwise in the label font. Chosen for each word, so
- * that a Hindi or Telugu line keeps its English terms in the handwriting.
+ * that a Hindi or Telugu line keeps its English terms in the handwriting. In a word with an Indic ending, such as
+ * "server‌లో", the English part is in the handwriting too: it comes next in the Indic face's stack.
  */
 export function wordFace(word: string): WordFace {
   const script = scriptOf(word);
-  if (script) return INDIC_FACES[script];
   const hand = theme.display;
+  if (script) {
+    // The handwriting's stack ends in the label font, which draws what the handwriting cannot.
+    return hand
+      ? {family: `${INDIC_FAMILY[script]}, ${hand.family}`, weight: INDIC_WEIGHT, metrics: script, rest: [hand.metrics, 'latin']}
+      : {family: `${INDIC_FAMILY[script]}, "Anek Latin", sans-serif`, weight: INDIC_WEIGHT, metrics: script, rest: ['latin']};
+  }
   if (hand && canDraw(word, hand.metrics)) return hand;
   return {family: theme.fontLatin, weight: 700, metrics: 'latin'};
 }
 
 /** Width in px of a word in its face at `fontSize`, as measured from the font files. */
 export const wordWidth = (word: string, fontSize: number, face: WordFace): number =>
-  face.metrics === 'devanagari' || face.metrics === 'telugu' ? indicWidth(word, fontSize, face.metrics) : textWidth(word, fontSize, face.metrics);
+  face.metrics === 'devanagari' || face.metrics === 'telugu' ? indicWidth(word, fontSize, face.metrics, face.rest) : textWidth(word, fontSize, face.metrics);
 
 /** A word as it is written in a caption: the punctuation that closes a clause is left off, as the first design does. */
 export const captionText = (text: string): string => text.replace(/[.,;:।]+$/u, '');
