@@ -229,7 +229,7 @@ src/youtube/               metadata, upload, one-time consent
 src/pipeline/              produce, daily, topics, config, storyboard inspection
 src/mcp/server.ts          the MCP server
 src/cli.ts                 the command line
-scripts/                   stills preview, font generation, caption width measurement, YouTube consent
+scripts/                   stills preview, font generation, YouTube consent
 tests/                     unit and integration tests
 ```
 
