@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Storyboard} from '../../src/core/storyboard';
 import {createServer, type ServerDeps} from '../../src/mcp/server';
 import {PATHS, outputPaths, storyboardPath} from '../../src/pipeline/paths';
@@ -15,6 +15,7 @@ import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
 import {YoutubeError} from '../../src/youtube/errors';
 import {buildNarrationScript} from '../../src/tts/take';
 import {TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, takeFolderName, type ScratchProject} from '../pipeline/project';
+import {filesIn, makeWeek, weekConfig} from '../pipeline/weekFixture';
 
 type Reply = {isError: boolean; text: string; json: Record<string, unknown>; images: number};
 
@@ -281,5 +282,69 @@ describe('upload_short', () => {
     const reply = await call('upload_short', {topicId: TOPIC, language: 'hi', confirm: true});
     expect(reply.isError).toBe(true);
     expect(reply.text).toMatch(/Refusing to upload "load-balancing" in Hindi: there is no finished video/);
+  });
+});
+
+describe('the week tools', () => {
+  beforeEach(() => {
+    // Saturday 28 November, 12:00 in Kolkata: the owner is reviewing week 49. Only the clock is faked.
+    vi.useFakeTimers({toFake: ['Date']});
+    vi.setSystemTime(new Date('2026-11-28T06:30:00Z'));
+    project.writeConfig(weekConfig(project.config, 'UC_channel'));
+    makeWeek(project.config, [
+      {topicId: TOPIC, date: '2026-11-30', language: 'en', folder: 'Review'},
+      {topicId: TOPIC, date: '2026-11-30', language: 'hi', folder: 'Review'},
+      {topicId: 'caching', date: '2026-12-01', language: 'en', folder: 'Review'},
+    ]);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('week_status lists every video of the week being reviewed, with its state', async () => {
+    const reply = await call('week_status');
+    expect(reply.isError).toBe(false);
+    expect(reply.json.week).toBe('2026-W49');
+    expect(reply.json.videos).toEqual([
+      expect.objectContaining({id: '2026-11-30-1-hi', time: '19:00', language: 'hi', status: 'review'}),
+      expect.objectContaining({id: '2026-11-30-1-en', time: '20:30', status: 'review'}),
+      expect.objectContaining({id: '2026-12-01-1-en', topicId: 'caching', status: 'review'}),
+    ]);
+    expect(reply.json.summary).toMatch(/3 videos wait for a decision/);
+  });
+
+  it('week_status names the slots kept free for the owner\'s own videos', async () => {
+    project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: "owner's on-camera video"}];
+    project.writeConfig(project.config);
+    const reply = await call('week_status');
+    expect(reply.json.ownersSlots).toEqual([{id: '2026-12-06-1-en', date: '2026-12-06', time: '20:30', language: 'en', note: "owner's on-camera video"}]);
+    expect(reply.json.summary).toMatch(/kept free for owner's on-camera video; nothing is made or posted/);
+  });
+
+  it('approve_slots does nothing without the owner\'s confirmation', async () => {
+    const reply = await call('approve_slots', {slots: ['mon']});
+    expect(reply.isError).toBe(true);
+    expect(filesIn('Approved')).toEqual([]);
+    const tool = (await client.listTools()).tools.find((entry) => entry.name === 'approve_slots')!;
+    expect(tool.description).toMatch(/only when the owner has asked, in this conversation/);
+  });
+
+  it('approve_slots moves the chosen videos to Approved and says what it left', async () => {
+    const reply = await call('approve_slots', {slots: ['mon', 'tue/hi'], confirm: true});
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toMatch(/"tue\/hi" names no video of week 2026-W49/);
+    const approved = await call('approve_slots', {slots: ['mon'], confirm: true});
+    expect(approved.isError).toBe(false);
+    expect((approved.json.approved as unknown[]).length).toBe(2);
+    expect(filesIn('Approved')).toHaveLength(6);
+    const again = await call('approve_slots', {slots: ['2026-11-30-1-en'], confirm: true});
+    expect(again.json.leftAsTheyWere).toEqual([expect.objectContaining({slotId: '2026-11-30-1-en', why: 'already approved'})]);
+  });
+
+  it('skip_slots moves the chosen videos to Skipped', async () => {
+    const reply = await call('skip_slots', {slots: ['caching']});
+    expect(reply.isError).toBe(false);
+    expect(filesIn('Skipped')).toHaveLength(3);
+    expect((await call('week_status')).json.videos).toContainEqual(expect.objectContaining({id: '2026-12-01-1-en', status: 'skipped'}));
   });
 });

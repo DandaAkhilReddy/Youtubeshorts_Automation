@@ -338,6 +338,143 @@ program
     if (summary.failures.length > 0) process.exitCode = 1;
   });
 
+// ---------------------------------------------------------------------------
+// The weekly schedule: make a week on Friday, review it at the weekend, publish each video at its time.
+// ---------------------------------------------------------------------------
+
+/** In GitHub Actions, a line the run's summary page shows as an error or a warning. */
+const annotate = (kind: 'error' | 'warning', text: string): void => {
+  if (process.env.GITHUB_ACTIONS !== 'true') return;
+  console.log(`::${kind}::${text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+};
+const parseTopics = (value: string): string[] => value.split(',').map((part) => part.trim()).filter(Boolean);
+
+const week = program.command('week').description('The weekly schedule: plan, make, review and approve a week of Shorts (see docs/WEEKLY_REVIEW.md)');
+
+week
+  .command('plan')
+  .description('Show which topic goes out when in a week, without making anything (free)')
+  .option('-w, --week <week>', 'ISO week, for example 2026-W50 (default: the coming week)')
+  .option('--days <days>', 'which days: a number (the first so many), or weekdays and dates such as "mon-wed,sat" (default: all)')
+  .option('--topics <ids>', 'topic ids to place first, comma-separated', parseTopics, [])
+  .option('-l, --language <code>', 'limit to these languages; repeat or comma-separate', collectLanguages, [])
+  .action(async (options: {week?: string; days?: string; topics: string[]; language: Language[]}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {loadCurriculum, loadLedger} = await import('./pipeline/topics');
+    const {loadAllManifests, loadManifest, loadOverrides} = await import('./schedule/manifest');
+    const {comingWeek, parseDays, planWeek} = await import('./schedule/plan');
+    const {formatWeekStatus} = await import('./schedule/state');
+    const config = loadConfig();
+    const now = new Date();
+    const label = options.week ?? comingWeek(now, config.schedule);
+    const plan = planWeek({
+      week: label,
+      schedule: config.schedule,
+      languages: options.language.length > 0 ? options.language : config.languages,
+      curriculum: loadCurriculum(),
+      ledger: loadLedger(),
+      otherWeeks: loadAllManifests().filter((other) => other.week !== label),
+      existing: loadManifest(label),
+      dates: parseDays(options.days, label, config.schedule),
+      overrides: [...new Set([...options.topics, ...loadOverrides(label)])],
+      now,
+    });
+    console.log(formatWeekStatus(plan.manifest, now, config.schedule));
+    for (const note of plan.notes) console.log(`note: ${note}`);
+    console.log(`${plan.added.length} of these would be new. Nothing was made or saved; "week produce" makes them.`);
+  });
+
+week
+  .command('produce')
+  .description('Make the week: plan it, write missing storyboards, voice and render every video, verify it and put it in storage for review. SPENDS ElevenLabs credits (about 850 per video) unless --silent')
+  .option('-w, --week <week>', 'ISO week, for example 2026-W50 (default: the coming week)')
+  .option('--days <days>', 'which days: a number (the first so many), or weekdays and dates such as "mon-wed,sat" (default: all)')
+  .option('--topics <ids>', 'topic ids to make first, comma-separated', parseTopics, [])
+  .option('-l, --language <code>', 'limit to these languages; repeat or comma-separate', collectLanguages, [])
+  .option('--dry-run', 'make the videos but put nothing in storage and record nothing')
+  .option('--silent', 'free previews without a voice; always a dry run')
+  .option('--no-write', 'do not let the model write a missing storyboard; fail instead')
+  .option('--stop-after <minutes>', 'start no new video after this many minutes, so the run ends cleanly before a time limit; the next run makes the rest', (value: string) => {
+    const minutes = Number(value);
+    if (!Number.isFinite(minutes) || minutes <= 0) throw new Error(`--stop-after "${value}": give a number of minutes, for example 200`);
+    return minutes;
+  })
+  .action(async (options: {week?: string; days?: string; topics: string[]; language: Language[]; dryRun?: boolean; silent?: boolean; write: boolean; stopAfter?: number}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {runWeekly} = await import('./pipeline/weekly');
+    const config = loadConfig();
+    const summary = await runWeekly({
+      config,
+      week: options.week ?? null,
+      days: options.days,
+      topics: options.topics,
+      languages: options.language.length > 0 ? options.language : config.languages,
+      dryRun: options.dryRun === true,
+      voice: options.silent ? 'silent' : 'tts',
+      writeStoryboard: options.write,
+      stopAfterMinutes: options.stopAfter,
+      log: (line) => console.log(line),
+    });
+    for (const note of summary.notes) annotate('warning', note);
+    if (summary.stoppedEarly) annotate('warning', `The run stopped at its time limit; ${summary.week} is not complete. The next run (the Saturday one, or Weekly Shorts started by hand) makes the rest.`);
+    for (const failure of summary.failures) annotate('error', `${failure.slotId ?? failure.topicId ?? summary.week} ${failure.stage}: ${failure.message}`);
+    if (summary.failures.length > 0) process.exitCode = 1;
+  });
+
+week
+  .command('status')
+  .description('Show a week: every video, its time, and whether it waits for you, is approved, skipped or on YouTube')
+  .option('-w, --week <week>', 'ISO week (default: the coming week from Friday on, otherwise the current one)')
+  .action(async (options: {week?: string}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {weekStatus} = await import('./pipeline/review');
+    console.log((await weekStatus({config: loadConfig(), week: options.week ?? null})).text);
+  });
+
+for (const decision of ['approve', 'skip'] as const) {
+  week
+    .command(decision)
+    .description(
+      decision === 'approve'
+        ? 'Approve videos: moves them to Approved, from where the publish job uploads each one ahead of its time. Approving decides that it is posted.'
+        : 'Skip videos: moves them to Skipped; they are never posted. A video already uploaded is taken off its schedule by the next publish run, until its time',
+    )
+    .argument('<videos...>', 'slot ids (2026-12-01-1-en), days (tue, 2026-12-01), languages (hi), topic ids, or "all"; join with "/" for both (tue/en)')
+    .option('-w, --week <week>', 'ISO week (default: the coming week from Friday on, otherwise the current one)')
+    .action(async (videos: string[], options: {week?: string}) => {
+      const {loadConfig} = await import('./pipeline/config');
+      const {decideSlots} = await import('./pipeline/review');
+      const result = await decideSlots({config: loadConfig(), week: options.week ?? null, selectors: videos, decision, log: (line) => console.log(line)});
+      console.log(result.text);
+      console.log(`(Recorded next to the videos in storage. The repository's copy, content/weeks/${result.week}.json, is brought up to date by the next publish run; nothing needs committing.)`);
+    });
+}
+
+program
+  .command('publish')
+  .description('Upload the approved videos that are due, private and scheduled for their times, take off their schedule the ones moved out of Approved, and check that earlier ones went public. PUBLISHES to YouTube. Prefer the "Publish approved Shorts" workflow; a run here takes the same lease, so two runs never upload at once')
+  .option('--dry-run', 'say what would be uploaded, and change nothing')
+  .action(async (options: {dryRun?: boolean}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {runPublish} = await import('./pipeline/publisher');
+    const summary = await runPublish({config: loadConfig(), dryRun: options.dryRun === true, log: (line) => console.log(line)});
+    for (const note of summary.notes) if (note.startsWith('warning: ') || note.startsWith('Stopping: ')) annotate('warning', note.replace(/^warning: /, ''));
+    for (const failure of summary.failures) annotate('error', `${failure.slotId ?? 'publish'} ${failure.stage}: ${failure.message}`);
+    if (summary.failures.length > 0) process.exitCode = 1;
+  });
+
+program
+  .command('storage')
+  .description('Check that the storage in config/channel.json (OneDrive or a local folder) can be reached and written, and make its root folder')
+  .action(async () => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {openStorage, signInAge} = await import('./storage/index');
+    const config = loadConfig();
+    console.log(await openStorage(config).check());
+    const age = signInAge(config, process.env, new Date());
+    if (age) console.log(age.message ?? `The stored sign-in of ${age.signedIn} lasts until about ${age.expiresOn}.`);
+  });
+
 program
   .command('guide')
   .description('Print the storyboard authoring guide')

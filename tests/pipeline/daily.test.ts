@@ -50,6 +50,8 @@ const writer: Writer = {
 beforeEach(() => {
   project = scratchProject();
   project.config.audio.music = 'none';
+  // The daily job is the unreviewed mode; the committed config reviews every video first.
+  project.config.mode = 'auto';
   project.writeStoryboard(sampleStoryboard());
   youtube = fakeYoutube();
   produced = fakeStages();
@@ -86,6 +88,20 @@ const voiced = (): string[] => produced.calls.filter((call) => call.startsWith('
 const firstLine = (pattern: RegExp): number => lines.findIndex((line) => pattern.test(line));
 
 describe('runDaily', () => {
+  it('uploads nothing in review mode, before anything is made, and says what to do instead', async () => {
+    project.config.mode = 'review';
+    const summary = await daily();
+    expect(produced.calls).toEqual([]);
+    expect(youtube.state.order).toEqual([]);
+    expect(summary.failures).toHaveLength(1);
+    expect(summary.failures[0]!.message).toMatch(/"mode": "review"/);
+    expect(summary.failures[0]!.message).toMatch(/--no-upload/);
+    // Making the videos without uploading them is still allowed.
+    const made = await daily({upload: false, env: {}});
+    expect(made.failures).toEqual([]);
+    expect(made.produced).toHaveLength(3);
+  });
+
   it('produces, uploads and records every language', async () => {
     const summary = await daily();
     expect(summary.failures).toEqual([]);
