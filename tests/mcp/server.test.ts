@@ -313,6 +313,14 @@ describe('the week tools', () => {
     expect(reply.json.summary).toMatch(/3 videos wait for a decision/);
   });
 
+  it('week_status names the slots kept free for the owner\'s own videos', async () => {
+    project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: "owner's on-camera video"}];
+    project.writeConfig(project.config);
+    const reply = await call('week_status');
+    expect(reply.json.ownersSlots).toEqual([{id: '2026-12-06-1-en', date: '2026-12-06', time: '20:30', language: 'en', note: "owner's on-camera video"}]);
+    expect(reply.json.summary).toMatch(/kept free for owner's on-camera video; nothing is made or posted/);
+  });
+
   it('approve_slots does nothing without the owner\'s confirmation', async () => {
     const reply = await call('approve_slots', {slots: ['mon']});
     expect(reply.isError).toBe(true);

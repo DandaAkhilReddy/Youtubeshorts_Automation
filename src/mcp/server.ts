@@ -403,7 +403,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Week status',
       description:
-        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, public, missed). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
+        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
       inputSchema: {week},
       annotations: {readOnlyHint: true, openWorldHint: true},
     },
@@ -411,7 +411,14 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
       guarded(async () => {
         const {weekStatus} = await import('../pipeline/review');
         const status = await weekStatus({config: loadConfig(), week: label ?? null, deps: await reviewDeps()});
-        return text({week: status.week, summary: status.text, warnings: status.warnings, videos: slotRows(status.manifest)});
+        return text({
+          week: status.week,
+          summary: status.text,
+          warnings: status.warnings,
+          videos: slotRows(status.manifest),
+          // Slots kept free for the owner's own videos (schedule.reserved): nothing is made or posted there.
+          ownersSlots: status.reserved,
+        });
       }),
   );
 
@@ -437,7 +444,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Skip videos of a week',
       description:
-        "Skip videos of a week: moves their files to the week's Skipped folder; a skipped video is never posted (a video not made yet is then not made). A skip can be taken back with approve_slots until the video's time. A video already on YouTube cannot be skipped here: the result says to set it to Private in YouTube Studio.",
+        "Skip videos of a week: moves their files to the week's Skipped folder; a skipped video is never posted (a video not made yet is then not made). A skip can be taken back with approve_slots until the video's time. A video already uploaded and scheduled can be skipped until its time: the next publish run takes it off YouTube's schedule (it stays private there). After its time only YouTube Studio can take it down.",
       inputSchema: {week, slots},
       annotations: {readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true},
     },

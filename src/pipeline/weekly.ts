@@ -17,22 +17,26 @@ import path from 'node:path';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {isPosted, loadAllManifests, loadOverrides, slotFile, type Manifest, type Slot} from '../schedule/manifest';
 import {comingWeek, parseDays, planWeek} from '../schedule/plan';
+import {reservationFor, reservedCells} from '../schedule/settings';
 import {reconcile, slotLabel, type Seen} from '../schedule/state';
-import {parseWeek, zonedIso} from '../schedule/time';
+import {longDay, parseWeek, shortDay, weekDates, zonedIso} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import {StorageError, type Storage} from '../storage/types';
+import type {YoutubeCredentials} from '../youtube/credentials';
 import type {Config} from './config';
 import {ensureStoryboard, produceWithFit, type MakeOptions, type Writer} from './daily';
 import {outputPaths, storyboardPath} from './paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport} from './produce';
 import {loadCurriculum, loadLedger, type Topic} from './topics';
-import {openWeek, removeSlotFiles, saveWeek, scanWeek, weekFolder} from './weekStore';
+import {openWeek, removeSlotFiles, saveWeek, scanWeek, tidyCompanions, weekFolder} from './weekStore';
 
 /** Everything the weekly run reaches outside the project for. Tests replace it. */
 export type WeeklyDeps = {
   produceShort: typeof produceShort;
   writer: () => Promise<Writer>;
   openStorage: (config: Config) => Storage;
+  /** Asks YouTube which channel a token belongs to (one quota unit), before anything is paid for. */
+  whoAmI: (credentials: YoutubeCredentials) => Promise<{channelId: string; channelTitle: string}>;
   env: NodeJS.ProcessEnv;
 };
 
@@ -51,12 +55,14 @@ export type WeeklyOptions = {
   voice: 'tts' | 'silent';
   /** Let the model write a missing storyboard, add a missing language and tighten a script that runs long. */
   writeStoryboard: boolean;
+  /** Start no new video after this many minutes, so the run ends cleanly before a hard time limit; the next run makes the rest. */
+  stopAfterMinutes?: number;
   log: (line: string) => void;
   now?: () => Date;
   deps?: Partial<WeeklyDeps>;
 };
 
-export type WeeklyFailure = {slotId: string | null; topicId: string | null; stage: 'plan' | 'storage' | 'storyboard' | 'produce' | 'store'; message: string};
+export type WeeklyFailure = {slotId: string | null; topicId: string | null; stage: 'plan' | 'storage' | 'channel' | 'storyboard' | 'produce' | 'store'; message: string};
 
 export type WeeklySummary = {
   week: string;
@@ -70,6 +76,8 @@ export type WeeklySummary = {
   stored: string[];
   failures: WeeklyFailure[];
   notes: string[];
+  /** The run stopped starting videos at its time limit (stopAfterMinutes); the next run makes the rest. */
+  stoppedEarly: boolean;
 };
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -105,33 +113,72 @@ export function sidecar(slot: Slot, manifest: Manifest, config: Config): string 
 }
 
 /** Why a slot is to be made in this run, or null when it is not. */
-function toMake(slot: Slot, storyboardSha: string | null, config: Config, now: Date): 'new' | 'remade' | null {
-  if (isPosted(slot.status) || slot.status === 'skipped' || slot.status === 'missed') return null;
+function toMake(slot: Slot, storyboardSha: string | null, config: Config, now: Date, voice: WeeklyOptions['voice']): 'new' | 'remade' | null {
+  if (isPosted(slot.status) || slot.status === 'skipped' || slot.status === 'missed' || slot.status === 'reserved') return null;
+  if (reservationFor(config.schedule, slot.date, slot.index, slot.language)) return null;
   if (Date.parse(slot.publishAt) - config.schedule.minLeadMinutes * 60_000 <= now.getTime()) return null;
   if (slot.status === 'planned' || slot.status === 'failed') return 'new';
-  // Made already: again only when the storyboard or the channel's look changed since, because such a video would be refused at upload.
+  // Made already: again only when the storyboard or the channel's look changed since, or it has no voice, because the publish job would refuse it.
   if (storyboardSha !== null && slot.storyboardSha256 !== storyboardSha) return 'remade';
   if (slot.template !== null && slot.template !== config.brand.template) return 'remade';
+  if (!slot.narrated && voice === 'tts') return 'remade';
   return null;
+}
+
+/** Why a made video is made again, in words. */
+function remadeBecause(slot: Slot, storyboardSha: string | null, config: Config): string {
+  if (storyboardSha !== null && slot.storyboardSha256 !== storyboardSha) return 'its storyboard changed since';
+  if (slot.template !== null && slot.template !== config.brand.template) return "the channel's look changed since";
+  return 'it was made without a voice-over';
 }
 
 /** The hash produce records for the storyboard file (src/pipeline/produce.ts), or null when there is no file. */
 const storyboardSha = (topicId: string): string | null => (fs.existsSync(storyboardPath(topicId)) ? sha256File(storyboardPath(topicId)) : null);
 
+/** Weeks of topics left below which the week's README.txt says to add some. */
+const TOPICS_WARNING_WEEKS = 3;
+/** Days of sign-in left at which the run is marked failed, so that GitHub emails the owner while there is still time to renew. */
+const SIGN_IN_FAIL_DAYS = 7;
+
+/**
+ * Whether the videos of a language could be published at all: the channel id
+ * the publish job requires, the YouTube secrets, and a token that belongs to
+ * that channel. Checked before anything is paid for, as the daily job does.
+ */
+async function checkPublishable(language: Language, config: Config, deps: WeeklyDeps): Promise<string> {
+  const name = LANGUAGE_INFO[language].name;
+  const expected = config.youtube.channels[language].channelId?.trim();
+  if (!expected) {
+    throw new Error(`youtube.channels.${language}.channelId is not set in config/channel.json, and the publish job refuses every scheduled upload without it (docs/YOUTUBE_SETUP.md section 8).`);
+  }
+  const {credentialsFromEnv, REFRESH_TOKEN_ENV} = await import('../youtube/credentials');
+  const channel = await deps.whoAmI(credentialsFromEnv(language, deps.env));
+  if (channel.channelId !== expected) {
+    throw new Error(
+      `The ${REFRESH_TOKEN_ENV[language]} token belongs to the channel "${channel.channelTitle}" (${channel.channelId}), but config/channel.json expects ${expected} for ${name}. ` +
+        `Run: npx tsx scripts/youtube-auth.ts --language ${language}`,
+    );
+  }
+  return `"${channel.channelTitle}" (${channel.channelId})`;
+}
+
 export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> {
   const {config, log} = options;
-  const now = (options.now ?? (() => new Date()))();
+  const clock = options.now ?? (() => new Date());
+  const now = clock();
   const deps: WeeklyDeps = {
     produceShort,
     writer: () => import('../llm/generate'),
     openStorage: (cfg) => openStorage(cfg, {env: deps.env}),
+    whoAmI: async (credentials) => (await import('../youtube/upload')).whoAmI(credentials),
     env: process.env,
     ...options.deps,
   };
+  const deadline = options.stopAfterMinutes !== undefined ? now.getTime() + options.stopAfterMinutes * 60_000 : null;
   const dryRun = options.dryRun || options.voice === 'silent';
   const week = options.week ?? comingWeek(now, config.schedule);
   parseWeek(week);
-  const summary: WeeklySummary = {week, slots: 0, added: 0, produced: [], stored: [], failures: [], notes: []};
+  const summary: WeeklySummary = {week, slots: 0, added: 0, produced: [], stored: [], failures: [], notes: [], stoppedEarly: false};
   const fail = (failure: WeeklyFailure): void => {
     summary.failures.push(failure);
     log(`${failure.slotId ? `[${failure.slotId}] ` : ''}FAILED ${failure.stage}: ${failure.message}`);
@@ -144,6 +191,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
 
   // Storage first: nothing is paid for that could not be delivered.
   let storage: Storage | null = null;
+  let signIn: ReturnType<typeof signInAge> = null;
   /** What the week's README tells the owner beyond the plan: a sign-in about to run out. */
   const readmeNotes: string[] = [];
   if (!dryRun) {
@@ -154,21 +202,48 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       fail({slotId: null, topicId: null, stage: 'storage', message: `${message(error)}\n  Nothing was made, so no voice credits were spent.`});
       return summary;
     }
-    const age = signInAge(config, deps.env, now);
-    if (age?.message) {
-      summary.notes.push(age.message);
-      readmeNotes.push(age.message);
-      log(`warning: ${age.message}`);
+    signIn = signInAge(config, deps.env, now);
+    if (signIn?.message) {
+      summary.notes.push(signIn.message);
+      readmeNotes.push(signIn.message);
+      log(`warning: ${signIn.message}`);
     }
+  }
+
+  // The languages this run makes: those asked for whose videos could be published. A language that could not be is not paid for.
+  let makeLanguages = [...options.languages];
+  if (!dryRun) {
+    const ready: Language[] = [];
+    for (const language of makeLanguages) {
+      try {
+        log(`[${language}] uploads would go to ${await checkPublishable(language, config, deps)}`);
+        ready.push(language);
+      } catch (error) {
+        fail({slotId: null, topicId: null, stage: 'channel', message: `${LANGUAGE_INFO[language].name}: ${message(error).split('\n')[0]}\n  Nothing is made in ${LANGUAGE_INFO[language].name} until this is fixed, so no voice credits were spent on it.`});
+      }
+    }
+    makeLanguages = ready;
   }
 
   const curriculum = loadCurriculum();
   const ledger = loadLedger();
   let manifest: Manifest;
   let seen: Seen | null = null;
+  let dates: string[];
+  const reconcileWith = (target: Manifest, scanned: Seen) => {
+    const result = reconcile(target, {seen: scanned, ledger, now, minLeadMinutes: config.schedule.minLeadMinutes, reserved: config.schedule.reserved});
+    for (const change of result.changes) log(change);
+    for (const warning of result.warnings) log(`warning: ${warning}`);
+    return result.manifest;
+  };
   try {
-    const existing = await openWeek(week, storage, log);
-    const dates = parseDays(options.days, week, config.schedule);
+    let existing = await openWeek(week, storage, log);
+    // The owner's decisions first (a day skipped on the phone is free for a topic they list), then the plan.
+    if (storage && existing) {
+      seen = await scanWeek(storage, week);
+      existing = reconcileWith(existing, seen);
+    }
+    dates = parseDays(options.days, week, config.schedule);
     const overrides = [...new Set([...options.topics, ...loadOverrides(week)])];
     const plan = planWeek({
       week,
@@ -186,12 +261,31 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
     summary.notes.push(...plan.notes);
     summary.added = plan.added.length;
     manifest = plan.manifest;
+    if (plan.unfilled.length > 0) {
+      const days = [...new Set(plan.unfilled.map((cell) => shortDay(cell.date)))];
+      const languages = [...new Set(plan.unfilled.flatMap((cell) => cell.languages))];
+      fail({
+        slotId: null,
+        topicId: null,
+        stage: 'plan',
+        message: `Week ${week} has no video for ${languages.join(', ')} on ${days.join(', ')}: every topic in content/curriculum.json is published or planned there. Add topics to the curriculum and run the weekly job again; the rest of the week is made.`,
+      });
+    }
+    // Several weeks ahead, in the README the owner reads every weekend.
+    const reserved = reservedCells(config.schedule, weekDates(week, config.schedule.weekStartsOn));
+    const perWeek = (language: string): number => Math.max(1, 7 * config.schedule.perChannelPerDay - reserved.filter((cell) => cell.language === language).length);
+    const short = Object.entries(plan.topicsLeft).filter(([language, left]) => left !== undefined && left < TOPICS_WARNING_WEEKS * perWeek(language));
+    if (short.length > 0) {
+      const weeksLeft = Math.min(...short.map(([language, left]) => Math.floor(left! / perWeek(language))));
+      const text = `Topics are running out: content/curriculum.json has ${short.map(([language, left]) => `${left} left for ${language.toUpperCase()}`).join(', ')}, ${weeksLeft === 0 ? 'not enough for another week' : `enough for about ${weeksLeft} more week${weeksLeft === 1 ? '' : 's'}`} after this one. Add topics to the curriculum.`;
+      summary.notes.push(text);
+      readmeNotes.push(text);
+      log(`warning: ${text}`);
+    }
     if (storage) {
-      seen = await scanWeek(storage, week);
-      const reconciled = reconcile(manifest, {seen, ledger, now, minLeadMinutes: config.schedule.minLeadMinutes});
-      for (const change of reconciled.changes) log(change);
-      for (const warning of reconciled.warnings) log(`warning: ${warning}`);
-      manifest = reconciled.manifest;
+      seen ??= await scanWeek(storage, week);
+      manifest = reconcileWith(manifest, seen);
+      for (const problem of await tidyCompanions(storage, manifest, seen, config.schedule)) log(`warning: ${problem}`);
     }
   } catch (error) {
     fail({slotId: null, topicId: null, stage: error instanceof StorageError ? 'storage' : 'plan', message: message(error)});
@@ -199,13 +293,13 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
   }
   summary.slots = manifest.slots.length;
   log(`Week ${week}: ${manifest.slots.length} videos planned (${summary.added} new in this run)${dryRun ? '; dry run: nothing goes to storage and nothing is recorded' : ''}.`);
-  if (!dryRun) await saveWeek(manifest, storage, {now, log});
+  if (!dryRun) await saveWeek(manifest, storage, {now, log, view: config.schedule});
 
   const update = (slot: Slot): void => {
     manifest = {...manifest, slots: manifest.slots.map((entry) => (entry.id === slot.id ? slot : entry))};
   };
   const save = async (): Promise<void> => {
-    if (!dryRun) await saveWeek(manifest, storage, {now, log});
+    if (!dryRun) await saveWeek(manifest, storage, {now, log, view: config.schedule});
   };
   const options_: MakeOptions = {config, writeStoryboard: options.writeStoryboard, log};
   const titles = new Map(curriculum.topics.map((topic) => [topic.id, topic.title]));
@@ -215,12 +309,21 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
   let stopped = false;
 
   try {
+    // Only the days and languages this run was asked for (all of them by default); the others wait for another run.
+    const inScope = (slot: Slot): boolean => dates.includes(slot.date) && makeLanguages.includes(slot.language);
+    const pending = (slot: Slot): boolean => toMake(slot, storyboardSha(slot.topicId), config, now, options.voice) !== null;
+    const unready = options.languages.filter((language) => !makeLanguages.includes(language));
+    const elsewhere = manifest.slots.filter((slot) => pending(slot) && !inScope(slot) && !unready.includes(slot.language));
+    if (elsewhere.length > 0) {
+      log(`${elsewhere.length} more video${elsewhere.length === 1 ? '' : 's'} of week ${week} wait for another run: this one makes only ${dates.length === 7 ? 'every day' : dates.map(shortDay).join(', ')} in ${makeLanguages.join(', ') || 'no language'}.`);
+    }
+
     // One topic at a time, in the order the week happens, so a run that stops leaves the first days complete.
-    const topicOrder = [...new Set(manifest.slots.map((slot) => slot.topicId))];
+    const topicOrder = [...new Set(manifest.slots.filter(inScope).map((slot) => slot.topicId))];
     for (const topicId of topicOrder) {
       if (stopped) break;
       const topic: Topic | undefined = curriculum.topics.find((entry) => entry.id === topicId);
-      const candidates = (): Slot[] => manifest.slots.filter((slot) => slot.topicId === topicId && toMake(slot, storyboardSha(topicId), config, now) !== null);
+      const candidates = (): Slot[] => manifest.slots.filter((slot) => slot.topicId === topicId && inScope(slot) && pending(slot));
       if (candidates().length === 0) continue;
       if (!topic) {
         for (const slot of candidates()) fail({slotId: slot.id, topicId, stage: 'storyboard', message: `"${topicId}" is no longer in content/curriculum.json`});
@@ -252,14 +355,20 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       // before it stale (they would be refused at upload). The next pass makes those again.
       const excluded = new Set<string>();
       for (let pass = 1; pass <= MAX_PASSES && !stopped; pass++) {
-        const pending = candidates().filter((slot) => !excluded.has(slot.id));
-        if (pending.length === 0) break;
-        for (const next of pending) {
+        const waiting = candidates().filter((slot) => !excluded.has(slot.id));
+        if (waiting.length === 0) break;
+        for (const next of waiting) {
           if (stopped) break;
+          if (deadline !== null && clock().getTime() >= deadline) {
+            stopped = true;
+            summary.stoppedEarly = true;
+            log(`Stopping: this run has used the ${options.stopAfterMinutes} minutes it was given; the next run makes what is left.`);
+            break;
+          }
           const slot = manifest.slots.find((entry) => entry.id === next.id)!;
-          const why = toMake(slot, storyboardSha(topicId), config, now);
+          const why = toMake(slot, storyboardSha(topicId), config, now, options.voice);
           if (why === null) continue;
-          log(`${slotLabel(slot)}: ${why === 'remade' ? 'making it again (its storyboard or the channel look changed since; it needs your approval again)' : 'making it'}`);
+          log(`${slotLabel(slot)}: ${why === 'remade' ? `making it again (${remadeBecause(slot, storyboardSha(topicId), config)}; it needs your approval again)` : 'making it'}`);
           let produced: Awaited<ReturnType<typeof produceShort>>;
           try {
             produced = await produceWithFit(topic, slot.language, options_, deps, slot.episode, options.voice);
@@ -291,7 +400,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             videoSha256: report.videoSha256,
             storyboardSha256: report.storyboardSha256,
             template: report.template ?? config.brand.template,
-            narrated: report.narration !== null && report.narration !== undefined,
+            // From the run's own result, which the compiler checks, rather than from report.json.
+            narrated: produced.narration !== null && produced.narration !== undefined,
             hasCaptions: produced.captions !== null,
             producedAt: now.toISOString(),
             attempts: slot.attempts + 1,
@@ -327,7 +437,16 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
     fs.rmSync(scratch, {recursive: true, force: true});
   }
 
-  if (!dryRun && storage) await saveWeek(manifest, storage, {now, log, readme: true, notes: readmeNotes});
+  if (!dryRun && storage) await saveWeek(manifest, storage, {now, log, readme: true, notes: readmeNotes, view: config.schedule});
+  // GitHub emails only about a failed run, so a sign-in about to run out fails the run while there is still time to renew.
+  if (signIn && signIn.daysLeft <= SIGN_IN_FAIL_DAYS) {
+    fail({
+      slotId: null,
+      topicId: null,
+      stage: 'storage',
+      message: `${signIn.message ?? `The OneDrive sign-in runs out around ${longDay(signIn.expiresOn)}.`}\n  This run is marked failed only so that you hear about it: the week was made as usual.`,
+    });
+  }
   const waiting = manifest.slots.filter((slot) => slot.status === 'review').length;
   log(
     storage

@@ -6,7 +6,8 @@
  */
 import {isPosted, listWeeks, type Manifest, type Slot, type SlotStatus} from '../schedule/manifest';
 import {reviewWeek, selectSlots} from '../schedule/plan';
-import {formatWeekStatus, reconcile, slotLabel, statusText} from '../schedule/state';
+import {reservationFor, type Schedule} from '../schedule/settings';
+import {PUBLISH_EVERY_HOURS, formatWeekStatus, freeReservedCells, reconcile, slotLabel, statusText} from '../schedule/state';
 import {parseWeek} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import type {Storage} from '../storage/types';
@@ -28,9 +29,6 @@ export type ReviewOptions = {
   deps?: Partial<ReviewDeps>;
 };
 
-/** Runs less often than this apart, so a video approved closer than this to its time may need the publish job run by hand. */
-const PUBLISH_EVERY_HOURS = 6;
-
 function setup(options: ReviewOptions) {
   const now = (options.now ?? (() => new Date()))();
   const deps: ReviewDeps = {openStorage: (cfg) => openStorage(cfg, {env: deps.env}), env: process.env, ...options.deps};
@@ -45,7 +43,14 @@ const noPlan = (week: string): string => {
   return `There is no plan for week ${week}. ${weeks.length > 0 ? `Weeks with a plan: ${weeks.join(', ')}.` : 'No week has a plan yet: the weekly job (npm run yts -- week produce) makes one.'}`;
 };
 
-export type WeekStatus = {week: string; manifest: Manifest | null; text: string; warnings: string[]};
+export type WeekStatus = {
+  week: string;
+  manifest: Manifest | null;
+  text: string;
+  warnings: string[];
+  /** The slots of the week kept free for the owner's own videos that hold no video of the week. */
+  reserved: Array<{id: string; date: string; time: string; language: string; note: string}>;
+};
 
 /** The week as storage shows it now. Changes nothing. When storage cannot be read, the last recorded state, saying so. */
 export async function weekStatus(options: ReviewOptions): Promise<WeekStatus> {
@@ -61,7 +66,7 @@ export async function weekStatus(options: ReviewOptions): Promise<WeekStatus> {
   try {
     manifest = await openWeek(week, storage, log);
     if (manifest && storage) {
-      const result = reconcile(manifest, {seen: await scanWeek(storage, week), ledger: loadLedger(), now, minLeadMinutes: options.config.schedule.minLeadMinutes});
+      const result = reconcile(manifest, {seen: await scanWeek(storage, week), ledger: loadLedger(), now, minLeadMinutes: options.config.schedule.minLeadMinutes, reserved: options.config.schedule.reserved});
       manifest = result.manifest;
       warnings.push(...result.warnings);
     }
@@ -71,17 +76,18 @@ export async function weekStatus(options: ReviewOptions): Promise<WeekStatus> {
   }
   const age = signInAge(options.config, deps.env, now);
   if (age?.message) warnings.push(age.message);
-  if (!manifest) return {week, manifest: null, text: noPlan(week), warnings};
+  if (!manifest) return {week, manifest: null, text: noPlan(week), warnings, reserved: []};
+  const reserved = freeReservedCells(manifest, options.config.schedule).map(({id, date, time, language, note}) => ({id, date, time, language, note}));
   const waiting = manifest.slots.filter((slot) => slot.status === 'review').length;
   const text = [
-    formatWeekStatus(manifest, now),
+    formatWeekStatus(manifest, now, options.config.schedule),
     '',
     waiting > 0
       ? `${waiting} video${waiting === 1 ? '' : 's'} wait${waiting === 1 ? 's' : ''} for a decision. Approve: npm run yts -- week approve <ids|day|language|topic|all> --week ${week}. Skip: ... week skip ... Or move the .mp4 files in ${storage?.where ?? 'storage'}/${week}.`
       : 'Nothing waits for a decision.',
     ...warnings.map((warning) => `warning: ${warning}`),
   ].join('\n');
-  return {week, manifest, text, warnings};
+  return {week, manifest, text, warnings, reserved};
 }
 
 export type Decision = 'approve' | 'skip';
@@ -96,14 +102,24 @@ export type DecisionResult = {
 };
 
 /** Why a slot cannot take this decision, or null when it can. */
-function refusal(slot: Slot, decision: Decision, now: Date): string | null {
+function refusal(slot: Slot, decision: Decision, now: Date, schedule: Pick<Schedule, 'minLeadMinutes' | 'reserved'>): string | null {
   if (isPosted(slot.status)) {
-    return decision === 'approve'
-      ? `already on YouTube: ${slot.url}`
-      : `already on YouTube (${slot.url}), private until ${slot.publishAt}. To stop it, open it in YouTube Studio and set it to Private, or delete it, before then.`;
+    // Until its time the folder decides, also for a video on YouTube: the publish job takes it off its schedule, or puts it back.
+    const lead = schedule.minLeadMinutes * 60_000;
+    if (slot.status === 'scheduled' && decision === 'skip' && Date.parse(slot.publishAt) > now.getTime()) return null;
+    if (slot.status === 'withdrawn' && decision === 'approve' && Date.parse(slot.publishAt) - lead > now.getTime()) return null;
+    if (slot.status === 'withdrawn' && decision === 'skip') return 'already taken off its schedule; it stays private on YouTube';
+    if (slot.status === 'scheduled' && decision === 'approve') return `already on YouTube: ${slot.url}`;
+    return `already on YouTube (${slot.url}) and its time has passed; only YouTube Studio can change it now`;
   }
-  if (slot.status === 'missed') return 'its time has passed; it was not posted';
-  if (Date.parse(slot.publishAt) <= now.getTime()) return 'its time has passed';
+  const reservation = reservationFor(schedule, slot.date, slot.index, slot.language);
+  if (reservation || slot.status === 'reserved') return `the slot is kept free for ${reservation?.note ?? 'your own video'} (schedule.reserved in config/channel.json); nothing is posted there`;
+  const at = Date.parse(slot.publishAt);
+  if (at <= now.getTime()) return slot.status === 'missed' ? 'its time has passed; it was not posted' : 'its time has passed';
+  // A video closer to its time than an upload needs is missed already, also before the time itself.
+  if (slot.status === 'missed' || (decision === 'approve' && at - schedule.minLeadMinutes * 60_000 <= now.getTime())) {
+    return `its time is less than ${schedule.minLeadMinutes} minutes away, too close for an upload to finish before it (schedule.minLeadMinutes); it will not be posted`;
+  }
   if (decision === 'approve' && (slot.status === 'planned' || slot.status === 'failed')) return `it has not been made yet (${statusText(slot.status)})`;
   if (decision === 'approve' && slot.status === 'approved') return 'already approved';
   if (decision === 'skip' && slot.status === 'skipped') return 'already skipped';
@@ -121,35 +137,48 @@ export async function decideSlots(options: ReviewOptions & {selectors: readonly 
   const opened = await openWeek(week, storage, log);
   if (!opened) throw new Error(noPlan(week));
   const seen = await scanWeek(storage, week);
-  let manifest = reconcile(opened, {seen, ledger: loadLedger(), now, minLeadMinutes: options.config.schedule.minLeadMinutes}).manifest;
+  let manifest = reconcile(opened, {seen, ledger: loadLedger(), now, minLeadMinutes: options.config.schedule.minLeadMinutes, reserved: options.config.schedule.reserved}).manifest;
   const chosen = selectSlots(manifest, options.selectors);
   const target = options.decision === 'approve' ? 'Approved' : 'Skipped';
   const result: DecisionResult = {week, changed: [], unchanged: [], notes: [], manifest, text: ''};
 
   for (const slot of chosen) {
     const label = slotLabel(slot);
-    const why = refusal(slot, options.decision, now);
+    const why = refusal(slot, options.decision, now, options.config.schedule);
     if (why !== null) {
       result.unchanged.push({slotId: slot.id, label, why});
       continue;
     }
-    const to: SlotStatus = options.decision === 'approve' ? 'approved' : 'skipped';
+    // A video on YouTube keeps its status: the publish job takes it off its schedule, or puts it back, from the folder.
+    const to: SlotStatus = isPosted(slot.status) ? slot.status : options.decision === 'approve' ? 'approved' : 'skipped';
     // A video not made yet has no files: skipping it just means it will not be made.
     if (slot.status !== 'planned' && slot.status !== 'failed') {
       for (const problem of await moveSlotFiles(storage, slot, week, seen, target)) result.notes.push(problem);
     }
-    const updated: Slot = {...slot, status: to, approvedAt: to === 'approved' ? now.toISOString() : null};
+    const updated: Slot = {...slot, status: to, approvedAt: to === 'approved' ? now.toISOString() : isPosted(to) ? slot.approvedAt : null};
     manifest = {...manifest, slots: manifest.slots.map((entry) => (entry.id === slot.id ? updated : entry))};
     result.changed.push({slotId: slot.id, label, from: slot.status, to});
     const hours = (Date.parse(slot.publishAt) - now.getTime()) / 3_600_000;
-    if (to === 'approved' && hours < PUBLISH_EVERY_HOURS + 1) {
-      result.notes.push(`${label} goes out in ${hours < 1 ? 'less than an hour' : `about ${Math.floor(hours)} hours`}; the publish job may not run before then. Run "Publish approved Shorts" on GitHub now (Actions tab), or: npm run yts -- publish`);
+    const schedule = options.config.schedule;
+    if (hours < PUBLISH_EVERY_HOURS + 1 && (to === 'approved' || isPosted(slot.status))) {
+      result.notes.push(
+        `${label} goes out in ${hours < 1 ? 'less than an hour' : `about ${Math.floor(hours)} hours`}; the publish job may not run before then. ` +
+          `Run "Publish approved Shorts" on GitHub now (Actions tab > Publish approved Shorts > Run workflow): it waits for any run in progress, so nothing is posted twice. ` +
+          `It has to start uploading at least ${schedule.minLeadMinutes} minutes before the video's time.`,
+      );
+    }
+    if (isPosted(slot.status)) {
+      result.notes.push(
+        options.decision === 'skip'
+          ? `${label} is on YouTube already: its files are in Skipped now, and the next publish run takes it off its schedule (it stays private there).`
+          : `${label} was taken off its schedule: its files are in Approved now, and the next publish run schedules it again for its time.`,
+      );
     }
   }
 
   const age = signInAge(options.config, deps.env, now);
   // Storage only: the decision is the folders, and the publish job records it in the repository.
-  await saveWeek(manifest, storage, {now, log, readme: true, notes: age?.message ? [age.message] : [], repository: false});
+  await saveWeek(manifest, storage, {now, log, readme: true, notes: age?.message ? [age.message] : [], repository: false, view: options.config.schedule});
   result.manifest = manifest;
   const verb = options.decision === 'approve' ? 'Approved' : 'Skipped';
   result.text = [

@@ -96,8 +96,34 @@ describe('decideSlots', () => {
     saveLedger({published: [{topicId: 'load-balancing', language: 'en', videoId: 'v1', url: 'https://www.youtube.com/shorts/v1', channelId: 'UC_channel', privacyStatus: 'private', publishedAt: '2026-11-28T06:00:00.000Z'}]});
     const approve = await decide('approve', ['all']);
     expect(approve.unchanged.map((entry) => `${entry.slotId}: ${entry.why}`)).toEqual(['2026-11-30-1-en: already on YouTube: https://www.youtube.com/shorts/v1', '2026-12-01-1-hi: it has not been made yet (not made yet)']);
+    const late = await decide('skip', ['2026-11-30-1-en'], new Date('2026-11-30T16:00:00Z'));
+    expect(late.unchanged[0]!.why).toBe('already on YouTube (https://www.youtube.com/shorts/v1) and its time has passed; only YouTube Studio can change it now');
+  });
+
+  it('skips a video already on YouTube before its time, as a move on the phone would, for the publish job to take off its schedule', async () => {
+    saveLedger({published: [{topicId: 'load-balancing', language: 'en', videoId: 'v1', url: 'https://www.youtube.com/shorts/v1', channelId: 'UC_channel', privacyStatus: 'private', publishedAt: '2026-11-28T06:00:00.000Z'}]});
     const skip = await decide('skip', ['2026-11-30-1-en']);
-    expect(skip.unchanged[0]!.why).toMatch(/already on YouTube \(https:\/\/www\.youtube\.com\/shorts\/v1\)[\s\S]*set it to Private, or delete it, before then/);
+    expect(skip.changed).toEqual([expect.objectContaining({slotId: '2026-11-30-1-en', from: 'scheduled', to: 'scheduled'})]);
+    expect(filesIn('Skipped')).toEqual(['2026-11-30 Mon 1 EN Load Balancing.json', '2026-11-30 Mon 1 EN Load Balancing.mp4', '2026-11-30 Mon 1 EN Load Balancing.srt']);
+    expect(skip.notes.join('\n')).toMatch(/is on YouTube already: its files are in Skipped now, and the next publish run takes it off its schedule/);
+  });
+
+  it('refuses an approval too close to the video\'s time for its upload to finish', async () => {
+    // Monday 18:45 in Kolkata: Hindi goes out at 19:00, closer than the 20 minutes an upload needs.
+    const result = await decide('approve', ['2026-11-30-1-hi'], new Date('2026-11-30T13:15:00Z'));
+    expect(result.changed).toEqual([]);
+    expect(result.unchanged[0]!.why).toMatch(/^its time is less than 20 minutes away, too close for an upload to finish before it/);
+    expect(filesIn('Approved')).toEqual([]);
+  });
+
+  it('refuses to decide about a slot kept free for the owner, and week status names it', async () => {
+    config.schedule.reserved = [{weekday: 'monday', languages: ['hi'], note: 'live video'}, {weekday: 'sunday', languages: ['en'], note: 'on-camera video'}];
+    const result = await decide('approve', ['2026-11-30-1-hi']);
+    expect(result.changed).toEqual([]);
+    expect(result.unchanged[0]!.why).toMatch(/^the slot is kept free for live video/);
+    const status = await weekStatus({config, week: null, now: () => SATURDAY, deps: {env: {}}});
+    expect(status.text).toMatch(/19:00 HI {2}Load Balancing +not posted: the slot is kept free for live video/);
+    expect(status.reserved).toEqual([{id: '2026-12-06-1-en', date: '2026-12-06', time: '20:30', language: 'en', note: 'on-camera video'}]);
   });
 
   it('refuses a video whose time has passed', async () => {
@@ -109,7 +135,8 @@ describe('decideSlots', () => {
   it('says to run the publish job by hand when a video is approved close to its time', async () => {
     // Monday 16:00 in Kolkata: Hindi goes out at 19:00.
     const result = await decide('approve', ['2026-11-30-1-hi'], new Date('2026-11-30T10:30:00Z'));
-    expect(result.notes[0]).toMatch(/goes out in about 3 hours; the publish job may not run before then\. Run "Publish approved Shorts"/);
+    expect(result.notes[0]).toMatch(/goes out in about 3 hours; the publish job may not run before then\. Run "Publish approved Shorts" on GitHub now \(Actions tab > Publish approved Shorts > Run workflow\)/);
+    expect(result.notes[0]).not.toMatch(/npm run yts -- publish/);
   });
 
   it('names the videos of the week when a selector matches none', async () => {

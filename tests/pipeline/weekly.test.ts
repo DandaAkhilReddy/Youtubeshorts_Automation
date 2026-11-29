@@ -15,7 +15,8 @@ import {PATHS, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
 import type {Curriculum} from '../../src/pipeline/topics';
 import {runWeekly, type WeeklyOptions} from '../../src/pipeline/weekly';
-import {loadManifest, manifestPath, overridesPath} from '../../src/schedule/manifest';
+import {loadManifest, manifestPath, overridesPath, saveManifest} from '../../src/schedule/manifest';
+import {LocalStorage} from '../../src/storage/local';
 import {fakeStages, onlyLanguages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
 
 /** Friday 27 November 2026, 21:07 in Kolkata: the weekly job's time. Week 49 starts on Monday the 30th. */
@@ -53,6 +54,10 @@ const writer: Writer = {
 };
 
 const storageRoot = (): string => path.join(PATHS.root, 'out', 'storage', 'YouTube Shorts');
+/** The YouTube secrets of the three channels, and the channel their tokens belong to. */
+const YT_ENV = {YT_CLIENT_ID: 'id', YT_CLIENT_SECRET: 'secret', YT_REFRESH_TOKEN_EN: 'en', YT_REFRESH_TOKEN_HI: 'hi', YT_REFRESH_TOKEN_TE: 'te'};
+const CHANNEL_ID = 'UC_week_test';
+let whoAmICalls: string[];
 const inFolder = (folder: string): string[] => {
   const dir = path.join(storageRoot(), WEEK, folder);
   return fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
@@ -62,6 +67,8 @@ beforeEach(() => {
   project = scratchProject();
   project.config.audio.music = 'none';
   project.config.storage.backend = 'local';
+  for (const language of ['en', 'hi', 'te'] as const) project.config.youtube.channels[language].channelId = CHANNEL_ID;
+  whoAmICalls = [];
   fs.writeFileSync(PATHS.curriculum, JSON.stringify(CURRICULUM));
   project.writeStoryboard(sampleStoryboard());
   produced = fakeStages();
@@ -94,7 +101,11 @@ function weekly(overrides: Partial<WeeklyOptions> = {}, config: Config = project
         return produceShort(options, produced.stages);
       },
       writer: async () => writer,
-      env: {},
+      env: YT_ENV,
+      whoAmI: async (credentials) => {
+        whoAmICalls.push(credentials.refreshToken);
+        return {channelId: CHANNEL_ID, channelTitle: 'Test channel'};
+      },
       ...overrides.deps,
     },
   });
@@ -241,7 +252,7 @@ describe('runWeekly', () => {
     expect(inFolder('Approved')).toEqual([]);
     expect(inFolder('Review')).toHaveLength(9);
     expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('review');
-    expect(lines.join('\n')).toMatch(/making it again \(its storyboard or the channel look changed since; it needs your approval again\)/);
+    expect(lines.join('\n')).toMatch(/making it again \(its storyboard changed since; it needs your approval again\)/);
   });
 
   it('keeps a made video where it is when its storyboard is changed into one that does not load, and says why', async () => {
@@ -310,5 +321,165 @@ describe('runWeekly', () => {
     expect(summary.stored).toEqual([]);
     expect(runs).toEqual([]);
     expect(fs.existsSync(storyboardPath('load-balancing'))).toBe(true);
+  });
+
+  describe('making only what was asked for', () => {
+    it('makes only the days and languages a run names, also in a week planned already, and says what is left', async () => {
+      // Friday: the whole week is planned, and every video fails (the voice credits ran out).
+      for (const id of IDS) for (const language of ['en', 'hi', 'te']) failOnce.add(`${id}/${language}`);
+      await weekly();
+      expect(loadManifest(WEEK)!.slots.every((slot) => slot.status === 'failed')).toBe(true);
+      failOnce.clear();
+      runs = [];
+      lines = [];
+      const small = await weekly({days: '1', languages: ['en']});
+      expect(runs.map((run) => `${run.topicId}/${run.language}`)).toEqual(['load-balancing/en']);
+      expect(small.stored).toEqual(['2026-11-30-1-en']);
+      expect(lines.join('\n')).toMatch(/20 more videos of week 2026-W49 wait for another run: this one makes only Mon 30 Nov in en\./);
+    });
+  });
+
+  describe('a language whose videos could not be published', () => {
+    it('is not made, before anything is paid for, when its channel id is not set', async () => {
+      project.config.youtube.channels.te.channelId = null;
+      const summary = await weekly({days: '1'});
+      expect(runs.map((run) => run.language).sort()).toEqual(['en', 'hi']);
+      expect(summary.failures.map((failure) => `${failure.stage} ${failure.message.split('\n')[0]}`)).toEqual([
+        'channel Telugu: youtube.channels.te.channelId is not set in config/channel.json, and the publish job refuses every scheduled upload without it (docs/YOUTUBE_SETUP.md section 8).',
+      ]);
+      expect(summary.failures[0]!.message).toMatch(/no voice credits were spent on it/);
+      // Planned all the same, so a run after the fix makes it.
+      expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-11-30-1-te')!.status).toBe('planned');
+    });
+
+    it('is not made when its YouTube secret is missing, or its token belongs to another channel', async () => {
+      const summary = await weekly({
+        days: '1',
+        deps: {
+          env: {YT_CLIENT_ID: 'id', YT_CLIENT_SECRET: 'secret', YT_REFRESH_TOKEN_EN: 'en', YT_REFRESH_TOKEN_TE: 'te'},
+          whoAmI: async (credentials) => (credentials.refreshToken === 'te' ? {channelId: 'UC_someone_else', channelTitle: 'Another channel'} : {channelId: CHANNEL_ID, channelTitle: 'Test channel'}),
+        },
+      });
+      expect(runs.map((run) => run.language)).toEqual(['en']);
+      expect(summary.failures.map((failure) => failure.message.split('\n')[0])).toEqual([
+        expect.stringMatching(/^Hindi: .*YT_REFRESH_TOKEN_HI/),
+        expect.stringMatching(/^Telugu: The YT_REFRESH_TOKEN_TE token belongs to the channel "Another channel" \(UC_someone_else\), but config\/channel\.json expects UC_week_test for Telugu/),
+      ]);
+    });
+
+    it('is checked before any storyboard is written or voice paid for, and not at all in a dry run', async () => {
+      await weekly({days: '1'});
+      expect(whoAmICalls).toEqual(['en', 'hi', 'te']);
+      whoAmICalls = [];
+      await weekly({days: '1', dryRun: true});
+      expect(whoAmICalls).toEqual([]);
+    });
+  });
+
+  it('makes a stored video that has no voice again in a voiced run, instead of leaving it to be refused forever', async () => {
+    const first = await weekly({days: '1'});
+    expect(first.stored).toHaveLength(3);
+    expect(loadManifest(WEEK)!.slots.every((slot) => slot.narrated)).toBe(true);
+    // A record that says a video has no voice (a preview, or a report the weekly run could not read).
+    const manifest = loadManifest(WEEK)!;
+    saveManifest({...manifest, slots: manifest.slots.map((slot) => (slot.language === 'hi' ? {...slot, narrated: false} : slot))});
+    runs = [];
+    lines = [];
+    await weekly({days: '1'});
+    expect(runs.map((run) => `${run.language} ${run.voice}`)).toEqual(['hi tts']);
+    expect(loadManifest(WEEK)!.slots.find((slot) => slot.language === 'hi')).toMatchObject({narrated: true, status: 'review'});
+    expect(lines.join('\n')).toMatch(/Mon 30 Nov 19:00 HI Load Balancing: making it again \(it was made without a voice-over; it needs your approval again\)/);
+  });
+
+  it('stops starting videos when its time is up, cleanly, and the next run makes the rest', async () => {
+    // Each look at the clock is ten minutes later.
+    let calls = 0;
+    const clock = () => new Date(FRIDAY.getTime() + calls++ * 10 * 60_000);
+    const summary = await weekly({days: '2', stopAfterMinutes: 25, now: clock});
+    expect(summary.stoppedEarly).toBe(true);
+    expect(summary.failures).toEqual([]);
+    expect(summary.stored.length).toBeGreaterThan(0);
+    expect(summary.stored.length).toBeLessThan(6);
+    expect(lines.join('\n')).toMatch(/Stopping: this run has used the 25 minutes it was given; the next run makes what is left\./);
+    runs = [];
+    const rest = await weekly({days: '2'});
+    expect(rest.stored).toHaveLength(6 - summary.stored.length);
+    expect(inFolder('Review')).toHaveLength(18);
+  });
+
+  describe('telling the owner in time', () => {
+    it('fails the run when the week cannot be filled, and still makes what it can', async () => {
+      fs.writeFileSync(PATHS.curriculum, JSON.stringify({series: 'Test', topics: IDS.slice(0, 2).map(topic)}));
+      const summary = await weekly();
+      expect(summary.stored).toHaveLength(6);
+      expect(summary.failures.map((failure) => failure.stage)).toEqual(['plan']);
+      expect(summary.failures[0]!.message).toMatch(/^Week 2026-W49 has no video for en, hi, te on Wed 2 Dec, Thu 3 Dec, Fri 4 Dec, Sat 5 Dec, Sun 6 Dec: every topic in content\/curriculum\.json is published or planned there\. Add topics/);
+    });
+
+    it('says in README.txt, weeks ahead, that topics are running out', async () => {
+      await weekly({days: '1'});
+      const readme = fs.readFileSync(path.join(storageRoot(), WEEK, 'README.txt'), 'utf8');
+      // Nine topics, one planned: eight left, about one week of videos.
+      expect(readme).toContain('Topics are running out: content/curriculum.json has 8 left for EN, 8 left for HI, 8 left for TE, enough for about 1 more week after this one. Add topics to the curriculum.');
+    });
+
+    it('fails the run, with the week made, when the OneDrive sign-in has a week or less left', async () => {
+      const onedrive = {...project.config, storage: {...project.config.storage, backend: 'onedrive' as const}};
+      const summary = await weekly({days: '1', deps: {openStorage: () => new LocalStorage(storageRoot()), env: {...YT_ENV, ONEDRIVE_SIGNED_IN: '2026-09-05'}}}, onedrive);
+      expect(summary.stored).toHaveLength(3);
+      expect(summary.failures.map((failure) => failure.stage)).toEqual(['storage']);
+      expect(summary.failures[0]!.message).toMatch(/runs out around Thursday 3 December 2026, in 6 days[\s\S]*marked failed only so that you hear about it: the week was made as usual/);
+    });
+  });
+
+  describe('slots kept free for the owner', () => {
+    it('plans and makes nothing in them, and says so in README.txt', async () => {
+      project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: "owner's on-camera video"}];
+      const summary = await weekly();
+      expect(summary.failures).toEqual([]);
+      expect(summary.stored).toHaveLength(20);
+      expect(runs.some((run) => run.language === 'en' && loadManifest(WEEK)!.slots.some((slot) => slot.date === '2026-12-06' && slot.language === 'en'))).toBe(false);
+      expect(loadManifest(WEEK)!.slots.filter((slot) => slot.date === '2026-12-06').map((slot) => slot.language)).toEqual(['hi', 'te']);
+      const readme = fs.readFileSync(path.join(storageRoot(), WEEK, 'README.txt'), 'utf8');
+      expect(readme).toContain("KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)\nSun 6 Dec 20:30  EN  owner's on-camera video");
+      expect(readme).toContain("Sun 6 Dec 20:30  EN  (yours)  -  kept free for owner's on-camera video");
+    });
+
+    it('does not make a slot planned before it was kept free', async () => {
+      await weekly({days: '1'});
+      project.config.schedule.reserved = [{weekday: 'monday', languages: ['hi'], note: 'live video'}];
+      const manifest = loadManifest(WEEK)!;
+      saveManifest({...manifest, slots: manifest.slots.map((slot) => (slot.language === 'hi' ? {...slot, status: 'planned' as const, videoSha256: null} : slot))});
+      runs = [];
+      await weekly({days: '1'});
+      expect(runs).toEqual([]);
+      expect(loadManifest(WEEK)!.slots.find((slot) => slot.language === 'hi')!.status).toBe('reserved');
+    });
+  });
+
+  it('puts a topic the owner lists after Friday on a day they skipped, and makes it', async () => {
+    await weekly({days: '3'});
+    for (const name of inFolder('Review').filter((file) => file.startsWith('2026-12-02'))) {
+      fs.mkdirSync(path.join(storageRoot(), WEEK, 'Skipped'), {recursive: true});
+      fs.renameSync(path.join(storageRoot(), WEEK, 'Review', name), path.join(storageRoot(), WEEK, 'Skipped', name));
+    }
+    runs = [];
+    const summary = await weekly({days: '3', topics: ['leader-election'], now: () => new Date('2026-11-28T03:37:00Z')});
+    expect(summary.failures).toEqual([]);
+    expect(runs.map((run) => `${run.topicId}/${run.language}`)).toEqual(['leader-election/hi', 'leader-election/te', 'leader-election/en']);
+    expect(inFolder('Review').filter((file) => file.startsWith('2026-12-02')).filter((file) => file.endsWith('.mp4'))).toEqual(['2026-12-02 Wed 1 EN Leader Election.mp4', '2026-12-02 Wed 1 HI Leader Election.mp4', '2026-12-02 Wed 1 TE Leader Election.mp4']);
+    expect(inFolder('Skipped').filter((file) => file.endsWith('.mp4'))).toHaveLength(3);
+    expect(loadManifest(WEEK)!.replaced.map((slot) => slot.topicId)).toEqual(['sharding', 'sharding', 'sharding']);
+  });
+
+  it('records nothing new when a run finds nothing to do, so the Saturday catch-up leaves no commit', async () => {
+    await weekly();
+    const before = fs.readFileSync(manifestPath(WEEK), 'utf8');
+    const stored = fs.readFileSync(path.join(storageRoot(), WEEK, 'week.json'), 'utf8');
+    runs = [];
+    await weekly({now: () => new Date('2026-11-28T03:37:00Z')});
+    expect(runs).toEqual([]);
+    expect(fs.readFileSync(manifestPath(WEEK), 'utf8')).toBe(before);
+    expect(fs.readFileSync(path.join(storageRoot(), WEEK, 'week.json'), 'utf8')).toBe(stored);
   });
 });

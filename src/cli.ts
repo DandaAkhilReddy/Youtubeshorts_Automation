@@ -375,7 +375,7 @@ week
       overrides: [...new Set([...options.topics, ...loadOverrides(label)])],
       now,
     });
-    console.log(formatWeekStatus(plan.manifest, now));
+    console.log(formatWeekStatus(plan.manifest, now, config.schedule));
     for (const note of plan.notes) console.log(`note: ${note}`);
     console.log(`${plan.added.length} of these would be new. Nothing was made or saved; "week produce" makes them.`);
   });
@@ -390,7 +390,12 @@ week
   .option('--dry-run', 'make the videos but put nothing in storage and record nothing')
   .option('--silent', 'free previews without a voice; always a dry run')
   .option('--no-write', 'do not let the model write a missing storyboard; fail instead')
-  .action(async (options: {week?: string; days?: string; topics: string[]; language: Language[]; dryRun?: boolean; silent?: boolean; write: boolean}) => {
+  .option('--stop-after <minutes>', 'start no new video after this many minutes, so the run ends cleanly before a time limit; the next run makes the rest', (value: string) => {
+    const minutes = Number(value);
+    if (!Number.isFinite(minutes) || minutes <= 0) throw new Error(`--stop-after "${value}": give a number of minutes, for example 200`);
+    return minutes;
+  })
+  .action(async (options: {week?: string; days?: string; topics: string[]; language: Language[]; dryRun?: boolean; silent?: boolean; write: boolean; stopAfter?: number}) => {
     const {loadConfig} = await import('./pipeline/config');
     const {runWeekly} = await import('./pipeline/weekly');
     const config = loadConfig();
@@ -403,9 +408,11 @@ week
       dryRun: options.dryRun === true,
       voice: options.silent ? 'silent' : 'tts',
       writeStoryboard: options.write,
+      stopAfterMinutes: options.stopAfter,
       log: (line) => console.log(line),
     });
     for (const note of summary.notes) annotate('warning', note);
+    if (summary.stoppedEarly) annotate('warning', `The run stopped at its time limit; ${summary.week} is not complete. The next run (the Saturday one, or Weekly Shorts started by hand) makes the rest.`);
     for (const failure of summary.failures) annotate('error', `${failure.slotId ?? failure.topicId ?? summary.week} ${failure.stage}: ${failure.message}`);
     if (summary.failures.length > 0) process.exitCode = 1;
   });
@@ -426,7 +433,7 @@ for (const decision of ['approve', 'skip'] as const) {
     .description(
       decision === 'approve'
         ? 'Approve videos: moves them to Approved, from where the publish job uploads each one ahead of its time. Approving decides that it is posted.'
-        : 'Skip videos: moves them to Skipped; they are never posted',
+        : 'Skip videos: moves them to Skipped; they are never posted. A video already uploaded is taken off its schedule by the next publish run, until its time',
     )
     .argument('<videos...>', 'slot ids (2026-12-01-1-en), days (tue, 2026-12-01), languages (hi), topic ids, or "all"; join with "/" for both (tue/en)')
     .option('-w, --week <week>', 'ISO week (default: the coming week from Friday on, otherwise the current one)')
@@ -441,7 +448,7 @@ for (const decision of ['approve', 'skip'] as const) {
 
 program
   .command('publish')
-  .description('Upload the approved videos that are due, private and scheduled for their times, and check that earlier ones went public. PUBLISHES to YouTube')
+  .description('Upload the approved videos that are due, private and scheduled for their times, take off their schedule the ones moved out of Approved, and check that earlier ones went public. PUBLISHES to YouTube. Prefer the "Publish approved Shorts" workflow; a run here takes the same lease, so two runs never upload at once')
   .option('--dry-run', 'say what would be uploaded, and change nothing')
   .action(async (options: {dryRun?: boolean}) => {
     const {loadConfig} = await import('./pipeline/config');
