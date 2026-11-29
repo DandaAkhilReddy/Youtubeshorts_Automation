@@ -10,7 +10,7 @@ import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, TYPE, hexToRgba, theme, type Rect} from '../../theme';
-import {MAX_DATA_ROWS, edgeLabelBox, layoutDiagram, messageLabelBox, noteBox} from './layout';
+import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelShown, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
 
 export type DiagramSceneProps = {
@@ -23,8 +23,6 @@ export type DiagramSceneProps = {
   /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
   stripBusy?: readonly StripWindow[];
 };
-
-const PACKET_RADIUS = 13;
 
 /** Boxes, arrows and messages. Coordinates are absolute pixels of the 1080x1920 frame. */
 export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy}) => {
@@ -82,10 +80,11 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         </g>
         {state.edges.map((edge) => {
           const curve = curves.get(edge.key);
-          if (!curve || !edge.label || edge.draw <= 0.6 || edge.opacity <= 0.01) return null;
+          const shown = edgeLabelShown(edge.draw);
+          if (!curve || !edge.label || shown <= 0 || edge.opacity <= 0.01) return null;
           const tag = edgeLabelBox(curve, edge.label);
           return (
-            <g key={edge.key} opacity={edge.opacity * (1 - 0.75 * edge.dim) * clamp01((edge.draw - 0.6) * 2.5)}>
+            <g key={edge.key} opacity={edge.opacity * (1 - 0.75 * edge.dim) * shown}>
               {drop > 0 ? <rect x={tag.cx - tag.w / 2 + drop} y={tag.cy - tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={chipEdge(theme.text)} /> : null}
               <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={theme.chip} stroke={theme.chips.borderColor ?? hexToRgba(theme.neutral, 0.35)} strokeWidth={chipBorder(1.5)} />
               <text x={tag.cx} y={tag.cy + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
@@ -100,7 +99,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           if (!curve) return null;
           return (
             <g key={packet.key} opacity={packet.opacity}>
-              <drawing.Packet at={(back) => pointOn(curve, Math.max(0, packet.t - back))} r={PACKET_RADIUS} color={packet.color} />
+              <drawing.Packet at={(back) => pointOn(curve, Math.max(0, packet.t - back))} r={MESSAGE_DOT_RADIUS} color={packet.color} />
             </g>
           );
         })}
@@ -144,8 +143,9 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           if (!curve) return null;
           const tag = messageLabelBox(curve, packet.t, packet.label, stage);
           const face = chipFace(packet.color);
+          const shown = packet.opacity * messageLabelShown(curve, packet.t, packet.label, stage);
           return (
-            <g key={packet.key} opacity={packet.opacity} transform={`translate(${tag.cx.toFixed(1)}, ${tag.cy.toFixed(1)})`}>
+            <g key={packet.key} opacity={shown} transform={`translate(${tag.cx.toFixed(1)}, ${tag.cy.toFixed(1)})`}>
               {drop > 0 ? <rect x={-tag.w / 2 + drop} y={-tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={chipEdge(packet.color)} /> : null}
               <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={face.fill} stroke={chipEdge(packet.color)} strokeWidth={chipBorder(2.5)} />
               <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={face.text}>

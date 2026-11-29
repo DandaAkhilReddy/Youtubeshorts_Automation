@@ -21,8 +21,15 @@ import type {
 } from './storyboard';
 import type {SceneTiming, VoiceTiming} from './timing';
 
-/** A step with its cue replaced by a frame number relative to the start of its scene. */
-export type WithFrame<T> = T extends unknown ? Omit<T, 'at'> & {frame: number} : never;
+/**
+ * A step with its cue replaced by a frame number relative to the start of its scene.
+ *
+ * Resolved steps are in the order they happen, which need not be the order the
+ * author wrote them in. `listed` is where the author wrote the step, so that
+ * whatever is said about a step can point at the right line of the storyboard.
+ * Steps built by hand may leave it out: they count as listed in the order given.
+ */
+export type WithFrame<T> = T extends unknown ? Omit<T, 'at'> & {frame: number; listed?: number} : never;
 
 export type ResolvedDiagram = Omit<DiagramVisual, 'steps'> & {steps: Array<WithFrame<DiagramStep>>};
 export type ResolvedSequence = Omit<SequenceVisual, 'messages'> & {
@@ -127,7 +134,7 @@ function withFrames<T extends {at: string}>(
   return steps
     .map((s, index) => {
       const {at, ...rest} = s;
-      return {step: {...rest, frame: resolveAt(at, sceneTiming, toFrame, `${where}[${index}]`)}, index};
+      return {step: {...rest, frame: resolveAt(at, sceneTiming, toFrame, `${where}[${index}]`), listed: index}, index};
     })
     .sort((a, b) => a.step.frame - b.step.frame || a.index - b.index)
     .map((entry) => entry.step as unknown as WithFrame<T>);

@@ -52,6 +52,18 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
   return {ok: true, storyboard: validated.storyboard, issues, missingLanguages, readyForDaily: missingLanguages.length === 0};
 }
 
+/**
+ * What the layout checks find with the timing of a recorded take and did not
+ * find with the timing estimated for that language. An author is shown the
+ * estimate's findings before a voice exists; the take moves every cue a little,
+ * and a badge that was clear of a passing label by a few frames may no longer be.
+ */
+export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming): Issue[] {
+  const same = (a: Issue, b: Issue): boolean => a.path === b.path && a.message === b.message;
+  const estimated = lintStoryboard(storyboard, {timing: estimateTiming(storyboard, timing.language)});
+  return lintStoryboard(storyboard, {timing}).filter((issue) => !estimated.some((known) => same(known, issue)));
+}
+
 const languageNames = (languages: readonly Language[]): string => languages.map((language) => LANGUAGE_INFO[language].name).join(', ');
 
 /** One sentence that says which languages are missing and what that blocks, or null when none are. */

@@ -112,13 +112,35 @@ export const leavesVertically = (curve: Curve): boolean => Math.abs(curve.c1.x -
 /** Whether a curve leaves its first box through the left or the right side, as arrows between neighbours in a row do. */
 export const leavesSideways = (curve: Curve): boolean => Math.abs(curve.c1.y - curve.p0.y) < 0.01 && Math.abs(curve.c1.x - curve.p0.x) > 0.01;
 
-/** Triangle for an arrowhead whose tip is at `tip`, pointing along `angle` degrees. */
-export const arrowHead = (tip: Point, angle: number, size = 16): string => {
+/** The three corners of an arrowhead whose tip is at `tip`, pointing along `angle` degrees: the tip, then the two ends of its back. */
+export const arrowHeadCorners = (tip: Point, angle: number, size = 16): [Point, Point, Point] => {
   const rad = (angle * Math.PI) / 180;
   const back = {x: tip.x - Math.cos(rad) * size, y: tip.y - Math.sin(rad) * size};
   const nx = -Math.sin(rad) * size * 0.55;
   const ny = Math.cos(rad) * size * 0.55;
-  return `M ${tip.x.toFixed(1)} ${tip.y.toFixed(1)} L ${(back.x + nx).toFixed(1)} ${(back.y + ny).toFixed(1)} L ${(back.x - nx).toFixed(1)} ${(back.y - ny).toFixed(1)} Z`;
+  return [tip, {x: back.x + nx, y: back.y + ny}, {x: back.x - nx, y: back.y - ny}];
+};
+
+/** Triangle for an arrowhead whose tip is at `tip`, pointing along `angle` degrees. */
+export const arrowHead = (tip: Point, angle: number, size = 16): string => {
+  const [point, left, right] = arrowHeadCorners(tip, angle, size);
+  return `M ${point.x.toFixed(1)} ${point.y.toFixed(1)} L ${left.x.toFixed(1)} ${left.y.toFixed(1)} L ${right.x.toFixed(1)} ${right.y.toFixed(1)} Z`;
+};
+
+/** Shortest distance from a point to the segment from `a` to `b`. */
+export const distanceToSegment = (p: Point, a: Point, b: Point): number => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length2 = dx * dx + dy * dy;
+  const t = length2 === 0 ? 0 : Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / length2));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+};
+
+/** Shortest distance between two segments; 0 when they cross. */
+export const segmentDistance = (a1: Point, a2: Point, b1: Point, b2: Point): number => {
+  const side = (p: Point, q: Point, r: Point): number => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const crossing = side(a1, a2, b1) * side(a1, a2, b2) < 0 && side(b1, b2, a1) * side(b1, b2, a2) < 0;
+  return crossing ? 0 : Math.min(distanceToSegment(a1, b1, b2), distanceToSegment(a2, b1, b2), distanceToSegment(b1, a1, a2), distanceToSegment(b2, a1, a2));
 };
 
 /** Point on a circle. 0 degrees is the top, angles grow clockwise. */

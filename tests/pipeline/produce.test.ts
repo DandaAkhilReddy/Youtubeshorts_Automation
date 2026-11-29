@@ -5,11 +5,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {storyboardSchema} from '../../src/core/storyboard';
+import {estimateTiming} from '../../src/core/timing';
 import {narrationFingerprint} from '../../src/pipeline/inspect';
 import {unpublishableReason} from '../../src/pipeline/daily';
 import {outputPaths} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport} from '../../src/pipeline/produce';
-import {TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, snapshot, type ScratchProject} from './project';
+import {NARRATION_STATS, TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, snapshot, type ScratchProject} from './project';
 
 let project: ScratchProject;
 
@@ -210,5 +212,63 @@ describe('loadStoryboard', () => {
   it('names the missing language when asked to produce it', async () => {
     project.writeStoryboard(onlyLanguages(sampleStoryboard(), ['en']));
     await expect(produce('silent')).rejects.toThrow(/no Hindi narration/);
+  });
+});
+
+describe('the layout checks with the recorded voice', () => {
+  // A badge that pops up a while after the message it is about has landed, in the text's own timing.
+  const board = storyboardSchema.parse({
+    schemaVersion: 1,
+    topicId: TOPIC,
+    title: 'Load Balancing',
+    scenes: [
+      {
+        id: 'cue',
+        visual: {
+          type: 'diagram',
+          rows: [['client'], ['server']],
+          nodes: [
+            {id: 'client', kind: 'client', label: 'Client'},
+            {id: 'server', kind: 'server', label: 'Server'},
+          ],
+          edges: [{from: 'client', to: 'server'}],
+          steps: [
+            {at: 'send', do: 'send', path: ['client', 'server'], label: 'GET /cart'},
+            {at: 'busy', do: 'badge', id: 'server', text: 'busy', color: 'amber'},
+          ],
+        },
+        narration: {
+          en: 'The client {send}sends a request to the server, and only after a long while does the server get {busy}busy with other work.',
+          hi: 'Client server को एक {send}request भेजता है, और काफ़ी देर बाद server दूसरे काम में {busy}busy हो जाता है।',
+        },
+      },
+      {
+        id: 'end',
+        visual: {type: 'diagram', rows: [['server']], nodes: [{id: 'server', kind: 'server', label: 'Server'}]},
+        narration: {en: 'And one closing sentence about the server.', hi: 'और server के बारे में एक आख़िरी वाक्य।'},
+      },
+    ],
+    youtube: {en: {title: 'Probe', description: 'Probe.', tags: [], hashtags: []}, hi: {title: 'Probe', description: 'Probe.', tags: [], hashtags: []}},
+  });
+
+  it('adds what only the timing of the take draws over something else to the warnings of the run', async () => {
+    project.writeStoryboard(board);
+    const {stages} = fakeStages();
+    // In the take, "busy" follows right after the request has set off.
+    stages.narrate = async (options) => {
+      fs.writeFileSync(options.outputFile, 'voice');
+      const estimate = estimateTiming(options.storyboard, options.language);
+      const [first, ...rest] = estimate.scenes;
+      const take = {...estimate, source: 'tts' as const, scenes: [{...first!, cueTimes: {...first!.cueTimes, busy: first!.cueTimes.send! + 0.2}}, ...rest]};
+      return {voiceFile: options.outputFile, timing: take, stats: NARRATION_STATS, warnings: []};
+    };
+    const fact = 'the message label "GET /cart" is drawn over the badge "busy" on "server" on its way from "client" to "server"';
+    // Checked with the timing estimated from its text, the storyboard has nothing to say about it.
+    expect(loadStoryboard(TOPIC, project.config.languages).warnings.join('\n')).not.toContain(fact);
+
+    const result = await produce('cached', stages);
+    expect(result.warnings).toContain(`scenes[0].visual.steps[0]: only with the recorded Hindi voice, ${fact}. Set the badge from a later cue, once the message has arrived, or send the message without a label.`);
+    // A run without the voice has only the estimate to go by.
+    expect((await produce('silent')).warnings.join('\n')).not.toContain(fact);
   });
 });

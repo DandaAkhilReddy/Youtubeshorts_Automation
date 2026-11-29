@@ -8,24 +8,30 @@
  * viewer would see: a label running over the border of its box, two boxes on
  * top of each other, a frame drawn through a box that is not in the group.
  *
+ * What is drawn over what also depends on when things happen, so diagrams are
+ * played through as the renderer plays them (scenes/play.ts), once for every
+ * language the storyboard is narrated in: cues fall at other moments in each.
+ *
  * Pure: no Node APIs, no React. Run it wherever a storyboard is validated for
  * its author, and treat what it returns like validator issues.
  */
 import {DEFAULT_BRAND} from '../core/brand';
-import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedSequence} from '../core/resolve';
-import type {DiagramVisual, SequenceVisual, Storyboard} from '../core/storyboard';
-import {estimateTiming} from '../core/timing';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
+import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedSequence, type ResolvedVisual} from '../core/resolve';
+import type {SequenceVisual, Storyboard} from '../core/storyboard';
+import {estimateTiming, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
-import {BADGE, CARD, badgeBox, cardIconSize, fitCardText} from './kit/card';
-import {pointOn, route, type Box, type Curve, type Point} from './kit/geometry';
+import {BADGE, CARD, badgeBox, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
+import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
 import {samePicture} from './scenes/carry';
-import {groupTitleBox, layoutDiagram, nodeTexts, noteBox, type DiagramLayout} from './scenes/diagram/layout';
-import {labelOverlaps, type Covered} from './scenes/diagram/overlaps';
+import {dataRowBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
+import {arrowThroughTitle, badgeOverArrow, layoutClashes, sceneOverlaps, swollen, type Covered, type Overlap} from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
+import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
-import {STAGE, TYPE, type Rect} from './theme';
+import {HEADER, STAGE, TYPE, type Rect} from './theme';
 
 type Add = (level: Issue['level'], path: string, message: string) => void;
 
@@ -38,84 +44,9 @@ const right = (rect: Rect): number => rect.x + rect.width;
 const overlap = (a: Box, b: Box, margin = 0): boolean =>
   Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 - margin && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2 - margin;
 const quote = (text: string): string => `"${text}"`;
-
-/** Length of an arrowhead and half its width at the back, as the diagram draws them. */
-const HEAD_LENGTH = 16;
-const HEAD_HALF = 9;
-/** A card swells by a few percent when it glows or pulses, and what hangs off it moves with it. */
-const SWELL = 4;
-
-/** The tip of an arrow at one of its ends, and the middle of the back of the head drawn there. */
-function headOf(curve: Curve, end: 'start' | 'finish'): {tip: Point; back: Point} {
-  const t = Math.min(1, HEAD_LENGTH / Math.max(1, curve.length));
-  return end === 'finish' ? {tip: curve.p1, back: pointOn(curve, 1 - t)} : {tip: curve.p0, back: pointOn(curve, t)};
-}
-
-/** Whether a point is within `margin` of a chip with round ends, such as a badge. */
-function nearPill(p: Point, pill: Box, margin: number): boolean {
-  const r = pill.h / 2;
-  const left = pill.cx - pill.w / 2 + r;
-  const right = pill.cx + pill.w / 2 - r;
-  const dx = p.x < left ? left - p.x : p.x > right ? p.x - right : 0;
-  return Math.hypot(dx, p.y - pill.cy) < r + margin;
-}
-
-/** Whether the end of an arrow, with its head, is under a badge. The head is a point at its tip and widest at its back. */
-function headIsUnderBadge(badge: Box, curve: Curve, end: 'start' | 'finish'): boolean {
-  const {tip, back} = headOf(curve, end);
-  return nearPill(tip, badge, SWELL) || nearPill(back, badge, HEAD_HALF + SWELL);
-}
-
-/** Whether the end of an arrow, with its head, is under a box drawn over the diagram, such as a note. */
-function headIsUnderBox(cover: Box, curve: Curve, end: 'start' | 'finish'): boolean {
-  const {tip, back} = headOf(curve, end);
-  return [tip, back].some((p) => Math.abs(p.x - cover.cx) < cover.w / 2 + HEAD_HALF && Math.abs(p.y - cover.cy) < cover.h / 2);
-}
-
-/** For each step as the scene plays it, in order of time, where the author listed it. */
-function listedAt(raw: DiagramVisual, visual: ResolvedDiagram): number[] {
-  const body = (step: object): string => JSON.stringify(Object.fromEntries(Object.entries(step).filter(([key]) => key !== 'at' && key !== 'frame')));
-  const listed = (raw.steps ?? []).map((step, index) => ({index, body: body(step), taken: false}));
-  return visual.steps.map((step) => {
-    const match = listed.find((entry) => !entry.taken && entry.body === body(step));
-    if (match) match.taken = true;
-    return match?.index ?? 0;
-  });
-}
-
-const coveredName = (covered: Covered): string => {
-  switch (covered.kind) {
-    case 'box':
-      return `the box ${quote(covered.id)}`;
-    case 'badge':
-      return `the badge ${quote(covered.text)} on ${quote(covered.id)}`;
-    case 'row':
-      return `the stored row ${quote(covered.text)} under ${quote(covered.id)}`;
-    case 'arrow label':
-      return `the arrow label ${quote(covered.text)} between ${quote(covered.from)} and ${quote(covered.to)}`;
-    case 'group title':
-      return `the title of the group ${quote(covered.text)}`;
-    case 'message label':
-      return `the message label ${quote(covered.text)}`;
-  }
-};
-
-const coveredAdvice = (covered: Covered): string => {
-  switch (covered.kind) {
-    case 'box':
-      return 'A label rides beside its dot, so it only has room on an arrow between two rows. Send this message without a label, or say it with a note.';
-    case 'badge':
-      return 'Set the badge from a later cue, once the message has arrived, or send the message without a label.';
-    case 'row':
-      return 'Send the message without a label, or from a cue before the row is stored.';
-    case 'arrow label':
-      return 'Label the message or the arrow, not both.';
-    case 'group title':
-      return 'Send the message without a label, or shorten the title.';
-    case 'message label':
-      return 'Label only one of the two messages, or send them from different cues.';
-  }
-};
+/** A size in pixels, to a tenth: two sizes that differ enough to matter never print alike. */
+const px = (size: number): string => size.toFixed(1);
+const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`;
 
 /** About how many characters of `text` fit a width at a font size, for the advice in a message. */
 function roomFor(text: string, width: number, fontSize: number, font: 'latin' | 'mono'): number {
@@ -147,13 +78,17 @@ function checkCard(what: string, label: string, sub: string | undefined, box: Bo
   }
 }
 
-/**
- * `raw` is the scene as the author wrote it, whose step order the paths in the issues follow; `visual` is the same
- * scene as it is drawn. `sceneFrames` is its length when another scene follows it.
- */
-function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, add: Add, sceneFrames?: number): void {
+/** The label of a scene that has the least room, which is the one that sets the size of all of them. */
+function tightestLabel(visual: ResolvedDiagram, layout: DiagramLayout): {id: string; label: string} {
+  return nodeTexts(visual)
+    .filter(({id}) => layout.boxes[id])
+    .map(({id, label, sub}) => ({id, label, size: fitCardText(label, layout.boxes[id]!.w, sub, {height: layout.boxes[id]!.h}).label.fontSize}))
+    .reduce((a, b) => (a.size <= b.size ? a : b));
+}
+
+/** What does not fit where the layout puts it, whenever it is shown. */
+function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, path: string, add: Add): void {
   const stage = STAGE;
-  const layout = layoutDiagram(visual, stage);
   const indexOf = new Map(visual.nodes.map((node, index) => [node.id, index]));
   const where = (id: string): string => `${path}.nodes[${indexOf.get(id) ?? 0}]`;
 
@@ -179,10 +114,7 @@ function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, 
     checkCard('label', label, sub, box, layout.labelSize, add, where(id));
   }
   if (layout.labelSize < COMFORTABLE_LABEL) {
-    const tightest = nodeTexts(visual)
-      .filter(({id}) => layout.boxes[id])
-      .map(({id, label, sub}) => ({id, label, size: fitCardText(label, layout.boxes[id]!.w, sub, {height: layout.boxes[id]!.h}).label.fontSize}))
-      .reduce((a, b) => (a.size <= b.size ? a : b));
+    const tightest = tightestLabel(visual, layout);
     add(
       'warning',
       where(tightest.id),
@@ -209,90 +141,16 @@ function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, 
         `the frame of group ${quote(group.label)} is drawn through ${strangers.map(quote).join(', ')}, which ${strangers.length === 1 ? 'is' : 'are'} not in it. Put the members next to each other in one row, or add the box to the group.`,
       );
     }
-    // Drawn in capitals with a little letter spacing, 22 px in from each side of the frame.
-    const title = textWidth(group.label.toUpperCase(), TYPE.small, 'mono') + Array.from(group.label).length * 1.5;
-    if (title > frame.w - 44) {
-      add('warning', `${path}.groups[${index}]`, `the title ${quote(group.label)} is wider than the group it names. Shorten it to about ${roomFor(group.label, frame.w - 44, TYPE.small, 'mono') - 1} characters.`);
+    // The title keeps as far from the right side of the frame as it starts from the left one.
+    const room = frame.w - 44;
+    if (groupTitleBox(frame, group.label).w > room) {
+      add('warning', `${path}.groups[${index}]`, `the title ${quote(group.label)} is wider than the group it names. Shorten it to ${plural(Math.max(1, Math.floor(room / groupTitleWidth(1))), 'character')}.`);
     }
   }
-
-  // Labels on arrows sit at the middle of the arrow. Two of them on neighbouring arrows can collide.
-  const pills: Array<{index: number; label: string; box: Box}> = [];
-  for (const [index, edge] of (visual.edges ?? []).entries()) {
-    const from = layout.boxes[edge.from];
-    const to = layout.boxes[edge.to];
-    if (!edge.label || !from || !to) continue;
-    const middle = pointOn(route(from, to, layout.routeStyle), 0.5);
-    pills.push({index, label: edge.label, box: {cx: middle.x, cy: middle.y, w: textWidth(edge.label, TYPE.small, 'mono') + 24, h: 42}});
-  }
-  for (let i = 0; i < pills.length; i++) {
-    for (let j = i + 1; j < pills.length; j++) {
-      if (overlap(pills[i]!.box, pills[j]!.box)) {
-        add('warning', `${path}.edges[${pills[j]!.index}]`, `the arrow labels ${quote(pills[i]!.label)} and ${quote(pills[j]!.label)} are drawn on top of each other. Shorten them or label only one of the two arrows.`);
-      }
-    }
-    const hit = placed.find(({box}) => overlap(pills[i]!.box, box, 6));
-    if (hit) add('warning', `${path}.edges[${pills[i]!.index}]`, `the arrow label ${quote(pills[i]!.label)} is drawn over the box ${quote(hit.id)}. Shorten it.`);
-  }
-
-  // An arrow drawn behind a box, or through the title of a group, reads as going somewhere else.
-  const curves = (visual.edges ?? []).map((edge, index) => {
-    const from = layout.boxes[edge.from];
-    const to = layout.boxes[edge.to];
-    return from && to ? {edge, index, curve: route(from, to, layout.routeStyle)} : null;
-  });
-  const along = (curve: Curve): Point[] => Array.from({length: 23}, (_, i) => pointOn(curve, (i + 1) / 24));
-  const within = (p: Point, box: Box, grow: number): boolean => Math.abs(p.x - box.cx) < box.w / 2 + grow && Math.abs(p.y - box.cy) < box.h / 2 + grow;
-  for (const entry of curves) {
-    if (!entry) continue;
-    const {edge, index, curve} = entry;
-    const points = along(curve);
-    const behind = placed.find(({id, box}) => id !== edge.from && id !== edge.to && points.some((p) => within(p, box, -6)));
-    if (behind) {
-      add(
-        'warning',
-        `${path}.edges[${index}]`,
-        `the arrow between ${quote(edge.from)} and ${quote(edge.to)} runs behind the box ${quote(behind.id)}. Join boxes that are in neighbouring rows, or next to each other in one row.`,
-      );
-    }
-    for (const [groupIndex, group] of layout.groups.entries()) {
-      if (points.some((p) => within(p, groupTitleBox(group.box, group.label), 2))) {
-        add(
-          'warning',
-          `${path}.groups[${groupIndex}]`,
-          `the arrow between ${quote(edge.from)} and ${quote(edge.to)} is drawn through the title ${quote(group.label)} of its group. Shorten the title, or list another member of the group first.`,
-        );
-      }
-    }
-  }
-
-  // What the label of a travelling message is drawn over, found by playing the scene.
-  const listed = listedAt(raw, visual);
-  for (const found of labelOverlaps(visual, layout, stage, sceneFrames)) {
-    add(
-      'warning',
-      `${path}.steps[${listed[found.step] ?? 0}]`,
-      `the message label ${quote(found.label)} is drawn over ${coveredName(found.covered)} on its way from ${quote(found.from)} to ${quote(found.to)}. ${coveredAdvice(found.covered)}`,
-    );
-  }
-
-  // Arrows that are never on screen cannot be covered by anything.
-  const revealed = new Set<string>();
-  for (const step of visual.steps) {
-    const pairs = step.do === 'send' ? step.path.slice(1).map((to, i) => [step.path[i]!, to]) : step.do === 'broadcast' ? step.to.map((to) => [step.from, to]) : [];
-    for (const [a, b] of pairs) revealed.add(`${a}>${b}`).add(`${b}>${a}`);
-    if (step.do === 'show') {
-      for (const ref of step.ids) {
-        const [a, b] = ref.split('>');
-        if (a && b) revealed.add(`${a}>${b}`).add(`${b}>${a}`);
-      }
-    }
-  }
-  const drawn = curves.filter((entry): entry is NonNullable<typeof entry> => entry !== null && (!entry.edge.hidden || revealed.has(`${entry.edge.from}>${entry.edge.to}`)));
 
   // Badges hang off the top right corner of a box; stored rows are centred under it; a note about a box sits above it.
-  for (const [index, step] of (raw.steps ?? []).entries()) {
-    const stepPath = `${path}.steps[${index}]`;
+  for (const step of [...visual.steps].sort((a, b) => listedAt(visual, a) - listedAt(visual, b))) {
+    const stepPath = `${path}.steps[${listedAt(visual, step)}]`;
     if (step.do === 'badge' && step.text !== '') {
       const box = layout.boxes[step.id];
       if (!box) continue;
@@ -300,48 +158,212 @@ function lintDiagram(raw: DiagramVisual, visual: ResolvedDiagram, path: string, 
       if (badge.cx - badge.w / 2 < stage.x - SLACK || badge.cx + badge.w / 2 > right(stage) + SLACK + BADGE.overhangX) {
         add('warning', stepPath, `the badge ${quote(step.text)} on ${quote(step.id)} reaches outside the stage. Shorten it to about ${roomFor(step.text, box.w, BADGE.fontSize, 'mono')} characters.`);
       }
-      // An arrow that ends under the badge loses its head: the badge is drawn over the diagram.
-      for (const {edge, curve} of drawn) {
-        if (edge.from !== step.id && edge.to !== step.id) continue;
-        // The start of an arrow has a head only when the arrow has one at both ends.
-        if (edge.from === step.id && edge.to !== step.id && !edge.both) continue;
-        const end = edge.to === step.id ? 'finish' : 'start';
-        if (!headIsUnderBadge(badge, curve, end)) continue;
-        const other = edge.to === step.id ? edge.from : edge.to;
-        // The longest badge that clears the head, found the way this one was found to cover it.
-        let room = Array.from(step.text).length - 1;
-        while (room > 0 && headIsUnderBadge(badgeBox('x'.repeat(room), box), curve, end)) room--;
-        add(
-          'warning',
-          stepPath,
-          `the badge ${quote(step.text)} on ${quote(step.id)} covers the head of the arrow between it and ${quote(other)}. ${room >= 2 ? `Keep it to ${room} characters` : 'Leave it out'}, or say it with the box's second line.`,
-        );
-      }
     }
     if (step.do === 'note' && step.near !== undefined) {
       const anchor = layout.boxes[step.near];
-      if (!anchor) continue;
-      const note = noteBox(step.text, anchor, stage);
-      const hit = drawn.find(({edge, curve}) => (edge.to === step.near && headIsUnderBox(note, curve, 'finish')) || (edge.from === step.near && headIsUnderBox(note, curve, 'start')));
-      if (hit) {
-        const other = hit.edge.to === step.near ? hit.edge.from : hit.edge.to;
-        add(
-          'warning',
-          stepPath,
-          `the note near ${quote(step.near)} is drawn over the end of the arrow between it and ${quote(other)}. Leave out "near", so that the note goes in the strip under the diagram, or put it near a box that no arrow enters from above.`,
-        );
+      const note = anchor ? noteBox(step.text, anchor, stage) : null;
+      // The header ends in its progress line, a little above the stage.
+      if (note && note.cy - note.h / 2 < HEADER.y + HEADER.height - 3) {
+        add('warning', stepPath, `the note near ${quote(step.near)} is drawn over the progress line of the header: there is no room for a note above ${quote(step.near)}. ${NOTE_ADVICE}`);
       }
     }
     if (step.do === 'store') {
       const box = layout.boxes[step.id];
       if (!box) continue;
-      const width = textWidth(step.text, TYPE.small, 'mono') + 28;
+      const width = dataRowBox(box, step.text, 0).w;
       const neighbour = placed.some((other) => other.id !== step.id && Math.abs(other.box.cy - box.cy) < 1 && Math.abs(other.box.cx - box.cx) < (width + other.box.w) / 2);
       if (box.cx - width / 2 < stage.x - SLACK || box.cx + width / 2 > right(stage) + SLACK || neighbour) {
         add('warning', stepPath, `the stored row ${quote(step.text)} is wider than the room under ${quote(step.id)}. Keep it to about ${roomFor(step.text, box.w + 16, TYPE.small, 'mono')} characters.`);
       }
     }
   }
+}
+
+/** Where the author listed a step of a scene as it is played. */
+const listedAt = (visual: ResolvedDiagram, step: ResolvedDiagram['steps'][number]): number => step.listed ?? visual.steps.indexOf(step);
+
+const NOTE_ADVICE = 'Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.';
+
+/** Something found by playing a scene: where, what, and what to do about it. The lint adds in which languages. */
+type Finding = {path: string; fact: string; advice: string};
+
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * In a diagram drawn in rows, a member of a group that the group's title could
+ * stand over instead of the one it stands over now, with no arrow of the scene
+ * through it: the title is written in the top left corner of the frame, so the
+ * member listed first in the group's top row decides where it is.
+ */
+function titleSwap(visual: ResolvedDiagram, layout: DiagramLayout, groupId: string): {move: string; before: string} | null {
+  const group = (visual.groups ?? []).find((entry) => entry.id === groupId);
+  const top = visual.rows.find((ids) => ids.some((id) => group?.members.includes(id)));
+  if (!group || !top || layout.routeStyle !== 'flow') return null;
+  const members = top.filter((id) => group.members.includes(id));
+  const before = members[0]!;
+  for (const move of members.slice(1)) {
+    const rows = visual.rows.map((ids) => (ids === top ? ids.map((id) => (id === before ? move : id === move ? before : id)) : ids));
+    const moved = layoutDiagram({...visual, rows}, STAGE);
+    const frame = moved.groups.find((entry) => entry.id === groupId)?.box;
+    const crossed = (visual.edges ?? []).some((edge) => {
+      const from = moved.boxes[edge.from];
+      const to = moved.boxes[edge.to];
+      return frame !== undefined && from !== undefined && to !== undefined && arrowThroughTitle(route(from, to, moved.routeStyle), frame, group.label);
+    });
+    if (frame && !crossed) return {move, before};
+  }
+  return null;
+}
+
+const coveredName = (covered: Covered): string => {
+  switch (covered.kind) {
+    case 'box':
+      return `the box ${quote(covered.id)}`;
+    case 'badge':
+      return `the badge ${quote(covered.text)} on ${quote(covered.id)}`;
+    case 'row':
+      return `the stored row ${quote(covered.text)} under ${quote(covered.id)}`;
+    case 'mark':
+      return `the ${covered.type === 'ok' ? 'tick' : 'cross'} on ${quote(covered.id)}`;
+    case 'arrow label':
+      return `the arrow label ${quote(covered.text)} between ${quote(covered.from)} and ${quote(covered.to)}`;
+    case 'group title':
+      return `the title of the group ${quote(covered.text)}`;
+    case 'note':
+      return `the note ${quote(covered.text)} near ${quote(covered.near)}`;
+    case 'message label':
+      return `the message label ${quote(covered.text)}`;
+  }
+};
+
+/** What to do about a message label that is drawn over something, given where the message travels. */
+const coveredAdvice = (covered: Covered, from: string, to: string, circle: boolean): string => {
+  switch (covered.kind) {
+    case 'box':
+      return circle
+        ? 'On a circle the boxes leave no room for a label beside an arrow. Send this message without a label, or say it with a note.'
+        : 'A label rides beside its dot, so it only has room between two neighbouring rows, on an arrow from a box to one roughly below or above it. Send this message without a label, or say it with a note.';
+    case 'badge':
+      if (covered.id === to) return 'Set the badge from a later cue, once the message has arrived, or send the message without a label.';
+      if (covered.id === from) return 'Take the badge off before the message leaves (a badge step with an empty text), or send the message without a label.';
+      return 'Send the message without a label, or set the badge once the message has passed.';
+    case 'row':
+      return 'Send the message without a label, or from a cue before the row is stored.';
+    case 'mark':
+      return 'Send this message from a later cue, about a second after the one before it has arrived, or without a label.';
+    case 'arrow label':
+      return 'Label the message or the arrow, not both.';
+    case 'group title':
+      return 'Send the message without a label, or shorten the title.';
+    case 'note':
+      return 'Leave out "near", so that the note goes in the strip under the diagram, or send the message without a label.';
+    case 'message label':
+      return 'Label only one of the two messages, or send them from different cues.';
+  }
+};
+
+/** Every overlap the replay of a scene found, in words. `visual` is the scene as it was played. */
+function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram, layout: DiagramLayout, path: string): Finding[] {
+  const edges = visual.edges ?? [];
+  const circle = layout.routeStyle === 'straight';
+  const stepPath = (index: number): string => `${path}.steps[${visual.steps[index]?.listed ?? index}]`;
+  const ends = (index: number): string => `${quote(edges[index]!.from)} and ${quote(edges[index]!.to)}`;
+  const curveOf = (index: number): Curve => route(layout.boxes[edges[index]!.from]!, layout.boxes[edges[index]!.to]!, layout.routeStyle);
+  const findings: Finding[] = [];
+  const labelledOverBox = new Set<number>();
+
+  for (const found of overlaps) {
+    switch (found.kind) {
+      case 'label':
+        findings.push({
+          path: stepPath(found.step),
+          fact: `the message label ${quote(found.label)} is drawn ${found.covered.kind === 'note' ? 'under' : 'over'} ${coveredName(found.covered)} on its way from ${quote(found.from)} to ${quote(found.to)}`,
+          advice: coveredAdvice(found.covered, found.from, found.to, circle),
+        });
+        break;
+      case 'arrow behind box':
+        findings.push({
+          path: `${path}.edges[${found.edge}]`,
+          fact: `the arrow between ${ends(found.edge)} runs behind the box ${quote(found.box)}`,
+          advice: circle
+            ? 'Join boxes that are next to each other on the circle, or use fewer boxes.'
+            : 'Join boxes that are next to each other in one row, or roughly one above the other in neighbouring rows.',
+        });
+        break;
+      case 'arrow through title': {
+        const index = (visual.groups ?? []).findIndex((group) => group.id === found.group);
+        const group = layout.groups.find((entry) => entry.id === found.group);
+        if (index < 0 || !group) break;
+        // The longest title the arrow clears, found the way this one was found to be in its way.
+        let room = Array.from(group.label).length - 1;
+        while (room > 0 && arrowThroughTitle(curveOf(found.edge), group.box, 'X'.repeat(room))) room--;
+        const swap = titleSwap(visual, layout, found.group);
+        const ways = [...(room > 0 ? [`keep the title to ${plural(room, 'character')}`] : []), ...(swap ? [`list ${quote(swap.move)} before ${quote(swap.before)} in its row`] : [])];
+        findings.push({
+          path: `${path}.groups[${index}]`,
+          fact: `the arrow between ${ends(found.edge)} is drawn through the title ${quote(group.label)} of its group`,
+          advice: ways.length > 0 ? `${capitalise(ways.join(', or '))}.` : 'No title clears this arrow: leave the group out of this scene.',
+        });
+        break;
+      }
+      case 'arrow labels':
+        findings.push({
+          path: `${path}.edges[${found.edge}]`,
+          fact: `the arrow labels ${quote(edges[found.other]!.label ?? '')} and ${quote(edges[found.edge]!.label ?? '')} are drawn on top of each other`,
+          advice: 'Shorten them or label only one of the two arrows.',
+        });
+        break;
+      case 'arrow label over box':
+        // Said once for each label, however many boxes it lies on.
+        if (labelledOverBox.has(found.edge)) break;
+        labelledOverBox.add(found.edge);
+        findings.push({path: `${path}.edges[${found.edge}]`, fact: `the arrow label ${quote(edges[found.edge]!.label ?? '')} is drawn over the box ${quote(found.box)}`, advice: 'Shorten it.'});
+        break;
+      case 'badge over arrow': {
+        const step = visual.steps[found.step];
+        const edge = edges[found.edge]!;
+        if (!step || step.do !== 'badge') break;
+        const card = layout.boxes[step.id]!;
+        const curve = curveOf(found.edge);
+        const end = edge.to === step.id ? 'finish' : 'start';
+        const other = quote(end === 'finish' ? edge.from : edge.to);
+        // The longest badge that clears the arrow, at rest and with its card as large as it was drawn.
+        const clears = (length: number): boolean => {
+          const pill = badgeBox('x'.repeat(length), card);
+          return [1, (1 + found.swell) / 2, found.swell].every((swell) => badgeOverArrow(swollen(pill, card, swell), curve, end, found.part !== 'start') === null);
+        };
+        let room = Array.from(step.text).length - 1;
+        while (room > 0 && !clears(room)) room--;
+        const badge = `the badge ${quote(step.text)} on ${quote(step.id)}`;
+        const arrow = found.part === 'head' ? `the head of the arrow between it and ${other}` : found.part === 'end' ? `the arrow between it and ${other} just behind its head` : `the start of the arrow between it and ${other}`;
+        findings.push({
+          path: stepPath(found.step),
+          fact: !found.atRest
+            ? `${badge} crowds ${arrow}: it covers part of it while the box is drawn a little larger, as it is when it pulses, glows or changes`
+            : found.part === 'start'
+              ? `the arrow between ${quote(step.id)} and ${other} starts under ${badge}`
+              : `${badge} covers ${arrow}`,
+          advice: `${room >= 2 ? `Keep it to ${room} characters` : 'Leave it out'}, or say it with the box's second line.`,
+        });
+        break;
+      }
+      case 'note over arrow': {
+        const step = visual.steps[found.step];
+        if (!step || step.do !== 'note' || step.near === undefined) break;
+        const edge = edges[found.edge]!;
+        const arrow = edge.from === step.near ? `it and ${quote(edge.to)}` : edge.to === step.near ? `it and ${quote(edge.from)}` : ends(found.edge);
+        findings.push({path: stepPath(found.step), fact: `the note near ${quote(step.near)} is drawn over the ${found.part} of the arrow between ${arrow}`, advice: NOTE_ADVICE});
+        break;
+      }
+      case 'note over': {
+        const step = visual.steps[found.step];
+        if (!step || step.do !== 'note' || step.near === undefined) break;
+        findings.push({path: stepPath(found.step), fact: `the note near ${quote(step.near)} is drawn over ${coveredName(found.covered)}`, advice: NOTE_ADVICE});
+        break;
+      }
+    }
+  }
+  return findings;
 }
 
 function lintSequence(raw: SequenceVisual, visual: ResolvedSequence, path: string, add: Add): void {
@@ -405,23 +427,82 @@ function lintLog(visual: ResolvedLog, path: string, add: Add): void {
   }
 }
 
+export type LintOptions = {
+  /**
+   * Check when things happen against this timing, for its language alone. Without
+   * it every language the storyboard is narrated in is checked, each with a timing
+   * estimated from its text. Pass the timing of a recorded take to learn what is
+   * only drawn over something else with the real voice.
+   */
+  timing?: VoiceTiming;
+};
+
+/** Where in its scene a path such as `scenes[2].visual.steps[4]` points, as a number to sort by. */
+const placeOf = (path: string): number => {
+  const [, list, index] = /\.(edges|groups|steps)\[(\d+)\]$/.exec(path) ?? [];
+  return ['edges', 'groups', 'steps'].indexOf(list ?? '') * 1000 + Number(index ?? 0);
+};
+
+const namesOf = (languages: readonly Language[]): string => {
+  const names = languages.map((language) => LANGUAGE_INFO[language].name);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
+};
+
 /** Everything about a storyboard that only shows once it is laid out. Call it on a storyboard that passed `validateStoryboard`. */
-export function lintStoryboard(storyboard: Storyboard): Issue[] {
+export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}): Issue[] {
   const issues: Issue[] = [];
   const add: Add = (level, path, message) => {
     // The same problem can show at several moments of one scene; say it once.
     if (!issues.some((issue) => issue.path === path && issue.message === message)) issues.push({level, path, message});
   };
-  // Estimated timing is enough: what is checked here does not depend on when things happen.
-  const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: DEFAULT_BRAND});
-  props.scenes.forEach((scene, index) => {
+  // When a step happens depends on the words before its cue, so each language plays the scenes at its own moments.
+  const narrated = LANGUAGES.filter((language) => storyboard.scenes.every((scene) => scene.narration[language] !== undefined));
+  const timings = options.timing ? [options.timing] : narrated.map((language) => estimateTiming(storyboard, language));
+  const played = timings.map((timing) => resolveStoryboard(storyboard, timing, {brand: DEFAULT_BRAND}).scenes);
+  // Where things are and how large does not depend on when they happen: any language shows it.
+  const scenes = played[0]!;
+  const carried = scenes.map((scene, index) => index > 0 && samePicture(scenes[index - 1]!.visual, scene.visual, STAGE));
+
+  scenes.forEach((scene, index) => {
     const path = `scenes[${index}].visual`;
     const raw = storyboard.scenes[index]!.visual;
     switch (scene.visual.type) {
-      case 'diagram':
-        // The last scene never leaves, so its messages are not hurried: the renderer is told no length for it.
-        if (raw.type === 'diagram') lintDiagram(raw, scene.visual, path, add, index === props.scenes.length - 1 ? undefined : scene.durationInFrames);
+      case 'diagram': {
+        const layout = layoutDiagram(scene.visual, STAGE);
+        lintDiagram(scene.visual, layout, path, add);
+
+        // What is drawn over what, by playing the scene in every language. Said once, with the languages it holds in when not in all.
+        const clashes = layoutClashes(scene.visual, layout);
+        const role = {isFirst: index === 0, isLast: index === scenes.length - 1, carried: carried[index]!};
+        const replays = played.flatMap((inLanguage, which) => {
+          const {visual, durationInFrames} = inLanguage[index]!;
+          if (visual.type !== 'diagram') return [];
+          const play = playScene(visual, durationInFrames, role);
+          return [{language: timings[which]!.language, play, overlaps: sceneOverlaps({play, durationInFrames, layout, stage: STAGE, clashes})}];
+        });
+        // How long a badge may be depends on how large its card is drawn while the arrow is there. Take the
+        // largest of all languages, so that the advice is the same in each and works in all of them.
+        const swells = new Map<string, number>();
+        const badgeKey = (play: ScenePlay<ResolvedDiagram>, found: Extract<Overlap, {kind: 'badge over arrow'}>): string => `${play.visual.steps[found.step]?.listed} ${found.edge}`;
+        for (const {play, overlaps} of replays) {
+          for (const found of overlaps) if (found.kind === 'badge over arrow') swells.set(badgeKey(play, found), Math.max(swells.get(badgeKey(play, found)) ?? 1, found.swell));
+        }
+        const found = new Map<string, {finding: Finding; languages: Language[]}>();
+        for (const {language, play, overlaps} of replays) {
+          const judged = overlaps.map((overlap) => (overlap.kind === 'badge over arrow' ? {...overlap, swell: swells.get(badgeKey(play, overlap))!} : overlap));
+          for (const finding of describeOverlaps(judged, play.visual, layout, path)) {
+            const key = `${finding.path}\n${finding.fact}\n${finding.advice}`;
+            const known = found.get(key) ?? {finding, languages: []};
+            found.set(key, known);
+            known.languages.push(language);
+          }
+        }
+        // In the order of the storyboard, whichever happened first on screen: arrows, then groups, then steps.
+        for (const {finding, languages} of [...found.values()].sort((a, b) => placeOf(a.finding.path) - placeOf(b.finding.path))) {
+          add('warning', finding.path, `${finding.fact}${languages.length < timings.length ? ` (in ${namesOf(languages)})` : ''}. ${finding.advice}`);
+        }
         break;
+      }
       case 'sequence':
         if (raw.type === 'sequence') lintSequence(raw, scene.visual, path, add);
         break;
@@ -433,43 +514,244 @@ export function lintStoryboard(storyboard: Storyboard): Issue[] {
         break;
     }
   });
-  // A scene that declares the boxes of the scene before it is meant to continue its picture. When
+
+  // A scene that declares what the scene before it shows is meant to continue its picture. When
   // it does not, the stage empties and fills again for no reason the author can see.
-  props.scenes.forEach((scene, index) => {
-    const before = props.scenes[index - 1]?.visual;
-    const visual = scene.visual;
-    if (!before || before.type !== 'diagram' || visual.type !== 'diagram') return;
-    const members = (v: ResolvedDiagram): string => JSON.stringify([v.layout ?? 'rows', v.rows, (v.groups ?? []).map((group) => [group.id, group.members])]);
-    if (members(before) !== members(visual) || samePicture(before, visual, STAGE)) return;
-    const reason = whyRebuilt(layoutDiagram(before, STAGE), layoutDiagram(visual, STAGE), before, visual);
+  scenes.forEach((scene, index) => {
+    const before = scenes[index - 1]?.visual;
+    if (!before || !sameCast(before, scene.visual) || carried[index]) return;
+    const reason = whyRebuilt(before, scene.visual, STAGE);
     if (reason) {
-      add('warning', `scenes[${index}].visual`, `this scene shows the same boxes as the scene before it, but the picture fades out and is built again instead of carrying on: ${reason.why}. ${reason.fix}.`);
+      add(
+        'warning',
+        `scenes[${index}].visual`,
+        `this scene shows the same ${CAST[scene.visual.type]} as the scene before it, but the picture fades out and is built again instead of carrying on: ${reason.why}.${reason.fix ? ` ${reason.fix}.` : ''}`,
+      );
     }
   });
   return issues;
 }
 
-/**
- * What keeps two diagrams with the same boxes from being one picture, and what
- * the author can do about it. Null when nothing can be done: a scene that starts
- * to store rows needs room for them that the scene before did not keep.
- */
-function whyRebuilt(first: DiagramLayout, second: DiagramLayout, before: ResolvedDiagram, visual: ResolvedDiagram): {why: string; fix: string} | null {
-  const stores = (v: ResolvedDiagram): boolean => v.steps.some((step) => step.do === 'store');
-  const moved = Object.keys(first.boxes).some((id) => {
-    const a = first.boxes[id]!;
-    const b = second.boxes[id];
-    return !b || Math.abs(a.cx - b.cx) >= 0.5 || Math.abs(a.cy - b.cy) >= 0.5 || Math.abs(a.w - b.w) >= 0.5 || Math.abs(a.h - b.h) >= 0.5;
-  });
-  if (moved && stores(before) !== stores(visual)) {
-    if (!stores(before)) return null;
-    return {why: 'the scene before keeps room under its boxes for stored rows and this one stores none, which moves every box', fix: 'Store the rows that are still there again in this scene, at "@start"'};
-  }
-  if (moved) {
-    return {why: 'the boxes are other sizes, because one of the two scenes shows a second line or a longer label that needs more height', fix: 'Give the boxes the same second lines in both scenes'};
-  }
-  return {
-    why: `its labels are drawn at ${Math.round(second.labelSize)} px and those before at ${Math.round(first.labelSize)} px, because the label with the least room differs`,
-    fix: 'Keep that label the same in both scenes',
+/** What each kind of scene is made of, as its author thinks of it. */
+const CAST: Record<ResolvedVisual['type'], string> = {diagram: 'boxes', sequence: 'actors', ring: 'ring nodes', log: 'lanes'};
+
+/** Whether two scenes declare the same things in the same places, which is how an author asks for a picture to carry on. */
+function sameCast(before: ResolvedVisual, visual: ResolvedVisual): boolean {
+  const cast = (v: ResolvedVisual): string => {
+    switch (v.type) {
+      case 'diagram':
+        return JSON.stringify([v.layout ?? 'rows', v.rows, (v.groups ?? []).map((group) => [group.id, group.members])]);
+      case 'sequence':
+        return JSON.stringify(v.actors.map((actor) => actor.id));
+      case 'ring':
+        return JSON.stringify(v.nodes.map((node) => [node.id, node.pos]));
+      case 'log':
+        return JSON.stringify(v.lanes.map((lane) => lane.id));
+    }
   };
+  return before.type === visual.type && cast(before) === cast(visual);
+}
+
+type Reason = {why: string; fix: string | null};
+
+/** The most messages a sequence may have (see the schema). */
+const MAX_MESSAGES = 9;
+
+/** Some whole numbers in words: "4", "3 or 4", "6 to 8". */
+const spanOf = (numbers: readonly number[]): string => {
+  const [low, high] = [numbers[0]!, numbers[numbers.length - 1]!];
+  if (numbers.length === 1) return String(low);
+  return high - low === numbers.length - 1 && numbers.length > 2 ? `${low} to ${high}` : `${numbers.slice(0, -1).join(', ')} or ${high}`;
+};
+
+const differ = (a: number, b: number): boolean => Math.abs(a - b) >= 0.5;
+const boxesDiffer = (a: Box | undefined, b: Box | undefined): boolean => !a || !b || differ(a.cx, b.cx) || differ(a.cy, b.cy) || differ(a.w, b.w) || differ(a.h, b.h);
+
+/** How a card differs from the same card in the scene before, in pixels: "is 12.0 px shorter and stands 6.0 px higher". */
+function difference(now: Box, was: Box, [be, stand]: ['is', 'stands'] | ['are', 'stand']): string {
+  const sizes = [
+    ...(differ(now.h, was.h) ? [`${px(Math.abs(now.h - was.h))} px ${now.h > was.h ? 'taller' : 'shorter'}`] : []),
+    ...(differ(now.w, was.w) ? [`${px(Math.abs(now.w - was.w))} px ${now.w > was.w ? 'wider' : 'narrower'}`] : []),
+  ];
+  // A card stands where its top edge is: one that only grew downwards has not moved.
+  const down = now.cy - now.h / 2 - (was.cy - was.h / 2);
+  const across = now.cx - was.cx;
+  const places = [
+    ...(differ(down, 0) ? [`${px(Math.abs(down))} px ${down < 0 ? 'higher' : 'lower'}`] : []),
+    ...(differ(across, 0) ? [`${px(Math.abs(across))} px further ${across < 0 ? 'left' : 'right'}`] : []),
+  ];
+  return [...(sizes.length > 0 ? [`${be} ${sizes.join(' and ')}`] : []), ...(places.length > 0 ? [`${stand} ${places.join(' and ')}`] : [])].join(' and ');
+}
+
+/**
+ * How the cards of a scene differ from the same cards in the scene before: all of
+ * them, when they all differ alike, or else the first that differs. Null when none does.
+ */
+function cardsMoved(cards: ReadonlyArray<{name: string; now: Box; was: Box}>, all: string): string | null {
+  const moved = cards.filter((card) => boxesDiffer(card.now, card.was));
+  const alike = moved.map((card) => difference(card.now, card.was, ['are', 'stand']));
+  if (moved.length === 0) return null;
+  if (moved.length === cards.length && alike.every((text) => text === alike[0])) return `${all} ${alike[0]} than before`;
+  return `${moved[0]!.name} ${difference(moved[0]!.now, moved[0]!.was, ['is', 'stands'])} than before`;
+}
+
+/**
+ * What keeps two scenes with the same cast from being one picture, in numbers,
+ * and what the author can do about it when that is known. Null when nothing can
+ * be done: a scene that stores more rows than the scene before needs room for
+ * them that the scene before did not keep.
+ */
+function whyRebuilt(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect): Reason | null {
+  switch (visual.type) {
+    case 'diagram':
+      return before.type === 'diagram' ? whyDiagramRebuilt(before, visual, stage) : null;
+    case 'sequence': {
+      if (before.type !== 'sequence') return null;
+      const first = layoutSequence(before, stage);
+      const second = layoutSequence(visual, stage);
+      const renamed = visual.actors.find((actor, index) => actor.label !== before.actors[index]!.label);
+      const counts = visual.messages.length === before.messages.length ? null : `it has ${plural(visual.messages.length, 'message')} and the scene before ${before.messages.length}`;
+      const cause = renamed ? `the actor ${quote(renamed.id)} is called ${quote(renamed.label)} here and ${quote(before.actors[visual.actors.indexOf(renamed)]!.label)} before` : counts;
+      // Actor cards give up size as messages are added: with how many would this scene still be the picture before it?
+      const carrying = Array.from({length: MAX_MESSAGES}, (_, index) => index + 1).filter((count) =>
+        samePicture(before, {...visual, messages: Array.from({length: count}, (_, index) => visual.messages[index % visual.messages.length]!)}, stage),
+      );
+      const fix = renamed ? 'Give the actors the same labels in both scenes' : carrying.length > 0 ? `The actors stay as they are when this scene has ${spanOf(carrying)} messages` : null;
+      const because = cause ? `, because ${cause}` : '';
+      if (differ(first.labelSize, second.labelSize)) return {why: `its actor labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px${because}`, fix};
+      const moved = cardsMoved(
+        visual.actors.map((actor) => ({name: `the card of the actor ${quote(actor.id)}`, now: second.boxes[actor.id]!, was: first.boxes[actor.id]!})),
+        'its actor cards',
+      );
+      if (moved) return {why: `${moved}${because}`, fix};
+      return {why: `the icons of its actors are drawn at ${px(second.cardScale * 100)}% of their full size and those before at ${px(first.cardScale * 100)}%${because}`, fix};
+    }
+    case 'ring': {
+      if (before.type !== 'ring') return null;
+      const first = layoutRing(before, stage);
+      const second = layoutRing(visual, stage);
+      if (differ(first.labelSize, second.labelSize)) {
+        return {why: `its node labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px`, fix: 'Give the ring nodes the same labels in both scenes'};
+      }
+      if (JSON.stringify(before.keys ?? []) !== JSON.stringify(visual.keys ?? [])) {
+        // Key labels make room for one another, so one key more or less can move the labels of the others.
+        const shift = (id: string): number => Math.hypot(second.keys[id]!.pill.cx - first.keys[id]!.pill.cx, second.keys[id]!.pill.cy - first.keys[id]!.pill.cy);
+        const shared = (visual.keys ?? []).map((key) => key.id).filter((id) => first.keys[id] && second.keys[id]);
+        const furthest = shared.reduce<string | null>((best, id) => (best === null || shift(id) > shift(best) ? id : best), null);
+        const detail =
+          furthest !== null && differ(shift(furthest), 0)
+            ? `the label of the key ${quote(furthest)} is drawn ${px(shift(furthest))} px from where it was`
+            : `it declares ${plural((visual.keys ?? []).length, 'key')} and the scene before ${(before.keys ?? []).length}`;
+        const sizes = differ(first.keyFontSize, second.keyFontSize) ? `, and key labels are drawn at ${px(second.keyFontSize)} px instead of ${px(first.keyFontSize)}` : '';
+        return {
+          why: `its keys are not those of the scene before, and key labels make room for one another: ${detail}${sizes}`,
+          fix: 'Declare the same keys, with the same labels and positions, in both scenes: a key stays out of sight until a place step puts it on the ring',
+        };
+      }
+      const node = visual.nodes.find((entry) => boxesDiffer(first.nodes[entry.id], second.nodes[entry.id]));
+      return node ? {why: `the node ${quote(node.id)} ${difference(second.nodes[node.id]!, first.nodes[node.id]!, ['is', 'stands'])} than before`, fix: null} : null;
+    }
+    case 'log': {
+      if (before.type !== 'log') return null;
+      const first = layoutLog(before, stage);
+      const second = layoutLog(visual, stage);
+      if (first.capacity !== second.capacity) {
+        return {why: `it has ${second.capacity} cells in each lane and the scene before ${first.capacity}`, fix: 'Give both scenes the same capacity'};
+      }
+      if (differ(first.labelSize, second.labelSize)) {
+        return {why: `its lane labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px`, fix: 'Give the lanes the same labels in both scenes'};
+      }
+      // A reader's pointer under the cells and a commit marker above them take room from every lane.
+      const has = (v: ResolvedLog, what: 'read' | 'commit'): boolean => v.steps.some((step) => step.do === what);
+      const markers = ['read', 'commit'] as const;
+      // The first of either needs room that the scene before did not keep: nothing to be done.
+      if (markers.some((what) => has(visual, what) && !has(before, what))) return null;
+      const dropped = markers.find((what) => has(before, what) && !has(visual, what));
+      const cause = dropped ? `, because the scene before keeps room for the marker of its ${dropped} step and this one has no such step` : '';
+      const fix = dropped ? `Repeat the ${dropped} step in this scene, at "@start": its marker then stays where it was` : null;
+      if (differ(first.cell.width, second.cell.width) || differ(first.cell.height, second.cell.height) || differ(first.cell.left, second.cell.left)) {
+        return {
+          why: `its cells are ${px(second.cell.width)} px wide and ${px(second.cell.height)} px tall from x ${px(second.cell.left)}, and those before ${px(first.cell.width)} px wide and ${px(first.cell.height)} px tall from x ${px(first.cell.left)}${cause}`,
+          fix,
+        };
+      }
+      const moved = cardsMoved(
+        visual.lanes.map((lane, index) => ({name: `the block of its lane ${quote(lane.id)}`, now: second.cards[index]!, was: first.cards[index]!})),
+        'its lane blocks',
+      );
+      if (moved) return {why: `${moved}${cause}`, fix};
+      if (differ(first.entryFont, second.entryFont)) {
+        const longest = (v: ResolvedLog): number => v.steps.reduce((most, step) => (step.do === 'append' ? Math.max(most, Array.from(step.text).length) : most), 1);
+        return {
+          why: `its entries are drawn at ${px(second.entryFont)} px and those before at ${px(first.entryFont)} px, because its longest entry has ${plural(longest(visual), 'character')} and the longest before ${longest(before)}`,
+          fix: 'Keep the longest entry the same length in both scenes',
+        };
+      }
+      return null;
+    }
+  }
+}
+
+function whyDiagramRebuilt(before: ResolvedDiagram, visual: ResolvedDiagram, stage: Rect): Reason | null {
+  const first = layoutDiagram(before, stage);
+  const second = layoutDiagram(visual, stage);
+
+  // Room for stored rows moves every box. A circle keeps none.
+  if (visual.layout !== 'circle') {
+    const kept = storedRoom(before);
+    const needed = storedRoom(visual);
+    if (needed.under.count > kept.under.count || needed.between.count > kept.between.count) return null;
+    for (const where of ['under', 'between'] as const) {
+      const was = kept[where];
+      const now = needed[where];
+      if (now.count === was.count || was.id === null) continue;
+      const place = where === 'under' ? 'under its last row' : 'between its rows';
+      return {
+        why: `the scene before keeps room for ${plural(was.count, 'stored row')} ${place}, for ${quote(was.id)}, and this one for ${now.count === 0 ? 'none' : now.count}, which moves every box`,
+        fix: `Store ${was.count === 1 ? 'that row' : `those ${was.count} rows`} under ${quote(was.id)} again in this scene, at "@start"`,
+      };
+    }
+  }
+
+  // With the same room for stored rows, a box only changes size when its text needs another height.
+  const resized = visual.nodes.find((node) => boxesDiffer(first.boxes[node.id], second.boxes[node.id]));
+  if (resized) {
+    const was = first.boxes[resized.id]!;
+    const now = second.boxes[resized.id]!;
+    const [taller, layout, scene] = now.h > was.h ? [visual, second, 'this scene'] : [before, first, 'the scene before'];
+    // The text that needs the most height in the row that grew, measured as the layout measures it.
+    const row = visual.rows.find((ids) => ids.includes(resized.id)) ?? [resized.id];
+    const texts = nodeTexts(taller).filter(({id}) => layout.boxes[id]);
+    const labelMax = sharedLabelSize(texts.map(({id, label, sub}) => ({label, sub, width: layout.boxes[id]!.w})));
+    const tallest = texts
+      .filter(({id}) => row.includes(id))
+      .map((text) => ({...text, fitted: fitCardText(text.label, layout.boxes[text.id]!.w, text.sub, {labelMax})}))
+      .reduce((a, b) => (a.fitted.height >= b.fitted.height ? a : b));
+    const sizes = `${quote(resized.id)} is ${px(now.h)} px tall and was ${px(was.h)}`;
+    if (tallest.sub) {
+      return {
+        why: `its boxes are not the size of those before (${sizes}), because ${quote(tallest.id)} has the second line ${quote(tallest.sub)} in ${scene}`,
+        fix: `Give ${quote(tallest.id)} that second line in both scenes, or in neither`,
+      };
+    }
+    if (tallest.fitted.label.lines.length > 1) {
+      return {
+        why: `its boxes are not the size of those before (${sizes}), because the label ${quote(tallest.label)} takes two lines in ${scene}`,
+        fix: 'Use that label in both scenes, or shorten it until it fits on one line',
+      };
+    }
+    return {why: `its boxes are not the size of those before (${sizes})`, fix: null};
+  }
+
+  if (differ(first.labelSize, second.labelSize)) {
+    const [smaller, layout, scene] = second.labelSize < first.labelSize ? [visual, second, 'this scene'] : [before, first, 'the scene before'];
+    return {
+      why: `its labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px, because the label ${quote(tightestLabel(smaller, layout).label)} in ${scene} has the least room of all`,
+      fix: 'Use that label in both scenes, or shorten it until the size is the same',
+    };
+  }
+  if (differ(first.scale * 100, second.scale * 100)) {
+    return {why: `its icons are drawn at ${px(second.scale * 100)}% of their full size and those before at ${px(first.scale * 100)}%`, fix: null};
+  }
+  return null;
 }

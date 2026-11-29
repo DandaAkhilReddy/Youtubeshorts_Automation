@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
+import {LANGUAGES} from '../../src/core/languages';
 import type {Storyboard} from '../../src/core/storyboard';
+import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
 import {lintStoryboard} from '../../src/video/lint';
 
@@ -35,6 +37,24 @@ const fourTools = (labels: string[], extra: Partial<Extract<Visual, {type: 'diag
   edges: tools.map((id) => ({from: 'agent', to: id})),
   ...extra,
 });
+
+const stack: Extract<Visual, {type: 'diagram'}> = {
+  type: 'diagram',
+  rows: [['user', 'llm'], ['host'], ['tool', 'db']],
+  nodes: [
+    {id: 'user', kind: 'user', label: 'User'},
+    {id: 'llm', kind: 'llm', label: 'LLM'},
+    {id: 'host', kind: 'agent', label: 'Host'},
+    {id: 'tool', kind: 'tool', label: 'Tool'},
+    {id: 'db', kind: 'database', label: 'Orders DB'},
+  ],
+  edges: [
+    {from: 'user', to: 'llm'},
+    {from: 'llm', to: 'host'},
+    {from: 'host', to: 'tool'},
+    {from: 'host', to: 'db'},
+  ],
+};
 
 describe('lintStoryboard: diagrams', () => {
   it('has nothing to say about a diagram that fits', () => {
@@ -154,7 +174,7 @@ describe('lintStoryboard: diagrams', () => {
     }
   });
 
-  it('leaves a badge alone when the arrow under it is never drawn, or has no head at that end', () => {
+  it('leaves a badge alone when the arrow under it is never drawn', () => {
     const base = fourTools(['search', 'refund', 'cancel', 'Grader']);
     if (base.type !== 'diagram') throw new Error('expected a diagram');
     const badge = {at: '@start', do: 'badge', id: 't2', text: 'wrong tool'} as const;
@@ -162,29 +182,22 @@ describe('lintStoryboard: diagrams', () => {
     expect(warnings({...base, edges: hidden, steps: [badge]})).toEqual([]);
     // A message that travels over the hidden arrow draws it.
     expect(warnings({...base, edges: hidden, steps: [badge, {at: '@60%', do: 'send', path: ['agent', 't2']}]}).join('\n')).toMatch(/covers the head of the arrow/);
-    // An arrow that leaves the badged box upwards starts under the badge, but its head is at the other end.
-    const upward = base.edges!.map((edge) => (edge.to === 't2' ? {from: 't2', to: 'agent'} : edge));
-    expect(warnings({...base, edges: upward, steps: [badge]})).toEqual([]);
-    expect(warnings({...base, edges: upward.map((edge) => (edge.from === 't2' ? {...edge, both: true} : edge)), steps: [badge]})).toHaveLength(1);
   });
 
-  const stack: Extract<Visual, {type: 'diagram'}> = {
-    type: 'diagram',
-    rows: [['user', 'llm'], ['host'], ['tool', 'db']],
-    nodes: [
-      {id: 'user', kind: 'user', label: 'User'},
-      {id: 'llm', kind: 'llm', label: 'LLM'},
-      {id: 'host', kind: 'agent', label: 'Host'},
-      {id: 'tool', kind: 'tool', label: 'Tool'},
-      {id: 'db', kind: 'database', label: 'Orders DB'},
-    ],
-    edges: [
-      {from: 'user', to: 'llm'},
-      {from: 'llm', to: 'host'},
-      {from: 'host', to: 'tool'},
-      {from: 'host', to: 'db'},
-    ],
-  };
+  it('says when an arrow that leaves a badged box upwards starts under the badge, and how long the badge may be', () => {
+    const base = fourTools(['search', 'refund', 'cancel', 'Grader']);
+    if (base.type !== 'diagram') throw new Error('expected a diagram');
+    const badge = (text: string) => ({at: '@start', do: 'badge', id: 't2', text}) as const;
+    const upward = base.edges!.map((edge) => (edge.to === 't2' ? {from: 't2', to: 'agent'} : edge));
+    const found = warnings({...base, edges: upward, steps: [badge('wrong tool')]});
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^scenes\[0\]\.visual\.steps\[0\]: the arrow between "t2" and "agent" starts under the badge "wrong tool" on "t2"\. Keep it to (\d) characters, or say it with the box's second line\.$/);
+    const room = Number(/Keep it to (\d) characters/.exec(found[0]!)![1]);
+    expect(warnings({...base, edges: upward, steps: [badge('wrong tool'.slice(0, room))]})).toEqual([]);
+    // With a head at that end too, it is the head the badge covers.
+    expect(warnings({...base, edges: upward.map((edge) => (edge.from === 't2' ? {...edge, both: true} : edge)), steps: [badge('wrong tool')]}).join('\n')).toMatch(/covers the head of the arrow between it and "agent"/);
+  });
+
 
   it('has nothing to say about labelled messages between rows', () => {
     expect(
@@ -263,7 +276,7 @@ describe('lintStoryboard: diagrams', () => {
       ],
     };
     const found = warnings(row);
-    expect(found).toEqual(['scenes[0].visual.edges[1]: the arrow between "a" and "c" runs behind the box "b". Join boxes that are in neighbouring rows, or next to each other in one row.']);
+    expect(found).toEqual(['scenes[0].visual.edges[1]: the arrow between "a" and "c" runs behind the box "b". Join boxes that are next to each other in one row, or roughly one above the other in neighbouring rows.']);
   });
 
   it('warns about an arrow drawn through the title of a group, and about a note placed on an arrow', () => {
@@ -273,10 +286,424 @@ describe('lintStoryboard: diagrams', () => {
 
     const noted = warnings({...stack, steps: [{at: '@50%', do: 'note', text: 'Single point of failure', near: 'host'}]});
     expect(noted).toHaveLength(1);
-    expect(noted[0]).toMatch(/steps\[0\]: the note near "host" is drawn over the end of the arrow between it and "llm"\. Leave out "near"/);
+    expect(noted[0]).toMatch(/steps\[0\]: the note near "host" is drawn over the head of the arrow between it and "llm"\. Leave out "near"/);
     // Nothing enters a box of the first row from above.
     expect(warnings({...stack, steps: [{at: '@50%', do: 'note', text: 'Single point of failure', near: 'user'}]})).toEqual([]);
     expect(warnings({...stack, steps: [{at: '@50%', do: 'note', text: 'Single point of failure'}]})).toEqual([]);
+  });
+});
+
+type Narration = {en: string; hi?: string};
+
+const LONG = 'One sentence for the first scene, long enough to give it some time on screen.';
+
+/** A storyboard of these scenes and a closing one, in English and, when the first scene has it, in Hindi. */
+const story = (scenes: Array<{visual: Visual; narration?: Narration}>): Storyboard => {
+  const hindi = scenes[0]?.narration?.hi !== undefined;
+  const result = validateStoryboard({
+    schemaVersion: 1,
+    topicId: 'lint-probe',
+    title: 'Lint Probe',
+    scenes: [
+      ...scenes.map((scene, index) => ({id: `s${index}`, visual: scene.visual, narration: scene.narration ?? {en: LONG}})),
+      {
+        id: 'end',
+        visual: {type: 'diagram', rows: [['x']], nodes: [{id: 'x', kind: 'box', label: 'End'}]},
+        narration: {en: 'And a second sentence that closes the probe.', ...(hindi ? {hi: 'और एक आख़िरी वाक्य, जो इसे ख़त्म करता है।'} : {})},
+      },
+    ],
+    youtube: {en: {title: 'Lint probe', description: 'Probe.', tags: [], hashtags: []}, ...(hindi ? {hi: {title: 'Lint probe', description: 'Probe.', tags: [], hashtags: []}} : {})},
+  });
+  if (!result.ok) throw new Error(`probe is not a valid storyboard: ${JSON.stringify(result.issues)}`);
+  return result.storyboard;
+};
+
+/** What the lint says about one scene of a storyboard, path first. */
+const said = (board: Storyboard, scene = 0, options = {}): string[] =>
+  lintStoryboard(board, options)
+    .filter((issue) => issue.path.startsWith(`scenes[${scene}]`))
+    .map((issue) => `${issue.path}: ${issue.message}`);
+
+const server = (id: string) => ({id, kind: 'server' as const, label: id.toUpperCase()});
+
+describe('lintStoryboard: what is drawn over what, as the scene is played', () => {
+  const services: Extract<Visual, {type: 'diagram'}> = {
+    type: 'diagram',
+    rows: [
+      ['web', 'app', 'cli'],
+      ['auth', 'orders', 'search'],
+    ],
+    nodes: [
+      {id: 'web', kind: 'client', label: 'Web'},
+      {id: 'app', kind: 'mobile', label: 'App'},
+      {id: 'cli', kind: 'client', label: 'CLI'},
+      {id: 'auth', kind: 'service', label: 'Auth'},
+      {id: 'orders', kind: 'service', label: 'Orders'},
+      {id: 'search', kind: 'service', label: 'Search'},
+    ],
+    edges: [
+      {from: 'app', to: 'auth'},
+      {from: 'app', to: 'orders', label: 'gRPC'},
+      {from: 'app', to: 'search', label: 'REST'},
+      {from: 'orders', to: 'search'},
+    ],
+  };
+
+  it('plays the first scene with its boxes in from the first frame, so a message at "@start" is checked like any other', () => {
+    // The seventh box pops in last but one, while the message from it is already on its way.
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const eight: Visual = {type: 'diagram', rows: [ids.slice(0, 4), ids.slice(4)], nodes: ids.map(server), edges: [{from: 'g', to: 'h'}]};
+    const at = (cue: string): string[] => said(story([{visual: {...eight, steps: [{at: cue, do: 'send', path: ['g', 'h'], label: 'sync'}]}}]));
+    expect(at('@start')).toEqual([
+      'scenes[0].visual.steps[0]: the message label "sync" is drawn over the box "g" on its way from "g" to "h". A label rides beside its dot, so it only has room between two neighbouring rows, on an arrow from a box to one roughly below or above it. Send this message without a label, or say it with a note.',
+    ]);
+    expect(at('@50%')).toEqual(at('@start'));
+  });
+
+  it('plays a carried scene from before its first frame, with its arrows standing, so a message at "@start" is checked like any other', () => {
+    const at = (cue: string): string[] => said(story([{visual: services}, {visual: {...services, steps: [{at: cue, do: 'send', path: ['app', 'orders'], label: 'order 42'}]}}]), 1);
+    const advice = 'Label the message or the arrow, not both.';
+    expect(at('@start')).toEqual([
+      `scenes[1].visual.steps[0]: the message label "order 42" is drawn over the arrow label "gRPC" between "app" and "orders" on its way from "app" to "orders". ${advice}`,
+      `scenes[1].visual.steps[0]: the message label "order 42" is drawn over the arrow label "REST" between "app" and "search" on its way from "app" to "orders". ${advice}`,
+    ]);
+    expect(at('@60%')).toEqual(at('@start'));
+  });
+
+  it('plays every scene in every language the storyboard has, and names the languages a warning holds in when not all', () => {
+    const visual: Visual = {
+      type: 'diagram',
+      rows: [['client'], ['server']],
+      nodes: [
+        {id: 'client', kind: 'client', label: 'Client'},
+        {id: 'server', kind: 'server', label: 'Server'},
+      ],
+      edges: [{from: 'client', to: 'server'}],
+      steps: [
+        {at: 'send', do: 'send', path: ['client', 'server'], label: 'GET /cart'},
+        {at: 'busy', do: 'badge', id: 'server', text: 'busy', color: 'amber'},
+      ],
+    };
+    // Hindi says "busy" right after "GET": the badge pops up while the message is still on its way.
+    const board = story([
+      {
+        visual,
+        narration: {
+          en: 'Here is a client above one server. The client {send}sends a GET to the {busy}busy server, and then it waits a long while for the answer to come back up.',
+          hi: 'यहाँ एक client है और उसके नीचे एक server है। Client एक {send}GET {busy}busy server को भेजता है, और फिर जवाब आने का काफ़ी देर इंतज़ार करता है।',
+        },
+      },
+    ]);
+    const fact = 'scenes[0].visual.steps[0]: the message label "GET /cart" is drawn over the badge "busy" on "server" on its way from "client" to "server"';
+    const advice = 'Set the badge from a later cue, once the message has arrived, or send the message without a label.';
+    expect(said(board)).toEqual([`${fact} (in Hindi). ${advice}`]);
+    // Given the timing of one language, such as that of a recorded take, it plays that language alone.
+    expect(said(board, 0, {timing: estimateTiming(board, 'en')})).toEqual([]);
+    expect(said(board, 0, {timing: estimateTiming(board, 'hi')})).toEqual([`${fact}. ${advice}`]);
+  });
+
+  it('says nothing about two things the layout puts together but that are never on screen together', () => {
+    // The guide's way to prepare a picture for the next scene: the box that comes later is declared hidden.
+    const direct: Visual = {
+      type: 'diagram',
+      rows: [['app'], ['cache'], ['db']],
+      nodes: [
+        {id: 'app', kind: 'server', label: 'App'},
+        {id: 'cache', kind: 'cache', label: 'Cache', hidden: true},
+        {id: 'db', kind: 'database', label: 'Orders DB'},
+      ],
+      edges: [
+        {from: 'app', to: 'db'},
+        {from: 'app', to: 'cache', hidden: true},
+        {from: 'cache', to: 'db', hidden: true},
+      ],
+      steps: [{at: '@40%', do: 'send', path: ['app', 'db'], count: 3}],
+    };
+    if (direct.type !== 'diagram') throw new Error('expected a diagram');
+    const cached: Visual = {
+      ...direct,
+      nodes: direct.nodes.map(({hidden: _, ...node}) => node),
+      edges: [
+        {from: 'app', to: 'db', hidden: true},
+        {from: 'app', to: 'cache'},
+        {from: 'cache', to: 'db'},
+      ],
+      steps: [{at: '@40%', do: 'send', path: ['app', 'cache', 'db']}],
+    };
+    expect(lintStoryboard(story([{visual: direct}, {visual: cached}]))).toEqual([]);
+    // With the cache shown, the direct arrow does run behind it.
+    expect(warnings({...direct, nodes: direct.nodes.map(({hidden: _, ...node}) => node)})).toEqual([
+      'scenes[0].visual.edges[0]: the arrow between "app" and "db" runs behind the box "cache". Join boxes that are next to each other in one row, or roughly one above the other in neighbouring rows.',
+    ]);
+
+    // An arrow hidden as the scene starts.
+    const row: Visual = {type: 'diagram', rows: [['a', 'b', 'c']], nodes: ['a', 'b', 'c'].map(server), edges: [{from: 'a', to: 'c'}]};
+    expect(warnings({...row, steps: [{at: '@start', do: 'hide', ids: ['a>c']}]})).toEqual([]);
+
+    // A badge taken off before the arrow under it is shown.
+    const base = fourTools(['search', 'refund', 'cancel', 'Grader']);
+    if (base.type !== 'diagram') throw new Error('expected a diagram');
+    const hidden = base.edges!.map((edge) => (edge.to === 't2' ? {...edge, hidden: true} : edge));
+    const badge = {at: '@start', do: 'badge', id: 't2', text: 'wrong tool'} as const;
+    expect(warnings({...base, edges: hidden, steps: [badge, {at: '@30%', do: 'badge', id: 't2', text: ''}, {at: '@80%', do: 'show', ids: ['agent>t2']}]})).toEqual([]);
+    expect(warnings({...base, edges: hidden, steps: [badge, {at: '@80%', do: 'show', ids: ['agent>t2']}]}).join('\n')).toMatch(/covers the head of the arrow/);
+
+    // A group that is never shown, and a note that is gone before the arrow under it is drawn.
+    expect(warnings({...stack, groups: [{id: 'servers', label: 'MCP servers here', members: ['tool', 'db'], hidden: true}]})).toEqual([]);
+    const late = {...stack, edges: stack.edges!.map((edge) => (edge.to === 'host' ? {...edge, hidden: true} : edge))};
+    expect(warnings({...late, steps: [{at: '@5%', do: 'note', text: 'Single point of failure', near: 'host'}, {at: '@95%', do: 'show', ids: ['llm>host']}]})).toEqual([]);
+  });
+
+  it('measures a badge against the arrowhead as both are drawn, so a badge clear of the head is not reported', () => {
+    // One box above two: each badge stands about 10 px clear of the head of the arrow into its box.
+    const diamond: Visual = {
+      type: 'diagram',
+      rows: [['a'], ['b', 'c'], ['d']],
+      nodes: ['a', 'b', 'c', 'd'].map(server),
+      edges: [
+        {from: 'a', to: 'b'},
+        {from: 'a', to: 'c'},
+      ],
+      steps: [
+        {at: '@start', do: 'badge', id: 'b', text: 'primary'},
+        {at: '@start', do: 'badge', id: 'c', text: 'primary'},
+      ],
+    };
+    expect(warnings(diamond)).toEqual([]);
+  });
+
+  it('says a badge crowds an arrow when it only reaches it while its box is drawn larger, and how long it may be then', () => {
+    const tight: Extract<Visual, {type: 'diagram'}> = {
+      type: 'diagram',
+      rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+      nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map(server),
+      edges: [
+        {from: 'b1', to: 'c1'},
+        {from: 'c1', to: 'e1'},
+        {from: 'd1', to: 'e1'},
+        {from: 'e1', to: 'f1'},
+      ],
+    };
+    const badge = (text: string) => ({at: '@start', do: 'badge', id: 'c1', text}) as const;
+    const glow = {at: '@40%', do: 'highlight' as const, ids: ['c1']};
+    expect(warnings({...tight, steps: [badge('leader')]})).toEqual([]);
+    const found = warnings({...tight, steps: [badge('leader'), glow]});
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(
+      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1" just behind its head: it covers part of it while the box is drawn a little larger, as it is when it pulses, glows or changes\. Keep it to (\d) characters, or say it with the box's second line\.$/,
+    );
+    const room = Number(/Keep it to (\d) characters/.exec(found[0]!)![1]);
+    expect(warnings({...tight, steps: [badge('leader'.slice(0, room)), glow]})).toEqual([]);
+  });
+
+  it('warns about a message label drawn over the tick a message before it left', () => {
+    const visual: Visual = {
+      type: 'diagram',
+      rows: [['client'], ['api'], ['db', 'cache']],
+      nodes: [
+        {id: 'client', kind: 'client', label: 'Client'},
+        {id: 'api', kind: 'server', label: 'API'},
+        {id: 'db', kind: 'database', label: 'Orders DB'},
+        {id: 'cache', kind: 'cache', label: 'Cache'},
+      ],
+      edges: [
+        {from: 'client', to: 'api'},
+        {from: 'api', to: 'db'},
+        {from: 'api', to: 'cache'},
+      ],
+      steps: [
+        {at: 'ask', do: 'send', path: ['client', 'api'], label: 'GET /cart', outcome: 'ok'},
+        {at: 'read', do: 'send', path: ['api', 'cache'], label: 'lookup cart'},
+      ],
+    };
+    const narration = {en: 'A shopper opens the cart page, so the client {ask}asks the API. It {read}reads the cache first, because the cache is much faster than the database behind it.'};
+    expect(said(story([{visual, narration}]))).toEqual([
+      'scenes[0].visual.steps[1]: the message label "lookup cart" is drawn over the tick on "api" on its way from "api" to "cache". Send this message from a later cue, about a second after the one before it has arrived, or without a label.',
+    ]);
+  });
+
+  it('tests a note about a box against everything drawn where it stands while it is up', () => {
+    const advice = 'Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.';
+    // A long note above a box no arrow enters reaches the head of the arrow into the box beside it, and the label of a message on its way there.
+    const wide: Visual = {
+      type: 'diagram',
+      rows: [['lb'], ['cache', 's1', 's2']],
+      nodes: [
+        {id: 'lb', kind: 'loadbalancer', label: 'Balancer'},
+        {id: 'cache', kind: 'cache', label: 'Cache'},
+        {id: 's1', kind: 'server', label: 'Server 1'},
+        {id: 's2', kind: 'server', label: 'Server 2'},
+      ],
+      edges: [
+        {from: 'lb', to: 's1'},
+        {from: 'lb', to: 's2'},
+        {from: 's1', to: 'cache'},
+      ],
+      steps: [
+        {at: 'note', do: 'note', text: 'Cache answers most reads', near: 'cache'},
+        {at: 'go', do: 'send', path: ['lb', 's1'], label: 'req 7'},
+      ],
+    };
+    const narration = {en: 'The balancer feeds two servers, and beside them a {note}cache answers most reads. One {go}request comes down to the first server while the note is still up there.'};
+    expect(said(story([{visual: wide, narration}]))).toEqual([
+      `scenes[0].visual.steps[0]: the note near "cache" is drawn over the head of the arrow between "lb" and "s1". ${advice}`,
+      'scenes[0].visual.steps[1]: the message label "req 7" is drawn under the note "Cache answers most reads" near "cache" on its way from "lb" to "s1". Leave out "near", so that the note goes in the strip under the diagram, or send the message without a label.',
+    ]);
+
+    // The title of a group and a badge above the box.
+    const grouped: Visual = {
+      type: 'diagram',
+      rows: [['host'], ['search', 'refund']],
+      nodes: [
+        {id: 'host', kind: 'agent', label: 'Host'},
+        {id: 'search', kind: 'tool', label: 'search'},
+        {id: 'refund', kind: 'tool', label: 'refund'},
+      ],
+      edges: [{from: 'host', to: 'refund'}],
+      groups: [{id: 'g', label: 'Server', members: ['search', 'refund']}],
+      steps: [
+        {at: '@20%', do: 'badge', id: 'search', text: 'new'},
+        {at: '@50%', do: 'note', text: 'Single point of failure', near: 'search'},
+      ],
+    };
+    expect(warnings(grouped)).toEqual([
+      `scenes[0].visual.steps[1]: the note near "search" is drawn over the badge "new" on "search". ${advice}`,
+      `scenes[0].visual.steps[1]: the note near "search" is drawn over the title of the group "Server". ${advice}`,
+    ]);
+
+    // The label of the arrow that comes down to the box.
+    const tower: Visual = {
+      type: 'diagram',
+      rows: [['a'], ['b']],
+      nodes: ['a', 'b'].map(server),
+      edges: [{from: 'a', to: 'b', label: 'HTTP'}],
+      steps: [{at: '@40%', do: 'note', text: 'Plain text', near: 'b'}],
+    };
+    expect(warnings(tower)).toEqual([
+      `scenes[0].visual.steps[0]: the note near "b" is drawn over the head of the arrow between it and "a". ${advice}`,
+      `scenes[0].visual.steps[0]: the note near "b" is drawn over the arrow label "HTTP" between "a" and "b". ${advice}`,
+    ]);
+  });
+
+  it('names the step as the author listed it, also when identical steps are listed out of time order', () => {
+    const visual: Visual = {
+      type: 'diagram',
+      rows: [['lb'], ['s1', 's2']],
+      nodes: [
+        {id: 'lb', kind: 'loadbalancer', label: 'Balancer'},
+        {id: 's1', kind: 'server', label: 'Server 1'},
+        {id: 's2', kind: 'server', label: 'Server 2'},
+      ],
+      edges: [
+        {from: 'lb', to: 's1'},
+        {from: 'lb', to: 's2'},
+      ],
+      // Listed first, sent last, after the badge has gone; listed third, sent first, while the badge is up.
+      steps: [
+        {at: 'late', do: 'send', path: ['lb', 's1'], label: 'write 7'},
+        {at: '@start', do: 'badge', id: 's1', text: 'primary', color: 'green'},
+        {at: 'early', do: 'send', path: ['lb', 's1'], label: 'write 7'},
+        {at: 'gone', do: 'badge', id: 's1', text: ''},
+      ],
+    };
+    const narration = {en: 'The first machine is the primary, so an {early}early write goes to it. Then its badge is {gone}gone for good, and a much {late}later write follows the same road once more.'};
+    expect(said(story([{visual, narration}]))).toEqual([
+      'scenes[0].visual.steps[2]: the message label "write 7" is drawn over the badge "primary" on "s1" on its way from "lb" to "s1". Set the badge from a later cue, once the message has arrived, or send the message without a label.',
+    ]);
+  });
+
+  it('reports a chord of a circle that runs behind a box, however little of the box it crosses', () => {
+    const ids = Array.from({length: 10}, (_, index) => `n${index}`);
+    const ring: Visual = {
+      type: 'diagram',
+      layout: 'circle',
+      rows: [ids.slice(0, 4), ids.slice(4, 8), ids.slice(8)],
+      nodes: ids.map(server),
+      edges: [
+        {from: 'n1', to: 'n9'},
+        {from: 'n4', to: 'n6'},
+        {from: 'n2', to: 'n3'},
+      ],
+    };
+    const advice = 'Join boxes that are next to each other on the circle, or use fewer boxes.';
+    expect(warnings(ring)).toEqual([
+      `scenes[0].visual.edges[0]: the arrow between "n1" and "n9" runs behind the box "n0". ${advice}`,
+      `scenes[0].visual.edges[1]: the arrow between "n4" and "n6" runs behind the box "n5". ${advice}`,
+    ]);
+  });
+
+  it('says how long a group title may be, and which member could stand under it instead, and both work', () => {
+    const tools: Extract<Visual, {type: 'diagram'}> = {
+      type: 'diagram',
+      rows: [['host'], ['search', 'refund', 'cancel']],
+      nodes: [{id: 'host', kind: 'agent', label: 'Host'}, ...['search', 'refund', 'cancel'].map((id) => ({id, kind: 'tool' as const, label: id}))],
+      edges: [{from: 'host', to: 'search'}],
+      groups: [{id: 'g', label: 'MCP Server', members: ['search', 'refund', 'cancel']}],
+    };
+    expect(warnings(tools)).toEqual([
+      'scenes[0].visual.groups[0]: the arrow between "host" and "search" is drawn through the title "MCP Server" of its group. Keep the title to 7 characters, or list "refund" before "search" in its row.',
+    ]);
+    expect(warnings({...tools, groups: [{id: 'g', label: 'Servers', members: ['search', 'refund', 'cancel']}]})).toEqual([]);
+    expect(warnings({...tools, rows: [['host'], ['refund', 'search', 'cancel']]})).toEqual([]);
+    // With an arrow into every member, only the length is left to change.
+    expect(warnings({...tools, edges: ['search', 'refund', 'cancel'].map((id) => ({from: 'host', to: id}))})).toEqual([
+      'scenes[0].visual.groups[0]: the arrow between "host" and "search" is drawn through the title "MCP Server" of its group. Keep the title to 7 characters.',
+    ]);
+  });
+
+  it('advises taking a badge off before a message leaves the badged box', () => {
+    const visual: Extract<Visual, {type: 'diagram'}> = {
+      type: 'diagram',
+      rows: [['u1'], ['v1']],
+      nodes: [
+        {id: 'u1', kind: 'client', label: 'Client'},
+        {id: 'v1', kind: 'server', label: 'Server'},
+      ],
+      edges: [{from: 'u1', to: 'v1'}],
+      steps: [
+        {at: '@start', do: 'badge', id: 'v1', text: 'busy', color: 'amber'},
+        {at: '@60%', do: 'send', path: ['v1', 'u1'], label: 'reply'},
+      ],
+    };
+    expect(warnings(visual)).toEqual([
+      'scenes[0].visual.steps[1]: the message label "reply" is drawn over the badge "busy" on "v1" on its way from "v1" to "u1". Take the badge off before the message leaves (a badge step with an empty text), or send the message without a label.',
+    ]);
+    expect(warnings({...visual, steps: [...(visual.steps ?? []), {at: '@40%', do: 'badge', id: 'v1', text: ''}]})).toEqual([]);
+  });
+
+  it('warns about a message label on a circle where it lies on a box, and not where it has room', () => {
+    const ring = (from: string, to: string): Visual => ({
+      type: 'diagram',
+      layout: 'circle',
+      rows: [['n0', 'n1', 'n2', 'n3']],
+      nodes: ['n0', 'n1', 'n2', 'n3'].map(server),
+      edges: [{from, to}],
+      steps: [{at: '@50%', do: 'send', path: [from, to], label: 'ok'}],
+    });
+    const found = warnings(ring('n0', 'n1'));
+    expect(found.length).toBeGreaterThan(0);
+    for (const warning of found) {
+      expect(warning).toMatch(/^scenes\[0\]\.visual\.steps\[0\]: the message label "ok" is drawn over the box "n[01]" on its way from "n0" to "n1"\. On a circle the boxes leave no room for a label beside an arrow\./);
+    }
+    // Straight down the middle of the circle there is room.
+    expect(warnings(ring('n0', 'n2'))).toEqual([]);
+  });
+
+  it('warns about the label of a broadcast only where it rides: beside the message to the first box it names', () => {
+    const fan: Extract<Visual, {type: 'diagram'}> = {
+      type: 'diagram',
+      rows: [['a', 'b'], ['c', 'd']],
+      nodes: ['a', 'b', 'c', 'd'].map(server),
+      edges: [
+        {from: 'a', to: 'b'},
+        {from: 'a', to: 'c'},
+        {from: 'a', to: 'd'},
+      ],
+    };
+    expect(warnings({...fan, steps: [{at: '@50%', do: 'broadcast', from: 'a', to: ['c', 'b'], label: 'ping'}]})).toEqual([]);
+    const sideways = warnings({...fan, steps: [{at: '@50%', do: 'broadcast', from: 'a', to: ['b', 'c'], label: 'ping'}]});
+    expect(sideways.length).toBeGreaterThan(0);
+    for (const warning of sideways) expect(warning).toMatch(/the message label "ping" is drawn over the box "[ab]" on its way from "a" to "b"/);
   });
 });
 
@@ -310,7 +737,9 @@ describe('lintStoryboard: a scene that repeats the boxes of the one before', () 
     const storing: Visual = {...base, steps: [{at: '@50%', do: 'store', id: 't1', text: 'run 1 pass'}]};
     const found = pair(storing, base);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/^this scene shows the same boxes as the scene before it, but the picture fades out and is built again instead of carrying on: the scene before keeps room under its boxes for stored rows and this one stores none, which moves every box\. Store the rows that are still there again in this scene, at "@start"\.$/);
+    expect(found[0]).toBe(
+      'this scene shows the same boxes as the scene before it, but the picture fades out and is built again instead of carrying on: the scene before keeps room for 1 stored row under its last row, for "t1", and this one for none, which moves every box. Store that row under "t1" again in this scene, at "@start".',
+    );
     expect(pair(storing, {...base, steps: [{at: '@start', do: 'store', id: 't1', text: 'run 1 pass'}]})).toEqual([]);
     // A scene that starts to store rows needs room the scene before did not keep: nothing to be done, nothing said.
     expect(pair(base, storing)).toEqual([]);
@@ -320,12 +749,87 @@ describe('lintStoryboard: a scene that repeats the boxes of the one before', () 
     const renamed: Visual = {...base, nodes: base.nodes.map((node) => (node.id === 't4' ? {...node, label: 'Orchestrator'} : node))};
     const found = pair(base, renamed).filter((message) => message.startsWith('this scene shows the same boxes'));
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/its labels are drawn at \d+ px and those before at \d+ px, because the label with the least room differs\. Keep that label the same in both scenes\./);
+    expect(found[0]).toMatch(/its labels are drawn at \d+\.\d px and those before at 42\.0 px, because the label "Orchestrator" in this scene has the least room of all\. Use that label in both scenes, or shorten it until the size is the same\.$/);
   });
 
   it('has nothing to say about a scene with other boxes', () => {
     const other: Visual = {...base, rows: [['agent'], ['t2', 't1', 't3', 't4']]};
     expect(pair(base, other)).toEqual([]);
+  });
+
+  it('counts the stored rows each scene keeps room for, and keeps quiet when the later one needs more', () => {
+    const db: Extract<Visual, {type: 'diagram'}> = {
+      type: 'diagram',
+      rows: [['app'], ['db']],
+      nodes: [
+        {id: 'app', kind: 'server', label: 'App'},
+        {id: 'db', kind: 'database', label: 'Orders DB'},
+      ],
+      edges: [{from: 'app', to: 'db'}],
+    };
+    const stored = (count: number, at: string): Visual => ({...db, steps: Array.from({length: count}, (_, index) => ({at, do: 'store' as const, id: 'db', text: `order ${index + 1}`}))});
+    expect(pair(stored(3, '@50%'), stored(1, '@start'))).toEqual([
+      'this scene shows the same boxes as the scene before it, but the picture fades out and is built again instead of carrying on: the scene before keeps room for 3 stored rows under its last row, for "db", and this one for 1, which moves every box. Store those 3 rows under "db" again in this scene, at "@start".',
+    ]);
+    expect(pair(stored(3, '@50%'), stored(3, '@start'))).toEqual([]);
+    // Room the scene before did not keep cannot be made without moving its boxes: there is nothing to advise.
+    expect(pair(stored(1, '@50%'), stored(3, '@start'))).toEqual([]);
+  });
+
+  it('names a label whose second line changes the height of the boxes', () => {
+    const renamed: Visual = {...base, nodes: base.nodes.map((node) => (node.id === 't2' ? {...node, label: 'Refund Orders'} : node))};
+    const found = pair(base, renamed);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/: its boxes are not the size of those before \("t\d" is \d+\.\d px tall and was \d+\.\d\), because the label "Refund Orders" takes two lines in this scene\. Use that label in both scenes, or shorten it until it fits on one line\.$/);
+  });
+
+  it('says in numbers why a sequence, a ring or a log that keeps its cast is built again, and the advice works', () => {
+    const actors = (label: string): Visual => ({
+      type: 'sequence',
+      actors: [
+        {id: 'u', kind: 'user', label: 'User'},
+        {id: 'h', kind: 'agent', label: 'Host'},
+        {id: 'c', kind: 'client', label: 'Client'},
+        {id: 's', kind: 'mcp', label},
+      ],
+      messages: [{at: '@start', from: 'u', to: 'h', label: 'ask'}],
+    });
+    expect(pair(actors('Server'), actors('MCP Server'))).toEqual([
+      expect.stringMatching(
+        /^this scene shows the same actors as the scene before it, but the picture fades out and is built again instead of carrying on: its actor cards are \d+\.\d px taller and stand \d+\.\d px higher than before, because the actor "s" is called "MCP Server" here and "Server" before\. Give the actors the same labels in both scenes\.$/,
+      ),
+    ]);
+    expect(pair(actors('MCP Server'), actors('MCP Server'))).toEqual([]);
+
+    const ring = (keys: Array<{id: string; label: string; pos: number}>): Visual => ({
+      type: 'ring',
+      nodes: [
+        {id: 'a', label: 'Cache A', pos: 10},
+        {id: 'b', label: 'Cache B', pos: 130},
+        {id: 'c', label: 'Cache C', pos: 250},
+      ],
+      keys,
+    });
+    const key = {id: 'k1', label: 'user:1', pos: 60};
+    const more = [key, {id: 'k2', label: 'user:2', pos: 80}];
+    expect(pair(ring([key]), ring(more))).toEqual([
+      'this scene shows the same ring nodes as the scene before it, but the picture fades out and is built again instead of carrying on: its keys are not those of the scene before, and key labels make room for one another: it declares 2 keys and the scene before 1. Declare the same keys, with the same labels and positions, in both scenes: a key stays out of sight until a place step puts it on the ring.',
+    ]);
+    expect(pair(ring(more), ring(more))).toEqual([]);
+  });
+
+  it('says why a log that drops its reader is built again, in a fixture, and that repeating the read keeps it', () => {
+    const file = path.resolve(__dirname, '../fixtures/log-replication.json');
+    const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
+    if (!result.ok) throw new Error('the fixture is not valid');
+    const about = (board: Storyboard): string[] => lintStoryboard(board).filter((issue) => issue.path === 'scenes[2].visual').map((issue) => issue.message);
+    expect(about(result.storyboard)).toEqual([
+      'this scene shows the same lanes as the scene before it, but the picture fades out and is built again instead of carrying on: its lane blocks stand 28.5 px lower than before, because the scene before keeps room for the marker of its read step and this one has no such step. Repeat the read step in this scene, at "@start": its marker then stays where it was.',
+    ]);
+    const scenes = result.storyboard.scenes.map((scene, index) =>
+      index === 2 && scene.visual.type === 'log' ? {...scene, visual: {...scene.visual, steps: [{at: '@start', do: 'read' as const, lane: 'f1', index: 3}, ...(scene.visual.steps ?? [])]}} : scene,
+    );
+    expect(about({...result.storyboard, scenes})).toEqual([]);
   });
 });
 
@@ -388,11 +892,14 @@ describe('lintStoryboard: sequences, rings and logs', () => {
 describe('lintStoryboard: the storyboards in the repository', () => {
   const dir = path.resolve(__dirname, '../../content/storyboards');
   for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
-    it(`${file} has nothing that will not fit`, () => {
+    it(`${file} has nothing to report, in any of its languages`, () => {
       const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
       expect(result.ok).toBe(true);
       if (!result.ok) return;
-      expect(lintStoryboard(result.storyboard).filter((issue) => issue.level === 'error')).toEqual([]);
+      expect(lintStoryboard(result.storyboard)).toEqual([]);
+      for (const language of LANGUAGES.filter((language) => result.storyboard.scenes.every((scene) => scene.narration[language] !== undefined))) {
+        expect(lintStoryboard(result.storyboard, {timing: estimateTiming(result.storyboard, language)}), language).toEqual([]);
+      }
     });
   }
 });

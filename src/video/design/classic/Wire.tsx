@@ -1,17 +1,17 @@
 import React from 'react';
 import {angleOn, arrowHead} from '../../kit/geometry';
+import {ARROW_HEAD, arrowHeadShown} from '../../scenes/diagram/layout';
 import {hexToRgba, theme} from '../../theme';
 import type {WireProps} from '../types';
-
-/** Size of an arrowhead of the first design, in px. */
-const HEAD = 16;
 
 /** A thin line that lights up in the colour of what travels on it, with a small solid arrowhead. */
 export const ClassicWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed, heads}) => {
   const on = lit > 0.02;
   const width = theme.stroke.width;
   const headColor = on ? color : hexToRgba(theme.neutral, 0.9);
-  const head = HEAD * theme.stroke.head;
+  // The size and the moment of a head are the layout's: the lint tests what can cover a head with them.
+  const head = ARROW_HEAD * theme.stroke.head;
+  const shown = arrowHeadShown(draw);
   return (
     <>
       {on ? (
@@ -27,8 +27,8 @@ export const ClassicWire: React.FC<WireProps> = ({curve, draw, lit, color, dashe
         strokeDashoffset={dashed ? 0 : curve.length * (1 - draw)}
         opacity={dashed ? draw : 1}
       />
-      {draw > 0.9 ? <path d={arrowHead(curve.p1, angleOn(curve, 1), head)} fill={headColor} opacity={(draw - 0.9) * 10} /> : null}
-      {heads === 'both' && draw > 0.9 ? <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180, head)} fill={headColor} opacity={(draw - 0.9) * 10} /> : null}
+      {shown > 0 ? <path d={arrowHead(curve.p1, angleOn(curve, 1), head)} fill={headColor} opacity={shown} /> : null}
+      {heads === 'both' && shown > 0 ? <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180, head)} fill={headColor} opacity={shown} /> : null}
     </>
   );
 };
