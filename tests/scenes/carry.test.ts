@@ -9,10 +9,13 @@ import {DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedScene, type ResolvedSequence, type ResolvedVisual} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
-import {CARRY_PRE_ROLL, playedWhenCarried, preRoll, samePicture} from '../../src/video/scenes/carry';
+import {CARRY_PRE_ROLL, NEAR_ENOUGH, playedWhenCarried, preRoll, sameBox, samePicture, sameTextSize} from '../../src/video/scenes/carry';
+import {layoutDiagram} from '../../src/video/scenes/diagram/layout';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {computeLogState} from '../../src/video/scenes/log/state';
+import {layoutRing} from '../../src/video/scenes/ring/layout';
 import {computeRingState} from '../../src/video/scenes/ring/state';
+import {layoutSequence} from '../../src/video/scenes/sequence/layout';
 import {computeSequenceState} from '../../src/video/scenes/sequence/state';
 import {CARRY_FRAMES, ENTER_FRAMES, EXIT_FRAMES, sceneFade, type SceneRole} from '../../src/video/scenes/transition';
 import {STAGE} from '../../src/video/theme';
@@ -138,11 +141,6 @@ describe('samePicture', () => {
     });
     expect(samePicture(ring(160), {...ring(160), steps: [{frame: 20, do: 'note', text: 'Only one arc moves'}]}, STAGE)).toBe(true);
     expect(samePicture(ring(160), ring(200), STAGE)).toBe(false);
-    // Key markers make room for one another: another key moves the ones both scenes have.
-    const keyed = (keys: NonNullable<ResolvedRing['keys']>): ResolvedRing => ({...ring(160), keys});
-    const k1 = {id: 'k1', label: 'user:7', pos: 80};
-    expect(samePicture(keyed([k1]), keyed([k1]), STAGE)).toBe(true);
-    expect(samePicture(keyed([k1]), keyed([k1, {id: 'k2', label: 'cart:3', pos: 85}]), STAGE)).toBe(false);
 
     const log = (capacity: number): ResolvedLog => ({
       type: 'log',
@@ -156,6 +154,138 @@ describe('samePicture', () => {
     const appends = (text: string): ResolvedLog => ({...log(6), steps: [{frame: 20, do: 'append', lane: 'leader', text}]});
     expect(samePicture(appends('x=1'), appends('y=2'), STAGE)).toBe(true);
     expect(samePicture(log(6), log(8), STAGE)).toBe(false);
+  });
+
+  it('takes a conversation of one or two messages, and a log that reads or commits, for pictures of their own, as the guide says', () => {
+    const talk = (count: number): ResolvedSequence => sequence(Array.from({length: count}, (_, index) => ({frame: 30 * index, from: 'host', to: 'server', label: `call ${index}`})));
+    // A short conversation is centred on the stage, so its actors stand lower than those of a longer one.
+    const actorAt = (count: number): number => layoutSequence(talk(count), STAGE).boxes.host!.cy;
+    expect(actorAt(1)).toBeGreaterThan(actorAt(2) + 50);
+    expect(actorAt(2)).toBeGreaterThan(actorAt(3) + 50);
+    expect(samePicture(talk(1), talk(2), STAGE)).toBe(false);
+    expect(samePicture(talk(2), talk(3), STAGE)).toBe(false);
+    expect(samePicture(talk(3), talk(4), STAGE)).toBe(true);
+
+    // Room is kept under the lanes for a read pointer, and above them for the commit marker, only in a scene that uses it.
+    const log = (...extra: ResolvedLog['steps']): ResolvedLog => ({
+      type: 'log',
+      lanes: [
+        {id: 'leader', label: 'Leader'},
+        {id: 'follower', label: 'Follower'},
+      ],
+      steps: [{frame: 0, do: 'append', lane: 'leader', text: 'x=1'}, ...extra],
+    });
+    const read = {frame: 40, do: 'read' as const, lane: 'follower', index: 1};
+    const commit = {frame: 60, do: 'commit' as const, index: 1};
+    expect(samePicture(log(), log(read), STAGE)).toBe(false);
+    expect(samePicture(log(), log(commit), STAGE)).toBe(false);
+    expect(samePicture(log(read), log(commit), STAGE)).toBe(false);
+    expect(samePicture(log(read), log({...read, frame: 0, index: 3}), STAGE)).toBe(true);
+    expect(samePicture(log(read, commit), log({...commit, frame: 0}, read), STAGE)).toBe(true);
+  });
+
+  it('compares where the keys of a ring are drawn, not how they are declared', () => {
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+    ];
+    const keys = [
+      {id: 'k1', label: 'user:7', pos: 10},
+      {id: 'k2', label: 'cart:3', pos: 75},
+      {id: 'k3', label: 'img:42', pos: 120},
+      {id: 'k4', label: 'sess:9', pos: 200},
+    ];
+    const ring = (declared: NonNullable<ResolvedRing['keys']>): ResolvedRing => ({type: 'ring', nodes, keys: declared, steps: []});
+    const change = (id: string, to: Partial<(typeof keys)[number]>): ResolvedRing => ring(keys.map((key) => (key.id === id ? {...key, ...to} : key)));
+
+    // No key that both scenes have moves: one key more, the same keys listed in another order, another label of the same length.
+    expect(samePicture(ring(keys.slice(0, 3)), ring(keys), STAGE)).toBe(true);
+    expect(samePicture(ring(keys), ring([keys[2]!, keys[0]!, keys[3]!, keys[1]!]), STAGE)).toBe(true);
+    expect(samePicture(ring(keys), change('k1', {label: 'user:9'}), STAGE)).toBe(true);
+
+    // A key at another position, a label that needs a wider pill, a key so close that the markers make room for each other.
+    expect(samePicture(ring(keys), change('k2', {pos: 60}), STAGE)).toBe(false);
+    expect(samePicture(ring(keys), change('k2', {label: 'cart:345'}), STAGE)).toBe(false);
+    expect(samePicture(ring(keys), ring([...keys, {id: 'k5', label: 'feed:1', pos: 77}]), STAGE)).toBe(false);
+    // A seventh key makes the labels of all of them smaller.
+    const six = [...keys, {id: 'k5', label: 'feed:1', pos: 245}, {id: 'k6', label: 'user:8', pos: 320}];
+    expect(samePicture(ring(six.slice(0, 5)), ring(six), STAGE)).toBe(true);
+    expect(samePicture(ring(six), ring([...six, {id: 'k7', label: 'tmp:4', pos: 300}]), STAGE)).toBe(false);
+  });
+
+  it('does not hold for a ring a node joined when the next scene, which just declares that node, draws a key label somewhere else', () => {
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+      {id: 'd', label: 'Cache D', pos: 220},
+    ];
+    const joining = nodes.map((node) => (node.id === 'd' ? {...node, hidden: true} : node));
+    const place = {frame: 0, do: 'place' as const, keys: ['k1']};
+    /** A scene in which the fourth node joins, the same ring with that node simply there, and with the node joining again as the scene starts. */
+    const scenes = (keyAt: number): {join: ResolvedRing; declared: ResolvedRing; joinedAgain: ResolvedRing} => {
+      const keys = [{id: 'k1', label: 'user:7', pos: keyAt}];
+      return {
+        join: {type: 'ring', nodes: joining, keys, steps: [place, {frame: 90, do: 'add', node: 'd'}]},
+        declared: {type: 'ring', nodes, keys, steps: [place]},
+        joinedAgain: {type: 'ring', nodes: joining, keys, steps: [place, {frame: 0, do: 'add', node: 'd'}]},
+      };
+    };
+    const pill = (visual: ResolvedRing) => layoutRing(visual, STAGE).keys.k1!.pill;
+
+    // Key labels keep clear of the "new" badge a node wears as it joins. A node that is just declared
+    // has no badge, and the label of a key beside it takes the place the badge kept free.
+    const near = scenes(195);
+    expect(Math.hypot(pill(near.join).cx - pill(near.declared).cx, pill(near.join).cy - pill(near.declared).cy)).toBeGreaterThan(100);
+    expect(samePicture(near.join, near.declared, STAGE)).toBe(false);
+    // Declared hidden and added again as the scene starts, the node keeps the room for its badge and the label stays.
+    expect(pill(near.joinedAgain)).toEqual(pill(near.join));
+    expect(samePicture(near.join, near.joinedAgain, STAGE)).toBe(true);
+
+    // A key on the other side of the ring was never near the badge: that ring carries on either way.
+    const far = scenes(100);
+    expect(pill(far.declared)).toEqual(pill(far.join));
+    expect(samePicture(far.join, far.declared, STAGE)).toBe(true);
+  });
+
+  it('allows for a difference too small to see', () => {
+    // One box renamed: no box moves, and every label of the picture is 0.8 px larger.
+    const labelled = (last: string): ResolvedDiagram => ({
+      type: 'diagram',
+      rows: [['a'], ['b'], ['c', 'd', 'e']],
+      nodes: ['Orders DB', 'refund_order', 'API', 'Coordinator', last].map((label, index) => ({id: 'abcde'[index]!, kind: 'service' as const, label})),
+      steps: [],
+    });
+    const apart = Math.abs(layoutDiagram(labelled('Conversation'), STAGE).labelSize - layoutDiagram(labelled('Database'), STAGE).labelSize);
+    expect(apart).toBeGreaterThan(0.5);
+    expect(apart).toBeLessThan(NEAR_ENOUGH.text);
+    expect(samePicture(labelled('Conversation'), labelled('Database'), STAGE)).toBe(true);
+
+    // A ninth message between four actors: their cards are one pixel shorter.
+    const actors = ['User', 'LLM', 'Host', 'MCP Server'].map((label, index) => ({id: `a${index}`, kind: 'service' as const, label}));
+    const talk = (count: number): ResolvedSequence => ({
+      type: 'sequence',
+      actors,
+      messages: Array.from({length: count}, (_, index) => ({frame: 30 * index, from: `a${index % 4}`, to: `a${(index + 1) % 4}`, label: `call ${index}`})),
+    });
+    const card = (count: number) => layoutSequence(talk(count), STAGE).boxes.a0!;
+    expect(card(8).h - card(9).h).toBe(1);
+    expect(samePicture(talk(8), talk(9), STAGE)).toBe(true);
+    // The eighth made them ten pixels shorter, and that shows.
+    expect(card(7).h - card(8).h).toBeGreaterThan(5);
+    expect(samePicture(talk(7), talk(8), STAGE)).toBe(false);
+  });
+
+  it('measures near enough by how far a side of a box moves and by the size of the text', () => {
+    const box = {cx: 300, cy: 500, w: 240, h: 180};
+    expect(sameBox(box, {...box, cx: box.cx + NEAR_ENOUGH.box})).toBe(true);
+    expect(sameBox(box, {...box, cy: box.cy - NEAR_ENOUGH.box - 0.25})).toBe(false);
+    // A box that grows about its middle moves each side by half of what it grows.
+    expect(sameBox(box, {...box, h: box.h + 2 * NEAR_ENOUGH.box})).toBe(true);
+    expect(sameBox(box, {...box, w: box.w + 2 * NEAR_ENOUGH.box + 0.5})).toBe(false);
+    expect(sameTextSize(40, 40 + NEAR_ENOUGH.text)).toBe(true);
+    expect(sameTextSize(40, 39.75 - NEAR_ENOUGH.text)).toBe(false);
   });
 
   it('finds the scenes of the committed storyboards that keep their picture', () => {

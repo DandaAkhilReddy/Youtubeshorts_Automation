@@ -455,7 +455,10 @@ Each scene has three fields:
 - Messages, pulses and notes cued at \`"@start"\` still play as the scene begins, and so does any step listed after them there.
 - The start of such a scene shows nothing new, so it is not movement: the rule of a step every few seconds runs straight across it.
 - A box that arrives in a later scene is declared from the first scene on, with \`hidden\`, so the layout does not move when it appears.
-- Anything that changes where the boxes are, or how large their text is, makes it a new picture, which fades out and builds itself again: a box more or less; stored rows under the last row (room is kept for them); a longer label, log entry or one more ring key, when that makes all of them smaller; in a sequence, enough extra messages to shrink the actor cards.
+- Anything that changes where the boxes are, or how large their text is, makes it a new picture, which fades out and builds itself again: a box more or less; stored rows under the last row (room is kept for them); a longer label or log entry, when that makes all of them smaller.
+- A sequence is a new picture when it has enough extra messages to shrink the actor cards, and when it has only one or two messages, which stand lower on the stage than a longer conversation.
+- A ring is a new picture when a seventh key makes every key label smaller, and when the label of a key lands in another place. Key labels make room for one another and for the "new" badge of a node that joins, so declare a node that joined in the scene before \`hidden\` again and \`add\` it at \`"@start"\`: just declared, it has no badge, and a label beside it may move.
+- A log is a new picture when one of the two scenes has \`read\` steps and the other has none, and the same for \`commit\`: room is kept under the lanes for the pointer, and above them for the marker, only in a scene that uses it.
 
 ## 2. The ${DURATION_SECONDS} seconds
 

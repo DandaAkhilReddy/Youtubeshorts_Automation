@@ -13,10 +13,11 @@
  * transition.ts.
  */
 import type {ResolvedVisual} from '../../core/resolve';
+import {CARD} from '../kit/card';
 import type {Box} from '../kit/geometry';
 import type {Rect} from '../theme';
 import {layoutDiagram, type DiagramLayout} from './diagram/layout';
-import {layoutLog} from './log/layout';
+import {cellCentre, layoutLog, type LogLayout} from './log/layout';
 import {layoutRing} from './ring/layout';
 import {layoutSequence} from './sequence/layout';
 
@@ -26,21 +27,52 @@ import {layoutSequence} from './sequence/layout';
  */
 export const CARRY_PRE_ROLL = 150;
 
-const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.5;
+/**
+ * How far apart, in px, two scenes may draw the same thing and still be one
+ * picture. Every scene is laid out on its own, and a longer word or one more
+ * message can make a card a pixel shorter or every label a fraction of a pixel
+ * smaller. The dissolve from one to the other can hardly be seen (at the limit
+ * the two ends of a long label are soft for a few frames), while a picture that
+ * is rebuilt leaves the stage empty for half a second.
+ */
+export const NEAR_ENOUGH = {
+  /** Between the two places of a side of a box, or of anything else with a place or a length. */
+  box: 1.5,
+  /** Between the two sizes of a text. */
+  text: 1,
+} as const;
+
+const sameLength = (a: number, b: number): boolean => Math.abs(a - b) <= NEAR_ENOUGH.box;
+
+/** Whether two scenes set a text at sizes near enough to be the same size. */
+export const sameTextSize = (a: number, b: number): boolean => Math.abs(a - b) <= NEAR_ENOUGH.text;
+
+/** Whether two scenes draw a box in the same place at the same size: no side of it is further than `NEAR_ENOUGH.box` from where it was. */
+export const sameBox = (a: Box, b: Box): boolean =>
+  sameLength(a.cx - a.w / 2, b.cx - b.w / 2) && sameLength(a.cx + a.w / 2, b.cx + b.w / 2) && sameLength(a.cy - a.h / 2, b.cy - b.h / 2) && sameLength(a.cy + a.h / 2, b.cy + b.h / 2);
 
 const sameBoxes = (a: Record<string, Box>, b: Record<string, Box>): boolean => {
   const ids = Object.keys(a);
-  return (
-    ids.length === Object.keys(b).length &&
-    ids.every((id) => {
-      const one = a[id]!;
-      const other = b[id];
-      return other !== undefined && near(one.cx, other.cx) && near(one.cy, other.cy) && near(one.w, other.w) && near(one.h, other.h);
-    })
-  );
+  return ids.length === Object.keys(b).length && ids.every((id) => b[id] !== undefined && sameBox(a[id]!, b[id]));
 };
 
+/** Whether the icons of two scenes' cards are the same size, given each scene's icon scale. */
+const sameIcons = (a: number, b: number): boolean => sameLength(CARD.icon * a, CARD.icon * b);
+
 const groupFrames = (layout: DiagramLayout): Record<string, Box> => Object.fromEntries(layout.groups.map((group) => [group.id, group.box]));
+
+/**
+ * The first and the last cell of the top lane of a log. The cells between them are spaced evenly, so
+ * none of them is further off than these two, and every other lane is level with its own label block.
+ * Comparing the width of one cell instead would let a difference add up along the lane.
+ */
+const endCells = (layout: LogLayout): Record<string, Box> =>
+  Object.fromEntries(
+    [0, layout.capacity - 1].map((slot): [string, Box] => {
+      const centre = cellCentre(layout, 0, slot);
+      return [String(slot), {cx: centre.x, cy: centre.y, w: layout.cell.width, h: layout.cell.height}];
+    }),
+  );
 
 /**
  * Whether two scenes draw the same boxes in the same places and set their text at
@@ -50,6 +82,9 @@ const groupFrames = (layout: DiagramLayout): Record<string, Box> => Object.fromE
  * Text sizes count because each scene shares one size among all its labels (and
  * all its log entries, and all its ring keys): one longer word in the second
  * scene would otherwise make every label of the picture jump.
+ *
+ * It is always what the two layouts draw that is compared, never how the scenes
+ * are written, and "the same" allows for `NEAR_ENOUGH`.
  */
 export function samePicture(a: ResolvedVisual, b: ResolvedVisual, stage: Rect): boolean {
   switch (a.type) {
@@ -59,8 +94,8 @@ export function samePicture(a: ResolvedVisual, b: ResolvedVisual, stage: Rect): 
       const second = layoutDiagram(b, stage);
       return (
         first.routeStyle === second.routeStyle &&
-        near(first.labelSize, second.labelSize) &&
-        near(first.scale * 100, second.scale * 100) &&
+        sameTextSize(first.labelSize, second.labelSize) &&
+        sameIcons(first.scale, second.scale) &&
         sameBoxes(first.boxes, second.boxes) &&
         sameBoxes(groupFrames(first), groupFrames(second))
       );
@@ -69,21 +104,28 @@ export function samePicture(a: ResolvedVisual, b: ResolvedVisual, stage: Rect): 
       if (b.type !== 'sequence') return false;
       const first = layoutSequence(a, stage);
       const second = layoutSequence(b, stage);
-      return near(first.labelSize, second.labelSize) && near(first.cardScale * 100, second.cardScale * 100) && sameBoxes(first.boxes, second.boxes);
+      return sameTextSize(first.labelSize, second.labelSize) && sameIcons(first.cardScale, second.cardScale) && sameBoxes(first.boxes, second.boxes);
     }
     case 'ring': {
       if (b.type !== 'ring') return false;
       const first = layoutRing(a, stage);
       const second = layoutRing(b, stage);
+      // The label of a key goes where there is room: clear of the cards, of the other labels and of
+      // the "new" badge of a node that joins. So a key can land somewhere else in the next scene
+      // although it is declared the same, and stay where it is although the keys around it are not.
+      const shared = Object.keys(first.keys).filter((id) => second.keys[id] !== undefined);
       return (
-        near(first.radius, second.radius) &&
-        near(first.centre.x, second.centre.x) &&
-        near(first.centre.y, second.centre.y) &&
-        near(first.labelSize, second.labelSize) &&
-        near(first.keyFontSize, second.keyFontSize) &&
-        // Key markers make room for one another, so the same keys are needed for them to stay where they are.
-        JSON.stringify(a.keys ?? []) === JSON.stringify(b.keys ?? []) &&
-        sameBoxes(first.nodes, second.nodes)
+        sameLength(first.radius, second.radius) &&
+        sameLength(first.centre.x, second.centre.x) &&
+        sameLength(first.centre.y, second.centre.y) &&
+        sameTextSize(first.labelSize, second.labelSize) &&
+        sameBoxes(first.nodes, second.nodes) &&
+        (shared.length === 0 || sameTextSize(first.keyFontSize, second.keyFontSize)) &&
+        shared.every((id) => {
+          const one = first.keys[id]!;
+          const other = second.keys[id]!;
+          return sameBox(one.pill, other.pill) && sameLength(one.dot.x, other.dot.x) && sameLength(one.dot.y, other.dot.y);
+        })
       );
     }
     case 'log': {
@@ -93,12 +135,10 @@ export function samePicture(a: ResolvedVisual, b: ResolvedVisual, stage: Rect): 
       const cards = (lanes: ReadonlyArray<{id: string}>, boxes: readonly Box[]): Record<string, Box> => Object.fromEntries(lanes.map((lane, index) => [lane.id, boxes[index]!]));
       return (
         first.capacity === second.capacity &&
-        near(first.cell.left, second.cell.left) &&
-        near(first.cell.pitch, second.cell.pitch) &&
-        near(first.cell.height, second.cell.height) &&
-        near(first.labelSize, second.labelSize) &&
-        near(first.entryFont, second.entryFont) &&
-        sameBoxes(cards(a.lanes, first.cards), cards(b.lanes, second.cards))
+        sameTextSize(first.labelSize, second.labelSize) &&
+        sameTextSize(first.entryFont, second.entryFont) &&
+        sameBoxes(cards(a.lanes, first.cards), cards(b.lanes, second.cards)) &&
+        sameBoxes(endCells(first), endCells(second))
       );
     }
   }
