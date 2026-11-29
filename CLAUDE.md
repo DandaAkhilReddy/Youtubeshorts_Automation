@@ -6,7 +6,7 @@ This project makes 59-second vertical YouTube Shorts that explain one system-des
 
 ```bash
 npm run check                                        # typecheck + tests (no network, no credits)
-npm run yts -- validate                              # check every storyboard: format, layout fit, missing languages
+npm run yts -- validate                              # check every storyboard: format, layout fit, overlaps, missing languages
 npm run yts -- stills <topic> -l en -f 0,300,900     # free preview frames -> out/<topic>/<lang>/stills
 npm run yts -- produce <topic> --silent -l en        # free preview without voice -> out/<topic>/<lang>/preview/
 npm run yts -- produce <topic> --cached              # re-render with the recorded take; fails rather than spend
