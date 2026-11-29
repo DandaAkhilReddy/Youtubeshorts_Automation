@@ -159,7 +159,7 @@ describe('a template sample', () => {
     expect(props.brand.template).toBe('paper');
     expect((JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport).template).toBe('paper');
     // The channel's own template is whatever the configuration says, and is not this one.
-    expect(project.config.brand.template).toBe('midnight');
+    expect(project.config.brand.template).not.toBe('paper');
   });
 
   it('never pays for a voice', async () => {

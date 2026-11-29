@@ -12,11 +12,7 @@ import f8 from '@fontsource/anek-telugu/files/anek-telugu-telugu-600-normal.woff
 import f9 from '@fontsource/anek-telugu/files/anek-telugu-telugu-800-normal.woff2';
 import f10 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2';
 import f11 from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2';
-import f12 from '@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2';
-import f13 from '@fontsource/sora/files/sora-latin-700-normal.woff2';
-import f14 from '@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2';
-import f15 from '@fontsource/shantell-sans/files/shantell-sans-latin-700-normal.woff2';
-import f16 from '@fontsource/unbounded/files/unbounded-latin-800-normal.woff2';
+import f12 from '@fontsource/shantell-sans/files/shantell-sans-latin-700-normal.woff2';
 
 const FACES = [
   {family: "Anek Latin", weight: '500', url: f0, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
@@ -31,11 +27,7 @@ const FACES = [
   {family: "Anek Telugu", weight: '800', url: f9, unicodeRange: "U+0951-0952,U+0964-0965,U+0C00-0C7F,U+1CDA,U+1CF2,U+200C-200D,U+25CC"},
   {family: "JetBrains Mono", weight: '500', url: f10, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
   {family: "JetBrains Mono", weight: '700', url: f11, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
-  {family: "Archivo Black", weight: '400', url: f12, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
-  {family: "Sora", weight: '700', url: f13, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
-  {family: "Baloo 2", weight: '800', url: f14, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
-  {family: "Shantell Sans", weight: '700', url: f15, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
-  {family: "Unbounded", weight: '800', url: f16, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
+  {family: "Shantell Sans", weight: '700', url: f12, unicodeRange: "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"},
 ];
 
 /**

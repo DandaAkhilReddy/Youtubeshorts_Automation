@@ -1,7 +1,7 @@
 import type {ColorName} from './storyboard';
 
 /** The looks a channel can choose from. What each one is lives with the renderer, in src/video/templates. */
-export const TEMPLATE_IDS = ['midnight', 'blueprint', 'paper', 'sunset', 'terminal', 'pop', 'glass', 'blocks', 'sketch', 'vivid'] as const;
+export const TEMPLATE_IDS = ['midnight', 'blueprint', 'paper', 'sunset', 'terminal', 'sketch'] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 /** The look-and-feel settings that stay the same for every video of a channel. */

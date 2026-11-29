@@ -22,11 +22,7 @@ const FONTS = [
   ['anek-telugu', ['telugu'], [600, 800]],
   ['jetbrains-mono', ['latin'], [500, 700]],
   // Display faces: each belongs to one design, which sets its title, hook and end card in it.
-  ['archivo-black', ['latin'], [400]],
-  ['sora', ['latin'], [700]],
-  ['baloo-2', ['latin'], [800]],
   ['shantell-sans', ['latin'], [700]],
-  ['unbounded', ['latin'], [800]],
 ];
 
 // Fonts that diagram text is measured in: [name used by the layout code, package, weight, what it is for].
@@ -38,13 +34,7 @@ const MEASURED = [
 // Display faces, measured too: [name used by the layout code, package, weight, what it is for]. A design fits its
 // title with these widths. They take no part in deciding which characters are allowed on screen: a text that needs
 // a character one of them lacks is set in Anek Latin instead (see `canDraw` in src/video/kit/text.ts).
-const DISPLAY = [
-  ['archivo', 'archivo-black', 400, 'Archivo Black: display face of the "pop" design'],
-  ['sora', 'sora', 700, 'Sora 700: display face of the "glass" design'],
-  ['baloo', 'baloo-2', 800, 'Baloo 2 800: display face of the "blocks" design'],
-  ['shantell', 'shantell-sans', 700, 'Shantell Sans 700: display and label face of the "sketch" design'],
-  ['unbounded', 'unbounded', 800, 'Unbounded 800: display face of the "vivid" design'],
-];
+const DISPLAY = [['shantell', 'shantell-sans', 700, 'Shantell Sans 700: display and label face of the "sketch" design']];
 // Every face on-screen English text can be set in. A character has to exist in all of them to be allowed.
 const LATIN_FACES = [
   ['anek-latin', 500],

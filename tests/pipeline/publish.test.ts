@@ -13,6 +13,9 @@ import {YoutubeError} from '../../src/youtube/errors';
 import {CHANNEL, NEW_VIDEO_ID, fakeYoutube} from '../youtube/fake';
 import {TOPIC, fakeStages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
 
+/** The look the committed configuration gives the channel, which the videos made in beforeEach are drawn in. */
+const CHANNEL_TEMPLATE = JSON.parse(fs.readFileSync(new URL('../../config/channel.json', import.meta.url), 'utf8')).brand.template as string;
+
 const ENV = {YT_CLIENT_ID: 'client-id', YT_CLIENT_SECRET: 'client-secret', YT_REFRESH_TOKEN_TE: 'refresh-token'};
 
 let project: ScratchProject;
@@ -98,7 +101,7 @@ describe('publishShort', () => {
 
   it('refuses a video drawn in another template than the one the channel uses now, until it is produced again', async () => {
     project.config.brand.template = 'paper';
-    await expect(publish()).rejects.toThrow(/drawn in the "midnight" template and the channel now uses "paper"[\s\S]*produce load-balancing -l te/);
+    await expect(publish()).rejects.toThrow(new RegExp(`drawn in the "${CHANNEL_TEMPLATE}" template and the channel now uses "paper"[\\s\\S]*produce load-balancing -l te`));
     nothingWasSent();
 
     await produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'cached'}, fakeStages().stages);
@@ -107,6 +110,8 @@ describe('publishShort', () => {
   });
 
   it('takes a video whose report is from before there were templates to be in the first one', async () => {
+    // A channel that has kept the first look, as every channel did then.
+    project.config.brand.template = 'midnight';
     const out = outputPaths(TOPIC, 'te');
     const {template: _template, ...older} = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
     fs.writeFileSync(out.report, JSON.stringify(older));

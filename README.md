@@ -84,7 +84,7 @@ The video is a fixed 1770 frames. The audio is assembled by sample index to exac
 
 A template is the look of a video. It never changes what is drawn or when, so one storyboard gives the same diagram, in step with the same voice, in every template.
 
-The first five share one design and differ in background, colours, the shape of the boxes and the way things move. The other five are designs of their own: each draws its boxes, arrows, messages, header and backdrop its own way, and sets its title in its own typeface.
+The first five share one design and differ in background, colours, the shape of the boxes and the way things move. `sketch` is a design of its own: it draws its boxes, arrows, messages, header and backdrop by hand, like a whiteboard, and writes its labels and title in a handwriting face. The channel uses `sketch`.
 
 | Template | What it looks like |
 |---|---|
@@ -93,11 +93,7 @@ The first five share one design and differ in background, colours, the shape of 
 | `paper` | Warm off-white page, white cards with soft shadows and dark text, strong ink colours, boxes that slide up into place |
 | `sunset` | Plum-to-orange evening sky, dark rounded cards with warm colours, bouncy pop-ins and glowing dots |
 | `terminal` | Black screen with scan lines, sharp-cornered boxes in phosphor green, amber and red that flicker on, messages as square blocks |
-| `pop` | Signal yellow with flat, bright boxes in thick black outlines and hard shadows, a heavy poster title, boxes that slam into place |
-| `glass` | Frosted-glass cards floating over a slow aurora, icons in glowing bubbles, messages as comets of light |
-| `blocks` | Raised 3D blocks on a pale floor that press down like keys when a message lands, chunky rounded lines and a friendly rounded title |
 | `sketch` | A whiteboard: boxes and arrows drawn in marker that draw themselves in and keep boiling slightly, highlighter washes, handwritten labels, the hook and the end card on sticky notes |
-| `vivid` | Boxes filled with deep colour gradients on near-black, joined by thick cables that light up as data streams through them, a wide heavy title |
 
 To compare them on a real video:
 

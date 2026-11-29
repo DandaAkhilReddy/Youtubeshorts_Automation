@@ -26,8 +26,8 @@ describe('audio.targetLufs', () => {
 });
 
 describe('brand.template', () => {
-  it('is the look the project began with unless the configuration names another', () => {
-    expect(shipped.brand.template).toBe('midnight');
+  it('is the look the owner chose for the channel, and the one the project began with when none is named', () => {
+    expect(shipped.brand.template).toBe('sketch');
     const {template: _template, ...withoutTemplate} = shipped.brand;
     const parsed = configSchema.parse({...shipped, brand: withoutTemplate});
     expect(parsed.brand.template).toBe('midnight');

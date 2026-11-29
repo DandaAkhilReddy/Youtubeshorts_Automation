@@ -21,7 +21,7 @@ const WIDTHS = Object.fromEntries(
  * Width assumed for a character the fonts cannot draw, in thousandths of an em:
  * that of a wide capital. The validator keeps such characters off the screen.
  */
-const UNKNOWN: Record<FontName, number> = {latin: 700, heavy: 720, mono: 600, archivo: 950, sora: 900, baloo: 800, shantell: 880, unbounded: 1100};
+const UNKNOWN: Record<FontName, number> = {latin: 700, heavy: 720, mono: 600, shantell: 880};
 
 /**
  * Whether a face has every character of `text`. Only a display face can lack one (the label fonts define what is

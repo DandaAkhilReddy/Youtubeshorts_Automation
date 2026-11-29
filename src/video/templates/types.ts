@@ -4,9 +4,9 @@ import type {FontName} from '../kit/text';
 
 /**
  * Who draws the boxes, the lines, the messages and the header. The first five looks share the "classic" drawing
- * code and differ in colours and motion; each of the others has drawing code of its own in src/video/design.
+ * code and differ in colours and motion; "sketch" has drawing code of its own in src/video/design/sketch.
  */
-export type DesignId = 'classic' | 'pop' | 'glass' | 'blocks' | 'sketch' | 'vivid';
+export type DesignId = 'classic' | 'sketch';
 
 /** A typeface a design sets text in. */
 export type Face = {
