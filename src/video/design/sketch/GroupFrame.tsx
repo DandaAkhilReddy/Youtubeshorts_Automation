@@ -1,15 +1,12 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {clamp01} from '../../kit/anim';
-import {canDraw, fitFontSize, textWidth} from '../../kit/text';
+import {canDraw, fitFontSize} from '../../kit/text';
+import {groupTitleBox} from '../../scenes/diagram/layout';
 import {TYPE, hexToRgba, theme} from '../../theme';
 import type {GroupFrameProps} from '../types';
 import {boilOf, handLoop, revealPattern} from './hand';
 
-/** Where the layout measured the title of a group: inside the top left corner of its frame. */
-const TITLE_LEFT = 25;
-const TITLE_TOP = 13;
-const TITLE_HEIGHT = TYPE.small * 1.3;
 /** Largest size of the handwritten title. */
 const TITLE_MAX = 30;
 
@@ -24,8 +21,9 @@ export const SketchGroupFrame: React.FC<GroupFrameProps> = ({box, label, color, 
   const shown = clamp01(appear);
   const loop = handLoop(box.w, box.h, {inset: 0, radius: 34, seed, boil, start: 0.02, overshoot: 40, drift: 5, bow: 4.5, jitter: 1.3});
   const pattern = revealPattern(loop.length * shown, loop.length, 17, 13);
-  // The room the layout gave the title, measured as the first design writes it.
-  const room = textWidth(label.toUpperCase(), TYPE.small, 'mono') + Array.from(label).length * 1.5;
+  // The room the layout gives the title, which is where the layout checks look for it.
+  const title = groupTitleBox(box, label);
+  const room = title.w;
   const face = theme.display;
   const handwritten = face !== null && canDraw(label, face.metrics);
   const fontSize = handwritten ? fitFontSize(label, room, TITLE_MAX, face.metrics) : fitFontSize(label, room, TYPE.small, 'latin');
@@ -42,9 +40,9 @@ export const SketchGroupFrame: React.FC<GroupFrameProps> = ({box, label, color, 
       <div
         style={{
           position: 'absolute',
-          left: TITLE_LEFT,
-          top: TITLE_TOP,
-          height: TITLE_HEIGHT,
+          left: title.cx - title.w / 2 - left,
+          top: title.cy - title.h / 2 - top,
+          height: title.h,
           display: 'flex',
           alignItems: 'center',
           fontFamily: handwritten ? face.family : theme.fontLatin,

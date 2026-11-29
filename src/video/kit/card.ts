@@ -195,9 +195,3 @@ export const markShown = (strength: number): number => Math.min(1, Math.max(0, s
 /** Width and height of a mark of this strength: it swells a little as it lands. */
 export const markSize = (strength: number): number => MARK.size * (0.6 + 0.5 * markShown(strength));
 
-/**
- * How much larger than its box a card is drawn while it pulses, glows or has
- * just been changed (each 0 to 1). It grows about its centre, and what hangs off
- * it, such as its badge, grows and moves with it.
- */
-export const cardSwell = (card: {pulse: number; glow: number; changed: number}): number => 1 + 0.05 * card.pulse + 0.035 * card.glow + 0.06 * card.changed;

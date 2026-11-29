@@ -6,7 +6,7 @@ import {clamp01} from './anim';
 import {chipBorder, chipDrop, chipEdge, chipRadius} from './chip';
 import type {Box} from './geometry';
 import {StatusMark} from './icons';
-import {BADGE, CARD, MARK, cardIconSize, cardSwell, fitCardText} from './card';
+import {BADGE, CARD, MARK, cardIconSize, cardSwell, fitCardText, markShown, markSize} from './card';
 import {seedOf} from './seed';
 import {canDraw, textWidth} from './text';
 
@@ -237,8 +237,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: clamp01(mark.strength * 1.6),
-            transform: `scale(${(0.6 + 0.5 * clamp01(mark.strength * 1.6)).toFixed(3)})`,
+            opacity: markShown(mark.strength),
+            transform: `scale(${(markSize(mark.strength) / MARK.size).toFixed(3)})`,
           }}
         >
           <StatusMark type={mark.type} size={34} color={mark.type === 'ok' ? theme.ok : theme.fail} />

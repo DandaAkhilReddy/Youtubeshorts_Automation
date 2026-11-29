@@ -24,7 +24,7 @@ import type {Issue} from '../core/validate';
 import {BADGE, CARD, badgeBox, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
-import {samePicture} from './scenes/carry';
+import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {dataRowBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
 import {arrowThroughTitle, badgeOverArrow, layoutClashes, sceneOverlaps, swollen, type Covered, type Overlap} from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
@@ -339,7 +339,7 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
         findings.push({
           path: stepPath(found.step),
           fact: !found.atRest
-            ? `${badge} crowds ${arrow}: it covers part of it while the box is drawn a little larger, as it is when it pulses, glows or changes`
+            ? `${badge} crowds ${arrow}: it covers part of it while the box is drawn a little larger, as it is for a moment when a message reaches it or its value changes`
             : found.part === 'start'
               ? `the arrow between ${quote(step.id)} and ${other} starts under ${badge}`
               : `${badge} covers ${arrow}`,
@@ -564,8 +564,11 @@ const spanOf = (numbers: readonly number[]): string => {
   return high - low === numbers.length - 1 && numbers.length > 2 ? `${low} to ${high}` : `${numbers.slice(0, -1).join(', ')} or ${high}`;
 };
 
-const differ = (a: number, b: number): boolean => Math.abs(a - b) >= 0.5;
-const boxesDiffer = (a: Box | undefined, b: Box | undefined): boolean => !a || !b || differ(a.cx, b.cx) || differ(a.cy, b.cy) || differ(a.w, b.w) || differ(a.h, b.h);
+// The explanation uses the tolerances that decide whether two scenes are one picture (carry.ts), so it names a
+// difference only where samePicture saw one.
+const differ = (a: number, b: number): boolean => Math.abs(a - b) > NEAR_ENOUGH.box;
+const sizesDiffer = (a: number, b: number): boolean => !sameTextSize(a, b);
+const boxesDiffer = (a: Box | undefined, b: Box | undefined): boolean => !a || !b || !sameBox(a, b);
 
 /** How a card differs from the same card in the scene before, in pixels: "is 12.0 px shorter and stands 6.0 px higher". */
 function difference(now: Box, was: Box, [be, stand]: ['is', 'stands'] | ['are', 'stand']): string {
@@ -618,7 +621,7 @@ function whyRebuilt(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect)
       );
       const fix = renamed ? 'Give the actors the same labels in both scenes' : carrying.length > 0 ? `The actors stay as they are when this scene has ${spanOf(carrying)} messages` : null;
       const because = cause ? `, because ${cause}` : '';
-      if (differ(first.labelSize, second.labelSize)) return {why: `its actor labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px${because}`, fix};
+      if (sizesDiffer(first.labelSize, second.labelSize)) return {why: `its actor labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px${because}`, fix};
       const moved = cardsMoved(
         visual.actors.map((actor) => ({name: `the card of the actor ${quote(actor.id)}`, now: second.boxes[actor.id]!, was: first.boxes[actor.id]!})),
         'its actor cards',
@@ -630,21 +633,26 @@ function whyRebuilt(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect)
       if (before.type !== 'ring') return null;
       const first = layoutRing(before, stage);
       const second = layoutRing(visual, stage);
-      if (differ(first.labelSize, second.labelSize)) {
+      if (sizesDiffer(first.labelSize, second.labelSize)) {
         return {why: `its node labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px`, fix: 'Give the ring nodes the same labels in both scenes'};
       }
-      if (JSON.stringify(before.keys ?? []) !== JSON.stringify(visual.keys ?? [])) {
-        // Key labels make room for one another, so one key more or less can move the labels of the others.
-        const shift = (id: string): number => Math.hypot(second.keys[id]!.pill.cx - first.keys[id]!.pill.cx, second.keys[id]!.pill.cy - first.keys[id]!.pill.cy);
-        const shared = (visual.keys ?? []).map((key) => key.id).filter((id) => first.keys[id] && second.keys[id]);
-        const furthest = shared.reduce<string | null>((best, id) => (best === null || shift(id) > shift(best) ? id : best), null);
-        const detail =
-          furthest !== null && differ(shift(furthest), 0)
-            ? `the label of the key ${quote(furthest)} is drawn ${px(shift(furthest))} px from where it was`
-            : `it declares ${plural((visual.keys ?? []).length, 'key')} and the scene before ${(before.keys ?? []).length}`;
-        const sizes = differ(first.keyFontSize, second.keyFontSize) ? `, and key labels are drawn at ${px(second.keyFontSize)} px instead of ${px(first.keyFontSize)}` : '';
+      if (differ(first.radius, second.radius) || differ(first.centre.x, second.centre.x) || differ(first.centre.y, second.centre.y)) {
+        return {why: `its ring is drawn ${px(Math.abs(second.radius - first.radius))} px ${second.radius < first.radius ? 'smaller' : 'larger'} or in another place than before`, fix: null};
+      }
+      // A key's label goes where there is room, clear of the cards, of the other labels and of the badge of a node
+      // that joins. So the keys both scenes have can be drawn somewhere else although they are declared the same.
+      const shared = Object.keys(first.keys).filter((id) => second.keys[id] !== undefined);
+      const shift = (id: string): number => Math.hypot(second.keys[id]!.pill.cx - first.keys[id]!.pill.cx, second.keys[id]!.pill.cy - first.keys[id]!.pill.cy);
+      const keyMoved = (id: string): boolean =>
+        !sameBox(first.keys[id]!.pill, second.keys[id]!.pill) || differ(first.keys[id]!.dot.x, second.keys[id]!.dot.x) || differ(first.keys[id]!.dot.y, second.keys[id]!.dot.y);
+      const moved = shared.filter(keyMoved);
+      const resized = shared.length > 0 && sizesDiffer(first.keyFontSize, second.keyFontSize);
+      if (moved.length > 0 || resized) {
+        const furthest = moved.reduce<string | null>((best, id) => (best === null || shift(id) > shift(best) ? id : best), null);
+        const sizes = `key labels are drawn at ${px(second.keyFontSize)} px instead of ${px(first.keyFontSize)}`;
+        const detail = furthest === null ? sizes : `the label of the key ${quote(furthest)} is drawn ${px(shift(furthest))} px from where it was${resized ? `, and ${sizes}` : ''}`;
         return {
-          why: `its keys are not those of the scene before, and key labels make room for one another: ${detail}${sizes}`,
+          why: `key labels make room for one another and for the cards around them, and in this scene they are placed differently: ${detail}`,
           fix: 'Declare the same keys, with the same labels and positions, in both scenes: a key stays out of sight until a place step puts it on the ring',
         };
       }
@@ -658,7 +666,7 @@ function whyRebuilt(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect)
       if (first.capacity !== second.capacity) {
         return {why: `it has ${second.capacity} cells in each lane and the scene before ${first.capacity}`, fix: 'Give both scenes the same capacity'};
       }
-      if (differ(first.labelSize, second.labelSize)) {
+      if (sizesDiffer(first.labelSize, second.labelSize)) {
         return {why: `its lane labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px`, fix: 'Give the lanes the same labels in both scenes'};
       }
       // A reader's pointer under the cells and a commit marker above them take room from every lane.
@@ -680,7 +688,7 @@ function whyRebuilt(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect)
         'its lane blocks',
       );
       if (moved) return {why: `${moved}${cause}`, fix};
-      if (differ(first.entryFont, second.entryFont)) {
+      if (sizesDiffer(first.entryFont, second.entryFont)) {
         const longest = (v: ResolvedLog): number => v.steps.reduce((most, step) => (step.do === 'append' ? Math.max(most, Array.from(step.text).length) : most), 1);
         return {
           why: `its entries are drawn at ${px(second.entryFont)} px and those before at ${px(first.entryFont)} px, because its longest entry has ${plural(longest(visual), 'character')} and the longest before ${longest(before)}`,
@@ -743,14 +751,14 @@ function whyDiagramRebuilt(before: ResolvedDiagram, visual: ResolvedDiagram, sta
     return {why: `its boxes are not the size of those before (${sizes})`, fix: null};
   }
 
-  if (differ(first.labelSize, second.labelSize)) {
+  if (sizesDiffer(first.labelSize, second.labelSize)) {
     const [smaller, layout, scene] = second.labelSize < first.labelSize ? [visual, second, 'this scene'] : [before, first, 'the scene before'];
     return {
       why: `its labels are drawn at ${px(second.labelSize)} px and those before at ${px(first.labelSize)} px, because the label ${quote(tightestLabel(smaller, layout).label)} in ${scene} has the least room of all`,
       fix: 'Use that label in both scenes, or shorten it until the size is the same',
     };
   }
-  if (differ(first.scale * 100, second.scale * 100)) {
+  if (!sameIcons(first.scale, second.scale)) {
     return {why: `its icons are drawn at ${px(second.scale * 100)}% of their full size and those before at ${px(first.scale * 100)}%`, fix: null};
   }
   return null;

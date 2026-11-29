@@ -60,7 +60,7 @@ const sameBoxes = (a: Record<string, Box>, b: Record<string, Box>): boolean => {
 };
 
 /** Whether the icons of two scenes' cards are the same size, given each scene's icon scale. */
-const sameIcons = (a: number, b: number): boolean => sameLength(CARD.icon * a, CARD.icon * b);
+export const sameIcons = (a: number, b: number): boolean => sameLength(CARD.icon * a, CARD.icon * b);
 
 const groupFrames = (layout: DiagramLayout): Record<string, Box> => Object.fromEntries(layout.groups.map((group) => [group.id, group.box]));
 

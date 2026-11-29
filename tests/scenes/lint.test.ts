@@ -485,15 +485,18 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
       ],
     };
     const badge = (text: string) => ({at: '@start', do: 'badge', id: 'c1', text}) as const;
+    // A ping swells the box for a moment; a highlight never does.
+    const ping = {at: '@40%', do: 'pulse' as const, ids: ['c1']};
     const glow = {at: '@40%', do: 'highlight' as const, ids: ['c1']};
     expect(warnings({...tight, steps: [badge('leader')]})).toEqual([]);
-    const found = warnings({...tight, steps: [badge('leader'), glow]});
+    expect(warnings({...tight, steps: [badge('leader'), glow]})).toEqual([]);
+    const found = warnings({...tight, steps: [badge('leader'), ping]});
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(
-      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1" just behind its head: it covers part of it while the box is drawn a little larger, as it is when it pulses, glows or changes\. Keep it to (\d) characters, or say it with the box's second line\.$/,
+      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1" just behind its head: it covers part of it while the box is drawn a little larger, as it is for a moment when a message reaches it or its value changes\. Keep it to (\d) characters, or say it with the box's second line\.$/,
     );
     const room = Number(/Keep it to (\d) characters/.exec(found[0]!)![1]);
-    expect(warnings({...tight, steps: [badge('leader'.slice(0, room)), glow]})).toEqual([]);
+    expect(warnings({...tight, steps: [badge('leader'.slice(0, room)), ping]})).toEqual([]);
   });
 
   it('warns about a message label drawn over the tick a message before it left', () => {
@@ -811,11 +814,15 @@ describe('lintStoryboard: a scene that repeats the boxes of the one before', () 
       keys,
     });
     const key = {id: 'k1', label: 'user:1', pos: 60};
-    const more = [key, {id: 'k2', label: 'user:2', pos: 80}];
-    expect(pair(ring([key]), ring(more))).toEqual([
-      'this scene shows the same ring nodes as the scene before it, but the picture fades out and is built again instead of carrying on: its keys are not those of the scene before, and key labels make room for one another: it declares 2 keys and the scene before 1. Declare the same keys, with the same labels and positions, in both scenes: a key stays out of sight until a place step puts it on the ring.',
+    // A key that keeps its place is no reason to rebuild the ring; three more crowded next to it push its label away.
+    expect(pair(ring([key]), ring([key, {id: 'k2', label: 'user:2', pos: 80}]))).toEqual([]);
+    const crowd = [key, ...[61, 64, 67].map((pos, index) => ({id: `m${index}`, label: `user:${index + 2}`, pos}))];
+    expect(pair(ring([key]), ring(crowd))).toEqual([
+      expect.stringMatching(
+        /^this scene shows the same ring nodes as the scene before it, but the picture fades out and is built again instead of carrying on: key labels make room for one another and for the cards around them, and in this scene they are placed differently: the label of the key "k1" is drawn \d+\.\d px from where it was\. Declare the same keys, with the same labels and positions, in both scenes: a key stays out of sight until a place step puts it on the ring\.$/,
+      ),
     ]);
-    expect(pair(ring(more), ring(more))).toEqual([]);
+    expect(pair(ring(crowd), ring(crowd))).toEqual([]);
   });
 
   it('says why a log that drops its reader is built again, in a fixture, and that repeating the read keeps it', () => {
