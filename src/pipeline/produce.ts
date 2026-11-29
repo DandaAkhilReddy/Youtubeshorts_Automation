@@ -186,9 +186,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     timing = narration.timing;
     warnings.push(...narration.warnings);
     // The storyboard was checked with timing estimated from its text. Now it is known when things really happen.
-    for (const issue of takeOnlyIssues(storyboard, timing)) {
-      warnings.push(`${issue.path}: only with the recorded ${LANGUAGE_INFO[language].name} voice, ${issue.message}`);
-    }
+    for (const issue of takeOnlyIssues(storyboard, timing)) warnings.push(`${issue.path}: ${issue.message}`);
   } else {
     timing = estimateTiming(storyboard, language);
     writeWav(out.voice, [new Float32Array(TOTAL_SAMPLES)]);

@@ -536,10 +536,23 @@ const namesOf = (languages: readonly Language[]): string => {
 
 /** Everything about a storyboard that only shows once it is laid out. Call it on a storyboard that passed `validateStoryboard`. */
 export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}): Issue[] {
-  const issues: Issue[] = [];
-  const add: Add = (level, path, message) => {
+  return lintIssues(storyboard, options).map(({level, path, message}) => ({level, path, message}));
+}
+
+/**
+ * An issue of the layout with its message taken apart: the fact it reports, and the advice that follows. What is
+ * found by playing a scene is said as a fact and then advice, and the advice can depend on when things happen (how
+ * long a badge may be depends on how large its box is drawn while the arrow is there), so one fact found with two
+ * timings can come with two pieces of advice. Any other issue is a fact with no advice of its own.
+ */
+export type LintIssue = Issue & {fact: string; advice: string};
+
+/** `lintStoryboard`, with the fact and the advice of each issue kept apart: see `LintIssue`. */
+export function lintIssues(storyboard: Storyboard, options: LintOptions = {}): LintIssue[] {
+  const issues: LintIssue[] = [];
+  const add = (level: Issue['level'], path: string, message: string, said: {fact: string; advice: string} = {fact: message, advice: ''}): void => {
     // The same problem can show at several moments of one scene; say it once.
-    if (!issues.some((issue) => issue.path === path && issue.message === message)) issues.push({level, path, message});
+    if (!issues.some((issue) => issue.path === path && issue.message === message)) issues.push({level, path, message, ...said});
   };
   // When a step happens depends on the words before its cue, so each language plays the scenes at its own moments.
   const narrated = LANGUAGES.filter((language) => storyboard.scenes.every((scene) => scene.narration[language] !== undefined));
@@ -585,7 +598,8 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
         }
         // In the order of the storyboard, whichever happened first on screen: arrows, then groups, then steps.
         for (const {finding, languages} of [...found.values()].sort((a, b) => placeOf(a.finding.path) - placeOf(b.finding.path))) {
-          add('warning', finding.path, `${finding.fact}${languages.length < timings.length ? ` (in ${namesOf(languages)})` : ''}. ${finding.advice}`);
+          const fact = `${finding.fact}${languages.length < timings.length ? ` (in ${namesOf(languages)})` : ''}`;
+          add('warning', finding.path, `${fact}. ${finding.advice}`, {fact, advice: finding.advice});
         }
         break;
       }
