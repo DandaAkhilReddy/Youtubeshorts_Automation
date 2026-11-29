@@ -11,16 +11,13 @@ You work in a checkout of the YouTube Shorts repository. Its `CLAUDE.md` and `RE
 
 1. **Are you in the checkout?** The working directory must contain `CLAUDE.md`, `.mcp.json` and `content/curriculum.json`. If it does not, your task is not in a project whose workspace is this repository. Say so on the task and stop.
 2. **Do the tools answer?** Call `list_topics` with `limit: 3`. If the youtube-shorts tools are missing, the MCP server did not start; `npm run yts -- topics` is the command-line fallback for reading.
-3. **Is the checkout clean of credentials?** None of the pipeline's credentials may be in your environment or in a `.env` file. Check names only, never print values:
+3. **Is nothing within reach that could spend or publish?** Run the check from the root of the checkout:
 
-   ```bash
-   for v in ELEVENLABS_API_KEY YT_CLIENT_ID YT_CLIENT_SECRET YT_REFRESH_TOKEN_EN YT_REFRESH_TOKEN_HI YT_REFRESH_TOKEN_TE ONEDRIVE_CLIENT_SECRET ONEDRIVE_REFRESH_TOKEN; do
-     [ -n "${!v}" ] && echo "set in environment: $v"
-   done
-   [ -f .env ] && grep -E -o '^(ELEVENLABS_API_KEY|YT_[A-Z_]+|ONEDRIVE_[A-Z_]+)=.+' .env | cut -d= -f1 | sed 's/^/set in .env: /'
+   ```sh
+   sh scripts/studio-check-credentials.sh
    ```
 
-   Any output means the studio could spend or publish without the owner. Stop, tell the owner, and do nothing else in that run. (Your own model credential is expected in your environment; it is not on this list.)
+   It looks at your environment, the checkout's `.env` files, every `.env` file in your home folder (where the owner's own working copy would be), and the places where the GitHub CLI, git and the Paperclip CLI keep logins. It prints names and places, never a value. A `FOUND` line means the studio could spend, publish or decide approvals without the owner: stop, tell the owner what it printed, and do nothing else in that run. The `NOTE` about Paperclip's secrets key is expected. (Your own model credential is expected in your environment; it is not on the list.)
 
 ## What each tool and command does
 
@@ -73,6 +70,12 @@ Several agents work in this checkout at the same time.
 
 - Never switch branches, reset, stash, clean, rebase, or delete files you did not create in it.
 - Write storyboards only through `save_storyboard`, and only the one your task is about.
-- Before reading the repository's state, bring it up to date with `git pull --ff-only`. If that fails because of local changes, do not force it; work with what you have and say so. If the file in the way is the one your task is about, it changed on GitHub while you worked on it: keep both versions as they are and tell your manager.
-- If git reports another git process (an `index.lock` file), wait fifteen seconds and try again, up to four times. Never delete the lock.
+- Before reading the repository's state, bring the checkout up to date:
+
+  ```sh
+  sh scripts/studio-sync-checkout.sh
+  ```
+
+  It fetches the default branch (signing in with your `GH_TOKEN` when you have one, which a private repository needs), takes a file you saved that GitHub now has byte for byte (a storyboard the owner merged) as up to date, and leaves every other local change alone. If it stops because a local change is in the way, do not force anything: work with what you have and say so. If the file in the way is the one your task is about, it changed on GitHub while you worked on it: keep both versions as they are and tell your manager. If it cannot fetch and you hold no `GH_TOKEN`, carry on with what the checkout has.
+- If git reports another git process (an `index.lock` file), the script waits for it; never delete the lock.
 - Commits go through the GitHub API (the github-workflows skill), never by pushing from this checkout, and never with `git add -A`.
