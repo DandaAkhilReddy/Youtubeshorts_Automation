@@ -400,6 +400,41 @@ describe('computeDiagramState: hiding at the start', () => {
       expect(state.edges.find((e) => e.key === 'users>lb')!.draw).toBe(0);
     }
   });
+
+  it('lets a message bring it in, however soon after the start the message is cued', () => {
+    const box = (scene: ResolvedDiagram, frame: number) => computeDiagramState(scene, frame).nodes.find((n) => n.id === 's2')!;
+    const arrow = (scene: ResolvedDiagram, frame: number) => computeDiagramState(scene, frame).edges.find((e) => e.key === 'lb>s2')!;
+    // The first word of a scene is 18 frames in: sooner than a message shows its way ahead of itself,
+    // so the box comes in from before the first frame, where the hide must not take it away again.
+    for (const cue of [0, 1, 5, 18, REVEAL_LEAD - 1, REVEAL_LEAD, 60]) {
+      const send: ResolvedDiagram['steps'][number] = {frame: cue, do: 'send', path: ['lb', 's2'], outcome: 'ok'};
+      const declaredHidden: ResolvedDiagram = {...visual, nodes: visual.nodes.map((n) => (n.id === 's2' ? {...n, hidden: true} : n)), steps: [send]};
+      // The hide says how the scene starts, whether it is listed before the message or after it.
+      for (const scene of [hides('s2', [send]), {...visual, steps: [send, {frame: 0, do: 'hide' as const, ids: ['s2']}]}]) {
+        // On every frame the box and its arrow do exactly what a box declared hidden does when a message needs it.
+        for (const frame of [0, 2, 4, cue, cue + HOP_FRAMES, cue + 40, cue + 200]) {
+          expect(box(scene, frame), `cue ${cue}, frame ${frame}`).toEqual(box(declaredHidden, frame));
+          expect(arrow(scene, frame), `cue ${cue}, frame ${frame}`).toEqual(arrow(declaredHidden, frame));
+        }
+        // The message arrives at a box that is there, along an arrow that is drawn, and both stay.
+        expect(box(scene, cue + HOP_FRAMES).appear, `cue ${cue}`).toBeGreaterThan(0.9);
+        expect(arrow(scene, cue + HOP_FRAMES).draw * arrow(scene, cue + HOP_FRAMES).opacity, `cue ${cue}`).toBeGreaterThan(0.9);
+        expect(box(scene, cue + 200).appear, `cue ${cue}`).toBeCloseTo(1, 3);
+      }
+    }
+  });
+
+  it('takes the last word of the show and hide steps cued at the start', () => {
+    const appear = (steps: ResolvedDiagram['steps'], frame: number): number => computeDiagramState({...visual, steps}, frame).nodes.find((n) => n.id === 's2')!.appear;
+    const show = {frame: 0, do: 'show' as const, ids: ['s2']};
+    const hide = {frame: 0, do: 'hide' as const, ids: ['s2']};
+    // Shown and then hidden: never there, not even for the few frames a fade would take.
+    for (const frame of [0, 1, 2, 4, 8, 60]) expect(appear([show, hide], frame), `frame ${frame}`).toBe(0);
+    // Hidden and then shown: it comes in on the first frame.
+    expect(appear([hide, show], 0)).toBe(0);
+    expect(appear([hide, show], 4)).toBeGreaterThan(0.5);
+    expect(appear([hide, show], 60)).toBeCloseTo(1, 3);
+  });
 });
 
 describe('layoutDiagram: where the tick or cross of a card goes', () => {

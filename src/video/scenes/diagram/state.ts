@@ -170,28 +170,45 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     list.push({frame: at, show});
     toggles.set(key, list);
   };
-  // What a step hides as the scene starts was never there: it does not pop in first, and a later `show` brings it in.
-  const hiddenAtStart = new Set<string>();
+  // The `show` and `hide` steps cued as the scene starts say how things stand on its first frame.
+  // They are not changes to watch, so they are kept out of the toggles: a `hide` there must not
+  // undo a message that brings its box in from just before the first frame.
+  const startSteps = new Map<string, boolean[]>();
   for (const s of visual.steps) {
-    if (s.do === 'hide' && s.frame <= 0) for (const ref of s.ids) hiddenAtStart.add(refKey(ref));
+    if ((s.do !== 'show' && s.do !== 'hide') || s.frame > 0) continue;
+    for (const ref of s.ids) startSteps.set(refKey(ref), [...(startSteps.get(refKey(ref)) ?? []), s.do === 'show']);
   }
+  /**
+   * How something starts the scene. Steps that share a moment run in the order they are listed, so
+   * the last `show` or `hide` cued at the start has the say. What ends up hidden is as if it were
+   * declared `hidden`: it was never there, does not pop in first, and a later `show`, or a message
+   * that needs it, brings it in. What a step there brings back comes in on the first frame, not with the opening.
+   */
+  const startOf = (key: string, declaredHidden: boolean | undefined): 'opening' | 'shown' | 'hidden' => {
+    const steps = startSteps.get(key) ?? [];
+    const last = steps[steps.length - 1];
+    if (last === false || (last === undefined && declaredHidden)) return 'hidden';
+    return declaredHidden || steps.includes(false) ? 'shown' : 'opening';
+  };
   /** When each node that is there from the start pops in. A message never brings that forward: the opening keeps its rhythm. */
   const entrance = new Map<string, number>();
   visual.nodes.forEach((node, index) => {
-    if (node.hidden || hiddenAtStart.has(node.id)) return;
-    entrance.set(node.id, index * ENTRANCE_STAGGER - lead);
-    toggle(node.id, index * ENTRANCE_STAGGER - lead, true);
+    const start = startOf(node.id, node.hidden);
+    if (start === 'opening') entrance.set(node.id, index * ENTRANCE_STAGGER - lead);
+    if (start !== 'hidden') toggle(node.id, entrance.get(node.id) ?? 0, true);
   });
   groupsDef.forEach((group) => {
-    if (!group.hidden && !hiddenAtStart.has(group.id)) toggle(group.id, -lead, true);
+    const start = startOf(group.id, group.hidden);
+    if (start !== 'hidden') toggle(group.id, start === 'opening' ? -lead : 0, true);
   });
   edgesDef.forEach((edge) => {
     const key = edgeKey(edge.from, edge.to);
-    if (!edge.hidden && !hiddenAtStart.has(key)) toggle(key, -Infinity, true);
+    const start = startOf(key, edge.hidden);
+    if (start !== 'hidden') toggle(key, start === 'opening' ? -Infinity : 0, true);
   });
   for (const s of visual.steps) {
     if (s.do === 'show' || s.do === 'hide') {
-      for (const ref of s.ids) toggle(refKey(ref), s.frame, s.do === 'show');
+      if (s.frame > 0) for (const ref of s.ids) toggle(refKey(ref), s.frame, s.do === 'show');
       continue;
     }
     const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
