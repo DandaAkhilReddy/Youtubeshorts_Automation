@@ -41,7 +41,9 @@ export const sketch: Look = {
   glow: 0.25,
   accent: 'blue',
   card: {radius: 20, border: 4, rest: 1, fill: 'outline', surface: 'tint', tint: 0.26},
-  chips: {round: 0.7, border: 1.1, borderColor: null, drop: 2, fill: 'plain'},
+  // Notes, labels, badges, rows and marks are written by hand by this look's design (design/sketch/Writing.tsx),
+  // which casts no shadow; these chips are only what the first design's pieces would make of the look.
+  chips: {round: 0.7, border: 1.1, borderColor: null, drop: 0, fill: 'plain'},
   stroke: {width: 4, head: 1.25},
   motion: {bounce: false, entrance: 'fade', packet: 'dot'},
 };

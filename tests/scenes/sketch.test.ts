@@ -11,17 +11,20 @@ import {DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
+import {design} from '../../src/video/design';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
+import {HAND_LEAST, handSetting} from '../../src/video/design/sketch/faces';
 import {SketchGroupFrame, sketchGroupTitle} from '../../src/video/design/sketch/GroupFrame';
 import {BOIL_FRAMES} from '../../src/video/design/sketch/hand';
 import {OUTLINE_BAND, SketchShell, underlineAt} from '../../src/video/design/sketch/Shell';
 import {LIT_HEAD, barbs, headLength} from '../../src/video/design/sketch/Wire';
-import {CARD, cardIconSize, fitCardText} from '../../src/video/kit/card';
-import {arrowHeadCorners, type Point} from '../../src/video/kit/geometry';
+import {labelLoop} from '../../src/video/design/sketch/Writing';
+import {BADGE, CARD, ROW_SIZE, badgeBox, cardIconSize, fitCardText, markSize} from '../../src/video/kit/card';
+import {arrowHeadCorners, route, type Box, type Point} from '../../src/video/kit/geometry';
 import {NodeCard} from '../../src/video/kit/NodeCard';
 import {unit} from '../../src/video/kit/seed';
-import {textWidth} from '../../src/video/kit/text';
-import {ARROW_HEAD, GROUP_TITLE_SPACING, groupTitleBox, layoutDiagram, nodeTexts} from '../../src/video/scenes/diagram/layout';
+import {CALLOUT_CHROME, calloutFontSize, calloutMaxWidth, textWidth, type FontName} from '../../src/video/kit/text';
+import {ARROW_HEAD, GROUP_TITLE_SPACING, dataRowBox, edgeLabelBox, groupTitleBox, layoutDiagram, messageLabelBox, nodeTexts, noteBox} from '../../src/video/scenes/diagram/layout';
 import {STAGE, TYPE, applyTemplate, theme} from '../../src/video/theme';
 
 // The pieces read the frame to boil their strokes; outside a video it is whatever the test says it is.
@@ -107,7 +110,41 @@ const pathsIn = (html: string): Drawn[] =>
 const reachPast = (paths: readonly Drawn[], w: number, h: number): number =>
   Math.max(...paths.flatMap(({d, width}) => samplePath(d).map((p) => Math.max(-p.x, p.x - w, -p.y, p.y - h) + width / 2)));
 
+type Written = {text: string; family: string; size: number; x: number; y: number};
+
+/** Every line of SVG text in some markup. */
+const textsIn = (html: string): Written[] =>
+  Array.from(html.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g), (match) => {
+    const attrs = match[1]!;
+    const attr = (name: string): string => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)![1]!;
+    return {text: match[2]!.replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/&quot;/g, '"'), family: attr('font-family').replace(/&quot;/g, '"'), size: Number(attr('font-size')), x: Number(attr('x')), y: Number(attr('y'))};
+  });
+
+/** The metrics a face is measured with. */
+const metricsOf = (family: string): FontName => (family === theme.display?.family ? theme.display.metrics : family === theme.fontMono ? 'mono' : 'latin');
+
+/** Size and place of handwriting in the display face: its capitals reach 0.70 em above the baseline, its descenders 0.32 em below. */
+const CAP = 0.7;
+const DESCENDER = 0.32;
+
+/**
+ * A line of text centred in a box w x h: whether all of its ink is inside the box, across and up and down, and no
+ * wider than `room`.
+ */
+function expectInside(line: Written, w: number, h: number, room: number, what: string): void {
+  const width = textWidth(line.text, line.size, metricsOf(line.family));
+  expect(width, `${what}: width`).toBeLessThanOrEqual(room + 0.01);
+  expect(line.x - width / 2, `${what}: left`).toBeGreaterThanOrEqual(-0.01);
+  expect(line.x + width / 2, `${what}: right`).toBeLessThanOrEqual(w + 0.01);
+  expect(line.y - CAP * line.size, `${what}: top`).toBeGreaterThanOrEqual(0);
+  expect(line.y + DESCENDER * line.size, `${what}: bottom`).toBeLessThanOrEqual(h);
+}
+
 // ---------------------------------------------------------------------------
+
+/** Texts of the kinds the pieces are given: short and long, lower case, capitals, digits, punctuation. */
+const TEXTS = ['tools/list', 'req 1', 'MCP', 'AWS', 'prompts', 'refund #42', 'get_weather(Paris)', 'cancel_order', 'v2', '200 OK', 'WWWWWW', 'run 4 pass', 'health?', 'i'];
+const COLORS = ['cyan', 'violet', 'amber', 'green', 'red', 'pink', 'blue', 'slate'] as const;
 
 describe('the sketch box', () => {
   /** The outline's strokes, ring, wash, hatch and underline: everything but the flicks of a changed value, which are drawn off the corner. */
@@ -328,5 +365,199 @@ describe('the sketch header', () => {
         expect(layout.title.size, `#${index + 1} ${topic.title}`).toBeGreaterThanOrEqual(FLOOR);
       }
     });
+  });
+});
+
+describe('the written pieces of the sketch design', () => {
+  it('handwrites a text only where the handwriting fits its measured room at TYPE.small or more, never larger than it was measured', () => {
+    for (const text of TEXTS) {
+      for (const [size, font] of [[TYPE.small, 'mono'], [TYPE.technical, 'mono'], [TYPE.callout, 'latin']] as const) {
+        const set = handSetting(text, size, font, 700);
+        expect(set.size, text).toBeLessThanOrEqual(size);
+        expect(textWidth(text, set.size, set.metrics), text).toBeLessThanOrEqual(textWidth(text, size, font) + 0.01);
+        if (set.hand) expect(set.size, text).toBeGreaterThanOrEqual(HAND_LEAST);
+        else expect(set, text).toMatchObject({size, metrics: font});
+      }
+    }
+    // Capitals are wider in the handwriting than in the technical font: those few are written as they were measured.
+    expect(handSetting('MCP', TYPE.small, 'mono', 700).hand).toBe(false);
+    expect(handSetting('tools/list', TYPE.small, 'mono', 700).hand).toBe(true);
+    // Rows that are shown together are set alike: one that cannot be handwritten keeps all of them as they were measured.
+    expect(handSetting('tools', ROW_SIZE, 'mono', 500, ['tools', 'MCP']).hand).toBe(false);
+  });
+
+  const messageBox = (text: string): Box => {
+    const layout = layoutDiagram({rows: [['a'], ['b']]}, STAGE);
+    return messageLabelBox(route(layout.boxes.a!, layout.boxes.b!, layout.routeStyle), 0.5, text, STAGE);
+  };
+
+  it('draws the label of a message inside its box, its words in the handwriting where it fits', () => {
+    const drawing = design();
+    for (const text of TEXTS) {
+      const box = messageBox(text);
+      for (const frame of BOILS) {
+        clock.frame = frame;
+        const html = render(React.createElement('svg', null, React.createElement(drawing.MessageLabel, {box, text, color: theme.colors.pink, opacity: 1, seed: 7})));
+        expect(html, text).toContain(`translate(${(box.cx - box.w / 2).toFixed(1)}, ${(box.cy - box.h / 2).toFixed(1)})`);
+        expect(html, text).not.toMatch(/box-shadow|filter/);
+        expect(reachPast(pathsIn(html), box.w, box.h), text).toBeLessThanOrEqual(0);
+        const [line] = textsIn(html);
+        expect(line!.text).toBe(text);
+        expect(line!.size).toBeLessThanOrEqual(TYPE.technical);
+        expectInside(line!, box.w, box.h, textWidth(text, TYPE.technical, 'mono'), text);
+      }
+    }
+  });
+
+  it('draws the label of an arrow inside its box', () => {
+    const drawing = design();
+    const layout = layoutDiagram({rows: [['a', 'b']]}, STAGE);
+    const curve = route(layout.boxes.a!, layout.boxes.b!, layout.routeStyle);
+    for (const text of TEXTS) {
+      const box = edgeLabelBox(curve, text);
+      const html = render(React.createElement('svg', null, React.createElement(drawing.ArrowLabel, {box, text, seed: 3})));
+      expect(reachPast(pathsIn(html), box.w, box.h), text).toBeLessThanOrEqual(0);
+      const [line] = textsIn(html);
+      expect(line!.size).toBeLessThanOrEqual(TYPE.small);
+      expectInside(line!, box.w, box.h, textWidth(text, TYPE.small, 'mono'), text);
+    }
+  });
+
+  it('draws the label of a message in a sequence inside its pill, at every size the layout sets it', () => {
+    const drawing = design();
+    for (const size of [TYPE.small, 28, TYPE.technical]) {
+      for (const h of [size + 11, size + 18]) {
+        for (const text of TEXTS) {
+          const box = {cx: 500, cy: 800, w: textWidth(text, size, 'mono') + size * 1.1, h};
+          for (const fresh of [0, 1]) {
+            const html = render(React.createElement('svg', null, React.createElement(drawing.SequenceLabel, {box, text, color: theme.colors.violet, fontSize: size, appear: 1, fresh, seed: 5})));
+            expect(reachPast(pathsIn(html), box.w, box.h), `${text} at ${size}`).toBeLessThanOrEqual(0);
+            const [line] = textsIn(html);
+            expectInside(line!, box.w, box.h, textWidth(text, size, 'mono'), `${text} at ${size} in ${h}`);
+          }
+        }
+      }
+    }
+    // A label set close to its pill's edges gets a thinner loop, or none, rather than a loop through its letters.
+    const standard = labelLoop(48, 30);
+    const thin = labelLoop(41, 30);
+    expect(standard).not.toBeNull();
+    expect(thin).not.toBeNull();
+    expect(thin!.width).toBeLessThan(standard!.width);
+    expect(labelLoop(36, 30)).toBeNull();
+  });
+
+  it('draws a badge inside the box the layout gives it on its card, in white handwriting on its colour', () => {
+    const drawing = design();
+    const card = {cx: 400, cy: 700, w: 248, h: 200};
+    for (const text of TEXTS) {
+      const absolute = badgeBox(text, card);
+      const box = {...absolute, cx: absolute.cx - (card.cx - card.w / 2), cy: absolute.cy - (card.cy - card.h / 2)};
+      for (const appear of [0.3, 1]) {
+        const html = render(React.createElement(drawing.Badge, {box, text, color: theme.colors.green, appear, dim: 0, seed: 11}));
+        expect(html, text).toContain(`left:${box.cx - box.w / 2}px;top:${box.cy - box.h / 2}px`);
+        expect(html, text).not.toContain('box-shadow');
+        expect(reachPast(pathsIn(html), box.w, box.h), text).toBeLessThanOrEqual(0);
+        // It grows into place about its middle, never past full size.
+        const grow = Number(/scale\(([\d.]+)\)/.exec(html)![1]);
+        expect(grow).toBeLessThanOrEqual(1);
+        const [line] = textsIn(html);
+        expect(line!.size).toBeLessThanOrEqual(BADGE.fontSize);
+        expectInside(line!, box.w, box.h, textWidth(text, BADGE.fontSize, 'mono'), text);
+      }
+    }
+  });
+
+  it('draws rows of stored data inside their boxes, and sets the rows of a box alike', () => {
+    const drawing = design();
+    const card = {cx: 400, cy: 700, w: 248, h: 200};
+    const texts = ['tools', 'resources', 'prompts'];
+    const local = (b: Box): Box => ({...b, cx: b.cx - (card.cx - card.w / 2), cy: b.cy - (card.cy - card.h / 2)});
+    const rows = texts.map((text, index) => ({text, appear: 1, box: local(dataRowBox(card, text, index))}));
+    const html = render(React.createElement(drawing.DataRows, {rows, texts, color: theme.colors.cyan, card: {w: card.w, h: card.h}, dim: 0, seed: 4}));
+    expect(html).not.toContain('box-shadow');
+    const groups = Array.from(html.matchAll(/<g transform="translate\(([-\d.]+), ([-\d.]+)\)"[^>]*>(.*?)<\/g>/g));
+    expect(groups.length).toBe(rows.length);
+    groups.forEach((group, index) => {
+      const box = rows[index]!.box;
+      expect(Number(group[1])).toBeCloseTo(box.cx - box.w / 2, 1);
+      expect(Number(group[2])).toBeCloseTo(box.cy - box.h / 2, 1);
+      expect(reachPast(pathsIn(group[3]!), box.w, box.h), texts[index]).toBeLessThanOrEqual(0);
+      const [line] = textsIn(group[3]!);
+      expectInside(line!, box.w, box.h, textWidth(texts[index]!, ROW_SIZE, 'mono'), texts[index]!);
+    });
+    // All three in one face: "prompts" is a little wider in the handwriting, so none of them is handwritten.
+    expect(new Set(textsIn(html).map((line) => line.family)).size).toBe(1);
+  });
+
+  it('draws a tick or a cross inside the square it is given at every size it lands at', () => {
+    const drawing = design();
+    for (const type of ['ok', 'fail'] as const) {
+      for (const strength of [0.2, 0.5, 0.8, 1]) {
+        const size = markSize(strength);
+        const box = {cx: -8, cy: 208, w: size, h: size};
+        for (const frame of BOILS) {
+          clock.frame = frame;
+          const html = render(React.createElement(drawing.Mark, {type, strength, box, seed: 21}));
+          expect(html).toContain(`left:${box.cx - size / 2}px;top:${box.cy - size / 2}px`);
+          expect(html).not.toContain('box-shadow');
+          expect(reachPast(pathsIn(html), size, size), `${type} ${strength}`).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+  });
+
+  it('draws a note inside the box the layout gives it, handwritten no wider and no larger than it was measured', () => {
+    const drawing = design();
+    const maxWidth = calloutMaxWidth(STAGE);
+    for (const text of ['Single point of failure', 'Host to LLM: not defined by MCP', 'Server only sees tools/call', 'The model stays in the host', 'WWWWWWWWWWWWWWWWWWWW', 'ok']) {
+      const anchor = {cx: 500, cy: 900, w: 248, h: 200};
+      for (const box of [noteBox(text, anchor, STAGE), noteBox(text, undefined, STAGE)]) {
+        const html = render(React.createElement(drawing.Note, {text, box, color: theme.colors.amber, appear: 1, maxWidth, seed: 9}));
+        expect(html, text).toContain(`left:${box.cx - box.w / 2}px;top:${box.cy - box.h / 2}px;width:${box.w}px;height:${box.h}px`);
+        expect(html, text).not.toContain('box-shadow');
+        expect(reachPast(pathsIn(html), box.w, box.h), text).toBeLessThanOrEqual(0);
+        const style = /<div style="([^"]*padding:[^"]*)">/.exec(html)![1]!;
+        const size = Number(/font-size:([\d.]+)px/.exec(style)![1]);
+        const family = /font-family:([^;]*)/.exec(style)![1]!.replace(/&quot;/g, '"');
+        const measured = calloutFontSize(text, maxWidth);
+        expect(size, text).toBeLessThanOrEqual(measured);
+        if (family === theme.display!.family) {
+          expect(size, text).toBeGreaterThanOrEqual(HAND_LEAST);
+          expect(textWidth(text, size, 'shantell'), text).toBeLessThanOrEqual(Math.min(textWidth(text, measured, 'latin'), box.w - CALLOUT_CHROME) + 0.01);
+          // One line of it fits the height too.
+          expect(size * 1.15, text).toBeLessThanOrEqual(box.h);
+        }
+      }
+    }
+  });
+
+  it('keeps every text it writes legible on what it is written on', () => {
+    const channels = (hex: string): number[] => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const luminance = (hex: string): number => {
+      const [r, g, b] = channels(hex).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string): number => {
+      const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+      return (light + 0.05) / (dark + 0.05);
+    };
+    // Notes, message labels and their loops are written in their colour on clean board (`chip`), badges in white on
+    // their colour, rows in ink on clean board, arrow labels in quiet grey on the board.
+    for (const name of COLORS) {
+      const color = theme.colors[name];
+      expect(contrast(color, theme.chip), `${name} writing on clean board`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(theme.onColor, color), `white on a ${name} badge`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(theme.text, theme.chip)).toBeGreaterThanOrEqual(7);
+    expect(contrast(theme.textDim, theme.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(theme.textCalm, theme.chip)).toBeGreaterThanOrEqual(4.5);
+    // What each piece writes in is what this checks.
+    const drawing = design();
+    const svg = (element: React.ReactElement): string => render(React.createElement('svg', null, element));
+    expect(textsIn(svg(React.createElement(drawing.ArrowLabel, {box: {cx: 100, cy: 100, w: 120, h: 42}, text: 'hello', seed: 1})))[0]).toBeDefined();
+    expect(svg(React.createElement(drawing.ArrowLabel, {box: {cx: 100, cy: 100, w: 120, h: 42}, text: 'hello', seed: 1}))).toContain(`fill="${theme.textDim}"`);
+    expect(svg(React.createElement(drawing.MessageLabel, {box: {cx: 100, cy: 100, w: 160, h: 48}, text: 'hello', color: theme.colors.amber, opacity: 1, seed: 1}))).toContain(`fill="${theme.colors.amber}"`);
+    expect(render(React.createElement(drawing.Badge, {box: {cx: 100, cy: 100, w: 120, h: 39}, text: 'hello', color: theme.colors.amber, appear: 1, dim: 0, seed: 1}))).toContain(`fill="${theme.onColor}"`);
   });
 });
