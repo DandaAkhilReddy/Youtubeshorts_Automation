@@ -220,7 +220,7 @@ const DIAGRAM_STEPS: Record<string, string> = {
   recover: 'The node comes back up.',
   badge: 'A small chip on the corner of a node: a role, a count, a status. Empty text removes it.',
   set: 'The node changes its label, second line, icon or colour with a flash: a follower becomes the leader.',
-  store: 'A row of data drops under the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible under a node in the bottom row, the newest one or two under a node with a row below it.',
+  store: 'A row of data drops under the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible under a node in the bottom row, the newest one or two under a node with a row below it, where they lie over the arrows to that row: a row hides the head of an arrow that points up into the node (or both ways), and where the rows are close, as in a diagram of four rows, a second row hides the head of the arrow down to the node beneath. The validator reports a hidden arrowhead.',
   note: 'A short callout. With `near` it sits just above that node; without, in the strip under the diagram. It stays about three seconds, and a new note replaces the old one.',
 };
 

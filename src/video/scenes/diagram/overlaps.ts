@@ -59,6 +59,14 @@ export const SWELL_CAUSES: readonly SwellCause[] = ['message', 'ping', 'recover'
  */
 export type Overlap =
   | {kind: 'label'; step: number; label: string; from: string; to: string; covered: Covered}
+  /**
+   * A message label that reaches a box, or a badge, row or mark of one, only while that box (`owner`) is drawn
+   * larger: everything on a card is drawn with it. `causes` is what drew it larger whenever the label reached it,
+   * other than the label's own message; none, when only that did (landing on a box it goes on from).
+   */
+  | {kind: 'label crowds'; step: number; label: string; from: string; to: string; covered: Covered; owner: string; causes: SwellCause[]}
+  /** A row stored under a box (the `index`-th shown there, put there by `step`) over the head of an arrow: see `hidesHead`. */
+  | {kind: 'row over head'; step: number; id: string; text: string; index: number; edge: number}
   | {kind: 'arrow behind box'; edge: number; box: string}
   | {kind: 'arrow through title'; edge: number; group: string}
   | {kind: 'arrow labels'; edge: number; other: number}
@@ -155,16 +163,18 @@ const headAt = (curve: Curve, end: 'start' | 'finish'): [Point, Point, Point] =>
 export const tagOverBox = (tag: Box, card: Box): boolean => overlap(tag, card, 6);
 
 /**
- * Whether the label at the middle of an arrow hides a head of that arrow: it is drawn over the head's tip, or over
- * the point half a head behind the tip, so that less than half of the head shows. A label that reaches no further
- * than the back of a head leaves its point and the front of its barbs, which still show which way the arrow goes.
+ * Whether something drawn over an arrowhead hides it: it is drawn over the head's tip, or over the point half a
+ * head behind the tip, so that less than half of the head shows. Something that reaches no further than the back
+ * of a head leaves its point and the front of its barbs, which still show which way the arrow goes.
  */
+export function hidesHead(box: Box, [tip, left, right]: readonly [Point, Point, Point]): boolean {
+  const middle = {x: (tip.x + (left.x + right.x) / 2) / 2, y: (tip.y + (left.y + right.y) / 2) / 2};
+  return inside(tip, box) || inside(middle, box);
+}
+
+/** Whether the label at the middle of an arrow hides a head of that arrow: see `hidesHead`. */
 export function labelHidesHead(tag: Box, curve: Curve, both: boolean): boolean {
-  return (both ? (['finish', 'start'] as const) : (['finish'] as const)).some((end) => {
-    const [tip, left, right] = headAt(curve, end);
-    const middle = {x: (tip.x + (left.x + right.x) / 2) / 2, y: (tip.y + (left.y + right.y) / 2) / 2};
-    return inside(tip, tag) || inside(middle, tag);
-  });
+  return (both ? (['finish', 'start'] as const) : (['finish'] as const)).some((end) => hidesHead(tag, headAt(curve, end)));
 }
 
 /** What the layout of a scene puts on top of each other, whenever it is shown. The same in every language. */
@@ -294,23 +304,24 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
   /**
    * What draws a card larger at `frame`. A changed value is a swell of its own; a ping, a message landing and a box
    * coming back up all add to one, so each is found by playing the frame again without the others: the kind that
-   * lowers the swell when it is left out is one of its causes.
+   * lowers the swell when it is left out is one of its causes. The messages of step `own` are left in: asked about
+   * the label of a message, the message itself is no cause the author could move. None found then means it is.
    */
-  const swellCauses = (node: NodeState, frame: number): SwellCause[] => {
+  const swellCauses = (node: NodeState, frame: number, own = -1): SwellCause[] => {
     const causes = new Set<SwellCause>(node.changed > 0 ? ['set'] : []);
     if (node.pulse > 0) {
-      const message = (step: Step): boolean => step.do === 'send' || step.do === 'broadcast';
+      const message = (step: Step, index: number): boolean => (step.do === 'send' || step.do === 'broadcast') && index !== own;
       const ping = (step: Step): boolean => step.do === 'pulse';
-      const pulseWithout = (left: (step: Step) => boolean): number =>
-        computeDiagramState({...visual, steps: visual.steps.filter((step) => !left(step))}, frame, options).nodes.find((other) => other.id === node.id)?.pulse ?? 0;
+      const pulseWithout = (left: (step: Step, index: number) => boolean): number =>
+        computeDiagramState({...visual, steps: visual.steps.filter((step, index) => !left(step, index))}, frame, options).nodes.find((other) => other.id === node.id)?.pulse ?? 0;
       const byMessage = pulseWithout(message) < node.pulse;
       const byPing = pulseWithout(ping) < node.pulse;
-      const recovering = pulseWithout((step) => message(step) || ping(step));
       // A message and a ping that swell the card exactly as much: either alone would do, so each is a cause.
-      const both = !byMessage && !byPing && recovering < node.pulse;
+      const both = !byMessage && !byPing && pulseWithout((step, index) => message(step, index) || ping(step)) < node.pulse;
       if (byMessage || both) causes.add('message');
       if (byPing || both) causes.add('ping');
-      if (recovering > 0) causes.add('recover');
+      // What is left without any message or ping is a box coming back up.
+      if (pulseWithout((step) => step.do === 'send' || step.do === 'broadcast' || ping(step)) > 0) causes.add('recover');
     }
     return SWELL_CAUSES.filter((cause) => causes.has(cause));
   };
@@ -325,8 +336,26 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
   });
   const last = Math.min(first + durationInFrames - 1, Math.max(first, ...over) + AFTERMATH);
 
+  /**
+   * Message labels that reach something on a card only while the card is drawn larger, by label and thing: what
+   * that thing is, and what drew the card larger whenever the label reached it then.
+   */
+  const crowded = new Map<string, {overlap: Extract<Overlap, {kind: 'label crowds'}>; causes: Set<SwellCause>}>();
+  // The store steps of each box, in the order the state stacks their rows.
+  const storeSteps = new Map<string, number[]>();
+  visual.steps.forEach((step, index) => {
+    if (step.do === 'store') storeSteps.set(step.id, [...(storeSteps.get(step.id) ?? []), index]);
+  });
+
   for (let frame = first; frame <= last; frame++) {
     const state = computeDiagramState(visual, frame, options);
+    // What draws each card larger at this frame, found when first needed: for a badge, or for the label of step `own`.
+    const causesAt = new Map<string, SwellCause[]>();
+    const causesOf = (node: NodeState, own = -1): SwellCause[] => {
+      const known = causesAt.get(`${node.id} ${own}`) ?? swellCauses(node, frame, own);
+      causesAt.set(`${node.id} ${own}`, known);
+      return known;
+    };
     const boxThere = new Set(state.nodes.filter((node) => node.appear >= THERE && layout.boxes[node.id]).map((node) => node.id));
     const arrowThere = new Set(state.edges.filter((edge) => edge.opacity * arrowHeadShown(edge.draw) >= THERE).map((edge) => edge.key));
     const tagThere = new Set(state.edges.filter((edge) => edge.opacity * edgeLabelShown(edge.draw) >= THERE).map((edge) => edge.key));
@@ -348,29 +377,47 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
       if (tagThere.has(keyOf(edge)) && arrowThere.has(keyOf(edge))) report(`label over head ${edge}`, {kind: 'arrow label over head', edge});
     }
 
-    // Everything a message label or a note could be drawn over.
-    const things: Array<{covered: Covered; box: Box}> = [];
+    /**
+     * Everything a message label or a note could be drawn over. What hangs on a card is drawn with the card, as
+     * large as the card is drawn at this frame: `grown` is where it is then, when that is larger than at rest.
+     */
+    const things: Array<{covered: Covered; box: Box; grown?: Box; owner?: NodeState}> = [];
     for (const node of state.nodes) {
       const card = layout.boxes[node.id];
       if (!card || !boxThere.has(node.id)) continue;
-      things.push({covered: {kind: 'box', id: node.id}, box: card});
-      node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS)).forEach((row, index) => {
-        if (row.appear >= THERE) things.push({covered: {kind: 'row', id: node.id, text: row.text}, box: dataRowBox(card, row.text, index)});
+      const swell = cardSwell(node);
+      const onCard = (covered: Covered, box: Box): void => {
+        things.push({covered, box, ...(swell > 1 ? {grown: swollen(box, card, swell), owner: node} : {})});
+      };
+      onCard({kind: 'box', id: node.id}, card);
+      // The rows shown under the card: the newest that fit, put there by the last of its store steps so far.
+      const rows = node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS));
+      const stored = (storeSteps.get(node.id) ?? []).filter((index) => visual.steps[index]!.frame <= frame);
+      rows.forEach((row, index) => {
+        if (row.appear < THERE) return;
+        const box = dataRowBox(card, row.text, index);
+        onCard({kind: 'row', id: node.id, text: row.text}, box);
+        // A row hangs where the arrows between its box and the row below run, so it can hide the head of one: of an
+        // arrow that comes up into its box, or of the arrow down to the box beneath when the rows are close. Every
+        // arrow down from its box starts under it, which is where rows hang; while the head shows, it still says
+        // where the arrow goes. Tested at rest: a row swells with its card only for a moment.
+        heads.forEach((triangles, edge) => {
+          if (!arrowThere.has(keyOf(edge)) || !triangles.some((head) => hidesHead(box, head))) return;
+          const step = stored[stored.length - rows.length + index] ?? -1;
+          report(`row ${node.id} head ${edge}`, {kind: 'row over head', step, id: node.id, text: row.text, index, edge});
+        });
       });
       const at = layout.marks[node.id];
       if (node.mark && at && markShown(node.mark.strength) >= THERE) {
         const size = markSize(node.mark.strength);
-        things.push({covered: {kind: 'mark', id: node.id, type: node.mark.type}, box: {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size}});
+        onCard({kind: 'mark', id: node.id, type: node.mark.type}, {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size});
       }
       if (!node.badge || node.badge.appear < THERE) continue;
       const pill = badgeBox(node.badge.text, card);
-      things.push({covered: {kind: 'badge', id: node.id, text: node.badge.text}, box: pill});
+      onCard({kind: 'badge', id: node.id, text: node.badge.text}, pill);
 
       // The badge against the arrows of its card. It is the last badge step so far that put it there.
       const step = visual.steps.reduce((latest, candidate, index) => (candidate.do === 'badge' && candidate.id === node.id && candidate.frame <= frame ? index : latest), -1);
-      const swell = cardSwell(node);
-      // Found when first needed, for all the arrows of the card at once.
-      let causes: SwellCause[] | null = null;
       edges.forEach((edge, index) => {
         const curve = curves[index];
         if (!curve || (edge.from !== node.id && edge.to !== node.id) || !arrowThere.has(keyOf(index))) return;
@@ -384,8 +431,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
         const reached = badgeOverArrow(swollen(pill, card, swell), curve, end, headed);
         if (reached === null) return;
         seen.grown = seen.grown === 'head' ? 'head' : reached;
-        causes ??= swellCauses(node, frame);
-        for (const cause of causes) seen.causes.add(cause);
+        for (const cause of causesOf(node)) seen.causes.add(cause);
       });
     }
     for (const edge of state.edges) {
@@ -423,12 +469,29 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
     });
     for (const label of labels) {
       const cover = (covered: Covered): void => report(`label ${label.step} ${nameOf(covered)}`, {kind: 'label', step: label.step, label: label.text, from: label.from, to: label.to, covered});
-      for (const thing of things) if (overlap(label.box, thing.box)) cover(thing.covered);
+      for (const thing of things) {
+        if (overlap(label.box, thing.box)) cover(thing.covered);
+        else if (thing.grown && thing.owner && overlap(label.box, thing.grown)) {
+          // Clear of it at rest, the label meets it while its card swells: a ping, a hit, a value changing.
+          const key = `label ${label.step} ${nameOf(thing.covered)}`;
+          const seen = crowded.get(key) ?? {
+            overlap: {kind: 'label crowds', step: label.step, label: label.text, from: label.from, to: label.to, covered: thing.covered, owner: thing.owner.id, causes: []},
+            causes: new Set<SwellCause>(),
+          };
+          crowded.set(key, seen);
+          for (const cause of causesOf(thing.owner, label.step)) seen.causes.add(cause);
+        }
+      }
       // Two labels on top of each other are reported once, by the message that sets off first.
       for (const other of labels) {
         if (other.step > label.step && overlap(label.box, other.box)) cover({kind: 'message label', step: other.step, text: other.text});
       }
     }
+  }
+
+  // What a label meets while a card is drawn larger is said only of what it never meets at rest. No cause: its own message.
+  for (const [key, seen] of crowded) {
+    if (!found.has(key)) report(key, {...seen.overlap, causes: SWELL_CAUSES.filter((cause) => seen.causes.has(cause))});
   }
 
   for (const [key, seen] of badged) {
