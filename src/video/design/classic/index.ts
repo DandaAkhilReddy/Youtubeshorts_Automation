@@ -1,4 +1,5 @@
 import {Background} from '../../chrome/Background';
+import {Captions} from '../../chrome/Captions';
 import {EndCard} from '../../chrome/EndCard';
 import {Header} from '../../chrome/Header';
 import {Hook} from '../../chrome/Hook';
@@ -27,6 +28,7 @@ export const classic: Design = {
   Packet: ClassicPacket,
   SequenceArrow: ClassicSequenceArrow,
   GroupFrame: ClassicGroupFrame,
+  Captions,
   lineLayer: () => ({}),
   entrance,
 };

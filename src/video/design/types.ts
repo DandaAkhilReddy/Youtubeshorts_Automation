@@ -9,6 +9,8 @@
  * holds in all of them.
  */
 import type React from 'react';
+import type {Language} from '../../core/languages';
+import type {CaptionPage} from '../../core/resolve';
 import type {NodeKind} from '../../core/storyboard';
 import type {EndCardProps} from '../chrome/EndCard';
 import type {HeaderProps} from '../chrome/Header';
@@ -105,6 +107,14 @@ export type GroupFrameProps = {
   seed: number;
 };
 
+/**
+ * The narration written out word by word, when the channel burns captions in (`brand.burnCaptions`). Each page is
+ * shown from its first word until the next page starts, in the strip under the shortened stage (`CAPTIONS` in
+ * theme.ts), and the word being spoken is marked. When pages start and words are spoken is decided by the voice
+ * timing; a design only decides how a page looks.
+ */
+export type CaptionsProps = {pages: CaptionPage[]; language: Language; accent: string};
+
 export type Design = {
   /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
   Defs: React.FC | null;
@@ -129,6 +139,8 @@ export type Design = {
   SequenceArrow: React.FC<SequenceArrowProps>;
   /** The frame around the boxes of a group, with its title. */
   GroupFrame: React.FC<GroupFrameProps>;
+  /** Burned-in captions. Only drawn when the channel asks for them. */
+  Captions: React.FC<CaptionsProps>;
 
   /** Attributes for the SVG group that holds the lines of a scene, such as a filter from `Defs`. */
   lineLayer: () => React.SVGAttributes<SVGGElement>;

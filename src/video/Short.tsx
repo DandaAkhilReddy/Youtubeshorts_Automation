@@ -1,7 +1,6 @@
 import React, {useMemo} from 'react';
 import {AbsoluteFill, Sequence} from 'remotion';
 import type {RenderProps} from '../core/resolve';
-import {Captions} from './chrome/Captions';
 import {END_CARD_DELAY} from './chrome/EndCard';
 import {HOOK_FRAMES} from './chrome/Hook';
 import {design} from './design';
@@ -9,7 +8,7 @@ import './fonts.gen';
 import {SceneVisual} from './scenes/SceneVisual';
 import {samePicture} from './scenes/carry';
 import {CARRY_FRAMES} from './scenes/transition';
-import {STAGE, STAGE_WITH_CAPTIONS, accentColor, applyTemplate} from './theme';
+import {accentColor, applyTemplate, stageFor} from './theme';
 
 /**
  * The whole 59-second video. Rendered muted: the voice-over and music are mixed
@@ -18,10 +17,10 @@ import {STAGE, STAGE_WITH_CAPTIONS, accentColor, applyTemplate} from './theme';
 export const Short: React.FC<RenderProps> = (props) => {
   // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template.
   applyTemplate(props.brand.template);
-  // The design of that template draws the backdrop, the header, the hook and the end card; the scenes ask it for the rest.
-  const {Defs, Backdrop, Header, Hook, EndCard} = design();
+  // The design of that template draws the backdrop, the header, the hook, the captions and the end card; the scenes ask it for the rest.
+  const {Defs, Backdrop, Header, Hook, Captions, EndCard} = design();
   const accent = accentColor(props.brand.accent);
-  const stage = props.brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE;
+  const stage = stageFor(props.brand);
   const lastIndex = props.scenes.length - 1;
   // A scene that draws the same picture as the one before it continues it instead of replacing it.
   const carried = useMemo(() => props.scenes.map((scene, index) => index > 0 && samePicture(props.scenes[index - 1]!.visual, scene.visual, stage)), [props.scenes, stage]);

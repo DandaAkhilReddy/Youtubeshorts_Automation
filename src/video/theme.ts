@@ -121,6 +121,12 @@ export const calloutCentre = (stage: Rect): {x: number; y: number} => ({
 export const STAGE_WITH_CAPTIONS: Rect = {...STAGE, height: 800};
 export const CAPTIONS: Rect = {x: 76, y: STAGE.y + 800 + 124, width: 840, height: 150};
 
+/**
+ * The stage a channel's videos draw their diagrams on: shorter when it burns captions in. The renderer and every
+ * check of a storyboard's layout take it from here, so that what is checked is what is drawn.
+ */
+export const stageFor = (brand: {burnCaptions: boolean}): Rect => (brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE);
+
 /** Type sizes that stay readable on a phone. Nothing on a diagram goes below `small`. */
 export const TYPE = {label: 42, callout: 44, technical: 30, small: 26} as const;
 
