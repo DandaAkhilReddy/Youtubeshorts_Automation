@@ -602,7 +602,7 @@ ${stepTable(logStepSchema, LOG_STEPS)}
 
 Entry text is tiny: "x=1", "A", "42". With a capacity of 7 or 8 the cells are narrow, so keep every entry to 3 or 4 characters there. Put the leader in the top lane. Positions in \`commit\` and \`read\` count from 1 and cannot go past the capacity, and a lane holds no more entries than the capacity.
 
-Every lane starts empty, in every scene. To open a scene on logs that already hold entries, add the \`append\`, \`replicate\` and \`commit\` steps that build them with \`"at": "@start"\`; steps that share a moment run in the order they are listed. To show a follower lagging, replicate to the other lanes and leave it out. To show one missing writes, \`fail\` it before the \`replicate\`.
+Every lane starts empty, in every scene. To open a scene on logs that already hold entries, add the \`append\`, \`replicate\` and \`commit\` steps that build them with \`"at": "@start"\`; steps that share a moment run in the order they are listed, except \`fail\` and \`recover\`, which hold for their whole moment: the copies a \`replicate\` sends to a lane that fails at the same moment are lost, whichever of the two is listed first. To show a follower lagging, replicate to the other lanes and leave it out. To show one missing writes, \`fail\` it before the \`replicate\`. To open on a follower that holds entries and is down, \`append\` them to it directly and \`fail\` it.
 
 ## 9. Pacing and length
 
