@@ -1,30 +1,49 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {clamp01} from '../../kit/anim';
+import {CARD} from '../../kit/card';
+import type {Box, Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
 import {mix} from '../../templates/surfaces';
 import {theme} from '../../theme';
 import type {CardShellProps} from '../types';
-import {boilOf, drawn, handDash, handLoop, handPatch, hatch, type Stroke} from './hand';
+import {ROOM_SLACK, WAVER_REACH, boilOf, drawn, handDash, handLoop, handPatch, hatch, type Room, type Stroke} from './hand';
 
-/** Room around the box the SVG keeps, for the flicks of a changed value; everything else is drawn inside the box. */
+/** Room around the box the SVG keeps. Everything the shell draws is inside the box; this only spares a clip. */
 const PAD = 26;
 
 /**
- * The two passes of the marker round a box, and the room they have. Both run inside the box the layout measured,
- * which is the box the layout checks test against labels, arrowheads and the rest, and outside the room the box's
- * text is fitted in (13 px in from every side, see CARD): how far in each runs covers how far it can stray (its
- * bow, its jitter, how far it closes in, half its width), so its ink touches neither. The first pass is drawn near
- * the edge with sides that barely bow; the second, thinner, bows its sides inwards, so that the two lines part
- * along each side and meet in the corners, as a hand going twice round a box draws them. The corners are kept
- * tight, as a round corner set this far in would cut into the corner of a full-width line of text.
+ * Clean board, in px, that the shell keeps between the ink of what it draws over the box (the outline, the ring of
+ * a hit, the flicks of a changed value) and the ink of the icon and the text (the boxes NodeCard hands it as
+ * `text.ink`, which take in how far the letters reach).
  */
-export const FIRST_PASS = {inset: 4, overshoot: 36, drift: -1, lead: -0.3, bow: 0.6, outward: true, jitter: 0.8, round: 0.55} as const;
-export const SECOND_PASS = {inset: 5.8, overshoot: 22, drift: -0.6, lead: -0.2, bow: -3, outward: true, jitter: 0.8, round: 0.65} as const;
-/** How far into the box the outline's ink can reach along a side. A mark drawn inside the box stays clear of it. */
-export const OUTLINE_BAND = 12;
-/** The ring scribbled round a box that a message has just reached: over the outline, in the message's colour. */
-export const HIT_RING = {inset: 5.5, overshoot: 70, drift: 0, bow: 1.4, outward: true, jitter: 1.1, round: 0.55} as const;
+export const CLEAR = 3;
+
+/**
+ * The two passes of the marker round a box. A hand going twice round a box: the first pass in the box's colour,
+ * its sides bowing either way, its corners each rounded its own way, started near the top left corner just outside
+ * its line and run on past where it started, its end drifting in, so that the end shows inside the start; the
+ * second, thinner, a little further in with corners a little rounder, so that the two part and cross. Both are
+ * drawn inside the box the layout measured, which is the box the layout checks test against labels, arrowheads and
+ * the rest: each is set in far enough for its outward bow, its wavering and half its width. Where the icon or the
+ * text comes close, a pass eases out of their way (see `Room` in hand.ts) and keeps `CLEAR` px of clean board to them.
+ */
+export const FIRST_PASS = {inset: 5, overshoot: 30, drift: -5, lead: 1.2, bow: 2.4, bowOut: 1.4, jitter: 0.9, round: 1, width: 1} as const;
+export const SECOND_PASS = {inset: 7, overshoot: 22, drift: 1.2, lead: -0.6, bow: 2.6, jitter: 1, round: 1.15, width: 0.55} as const;
+/** How much wider the second pass is drawn while the box is highlighted, as a share of the look's border. */
+export const SECOND_LIT = 0.35;
+/** The ring scribbled round a box that a message has just reached: a loop of its own, inside the outline. */
+export const HIT_RING = {inset: 14, overshoot: 70, drift: 0, bow: 1.4, outward: true, jitter: 1} as const;
+
+/**
+ * How far into the box the ink of the two passes reaches along a side, away from the corners and from where each
+ * starts and ends: its inset, its inward bow, its wavering and half its width. An underline goes only where the
+ * box has room for it below the text and above this band, and the passes are kept clear of it (`keepOut`).
+ */
+export const OUTLINE_BAND = Math.max(
+  FIRST_PASS.inset + FIRST_PASS.bow + WAVER_REACH * FIRST_PASS.jitter + FIRST_PASS.width * 2,
+  SECOND_PASS.inset + SECOND_PASS.bow + WAVER_REACH * SECOND_PASS.jitter + (SECOND_PASS.width + SECOND_LIT) * 2,
+);
 
 const HEX = /^#[0-9a-f]{6}$/i;
 /** `mix` for colours that are six-digit hex, as every colour of a look is; anything else is left as it is. */
@@ -32,6 +51,69 @@ const tone = (a: string, b: string, t: number): string => (HEX.test(a) && HEX.te
 
 /** How much of the box's colour is in its wash at rest. The most, when highlighted, is the look's `card.tint`: the legibility test checks labels against it. */
 export const WASH_REST = 0.11;
+/** The wash: set in this far, laid off the outline by up to `shift` px each way, its edge wavering by `jitter`. */
+export const WASH = {inset: 8, shift: {x: 6, y: 5}, jitter: 1.1} as const;
+
+/**
+ * What the ink of the icon and the text of a box takes up, as the shell keeps clear of it: the boxes NodeCard hands,
+ * or, from a piece that hands none, the whole room its text is fitted in (`CARD.inset` from every side).
+ */
+export function textRoom(w: number, h: number, text: CardShellProps['text']): readonly Box[] {
+  if (text.ink) return text.ink;
+  const side = CARD.inset / 2;
+  return [{cx: w / 2, cy: h / 2, w: Math.max(0, w - 2 * side), h: Math.max(0, h - 2 * side)}];
+}
+
+/** The box the ink of the underline a highlighted box gets would take up, or null when the box has no room for one. */
+export function underlineBox(w: number, h: number, below: number, width: number): Box | null {
+  const y = underlineAt(h, below, width);
+  if (y === null) return null;
+  const [x0, x1] = [w * 0.2 - width / 2, w * 0.8 + width / 2];
+  const [y0, y1] = [y - RISE - WAVER - BEND / 2 - width / 2, y + WAVER + width / 2];
+  return {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0};
+}
+
+/**
+ * What the strokes drawn over a box keep `CLEAR` of: the ink of its icon and text, and the underline it gets when
+ * highlighted, whether it is highlighted now or not, so that a highlight never moves them.
+ */
+export function keepOut(w: number, h: number, text: CardShellProps['text'], border: number): readonly Box[] {
+  const under = underlineBox(w, h, text.bottom, border * UNDERLINE);
+  return under ? [...textRoom(w, h, text), under] : textRoom(w, h, text);
+}
+
+/** Corner radius of the look for a box of this scale: as round as the look's on a full-size box, a little tighter on a small one. */
+const radiusFor = (scale: number): number => theme.card.radius * Math.max(0.75, scale);
+
+/** The wash of a box: laid on a little off the outline, the way a highlighter never quite follows a marker line; never off the box. */
+export function washPatch(o: {w: number; h: number; scale: number; seed: number; boil: number}): string {
+  const shift = {x: (unit(o.seed, 3) < 0.5 ? -1 : 1) * WASH.shift.x * (0.5 + 0.5 * unit(o.seed, 13)), y: (unit(o.seed, 4) < 0.5 ? -1 : 1) * WASH.shift.y * (0.4 + 0.6 * unit(o.seed, 14))};
+  return handPatch(o.w, o.h, {inset: WASH.inset, radius: radiusFor(o.scale) * 0.9, seed: o.seed, boil: o.boil, shift, jitter: WASH.jitter});
+}
+
+/** Everything a shell draws round a box, for a box `w` x `h` at `scale` with this seed, on this boil: the strokes, as the shell draws them. */
+export function shellStrokes(o: {w: number; h: number; scale: number; seed: number; boil: number; text: CardShellProps['text']; ring?: boolean}): {first: Stroke; second: Stroke; ring: Stroke | null; border: number} {
+  const {w, h, seed, boil} = o;
+  const size = Math.max(0.7, Math.min(1, o.scale));
+  const border = theme.card.border * size;
+  const radius = radiusFor(o.scale);
+  const keep = keepOut(w, h, o.text, border);
+  const room = (half: number): Room => ({w, h, keep, clear: CLEAR, half});
+  // Each box is started somewhere near its top left corner, the second pass somewhere across from the first.
+  const start = unit(seed, 1) * 0.3 - 0.08;
+  const first = handLoop(w, h, {...FIRST_PASS, radius: radius * FIRST_PASS.round, seed, boil, start, room: room((border * FIRST_PASS.width) / 2)});
+  const second = handLoop(w, h, {
+    ...SECOND_PASS,
+    radius: radius * SECOND_PASS.round,
+    seed: seed + 7,
+    boil,
+    start: start + 0.42 + 0.16 * unit(seed, 2),
+    // Kept as clear as it is when it is drawn widest, while highlighted: a highlight does not move it.
+    room: room((border * (SECOND_PASS.width + SECOND_LIT)) / 2),
+  });
+  const ring = o.ring === false ? null : handLoop(w, h, {...HIT_RING, radius: Math.max(6, radius - 2), seed: seed + 29, boil, start: 0.35 + 0.3 * unit(seed, 9), room: room(border / 2)});
+  return {first, second, ring, border};
+}
 
 /**
  * The box of the whiteboard. Its outline is two passes of a marker in the box's colour, each a loop with bowed
@@ -41,25 +123,17 @@ export const WASH_REST = 0.11;
  *
  * Every state is a mark a presenter would make with a marker: highlighted is a stronger wash, the second pass gone
  * over in the highlight's colour and, where the box has room under its text, a bold underline; hit by a message is
- * a ring scribbled over the outline; a changed value is three short strokes flicked off its corner; failed is a red
- * scribble across it; dimmed is fainter ink.
+ * a ring scribbled inside the outline; a changed value is three short strokes flicked into its top left corner;
+ * failed is a red scribble across it; dimmed is fainter ink. All of it is drawn inside the box.
  */
 export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow, pulse, changed, failed, dim, appear, seed, clip, text, children}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
-  const size = Math.max(0.7, Math.min(1, scale));
-  // Corners as round as the look's on a full-size card, tighter on a small one; never rounder (see FIRST_PASS).
-  const radius = theme.card.radius * Math.min(1, Math.max(0.75, scale));
   const shown = clamp01(appear);
   const down = clamp01(failed);
   const ink = down > 0.01 ? tone(color, theme.fail, 0.85 * down) : color;
   const fade = 1 - 0.68 * clamp01(dim);
-  const border = theme.card.border * size;
-
-  // Each box is started near its top left corner, where it holds no text, the second pass somewhere across from the first.
-  const start = unit(seed, 1) * 0.12 - 0.06;
-  const first = handLoop(w, h, {...FIRST_PASS, radius: radius * FIRST_PASS.round, seed, boil, start});
-  const second = handLoop(w, h, {...SECOND_PASS, radius: radius * SECOND_PASS.round, seed: seed + 7, boil, start: start + 0.42 + 0.16 * unit(seed, 2)});
+  const {first, second, ring, border} = shellStrokes({w, h, scale, seed, boil, text, ring: pulse > 0.01});
   const firstDrawn = clamp01(shown / 0.62);
   const secondDrawn = clamp01((shown - 0.22) / 0.6);
   const washIn = clamp01((shown - 0.55) / 0.4);
@@ -68,9 +142,7 @@ export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowC
   const most = theme.card.tint;
   const share = Math.min(most, WASH_REST + (most - WASH_REST) * clamp01(glow + 0.5 * changed));
   const wash = tone(tone(theme.panel, color, share), tone(theme.panel, theme.neutral, 0.08), 0.6 * down);
-  // Laid on a little off the outline, the way a highlighter never quite follows a marker line.
-  const shift = {x: (unit(seed, 3) < 0.5 ? -1 : 1) * (3 + 3 * unit(seed, 13)), y: (unit(seed, 4) < 0.5 ? -1 : 1) * (2 + 3 * unit(seed, 14))};
-  const patch = handPatch(w, h, {inset: FIRST_PASS.inset + 3, radius: radius * FIRST_PASS.round, seed, boil, shift, jitter: 1.1});
+  const patch = washPatch({w, h, scale, seed, boil});
   // A highlight goes over the second pass in its own colour, so its colour shows on every box, with room under the text or not.
   const lit = clamp01(glow);
   const secondInk = lit > 0.01 ? tone(ink, glowColor, lit) : ink;
@@ -85,11 +157,11 @@ export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowC
       <svg width={w + 2 * PAD} height={h + 2 * PAD} viewBox={`${-PAD} ${-PAD} ${w + 2 * PAD} ${h + 2 * PAD}`} style={{position: 'absolute', left: -PAD, top: -PAD, overflow: 'visible'}}>
         {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * (1 - 0.45 * clamp01(dim))} /> : null}
         {down > 0.01 ? strokeOf(hatch(w, h, {seed, boil, spacing: 16, margin: 9}), clamp01(down * 1.25), 3.4, theme.fail, 0.6 * fade, 'hatch') : null}
-        {strokeOf(first, firstDrawn, border, ink, fade, 'first')}
-        {strokeOf(second, secondDrawn, border * (0.5 + 0.4 * lit), secondInk, (0.8 + 0.2 * lit) * fade, 'second')}
-        {glow > 0.01 ? <Underline w={w} h={h} below={text.bottom} seed={seed} boil={boil} share={glow} color={glowColor} width={border * 1.3} opacity={fade} /> : null}
-        {pulse > 0.01 ? <Ring w={w} h={h} radius={radius} seed={seed} boil={boil} share={pulse} color={glowColor} width={border} /> : null}
-        {changed > 0.01 ? <Flicks seed={seed} boil={boil} share={changed} color={color} width={border} /> : null}
+        {strokeOf(first, firstDrawn, border * FIRST_PASS.width, ink, fade, 'first')}
+        {strokeOf(second, secondDrawn, border * (SECOND_PASS.width + SECOND_LIT * lit), secondInk, (0.8 + 0.2 * lit) * fade, 'second')}
+        {glow > 0.01 ? <Underline w={w} h={h} below={text.bottom} seed={seed} boil={boil} share={glow} color={glowColor} width={border * UNDERLINE} opacity={fade} /> : null}
+        {ring ? strokeOf(ring, clamp01(pulse * 1.8), border, glowColor, clamp01(pulse * 2.4), 'ring') : null}
+        {changed > 0.01 ? <Flicks w={w} h={h} seed={seed} boil={boil} share={changed} color={color} width={border} passes={[first, second]} text={text} /> : null}
       </svg>
       <div style={{position: 'absolute', inset: 0, clipPath: clip, opacity: 1 - 0.5 * clamp01(dim)}}>{children}</div>
     </div>
@@ -98,6 +170,8 @@ export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowC
 
 /** How far below the column of text its letters can reach: the descenders of a handwritten label, about 0.13 of a label's size. */
 const DESCENT = 6;
+/** How much wider than the look's border an underline is drawn. */
+export const UNDERLINE = 1.3;
 /** How much an underline rises from its left end to its right, how far its ends waver and how far it bends, in px. */
 const RISE = 1;
 const WAVER = 0.8;
@@ -125,33 +199,62 @@ const Underline: React.FC<{w: number; h: number; below: number; seed: number; bo
   return <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" opacity={opacity * clamp01(share * 2)} {...drawn(stroke, clamp01(share * 1.3))} />;
 };
 
-/** The ring scribbled round a box that a message has just reached: drawn on quickly, gone as quickly. */
-const Ring: React.FC<{w: number; h: number; radius: number; seed: number; boil: number; share: number; color: string; width: number}> = ({w, h, radius, seed, boil, share, color, width}) => {
-  // A loop scribbled over the outline, inside the box. Not outside: arrowheads end 10 px from a box and the cards
-  // of a sequence stand 14 px apart, and a ring out there would be drawn over them (more so while the card swells
-  // with the hit).
-  const ring = handLoop(w, h, {...HIT_RING, radius: radius * HIT_RING.round, seed: seed + 29, boil, start: 0.35 + 0.3 * unit(seed, 9)});
-  return <path d={ring.d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" opacity={clamp01(share * 2.4)} {...drawn(ring, clamp01(share * 1.8))} />;
-};
+/** How far a flick bends to one side, and the clean board it keeps from the outline it starts inside. */
+export const FLICK_BEND = 1.2;
+export const FLICK_GAP = 1.5;
+/** A flick shorter than this is left out rather than drawn as a dot. */
+const FLICK_LEAST = 6;
 
 /**
- * Three short strokes flicked into the box from its top left corner: this box's value has just changed. They stay
- * inside the box, as everything a design draws does: the board just above a box is where the layout puts the rows
- * stored under the box above it, the title of its group and the label of an arrow, and the stage can end just to
- * its left. They start inside both marker loops of the rounded corner and stay clear of the icon and the label.
+ * The three short strokes flicked into a box from its top left corner when its value has just changed, as far as
+ * `reach` (0 to 1) of the way out: each starts inside both passes of the outline, clear of their ink, and ends
+ * before it comes within `CLEAR` of the icon or the text, or is left out when that leaves too little of it.
  */
-const Flicks: React.FC<{seed: number; boil: number; share: number; color: string; width: number}> = ({seed, boil, share, color, width}) => {
+export function flickStrokes(o: {w: number; h: number; seed: number; boil: number; reach: number; width: number; passes: readonly Stroke[]; passWidths: readonly number[]; text: CardShellProps['text']}): Array<{from: Point; to: Point}> {
+  const keep = keepOut(o.w, o.h, o.text, o.width);
+  const half = o.width / 2 + FLICK_BEND / 2;
+  // How close the middle of a flick may come to the middle of each pass as it is drawn: their ink, and a gap.
+  const lines = o.passes.map((pass, k) => ({points: pass.line ?? [], reach: o.passWidths[k]! / 2 + half + FLICK_GAP + ROOM_SLACK}));
+  const touches = (p: Point): boolean =>
+    lines.some(({points, reach}) => points.some((q) => Math.abs(q.x - p.x) < reach && Math.abs(q.y - p.y) < reach && Math.hypot(q.x - p.x, q.y - p.y) < reach)) ||
+    keep.some((box) => Math.hypot(p.x - Math.min(box.cx + box.w / 2, Math.max(box.cx - box.w / 2, p.x)), p.y - Math.min(box.cy + box.h / 2, Math.max(box.cy - box.h / 2, p.y))) < half + CLEAR + ROOM_SLACK);
+  return [25, 45, 65].flatMap((angle, index) => {
+    const a = ((angle + (unit(o.seed + o.boil, 20 + index) * 2 - 1) * 4) * Math.PI) / 180;
+    const way = {x: Math.cos(a), y: Math.sin(a)};
+    // It starts past the last point where the ink of a pass at the top left corner reaches its line.
+    let from = 0;
+    for (const {points, reach} of lines) {
+      for (const p of points) {
+        if (p.x > o.w / 2 || p.y > o.h / 2) continue;
+        const along = p.x * way.x + p.y * way.y;
+        const off = Math.abs(p.x * way.y - p.y * way.x);
+        if (off < reach) from = Math.max(from, along + Math.sqrt(reach * reach - off * off));
+      }
+    }
+    // A hair past that point, which is exactly as far as the ink keeps from it.
+    from += 0.05;
+    // It runs in as far as it is flicked, and stops short of any other ink.
+    const far = from + (index === 1 ? 22 : 16) * o.reach;
+    let to = from;
+    for (let t = from; t <= far + 1e-9; t += 0.25) {
+      if (touches({x: way.x * t, y: way.y * t})) break;
+      to = t;
+    }
+    if (to - from < FLICK_LEAST * Math.min(1, o.reach * 2) || touches({x: way.x * from, y: way.y * from})) return [];
+    return [{from: {x: way.x * from, y: way.y * from}, to: {x: way.x * to, y: way.y * to}}];
+  });
+}
+
+/** Three short strokes flicked into the box from its top left corner: this box's value has just changed. */
+const Flicks: React.FC<{w: number; h: number; seed: number; boil: number; share: number; color: string; width: number; passes: readonly Stroke[]; text: CardShellProps['text']}> = ({w, h, seed, boil, share, color, width, passes, text}) => {
   const reach = clamp01(share * 1.8);
+  const strokes = flickStrokes({w, h, seed, boil, reach, width, passes, passWidths: [width * FIRST_PASS.width, width * (SECOND_PASS.width + SECOND_LIT)], text});
   return (
     <g opacity={clamp01(share * 2.4)}>
-      {[22, 45, 68].map((angle, index) => {
-        const a = ((angle + (unit(seed + boil, 20 + index) * 2 - 1) * 4) * Math.PI) / 180;
-        const near = 15;
-        const far = near + (index === 1 ? 17 : 12) * reach;
-        const from = {x: Math.cos(a) * near, y: Math.sin(a) * near};
-        const to = {x: Math.cos(a) * far, y: Math.sin(a) * far};
-        return <path key={index} d={handDash(from, to, 1.2)} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" />;
-      })}
+      {strokes.map(({from, to}, index) => (
+        <path key={index} d={handDash(from, to, FLICK_BEND)} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" />
+      ))}
     </g>
   );
 };
+
