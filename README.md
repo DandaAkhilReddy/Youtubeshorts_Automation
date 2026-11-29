@@ -53,7 +53,7 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 
 | Command | What it does |
 |---|---|
-| `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, whether anything is drawn over something else (it plays each scene as it is drawn, in every language, to see), and which languages are still missing |
+| `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, whether anything in a diagram is drawn over something else (it plays each diagram scene as it is drawn, in every language, to see), and which languages are still missing |
 | `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>]` | Renders preview frames (free), in another template if you name one |
 | `npm run yts -- templates <topic> [-l <lang>] [--only <names>]` | Renders the same video in every template, to choose the channel's look by (free) |
 | `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded |
