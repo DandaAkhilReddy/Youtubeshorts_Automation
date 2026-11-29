@@ -26,9 +26,10 @@ export const storyboardPath = (topicId: string): string => path.join(PATHS.story
 /**
  * "final" is the narrated video and everything made on the way to it: the only
  * files that may ever be uploaded. "preview" is a run without a voice. A sample
- * is the same video drawn in one template, made to compare templates.
+ * is the same video drawn in one template, made to compare templates; with
+ * `captions` it has burned-in captions, and a folder of its own.
  */
-export type OutputKind = 'final' | 'preview' | {sample: TemplateId};
+export type OutputKind = 'final' | 'preview' | {sample: TemplateId; captions?: boolean};
 
 /**
  * Everything produced for one topic in one language lands in its own folder.
@@ -39,8 +40,9 @@ export type OutputKind = 'final' | 'preview' | {sample: TemplateId};
  */
 export function outputPaths(topicId: string, language: Language, kind: OutputKind = 'final') {
   const base = path.join(PATHS.out, topicId, language);
-  const dir = kind === 'final' ? base : kind === 'preview' ? path.join(base, 'preview') : path.join(base, 'templates', kind.sample);
-  const name = kind === 'final' ? `${topicId}-${language}` : kind === 'preview' ? `${topicId}-${language}.preview` : `${topicId}-${language}.${kind.sample}`;
+  const sample = typeof kind === 'object' ? (kind.captions ? `${kind.sample}-captions` : kind.sample) : null;
+  const dir = sample !== null ? path.join(base, 'templates', sample) : kind === 'preview' ? path.join(base, 'preview') : base;
+  const name = sample !== null ? `${topicId}-${language}.${sample}` : kind === 'preview' ? `${topicId}-${language}.preview` : `${topicId}-${language}`;
   return {
     dir,
     voice: path.join(dir, 'voice.wav'),

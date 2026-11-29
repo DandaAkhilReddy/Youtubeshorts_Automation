@@ -49,6 +49,11 @@ export type ProduceOptions = {
    * never pays for a voice: it takes the recorded take ("cached") or none ("silent").
    */
   sample?: TemplateId;
+  /**
+   * With `sample`: burn captions into it whatever the channel's brand says, so the owner can see them before
+   * switching them on. It lands in a folder of its own, out/<topic>/<lang>/templates/<template>-captions/.
+   */
+  captions?: boolean;
   concurrency?: number | null;
   onStage?: (stage: string) => void;
   onRenderProgress?: (fraction: number) => void;
@@ -86,6 +91,8 @@ export type ProduceReport = {
   videoSha256: string;
   /** The template the video was drawn in. A report written before there were templates has none: that video is in the first one. */
   template?: TemplateId;
+  /** Whether captions were burned in. A report written before they could be has none: they were not. */
+  burnCaptions?: boolean;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -163,9 +170,13 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   if (options.sample !== undefined && options.voice === 'tts') {
     throw new Error('A template sample never pays for a voice-over: make it with the recorded take ("cached") or without a voice ("silent").');
   }
-  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample} : narrated ? 'final' : 'preview');
+  if (options.captions && options.sample === undefined) {
+    throw new Error('Captions can be switched on for a template sample only. For the channel\'s own videos, set "burnCaptions" under "brand" in config/channel.json.');
+  }
+  const captioned = options.sample !== undefined && options.captions === true;
+  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample, ...(captioned ? {captions: true} : {})} : narrated ? 'final' : 'preview');
   // The look the video is drawn in, and so the stage its diagrams are laid out on, which the checks below use too.
-  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {})};
+  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {}), ...(captioned ? {burnCaptions: true} : {})};
   const diagramStage = stageFor(brand);
   fs.mkdirSync(out.dir, {recursive: true});
   // A run that stops halfway must not leave the previous video looking like the result of this one.
@@ -234,7 +245,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   stage('verify');
   // A preview has no narration to measure, so only the structural checks apply to it.
   const verify = await run.verifyShort(out.video, {deep: narrated});
-  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video), template: brand.template};
+  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video), template: brand.template, burnCaptions: brand.burnCaptions};
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);
 
