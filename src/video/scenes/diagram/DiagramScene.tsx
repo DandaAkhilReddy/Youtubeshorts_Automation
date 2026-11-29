@@ -6,6 +6,7 @@ import {clamp01} from '../../kit/anim';
 import {angleOn, arrowHead, pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
+import {PacketHead} from '../../kit/Packet';
 import {COLOR_HEX, TYPE, hexToRgba, theme, type Rect} from '../../theme';
 import {MAX_DATA_ROWS, edgeLabelBox, layoutDiagram, messageLabelBox, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
@@ -65,7 +66,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
               top: group.box.cy - group.box.h / 2,
               width: group.box.w,
               height: group.box.h,
-              borderRadius: 30,
+              borderRadius: theme.card.radius + 2,
               border: `3px dashed ${hexToRgba(color, 0.5 + 0.4 * g.glow)}`,
               background: hexToRgba(color, 0.05 + 0.06 * g.glow),
               opacity: g.appear * (1 - 0.7 * g.dim),
@@ -116,14 +117,14 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
                 opacity={edge.dashed ? edge.draw : 1}
               />
               {edge.draw > 0.9 ? (
-                <path d={arrowHead(curve.p1, angleOn(curve, 1))} fill={lit > 0.02 ? color : hexToRgba('#94A3B8', 0.9)} opacity={(edge.draw - 0.9) * 10} />
+                <path d={arrowHead(curve.p1, angleOn(curve, 1))} fill={lit > 0.02 ? color : hexToRgba(theme.neutral, 0.9)} opacity={(edge.draw - 0.9) * 10} />
               ) : null}
               {edge.both && edge.draw > 0.9 ? (
-                <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180)} fill={lit > 0.02 ? color : hexToRgba('#94A3B8', 0.9)} opacity={(edge.draw - 0.9) * 10} />
+                <path d={arrowHead(curve.p0, angleOn(curve, 0) + 180)} fill={lit > 0.02 ? color : hexToRgba(theme.neutral, 0.9)} opacity={(edge.draw - 0.9) * 10} />
               ) : null}
               {tag && edge.draw > 0.6 ? (
                 <g opacity={clamp01((edge.draw - 0.6) * 2.5)}>
-                  <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={11} fill={theme.bg} stroke={hexToRgba('#94A3B8', 0.35)} strokeWidth={1.5} />
+                  <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={11} fill={theme.chip} stroke={hexToRgba(theme.neutral, 0.35)} strokeWidth={1.5} />
                   <text x={tag.cx} y={tag.cy + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
                     {edge.label}
                   </text>
@@ -143,9 +144,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
               {trail.map((p, index) => (
                 <circle key={index} cx={p.x} cy={p.y} r={PACKET_RADIUS * (0.8 - index * 0.12)} fill={hexToRgba(packet.color, 0.34 - index * 0.06)} />
               ))}
-              <circle cx={head.x} cy={head.y} r={PACKET_RADIUS * 2} fill={hexToRgba(packet.color, 0.22)} />
-              <circle cx={head.x} cy={head.y} r={PACKET_RADIUS} fill={packet.color} />
-              <circle cx={head.x} cy={head.y} r={PACKET_RADIUS * 0.45} fill="#FFFFFF" opacity={0.9} />
+              <PacketHead x={head.x} y={head.y} r={PACKET_RADIUS} color={packet.color} />
             </g>
           );
         })}
@@ -190,7 +189,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           const tag = messageLabelBox(curve, packet.t, packet.label, stage);
           return (
             <g key={packet.key} opacity={packet.opacity} transform={`translate(${tag.cx.toFixed(1)}, ${tag.cy.toFixed(1)})`}>
-              <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={14} fill={theme.bg} stroke={packet.color} strokeWidth={2.5} />
+              <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={14} fill={theme.chip} stroke={packet.color} strokeWidth={2.5} />
               <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={packet.color}>
                 {packet.label}
               </text>

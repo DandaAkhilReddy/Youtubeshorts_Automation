@@ -268,13 +268,14 @@ const MESSAGE_LABEL_OFFSET = 28;
 
 /**
  * The label of a message that is at `t` along `curve`. It rides beside its dot,
- * on the side of the path that has more room. The side is chosen once, from the
- * middle of the path, so a label never jumps across its own dot on the way.
+ * on one side for the whole way, so it never jumps across its own dot. The side
+ * is the one with more room where the message arrives: that is where it is read,
+ * and a label squeezed by the edge of the stage there would sit on the arrowhead.
  */
 export function messageLabelBox(curve: Curve, t: number, label: string, stage: Rect): Box {
   const head = pointOn(curve, t);
   const w = textWidth(label, TYPE.technical, 'mono') + MESSAGE_LABEL_PAD;
-  const side = pointOn(curve, 0.5).x > stage.x + stage.width / 2 ? -1 : 1;
+  const side = curve.p1.x > stage.x + stage.width / 2 ? -1 : 1;
   const cx = Math.min(Math.max(head.x + side * (w / 2 + MESSAGE_LABEL_OFFSET), stage.x + w / 2), stage.x + stage.width - w / 2);
   return {cx, cy: messageLabelY(curve, head.y), w, h: 2 * MESSAGE_LABEL_HALF};
 }

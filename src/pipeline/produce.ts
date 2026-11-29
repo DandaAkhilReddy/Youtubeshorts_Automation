@@ -14,6 +14,7 @@ import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
 import {writeWav} from '../audio/pcm';
 import {seedFromText, synthPad} from '../audio/synth';
 import {TOTAL_SAMPLES} from '../core/constants';
+import type {TemplateId} from '../core/brand';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
@@ -41,6 +42,12 @@ export type ProduceOptions = {
    * It writes a preview under out/<topic>/<lang>/preview/ and leaves the narrated video alone.
    */
   voice: 'tts' | 'cached' | 'silent';
+  /**
+   * Draw the video in this template instead of the channel's, as a sample to compare templates by.
+   * It lands in out/<topic>/<lang>/templates/<template>/, is never the video that gets uploaded, and
+   * never pays for a voice: it takes the recorded take ("cached") or none ("silent").
+   */
+  sample?: TemplateId;
   concurrency?: number | null;
   onStage?: (stage: string) => void;
   onRenderProgress?: (fraction: number) => void;
@@ -76,6 +83,8 @@ export type ProduceReport = {
   storyboardSha256: string;
   /** SHA-256 of the finished MP4. */
   videoSha256: string;
+  /** The template the video was drawn in. A report written before there were templates has none: that video is in the first one. */
+  template?: TemplateId;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -150,7 +159,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   const run: ProduceStages = {checkMusic, narrate, mixTrack, renderShort, muxShort, verifyShort, ...stages};
   const stage = (name: string): void => options.onStage?.(name);
   const narrated = options.voice !== 'silent';
-  const out = outputPaths(topicId, language, narrated ? 'final' : 'preview');
+  if (options.sample !== undefined && options.voice === 'tts') {
+    throw new Error('A template sample never pays for a voice-over: make it with the recorded take ("cached") or without a voice ("silent").');
+  }
+  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample} : narrated ? 'final' : 'preview');
   fs.mkdirSync(out.dir, {recursive: true});
   // A run that stops halfway must not leave the previous video looking like the result of this one.
   // The report goes first: without it nothing in the folder can be published.
@@ -195,7 +207,8 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   }
 
   stage('render');
-  const props = resolveStoryboard(storyboard, timing, {brand: brandFor(config, language), episode: options.episode ?? null});
+  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {})};
+  const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null});
   fs.writeFileSync(out.props, JSON.stringify(props));
   await run.renderShort(props, out.silentVideo, {
     concurrency: options.concurrency ?? null,
@@ -214,7 +227,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   stage('verify');
   // A preview has no narration to measure, so only the structural checks apply to it.
   const verify = await run.verifyShort(out.video, {deep: narrated});
-  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video)};
+  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video), template: brand.template};
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);
 

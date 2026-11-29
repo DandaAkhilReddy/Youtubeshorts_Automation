@@ -6,7 +6,8 @@ import {clamp01} from '../../kit/anim';
 import {boxExit, onCircle} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
-import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
+import {PacketHead} from '../../kit/Packet';
+import {COLOR_HEX, TYPE, calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
 import {arcPath, layoutRing} from './layout';
 import {computeRingState, mixHex} from './state';
 
@@ -128,9 +129,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
                     const p = onCircle(centre, radius, headAngle - back);
                     return <circle key={n} cx={p.x} cy={p.y} r={WALKER_RADIUS * (0.86 - n * 0.12)} fill={hexToRgba(walk.color, 0.4 - n * 0.07)} />;
                   })}
-                  <circle cx={head.x} cy={head.y} r={WALKER_RADIUS * 2} fill={hexToRgba(walk.color, 0.24)} />
-                  <circle cx={head.x} cy={head.y} r={WALKER_RADIUS} fill={walk.color} />
-                  <circle cx={head.x} cy={head.y} r={WALKER_RADIUS * 0.45} fill="#FFFFFF" opacity={0.9} />
+                  <PacketHead x={head.x} y={head.y} r={WALKER_RADIUS} color={walk.color} halo={0.24} />
                 </g>
               ) : null}
             </g>
@@ -202,7 +201,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: 14,
-              background: mixHex(theme.bg, key.color, 0.14 + 0.1 * energy),
+              background: mixHex(theme.chip, key.color, 0.14 + 0.1 * energy),
               border: `2.5px solid ${hexToRgba(energy > 0.02 ? ringColor : key.color, 0.8 + 0.2 * energy)}`,
               color: key.color,
               fontFamily: theme.fontMono,
@@ -210,7 +209,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
               fontSize: layout.keyFontSize,
               lineHeight: 1,
               whiteSpace: 'nowrap',
-              boxShadow: `0 6px 18px rgba(0, 0, 0, 0.5), 0 0 ${10 + 26 * energy}px ${hexToRgba(ringColor, 0.12 + 0.55 * energy)}`,
+              boxShadow: `0 6px 18px ${shadowColor(0.5)}, 0 0 ${10 + 26 * energy}px ${hexToRgba(ringColor, (0.12 + 0.55 * energy) * theme.glow)}`,
               opacity: clamp01(key.appear) * (1 - 0.56 * key.dim),
               transform: `scale(${((0.6 + 0.4 * key.appear) * (1 + 0.1 * key.flash + 0.06 * key.glow)).toFixed(4)})`,
             }}

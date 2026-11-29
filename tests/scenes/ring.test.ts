@@ -12,7 +12,7 @@ import {
   ADD_DELAY,
   KEY_STAGGER,
   REMOVE_DELAY,
-  UNOWNED_COLOR,
+  unownedColor,
   WALK_DELAY,
   clockwise,
   computeRingState,
@@ -194,7 +194,7 @@ describe('place', () => {
     expect(keyOf(dropping, 'k2').appear).toBeGreaterThan(0);
     expect(keyOf(dropping, 'k2').seat).toBeGreaterThan(0);
     expect(keyOf(dropping, 'k2').seat).toBeLessThan(1);
-    expect(keyOf(dropping, 'k2').color).toBe(UNOWNED_COLOR);
+    expect(keyOf(dropping, 'k2').color).toBe(unownedColor());
     expect(keyOf(dropping, 'k2').owner).toBe('b');
     expect(dropping.walks).toEqual([]);
 
@@ -205,7 +205,7 @@ describe('place', () => {
     expect(early.t).toBeGreaterThan(0);
     expect(late.t).toBeGreaterThan(early.t);
     expect(late.t).toBeLessThan(1);
-    expect(keyOf(computeRingState(visual, start + walk - 1), 'k2').color).toBe(UNOWNED_COLOR);
+    expect(keyOf(computeRingState(visual, start + walk - 1), 'k2').color).toBe(unownedColor());
   });
 
   it('takes the owner colour once the dot arrives and the dot is gone', () => {
@@ -385,7 +385,7 @@ describe('remove', () => {
     expect(keyOf(half, 'k1')).toMatchObject({owner: 'b', color: COLOR_HEX.violet});
     const state = computeRingState(empty, 200);
     for (const id of ['k1', 'k4']) {
-      expect(keyOf(state, id)).toMatchObject({owner: null, color: UNOWNED_COLOR});
+      expect(keyOf(state, id)).toMatchObject({owner: null, color: unownedColor()});
       expect(keyOf(state, id).appear).toBeCloseTo(1, 1);
     }
     expect(state.tally).toBeNull();

@@ -21,6 +21,7 @@ import {TOTAL_FRAMES} from '../core/constants';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {formatIssues, storyboardJsonSchema} from '../core/validate';
+import {TEMPLATE_IDS} from '../core/brand';
 import {brandFor, loadConfig} from '../pipeline/config';
 import {formatInspection, inspectStoryboard, missingLanguagesNote, previewTiming, storyboardStatus} from '../pipeline/inspect';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
@@ -213,10 +214,11 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         topicId,
         language: language.optional(),
         frames: z.array(z.number().int().min(0).max(TOTAL_FRAMES - 1)).max(6).optional().describe('Frame numbers at 30 fps (0 to 1769). Default: the middle of each scene, up to 6'),
+        template: z.enum(TEMPLATE_IDS).optional().describe("Draw the frames in this template instead of the channel's own, to compare looks"),
       },
       annotations: {readOnlyHint: false, idempotentHint: true},
     },
-    ({topicId: id, language: code, frames}) =>
+    ({topicId: id, language: code, frames, template}) =>
       guarded(async () => {
         const {loadStoryboard} = await import('../pipeline/produce');
         const lang: Language = code ?? 'en';
@@ -227,9 +229,10 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         }
         const out = outputPaths(id, lang);
         const {timing, reason} = previewTiming(storyboard, lang, out.timing);
-        const props = resolveStoryboard(storyboard, timing, {brand: brandFor(config, lang), episode: 1});
+        const props = resolveStoryboard(storyboard, timing, {brand: {...brandFor(config, lang), ...(template ? {template} : {})}, episode: 1});
         const wanted = frames ?? props.scenes.slice(0, 6).map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
-        const files = await renderStills(props, wanted, out.stills, 'preview', 0.5);
+        const folder = template ? outputPaths(id, lang, {sample: template}).stills : out.stills;
+        const files = await renderStills(props, wanted, folder, 'preview', 0.5);
         const scenes = props.scenes.map((scene) => ({
           id: scene.id,
           type: scene.visual.type,
@@ -336,7 +339,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Verify a Short',
       description:
-        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now is uploadable.',
+        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now, in the template the channel uses, is uploadable.',
       inputSchema: {topicId, language},
       annotations: {readOnlyHint: true},
     },
@@ -346,7 +349,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const file = outputPaths(id, lang).video;
         if (!fs.existsSync(file)) return failed(`No narrated video at ${relative(file)}. Run produce_short with voice "tts" or "cached" first; a "silent" run only makes a preview.`);
         const report = await verifyShort(file, {deep: true});
-        const reason = unpublishableReason(id, lang);
+        const reason = unpublishableReason(id, lang, loadConfig().brand.template);
         return {...text({...report, file: relative(file), uploadable: report.ok && reason === null, ...(reason === null ? {} : {notUploadableBecause: reason})}), isError: !report.ok};
       }),
   );
@@ -356,7 +359,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Upload a Short to YouTube',
       description:
-        'Upload a produced and verified video to the YouTube channel of its language, with title, description, tags and captions, and record it in the ledger. This publishes content under the owner\'s name: call it only when the owner has asked for this video to be uploaded, and pass confirm: true. Privacy defaults to the configured status (private unless the owner changed it). Only the narrated video made from the storyboard as it is saved now is accepted; after editing the storyboard, or after a produce run that failed, produce it again first. The result carries the uploader\'s warnings, such as which channel the video went to: pass them on to the owner.',
+        'Upload a produced and verified video to the YouTube channel of its language, with title, description, tags and captions, and record it in the ledger. This publishes content under the owner\'s name: call it only when the owner has asked for this video to be uploaded, and pass confirm: true. Privacy defaults to the configured status (private unless the owner changed it). Only the narrated video made from the storyboard as it is saved now, drawn in the template the channel uses, is accepted; after editing the storyboard, after the template was changed, or after a produce run that failed, produce it again first. The result carries the uploader\'s warnings, such as which channel the video went to: pass them on to the owner.',
       inputSchema: {
         topicId,
         language,

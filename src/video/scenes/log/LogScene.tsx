@@ -5,8 +5,9 @@ import type {ResolvedLog} from '../../../core/resolve';
 import {clamp01, lerp} from '../../kit/anim';
 import {arrowHead} from '../../kit/geometry';
 import {StatusMark} from '../../kit/icons';
+import {PacketHead} from '../../kit/Packet';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
-import {COLOR_HEX, calloutCentre, hexToRgba, theme, type Rect} from '../../theme';
+import {COLOR_HEX, calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
 import {LaneLabel} from './LaneLabel';
 import {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, copyRun, layoutLog, type LogLayout} from './layout';
 import {computeLogState, type CellState, type EntryState, type GhostState} from './state';
@@ -22,7 +23,8 @@ export type LogSceneProps = {
 
 /** How much a lane that is down fades into the background. */
 const DOWN_FADE = 0.64;
-const POINTER_COLOR = COLOR_HEX.amber;
+/** Colour of a reader's pointer. Read while drawing: it follows the template. */
+const pointerColor = (): string => COLOR_HEX.amber;
 
 const clampTo = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), Math.max(min, max));
 
@@ -37,17 +39,17 @@ const pendingFace = (color: string): Face => ({
 });
 
 /** A committed entry is a solid block, so it reads as different even when the entry was green to begin with. */
-const committedFace: Face = {
+const committedFace = (): Face => ({
   border: theme.ok,
   background: `linear-gradient(165deg, ${theme.ok} 0%, ${hexToRgba(theme.ok, 0.7)} 100%), ${theme.bg}`,
-  text: theme.bg,
-};
+  text: theme.onColor,
+});
 
-const doomedFace: Face = {
+const doomedFace = (): Face => ({
   border: theme.fail,
   background: `linear-gradient(165deg, ${hexToRgba(theme.fail, 0.5)} 0%, ${hexToRgba(theme.fail, 0.24)} 100%), ${theme.panel}`,
   text: theme.text,
-};
+});
 
 const Block: React.FC<{face: Face; radius: number; type: Type; opacity: number; text: string}> = ({face, radius, type, opacity, text}) =>
   opacity <= 0.004 ? null : (
@@ -85,11 +87,11 @@ const Entry: React.FC<{entry: EntryState; radius: number; type: Type}> = ({entry
         borderRadius: radius,
         opacity: clamp01(entry.appear * 1.6),
         transform: `scale(${(0.5 + 0.5 * entry.appear).toFixed(4)})`,
-        boxShadow: `0 6px 16px rgba(0, 0, 0, 0.45), 0 0 ${(10 + 34 * entry.flash).toFixed(1)}px ${hexToRgba(glowColor, 0.16 + 0.55 * entry.flash)}`,
+        boxShadow: `0 6px 16px ${shadowColor(0.45)}, 0 0 ${(10 + 34 * entry.flash).toFixed(1)}px ${hexToRgba(glowColor, (0.16 + 0.55 * entry.flash) * theme.glow)}`,
       }}
     >
       <Block face={pendingFace(entry.color)} radius={radius} type={type} opacity={1} text={entry.text} />
-      <Block face={committedFace} radius={radius} type={type} opacity={entry.committed} text={entry.text} />
+      <Block face={committedFace()} radius={radius} type={type} opacity={entry.committed} text={entry.text} />
     </div>
   );
 };
@@ -106,8 +108,8 @@ const Ghost: React.FC<{ghost: GhostState; radius: number; type: Type}> = ({ghost
     }}
   >
     <Block face={pendingFace(ghost.color)} radius={radius} type={type} opacity={1} text={ghost.text} />
-    <Block face={committedFace} radius={radius} type={type} opacity={ghost.committed} text={ghost.text} />
-    <Block face={doomedFace} radius={radius} type={type} opacity={ghost.red} text={ghost.text} />
+    <Block face={committedFace()} radius={radius} type={type} opacity={ghost.committed} text={ghost.text} />
+    <Block face={doomedFace()} radius={radius} type={type} opacity={ghost.red} text={ghost.text} />
   </div>
 );
 
@@ -158,7 +160,7 @@ const Cell: React.FC<{cell: CellState; layout: LogLayout; lane: number; warn: nu
           fontWeight: pointed ? 700 : 500,
           fontSize: layout.index.font,
           lineHeight: INDEX_LINE_HEIGHT,
-          color: pointed ? POINTER_COLOR : theme.textDim,
+          color: pointed ? pointerColor() : theme.textDim,
           opacity: cell.appear * (pointed ? 1 : 0.8),
         }}
       >
@@ -281,7 +283,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
                     height: chip.chipHeight,
                     borderRadius: 999,
                     background: theme.ok,
-                    color: theme.bg,
+                    color: theme.onColor,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -323,7 +325,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
             }}
           >
             <svg width={p.caret * 2} height={p.caret} viewBox={`0 0 ${p.caret * 2} ${p.caret}`} style={{position: 'absolute', left: centre.x - p.caret, top: 0, display: 'block'}}>
-              <path d={`M ${p.caret} 0 L ${p.caret * 2} ${p.caret} L 0 ${p.caret} Z`} fill={POINTER_COLOR} />
+              <path d={`M ${p.caret} 0 L ${p.caret * 2} ${p.caret} L 0 ${p.caret} Z`} fill={pointerColor()} />
             </svg>
             <div
               style={{
@@ -333,8 +335,8 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
                 width: p.chipWidth,
                 height: p.chipHeight,
                 borderRadius: 10,
-                background: POINTER_COLOR,
-                color: theme.bg,
+                background: pointerColor(),
+                color: theme.onColor,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -342,7 +344,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
                 fontWeight: 700,
                 fontSize: p.font,
                 lineHeight: 1,
-                boxShadow: `0 6px 16px ${hexToRgba(POINTER_COLOR, 0.25 + 0.3 * pointer.pulse)}`,
+                boxShadow: `0 6px 16px ${hexToRgba(pointerColor(), 0.25 + 0.3 * pointer.pulse)}`,
               }}
             >
               {POINTER_LABEL}
@@ -386,9 +388,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
               {[0.05, 0.1, 0.15, 0.2, 0.26].map((back, i) => (
                 <circle key={i} cx={from.x} cy={at(packet.t - back)} r={r * (0.8 - i * 0.12)} fill={hexToRgba(packet.color, 0.34 - i * 0.06)} />
               ))}
-              <circle cx={from.x} cy={y} r={r * 2} fill={hexToRgba(packet.color, 0.22)} />
-              <circle cx={from.x} cy={y} r={r} fill={packet.color} />
-              <circle cx={from.x} cy={y} r={r * 0.45} fill="#FFFFFF" opacity={0.9} />
+              <PacketHead x={from.x} y={y} r={r} color={packet.color} />
             </g>
           );
         })}

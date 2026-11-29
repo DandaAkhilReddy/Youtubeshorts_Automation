@@ -54,7 +54,8 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 | Command | What it does |
 |---|---|
 | `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, whether anything is drawn over something else (it plays each scene to see), and which languages are still missing |
-| `npm run yts -- stills <topic> -l <lang> -f <frames>` | Renders preview frames (free) |
+| `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>]` | Renders preview frames (free), in another template if you name one |
+| `npm run yts -- templates <topic> [-l <lang>] [--only <names>]` | Renders the same video in every template, to choose the channel's look by (free) |
 | `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded |
 | `npm run yts -- verify <file>` | Runs the 59.000 s gate on any MP4 |
 | `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
@@ -78,6 +79,28 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 ### Why 59.000 s is exact
 
 The video is a fixed 1770 frames. The audio is assembled by sample index to exactly 59 × 48,000 samples before it is encoded. `tests/integration/final-file.test.ts` builds a file this way and checks that one frame short, the wrong size, or audio that stops early are all rejected.
+
+## Templates: the look of the channel
+
+A template is the look of a video: its background, its colours, the shape of its boxes and the way things move. It never changes what is drawn or when, so one storyboard gives the same diagram, in step with the same voice, in every template.
+
+| Template | What it looks like |
+|---|---|
+| `midnight` | Deep navy with a drifting dot grid, glowing neon boxes, messages as bright dots that bounce in. The look the project started with |
+| `blueprint` | Blueprint blue with a drawing grid, boxes as pale outlines with square corners that are drawn in from the left, messages as rings |
+| `paper` | Warm off-white page, white cards with soft shadows and dark text, strong ink colours, boxes that slide up into place |
+| `sunset` | Plum-to-orange evening sky, dark rounded cards with warm colours, bouncy pop-ins and glowing dots |
+| `terminal` | Black screen with scan lines, sharp-cornered boxes in phosphor green, amber and red that flicker on, messages as square blocks |
+
+To compare them on a real video:
+
+```bash
+npm run yts -- templates load-balancing -l en
+```
+
+That writes one sample per template to `out/load-balancing/en/templates/<name>/`, with the recorded voice when there is one and without a voice otherwise. It never spends credits, and a sample can never be uploaded. To choose, set `"template"` under `"brand"` in `config/channel.json`; every video made after that uses it. A video you made before choosing is still in the old look, and `upload` refuses it for that reason: produce the topic again to redraw it (`--cached` reuses its voice, so it costs nothing).
+
+A template is one file in `src/video/templates/` plus a background in `src/video/chrome/backgrounds/`. `tests/scenes/templates.test.ts` holds every template to the same legibility rules: text against what it is written on, each colour against cards and background, red for failure and green for success.
 
 ## Languages and voices
 

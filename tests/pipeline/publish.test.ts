@@ -96,6 +96,28 @@ describe('publishShort', () => {
     nothingWasSent();
   });
 
+  it('refuses a video drawn in another template than the one the channel uses now, until it is produced again', async () => {
+    project.config.brand.template = 'paper';
+    await expect(publish()).rejects.toThrow(/drawn in the "midnight" template and the channel now uses "paper"[\s\S]*produce load-balancing -l te/);
+    nothingWasSent();
+
+    await produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'cached'}, fakeStages().stages);
+    const {publication} = await publish();
+    expect(publication.videoId).toBe(NEW_VIDEO_ID);
+  });
+
+  it('takes a video whose report is from before there were templates to be in the first one', async () => {
+    const out = outputPaths(TOPIC, 'te');
+    const {template: _template, ...older} = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(out.report, JSON.stringify(older));
+    expect(unpublishableReason(TOPIC, 'te', 'midnight')).toBeNull();
+    expect(unpublishableReason(TOPIC, 'te', 'sunset')).toMatch(/drawn in the "midnight" template and the channel now uses "sunset"/);
+    // Asked without a template, only the storyboard and the file are compared.
+    expect(unpublishableReason(TOPIC, 'te')).toBeNull();
+    const {publication} = await publish();
+    expect(publication.videoId).toBe(NEW_VIDEO_ID);
+  });
+
   it('refuses when there is no video at all', async () => {
     fs.rmSync(outputPaths(TOPIC, 'te').video);
     await expect(publish()).rejects.toThrow(/no finished video/);

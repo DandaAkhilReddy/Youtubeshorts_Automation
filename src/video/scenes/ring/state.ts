@@ -49,7 +49,7 @@ const CANCEL_FADE = 6;
 const DEFAULT_NODE_COLORS: ColorName[] = ['cyan', 'violet', 'amber', 'green', 'pink', 'blue', 'slate', 'red'];
 
 /** A key that nobody owns yet (or any more). */
-export const UNOWNED_COLOR = theme.text;
+export const unownedColor = (): string => theme.text;
 
 /**
  * Frames a dot takes to walk `span` degrees. A short walk matches a message
@@ -238,7 +238,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
   const presence = new Map<string, Presence>();
   const departed = new Set<string>();
 
-  const tracks = new Map<string, KeyTrack>(keysDef.map((key) => [key.id, {placedAt: null, owner: null, base: UNOWNED_COLOR, seated: false, hops: [], flashes: []}]));
+  const tracks = new Map<string, KeyTrack>(keysDef.map((key) => [key.id, {placedAt: null, owner: null, base: unownedColor(), seated: false, hops: [], flashes: []}]));
   const focuses: Focus[] = [];
   const glows = new Map<string, Span>();
   const litArcs: Array<{key: string; from: number; span: number; color: string; start: number; end: number | null}> = [];
@@ -266,7 +266,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
       arrive: start + (target ? walkFrames(span) : 0),
       to,
       span,
-      color: to === null ? UNOWNED_COLOR : colorOfNode.get(to)!,
+      color: to === null ? unownedColor() : colorOfNode.get(to)!,
       cancelledAt: null,
     };
   };
@@ -384,7 +384,7 @@ export function computeRingState(visual: ResolvedRing, frame: number, options: R
             if (opening) {
               track.placedAt = SEATED_KEYS_AT + order * 2 - lead;
               track.seated = true;
-              track.base = track.owner === null ? UNOWNED_COLOR : colorOfNode.get(track.owner)!;
+              track.base = track.owner === null ? unownedColor() : colorOfNode.get(track.owner)!;
               return;
             }
             track.placedAt = at;

@@ -2,7 +2,7 @@ import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {clamp01, pop} from '../kit/anim';
 import {textWidth} from '../kit/text';
-import {calloutCentre, hexToRgba, theme, type Rect} from '../theme';
+import {calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../theme';
 
 /** Frames between the last spoken word and the end card starting to slide in. */
 export const END_CARD_DELAY = 4;
@@ -39,9 +39,9 @@ export const EndCard: React.FC<{from: number; line: string; handle: string | nul
         gap: GAP,
         padding: '14px 30px',
         borderRadius: 999,
-        background: hexToRgba(theme.bg, 0.94),
+        background: hexToRgba(theme.chip, 0.94),
         border: `3px solid ${accent}`,
-        boxShadow: `0 12px 40px rgba(0, 0, 0, 0.6), 0 0 34px ${hexToRgba(accent, 0.35)}`,
+        boxShadow: `0 12px 40px ${shadowColor(0.6)}, 0 0 34px ${hexToRgba(accent, 0.35 * theme.glow)}`,
         whiteSpace: 'nowrap',
       }}
     >

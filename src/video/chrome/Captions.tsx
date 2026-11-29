@@ -36,7 +36,7 @@ export const Captions: React.FC<{pages: CaptionPage[]; language: Language; accen
           columnGap: 18,
           padding: '10px 26px',
           borderRadius: 22,
-          background: hexToRgba(theme.bg, 0.82),
+          background: hexToRgba(theme.chip, 0.82),
           transform: `scale(${(0.92 + 0.08 * clamp01(appear)).toFixed(3)})`,
           fontFamily: LANGUAGE_INFO[language].fontFamily,
           fontWeight: 800,
@@ -48,7 +48,7 @@ export const Captions: React.FC<{pages: CaptionPage[]; language: Language; accen
           const active = frame >= word.from && frame < word.to;
           const spoken = frame >= word.to;
           return (
-            <span key={index} style={{color: active ? accent : spoken ? theme.text : hexToRgba('#F8FAFC', 0.55)}}>
+            <span key={index} style={{color: active ? accent : spoken ? theme.text : hexToRgba(theme.text, 0.55)}}>
               {word.text.replace(/[.,;:।]+$/u, '')}
             </span>
           );

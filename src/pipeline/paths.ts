@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import type {TemplateId} from '../core/brand';
 import type {Language} from '../core/languages';
 
 /** Repository root, wherever the code is run from. */
@@ -24,21 +25,22 @@ export const storyboardPath = (topicId: string): string => path.join(PATHS.story
 
 /**
  * "final" is the narrated video and everything made on the way to it: the only
- * files that may ever be uploaded. "preview" is a run without a voice.
+ * files that may ever be uploaded. "preview" is a run without a voice. A sample
+ * is the same video drawn in one template, made to compare templates.
  */
-export type OutputKind = 'final' | 'preview';
+export type OutputKind = 'final' | 'preview' | {sample: TemplateId};
 
 /**
  * Everything produced for one topic in one language lands in its own folder.
  *
- * A preview gets a folder of its own inside it, with every file a run writes,
- * so that looking at the visuals can never replace or invalidate a finished
- * video, its captions or the record of how it was made.
+ * A preview, and each template sample, gets a folder of its own inside it, with
+ * every file a run writes, so that looking at the visuals can never replace or
+ * invalidate a finished video, its captions or the record of how it was made.
  */
 export function outputPaths(topicId: string, language: Language, kind: OutputKind = 'final') {
   const base = path.join(PATHS.out, topicId, language);
-  const dir = kind === 'preview' ? path.join(base, 'preview') : base;
-  const name = kind === 'preview' ? `${topicId}-${language}.preview` : `${topicId}-${language}`;
+  const dir = kind === 'final' ? base : kind === 'preview' ? path.join(base, 'preview') : path.join(base, 'templates', kind.sample);
+  const name = kind === 'final' ? `${topicId}-${language}` : kind === 'preview' ? `${topicId}-${language}.preview` : `${topicId}-${language}.${kind.sample}`;
   return {
     dir,
     voice: path.join(dir, 'voice.wav'),

@@ -1,5 +1,5 @@
 import React from 'react';
-import {hexToRgba, theme} from '../theme';
+import {hexToRgba, shadowColor, theme} from '../theme';
 import {clamp01} from './anim';
 import {calloutFontSize} from './text';
 
@@ -58,7 +58,7 @@ export const Callout: React.FC<CalloutProps> = ({text, x, y, color, appear, maxW
         opacity: clamp01(appear),
         padding: '10px 22px',
         borderRadius: 16,
-        background: hexToRgba(theme.bg, 0.94),
+        background: hexToRgba(theme.chip, 0.94),
         border: `2.5px solid ${color}`,
         color,
         fontFamily: theme.fontLatin,
@@ -71,7 +71,7 @@ export const Callout: React.FC<CalloutProps> = ({text, x, y, color, appear, maxW
         boxSizing: 'border-box',
         textAlign: 'center',
         textWrap: 'balance',
-        boxShadow: `0 10px 30px rgba(0, 0, 0, 0.5), 0 0 26px ${hexToRgba(color, 0.25)}`,
+        boxShadow: `0 10px 30px ${shadowColor(0.5)}, 0 0 26px ${hexToRgba(color, 0.25 * theme.glow)}`,
       }}
     >
       {text}

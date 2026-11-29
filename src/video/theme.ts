@@ -1,30 +1,58 @@
+import type {TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
 import type {ColorName, NodeKind} from '../core/storyboard';
+import {TEMPLATES, type Look} from './templates';
 
-export const COLOR_HEX: Record<ColorName, string> = {
-  cyan: '#22D3EE',
-  violet: '#A78BFA',
-  amber: '#FBBF24',
-  green: '#34D399',
-  red: '#F87171',
-  pink: '#F472B6',
-  blue: '#60A5FA',
-  slate: '#94A3B8',
+/**
+ * The look in use. It starts as the default template and is switched, in place,
+ * by `applyTemplate` before a video is drawn, so everything that reads `theme`
+ * or `COLOR_HEX` while drawing follows the template the channel chose. Read them
+ * when drawing, never into a constant at the top of a module: that would keep
+ * the default template's value for ever.
+ */
+export const COLOR_HEX: Record<ColorName, string> = {...TEMPLATES.midnight.colors};
+
+export type Theme = Look & {
+  ok: string;
+  fail: string;
+  fontLatin: string;
+  fontMono: string;
 };
 
-export const theme = {
-  bg: '#060A14',
-  bgSoft: '#0B1222',
-  panel: '#111A2E',
-  panelTop: '#172238',
-  line: 'rgba(148, 163, 184, 0.42)',
-  text: '#F8FAFC',
-  textDim: '#9FB0C8',
-  ok: COLOR_HEX.green,
-  fail: COLOR_HEX.red,
+const themeOf = (look: Look): Theme => ({
+  ...look,
+  colors: {...look.colors},
+  card: {...look.card},
+  motion: {...look.motion},
+  ok: look.colors.green,
+  fail: look.colors.red,
   fontLatin: '"Anek Latin", sans-serif',
   fontMono: '"JetBrains Mono", monospace',
-} as const;
+});
+
+export const theme: Theme = themeOf(TEMPLATES.midnight);
+
+/** Switch to a template. Idempotent, and a name that is not a template selects the default one. */
+export function applyTemplate(id: TemplateId | undefined): void {
+  const look = (id !== undefined && TEMPLATES[id]) || TEMPLATES.midnight;
+  Object.assign(COLOR_HEX, look.colors);
+  Object.assign(theme, themeOf(look));
+}
+
+/** The fill of a card in the template in use: its panel gradient, a little see-through when cards are drawn as outlines. */
+export const cardFill = (): string =>
+  theme.card.fill === 'outline'
+    ? `linear-gradient(165deg, ${hexToRgba(theme.panelTop, 0.86)} 0%, ${hexToRgba(theme.panel, 0.8)} 100%)`
+    : `linear-gradient(165deg, ${theme.panelTop} 0%, ${theme.panel} 100%)`;
+
+/** How strong the border of a card is: its resting strength, rising to full as the card gains `energy` (0 to 1). */
+export const borderStrength = (energy: number): number => theme.card.rest + (1 - theme.card.rest) * energy;
+
+/** The colour that leads in the video: the template's own, or else the channel's. */
+export const accentColor = (brandAccent: ColorName): string => COLOR_HEX[theme.accent ?? brandAccent];
+
+/** The colour of a drop shadow in the template in use, `alpha` being its strength on a dark background. */
+export const shadowColor = (alpha: number): string => `rgba(${theme.shadowRgb}, ${Number((alpha * theme.shadow).toFixed(3))})`;
 
 /** Default colour of each kind of box. */
 export const KIND_COLOR: Record<NodeKind, ColorName> = {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {afterAll, describe, expect, it} from 'vitest';
+import {TEMPLATE_IDS} from '../../src/core/brand';
 import {configSchema, loadConfig, TARGET_LUFS_RANGE, type Config} from '../../src/pipeline/config';
 
 const shipped = loadConfig();
@@ -21,6 +22,20 @@ describe('audio.targetLufs', () => {
     for (const target of [-24, -18, -17, -16.5, -12.5, -12, -11, -10, -9]) {
       expect(configSchema.safeParse(withTarget(target)).success, `target ${target}`).toBe(false);
     }
+  });
+});
+
+describe('brand.template', () => {
+  it('is the look the project began with unless the configuration names another', () => {
+    expect(shipped.brand.template).toBe('midnight');
+    const {template: _template, ...withoutTemplate} = shipped.brand;
+    const parsed = configSchema.parse({...shipped, brand: withoutTemplate});
+    expect(parsed.brand.template).toBe('midnight');
+  });
+
+  it('accepts every template there is and nothing else', () => {
+    for (const template of TEMPLATE_IDS) expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, template}}).success, template).toBe(true);
+    expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, template: 'neon'}}).success).toBe(false);
   });
 });
 

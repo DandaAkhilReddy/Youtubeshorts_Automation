@@ -3,7 +3,8 @@
     "seriesName": "SYSTEM DESIGN · 59s",
     "endCard": "One concept a day. Follow.",
     "accent": "cyan",
-    "burnCaptions": false
+    "burnCaptions": false,
+    "template": "midnight"
   },
   "languages": [
     "en",

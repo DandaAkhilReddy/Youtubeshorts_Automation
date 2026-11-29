@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {z} from 'zod';
-import type {Brand} from '../core/brand';
+import {TEMPLATE_IDS, type Brand} from '../core/brand';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
 import {PATHS} from './paths';
@@ -29,6 +29,8 @@ export const configSchema = z.strictObject({
     endCard: z.string().max(34),
     accent: colorSchema,
     burnCaptions: z.boolean(),
+    /** The look of every video of the channel. `yts templates <topic>` renders one video in each of them. */
+    template: z.enum(TEMPLATE_IDS).default('midnight'),
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),

@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {Command, InvalidArgumentError} from 'commander';
 import {ensureProxyAwareNode} from './bootstrap';
+import {TEMPLATE_IDS, type TemplateId} from './core/brand';
 import {LANGUAGES, isLanguage, type Language} from './core/languages';
 
 ensureProxyAwareNode();
@@ -20,6 +21,12 @@ const parseLanguage = (value: string): Language => {
   return value;
 };
 const collectLanguages = (value: string, previous: Language[]): Language[] => [...previous, ...value.split(',').map(parseLanguage)];
+const parseTemplate = (value: string): TemplateId => {
+  const found = TEMPLATE_IDS.find((id) => id === value);
+  if (!found) throw new InvalidArgumentError(`Unknown template "${value}". Use one of: ${TEMPLATE_IDS.join(', ')}`);
+  return found;
+};
+const parseTemplates = (value: string): TemplateId[] => value.split(',').map((part) => parseTemplate(part.trim()));
 const parseFrames = (value: string): number[] => value.split(',').map((part) => {
   const frame = Number(part);
   if (!Number.isInteger(frame) || frame < 0) throw new InvalidArgumentError(`"${part}" is not a frame number`);
@@ -70,7 +77,8 @@ program
   .argument('<topic>', 'topic id')
   .option('-l, --language <code>', 'en, hi or te', parseLanguage, 'en')
   .option('-f, --frames <list>', 'comma-separated frame numbers (default: the middle of each scene)', parseFrames)
-  .action(async (topic: string, options: {language: Language; frames?: number[]}) => {
+  .option('-t, --template <name>', `draw them in this template instead of the channel's: ${TEMPLATE_IDS.join(', ')}`, parseTemplate)
+  .action(async (topic: string, options: {language: Language; frames?: number[]; template?: TemplateId}) => {
     const {loadConfig, brandFor} = await import('./pipeline/config');
     const {loadStoryboard} = await import('./pipeline/produce');
     const {outputPaths} = await import('./pipeline/paths');
@@ -82,13 +90,16 @@ program
     for (const warning of warnings) console.log(`warning: ${warning}`);
     const out = outputPaths(topic, options.language);
     const {timing, reason} = previewTiming(storyboard, options.language, out.timing);
-    const props = resolveStoryboard(storyboard, timing, {brand: brandFor(config, options.language), episode: 1});
+    const brand = {...brandFor(config, options.language), ...(options.template ? {template: options.template} : {})};
+    const props = resolveStoryboard(storyboard, timing, {brand, episode: 1});
     for (const scene of props.scenes) {
       const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
       console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
     }
     const frames = options.frames ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
-    const files = await renderStills(props, frames, out.stills);
+    // Frames in another template are kept apart from the ones in the channel's own.
+    const folder = options.template ? outputPaths(topic, options.language, {sample: options.template}).stills : out.stills;
+    const files = await renderStills(props, frames, folder);
     console.log(`Timing: ${timing.source}. ${reason}`);
     for (const file of files) console.log(path.relative(process.cwd(), file));
   });
@@ -161,6 +172,56 @@ program
       for (const outcome of outcomes) console.log(`  ${outcome}`);
     }
     if (failures > 0) process.exitCode = 1;
+  });
+
+program
+  .command('templates')
+  .description('Render one video in every template, to choose the look of the channel by (free: uses the recorded voice take, or no voice when there is none)')
+  .argument('<topic>', 'topic id')
+  .option('-l, --language <code>', 'en, hi or te', parseLanguage, 'en')
+  .option('--only <names>', `comma-separated templates (default: all): ${TEMPLATE_IDS.join(', ')}`, parseTemplates)
+  .option('--silent', 'render without a voice even when a take is recorded')
+  .option('--concurrency <n>', 'frames rendered in parallel', Number)
+  .action(async (topic: string, options: {language: Language; only?: TemplateId[]; silent?: boolean; concurrency?: number}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {produceShort} = await import('./pipeline/produce');
+    const {loadCurriculumIfPresent} = await import('./pipeline/daily');
+    const {episodeNumber} = await import('./pipeline/topics');
+    const {IncompleteTakeError} = await import('./tts/narrate');
+    const {TEMPLATES} = await import('./video/templates');
+    const config = loadConfig();
+    const curriculum = loadCurriculumIfPresent();
+    const made: string[] = [];
+    let voice: 'cached' | 'silent' = options.silent ? 'silent' : 'cached';
+    for (const template of options.only ?? TEMPLATE_IDS) {
+      const started = Date.now();
+      const run = (mode: 'cached' | 'silent') =>
+        produceShort({
+          topicId: topic,
+          language: options.language,
+          config,
+          episode: curriculum ? episodeNumber(curriculum, topic) : null,
+          voice: mode,
+          sample: template,
+          concurrency: options.concurrency ?? null,
+        });
+      let result;
+      try {
+        result = await run(voice);
+      } catch (error) {
+        // No take recorded for this narration: the samples are made without a voice rather than paying for one.
+        if (!(error instanceof IncompleteTakeError) || voice === 'silent') throw error;
+        console.log(`No recorded voice take for "${topic}" in ${options.language}: rendering the samples without a voice.`);
+        voice = 'silent';
+        result = await run(voice);
+      }
+      const file = path.relative(process.cwd(), result.video);
+      console.log(`[${template}] ${TEMPLATES[template].title} in ${((Date.now() - started) / 1000).toFixed(0)} s -> ${file}`);
+      made.push(`  ${template.padEnd(10)} ${TEMPLATES[template].about}\n             ${file}`);
+    }
+    console.log(`Samples ${voice === 'cached' ? 'with the recorded voice' : 'without a voice'}; none of them can be uploaded. The channel uses "${config.brand.template}".`);
+    for (const line of made) console.log(line);
+    console.log('To choose one, set "template" under "brand" in config/channel.json.');
   });
 
 program

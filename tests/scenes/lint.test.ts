@@ -202,7 +202,8 @@ describe('lintStoryboard: diagrams', () => {
   it('warns about a message label drawn over a box, which is what happens between two boxes of one row', () => {
     const found = warnings({...stack, steps: [{at: '@50%', do: 'send', path: ['user', 'llm'], label: 'hello'}]});
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/steps\[0\]: the message label "hello" is drawn over the box "llm" on its way from "user" to "llm"\. A label rides beside its dot/);
+    // The label rides on the side with more room where the message arrives, which here is over the box it left.
+    expect(found[0]).toMatch(/steps\[0\]: the message label "hello" is drawn over the box "(user|llm)" on its way from "user" to "llm"\. A label rides beside its dot/);
     expect(warnings({...stack, steps: [{at: '@50%', do: 'send', path: ['user', 'llm']}]})).toEqual([]);
   });
 

@@ -1,7 +1,7 @@
 /**
  * Preview frames of any storyboard file, using estimated timing (no voice needed).
  *
- *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions]
+ *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>]
  *   npx tsx scripts/stills.ts content/storyboards/load-balancing.json en 0,150,700 out/stills
  *
  * --captions renders with burned-in subtitles on, which also shortens the stage.
@@ -11,7 +11,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {DEFAULT_BRAND} from '../src/core/brand';
+import {DEFAULT_BRAND, TEMPLATE_IDS} from '../src/core/brand';
 import {isLanguage} from '../src/core/languages';
 import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming} from '../src/core/timing';
@@ -20,9 +20,16 @@ import {renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
 
 const captions = process.argv.includes('--captions');
-const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2).filter((arg) => arg !== '--captions');
+// --template=<name> draws the frames in that template instead of the default one.
+const templateArg = process.argv.find((arg) => arg.startsWith('--template='))?.slice('--template='.length);
+const template = TEMPLATE_IDS.find((id) => id === templateArg);
+if (templateArg !== undefined && template === undefined) {
+  console.error(`Unknown template "${templateArg}". Use one of: ${TEMPLATE_IDS.join(', ')}`);
+  process.exit(2);
+}
+const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 if (!file) {
-  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions]');
+  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>]');
   process.exit(2);
 }
 if (!isLanguage(language)) {
@@ -37,7 +44,7 @@ if (!result.ok) process.exit(1);
 const layoutIssues = lintStoryboard(result.storyboard);
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
 
-const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: captions}, episode: 1});
+const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: captions, ...(template ? {template} : {})}, episode: 1});
 for (const scene of props.scenes) {
   const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
   console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);

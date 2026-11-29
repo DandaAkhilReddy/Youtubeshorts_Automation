@@ -8,6 +8,8 @@ This project makes 59-second vertical YouTube Shorts that explain one system-des
 npm run check                                        # typecheck + tests (no network, no credits)
 npm run yts -- validate                              # check every storyboard: format, layout fit, overlaps, missing languages
 npm run yts -- stills <topic> -l en -f 0,300,900     # free preview frames -> out/<topic>/<lang>/stills
+npm run yts -- stills <topic> -l en -t paper         # the same frames in another template -> out/<topic>/<lang>/templates/paper/stills
+npm run yts -- templates <topic> -l en               # free: one sample video per template -> out/<topic>/<lang>/templates/<name>/
 npm run yts -- produce <topic> --silent -l en        # free preview without voice -> out/<topic>/<lang>/preview/
 npm run yts -- produce <topic> --cached              # re-render with the recorded take; fails rather than spend
 npm run yts -- produce <topic> -l en                 # real voice-over: SPENDS ElevenLabs credits
@@ -23,6 +25,7 @@ Look at rendered frames with the Read tool before calling a visual change done. 
 - **Every video is exactly 59.000 s.** The numbers in `src/core/constants.ts` are a contract shared by the timeline planner, the renderer, the audio assembler and the verifier. `src/render/verify.ts` is the gate; never weaken a check to make a video pass.
 - **Rendering must be deterministic.** Scene components draw from a pure `state(visual, frame)` function. No `Math.random`, `Date`, timers, or state carried between frames. No CSS `filter: blur()` on large elements (it makes renders about four times slower).
 - **`src/core` is shared with the browser bundle.** No Node APIs there.
+- **Colours and motion come from the template.** `theme` and `COLOR_HEX` in `src/video/theme.ts` are switched in place when a video starts. Read them while drawing, never into a constant at the top of a module, and write no colour, shadow or corner radius into a component: add a token to `Look` in `src/video/templates/types.ts` instead. A new template has to pass `tests/scenes/templates.test.ts`; look at it on all four scene types before calling it done. The channel's template is `brand.template` in `config/channel.json`, and it is the owner's choice: upload refuses a video drawn in another one, so after it changes, produce again with `--cached`.
 - **Diagrams, not slides.** On-screen text is short English labels. Narration is never drawn on screen; captions are uploaded as a separate track.
 - **Storyboards.** Read `docs/STORYBOARD_GUIDE.md` first. Cue markers such as `{lb}` must exist in every language's narration of that scene. On-screen text uses plain Latin characters only (no arrows or emoji), and every label has to fit its box: `validate` measures both. After editing a storyboard, run `validate`, then `stills`, and look at the frames. Upload refuses a video made from an older version of its storyboard, so produce again afterwards.
 - **The guide is generated.** `docs/STORYBOARD_GUIDE.md` comes from `src/llm/guide.ts`; after changing the schema, the timing constants or the speaking rates, run `npm run guide`, or a test fails.

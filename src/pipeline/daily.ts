@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {DEFAULT_BRAND, type TemplateId} from '../core/brand';
 import {IDEAL_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
@@ -79,8 +80,11 @@ export type Published = {
  * storyboard was corrected, or from a run that failed after writing it. Only a
  * video whose report says it was made with a voice, passed verification, and
  * came from the storyboard as it is now, is the finished video of this topic.
+ *
+ * Given the template the channel uses, a video drawn in another one is refused
+ * too: it is from before the owner chose the look of the channel.
  */
-export function unpublishableReason(topicId: string, language: Language): string | null {
+export function unpublishableReason(topicId: string, language: Language, template?: TemplateId): string | null {
   const out = outputPaths(topicId, language);
   if (!fs.existsSync(out.video)) return 'there is no finished video';
   let report: Partial<ProduceReport>;
@@ -99,6 +103,10 @@ export function unpublishableReason(topicId: string, language: Language): string
     return 'the storyboard changed after the video was made, so the video no longer matches its title, description and narration';
   }
   if (report.videoSha256 !== sha256File(out.video)) return `${relative(out.video)} is not the file the last produce run wrote`;
+  const drawnIn = report.template ?? DEFAULT_BRAND.template;
+  if (template !== undefined && drawnIn !== template) {
+    return `the video is drawn in the "${drawnIn}" template and the channel now uses "${template}"`;
+  }
   return null;
 }
 
@@ -111,7 +119,7 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   const {topicId, language, config, privacyStatus} = options;
   const now = options.now ?? deps.youtube?.now ?? (() => new Date());
   const out = outputPaths(topicId, language);
-  const reason = unpublishableReason(topicId, language);
+  const reason = unpublishableReason(topicId, language, config.brand.template);
   if (reason !== null) {
     throw new Error(
       `Refusing to upload "${topicId}" in ${languageName(language)}: ${reason}.\n` +

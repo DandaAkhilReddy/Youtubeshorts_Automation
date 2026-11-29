@@ -50,7 +50,7 @@ export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episod
               fontFamily: theme.fontMono,
               fontWeight: 700,
               fontSize: HEADER_TEXT.BADGE_FONT,
-              color: theme.bg,
+              color: theme.onColor,
               background: accent,
               borderRadius: 999,
               padding: `5px ${HEADER_TEXT.BADGE_PAD_X}px`,
@@ -73,20 +73,20 @@ export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episod
           whiteSpace: 'nowrap',
           transform: `scale(${titleScale.toFixed(4)})`,
           transformOrigin: '0% 60%',
-          textShadow: `0 0 ${Math.round(46 * (1 - intro))}px ${hexToRgba(accent, 0.75)}`,
+          textShadow: `0 0 ${Math.round(46 * (1 - intro))}px ${hexToRgba(accent, 0.75 * theme.glow)}`,
         }}
       >
         {title}
       </div>
 
-      <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, borderRadius: 3, background: hexToRgba('#94A3B8', 0.18)}}>
+      <div style={{position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, borderRadius: 3, background: hexToRgba(theme.neutral, 0.18)}}>
         <div
           style={{
             width: `${(progress * sweep * 100).toFixed(3)}%`,
             height: '100%',
             borderRadius: 3,
             background: `linear-gradient(90deg, ${hexToRgba(accent, 0.55)}, ${accent})`,
-            boxShadow: `0 0 14px ${hexToRgba(accent, 0.7)}`,
+            boxShadow: `0 0 14px ${hexToRgba(accent, 0.7 * theme.glow)}`,
           }}
         />
       </div>

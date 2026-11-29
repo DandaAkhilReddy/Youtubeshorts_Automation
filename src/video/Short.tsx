@@ -10,14 +10,16 @@ import './fonts.gen';
 import {SceneVisual} from './scenes/SceneVisual';
 import {samePicture} from './scenes/carry';
 import {CARRY_FRAMES} from './scenes/transition';
-import {COLOR_HEX, STAGE, STAGE_WITH_CAPTIONS} from './theme';
+import {STAGE, STAGE_WITH_CAPTIONS, accentColor, applyTemplate} from './theme';
 
 /**
  * The whole 59-second video. Rendered muted: the voice-over and music are mixed
  * to a sample-exact 59 s track separately and muxed in afterwards.
  */
 export const Short: React.FC<RenderProps> = (props) => {
-  const accent = COLOR_HEX[props.brand.accent];
+  // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template.
+  applyTemplate(props.brand.template);
+  const accent = accentColor(props.brand.accent);
   const stage = props.brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE;
   const lastIndex = props.scenes.length - 1;
   // A scene that draws the same picture as the one before it continues it instead of replacing it.

@@ -4,7 +4,8 @@ import {clamp01} from '../../kit/anim';
 import type {Box} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
 import {CARD, fitCardText} from '../../kit/card';
-import {hexToRgba, theme} from '../../theme';
+import {entrance} from '../../kit/entrance';
+import {borderStrength, cardFill, hexToRgba, shadowColor, theme} from '../../theme';
 
 export type LaneLabelProps = {
   box: Box;
@@ -38,6 +39,7 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, la
 
   // Same numbers as NodeCard, so the two kinds of block are indistinguishable apart from the icon.
   const energy = clamp01(glow + pulse);
+  const coming = entrance(appear);
   const down = failed > 0.5;
   const fitted = fitCardText(label, box.w, undefined, {labelMax}).label;
   // The block may sit on the very edge of the stage, so a cross cannot hang off a corner the way a badge
@@ -51,21 +53,22 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, la
         top: box.cy - box.h / 2,
         width: box.w,
         height: box.h,
-        opacity: clamp01(appear),
-        transform: `translateX(${(shake * 9).toFixed(2)}px) scale(${((0.55 + 0.45 * appear) * (1 + 0.05 * pulse + 0.035 * glow)).toFixed(4)})`,
+        opacity: coming.opacity,
+        transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px) scale(${(coming.scale * (1 + 0.05 * pulse + 0.035 * glow)).toFixed(4)})`,
       }}
     >
       <div
         style={{
           position: 'absolute',
           inset: 0,
-          borderRadius: 28 * Math.max(scale, 0.75),
-          background: `linear-gradient(165deg, ${theme.panelTop} 0%, ${theme.panel} 100%)`,
-          border: `3.5px solid ${down ? hexToRgba(theme.fail, 0.9) : hexToRgba(color, 0.55 + 0.45 * energy)}`,
+          clipPath: coming.clip,
+          borderRadius: theme.card.radius * Math.max(scale, 0.75),
+          background: cardFill(),
+          border: `${theme.card.border}px solid ${down ? hexToRgba(theme.fail, 0.9) : hexToRgba(color, borderStrength(energy))}`,
           boxShadow: [
-            '0 14px 36px rgba(0, 0, 0, 0.55)',
-            `0 0 ${18 + 46 * energy}px ${hexToRgba(down ? theme.fail : glowColor, 0.14 + 0.5 * energy)}`,
-            'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+            `0 14px 36px ${shadowColor(0.55)}`,
+            `0 0 ${18 + 46 * energy}px ${hexToRgba(down ? theme.fail : glowColor, (0.14 + 0.5 * energy) * theme.glow)}`,
+            `inset 0 1px 0 ${theme.cardSheen}`,
           ].join(', '),
           display: 'flex',
           flexDirection: 'column',

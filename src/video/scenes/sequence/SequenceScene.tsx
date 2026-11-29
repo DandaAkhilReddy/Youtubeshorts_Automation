@@ -5,6 +5,7 @@ import type {ResolvedSequence} from '../../../core/resolve';
 import {clamp01, lerp} from '../../kit/anim';
 import {angleOn, arrowHead, pointOn, type Point} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
+import {PacketHead} from '../../kit/Packet';
 import {hexToRgba, theme, type Rect} from '../../theme';
 import {HEAD_SIZE, MARK_RADIUS, layoutSequence, type MessageGeometry} from './layout';
 import {computeSequenceState, type MessageState} from './state';
@@ -17,9 +18,6 @@ export type SequenceSceneProps = {
   /** Length of the scene in frames when it is followed by another one: messages cued on its last words are hurried to land before it leaves. */
   sceneFrames?: number;
 };
-
-/** Label colour of a message that is no longer the newest. */
-const CALM_TEXT = '#C3CEDF';
 
 const channels = (hex: string): [number, number, number] => {
   const value = hex.replace('#', '');
@@ -114,7 +112,7 @@ const MessageMark: React.FC<MessageProps> = ({message, geometry, weight}) => {
   return (
     <g transform={`translate(${(tip.x + message.shake * 6).toFixed(1)}, ${tip.y.toFixed(1)}) scale(${(0.5 + 0.5 * message.head).toFixed(3)})`} opacity={head}>
       {message.impact > 0.02 ? <circle r={(MARK_RADIUS + 20 * message.impact) * weight} fill={hexToRgba(color, 0.28 * message.impact)} /> : null}
-      <circle r={MARK_RADIUS * weight} fill={theme.bg} stroke={color} strokeWidth={3 * weight} opacity={lerp(0.75, 1, message.fresh)} />
+      <circle r={MARK_RADIUS * weight} fill={theme.chip} stroke={color} strokeWidth={3 * weight} opacity={lerp(0.75, 1, message.fresh)} />
       <path d={`M ${-arm} ${-arm} L ${arm} ${arm} M ${arm} ${-arm} L ${-arm} ${arm}`} fill="none" stroke={color} strokeWidth={4 * weight} strokeLinecap="round" />
     </g>
   );
@@ -132,11 +130,11 @@ const MessageLabel: React.FC<MessageProps> = ({message, geometry, fontSize}) => 
         width={pill.w}
         height={pill.h}
         rx={pill.h * 0.3}
-        fill={theme.bg}
+        fill={theme.chip}
         stroke={hexToRgba(color, lerp(0.4, 1, fresh))}
         strokeWidth={lerp(2, 2.5, fresh)}
       />
-      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={blend(CALM_TEXT, color, fresh)} style={{whiteSpace: 'pre'}}>
+      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={blend(theme.textCalm, color, fresh)} style={{whiteSpace: 'pre'}}>
         {message.label}
       </text>
     </g>
@@ -154,9 +152,7 @@ const MessageDot: React.FC<MessageProps> = ({message, geometry, weight}) => {
       {trail.map((p, index) => (
         <circle key={index} cx={p.x} cy={p.y} r={radius * (0.8 - index * 0.12)} fill={hexToRgba(message.color, 0.34 - index * 0.06)} />
       ))}
-      <circle cx={head.x} cy={head.y} r={radius * 2} fill={hexToRgba(message.color, 0.22)} />
-      <circle cx={head.x} cy={head.y} r={radius} fill={message.color} />
-      <circle cx={head.x} cy={head.y} r={radius * 0.45} fill="#FFFFFF" opacity={0.9} />
+      <PacketHead x={head.x} y={head.y} r={radius} color={message.color} />
     </g>
   );
 };

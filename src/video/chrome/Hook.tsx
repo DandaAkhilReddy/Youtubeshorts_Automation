@@ -2,7 +2,7 @@ import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {clamp01, easeOut, pop, ramp} from '../kit/anim';
 import {fitFontSize} from '../kit/text';
-import {calloutCentre, hexToRgba, theme, type Rect} from '../theme';
+import {calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../theme';
 
 /** How long the opening line stays up. */
 export const HOOK_FRAMES = 76;
@@ -31,13 +31,13 @@ export const Hook: React.FC<{text: string; accent: string; stage: Rect}> = ({tex
         padding: '12px 30px',
         borderRadius: 20,
         background: accent,
-        color: theme.bg,
+        color: theme.onColor,
         fontFamily: theme.fontLatin,
         fontWeight: 800,
         fontSize,
         lineHeight: 1.15,
         whiteSpace: 'nowrap',
-        boxShadow: `0 14px 44px rgba(0, 0, 0, 0.55), 0 0 44px ${hexToRgba(accent, 0.45)}`,
+        boxShadow: `0 14px 44px ${shadowColor(0.55)}, 0 0 44px ${hexToRgba(accent, 0.45 * theme.glow)}`,
       }}
     >
       {text}

@@ -1,7 +1,8 @@
 import React from 'react';
 import type {NodeKind} from '../../core/storyboard';
-import {TYPE, hexToRgba, theme} from '../theme';
+import {TYPE, borderStrength, cardFill, hexToRgba, shadowColor, theme} from '../theme';
 import {clamp01} from './anim';
+import {entrance} from './entrance';
 import type {Box} from './geometry';
 import {KindIcon, StatusMark} from './icons';
 import {BADGE, CARD, MARK, fitCardText, cardIconSize} from './card';
@@ -66,10 +67,11 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const ring = glowColor ?? color;
   const energy = clamp01(glow + pulse + changed);
   const down = failed > 0.5;
-  const borderColor = down ? hexToRgba(theme.fail, 0.9) : hexToRgba(color, 0.55 + 0.45 * energy);
+  const borderColor = down ? hexToRgba(theme.fail, 0.9) : hexToRgba(color, borderStrength(energy));
   const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub, {labelMax, height: box.h});
   const iconSize = cardIconSize(box.h, textHeight, scale);
-  const transformScale = (0.55 + 0.45 * appear) * (1 + 0.05 * pulse + 0.035 * glow + 0.06 * changed);
+  const coming = entrance(appear);
+  const transformScale = coming.scale * (1 + 0.05 * pulse + 0.035 * glow + 0.06 * changed);
   const faded = 1 - 0.72 * dim;
 
   return (
@@ -80,8 +82,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         top: box.cy - box.h / 2,
         width: box.w,
         height: box.h,
-        opacity: clamp01(appear),
-        transform: `translateX(${(shake * 9).toFixed(2)}px) scale(${transformScale.toFixed(4)})`,
+        opacity: coming.opacity,
+        transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px) scale(${transformScale.toFixed(4)})`,
       }}
     >
       <div
@@ -89,13 +91,14 @@ export const NodeCard: React.FC<NodeCardProps> = ({
           position: 'absolute',
           inset: 0,
           opacity: faded,
-          borderRadius: 28 * Math.max(scale, 0.75),
-          background: `linear-gradient(165deg, ${theme.panelTop} 0%, ${theme.panel} 100%)`,
-          border: `3.5px solid ${borderColor}`,
+          clipPath: coming.clip,
+          borderRadius: theme.card.radius * Math.max(scale, 0.75),
+          background: cardFill(),
+          border: `${theme.card.border}px solid ${borderColor}`,
           boxShadow: [
-            '0 14px 36px rgba(0, 0, 0, 0.55)',
-            `0 0 ${18 + 46 * energy}px ${hexToRgba(down ? theme.fail : ring, 0.14 + 0.5 * energy)}`,
-            'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+            `0 14px 36px ${shadowColor(0.55)}`,
+            `0 0 ${18 + 46 * energy}px ${hexToRgba(down ? theme.fail : ring, (0.14 + 0.5 * energy) * theme.glow)}`,
+            `inset 0 1px 0 ${theme.cardSheen}`,
           ].join(', '),
           display: 'flex',
           flexDirection: 'column',
@@ -154,7 +157,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             padding: `${BADGE.padY}px ${BADGE.padX}px`,
             borderRadius: 999,
             background: badge.color,
-            color: '#07101F',
+            color: theme.onColor,
             fontFamily: theme.fontMono,
             fontWeight: 700,
             fontSize: BADGE.fontSize,
@@ -179,7 +182,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
               style={{
                 padding: '2px 12px',
                 borderRadius: 10,
-                background: hexToRgba(theme.bg, 0.94),
+                background: hexToRgba(theme.chip, 0.94),
                 border: `2px solid ${hexToRgba(color, 0.6)}`,
                 color: theme.text,
                 fontFamily: theme.fontMono,
@@ -207,7 +210,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             width: MARK.size,
             height: MARK.size,
             borderRadius: '50%',
-            background: theme.bg,
+            background: theme.chip,
             border: `3.5px solid ${mark.type === 'ok' ? theme.ok : theme.fail}`,
             display: 'flex',
             alignItems: 'center',

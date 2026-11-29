@@ -146,6 +146,55 @@ describe('a run without a voice', () => {
   });
 });
 
+describe('a template sample', () => {
+  const sample = (voice: 'tts' | 'cached' | 'silent', stages = fakeStages().stages) =>
+    produceShort({topicId: TOPIC, language: 'hi', config: project.config, voice, sample: 'paper'}, stages);
+
+  it('is drawn in the template asked for, in a folder of its own', async () => {
+    const result = await sample('cached');
+    const out = outputPaths(TOPIC, 'hi', {sample: 'paper'});
+    expect(result.video).toBe(out.video);
+    expect(path.relative(project.root, result.video)).toBe(path.join('out', TOPIC, 'hi', 'templates', 'paper', `${TOPIC}-hi.paper.mp4`));
+    const props = JSON.parse(fs.readFileSync(out.props, 'utf8')) as {brand: {template: string}};
+    expect(props.brand.template).toBe('paper');
+    expect((JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport).template).toBe('paper');
+    // The channel's own template is whatever the configuration says, and is not this one.
+    expect(project.config.brand.template).toBe('midnight');
+  });
+
+  it('never pays for a voice', async () => {
+    const {stages, calls} = fakeStages();
+    await expect(sample('tts', stages)).rejects.toThrow(/never pays for a voice-over/);
+    expect(calls).toEqual([]);
+  });
+
+  it('cannot be uploaded, and leaves the narrated video exactly as it was', async () => {
+    await sample('cached');
+    expect(unpublishableReason(TOPIC, 'hi')).toMatch(/no finished video/);
+
+    await produce('cached');
+    const dir = outputPaths(TOPIC, 'hi').dir;
+    const insideSamples = (relative: string): boolean => relative.split(path.sep)[0] === 'templates';
+    const before = snapshot(dir, insideSamples);
+    await sample('cached');
+    await produceShort({topicId: TOPIC, language: 'hi', config: project.config, voice: 'silent', sample: 'terminal'}, fakeStages().stages);
+    expect(snapshot(dir, insideSamples)).toEqual(before);
+    expect(unpublishableReason(TOPIC, 'hi')).toBeNull();
+    expect(fs.existsSync(outputPaths(TOPIC, 'hi', {sample: 'terminal'}).video)).toBe(true);
+  });
+
+  it('draws the narrated video in the template of the configuration', async () => {
+    project.config.brand.template = 'sunset';
+    await produce('cached');
+    const props = JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'hi').props, 'utf8')) as {brand: {template: string}};
+    expect(props.brand.template).toBe('sunset');
+    // The report says so too: it is what upload goes by.
+    expect((JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'hi').report, 'utf8')) as ProduceReport).template).toBe('sunset');
+    expect(unpublishableReason(TOPIC, 'hi', 'sunset')).toBeNull();
+    expect(unpublishableReason(TOPIC, 'hi', 'midnight')).toMatch(/drawn in the "sunset" template and the channel now uses "midnight"/);
+  });
+});
+
 describe('loadStoryboard', () => {
   it('loads a storyboard that lacks configured languages and says which', () => {
     project.writeStoryboard(onlyLanguages(sampleStoryboard(), ['en']));
