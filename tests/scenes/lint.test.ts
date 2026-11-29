@@ -6,6 +6,7 @@ import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
 import {lintStoryboard} from '../../src/video/lint';
+import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
 
@@ -909,4 +910,55 @@ describe('lintStoryboard: the storyboards in the repository', () => {
       }
     });
   }
+});
+
+describe('lintStoryboard: on the stage of a channel that burns captions in', () => {
+  const actors = [
+    {id: 'user', kind: 'user' as const, label: 'User'},
+    {id: 'llm', kind: 'llm' as const, label: 'LLM'},
+    {id: 'host', kind: 'agent' as const, label: 'Host'},
+    {id: 'server', kind: 'mcp' as const, label: 'Server'},
+  ];
+  const hops = [['user', 'host'], ['host', 'llm'], ['llm', 'host'], ['host', 'server'], ['server', 'host'], ['host', 'llm'], ['llm', 'user']] as const;
+  /** Two scenes of one conversation between the same four actors, with `first` and then `second` messages. */
+  const conversation = (first: number, second: number): Storyboard => {
+    const messages = (count: number) => hops.slice(0, count).map(([from, to], index) => ({at: `@${10 + 10 * index}%`, from, to, label: `m${index + 1}`}));
+    const result = validateStoryboard({
+      schemaVersion: 1,
+      topicId: 'lint-probe',
+      title: 'Lint Probe',
+      scenes: [
+        {id: 'a', visual: {type: 'sequence', actors, messages: messages(first)}, narration: {en: 'One sentence for the first scene, long enough to give it some time on screen.'}},
+        {id: 'b', visual: {type: 'sequence', actors, messages: messages(second)}, narration: {en: 'And a second sentence, just as long, that carries the same picture on.'}},
+      ],
+      youtube: {en: {title: 'Lint probe', description: 'Probe.', tags: [], hashtags: []}},
+    });
+    if (!result.ok) throw new Error(`probe is not a valid storyboard: ${JSON.stringify(result.issues)}`);
+    return result.storyboard;
+  };
+  const said = (board: Storyboard, stage?: typeof STAGE): string[] => lintStoryboard(board, stage ? {stage} : {}).map((issue) => `${issue.path}: ${issue.message}`);
+
+  it('lays the scenes out on the full stage unless it is given another', () => {
+    for (const [first, second] of [[4, 7], [3, 4]] as const) expect(said(conversation(first, second))).toEqual(said(conversation(first, second), STAGE));
+  });
+
+  it('says what the shorter stage changes, as the renderer will draw it', () => {
+    // Seven messages shrink the actor cards on the shorter stage only: there the picture is built again.
+    expect(said(conversation(4, 7))).toEqual([]);
+    const shorter = said(conversation(4, 7), STAGE_WITH_CAPTIONS);
+    expect(shorter).toHaveLength(1);
+    expect(shorter[0]).toMatch(/^scenes\[1\]\.visual: this scene shows the same actors as the scene before it, .*its actor cards are \d+\.\d px shorter than before, because it has 7 messages and the scene before 4\./);
+    // And the other way round: on the shorter stage these cards stay where they were.
+    expect(said(conversation(3, 4))).toHaveLength(1);
+    expect(said(conversation(3, 4), STAGE_WITH_CAPTIONS)).toEqual([]);
+  });
+
+  it('finds no error in the storyboards of the repository on the shorter stage, so captions can be switched on', () => {
+    const dir = path.resolve(__dirname, '../../content/storyboards');
+    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
+      const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
+      if (!result.ok) throw new Error(`${file} is not valid`);
+      expect(lintStoryboard(result.storyboard, {stage: STAGE_WITH_CAPTIONS}).filter((issue) => issue.level === 'error'), file).toEqual([]);
+    }
+  });
 });

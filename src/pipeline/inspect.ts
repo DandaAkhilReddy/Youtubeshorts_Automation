@@ -15,7 +15,14 @@ import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
 import {lintStoryboard} from '../video/lint';
+import type {Rect} from '../video/theme';
 import {storyboardPath} from './paths';
+
+/**
+ * How a storyboard is checked for the channel. `stage` is the stage its videos draw diagrams on, `stageFor(brand)`
+ * in src/video/theme.ts: shorter when captions are burned in. Without it, the full stage.
+ */
+export type InspectOptions = {stage?: Rect};
 
 export type Inspection = {
   /** The validator's findings followed by the layout's, errors and warnings alike. */
@@ -40,12 +47,12 @@ export type Inspection = {
  * author writes the English first and looks at the picture before translating.
  * It is reported, not refused, and it is not ready for the daily job.
  */
-export function inspectStoryboard(input: unknown, languages: readonly Language[]): Inspection {
+export function inspectStoryboard(input: unknown, languages: readonly Language[], options: InspectOptions = {}): Inspection {
   const validated = validateStoryboard(input);
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard)];
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage})];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
@@ -58,10 +65,10 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
  * estimate's findings before a voice exists; the take moves every cue a little,
  * and a badge that was clear of a passing label by a few frames may no longer be.
  */
-export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming): Issue[] {
+export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming, options: InspectOptions = {}): Issue[] {
   const same = (a: Issue, b: Issue): boolean => a.path === b.path && a.message === b.message;
-  const estimated = lintStoryboard(storyboard, {timing: estimateTiming(storyboard, timing.language)});
-  return lintStoryboard(storyboard, {timing}).filter((issue) => !estimated.some((known) => same(known, issue)));
+  const estimated = lintStoryboard(storyboard, {timing: estimateTiming(storyboard, timing.language), stage: options.stage});
+  return lintStoryboard(storyboard, {timing, stage: options.stage}).filter((issue) => !estimated.some((known) => same(known, issue)));
 }
 
 const languageNames = (languages: readonly Language[]): string => languages.map((language) => LANGUAGE_INFO[language].name).join(', ');
@@ -90,11 +97,11 @@ export type StoryboardStatus = {
 };
 
 /** The state of a topic's storyboard file, for listings. Never throws: a file that cannot be read counts as invalid. */
-export function storyboardStatus(topicId: string, languages: readonly Language[]): StoryboardStatus {
+export function storyboardStatus(topicId: string, languages: readonly Language[], options: InspectOptions = {}): StoryboardStatus {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) return {hasStoryboard: false, valid: null, missingLanguages: [], readyForDaily: false};
   try {
-    const inspection = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages);
+    const inspection = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options);
     return {hasStoryboard: true, valid: inspection.ok, missingLanguages: inspection.missingLanguages, readyForDaily: inspection.readyForDaily};
   } catch {
     return {hasStoryboard: true, valid: false, missingLanguages: [], readyForDaily: false};

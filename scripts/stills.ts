@@ -18,6 +18,7 @@ import {estimateTiming} from '../src/core/timing';
 import {formatIssues, validateStoryboard} from '../src/core/validate';
 import {renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
+import {stageFor} from '../src/video/theme';
 
 const captions = process.argv.includes('--captions');
 // --template=<name> draws the frames in that template instead of the default one.
@@ -41,7 +42,7 @@ const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
 // Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
-const layoutIssues = lintStoryboard(result.storyboard);
+const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor({burnCaptions: captions})});
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
 
 const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: captions, ...(template ? {template} : {})}, episode: 1});

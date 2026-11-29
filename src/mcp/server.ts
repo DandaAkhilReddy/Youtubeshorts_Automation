@@ -26,6 +26,7 @@ import {brandFor, loadConfig} from '../pipeline/config';
 import {formatInspection, inspectStoryboard, missingLanguagesNote, previewTiming, storyboardStatus} from '../pipeline/inspect';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
 import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic} from '../pipeline/topics';
+import {stageFor, type Rect} from '../video/theme';
 
 /** The stages that take a browser, minutes, credits or a YouTube account. Each is loaded when first used; tests pass stand-ins. */
 export type ServerDeps = {
@@ -63,9 +64,9 @@ const inspectionResult = (inspection: ReturnType<typeof inspectStoryboard>) => (
   readyForDaily: inspection.readyForDaily,
 });
 
-/** The storyboard columns of a topic row: enough to see why the daily job could not make it. */
-const topicStoryboard = (id: string, languages: readonly Language[]) => {
-  const status = storyboardStatus(id, languages);
+/** The storyboard columns of a topic row: enough to see why the daily job could not make it. `stage` is the channel's. */
+const topicStoryboard = (id: string, languages: readonly Language[], stage: Rect) => {
+  const status = storyboardStatus(id, languages, {stage});
   return {hasStoryboard: status.hasStoryboard, storyboardValid: status.valid, missingLanguages: status.missingLanguages, readyForDaily: status.readyForDaily};
 };
 
@@ -104,7 +105,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
           }))
           .filter((row) => !onlyUnpublished || row.published.length < config.languages.length)
           .slice(0, limit ?? 30)
-          .map((row) => ({...row, ...topicStoryboard(row.id, config.languages)}));
+          .map((row) => ({...row, ...topicStoryboard(row.id, config.languages, stageFor(config.brand))}));
         return text({series: curriculum.series, total: curriculum.topics.length, languages: config.languages, topics: rows});
       }),
   );
@@ -124,7 +125,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const curriculum = loadCurriculum();
         const topic = nextTopic(curriculum, loadLedger(), config.languages);
         if (!topic) return text('Every topic is published in every language. Add topics to content/curriculum.json.');
-        return text({episode: episodeNumber(curriculum, topic.id), ...topicStoryboard(topic.id, config.languages), ...topic});
+        return text({episode: episodeNumber(curriculum, topic.id), ...topicStoryboard(topic.id, config.languages, stageFor(config.brand)), ...topic});
       }),
   );
 
@@ -158,7 +159,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const file = storyboardPath(id);
         if (!fs.existsSync(file)) return text(`There is no storyboard for "${id}" yet. Write one with save_storyboard.`);
         const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-        return text({file: relative(file), ...inspectionResult(inspectStoryboard(raw, loadConfig().languages)), storyboard: raw});
+        const config = loadConfig();
+        return text({file: relative(file), ...inspectionResult(inspectStoryboard(raw, config.languages, {stage: stageFor(config.brand)})), storyboard: raw});
       }),
   );
 
@@ -173,7 +175,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     },
     ({storyboard}) =>
       guarded(async () => {
-        const inspection = inspectStoryboard(storyboard, loadConfig().languages);
+        const config = loadConfig();
+        const inspection = inspectStoryboard(storyboard, config.languages, {stage: stageFor(config.brand)});
         return text({...inspectionResult(inspection), summary: formatInspection(inspection)});
       }),
   );
@@ -189,7 +192,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     },
     ({storyboard}) =>
       guarded(async () => {
-        const result = inspectStoryboard(storyboard, loadConfig().languages);
+        const config = loadConfig();
+        const result = inspectStoryboard(storyboard, config.languages, {stage: stageFor(config.brand)});
         if (!result.ok) return failed(`Not saved. Fix these and call again:\n${formatIssues(result.issues)}`);
         const file = storyboardPath(result.storyboard.topicId);
         fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -223,7 +227,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const {loadStoryboard} = await import('../pipeline/produce');
         const lang: Language = code ?? 'en';
         const config = loadConfig();
-        const {storyboard, warnings} = loadStoryboard(id, config.languages);
+        const {storyboard, warnings} = loadStoryboard(id, config.languages, {stage: stageFor(config.brand)});
         if (storyboard.scenes.some((scene) => scene.narration[lang] === undefined)) {
           return failed(`The storyboard for "${id}" has no ${LANGUAGE_INFO[lang].name} narration yet, so there is nothing to time a ${LANGUAGE_INFO[lang].name} preview by. Preview a language it has, or add narration.${lang} to every scene.`);
         }
@@ -308,7 +312,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
           // Looked up before anything runs: a recording that exists is reused for free, and only a new one needs the owner's word.
           const {loadStoryboard} = await import('../pipeline/produce');
           const {narrationCost} = await import('../tts/narrate');
-          const cost = narrationCost(loadStoryboard(id, config.languages).storyboard, lang, config);
+          const cost = narrationCost(loadStoryboard(id, config.languages, {stage: stageFor(config.brand)}).storyboard, lang, config);
           if (!cost.recorded) {
             return failed(
               `Not started: the ${LANGUAGE_INFO[lang].name} narration of "${id}" has not been recorded with the current voice settings, and recording it costs about ${cost.characters} ElevenLabs credits (one per character). ` +

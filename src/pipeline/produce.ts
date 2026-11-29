@@ -25,8 +25,9 @@ import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, type NarrationResult} from '../tts/narrate';
+import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
-import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type SavedTiming} from './inspect';
+import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
 export type ProduceOptions = {
@@ -115,11 +116,11 @@ export type LoadedStoryboard = {
  * `languages` are the ones the channel publishes in; a storyboard that lacks
  * some of them loads, with a warning that says so.
  */
-export function loadStoryboard(topicId: string, languages: readonly Language[]): LoadedStoryboard {
+export function loadStoryboard(topicId: string, languages: readonly Language[], options: InspectOptions = {}): LoadedStoryboard {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) throw new Error(`No storyboard for "${topicId}" at ${path.relative(PATHS.root, file)}`);
   const bytes = fs.readFileSync(file);
-  const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), languages);
+  const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), languages, options);
   if (!inspection.ok) throw new Error(`Storyboard "${topicId}" is invalid:\n${formatIssues(inspection.issues)}`);
   if (inspection.storyboard.topicId !== topicId) {
     throw new Error(`Storyboard file ${topicId}.json declares topicId "${inspection.storyboard.topicId}"; they must match`);
@@ -163,13 +164,16 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     throw new Error('A template sample never pays for a voice-over: make it with the recorded take ("cached") or without a voice ("silent").');
   }
   const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample} : narrated ? 'final' : 'preview');
+  // The look the video is drawn in, and so the stage its diagrams are laid out on, which the checks below use too.
+  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {})};
+  const diagramStage = stageFor(brand);
   fs.mkdirSync(out.dir, {recursive: true});
   // A run that stops halfway must not leave the previous video looking like the result of this one.
   // The report goes first: without it nothing in the folder can be published.
   for (const file of [out.report, out.video, out.captions]) fs.rmSync(file, {force: true});
 
   stage('storyboard');
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages);
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }
@@ -186,7 +190,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     timing = narration.timing;
     warnings.push(...narration.warnings);
     // The storyboard was checked with timing estimated from its text. Now it is known when things really happen.
-    for (const issue of takeOnlyIssues(storyboard, timing)) {
+    for (const issue of takeOnlyIssues(storyboard, timing, {stage: diagramStage})) {
       warnings.push(`${issue.path}: only with the recorded ${LANGUAGE_INFO[language].name} voice, ${issue.message}`);
     }
   } else {
@@ -211,7 +215,6 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   }
 
   stage('render');
-  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {})};
   const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null});
   fs.writeFileSync(out.props, JSON.stringify(props));
   await run.renderShort(props, out.silentVideo, {

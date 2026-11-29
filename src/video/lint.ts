@@ -87,8 +87,7 @@ function tightestLabel(visual: ResolvedDiagram, layout: DiagramLayout): {id: str
 }
 
 /** What does not fit where the layout puts it, whenever it is shown. */
-function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, path: string, add: Add): void {
-  const stage = STAGE;
+function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, path: string, add: Add): void {
   const indexOf = new Map(visual.nodes.map((node, index) => [node.id, index]));
   const where = (id: string): string => `${path}.nodes[${indexOf.get(id) ?? 0}]`;
 
@@ -195,7 +194,7 @@ const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text
  * through it: the title is written in the top left corner of the frame, so the
  * member listed first in the group's top row decides where it is.
  */
-function titleSwap(visual: ResolvedDiagram, layout: DiagramLayout, groupId: string): {move: string; before: string} | null {
+function titleSwap(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, groupId: string): {move: string; before: string} | null {
   const group = (visual.groups ?? []).find((entry) => entry.id === groupId);
   const top = visual.rows.find((ids) => ids.some((id) => group?.members.includes(id)));
   if (!group || !top || layout.routeStyle !== 'flow') return null;
@@ -203,7 +202,7 @@ function titleSwap(visual: ResolvedDiagram, layout: DiagramLayout, groupId: stri
   const before = members[0]!;
   for (const move of members.slice(1)) {
     const rows = visual.rows.map((ids) => (ids === top ? ids.map((id) => (id === before ? move : id === move ? before : id)) : ids));
-    const moved = layoutDiagram({...visual, rows}, STAGE);
+    const moved = layoutDiagram({...visual, rows}, stage);
     const frame = moved.groups.find((entry) => entry.id === groupId)?.box;
     const crossed = (visual.edges ?? []).some((edge) => {
       const from = moved.boxes[edge.from];
@@ -263,7 +262,7 @@ const coveredAdvice = (covered: Covered, from: string, to: string, circle: boole
 };
 
 /** Every overlap the replay of a scene found, in words. `visual` is the scene as it was played. */
-function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram, layout: DiagramLayout, path: string): Finding[] {
+function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, path: string): Finding[] {
   const edges = visual.edges ?? [];
   const circle = layout.routeStyle === 'straight';
   const stepPath = (index: number): string => `${path}.steps[${visual.steps[index]?.listed ?? index}]`;
@@ -297,7 +296,7 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
         // The longest title the arrow clears, found the way this one was found to be in its way.
         let room = Array.from(group.label).length - 1;
         while (room > 0 && arrowThroughTitle(curveOf(found.edge), group.box, 'X'.repeat(room))) room--;
-        const swap = titleSwap(visual, layout, found.group);
+        const swap = titleSwap(visual, layout, stage, found.group);
         const ways = [...(room > 0 ? [`keep the title to ${plural(room, 'character')}`] : []), ...(swap ? [`list ${quote(swap.move)} before ${quote(swap.before)} in its row`] : [])];
         findings.push({
           path: `${path}.groups[${index}]`,
@@ -366,8 +365,7 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
   return findings;
 }
 
-function lintSequence(raw: SequenceVisual, visual: ResolvedSequence, path: string, add: Add): void {
-  const stage = STAGE;
+function lintSequence(raw: SequenceVisual, visual: ResolvedSequence, stage: Rect, path: string, add: Add): void {
   const layout = layoutSequence(visual, stage);
   for (const [index, actor] of visual.actors.entries()) {
     const box = layout.boxes[actor.id];
@@ -395,8 +393,8 @@ function lintSequence(raw: SequenceVisual, visual: ResolvedSequence, path: strin
   });
 }
 
-function lintRing(visual: ResolvedRing, path: string, add: Add): void {
-  const layout = layoutRing(visual, STAGE);
+function lintRing(visual: ResolvedRing, stage: Rect, path: string, add: Add): void {
+  const layout = layoutRing(visual, stage);
   for (const [index, node] of visual.nodes.entries()) {
     const box = layout.nodes[node.id];
     if (box) checkCard('node label', node.label, undefined, box, layout.labelSize, add, `${path}.nodes[${index}]`);
@@ -412,8 +410,8 @@ function lintRing(visual: ResolvedRing, path: string, add: Add): void {
   }
 }
 
-function lintLog(visual: ResolvedLog, path: string, add: Add): void {
-  const layout = layoutLog(visual, STAGE);
+function lintLog(visual: ResolvedLog, stage: Rect, path: string, add: Add): void {
+  const layout = layoutLog(visual, stage);
   for (const [index, lane] of visual.lanes.entries()) {
     const box = layout.cards[index];
     if (box) checkCard('lane label', lane.label, undefined, box, layout.labelSize, add, `${path}.lanes[${index}]`);
@@ -435,6 +433,11 @@ export type LintOptions = {
    * only drawn over something else with the real voice.
    */
   timing?: VoiceTiming;
+  /**
+   * The stage the diagrams are drawn on: the full one unless the channel burns captions in, which shortens it
+   * (`stageFor` in theme.ts). Everything is laid out on it, as the renderer lays it out.
+   */
+  stage?: Rect;
 };
 
 /** Where in its scene a path such as `scenes[2].visual.steps[4]` points, as a number to sort by. */
@@ -450,6 +453,7 @@ const namesOf = (languages: readonly Language[]): string => {
 
 /** Everything about a storyboard that only shows once it is laid out. Call it on a storyboard that passed `validateStoryboard`. */
 export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}): Issue[] {
+  const stage = options.stage ?? STAGE;
   const issues: Issue[] = [];
   const add: Add = (level, path, message) => {
     // The same problem can show at several moments of one scene; say it once.
@@ -461,15 +465,15 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
   const played = timings.map((timing) => resolveStoryboard(storyboard, timing, {brand: DEFAULT_BRAND}).scenes);
   // Where things are and how large does not depend on when they happen: any language shows it.
   const scenes = played[0]!;
-  const carried = scenes.map((scene, index) => index > 0 && samePicture(scenes[index - 1]!.visual, scene.visual, STAGE));
+  const carried = scenes.map((scene, index) => index > 0 && samePicture(scenes[index - 1]!.visual, scene.visual, stage));
 
   scenes.forEach((scene, index) => {
     const path = `scenes[${index}].visual`;
     const raw = storyboard.scenes[index]!.visual;
     switch (scene.visual.type) {
       case 'diagram': {
-        const layout = layoutDiagram(scene.visual, STAGE);
-        lintDiagram(scene.visual, layout, path, add);
+        const layout = layoutDiagram(scene.visual, stage);
+        lintDiagram(scene.visual, layout, stage, path, add);
 
         // What is drawn over what, by playing the scene in every language. Said once, with the languages it holds in when not in all.
         const clashes = layoutClashes(scene.visual, layout);
@@ -478,7 +482,7 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
           const {visual, durationInFrames} = inLanguage[index]!;
           if (visual.type !== 'diagram') return [];
           const play = playScene(visual, durationInFrames, role);
-          return [{language: timings[which]!.language, play, overlaps: sceneOverlaps({play, durationInFrames, layout, stage: STAGE, clashes})}];
+          return [{language: timings[which]!.language, play, overlaps: sceneOverlaps({play, durationInFrames, layout, stage, clashes})}];
         });
         // How long a badge may be depends on how large its card is drawn while the arrow is there. Take the
         // largest of all languages, so that the advice is the same in each and works in all of them.
@@ -490,7 +494,7 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
         const found = new Map<string, {finding: Finding; languages: Language[]}>();
         for (const {language, play, overlaps} of replays) {
           const judged = overlaps.map((overlap) => (overlap.kind === 'badge over arrow' ? {...overlap, swell: swells.get(badgeKey(play, overlap))!} : overlap));
-          for (const finding of describeOverlaps(judged, play.visual, layout, path)) {
+          for (const finding of describeOverlaps(judged, play.visual, layout, stage, path)) {
             const key = `${finding.path}\n${finding.fact}\n${finding.advice}`;
             const known = found.get(key) ?? {finding, languages: []};
             found.set(key, known);
@@ -504,13 +508,13 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
         break;
       }
       case 'sequence':
-        if (raw.type === 'sequence') lintSequence(raw, scene.visual, path, add);
+        if (raw.type === 'sequence') lintSequence(raw, scene.visual, stage, path, add);
         break;
       case 'ring':
-        lintRing(scene.visual, path, add);
+        lintRing(scene.visual, stage, path, add);
         break;
       case 'log':
-        lintLog(scene.visual, path, add);
+        lintLog(scene.visual, stage, path, add);
         break;
     }
   });
@@ -520,7 +524,7 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
   scenes.forEach((scene, index) => {
     const before = scenes[index - 1]?.visual;
     if (!before || !sameCast(before, scene.visual) || carried[index]) return;
-    const reason = whyRebuilt(before, scene.visual, STAGE);
+    const reason = whyRebuilt(before, scene.visual, stage);
     if (reason) {
       add(
         'warning',

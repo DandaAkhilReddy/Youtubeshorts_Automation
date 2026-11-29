@@ -7,8 +7,9 @@ import {DEFAULT_BRAND} from '../../src/core/brand';
 import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import type {Issue} from '../../src/core/validate';
-import {formatInspection, inspectStoryboard, missingLanguagesNote, narrationFingerprint, previewTiming, storyboardStatus, type SavedTiming} from '../../src/pipeline/inspect';
+import {formatInspection, inspectStoryboard, missingLanguagesNote, narrationFingerprint, previewTiming, storyboardStatus, takeOnlyIssues, type SavedTiming} from '../../src/pipeline/inspect';
 import {lintStoryboard} from '../../src/video/lint';
+import {STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 import {TOPIC, onlyLanguages, sampleStoryboard, scratchProject} from './project';
 
 // What the layout checks find is their own business. Here they are given findings to hand over.
@@ -75,6 +76,18 @@ describe('inspectStoryboard', () => {
   it('says "No issues." only when there is nothing to say', () => {
     const complete = inspectStoryboard(sampleStoryboard(), ALL);
     expect(formatInspection({...complete, issues: []})).toBe('No issues.');
+  });
+
+  it('has the layout measured on the stage of the channel, the full one unless it is given another', () => {
+    vi.mocked(lintStoryboard).mockClear();
+    inspectStoryboard(sampleStoryboard(), ALL);
+    expect(vi.mocked(lintStoryboard).mock.calls[0]![1]).toEqual({stage: undefined});
+    inspectStoryboard(sampleStoryboard(), ALL, {stage: STAGE_WITH_CAPTIONS});
+    expect(vi.mocked(lintStoryboard).mock.calls[1]![1]).toEqual({stage: STAGE_WITH_CAPTIONS});
+    // What only a recorded take shows is found on that stage too, with both timings.
+    vi.mocked(lintStoryboard).mockClear();
+    takeOnlyIssues(sampleStoryboard(), estimateTiming(sampleStoryboard(), 'hi'), {stage: STAGE_WITH_CAPTIONS});
+    expect(vi.mocked(lintStoryboard).mock.calls.map((call) => call[1]?.stage)).toEqual([STAGE_WITH_CAPTIONS, STAGE_WITH_CAPTIONS]);
   });
 });
 
