@@ -209,6 +209,19 @@ describe('planWeek with the owner\'s decisions', () => {
     expect(next.manifest.slots.find((slot) => slot.date === '2026-12-07' && slot.language === 'en')!.topicId).toBe(sunday);
   });
 
+  it('gives a channel the topic it lacks only on a day the listed topics leave free, so a list for the whole week leaves it none', () => {
+    // The studio lists each week's seven topics (content/weeks/overrides.json); the owner keeps Sunday free in English.
+    const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
+    const curriculum = {series: 'Test', topics: Array.from({length: 14}, (_, i) => ({...CURRICULUM.topics[0]!, id: `topic-${i + 1}`, title: `Topic ${i + 1}`}))};
+    const ids = curriculum.topics.map((topic) => topic.id);
+    const first = planWeek({week: WEEK, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: [], existing: null, overrides: ids.slice(0, 7), now: FRIDAY});
+    const next = planWeek({week: NEXT_WEEK, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: [first.manifest], existing: null, overrides: ids.slice(7), now: new Date('2026-12-04T15:37:00Z')});
+    const english = [...first.manifest.slots, ...next.manifest.slots].filter((slot) => slot.language === 'en').map((slot) => slot.topicId);
+    // Hindi and Telugu show topic 7 and topic 14 on the Sundays; English never gets them (docs/WEEKLY_REVIEW.md says so).
+    expect(english).toEqual([...ids.slice(0, 6), ...ids.slice(7, 13)]);
+    expect(next.notes.some((note) => note.startsWith('"topic-14" was asked for, but week 2026-W50 has no free day for it in en'))).toBe(true);
+  });
+
   it('keeps only the named video of the day free when a channel posts more than once a day', () => {
     const twice = schedule({perChannelPerDay: 2, publishAt: {en: ['09:00', '20:30'], hi: ['08:00', '19:00'], te: ['08:30', '19:30']}, reserved: [{weekday: 'monday', languages: ['en', 'te'], index: 2}]});
     const {manifest} = plan({schedule: twice, dates: ['2026-11-30']});

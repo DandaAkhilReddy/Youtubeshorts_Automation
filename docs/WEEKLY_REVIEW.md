@@ -70,7 +70,7 @@ When you record a video yourself, for example one on camera every Sunday, keep i
 - `note`: what it is for. The week's README.txt lists these slots under **KEPT FREE FOR YOUR OWN VIDEOS**, and `week status` and the `week_status` tool show them too.
 - `index` (optional): with more than one video a day per channel, which one to keep free (1 is the earliest). Left out, every video of that day in those languages.
 
-The default is an empty list: nothing is kept free until you add a slot. A channel with a slot kept free uses one topic less that week, so from then on it runs a topic behind the other channels; every topic still goes out on every channel. A reservation added after a week was made also counts: a video already made for that slot is not posted (it shows as "not posted: the slot is kept free"), and one already uploaded stays as it is.
+The default is an empty list: nothing is kept free until you add a slot. A channel with a slot kept free uses one topic less that week, so it falls one more topic behind the other channels for every week a slot is kept free; every topic still goes out on every channel, unless a list of topics for the week leaves it no day (next section). A reservation added after a week was made also counts: a video already made for that slot is not posted (it shows as "not posted: the slot is kept free"), and one already uploaded stays as it is.
 
 ## Choosing next week's topics
 
@@ -83,6 +83,8 @@ The weekly job takes topics in the order of `content/curriculum.json`, leaving o
   ```
 
 - or, when you run **Weekly Shorts** by hand, list them in **topics**.
+
+Topics you list come first, on every channel. A channel that still lacks an earlier topic, such as the one whose Sunday you keep free, gets it only on a day your list leaves free; a list for the whole week, as the studio writes it (docs/PAPERCLIP.md), leaves none, so that channel never gets it. Make your own video on that topic in that language, or leave the list out: that channel then shows the topic on its next day, a topic behind the others.
 
 A topic you list after Friday goes on a day of that week that you skipped: skip the day's videos (on the phone, or `week skip <day>`), then run **Weekly Shorts** by hand with the topic. It is made into Review like the others. When the week has no free or skipped day for it, the run says so and makes nothing for it.
 
