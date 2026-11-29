@@ -14,7 +14,7 @@ import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
-import {lintStoryboard} from '../video/lint';
+import {lintIssues, lintStoryboard} from '../video/lint';
 import {storyboardPath} from './paths';
 
 export type Inspection = {
@@ -54,14 +54,24 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
 
 /**
  * What the layout checks find with the timing of a recorded take and did not
- * find with the timing estimated for that language. An author is shown the
- * estimate's findings before a voice exists; the take moves every cue a little,
- * and a badge that was clear of a passing label by a few frames may no longer be.
+ * find with the timing estimated for that language, said as such. An author is
+ * shown the estimate's findings before a voice exists; the take moves every cue
+ * a little, and a badge that was clear of a passing label by a few frames may no
+ * longer be.
+ *
+ * A finding the estimate made too is known, whatever its advice. When only the
+ * advice is new (a badge that crowds an arrow may be shorter still, because its
+ * box is drawn larger while the arrow is there), only the advice is reported.
  */
 export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming): Issue[] {
-  const same = (a: Issue, b: Issue): boolean => a.path === b.path && a.message === b.message;
-  const estimated = lintStoryboard(storyboard, {timing: estimateTiming(storyboard, timing.language)});
-  return lintStoryboard(storyboard, {timing}).filter((issue) => !estimated.some((known) => same(known, issue)));
+  const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;
+  const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language)});
+  return lintIssues(storyboard, {timing}).flatMap(({level, path, message, fact, advice}): Issue[] => {
+    const known = estimated.filter((issue) => issue.path === path && issue.fact === fact);
+    if (known.length === 0) return [{level, path, message: `only with ${voice}, ${message}`}];
+    if (known.some((issue) => issue.advice === advice)) return [];
+    return [{level, path, message: `${fact}, as the estimate found too. With ${voice}, ${advice.charAt(0).toLowerCase()}${advice.slice(1)}`}];
+  });
 }
 
 const languageNames = (languages: readonly Language[]): string => languages.map((language) => LANGUAGE_INFO[language].name).join(', ');

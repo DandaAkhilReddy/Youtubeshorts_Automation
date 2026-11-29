@@ -134,17 +134,22 @@ const Ring: React.FC<{w: number; h: number; radius: number; seed: number; boil: 
   return <path d={ring.d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" opacity={clamp01(share * 2.4)} {...drawn(ring, clamp01(share * 1.8))} />;
 };
 
-/** Three short strokes flicked up and to the right off the top left corner: this box's value has just changed. They point into the board above the box, never out past the stage's left edge. */
+/**
+ * Three short strokes flicked into the box from its top left corner: this box's value has just changed. They stay
+ * inside the box, as everything a design draws does: the board just above a box is where the layout puts the rows
+ * stored under the box above it, the title of its group and the label of an arrow, and the stage can end just to
+ * its left. They start inside both marker loops of the rounded corner and stay clear of the icon and the label.
+ */
 const Flicks: React.FC<{seed: number; boil: number; share: number; color: string; width: number}> = ({seed, boil, share, color, width}) => {
   const reach = clamp01(share * 1.8);
   return (
     <g opacity={clamp01(share * 2.4)}>
-      {[280, 302, 324].map((angle, index) => {
+      {[22, 45, 68].map((angle, index) => {
         const a = ((angle + (unit(seed + boil, 20 + index) * 2 - 1) * 4) * Math.PI) / 180;
-        const near = 7;
-        const far = near + (index === 1 ? 22 : 16) * reach;
-        const from = {x: 3 + Math.cos(a) * near, y: 3 + Math.sin(a) * near};
-        const to = {x: 3 + Math.cos(a) * far, y: 3 + Math.sin(a) * far};
+        const near = 15;
+        const far = near + (index === 1 ? 17 : 12) * reach;
+        const from = {x: Math.cos(a) * near, y: Math.sin(a) * near};
+        const to = {x: Math.cos(a) * far, y: Math.sin(a) * far};
         return <path key={index} d={handDash(from, to, 1.2)} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" />;
       })}
     </g>

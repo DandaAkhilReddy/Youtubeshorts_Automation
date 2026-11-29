@@ -271,4 +271,51 @@ describe('the layout checks with the recorded voice', () => {
     // A run without the voice has only the estimate to go by.
     expect((await produce('silent')).warnings.join('\n')).not.toContain(fact);
   });
+
+  it('says of a finding the estimate made too only what the take changes about it: the advice', async () => {
+    // The review's case: a badge over the head of the arrow into its box. In the text's own timing it pops up long
+    // after the message has landed; in the take, while the message lands and the box is drawn larger.
+    const tools = ['t1', 't2', 't3', 't4'];
+    const badged = storyboardSchema.parse({
+      ...board,
+      scenes: [
+        {
+          id: 'cue',
+          visual: {
+            type: 'diagram',
+            rows: [['agent'], tools],
+            nodes: [{id: 'agent', kind: 'agent', label: 'Agent'}, ...tools.map((id) => ({id, kind: 'tool', label: 'Tool'}))],
+            edges: tools.map((id) => ({from: 'agent', to: id})),
+            steps: [
+              {at: 'go', do: 'send', path: ['agent', 't2']},
+              {at: 'mark', do: 'badge', id: 't2', text: 'wrong tool'},
+            ],
+          },
+          narration: {
+            en: 'The agent {go}calls the second tool, and a good while later, after some more words here, we {mark}mark it as the wrong one.',
+            hi: 'Agent दूसरे tool को {go}call करता है, और काफ़ी देर बाद, कुछ और बातों के बाद, हम उसे {mark}wrong tool बताते हैं।',
+          },
+        },
+        board.scenes[1]!,
+      ],
+    });
+    project.writeStoryboard(badged);
+    const fact = 'the badge "wrong tool" on "t2" covers the head of the arrow between it and "agent"';
+    const estimated = loadStoryboard(TOPIC, project.config.languages).warnings.filter((warning) => warning.includes(fact));
+    expect(estimated).toEqual([`scenes[0].visual.steps[1]: ${fact}. Keep it to 5 characters, or say it with the box's second line.`]);
+
+    const {stages} = fakeStages();
+    stages.narrate = async (options) => {
+      fs.writeFileSync(options.outputFile, 'voice');
+      const estimate = estimateTiming(options.storyboard, options.language);
+      const [first, ...rest] = estimate.scenes;
+      const take = {...estimate, source: 'tts' as const, scenes: [{...first!, cueTimes: {...first!.cueTimes, mark: first!.cueTimes.go! + 0.2}}, ...rest]};
+      return {voiceFile: options.outputFile, timing: take, stats: NARRATION_STATS, warnings: []};
+    };
+    const result = await produce('cached', stages);
+    expect(result.warnings.filter((warning) => warning.includes(fact))).toEqual([
+      ...estimated,
+      `scenes[0].visual.steps[1]: ${fact}, as the estimate found too. With the recorded Hindi voice, keep it to 4 characters, or say it with the box's second line.`,
+    ]);
+  });
 });

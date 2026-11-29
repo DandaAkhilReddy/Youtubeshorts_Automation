@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
+import {DEFAULT_BRAND} from '../../src/core/brand';
 import {LANGUAGES} from '../../src/core/languages';
 import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
-import {lintStoryboard} from '../../src/video/lint';
+import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
+import {HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
+import {HEADER, applyTemplate} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
 
@@ -111,6 +114,49 @@ describe('lintStoryboard: diagrams', () => {
     expect(errors({...visual, groups: [{id: 'g', label: 'Region', members: ['a', 'b']}]})).toEqual([]);
   });
 
+  it('warns about the frames of two groups that run into each other, and says how to part them', () => {
+    // The review's probe: two groups side by side in a row of three, 44 px apart, which is less than their two paddings.
+    const sideBySide: Extract<Visual, {type: 'diagram'}> = {
+      type: 'diagram',
+      rows: [['src'], ['a', 'b', 'c']],
+      nodes: ['src', 'a', 'b', 'c'].map(server),
+      edges: [
+        {from: 'src', to: 'a'},
+        {from: 'src', to: 'b'},
+        {from: 'b', to: 'c'},
+      ],
+      groups: [
+        {id: 'g', label: 'AWS', members: ['a', 'b']},
+        {id: 'h', label: 'Database', members: ['c']},
+      ],
+    };
+    expect(warnings(sideBySide)).toEqual([
+      'scenes[0].visual.groups[1]: the frames of the groups "AWS" and "Database" run into each other. Put a box that is in neither group between them in their row, or give the row fewer boxes.',
+    ]);
+    // A box that is in neither group between them parts them, and so does a row of two.
+    expect(warnings({...sideBySide, rows: [['src'], ['a', 'b', 'x', 'c']], nodes: ['src', 'a', 'b', 'x', 'c'].map(server), edges: [{from: 'b', to: 'x'}, {from: 'x', to: 'c'}]})).toEqual([]);
+    expect(warnings({...sideBySide, rows: [['src', 'b'], ['a', 'c']], groups: [{id: 'g', label: 'AWS', members: ['a']}, {id: 'h', label: 'Database', members: ['c']}]})).toEqual([]);
+
+    // One above the other: in four rows the room between two rows is less than a frame's padding and its title.
+    const stacked = (rows: string[][]): Extract<Visual, {type: 'diagram'}> => ({
+      type: 'diagram',
+      rows,
+      nodes: rows.flat().map(server),
+      groups: [
+        {id: 'g', label: 'Edge', members: ['b']},
+        {id: 'h', label: 'Core', members: ['c']},
+      ],
+    });
+    expect(warnings(stacked([['a'], ['b'], ['c'], ['d']]))).toEqual([
+      'scenes[0].visual.groups[1]: the frames of the groups "Edge" and "Core" run into each other. Put a row of boxes that are in neither group between them, or use fewer rows.',
+    ]);
+    expect(warnings(stacked([['a'], ['b'], ['c']]))).toEqual([]);
+
+    // A box in two groups is inside two frames, which are then drawn over each other.
+    const shared: Visual = {...stacked([['b'], ['c']]), groups: [{id: 'g', label: 'Edge', members: ['b']}, {id: 'h', label: 'Core', members: ['b', 'c']}]};
+    expect(warnings(shared)).toEqual(['scenes[0].visual.groups[1]: the frames of the groups "Edge" and "Core" run into each other. A box is drawn inside one frame only: take "b" out of one of them.']);
+  });
+
   it('warns about a group title wider than the group', () => {
     const visual: Visual = {
       type: 'diagram',
@@ -127,6 +173,47 @@ describe('lintStoryboard: diagrams', () => {
     const labelled: Visual = {...base, edges: tools.map((id) => ({from: 'agent', to: id, label: 'tools/call 1'}))};
     expect(warnings(labelled).join('\n')).toMatch(/the arrow labels "tools\/call 1" and "tools\/call 1" are drawn on top of each other/);
     expect(warnings({...base, edges: [{from: 'agent', to: 't1', label: 'call'}, ...tools.slice(1).map((id) => ({from: 'agent', to: id}))]})).toEqual([]);
+  });
+
+  it('warns about an arrow label that hides the head of its own arrow, and says how long it may be', () => {
+    // The review's probe: two boxes in a row, and a label on the arrow between them.
+    const pair = (label: string): Visual => ({
+      type: 'diagram',
+      rows: [['client', 'server'], ['db']],
+      nodes: [
+        {id: 'client', kind: 'client', label: 'Client'},
+        {id: 'server', kind: 'server', label: 'Server'},
+        {id: 'db', kind: 'database', label: 'Database'},
+      ],
+      edges: [
+        {from: 'client', to: 'server', label},
+        {from: 'server', to: 'db'},
+      ],
+    });
+    expect(warnings(pair('updates'))).toEqual(['scenes[0].visual.edges[0]: the arrow label "updates" between "client" and "server" hides the head of its arrow. Keep it to 4 characters.']);
+    // At that length the point and the front of the head still show which way the arrow goes; one more covers most of it.
+    expect(warnings(pair('HTTP'))).toEqual([]);
+    expect(warnings(pair('HTTPS'))).toHaveLength(1);
+    // Both ways, both heads count.
+    const both = pair('HTTPS');
+    if (both.type !== 'diagram') throw new Error('expected a diagram');
+    expect(warnings({...both, edges: [{from: 'client', to: 'server', label: 'HTTP', both: true}, {from: 'server', to: 'db'}]})).toEqual([]);
+    expect(warnings({...both, edges: [{from: 'client', to: 'server', label: 'HTTPS', both: true}, {from: 'server', to: 'db'}]})).toHaveLength(1);
+
+    // Between two of three boxes in a row there is no room for any label: it hides the whole arrow.
+    const three = (label: string): Visual => ({
+      type: 'diagram',
+      rows: [['lb'], ['s1', 's2', 's3']],
+      nodes: [{id: 'lb', kind: 'loadbalancer', label: 'Balancer'}, ...['s1', 's2', 's3'].map(server)],
+      edges: [{from: 's1', to: 's2', label}],
+    });
+    const none = 'No label fits on this arrow: leave it off, or say it with a note.';
+    expect(warnings(three('ok'))).toEqual([`scenes[0].visual.edges[0]: the arrow label "ok" between "s1" and "s2" hides the head of its arrow. ${none}`]);
+    // A longer one lies on the boxes too, and the advice for that is the same.
+    expect(warnings(three('ack'))).toEqual([
+      `scenes[0].visual.edges[0]: the arrow label "ack" is drawn over the box "s1". ${none}`,
+      `scenes[0].visual.edges[0]: the arrow label "ack" between "s1" and "s2" hides the head of its arrow. ${none}`,
+    ]);
   });
 
   it('warns about stored rows and badges that do not fit where they are drawn', () => {
@@ -493,10 +580,33 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     const found = warnings({...tight, steps: [badge('leader'), ping]});
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(
-      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1" just behind its head: it covers part of it while the box is drawn a little larger, as it is for a moment when a message reaches it or its value changes\. Keep it to (\d) characters, or say it with the box's second line\.$/,
+      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1" just behind its head: it covers part of it while the box is drawn a little larger, as it is for a moment when a pulse step pings it\. Keep it to (\d) characters, or say it with the box's second line\.$/,
     );
     const room = Number(/Keep it to (\d) characters/.exec(found[0]!)![1]);
     expect(warnings({...tight, steps: [badge('leader'.slice(0, room)), ping]})).toEqual([]);
+  });
+
+  it('names what draws the box of a crowding badge larger, so that the author can find the step', () => {
+    const tight: Extract<Visual, {type: 'diagram'}> = {
+      type: 'diagram',
+      rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+      nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map(server),
+      edges: [
+        {from: 'b1', to: 'c1'},
+        {from: 'c1', to: 'e1'},
+        {from: 'd1', to: 'e1'},
+        {from: 'e1', to: 'f1'},
+      ],
+    };
+    const badge = {at: '@start', do: 'badge', id: 'c1', text: 'leader'} as const;
+    const why = (...steps: NonNullable<Extract<Visual, {type: 'diagram'}>['steps']>): string[] =>
+      warnings({...tight, steps: [badge, ...steps]}).map((warning) => /as it is for a moment (when .*?)\. Keep it/.exec(warning)?.[1] ?? warning);
+    expect(why({at: '@40%', do: 'send', path: ['b1', 'c1']})).toEqual(['when a message reaches it']);
+    expect(why({at: '@30%', do: 'fail', ids: ['c1']}, {at: '@60%', do: 'recover', ids: ['c1']})).toEqual(['when a recover step brings it back up']);
+    expect(why({at: '@40%', do: 'set', id: 'c1', color: 'amber'})).toEqual(['when a set step changes it']);
+    // A fail alone draws nothing larger, and two moments are both named.
+    expect(why({at: '@30%', do: 'fail', ids: ['c1']})).toEqual([]);
+    expect(why({at: '@30%', do: 'pulse', ids: ['c1']}, {at: '@70%', do: 'send', path: ['b1', 'c1']})).toEqual(['when a message reaches it and when a pulse step pings it']);
   });
 
   it('warns about a message label drawn over the tick a message before it left', () => {
@@ -893,6 +1003,65 @@ describe('lintStoryboard: sequences, rings and logs', () => {
     });
     expect(warnings(log(8)).join('\n')).toMatch(/capacity: entries are drawn at \d+ px to fit 8 cells per lane/);
     expect(lint(log(5))).toEqual([]);
+  });
+});
+
+describe('lintStoryboard: a note against the header', () => {
+  beforeAll(() => applyTemplate('sketch'));
+  afterAll(() => applyTemplate(DEFAULT_BRAND.template));
+
+  const tower = (near: string): Visual => ({
+    type: 'diagram',
+    rows: [['client'], ['api'], ['db'], ['disk']],
+    nodes: ['client', 'api', 'db', 'disk'].map(server),
+    edges: [
+      {from: 'client', to: 'api'},
+      {from: 'api', to: 'db'},
+      {from: 'db', to: 'disk'},
+    ],
+    steps: [{at: '@40%', do: 'note', near, text: 'Starts here'}],
+  });
+
+  it('says a note above the top row of a full diagram reaches into the header, without naming a part only one design draws', () => {
+    expect(warnings(tower('client'))).toEqual([
+      'scenes[0].visual.steps[0]: the note near "client" reaches into the header: there is no room for a note above "client". Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.',
+    ]);
+    // A note about a box further down stays out of the header, whatever else it covers.
+    expect(warnings(tower('api')).join('\n')).not.toMatch(/header/);
+  });
+
+  it('puts the bottom of the header where the whiteboard header ends, within a few pixels, for every topic of the curriculum in every language', () => {
+    // The first design's progress line runs along the lower edge of the header, 6 px tall: the bottom is its middle.
+    // The whiteboard's lowest ink is its language tag, a sticky note tilted about its centre with a shadow 4 px under
+    // it (src/video/design/sketch/Header.tsx), and below the line it shares with it, the descenders of the topic and
+    // the mark, about 0.3 of their size.
+    const topics = (JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../content/curriculum.json'), 'utf8')) as {topics: Array<{title: string; kicker: string | null}>}).topics;
+    let lowest = -Infinity;
+    for (const [index, topic] of topics.entries()) {
+      for (const language of LANGUAGES) {
+        const layout = sketchHeaderLayout({title: topic.title, kicker: topic.kicker, episode: index + 1, watermark: 'agentchains.ai', language});
+        const {tag, line} = layout;
+        const inks = [line.baseline + 0.3 * line.size];
+        if (tag) {
+          const turn = (tag.tilt * Math.PI) / 180;
+          const [cx, cy] = [tag.x + tag.w / 2, tag.y + tag.h / 2];
+          for (const [x, y] of [
+            [tag.x, tag.y + tag.h],
+            [tag.x + tag.w, tag.y + tag.h],
+            [tag.x + 2, tag.y + 4 + tag.h],
+            [tag.x + tag.w - 2, tag.y + 4 + tag.h],
+          ] as const) {
+            inks.push(cy + (x - cx) * Math.sin(turn) + (y - cy) * Math.cos(turn));
+          }
+        }
+        const bottom = HEADER.y + Math.max(...inks);
+        // A note that does not reach into the header covers none of its ink.
+        expect(bottom, `${topic.title} / ${language}`).toBeLessThanOrEqual(HEADER_BOTTOM);
+        lowest = Math.max(lowest, bottom);
+      }
+    }
+    // And under the largest titles the header is drawn down to within a few pixels of its bottom.
+    expect(lowest).toBeGreaterThan(HEADER_BOTTOM - 6);
   });
 });
 
