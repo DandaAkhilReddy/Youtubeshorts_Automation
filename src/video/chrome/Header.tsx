@@ -1,6 +1,7 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {TOTAL_FRAMES} from '../../core/constants';
+import type {Language} from '../../core/languages';
 import {easeOut, ramp, settle} from '../kit/anim';
 import {HEADER, hexToRgba, theme} from '../theme';
 import {HEADER_TEXT, badgeText, fitSeriesLabel, fitTitle, seriesLabel} from './headerLayout';
@@ -13,6 +14,8 @@ export type HeaderProps = {
   accent: string;
   /** The channel's mark, written small in the header of every video; null for none. */
   watermark?: string | null;
+  /** The language the video is spoken in, for a design that names it on the board; null for none. */
+  language?: Language | null;
 };
 
 /**

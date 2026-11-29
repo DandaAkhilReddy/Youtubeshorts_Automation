@@ -38,7 +38,7 @@ export const Short: React.FC<RenderProps> = (props) => {
           </defs>
         </svg>
       ) : null}
-      <Header seriesName={props.brand.seriesName} kicker={props.kicker} title={props.title} episode={props.episode} accent={accent} watermark={props.brand.watermark} />
+      <Header seriesName={props.brand.seriesName} kicker={props.kicker} title={props.title} episode={props.episode} accent={accent} watermark={props.brand.watermark} language={props.language} />
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate'}}>
         {props.scenes.map((scene, index) => (

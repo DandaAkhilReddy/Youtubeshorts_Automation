@@ -85,13 +85,17 @@ program
     const {previewTiming} = await import('./pipeline/inspect');
     const {resolveStoryboard} = await import('./core/resolve');
     const {renderStills} = await import('./render/render');
+    const {loadCurriculumIfPresent} = await import('./pipeline/daily');
+    const {episodeNumber} = await import('./pipeline/topics');
     const config = loadConfig();
+    const curriculum = loadCurriculumIfPresent();
     const {storyboard, warnings} = loadStoryboard(topic, config.languages);
     for (const warning of warnings) console.log(`warning: ${warning}`);
     const out = outputPaths(topic, options.language);
     const {timing, reason} = previewTiming(storyboard, options.language, out.timing);
     const brand = {...brandFor(config, options.language), ...(options.template ? {template: options.template} : {})};
-    const props = resolveStoryboard(storyboard, timing, {brand, episode: 1});
+    // The same number `produce` writes in the circle, so a preview frame shows what the video will.
+    const props = resolveStoryboard(storyboard, timing, {brand, episode: curriculum ? episodeNumber(curriculum, topic) : null});
     for (const scene of props.scenes) {
       const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
       console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
