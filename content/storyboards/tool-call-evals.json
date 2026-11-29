@@ -749,7 +749,7 @@
             "label": "refund_order"
           },
           {
-            "at": "@end",
+            "at": "grade",
             "do": "send",
             "path": [
               "host",
@@ -793,9 +793,9 @@
         ]
       },
       "narration": {
-        "en": "Start small. {tasks}Twenty to fifty tasks, drawn from real {real}failures, is a good first suite. Change a tool {fix}description, {again}run it again, and {see}see if it helped.",
-        "hi": "शुरुआत छोटी रखिए। {tasks}बीस से पचास tasks काफ़ी हैं, real {real}failures से बने। Tool {fix}description बदलिए, {again}दोबारा चलाइए, और {see}देखिए फ़र्क पड़ा या नहीं।",
-        "te": "మొదట {tasks}ఇరవై నుంచి యాభై tasks చాలు, real {real}failures లోంచి తీసినవి. Tool {fix}description మార్చి, {again}మళ్లీ run చేసి, {see}pass rate పెరిగిందో చూడండి."
+        "en": "Start small. {tasks}Twenty to fifty tasks, drawn from real {real}failures, is a good first suite. Change a tool {fix}description, {again}run it again, and {see}see {grade}if it helped.",
+        "hi": "शुरुआत छोटी रखिए। {tasks}बीस से पचास tasks काफ़ी हैं, real {real}failures से बने। Tool {fix}description बदलिए, {again}दोबारा चलाइए, और {see}देखिए फ़र्क {grade}पड़ा या नहीं।",
+        "te": "మొదట {tasks}ఇరవై నుంచి యాభై tasks చాలు, real {real}failures లోంచి తీసినవి. Tool {fix}description మార్చి, {again}మళ్లీ run చేసి, {see}pass rate {grade}పెరిగిందో చూడండి."
       }
     }
   ],
