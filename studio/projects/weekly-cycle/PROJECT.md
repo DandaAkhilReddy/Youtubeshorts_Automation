@@ -5,7 +5,7 @@ description: Plan, write, check and produce each week's videos, prepare the owne
 owner: ceo
 ---
 
-The studio's main loop. Every Friday the CEO plans the next seven topics and asks the owner to approve them with their voice budget. The Writer, the Designer and the Judge, with the Hindi and Telugu reviewers, the Researcher, Compliance and the Marketer, get the storyboards ready and commit the ones that pass. Once the owner has approved the plan, the Producer starts `weekly.yml`, which puts the week's videos into the OneDrive Review folders, and the Judge checks the run. On Saturday the owner is reminded to move what may be posted into the Approved folders; every evening the Publisher checks what the publish workflow did. On Wednesdays the Writer and the Designer prepare the kit for the owner's own Sunday video.
+The studio's main loop. Every Friday the CEO plans the next seven topics and asks the owner to approve them with their voice budget. The Writer, the Designer and the Judge, with the Hindi and Telugu reviewers, the Researcher, Compliance and the Marketer, get the storyboards ready and put the ones that pass on the week's branch of the studio's fork. When the week is ready, the Producer checks it, the owner merges the week's pull request and starts `weekly.yml`, which puts the week's videos into the OneDrive Review folders, and the Producer and the Judge follow and check the run. On Saturday the owner is reminded to move what may be posted into the Approved folders; every evening the Publisher checks what the publish workflow did. On Wednesdays the Writer and the Designer prepare the kit for the owner's own Sunday video.
 
 Every routine here arrives paused. Activate them once the setup in docs/PAPERCLIP.md is done.
 

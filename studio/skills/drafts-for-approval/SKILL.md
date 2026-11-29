@@ -33,7 +33,7 @@ Everything that goes out under the agentchains.ai name is the owner's to approve
 1. Save the drafts as documents on your task, one document per draft or one table with an id per draft, with for each: where it goes, when, the exact text, and the links.
 2. Run the compliance-check skill on them. Fix what it finds before the owner sees them.
 3. Ask the owner with one item-by-item card on your task (`request_item_verdicts`, `resolverPolicy: "human_only"`, `continuationPolicy: "wake_assignee"`), one item per draft, so the owner can approve, reject or defer each. Put your task in review and end your run.
-4. When you are woken, read the verdicts. For each approved draft, create one task assigned to the owner with the final text and where to post it; the owner posts. Change rejected drafts only if the owner asked for changes, and ask again. Close your task with a one-line summary.
+4. When you are woken, read the verdicts. Put the approved drafts, each with its final text and where and when it goes, in one `to-post` document on your task, and create one task assigned to the owner that points to it; the owner posts. If Paperclip refuses to let you assign a task to the owner (an agent on the low-trust preset may not), do not look for a way around it: ask your manager in a comment on your task to create the owner's task, with the link to `to-post`. Change rejected drafts only if the owner asked for changes, and ask again. Close your task with a one-line summary.
 
 An approval covers the exact text the owner saw. If you change a word after approval, ask again.
 

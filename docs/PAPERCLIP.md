@@ -2,24 +2,24 @@
 
 [Paperclip](https://github.com/paperclipai/paperclip) runs a "company" of AI agents: an org chart, tasks, approvals, schedules, budgets and a dashboard you can use from your phone. The `studio/` folder of this repository is such a company, ready to import: AgentChains Studio, the team behind the agentchains.ai channels. It has 17 agents, 11 skills that teach them this project, 14 scheduled routines that make up the week, and two one-time tasks to get started.
 
-This guide says what Paperclip adds, what it does not, how to run it on your computer or on Azure, how to import the studio and connect it to the pipeline, how to give the agents a model, and what it all costs. Paths marked "(Paperclip)" are files in the Paperclip repository; they were checked against its commit `629281b1` of 28 November 2026.
+This guide says what Paperclip adds, what it does not, what actually protects you, how to run it on your computer or on Azure, how to import the studio and connect it to the pipeline, how to give the agents a model, and what it all costs. Paths marked "(Paperclip)" are files in the Paperclip repository; they were checked against its commit `629281b1` of 28 November 2026.
 
 ## What Paperclip adds, and what it does not
 
 **It adds:**
 
-- **A weekly plan you approve from your phone.** Every Friday the CEO proposes next week's seven topics, the narrator of each video and the ElevenLabs budget. You approve, reject or ask for changes in Paperclip's approval inbox. Only a person on the board can decide an approval; no agent can approve its own request.
-- **A team that writes and checks every storyboard.** The Writer writes each storyboard in English, Hindi and Telugu, the Designer improves the picture, and the Judge brings in the Hindi and Telugu reviewers, the Researcher, Compliance and the Marketer, checks everything again and commits what passes.
-- **Production started only after your approval.** The Producer starts `weekly.yml` once the plan is approved and every storyboard has passed. The Judge then checks the run before the CEO tells you the week is ready to review.
+- **A weekly plan you approve from your phone.** Every Friday the CEO proposes next week's seven topics, the narrator of each video and the ElevenLabs budget. You approve, reject or ask for changes in Paperclip's approval inbox; the card shows the week, the topics in day order, your Sunday slot and the budget.
+- **A team that writes and checks every storyboard.** The Writer writes each storyboard in English, Hindi and Telugu, the Designer improves the picture, and the Judge brings in the Hindi and Telugu reviewers, the Researcher, Compliance and the Marketer, checks everything again and collects what passes for you.
+- **A finished week handed to you in two taps.** When every storyboard has passed and the Producer has checked that one production run would make exactly what you approved, you get one task: merge the week's pull request, then start `weekly.yml`. The Producer and the Judge then check the run before the CEO tells you the week is ready to review.
 - **Somebody watching.** The Publisher checks every evening what the publish workflow did and tells you only what needs you. The Analyst reports every Monday on views, retention, swipe-aways and subscribers per video and per narrator.
 - **Drafts for everything outside the videos.** Comment replies, posts for Instagram Reels, LinkedIn and X, the weekly agentchains.ai newsletter and episode pages, outreach to sponsors: all drafted for you to approve item by item, and posted or sent by you.
-- **Your Sunday video, prepared.** Every Wednesday the Writer and the Designer prepare a kit for the video you record on camera on Sunday: talking points, the diagram as a silent video and stills, the title and the thumbnail text. The plan leaves that slot free.
-- **Budgets and a record.** Every agent has a monthly spending limit, and every run, approval and change is logged.
+- **Your Sunday video, prepared.** Every Wednesday the Writer and the Designer prepare a kit for the video you record on camera on Sunday: talking points, the diagram as a silent video and stills, the title and the thumbnail text. The pipeline keeps that slot free.
+- **Budgets and a record.** Every agent has a monthly spending limit (enforced once you have run the step in "After the import"), and every run, approval and change is logged.
 
 **It does not:**
 
-- **Make or publish videos.** The GitHub Actions workflows of this repository do that, with the ElevenLabs, YouTube and OneDrive credentials stored as GitHub secrets. No agent holds any of those credentials.
-- **Keep the channels running.** Publishing never depends on Paperclip being up: the publish workflow uploads what you moved into the OneDrive Approved folders on its own schedule. If Paperclip is down for a week, the only things that do not happen by themselves are the Friday plan and the production it starts; you can start `weekly.yml` by hand from the repository's Actions tab after checking the topics yourself.
+- **Make or publish videos.** The GitHub Actions workflows of this repository do that, with the ElevenLabs, YouTube and OneDrive credentials stored as GitHub secrets. No agent holds any of those credentials, and no agent can start a workflow.
+- **Keep the channels running.** Publishing never depends on Paperclip being up: the publish workflow uploads what you moved into the OneDrive Approved folders on its own schedule. If Paperclip is down for a week, the only things that do not happen by themselves are the Friday plan and the checked storyboards; you can start `weekly.yml` yourself from the repository's Actions tab, and it writes the missing storyboards with the project's own writer.
 - **Post or send anything.** Every reply, post, page, newsletter and email is a draft until you post or send it yourself.
 - **Grow the channels by itself.** 100,000 subscribers in a year is about 1,900 new subscribers a week. What moves that is whether people stop scrolling, how long they watch, regular posting and topics people search for. The studio measures these and plans from them; it cannot buy them, and the agents are told never to fake them.
 
@@ -27,16 +27,17 @@ This guide says what Paperclip adds, what it does not, how to run it on your com
 
 | When (India time) | What happens | What you do |
 |---|---|---|
-| Friday 09:13 | The CEO plans next week and asks you to approve seven topics, the narrators and about 19,000 ElevenLabs credits | Approve, reject or comment, in Paperclip |
-| Friday | The storyboards are written, designed and checked in all three languages | Nothing |
-| After your approval | The Producer starts `weekly.yml`; the week's 20 videos land in the OneDrive Review folders; the Judge checks the run | Nothing |
+| Friday 09:13 | The CEO plans next week and asks you to approve seven topics, the narrators and about 19,000 ElevenLabs credits | Approve, reject or comment, in Paperclip. Nothing is spent yet |
+| Friday | The storyboards are written, designed and checked in all three languages, and collected on the week's branch of the studio's fork | Nothing |
+| When the week is ready, usually Friday evening | The Producer checks the week; you get one task with the week's pull request and the run to start | Merge the pull request, then start Weekly Shorts in the Actions tab. This is when credits are spent |
+| After your run | The week's 20 videos land in the OneDrive Review folders; the Producer and the Judge check the run | Nothing |
 | Saturday 10:07 | The CEO sends you one review task for the week | Watch the videos, and move each one that may be posted into its Approved folder |
 | Sunday | Your own video, from the kit prepared on Wednesday | Record it if you want to, and upload it yourself |
 | Every day | The publish workflow uploads one approved video per channel at its time; the Publisher checks at 21:43 | Act only if the Publisher asks |
 | During the week | Drafts arrive on item-by-item cards: comment replies, social posts, the newsletter | Approve what you like, then post it yourself |
 | Monday 09:37 | The Analyst's report | Read it (two minutes) |
 
-Two decisions a week are yours alone: approving Friday's plan and budget, and moving videos into Approved over the weekend. Nothing is spent and nothing is posted without them.
+Three decisions a week are yours alone: approving Friday's plan and budget, merging the week and starting its production, and moving videos into Approved over the weekend. Nothing is spent and nothing is posted without them.
 
 ## The team
 
@@ -44,7 +45,7 @@ The org chart, the principles and who decides what are in `studio/COMPANY.md`. I
 
 | Agent | Job | Reports to | GitHub | Never |
 |---|---|---|---|---|
-| CEO | Plans the week, asks for approval, creates the week's tasks, signs off on what reaches you | You | studio-content: commits approved curriculum and week changes | Start a workflow, commit storyboards, approve its own requests |
+| CEO | Plans the week, asks for approval, creates the week's tasks, hands you the finished week | You | studio-read; studio-fork for the week's plan files | Start a workflow, approve its own requests |
 | Strategist | Growth strategy, series and narrators, weekly brief, monthly goals | CEO | None | Change the configuration or the channels |
 | Marketer | Titles, descriptions, hashtags; weekly cross-posting drafts | Strategist | None | Post, schedule or boost anything |
 | SEO | Keywords per language, title ideas, playlist names | Marketer | None | Change titles or playlists itself |
@@ -53,53 +54,73 @@ The org chart, the principles and who decides what are in `studio/COMPANY.md`. I
 | Partnerships | Media kit, partner list, outreach drafts | Strategist | None | Contact anyone |
 | Researcher | Weekly trend scan with sources; fact-checks every storyboard | CEO | None | Edit storyboards |
 | Writer | Storyboards in three languages; your Sunday outline | CEO | None | Record a voice, commit |
-| Producer | Starts `weekly.yml` for an approved week and reports the result | CEO | studio-ops: starts `weekly.yml` | Start it without your approval, or twice |
+| Producer | Checks that the week is ready and that one run would make exactly what you approved; follows your run | CEO | studio-read | Start a workflow |
 | Designer | Diagram quality, first frame, thumbnail spec, your Sunday diagram | Producer | None | Change narration or the look of the channel |
-| Publisher | Checks the daily publish runs | Producer | studio-ops: re-runs a failed publish-only run once a day | Upload anything, decide what posts |
-| Judge | Independent final check of every storyboard and every production run | CEO | studio-content: commits passed storyboards | Rewrite a storyboard, pass one unseen |
+| Publisher | Checks the daily publish runs | Producer | studio-read | Upload anything, decide what posts |
+| Judge | Independent final check of every storyboard and every production run | CEO | studio-read; studio-fork for passed storyboards | Rewrite a storyboard, pass one unseen |
 | Hindi reviewer, Telugu reviewer | Their language against the English, line by line | Judge | None | Edit the storyboard |
 | Compliance | YouTube policies, AI and paid-promotion disclosure, employer confidentiality | CEO | None | Change anything itself |
-| Analyst | Monday report and the progress toward 100,000 | CEO | studio-ops: downloads analytics exports | Guess a number |
+| Analyst | Monday report and the progress toward 100,000 | CEO | studio-read | Guess a number |
 
 The Judge reports to the CEO rather than to anyone whose work it checks, and the language reviewers report to the Judge, so nobody grades their own work. Their instructions are in `studio/agents/*/AGENTS.md`; the skills they share are in `studio/skills/`.
+
+## What actually protects you
+
+Read this before you give the studio anything.
+
+The agents run Claude Code without permission prompts and with a shell (Paperclip: `docs/adapters/claude-local.md`, `dangerouslySkipPermissions` is on by default), as the same operating-system user as Paperclip itself. Whatever Paperclip can read, an agent can read: its secrets key, `~/.paperclip/instances/default/secrets/master.key`, which decrypts every secret stored in Paperclip, including the tokens bound to other agents; and its database, which on your computer and on the VM is an embedded PostgreSQL on the same machine with a fixed local password (Paperclip: `docs/deploy/secrets.md`, `server/src/index.ts`). Paperclip's own documentation says that private file modes do not isolate agents running as the same OS user (Paperclip: `doc/connections/AI-CONNECTIONS.md`). Its only confinement, `filesystemScope` and `networkScope`, works only on Linux and only on its Claude CLI engine, and is off by default (Paperclip: `doc/spec/agent-runs.md`); that engine also leaves out this repository's MCP server ("Connecting the project's MCP server").
+
+Paperclip's approvals, per-agent secret bindings, permissions and budgets are enforced through Paperclip's own interface. They stop mistakes and keep a record, and they are worth setting up. They do not stop an agent that a web page, a comment or a workflow log has talked into misbehaving, because such an agent can go around that interface. So the studio is set up so that nothing within its reach can spend, publish or change what the pipeline runs:
+
+- **No pipeline credential where the agents run.** The ElevenLabs, YouTube and OneDrive credentials live only in GitHub secrets. On your own computer Paperclip runs under a user account of its own, which cannot read your working copy and its `.env`. Every agent run, and the setup check, looks for them with `scripts/studio-check-credentials.sh`.
+- **No GitHub power that matters.** The studio's two tokens read this repository and write only to the studio's own fork. Neither can change this repository or start a workflow, so storyboards reach the repository only through the pull request you merge, and production runs only when you start it. Never sign in to GitHub on the Paperclip machine (`gh auth login`, stored git passwords) and never leave a Paperclip board login there: an agent could use either.
+- **Limits outside Paperclip.** A monthly spend limit on the Claude Console workspace of the agents' model key, and a credit limit on the ElevenLabs key that GitHub uses (ElevenLabs lets you set one per key), hold whatever happens inside Paperclip.
+
+Treat every secret you store in Paperclip as available to every agent, and store only ones whose full power you accept without being asked.
 
 ## What it costs
 
 These are estimates. The Costs page in Paperclip shows the real figures after the first week; adjust from there.
 
-**ElevenLabs.** About 850 credits per video per language, one per character of narration. A week of 20 pipeline videos is about 17,000 credits, or about 74,000 a month (77,000 if the pipeline also makes the Sunday slot). That needs the Creator plan or above, as the README's cost table says. A narration recorded before is reused for free; recording a changed narration costs again.
+**ElevenLabs.** About 850 credits per video per language, one per character of narration. A week of 20 pipeline videos is about 17,000 credits, or about 74,000 a month (77,000 if the pipeline also makes the Sunday slot). That needs the Creator plan or above, as the README's cost table says. A narration recorded before is reused for free; recording a changed narration costs again. Put a credit limit on the key you store in GitHub, a little above a month of production, so that no mistake anywhere can spend more.
 
 **The agents' model use.** Each agent run is a Claude Code session that reads instructions, files and preview frames. A rough estimate for this team's week (seven storyboards, each written, designed and checked in three languages, plus the routines) is **about $200 to $450 a month**, depending on which models you choose: the top of the range with a top model for every agent, the bottom with smaller models for the light agents. The Writer, the Judge and the Designer are about two thirds of it, because they write long storyboards and look at many frames. The first weeks cost more than later ones: more storyboards are written from scratch, and more go back for repairs.
 
-The package sets a monthly limit per agent: Writer $120, Judge $110, Designer $60, CEO $50, Researcher $35, Hindi reviewer $25, Telugu reviewer $25, Marketer $25, Strategist $20, Compliance $20, Producer $15, Analyst $15, Publisher $12, Web editor $12, SEO $10, Community $10, Partnerships $5: $569 in total. A limit is a hard stop that pauses the agent until you raise it or the month ends (Paperclip: `docs/guides/board-operator/costs-and-budgets.md`), so set a company budget too, and start lower if you like. Per-token prices are on [the pricing page](https://platform.claude.com/docs/en/about-claude/pricing); Azure AI Foundry bills the same list prices through Azure.
+The package sets a monthly limit per agent: Writer $120, Judge $110, Designer $60, CEO $50, Researcher $35, Hindi reviewer $25, Telugu reviewer $25, Marketer $25, Strategist $20, Compliance $20, Producer $15, Analyst $15, Publisher $12, Web editor $12, SEO $10, Community $10, Partnerships $5: $569 in total. **The import alone does not enforce them.** It keeps each number on its agent but creates no budget policy, and only a budget policy pauses an agent (Paperclip: `server/src/services/company-portability.ts`, `server/src/modules/agent-lifecycle/adapters/records.ts`, `server/src/services/budgets.ts`). The script in "After the import", step 2, saves them; from then on a limit is a hard stop that pauses the agent until you raise it or the month ends (Paperclip: `docs/guides/board-operator/costs-and-budgets.md`). The same script sets a company budget of $600. Per-token prices are on [the pricing page](https://platform.claude.com/docs/en/about-claude/pricing); Azure AI Foundry bills the same list prices through Azure.
 
-Paperclip's budgets are in dollars, not tokens: they count what metered token use costs. Use through a Claude subscription login is recorded at $0 and is not limited by them (see "Giving the agents a model"). Each agent also has a cap on turns and minutes per run in `studio/.paperclip.yaml`.
+Paperclip's budgets are in dollars, not tokens: they count what metered token use costs. Use through a Claude subscription login is recorded at $0 and is not limited by them (see "Giving the agents a model"). Each agent also has a time limit per run in `studio/.paperclip.yaml` (`timeoutSec`), which holds on every engine; its turn limit (`maxTurnsPerRun`) only applies on Paperclip's Claude CLI engine, not on the default engine, ACP (Paperclip: `packages/adapters/claude-local/src/server/execute.ts`). Because Paperclip's budgets are guards rather than walls ("What actually protects you"), also set a monthly spend limit on the Claude Console workspace that the agents' key belongs to (Console, Workspaces, the workspace, Spend limits). Give the studio a workspace of its own for that.
 
 **Hosting.** On your own computer: nothing extra, but the computer must be on and Paperclip running at the routine times. On Azure: roughly $35 to $80 a month for one small Linux VM, or roughly $70 to $150 a month for a container with a managed database (Paperclip's own AWS guide puts the same pieces at about $110 a month). Price your choice with the [Azure pricing calculator](https://azure.microsoft.com/en-us/pricing/calculator/). Use an Azure subscription you may use for this project: a personal subscription, or credits whose terms allow personal projects. An employer's subscription usually does not.
 
 **GitHub Actions.** Free on a public repository. On a private one, a week of production and the daily publish runs use a few hundred minutes a month, inside the free allowance of a personal account.
 
-Nothing here is unlimited. The budgets in Paperclip are the limits that actually hold.
+Nothing here is unlimited. The limits that actually hold are the ones outside Paperclip: the ElevenLabs key's credit limit and the Console workspace's spend limit.
 
 ## 1. Run Paperclip
 
-### On your computer (start here)
+For real use, run Paperclip on a small VM of its own (Option A below): nothing of yours is on it. Your own computer is fine for trying the studio out, set up as this section says.
+
+### On your computer
 
 You need Node.js 24.11 or newer (Paperclip's requirement; this project runs on Node 22 or newer), git, the [GitHub CLI](https://cli.github.com) (`gh`), Claude Code (`npm install -g @anthropic-ai/claude-code`), and what this project needs to render frames: ffmpeg and the render browser (`npx remotion browser ensure`).
 
-```bash
-npx paperclipai onboard
-```
+1. **Give Paperclip a user account of its own.** Create a standard (not administrator) user on your computer, for example `studio`, and install and run Paperclip as that user. It must not be able to read your own files: your working copy of this repository and its `.env`, your GitHub and Paperclip logins, your browser. On Windows, a standard user cannot open another user's folder. On macOS, other users can read your home folder by default, apart from folders such as Documents and Desktop; on Linux it depends on the distribution. On both, close it with `chmod 700 ~`, run as yourself. The setup check looks for `.env` files it can read in every home folder. Running Paperclip under your own account would put everything you can read within every agent's reach.
+2. **Start it in authenticated mode.** As that user:
 
-Onboarding sets Paperclip up with its own embedded database, offers to install it as a background service, and opens it at http://localhost:3100. Without the service, start it later with `npx paperclipai run` (Paperclip: `docs/start/quickstart.md`, `doc/INSTALLING.md`). The default mode, `local_trusted`, needs no login and only listens on your computer (Paperclip: `docs/deploy/deployment-modes.md`).
+   ```bash
+   npx paperclipai onboard
+   ```
 
-To use the dashboard from your phone, run Paperclip in `authenticated` mode with `private` exposure and reach it over Tailscale (Paperclip: `docs/deploy/tailscale-private-access.md`).
+   Onboarding sets Paperclip up with its own embedded database, offers to install it as a background service, and opens it at http://localhost:3100. Without the service, start it later with `npx paperclipai run` (Paperclip: `docs/start/quickstart.md`, `doc/INSTALLING.md`). Choose `authenticated` mode with `private` exposure, not `local_trusted`. In `local_trusted` mode any request from your computer counts as you, the owner, unless Paperclip can tell that it comes from an agent run (Paperclip: `docs/deploy/deployment-modes.md`, `server/src/middleware/auth.ts`). On native Windows it cannot tell at all, so an agent's request could approve its own spending request; on macOS and Linux it recognises agent processes by markers in their environment, which a process an agent starts in the background with a clean environment does not carry (Paperclip: `server/src/middleware/local-agent-process-boundary.ts`).
+3. **Sign the command line in from your own account,** not from the studio account: `npx paperclipai auth login --api-base http://localhost:3100`. The login is then stored in your home folder, out of the agents' reach.
+
+To use the dashboard from your phone, reach it over Tailscale (Paperclip: `docs/deploy/tailscale-private-access.md`).
 
 Routines fire only while Paperclip runs. If your computer is off at a routine's time, the routine runs once when Paperclip starts again.
 
 ### On Azure (always on)
 
-**Option A: one small Linux VM (recommended).** It runs exactly what "On your computer" describes, keeps Paperclip's embedded database on its disk, renders frames without a custom image, and is reached privately over Tailscale. With the Azure CLI, signed in to your own subscription:
+**Option A: one small Linux VM (recommended).** It keeps Paperclip's embedded database on its disk, renders frames without a custom image, holds nothing of yours, and is reached privately over Tailscale. With the Azure CLI, signed in to your own subscription:
 
 ```bash
 az login
@@ -118,12 +139,10 @@ curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt-get install -y nodejs git gh ffmpeg
 sudo npm install -g @anthropic-ai/claude-code
 curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up
-git clone https://github.com/<you>/<this repository>.git ~/studio-workspace
-cd ~/studio-workspace && npm ci && npx remotion browser ensure
 npx paperclipai onboard
 ```
 
-In onboarding, choose `authenticated` and `private`, bind to the tailnet, and let it install the background service (Paperclip: `docs/deploy/deployment-modes.md`, `doc/INSTALLING.md`). If rendering complains about a missing library, install what [Remotion's Linux dependencies page](https://www.remotion.dev/docs/miscellaneous/linux-dependencies) lists. Once Tailscale works, close the VM's public SSH port in its network security group. Back up `~/.paperclip` (the database and the secrets key) regularly.
+In onboarding, choose `authenticated` and `private`, bind to the tailnet, and let it install the background service (Paperclip: `docs/deploy/deployment-modes.md`, `doc/INSTALLING.md`). Paperclip clones this repository into the agents' workspace itself (step 3 of "After the import"), so there is nothing to clone by hand. Do not run `gh auth login` on the VM, store no git passwords there, and run the board-level commands of this guide (`auth login`, the import, the board key) from your own computer with `--api-base https://<the VM's tailnet address>`: anything signed in on the VM is within the agents' reach. Keep nothing else on the VM and give it no Azure role or managed identity: the agents run as its user, which may use `sudo`. In Tailscale's access controls, tag the VM (for example `tag:studio`) and let your own devices reach it but not the VM reach them; the default policy lets every device reach every other, which would put your other devices within the agents' reach. If rendering complains about a missing library, install what [Remotion's Linux dependencies page](https://www.remotion.dev/docs/miscellaneous/linux-dependencies) lists. Once Tailscale works, close the VM's public SSH port in its network security group. Back up `~/.paperclip` (the database and the secrets key) regularly.
 
 **Option B: a container and a managed database.** The pieces map one to one onto Paperclip's AWS guide (Paperclip: `docs/deploy/aws-ecs.md` and its task definition `docker/ecs-task-definition.json`):
 
@@ -132,59 +151,79 @@ In onboarding, choose `authenticated` and `private`, bind to the tailnet, and le
 | The Paperclip server | Azure Container Apps, exactly one replica, never scaled to zero | Scaled to zero, nothing runs on schedule. 2 vCPU and 4 GiB, as in the AWS task definition, because the Writer, the Designer and the Judge render preview frames |
 | The image | Your own image built on `ghcr.io/paperclipai/paperclip:latest` (Paperclip: `doc/CHANNELS.md`), in Azure Container Registry | The stock image has Node, git, `gh` and Claude Code, but not ffmpeg or the libraries of the render browser. Add those, or the agents cannot render frames (Paperclip: `Dockerfile`, `docs/deploy/docker.md`) |
 | The database | Azure Database for PostgreSQL, flexible server, the newest PostgreSQL version Azure offers (Paperclip's own setups use 17) | One Paperclip process can open up to 73 connections; choose a tier whose `max_connections` allows that, or lower `DATABASE_DEDICATED_CONNECTION_MAX` (Paperclip: `docs/deploy/database.md`) |
-| Persistent files | An Azure Files share mounted at `/paperclip` | `PAPERCLIP_HOME`: agent workspaces, the secrets key file, uploads. Back it up |
+| Persistent files | An Azure Files share mounted at `/paperclip` | `PAPERCLIP_HOME`: agent workspaces, the secrets key file, uploads. Back it up. `npm ci` in a workspace creates symbolic links in `node_modules/.bin`, which an SMB share only stores when it is mounted with the `mfsymlinks` option. Use an NFS share (Paperclip's AWS guide uses EFS, which is NFS), or mount the SMB share with `mfsymlinks`; otherwise the workspace's setup command fails |
 | Secrets | Azure Key Vault, referenced by the container app | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `PAPERCLIP_SECRETS_MASTER_KEY`, and the model credentials if you set them on the server |
 
-The container's environment, as in the AWS task definition: `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT=3100`, `SERVE_UI=true`, `PAPERCLIP_HOME=/paperclip`, `PAPERCLIP_INSTANCE_ID=default`, `PAPERCLIP_CONFIG=/paperclip/instances/default/config.json`, `PAPERCLIP_DEPLOYMENT_MODE=authenticated`, `PAPERCLIP_DEPLOYMENT_EXPOSURE=public`, `PAPERCLIP_PUBLIC_URL=https://<your address>`, `PAPERCLIP_MIGRATION_AUTO_APPLY=true` and `HEARTBEAT_SCHEDULER_ENABLED=true`, plus the secrets above. Health probe: `/api/health` on port 3100. Container Apps can serve the app on a subdomain of agentchains.ai with a managed certificate; that address is then `PAPERCLIP_PUBLIC_URL`. After you have created your own account, add `PAPERCLIP_AUTH_DISABLE_SIGN_UP=true` so nobody else can sign up. Keep a copy of the secrets master key outside Azure too: without it, the secrets stored in Paperclip cannot be read (Paperclip: `docs/deploy/secrets.md`, `docs/deploy/environment-variables.md`).
+The container's environment, as in the AWS task definition: `NODE_ENV=production`, `HOST=0.0.0.0`, `PORT=3100`, `SERVE_UI=true`, `PAPERCLIP_HOME=/paperclip`, `PAPERCLIP_INSTANCE_ID=default`, `PAPERCLIP_CONFIG=/paperclip/instances/default/config.json`, `PAPERCLIP_DEPLOYMENT_MODE=authenticated`, `PAPERCLIP_DEPLOYMENT_EXPOSURE=public`, `PAPERCLIP_PUBLIC_URL=https://<your address>`, `PAPERCLIP_MIGRATION_AUTO_APPLY=true` and `HEARTBEAT_SCHEDULER_ENABLED=true`, plus the secrets above. Health probe: `/api/health` on port 3100. Container Apps can serve the app on a subdomain of agentchains.ai with a managed certificate; that address is then `PAPERCLIP_PUBLIC_URL`. After you have created your own account, add `PAPERCLIP_AUTH_DISABLE_SIGN_UP=true` so nobody else can sign up. Keep a copy of the secrets master key outside Azure too: without it, the secrets stored in Paperclip cannot be read (Paperclip: `docs/deploy/secrets.md`, `docs/deploy/environment-variables.md`). Here too the agents run as the server's user, so "What actually protects you" applies unchanged; keep every agent on the default engine, which passes the agents only a short list of the server's environment variables, while the Claude CLI engine passes them `DATABASE_URL` and `BETTER_AUTH_SECRET` as well (Paperclip: `packages/adapter-utils/src/acpx-engine/execute.ts`, `packages/adapter-utils/src/server-utils.ts`).
 
 **Never make the Paperclip machine a self-hosted GitHub Actions runner** for this repository. Runner jobs receive the ElevenLabs, YouTube and OneDrive secrets on the machine they run on, and that is the machine where the agents work. `weekly.yml` and the publish workflow stay on GitHub's runners.
 
 ## 2. Import the studio
 
-On the machine where Paperclip runs, from the root of this repository:
+From the root of your own working copy of this repository, with the command line signed in as in section 1 (add `--api-base https://<address>` for a Paperclip that is not on your computer; Paperclip: `doc/CLI.md`):
 
 ```bash
 npx paperclipai company import ./studio --dry-run
 npx paperclipai company import ./studio
 ```
 
-For a Paperclip on Azure behind a public address, sign the command line in first with `npx paperclipai auth login --api-base https://<your address>` and add `--api-base https://<your address>` to both commands (Paperclip: `doc/CLI.md`). Or zip the `studio` folder and upload it under Company Settings, Import, with **Start imported agents and routines paused** left on.
+Or zip the `studio` folder and upload it under Company Settings, Import, with **Start imported agents and routines paused** left on.
 
 What to expect (Paperclip: `docs/guides/board-operator/importing-and-exporting.md`):
 
 - 1 company, 17 agents, 11 skills, 2 projects, 14 routines and 2 one-time tasks.
 - **The routines arrive paused and the one-time tasks in the backlog,** whichever way you import, because the package says so. Nothing fires until you activate it.
 - The web importer also parks the agents. The command line has no such option: its agents arrive active, but with no timer heartbeats, every routine paused and both one-time tasks in the backlog, they have nothing to do until you start something.
-- The preview warns that the package "declares schemaVersion 5". It concerns task history (comments, attachments) that this package does not carry; ignore it. The preview also lists the environment inputs each agent can be given (the GitHub tokens and the private word list); they are optional at import and set in step 3.
+- The preview warns that the package "declares schemaVersion 5". It concerns task history (comments, attachments) that this package does not carry; ignore it. The preview also lists the environment inputs each agent can be given (the GitHub tokens and the private word list); they are optional at import and set in step 5.
 - Paperclip's import guide shows agents as `AGENT.md`; its importer reads `AGENTS.md`, which is what the package uses.
 
 ## 3. After the import
 
 1. **Add the goal.** Paperclip does not create goals from a package. Under Goals, add: "Grow the agentchains.ai channels in English, Hindi and Telugu toward 100,000 subscribers in total within a year by publishing three good Shorts a day, one per language", with the date you start. The Analyst measures from that date.
-2. **Set a company budget** under Costs, Budgets. $600 a month covers the agents' limits; start lower if you prefer.
-3. **Give both projects a workspace.** Open Weekly cycle and Growth and add a workspace with this repository's URL, which Paperclip clones, or the path of a separate clone on the same machine (Paperclip: `docs/guides/board-operator/execution-workspaces-and-runtime-services.md`). Its dependencies must be installed: give the workspace the setup command `npm ci`, or run `npm ci` once in the checkout (and `npx remotion browser ensure` if the render browser is not on the machine yet).
-   - **The workspace must not contain a `.env` with keys.** The project's MCP server and command line read `.env`; a `.env` holding the ElevenLabs key, YouTube tokens or OneDrive tokens would hand the agents the power to spend and publish. Never point a workspace at your own working copy if it has a filled `.env`.
-   - Keep the projects on Paperclip's default shared workspace, and leave the experimental isolated workspaces off. The agents hand storyboards to each other through the shared checkout.
-   - If the repository is private, Paperclip also needs a company secret named `GH_TOKEN` to clone it; the studio-content token of the next step will do.
-4. **Create two GitHub tokens** (fine-grained, at github.com, Settings, Developer settings), each for this repository only, with an expiry date you will remember:
-   - **studio-content**: Contents read and write, Actions read. For the CEO and the Judge, who commit approved and checked files.
-   - **studio-ops**: Actions read and write, Contents read. For the Producer, the Publisher and the Analyst, who start or read workflows.
+2. **Make the settings the import cannot carry.** The import leaves the agents' monthly limits unenforced (see "What it costs"), and gives every agent the grants `agents:configure` (change any other agent's configuration and instructions), `skills:create` and `skills:suggest-changes` (Paperclip: `server/src/lib/agent-permissions.ts`). The package's `canCreateSkills: false` denies nothing: Paperclip lets every agent create and edit company skills unless a company skill policy says otherwise, and a policy that only denies by default still lets through an agent holding `skills:create` or `skills:suggest-changes` (Paperclip: `doc/CLI.md`, `doc/company-skill-policy.md`, `server/src/services/company-skill-policy.ts`). One script fixes all of it, from your own working copy:
 
-   Neither gets the Workflows permission, so no agent can change a workflow, and neither can touch secrets. Store each token as a company secret, then, in each of those five agents' Environment variables, bind `GH_TOKEN` to its secret and set `GH_REPO` to `owner/name` of this repository (Paperclip: `docs/deploy/secrets.md`). The other twelve agents get no token.
-5. **The private word list (recommended).** Store a company secret with the words that must never appear in anything public, separated by commas: your employer's name, its products, projects and internal names. Bind it as `CONFIDENTIAL_TERMS` to the Judge and to Compliance. They search every storyboard for those words without ever printing them. The list never goes into this repository.
-6. **Give the agents a model** (next section).
-7. **Decide who starts production.** If `weekly.yml` has a Friday schedule of its own, it spends credits whether or not you approved the plan in Paperclip. For the approval to be the gate, remove that schedule and let the Producer start it; if you keep the schedule, the Paperclip approval only chooses the topics. The setup check in the next step tells you whether the schedule is there.
-8. **Resume the agents, then run the setup check.** Open the task "Check the studio's tools" (assigned to the Producer) and move it to Todo; if the Producer does not pick it up, wake it from its page. It checks the workspace, the MCP server, rendering, GitHub, which kind of model credential the agents use, and that no pipeline credential is within the agents' reach, and tells you what to fix. It spends nothing.
-9. **Ask for the channel recommendation.** Move "Recommend the channel setup" (assigned to the Strategist) to Todo: three channels or one, names and handles, the language label and the agentchains.ai mark on the first frame and thumbnail, the first playlists.
-10. **Activate the routines in steps** (next section but one), and try one week by hand first: run "Plan next week" once from its page and watch the plan, the approval request and the storyboard tasks appear. Reject the approval if you are not ready to spend.
+   ```bash
+   npx paperclipai company list                                          # the studio's company id
+   npx paperclipai token board create --name studio-setup --ttl-days 1   # prints a board key and its id
+   read -r PAPERCLIP_BOARD_KEY && export PAPERCLIP_BOARD_KEY             # paste the key, then Enter
+   PAPERCLIP_API_BASE=http://localhost:3100 npx tsx scripts/studio-after-import.ts --company <company id>   # or the VM's address
+   npx paperclipai token board revoke <the key's id>
+   ```
+
+   It saves each agent's limit as an enforced budget, sets a company budget of $600 (`--company-budget 400` for $400), adds a skill policy rule that refuses every skill change by an agent (you can still change skills, and import again), and removes those three grants from every agent. It prints what it did, and what it could not do. Run it again after you import the studio again.
+3. **Give both projects a workspace.** Open Weekly cycle and Growth and add a workspace with this repository's URL, which Paperclip clones (Paperclip: `docs/guides/board-operator/execution-workspaces-and-runtime-services.md`). Give it the setup command `npm ci && npx remotion browser ensure`, or run those once in the checkout.
+   - **The workspace must not contain a `.env` with keys.** The project's MCP server and command line read `.env`; a `.env` holding the ElevenLabs key, YouTube tokens or OneDrive tokens would hand the agents the power to spend and publish. Never point a workspace at your own working copy.
+   - Keep the projects on Paperclip's default shared workspace, and leave the experimental isolated workspaces off. The agents hand storyboards to each other through the shared checkout, and keep it up to date with `scripts/studio-sync-checkout.sh`.
+   - If the repository is private, Paperclip needs a company secret named `GH_TOKEN` to clone it: store the studio-read token of step 5 under that name. The agents themselves sign git in with the studio-read token bound to them; git does not read `GH_TOKEN` by itself, and the script does it for them.
+4. **Create the studio's fork.** The studio never writes to this repository. The week's checked storyboards and plan files reach it as one pull request a week that you merge, from a copy of the repository (a fork) that the studio may write to. The fork belongs to a separate GitHub account, so that no token for it can reach this repository:
+   - **Public repository:** create a free organization (GitHub, Your organizations, New organization, Free), and fork the repository into it.
+   - **Private repository:** a free organization cannot hold a fork of a private repository. Create a second GitHub account for the studio (GitHub allows one machine account per person), invite it as a collaborator on this repository, and fork the repository while signed in as that account. A collaborator on a personal repository can push to it, so keep that account's password and two-factor sign-in to yourself, use it only to fork and to create the studio-fork token, and never sign in to it on the Paperclip machine or give it a classic token.
+5. **Create two GitHub tokens** (fine-grained, at github.com, Settings, Developer settings, Personal access tokens, Fine-grained tokens), with an expiry date you will remember:
+
+   | Token | Repository | Permissions | Bound to |
+   |---|---|---|---|
+   | studio-read | this repository | Contents: read, Actions: read | CEO, Judge, Producer, Publisher, Analyst |
+   | studio-fork | the studio's fork only | Contents: read and write | CEO, Judge |
+
+   Create studio-read with your own account, for this repository only. Create studio-fork with the account that owns the fork (for an organization: your account, with the organization as resource owner), for the fork only. Neither gets any other permission: with Actions write a token could start any workflow, including the one that spends credits, and GitHub cannot limit it to one workflow; with Contents write on this repository it could change the code and the configuration that the workflows run with your secrets. On each token's page, check that the repository permissions list nothing else (GitHub adds Metadata: read). Store each token as a company secret, then, in the agents' Environment variables, bind `GH_TOKEN` to studio-read and set `GH_REPO` to `owner/name` of this repository for the five agents of the first row, and bind `GH_FORK_TOKEN` to studio-fork and set `GH_FORK_REPO` to `owner/name` of the fork for the CEO and the Judge (Paperclip: `docs/deploy/secrets.md`). The other agents get no token.
+6. **The private word list (recommended).** Store a company secret with the words that must never appear in anything public, separated by commas: your employer's name, its products, projects and internal names. Bind it as `CONFIDENTIAL_TERMS` to the Judge and to Compliance. They search every storyboard for those words without ever printing them. The list never goes into this repository.
+7. **Give the agents a model** ("Giving the agents a model" below).
+8. **Make your run the only thing that starts production.** `weekly.yml` comes with two schedules of its own, Friday 21:07 and Saturday 09:07 India time; the Saturday one makes whatever the coming week is missing, which is the whole week when Friday's did not run. Either would spend credits whether or not you approved or merged anything. Delete the whole `schedule:` block of `weekly.yml`, both crons, and start it yourself after merging the week; to make what a stopped run left out, start it again. The daily cron of `daily.yml` makes and uploads videos only while `config/channel.json` has `"mode": "auto"`; keep `"mode": "review"`. The setup check lists every cron it finds.
+9. **Keep your Sunday slot free in the pipeline.** If you record your own Sunday video, add it to `config/channel.json` under `schedule.reserved`, for example `[{"weekday": "sunday", "languages": ["en"], "note": "owner's on-camera video"}]` (docs/WEEKLY_REVIEW.md, "Slots kept free for your own videos"). The weekly run then makes the other 20 videos of the week in one go, and the CEO plans around exactly that slot. That channel gets the Sunday topic of the other two on its next free day, so the plan suggests a topic of its own for your video.
+10. **Resume the agents, then run the setup check.** Open the task "Check the studio's tools" (assigned to the Producer) and move it to Todo; if the Producer does not pick it up, wake it from its page. It checks that nothing within the agents' reach could spend or publish, the workspace, the MCP server, rendering, GitHub, the schedules, your Sunday slot, the budgets and the skill rule, and which kind of model credential the agents use, and tells you what to fix. It spends nothing.
+11. **Ask for the channel recommendation.** Move "Recommend the channel setup" (assigned to the Strategist) to Todo: three channels or one, names and handles, the language label and the agentchains.ai mark on the first frame and thumbnail, the first playlists.
+12. **Activate the routines in steps** ("Rolling it out in steps" below), and try one week by hand first: run "Plan next week" once from its page and watch the plan, the approval request and the storyboard tasks appear. Reject the approval if you are not ready to spend; even an approved plan spends nothing until you merge the week and start its run.
 
 ## Connecting the project's MCP server
 
 There is nothing to register in Paperclip. The agents run Claude Code inside the project workspace, which is a checkout of this repository. Claude Code reads the repository's `CLAUDE.md` and starts the `youtube-shorts` MCP server listed in `.mcp.json`; in a non-interactive run it loads a project's servers without asking. That is why the workspace needs `npm ci`, and why the agents' instructions begin by checking that they are in the checkout and that `list_topics` answers.
 
+**Keep every agent on Paperclip's default engine for Claude Code, ACP.** Paperclip attaches MCP servers of its own to task runs, its project and connection tools (Paperclip: `server/src/services/heartbeat/runtime-execution.ts`), and on its Claude CLI engine it then starts Claude Code with a strict MCP configuration, which leaves out the repository's own server, whether or not you attached a connection (Paperclip: `packages/adapters/claude-local/src/server/execute.ts`). The default engine loads the project's servers. Switching an agent to the CLI engine, for example to turn on `filesystemScope`, which needs that engine, leaves it without the youtube-shorts tools: only the command line remains.
+
 If the setup check reports that the youtube-shorts tools are missing:
 
-- **Do not attach Paperclip-managed MCP connections (Tools and Access) to these agents.** When an agent has one, Paperclip starts Claude Code with a strict MCP configuration that leaves out the repository's own server (Paperclip: `packages/adapters/claude-local/src/server/execute.ts`).
+- Check that the agent's engine is the default one.
+- **Do not attach Paperclip-managed MCP connections (Tools and Access) to these agents.**
 - **Give the model credential as an environment variable** (next section) rather than through a saved connection in Paperclip's AI connection picker. With a saved connection, Paperclip's Claude CLI engine starts Claude Code with user settings only, which also leaves out the project's servers.
 - The agents can still work through the command line (`npm run yts -- validate`, `stills`, `topics`), which the skills give as a fallback, but the MCP tools are the intended way.
 
@@ -194,17 +233,17 @@ The tools that spend or publish fail safely in any case. `produce_short` with a 
 
 Every agent runs Claude Code (Paperclip's `claude_local` adapter, set in `studio/.paperclip.yaml`; Paperclip: `docs/adapters/claude-local.md`). No model is named in the package; choose one per agent on its configuration page, or leave Paperclip's default. Claude Code needs one of these credentials:
 
-1. **An Anthropic API key** from the [Claude Console](https://console.anthropic.com). Store it as a company secret and bind it as `ANTHROPIC_API_KEY` in each agent's Environment variables. Paperclip's budgets count this use.
+1. **An Anthropic API key** from the [Claude Console](https://console.anthropic.com), made in a Console workspace of its own with a monthly spend limit. Store it as a company secret and bind it as `ANTHROPIC_API_KEY` in each agent's Environment variables. Paperclip's budgets count this use.
 2. **Azure AI Foundry** (Microsoft Foundry), with an Azure subscription you may use for this project. Deploy Anthropic's models in a Foundry resource, then give Claude Code these variables, on the server or per agent:
    - `CLAUDE_CODE_USE_FOUNDRY=1`;
    - `ANTHROPIC_FOUNDRY_RESOURCE`, the resource name alone (not a URL);
    - `ANTHROPIC_FOUNDRY_API_KEY` as a secret, or no key and Microsoft Entra ID instead (`az login` on a VM, a managed identity in a container, with the Foundry User role on the resource);
    - the model-pinning variables that [Claude Code's Foundry page](https://code.claude.com/docs/en/microsoft-foundry) lists, set to the deployment names you created, so it uses exactly the models you deployed.
 
-   Foundry bills through Azure at Anthropic's list prices. The project's own storyboard writer can use the same resource (README, "Posting every day").
+   Foundry bills through Azure at Anthropic's list prices. The project's own storyboard writer can use the same resource (README, "Posting every day"). An `az login` on the VM is within the agents' reach like any other login: give that identity the Foundry User role on the one resource and nothing more.
 3. **A Claude chat subscription is not an API key.** Claude Code can sign in with a Claude plan, and Paperclip's adapter can use that login, but Paperclip records subscription use as $0, so the budgets above cannot limit it, and the plan's usage limits are shared with your own use of Claude. Seventeen agents on schedules are not what a personal plan is for; check Anthropic's terms for your plan. Use option 1 or 2 for the studio. GitHub Actions cannot use a subscription either.
 
-   On your own computer this matters even if you choose nothing: when you are signed in to Claude Code with a plan and an agent has neither an API key nor the Foundry settings, it uses your login. Each agent's "Test Environment" button shows which credential it will use, and the setup check reports it.
+   On your own computer this matters even if you choose nothing: when the studio account is signed in to Claude Code with a plan and an agent has neither an API key nor the Foundry settings, it uses that login. Each agent's "Test Environment" button shows which credential it will use, and the setup check reports it.
 
 Never paste a key into a chat, a task or a comment; store it as a Paperclip secret. A key that was ever pasted somewhere else should be revoked and replaced.
 
@@ -222,25 +261,28 @@ A routine whose first scheduled time passed while it was paused runs once as soo
 
 ## Approvals, budgets and hard stops
 
+The first column is what could go wrong; the second is what stops it. "Paperclip guard" marks a stop that Paperclip enforces through its interface, which an agent on the same machine could go around ("What actually protects you"); the others hold anyway.
+
 | Risk | What stops it |
 |---|---|
-| Spending ElevenLabs credits | Agents hold no ElevenLabs key. The only way to record voices is `weekly.yml`, which only the Producer starts, after reading your approval of that exact week and budget. Only a board user can decide a Paperclip approval |
+| Spending ElevenLabs credits | No agent holds the ElevenLabs key or a token that can start a workflow. Voices are recorded only by `weekly.yml`, which you start yourself after merging the week's pull request. The ElevenLabs key's credit limit caps any mistake |
 | Publishing | Agents hold no YouTube or OneDrive credentials. Only the publish workflow uploads, and only what you moved into Approved |
+| Changing what the workflows run with your secrets | No studio token can write to this repository; everything the studio prepares reaches it as the pull request you merge. Before merging, check that it changes only `content/storyboards/`, `content/weeks/overrides.json` and, when the plan said so, `content/curriculum.json`; anything else is a reason not to merge |
 | Posting, sending, replying | Agents hold no social media or email credentials. Every draft comes to you on an item-by-item card, and you post or send it |
-| Hiring more agents | `requireBoardApprovalForNewAgents` is on: a new agent needs your approval. Only the CEO may ask; the other agents cannot create agents or skills |
-| Runaway model use | A monthly limit per agent, a company limit you set, a cap on turns and minutes per run, and one run at a time per agent (two for the Writer and the Judge) |
-| Changing the pipeline | The GitHub tokens have no Workflows permission, and the agents are told never to edit code, workflows or `config/channel.json` |
+| Hiring more agents | `requireBoardApprovalForNewAgents` is on: a new agent needs your approval. Only the CEO may ask. Paperclip guard |
+| Agents changing skills, or each other's instructions | The script of "After the import", step 2: a skill policy rule refuses every skill change by an agent, and no agent keeps `agents:configure`. Paperclip guard |
+| Runaway model use | The Claude Console workspace's spend limit. Inside Paperclip: a monthly limit per agent and a company limit, once step 2 has saved them, a time limit per run, and one run at a time per agent (two for the Writer and the Judge). Paperclip guards |
 | Your employer and day job | Every agent's rules forbid it; Compliance and the Judge check every storyboard, with your private word list when you set it |
-| Hostile comments | Comments are data in every agent's rules. For a stronger fence, put Community on Paperclip's `low_trust_review` preset, scoped to the Growth project (Paperclip: `doc/LOW-TRUST-PRESETS.md`) |
+| Hostile comments | Comments are data in every agent's rules, and Community holds no token. For a stronger fence, put Community on Paperclip's `low_trust_review` preset, scoped to the Growth project (Paperclip: `doc/LOW-TRUST-PRESETS.md`). A low-trust agent may not assign a task to you, so Community then asks the Strategist to hand you the approved replies |
 
-**An optional hard stop in GitHub.** Agent instructions are strong, but they are instructions. If you want a stop no agent can talk its way past, put the job of `weekly.yml` that records voices in a GitHub environment with yourself as required reviewer (repository Settings, Environments), and move the ElevenLabs secret into that environment. Every production run then waits for one more tap from you in the GitHub app. Do not do this for the publish workflow, or it will wait every day.
+**An extra stop in GitHub, where your plan has it.** Put the job of `weekly.yml` that records voices in a GitHub environment with yourself as required reviewer (repository Settings, Environments), and move the ElevenLabs secret into that environment: every production run, however it was started, then waits for one more tap from you. GitHub offers required reviewers on the Free, Pro and Team plans only for public repositories; a private repository needs GitHub Enterprise for them, so on a private repository this stop is not available. If you use it, do the same for the job of `daily.yml`, which also records voices; do not do it for the publish workflow, or it will wait every day.
 
 ## What is still missing
 
 The studio is ready to import, but parts of the loop depend on work outside this package:
 
-- **`weekly.yml` and the publish workflow** come with the weekly automation (Friday production into the OneDrive Review folders, daily publishing of what you approved). Until they are in this repository, the Producer has nothing to start, and the older `daily.yml`, which makes and uploads in one run, keeps working as before; the agents never start it. The Producer reads `weekly.yml`'s inputs before every run. It needs a way to make exactly the approved topics (an input, or `content/weeks/overrides.json`, which the CEO commits) and to leave out your Sunday slot; the setup check reports what the workflow offers.
-- **Analytics.** The Analyst can only read YouTube Analytics through a workflow, because agents hold no YouTube credentials. That needs an `analytics.yml` workflow that exports last week's per-video numbers as an artifact, and YouTube tokens with read access to analytics: the tokens made by `scripts/youtube-auth.ts` have only the `youtube.force-ssl` scope, which is not among the scopes the YouTube Analytics API lists. Until then, attach a YouTube Studio export to the Monday task, or the report covers only what was published.
+- **`weekly.yml` and the publish workflow** come with the weekly automation (Friday production into the OneDrive Review folders, daily publishing of what you approved). Until they are in this repository, there is nothing for you to start after merging the week, and the older `daily.yml`, which makes and uploads in one run, keeps working as before; no agent can start it. The week's topics reach `weekly.yml` through `content/weeks/overrides.json` in the pull request you merge, and your Sunday slot through `schedule.reserved`, so a run with every field left empty makes exactly the approved week.
+- **Analytics.** The Analyst can only read YouTube Analytics through a workflow, because agents hold no YouTube credentials. That needs an `analytics.yml` workflow that exports last week's per-video numbers as an artifact on its own schedule, and YouTube tokens with read access to analytics: the tokens made by `scripts/youtube-auth.ts` have only the `youtube.force-ssl` scope, which is not among the scopes the YouTube Analytics API lists. Until then, attach a YouTube Studio export to the Monday task, or the report covers only what was published.
 - **Comments.** Likewise, Community needs a `comments.yml` workflow that exports new comments. Until then, paste the comments you want answered into its task.
 - **The language label and the agentchains.ai mark.** Every first frame and thumbnail should say English, हिंदी or తెలుగు and carry the agentchains.ai mark. Storyboard text cannot do that (it is plain Latin and the same in every language), so the video template has to draw them. The Designer checks for them and writes the proposal; until the template draws them, they are missing.
 - **Thumbnails.** The pipeline does not make or set thumbnails. The Designer writes a thumbnail spec per video and language, with a frame of the video, for you to apply in YouTube Studio wherever YouTube lets a Short have one.
@@ -249,7 +291,7 @@ The studio is ready to import, but parts of the loop depend on work outside this
 
 ## Changing the studio
 
-Edit the files in `studio/` and import again into the same company, or change agents and routines in Paperclip and export the company to compare. Keep `studio/.paperclip.yaml` in Paperclip's simple YAML: two-space indentation, lists two spaces under their key, one value per line, no comments after a value, and double quotes around a value with a colon in a list. The shared rules block at the end of every `AGENTS.md` is the same in all seventeen; change it everywhere at once.
+Edit the files in `studio/` and import again into the same company, then run `scripts/studio-after-import.ts` again; or change agents and routines in Paperclip and export the company to compare. Keep `studio/.paperclip.yaml` in Paperclip's simple YAML: two-space indentation, lists two spaces under their key, one value per line, no comments after a value, and double quotes around a value with a colon in a list. The shared rules block at the end of every `AGENTS.md` is the same in all seventeen; change it everywhere at once. `npm test` checks the package's hard limits (`tests/studio/`): which tokens exist and what they may do, that no instruction starts a workflow or writes to this repository, the credential check, the approval check, the checkout update and the settings script.
 
 ## Paperclip documents used
 
@@ -258,4 +300,6 @@ All in https://github.com/paperclipai/paperclip at commit `629281b1e8a4bae014d68
 - Package format: `docs/companies/companies-spec.md`, and the reader it describes: `server/src/services/company-portability.ts`, `packages/shared/src/validators/company-portability.ts`
 - Running it: `docs/start/quickstart.md`, `doc/INSTALLING.md`, `docs/deploy/deployment-modes.md`, `docs/deploy/tailscale-private-access.md`, `doc/CLI.md`, `doc/CHANNELS.md`
 - Deploying it: `Dockerfile`, `docs/deploy/docker.md`, `docs/deploy/database.md`, `docs/deploy/aws-ecs.md`, `docker/ecs-task-definition.json`, `docs/deploy/environment-variables.md`, `docs/deploy/secrets.md`
-- Operating it: `docs/guides/board-operator/importing-and-exporting.md`, `docs/guides/board-operator/approvals.md`, `docs/guides/board-operator/costs-and-budgets.md`, `docs/guides/board-operator/managing-agents.md`, `docs/guides/board-operator/managing-tasks.md`, `docs/guides/board-operator/org-structure.md`, `docs/guides/board-operator/execution-workspaces-and-runtime-services.md`, `docs/api/approvals.md`, `docs/api/routines.md`, `docs/adapters/claude-local.md`, `doc/agent-personas.md`, `doc/LOW-TRUST-PRESETS.md`
+- Operating it: `docs/guides/board-operator/importing-and-exporting.md`, `docs/guides/board-operator/approvals.md`, `docs/guides/board-operator/costs-and-budgets.md`, `docs/guides/board-operator/managing-agents.md`, `docs/guides/board-operator/managing-tasks.md`, `docs/guides/board-operator/org-structure.md`, `docs/guides/board-operator/execution-workspaces-and-runtime-services.md`, `docs/api/approvals.md`, `docs/api/routines.md`, `docs/adapters/claude-local.md`, `doc/agent-personas.md`, `doc/LOW-TRUST-PRESETS.md`, `doc/company-skill-policy.md`
+- How agents run and what they can reach: `doc/spec/agent-runs.md`, `doc/connections/AI-CONNECTIONS.md`, `packages/adapters/claude-local/src/server/execute.ts`, `packages/adapter-utils/src/server-utils.ts`, `packages/adapter-utils/src/acpx-engine/execute.ts`, `server/src/services/heartbeat/runtime-execution.ts`, `server/src/middleware/auth.ts`, `server/src/middleware/local-agent-process-boundary.ts`, `server/src/index.ts`
+- What the import leaves out: `server/src/modules/agent-lifecycle/adapters/records.ts`, `server/src/services/budgets.ts`, `server/src/lib/agent-permissions.ts`, `server/src/services/company-skill-policy.ts`, `server/src/routes/costs.ts`, `server/src/routes/company-skill-policy.ts`, `server/src/routes/agent-permission-grants.ts`

@@ -9,6 +9,10 @@
 # login is recorded at $0 and is not limited by them.
 # Routines and one-time tasks arrive paused or in the backlog, whichever way the
 # package is imported: activate them once the setup in docs/PAPERCLIP.md is done.
+# The import keeps budgetMonthlyCents on each agent but does not enforce it, and it
+# cannot take away the grants Paperclip gives every imported agent: run
+# scripts/studio-after-import.ts once after the import (docs/PAPERCLIP.md).
+# maxTurnsPerRun applies only on Paperclip's Claude CLI engine; timeoutSec on both.
 schema: paperclip/v1
 company:
   requireBoardApprovalForNewAgents: true
@@ -41,7 +45,7 @@ agents:
       schemaVersion: 1
       characterVersion: cap-v1
       paletteId: golden-hour
-    capabilities: Owns the goal and the weekly plan, asks the owner to approve each week's topics and voice budget, creates the week's tasks, hands approved weeks to production and signs off on what reaches the owner.
+    capabilities: Owns the goal and the weekly plan, asks the owner to approve each week's topics and voice budget, creates the week's tasks, hands the finished week to the owner to merge and make, and signs off on what reaches the owner.
     budgetMonthlyCents: 5000
     adapter:
       type: claude_local
@@ -58,11 +62,19 @@ agents:
         GH_TOKEN:
           kind: secret
           requirement: optional
-          description: The studio-content token, a fine-grained GitHub token for this repository only with Contents read and write and Actions read. Lets the CEO read runs and commit curriculum and week overrides that the owner approved.
+          description: The studio-read token, a fine-grained GitHub token for this repository only with Contents read and Actions read, nothing more. Lets the CEO read the repository and the runs.
         GH_REPO:
           kind: plain
           requirement: optional
           description: The repository as owner/name.
+        GH_FORK_TOKEN:
+          kind: secret
+          requirement: optional
+          description: The studio-fork token, a fine-grained GitHub token for the studio's fork only with Contents read and write. Never a token for the repository itself.
+        GH_FORK_REPO:
+          kind: plain
+          requirement: optional
+          description: The studio's fork as owner/name, under a separate GitHub account.
   strategist:
     icon: target
     appearance:
@@ -221,7 +233,7 @@ agents:
       schemaVersion: 1
       characterVersion: cap-v1
       paletteId: electric-grove
-    capabilities: Starts the weekly production workflow for a week the owner approved, follows the run and reports what reached the OneDrive Review folders. Leads the Designer and the Publisher.
+    capabilities: Checks that an approved week is ready and that one run of the weekly workflow would make exactly the approved videos, follows the run the owner starts and reports what reached the OneDrive Review folders. Leads the Designer and the Publisher.
     budgetMonthlyCents: 1500
     adapter:
       type: claude_local
@@ -239,7 +251,7 @@ agents:
         GH_TOKEN:
           kind: secret
           requirement: optional
-          description: The studio-ops token, a fine-grained GitHub token for this repository only with Actions read and write and Contents read. Lets the Producer start weekly.yml for an approved week and read its runs.
+          description: The studio-read token, a fine-grained GitHub token for this repository only with Contents read and Actions read, nothing more. Lets the Producer read the workflow files and follow the runs.
         GH_REPO:
           kind: plain
           requirement: optional
@@ -287,7 +299,7 @@ agents:
         GH_TOKEN:
           kind: secret
           requirement: optional
-          description: The studio-ops token, a fine-grained GitHub token for this repository only with Actions read and write and Contents read. Lets the Publisher read the publish runs and start a failed publish-only run again once.
+          description: The studio-read token, a fine-grained GitHub token for this repository only with Contents read and Actions read, nothing more. Lets the Publisher read the publish runs and the ledger.
         GH_REPO:
           kind: plain
           requirement: optional
@@ -298,7 +310,7 @@ agents:
       schemaVersion: 1
       characterVersion: cap-v1
       paletteId: arctic-blue
-    capabilities: Independent final check of every storyboard and every production run, in all three languages, for facts, frames, the 59-second gate, policy and confidentiality. Sends work back and commits what passes.
+    capabilities: Independent final check of every storyboard and every production run, in all three languages, for facts, frames, the 59-second gate, policy and confidentiality. Sends work back and puts what passes on the week's branch.
     budgetMonthlyCents: 11000
     adapter:
       type: claude_local
@@ -316,11 +328,19 @@ agents:
         GH_TOKEN:
           kind: secret
           requirement: optional
-          description: The studio-content token, a fine-grained GitHub token for this repository only with Contents read and write and Actions read. Lets the Judge read runs and commit storyboards that passed.
+          description: The studio-read token, a fine-grained GitHub token for this repository only with Contents read and Actions read, nothing more. Lets the Judge read the repository and the runs.
         GH_REPO:
           kind: plain
           requirement: optional
           description: The repository as owner/name.
+        GH_FORK_TOKEN:
+          kind: secret
+          requirement: optional
+          description: The studio-fork token, a fine-grained GitHub token for the studio's fork only with Contents read and write. Never a token for the repository itself.
+        GH_FORK_REPO:
+          kind: plain
+          requirement: optional
+          description: The studio's fork as owner/name, under a separate GitHub account.
         CONFIDENTIAL_TERMS:
           kind: secret
           requirement: optional
@@ -412,7 +432,7 @@ agents:
         GH_TOKEN:
           kind: secret
           requirement: optional
-          description: The studio-ops token, a fine-grained GitHub token for this repository only with Actions read and write and Contents read. Lets the Analyst read the ledger and download or refresh the analytics workflow's artifact.
+          description: The studio-read token, a fine-grained GitHub token for this repository only with Contents read and Actions read, nothing more. Lets the Analyst read the ledger and download the analytics workflow's artifact.
         GH_REPO:
           kind: plain
           requirement: optional

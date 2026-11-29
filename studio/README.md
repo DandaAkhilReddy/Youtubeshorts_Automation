@@ -19,10 +19,10 @@ agents/                          17 agents (manager in brackets)
   partnerships/                  media kit, partner list, outreach drafts                      (Strategist)
   researcher/                    weekly trend scan, fact-checks every storyboard               (CEO)
   writer/                        storyboards in three languages, the Sunday video outline      (CEO)
-  producer/                      starts and follows weekly.yml for an approved week            (CEO)
+  producer/                      readies each approved week, follows the owner's weekly.yml run (CEO)
   designer/                      whiteboard look, layout, first frame and thumbnail            (Producer)
   publisher/                     checks the daily publishing, never uploads                    (Producer)
-  judge/                         independent final check, commits what passes                  (CEO)
+  judge/                         independent final check, puts what passes on the week branch  (CEO)
   hindi-reviewer/                Hindi narration and texts                                     (Judge)
   telugu-reviewer/               Telugu narration and texts                                    (Judge)
   compliance/                    YouTube policies, disclosure, employer confidentiality        (CEO)
@@ -48,7 +48,7 @@ projects/
     tasks/recommend-channel-setup        one-time recommendation
 skills/
   studio-pipeline/               the MCP server and CLI: what is free, what spends, what publishes
-  github-workflows/              reaching GitHub, starting and following workflows, committing one file
+  github-workflows/              reaching GitHub read-only, following runs, the week's branch on the fork
   weekly-planning/               choosing a week, counting credits, asking for approval, handing over
   storyboard-writing/            writing a storyboard (the guide in docs/ is the authority)
   frame-review/                  reviewing frames and facts in every language
@@ -69,4 +69,4 @@ npx paperclipai company import ./studio --dry-run
 npx paperclipai company import ./studio
 ```
 
-Or zip this folder and upload it under Company Settings, Import, with "Start imported agents and routines paused" left on. Then follow "After the import" in `docs/PAPERCLIP.md`.
+Or zip this folder and upload it under Company Settings, Import, with "Start imported agents and routines paused" left on. Then follow "After the import" in `docs/PAPERCLIP.md`: the import leaves the agents' monthly limits unenforced and gives every agent the right to change skills and other agents, until you run `scripts/studio-after-import.ts`.

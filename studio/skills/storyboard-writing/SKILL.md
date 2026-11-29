@@ -14,7 +14,7 @@ description: How to write or repair a storyboard for the agentchains.ai channels
 | Write | Writer | Everything in the storyboard |
 | Design pass | Designer | The picture: diagram, labels, groups, notes, the `hook`. Never a narration |
 | Reviews | Hindi and Telugu reviewers, Researcher, Compliance, Marketer | Nothing. They post verdicts and exact replacement texts on their own tasks |
-| Final check | Judge | Nothing. The Judge sends repairs back and commits what passes |
+| Final check | Judge | Nothing. The Judge sends repairs back and puts what passes on the week's branch |
 | Repairs | Writer for words and YouTube texts, Designer for the picture | What the repair task lists |
 
 One agent edits a storyboard at a time, in the order the tasks' blockers set.

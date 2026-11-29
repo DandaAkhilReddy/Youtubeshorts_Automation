@@ -13,6 +13,6 @@ Draft next week's cross-posting plan for the owner to approve and post. Follow y
 3. Draft the post text for each, in the language of the channel the video comes from, fitted to the platform.
 4. Write the angle for Monday's newsletter as a short note for the Web editor on this task.
 5. Run the compliance-check skill on the drafts, then ask the owner to approve each one with one item-by-item card that only a person can answer.
-6. When you are woken with the verdicts, create one task assigned to the owner with the approved posts, where and when to post them, and close this task.
+6. When you are woken with the verdicts, put the approved posts, where and when to post them, in the `to-post` document and give the owner one task that points to it (drafts-for-approval skill, step 4), and close this task.
 
 Never post, schedule or boost anything, or suggest anything that fakes engagement.

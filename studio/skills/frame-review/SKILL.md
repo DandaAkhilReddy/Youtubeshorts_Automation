@@ -50,7 +50,7 @@ If you cannot judge a fact with confidence, say which and why. Do not pass what 
 
 On your own task:
 
-- **Pass:** one paragraph on why it works. (The Judge then commits the storyboard; see the github-workflows skill.)
+- **Pass:** one paragraph on why it works. (The Judge then puts the storyboard on the week's branch; see the github-workflows skill.)
 - **Fix:** a table that can be worked through without asking you anything:
 
   | Scene | Language | Frame | Problem | What would be right |

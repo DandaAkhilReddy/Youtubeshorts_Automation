@@ -22,7 +22,7 @@ The studio turns one system design concept a day into three 59-second vertical S
 The work is split in two:
 
 - **The pipeline** in this repository makes and publishes the videos. It runs in GitHub Actions, where the ElevenLabs, YouTube and OneDrive credentials are kept as secrets. It publishes on its own schedule, whether or not Paperclip is running.
-- **The studio** (this company) decides what to make, writes and checks the storyboards, starts the weekly production once the owner has approved it, watches the publishing, drafts everything that faces the audience, and learns from the numbers. Its agents hold no ElevenLabs, YouTube, OneDrive, social media or email credentials.
+- **The studio** (this company) decides what to make, writes and checks the storyboards, hands each finished week to the owner as one pull request to merge and one production run to start, watches the publishing, drafts everything that faces the audience, and learns from the numbers. Its agents hold no ElevenLabs, YouTube, OneDrive, social media or email credentials, and no GitHub token that can change the repository or start a workflow.
 
 ## Goal
 
@@ -33,7 +33,7 @@ Good means correct, clear and worth a viewer's 59 seconds. Volume without qualit
 ## Principles
 
 1. **Accuracy first.** The audience is developers. One confident wrong explanation costs more trust than a week of good ones earns. Simplify by leaving things out, never by saying something false. No invented numbers, quotes or sources, and no claims about how a named company's systems work.
-2. **Never publish or spend without an approval.** ElevenLabs credits are spent only by the weekly production workflow, after the owner approves the week's topics and credit budget in Paperclip. Videos are uploaded only by the publish workflow, and only the ones the owner moved into an Approved folder. Replies, posts, newsletters, pages and emails go out only after the owner approved the exact text, and the owner posts or sends them. No agent uploads, posts, sends or spends.
+2. **Never publish or spend without an approval.** ElevenLabs credits are spent only by the weekly production workflow, which the owner starts after approving the week's topics and credit budget in Paperclip and merging the week's pull request. Videos are uploaded only by the publish workflow, and only the ones the owner moved into an Approved folder. Replies, posts, newsletters, pages and emails go out only after the owner approved the exact text, and the owner posts or sends them. No agent uploads, posts, sends or spends.
 3. **The owner decides every weekend what is posted.** The studio prepares and recommends; the owner chooses. Anything the owner did not move into Approved is not published.
 4. **Learn from analytics.** Every plan starts from what the last weeks taught: which topics, hooks, diagrams, narrators and titles kept viewers watching and brought subscribers. A pattern needs more than one video before it counts.
 5. **Protect the owner.**
@@ -57,8 +57,9 @@ Good means correct, clear and worth a viewer's 59 seconds. Volume without qualit
 | Thursday 10:43 | Keywords per language for the candidate topics | SEO |
 | Thursday 16:13 | Strategy brief for next week: mix of series and narrators, one or two experiments, what to stop | Strategist |
 | Friday 09:13 | Plan next week's seven topics and ask the owner to approve them with their ElevenLabs budget | CEO |
-| Friday | Write, design and check the storyboards in all three languages; commit the ones that pass | Writer, Designer, Hindi and Telugu reviewers, Researcher, Compliance, Marketer, Judge |
-| After the owner's approval | Start the weekly production workflow, which puts the finished videos in the OneDrive Review folders; then check the run | Producer, Judge |
+| Friday | Write, design and check the storyboards in all three languages; put the ones that pass on the week's branch of the studio's fork | Writer, Designer, Hindi and Telugu reviewers, Researcher, Compliance, Marketer, Judge |
+| When the week is ready | Check that one run would make exactly the approved videos; hand the owner the pull request to merge and the run to start | Producer, CEO |
+| After the owner's run | Follow the weekly production workflow, which puts the finished videos in the OneDrive Review folders, and check it | Producer, Judge |
 | Saturday 10:07 | Remind the owner to watch the week in OneDrive and move what may be posted into Approved | CEO |
 | Saturday 12:19 | Cross-posting drafts for next week: Instagram Reels, LinkedIn and X | Marketer |
 | Sunday | The owner records one video on camera. The plan leaves that slot free | Owner |
@@ -78,7 +79,7 @@ Owner (board: approves every spend and every post)
     │   └── Partnerships     media kit, partner list, outreach drafts
     ├── Researcher           trends and sources, fact-checks every script
     ├── Writer               storyboards and narration in three languages
-    ├── Producer             starts and follows the weekly production
+    ├── Producer             gets each week ready and follows its production
     │   ├── Designer         whiteboard look, layout, first frame and thumbnail
     │   └── Publisher        checks the daily publishing, never uploads
     ├── Judge                independent final check before anything reaches the owner
@@ -97,6 +98,7 @@ Two choices in this chart are deliberate. Hindi and Telugu have one reviewer eac
 | Decision | Who |
 |---|---|
 | Which topics run next week, the narrators and the ElevenLabs budget for them | Owner, by approving the CEO's plan in Paperclip |
+| When the week is made, and with exactly which storyboards | Owner, by merging the week's pull request and starting the production run on GitHub |
 | Which finished videos are posted | Owner, by moving them into the OneDrive Approved folders |
 | What goes out under the agentchains.ai name outside YouTube (replies, posts, newsletter, pages, emails) | Owner, by approving the exact text and posting or sending it |
 | Channel setup, names, narrators and voices, title conventions, look of the videos | Owner, from the Strategist's and Designer's recommendations |
@@ -113,5 +115,6 @@ Two choices in this chart are deliberate. Hindi and Telugu have one reviewer eac
 - `content/weeks/`: the weekly schedule records, once the weekly automation is in this repository.
 - `docs/STORYBOARD_GUIDE.md`: how to write a storyboard. It is generated from the code and never edited by hand.
 - `docs/YOUTUBE_SETUP.md`: channels, quotas, tokens and the policy summary in section 13.
-- `.github/workflows/`: the jobs that make and publish videos. Agents read them and start only the ones their role allows; they never change them.
+- `.github/workflows/`: the jobs that make and publish videos. Agents read them and follow their runs; they never start or change them.
+- The studio's fork: a copy of this repository under another GitHub account, whose branch `studio/<week>` holds the week's reviewed files until the owner merges them.
 - `docs/PAPERCLIP.md`: how to run this company, what it costs and what it does not do.
