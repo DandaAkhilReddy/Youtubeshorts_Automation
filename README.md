@@ -214,6 +214,12 @@ npm run mcp
 | `week_status` | A week of the schedule: every video, its time and state, as OneDrive has it now, and the slots kept free for your own videos |
 | `approve_slots`, `skip_slots` | Move videos of a week to Approved or Skipped; approving requires `confirm: true`. An uploaded video can be skipped until its time |
 
+## Studio agents (Paperclip)
+
+`studio/` is AgentChains Studio, an agent company for [Paperclip](https://github.com/paperclipai/paperclip) with 17 agents: a CEO who plans each week and asks you to approve the topics and their ElevenLabs budget; a Writer, a Designer, Hindi and Telugu reviewers, a Researcher, Compliance and a Judge who get every storyboard right in all three languages before anything is made; a Producer who checks that each approved week is ready and follows the production run you start, and a Publisher who checks the daily uploads; and a Strategist, an Analyst, a Marketer, an SEO specialist, Community, a Web editor and Partnerships who learn from the numbers and draft everything that faces the audience, for you to approve and post. Every Wednesday they also prepare the kit for the video you record yourself on Sunday.
+
+It is a planning, approval and analysis layer on top of the pipeline, not a replacement for it. The agents hold no ElevenLabs, YouTube, OneDrive, social media or email credentials, and no GitHub token that can change this repository or start a workflow: each finished week reaches you as one pull request to merge and one run to start. The GitHub Actions workflows do the making and the publishing, and keep publishing whether or not Paperclip is running. [docs/PAPERCLIP.md](docs/PAPERCLIP.md) covers what actually protects you, running Paperclip on your computer or on Azure, importing the package and the settings the import cannot carry (`scripts/studio-after-import.ts`), connecting it to the pipeline, giving the agents a model, what it costs and what is still missing.
+
 ## Claude Code cloud environment
 
 The `YoutubeShorts_Automation` environment is set up for building and rendering:
