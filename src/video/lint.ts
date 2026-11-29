@@ -27,6 +27,7 @@ import {textWidth} from './kit/text';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
 import {dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
 import {
+  SWELL_CAUSES,
   arrowThroughTitle,
   badgeOverArrow,
   labelHidesHead,
@@ -231,8 +232,13 @@ const listedAt = (visual: ResolvedDiagram, step: ResolvedDiagram['steps'][number
 
 const NOTE_ADVICE = 'Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.';
 
-/** Something found by playing a scene: where, what, and what to do about it. The lint adds in which languages. */
-type Finding = {path: string; fact: string; advice: string};
+/**
+ * Something found by playing a scene: where, what, and what to do about it. The lint adds in which languages.
+ * `fact` says what is drawn over what, and nothing that depends on when things happen, so that the same problem is
+ * the same fact in every language and with any voice take; `explanation`, when there is one, says how and when it
+ * happens, which can change with the timing (what draws a box larger while a badge is on it, and how far).
+ */
+type Finding = {path: string; fact: string; explanation?: string; advice: string};
 
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -317,11 +323,55 @@ const SWELLS: Record<SwellCause, string> = {
   set: 'a set step changes it',
 };
 
+/** "a, b and c", or with `or`. */
+const listOf = (items: readonly string[], last = 'and'): string => (items.length > 1 ? `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]}` : (items[0] ?? ''));
+
 /** "when a, when b and when c". */
-const whenAll = (causes: readonly string[]): string => {
-  const whens = causes.map((cause) => `when ${cause}`);
-  return whens.length > 1 ? `${whens.slice(0, -1).join(', ')} and ${whens[whens.length - 1]}` : (whens[0] ?? '');
-};
+const whenAll = (causes: readonly string[]): string => listOf(causes.map((cause) => `when ${cause}`));
+
+/** How a card that swells is drawn larger, in words: "as it is for a moment when a pulse step pings it". */
+const swellsWhen = (causes: readonly SwellCause[]): string => `as it is for a moment ${whenAll(causes.map((cause) => SWELLS[cause]))}`;
+
+/** A scene played in one language, and what its replay found. */
+type Replay = {play: ScenePlay<ResolvedDiagram>; overlaps: readonly Overlap[]};
+
+/**
+ * What the replays of a scene found that depends on when things happen, taken over all of them, so that every
+ * language says the same of it: for a badge that reaches an arrow only while its box is drawn larger, the largest
+ * the box was drawn, what drew it larger and whether that took the badge onto the head. Returns each overlap with
+ * those put in.
+ */
+function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagram>, overlap: Overlap) => Overlap {
+  // Each language plays the steps in its own order: a step is known by where the author listed it.
+  const keyOf = (play: ScenePlay<ResolvedDiagram>, overlap: Overlap): string | null => {
+    const listed = (step: number): number => play.visual.steps[step]?.listed ?? step;
+    if (overlap.kind === 'badge over arrow') return `badge ${listed(overlap.step)} ${overlap.edge}`;
+    return null;
+  };
+  const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean}>();
+  for (const {play, overlaps} of replays) {
+    for (const overlap of overlaps) {
+      const key = keyOf(play, overlap);
+      if (key === null || overlap.kind !== 'badge over arrow') continue;
+      const known = most.get(key) ?? {swell: 1, causes: new Set<SwellCause>(), head: false};
+      most.set(key, known);
+      known.swell = Math.max(known.swell, overlap.swell);
+      // Whether a badge covers an arrow at rest does not depend on when: only one that crowds it has causes.
+      if (overlap.atRest) continue;
+      known.head ||= overlap.part === 'head';
+      for (const cause of overlap.causes) known.causes.add(cause);
+    }
+  }
+  return (play, overlap) => {
+    const key = keyOf(play, overlap);
+    const known = key === null ? undefined : most.get(key);
+    if (!known) return overlap;
+    const causes = SWELL_CAUSES.filter((cause) => known.causes.has(cause));
+    if (overlap.kind !== 'badge over arrow') return overlap;
+    if (overlap.atRest) return {...overlap, swell: known.swell};
+    return {...overlap, swell: known.swell, causes, part: overlap.part === 'end' && known.head ? 'head' : overlap.part};
+  };
+}
 
 /** Every overlap the replay of a scene found, in words. `visual` is the scene as it was played. */
 function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram, layout: DiagramLayout, path: string): Finding[] {
@@ -421,16 +471,20 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
         let room = Array.from(step.text).length - 1;
         while (room > 0 && !clears(room)) room--;
         const badge = `the badge ${quote(step.text)} on ${quote(step.id)}`;
-        const arrow = found.part === 'head' ? `the head of the arrow between it and ${other}` : found.part === 'end' ? `the arrow between it and ${other} just behind its head` : `the start of the arrow between it and ${other}`;
-        findings.push({
-          path: stepPath(found.step),
-          fact: !found.atRest
-            ? `${badge} crowds ${arrow}: it covers part of it while the box is drawn a little larger, as it is for a moment ${whenAll(found.causes.map((cause) => SWELLS[cause]))}`
-            : found.part === 'start'
-              ? `the arrow between ${quote(step.id)} and ${other} starts under ${badge}`
-              : `${badge} covers ${arrow}`,
-          advice: `${room >= 2 ? `Keep it to ${room} characters` : 'Leave it out'}, or say it with the box's second line.`,
-        });
+        const advice = `${room >= 2 ? `Keep it to ${room} characters` : 'Leave it out'}, or say it with the box's second line.`;
+        if (!found.atRest) {
+          // How far a larger box takes the badge, and what draws it larger, depend on when things happen: they explain the crowding.
+          const part = found.part === 'head' ? 'part of its head' : found.part === 'end' ? 'its line just behind the head' : 'its start';
+          findings.push({
+            path: stepPath(found.step),
+            fact: `${badge} crowds the arrow between it and ${other}`,
+            explanation: `it covers ${part} while the box is drawn a little larger, ${swellsWhen(found.causes)}`,
+            advice,
+          });
+          break;
+        }
+        const arrow = found.part === 'head' ? `the head of the arrow between it and ${other}` : `the arrow between it and ${other} just behind its head`;
+        findings.push({path: stepPath(found.step), fact: found.part === 'start' ? `the arrow between ${quote(step.id)} and ${other} starts under ${badge}` : `${badge} covers ${arrow}`, advice});
         break;
       }
       case 'note over arrow': {
@@ -529,10 +583,7 @@ const placeOf = (path: string): number => {
   return ['edges', 'groups', 'steps'].indexOf(list ?? '') * 1000 + Number(index ?? 0);
 };
 
-const namesOf = (languages: readonly Language[]): string => {
-  const names = languages.map((language) => LANGUAGE_INFO[language].name);
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
-};
+const namesOf = (languages: readonly Language[]): string => listOf(languages.map((language) => LANGUAGE_INFO[language].name));
 
 /** Everything about a storyboard that only shows once it is laid out. Call it on a storyboard that passed `validateStoryboard`. */
 export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}): Issue[] {
@@ -540,17 +591,19 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
 }
 
 /**
- * An issue of the layout with its message taken apart: the fact it reports, and the advice that follows. What is
- * found by playing a scene is said as a fact and then advice, and the advice can depend on when things happen (how
- * long a badge may be depends on how large its box is drawn while the arrow is there), so one fact found with two
- * timings can come with two pieces of advice. Any other issue is a fact with no advice of its own.
+ * An issue of the layout with its message taken apart. What is found by playing a scene is said as a fact (what is
+ * drawn over what), an explanation when it needs one (how and when that happens), the languages it holds in when
+ * not all, and advice. Only the fact identifies the problem: the explanation and the advice can depend on when
+ * things happen (what draws a box larger while a badge is on it, and so how long the badge may be), so one problem
+ * found with two timings can come with two explanations and two pieces of advice. Any other issue is a fact with
+ * no explanation or advice of its own.
  */
-export type LintIssue = Issue & {fact: string; advice: string};
+export type LintIssue = Issue & {fact: string; explanation: string; advice: string};
 
-/** `lintStoryboard`, with the fact and the advice of each issue kept apart: see `LintIssue`. */
+/** `lintStoryboard`, with the fact, the explanation and the advice of each issue kept apart: see `LintIssue`. */
 export function lintIssues(storyboard: Storyboard, options: LintOptions = {}): LintIssue[] {
   const issues: LintIssue[] = [];
-  const add = (level: Issue['level'], path: string, message: string, said: {fact: string; advice: string} = {fact: message, advice: ''}): void => {
+  const add = (level: Issue['level'], path: string, message: string, said: {fact: string; explanation: string; advice: string} = {fact: message, explanation: '', advice: ''}): void => {
     // The same problem can show at several moments of one scene; say it once.
     if (!issues.some((issue) => issue.path === path && issue.message === message)) issues.push({level, path, message, ...said});
   };
@@ -579,18 +632,14 @@ export function lintIssues(storyboard: Storyboard, options: LintOptions = {}): L
           const play = playScene(visual, durationInFrames, role);
           return [{language: timings[which]!.language, play, overlaps: sceneOverlaps({play, durationInFrames, layout, stage: STAGE, clashes})}];
         });
-        // How long a badge may be depends on how large its card is drawn while the arrow is there. Take the
-        // largest of all languages, so that the advice is the same in each and works in all of them.
-        const swells = new Map<string, number>();
-        const badgeKey = (play: ScenePlay<ResolvedDiagram>, found: Extract<Overlap, {kind: 'badge over arrow'}>): string => `${play.visual.steps[found.step]?.listed} ${found.edge}`;
-        for (const {play, overlaps} of replays) {
-          for (const found of overlaps) if (found.kind === 'badge over arrow') swells.set(badgeKey(play, found), Math.max(swells.get(badgeKey(play, found)) ?? 1, found.swell));
-        }
+        // What a box that swells does to a badge on it depends on when things happen: how large the box is drawn
+        // while the arrow is there, and what draws it larger. Take the most of all languages, so that the same
+        // problem is said once, in the same words, and the advice works in every language.
+        const merged = mergeSwells(replays);
         const found = new Map<string, {finding: Finding; languages: Language[]}>();
         for (const {language, play, overlaps} of replays) {
-          const judged = overlaps.map((overlap) => (overlap.kind === 'badge over arrow' ? {...overlap, swell: swells.get(badgeKey(play, overlap))!} : overlap));
-          for (const finding of describeOverlaps(judged, play.visual, layout, path)) {
-            const key = `${finding.path}\n${finding.fact}\n${finding.advice}`;
+          for (const finding of describeOverlaps(overlaps.map((overlap) => merged(play, overlap)), play.visual, layout, path)) {
+            const key = `${finding.path}\n${finding.fact}\n${finding.explanation ?? ''}\n${finding.advice}`;
             const known = found.get(key) ?? {finding, languages: []};
             found.set(key, known);
             known.languages.push(language);
@@ -598,8 +647,9 @@ export function lintIssues(storyboard: Storyboard, options: LintOptions = {}): L
         }
         // In the order of the storyboard, whichever happened first on screen: arrows, then groups, then steps.
         for (const {finding, languages} of [...found.values()].sort((a, b) => placeOf(a.finding.path) - placeOf(b.finding.path))) {
-          const fact = `${finding.fact}${languages.length < timings.length ? ` (in ${namesOf(languages)})` : ''}`;
-          add('warning', finding.path, `${fact}. ${finding.advice}`, {fact, advice: finding.advice});
+          const {fact, explanation = '', advice} = finding;
+          const where = languages.length < timings.length ? ` (in ${namesOf(languages)})` : '';
+          add('warning', finding.path, `${fact}${explanation ? `: ${explanation}` : ''}${where}. ${advice}`, {fact, explanation, advice});
         }
         break;
       }

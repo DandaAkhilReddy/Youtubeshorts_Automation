@@ -579,8 +579,9 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     expect(warnings({...tight, steps: [badge('leader'), glow]})).toEqual([]);
     const found = warnings({...tight, steps: [badge('leader'), ping]});
     expect(found).toHaveLength(1);
+    // What is drawn over what is said first; how far the box takes the badge, and what draws it larger, explain it.
     expect(found[0]).toMatch(
-      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1" just behind its head: it covers part of it while the box is drawn a little larger, as it is for a moment when a pulse step pings it\. Keep it to (\d) characters, or say it with the box's second line\.$/,
+      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1": it covers its line just behind the head while the box is drawn a little larger, as it is for a moment when a pulse step pings it\. Keep it to (\d) characters, or say it with the box's second line\.$/,
     );
     const room = Number(/Keep it to (\d) characters/.exec(found[0]!)![1]);
     expect(warnings({...tight, steps: [badge('leader'.slice(0, room)), ping]})).toEqual([]);
@@ -607,6 +608,42 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     // A fail alone draws nothing larger, and two moments are both named.
     expect(why({at: '@30%', do: 'fail', ids: ['c1']})).toEqual([]);
     expect(why({at: '@30%', do: 'pulse', ids: ['c1']}, {at: '@70%', do: 'send', path: ['b1', 'c1']})).toEqual(['when a message reaches it and when a pulse step pings it']);
+  });
+
+  it('says a crowding badge once on a board in several languages, with what draws its box larger in any of them', () => {
+    // The review's board: Hindi says "leader" right after the message is sent, so the badge is up when the message
+    // lands; English says it long after. Both ping the box later.
+    const board = story([
+      {
+        visual: {
+          type: 'diagram',
+          rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+          nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map(server),
+          edges: [
+            {from: 'b1', to: 'c1'},
+            {from: 'c1', to: 'e1'},
+            {from: 'd1', to: 'e1'},
+            {from: 'e1', to: 'f1'},
+          ],
+          steps: [
+            {at: 'go', do: 'send', path: ['b1', 'c1']},
+            {at: 'mark', do: 'badge', id: 'c1', text: 'leader'},
+            {at: 'ping', do: 'pulse', ids: ['c1']},
+          ],
+        },
+        narration: {
+          en: 'B1 {go}sends its log to C1, and a long while later, after a good many more words in this sentence, C1 is {mark}marked as the leader, and then, after a few more words, it is {ping}pinged.',
+          hi: 'B1 अपना log C1 को भेजता है {go}और {mark}C1 leader बन जाता है, फिर बहुत देर बाद, कई और शब्दों के बाद, उसे {ping}ping किया जाता है।',
+        },
+      },
+    ]);
+    const crowds = 'scenes[0].visual.steps[1]: the badge "leader" on "c1" crowds the arrow between it and "b1": it covers its line just behind the head while the box is drawn a little larger, as it is for a moment';
+    const advice = "Keep it to 4 characters, or say it with the box's second line.";
+    // Each language alone tells it its own way.
+    expect(said(board, 0, {timing: estimateTiming(board, 'en')})).toEqual([`${crowds} when a pulse step pings it. ${advice}`]);
+    expect(said(board, 0, {timing: estimateTiming(board, 'hi')})).toEqual([`${crowds} when a message reaches it and when a pulse step pings it. ${advice}`]);
+    // Together they are one problem, said once, true in both: it holds in every language, so none is named.
+    expect(said(board)).toEqual([`${crowds} when a message reaches it and when a pulse step pings it. ${advice}`]);
   });
 
   it('warns about a message label drawn over the tick a message before it left', () => {

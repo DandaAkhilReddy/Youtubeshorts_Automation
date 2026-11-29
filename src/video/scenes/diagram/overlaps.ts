@@ -50,7 +50,7 @@ export type Covered =
  */
 export type SwellCause = 'message' | 'ping' | 'recover' | 'set';
 /** Every cause, in the order they are named. */
-const SWELL_CAUSES: readonly SwellCause[] = ['message', 'ping', 'recover', 'set'];
+export const SWELL_CAUSES: readonly SwellCause[] = ['message', 'ping', 'recover', 'set'];
 
 /**
  * Two things that are on screen together, one drawn over the other. `step` is an
