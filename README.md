@@ -96,7 +96,7 @@ The first five share one design and differ in background, colours, the shape of 
 | `pop` | Signal yellow with flat, bright boxes in thick black outlines and hard shadows, a heavy poster title, boxes that slam into place |
 | `glass` | Frosted-glass cards floating over a slow aurora, icons in glowing bubbles, messages as comets of light |
 | `blocks` | Raised 3D blocks on a pale floor that press down like keys when a message lands, chunky rounded lines and a friendly rounded title |
-| `sketch` | A whiteboard: boxes and arrows in hand-drawn marker lines that draw themselves in and keep a slight wobble, highlighter fills, hand-lettered text |
+| `sketch` | A whiteboard: boxes and arrows drawn in marker that draw themselves in and keep boiling slightly, highlighter washes, handwritten labels, the hook and the end card on sticky notes |
 | `vivid` | Boxes filled with deep colour gradients on near-black, joined by thick cables that light up as data streams through them, a wide heavy title |
 
 To compare them on a real video:
