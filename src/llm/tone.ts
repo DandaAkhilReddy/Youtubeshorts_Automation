@@ -29,7 +29,8 @@ export type Tone = {
 export const TONES: Record<ToneId, Tone> = {
   teacher: {
     id: 'teacher',
-    speaker: 'A calm, patient teacher who makes the idea click: warm, clear and encouraging.',
+    // The channel's own voice, as the guide's style lines describe it: every default video so far is in this tone.
+    speaker: 'A clear, energetic teacher who makes the idea click: friendly, direct and encouraging.',
     does: [
       'Starts from a concrete situation and builds the idea one step at a time, at the pace of the picture.',
       'Names the concept once it has been shown ("this is called round robin") and states its cost plainly.',

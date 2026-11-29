@@ -290,13 +290,14 @@ export const GUIDE_EXAMPLE_SCENE: Scene = {
 
 /**
  * The example scene's narration in the roast tone: the same picture, markers and
- * facts, about the same length, a jab at a decision and then the mechanism said
- * straight. A test holds it to the same checks as any narration.
+ * facts, within a tenth of the teacher version's length, with two jabs at
+ * decisions and the mechanism said straight between them. A test holds it to the
+ * same checks as any narration.
  */
 export const GUIDE_ROAST_NARRATION: Scene['narration'] = {
-  en: 'Pretending servers never crash is the real bug. Server two just {crash}crashed. The load balancer keeps sending {health}health checks. Server two stays silent, so the balancer {stops}stops sending it traffic. Requests flow to the {others}healthy servers, and users never notice.',
-  hi: 'Servers कभी crash नहीं होंगे, ये सोचना ही असली bug है। Server two अभी {crash}crash हुआ। Load balancer हर server को {health}health checks भेजता रहता है। Server two चुप, तो balancer उसे traffic भेजना {stops}बंद कर देता है। Requests {others}healthy servers पर जाती हैं, users को पता भी नहीं चलता।',
-  te: 'Servers ఎప్పటికీ crash అవ్వవు అనుకోవడమే bug. Server two {crash}crash అయింది. Load balancer ప్రతి server కి {health}health checks పంపుతూ ఉంటుంది. Server two reply ఇవ్వదు, కాబట్టి balancer దానికి traffic {stops}ఆపేస్తుంది. Requests {others}healthy servers కి వెళ్తాయి, users కి తేడా కూడా తెలియదు.',
+  en: "Servers crash. Pretending they won't is the real bug. Server two {crash}crashed. The balancer sends {health}health checks, hears nothing, and {stops}stops sending it traffic. Requests flow to the {others}healthy servers, and users never notice. Skip the health checks, and they will.",
+  hi: 'Servers crash होते हैं। नहीं होंगे, ये मानना ही असली bug है। Server two {crash}crash हो गया। Balancer {health}health checks भेजता है, जवाब नहीं आता, तो उसका traffic {stops}बंद कर देता है। Requests {others}healthy servers पर जाती हैं, users को पता भी नहीं चलता। Health checks हटाइए, फिर पता चलेगा।',
+  te: 'Servers crash అవుతాయి. అవ్వవు అనుకోవడమే అసలు bug. Server two {crash}crash అయింది. Balancer {health}health checks పంపుతుంది, reply రాదు, కాబట్టి దానికి traffic {stops}ఆపేస్తుంది. Requests {others}healthy servers కి వెళ్తాయి, users కి తేడా కూడా తెలియదు. Health checks తీసేయండి, అప్పుడు తెలుస్తుంది.',
 };
 
 /** YouTube text that goes with the example, one per language, showing the title conventions. */
@@ -719,9 +720,10 @@ The same scene in the roast tone. The visual and its steps are exactly the ones 
 
 ${codeBlock(GUIDE_ROAST_NARRATION)}
 
-- The jab is aimed at a decision, assuming a server never crashes, and never at the viewer or anyone else. It is spoken while the new picture builds itself, so the screen is not still for it.
-- Right after it the mechanism is said straight: the health checks, the traffic taken away, the requests that go on to the healthy servers.
-- The same four markers in the same order, before the same English terms, and each narration is about as long as its teacher version.
+- Two jabs, both at decisions: designing as if servers never crash, and leaving out the health checks. Neither is aimed at the viewer or at anyone else, and both are true as spoken.
+- The first is said while the new picture builds itself and the second while the last requests travel, so the screen is never still for a joke.
+- Between them the mechanism is said straight: the crash, the health checks, the traffic taken away, the requests that go on to the healthy servers, the users who never notice.
+- The same four markers in the same order, before the same English terms, and each narration is within a tenth of its teacher version's length.
 
 ## 14. Checklist
 
