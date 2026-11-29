@@ -9,7 +9,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND, TEMPLATE_IDS} from '../../src/core/brand';
 import {LANGUAGES, type Language} from '../../src/core/languages';
-import {resolveStoryboard, type CaptionPage} from '../../src/core/resolve';
+import {splitWords} from '../../src/core/narration';
+import {buildCaptionPages, resolveStoryboard, type CaptionPage} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import {Captions} from '../../src/video/chrome/Captions';
@@ -97,10 +98,15 @@ function expectFits(layout: CaptionLayout, what: string): void {
 /**
  * A page of narration laid out as the whiteboard lays it out, held to everything a page may not do, with its words
  * as wide as Chrome sets them wherever it has measured them. Whatever the narration says: a word nobody measured
- * and a page too long for one large line are both allowed, since the layout shrinks or breaks such a page.
+ * and a page too long for one large line are both allowed, since the layout shrinks or breaks such a page. So is a
+ * page of nothing but the punctuation that closes a clause (a lone "..." or "।"): the board writes nothing for it.
  */
 function expectPageFits(texts: readonly string[], what: string): CaptionLayout {
   const layout = layoutCaptions(texts, CAPTIONS);
+  if (texts.every((text) => captionText(text) === '')) {
+    expect(layout.lines, what).toEqual([]);
+    return layout;
+  }
   expectFits(layout, what);
   for (const real of realWidths(layout, 'counted')) expect(real + 2 * layout.reach, what).toBeLessThanOrEqual(CAPTIONS.width);
   return layout;
@@ -210,6 +216,24 @@ describe('whiteboard captions: laying out a page', () => {
     const pages = storyboardFiles().flatMap(pagesOf);
     expect(new Set(pages.map((entry) => entry.language))).toEqual(new Set(LANGUAGES));
     for (const shown of pages) expectPageFits(shown.page.words.map((word) => word.text), shownAs(shown));
+  });
+
+  it('passes a page of clause punctuation alone with nothing written on it, as the board writes nothing for it', () => {
+    applyTemplate('sketch');
+    // A lone "..." or a Devanagari full stop ("।") after a space is a word of its own, and a page can hold nothing else: the sentence before
+    // it ended a page, or filled one. Narration like this is valid, so a storyboard with it must not fail npm test.
+    const narration: Array<[Language, string]> = [
+      ['en', 'Every user sees an error. ... Then it goes viral.'],
+      ['hi', 'हर user को error दिखता है ।'],
+    ];
+    for (const [language, text] of narration) {
+      const words = splitWords(text).map((word, index) => ({text: word.text, start: 1 + index * 0.4, end: 1.3 + index * 0.4}));
+      const pages = buildCaptionPages({language, source: 'estimate', scenes: [{start: 0, end: 20, cueTimes: {}, words}]});
+      const alone = pages.filter((shown) => shown.words.every((word) => captionText(word.text) === ''));
+      expect(alone.length, text).toBeGreaterThan(0);
+      for (const shown of pages) expectPageFits(shown.words.map((word) => word.text), `${language} "${shown.words.map((word) => word.text).join(' ')}"`);
+      for (const shown of alone) expect(draw(SketchCaptions, [shown], language, shown.from + 1)).toBe('');
+    }
   });
 
   it('checks a page with words Chrome has not measured against the font tables, so a new storyboard needs no browser', () => {
