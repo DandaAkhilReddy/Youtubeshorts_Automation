@@ -17,7 +17,7 @@ topic ──▶ storyboard ──▶ voice-over ──▶ timeline ──▶ ani
 | ElevenLabs API key | Voice-over in three languages | `.env` locally, a repository secret in GitHub Actions, a network secret in the Claude Code cloud environment |
 | Claude API key (or Claude through Microsoft Foundry) | Writing a storyboard when a topic has none yet | Repository secret. Not needed if you write storyboards yourself or in a Claude Code session |
 | YouTube Data API OAuth client + one refresh token per channel | Uploading | Repository secrets. One-time setup: [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md) |
-| A OneDrive (personal, or in a tenant you own) and an app registration | Where the week's videos wait for your approval | Repository secrets. One-time setup: [docs/ONEDRIVE_SETUP.md](docs/ONEDRIVE_SETUP.md) |
+| Your personal Microsoft account's OneDrive (never an employer's) and an app registration | Where the week's videos wait for your approval | Repository secrets. One-time setup: [docs/ONEDRIVE_SETUP.md](docs/ONEDRIVE_SETUP.md) |
 | Node 22 and ffmpeg | Running anything | Your machine or the CI runner |
 
 ## Quick start
@@ -64,8 +64,8 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 | `npm run yts -- week plan [--week <w>] [--days <d>] [--topics <ids>]` | Which topic goes out when in a week, without making anything (free) |
 | `npm run yts -- week produce [--week <w>] [--days <d>] [--topics <ids>] [--dry-run \| --silent]` | Makes a week and puts every video in storage for review. Spends voice credits unless `--silent` |
 | `npm run yts -- week status [--week <w>]` | Every video of a week and whether it waits for you, is approved, skipped or on YouTube |
-| `npm run yts -- week approve <videos...>` / `week skip <videos...>` | Moves videos to Approved (they will be posted) or Skipped (never posted) |
-| `npm run yts -- publish [--dry-run]` | Uploads the approved videos that are due, scheduled for their times, and checks that earlier ones went public |
+| `npm run yts -- week approve <videos...>` / `week skip <videos...>` | Moves videos to Approved (they will be posted) or Skipped (never posted; an uploaded one is taken off its schedule until its time) |
+| `npm run yts -- publish [--dry-run]` | Uploads the approved videos that are due, scheduled for their times, takes off their schedule the ones moved out of Approved, and checks that earlier ones went public. The "Publish approved Shorts" workflow is the usual way; a run here takes the same lease |
 | `npm run yts -- storage` | Checks that OneDrive (or the local folder) can be reached and written |
 | `npm run yts -- topics [--next]` | The curriculum and what is published |
 | `npm run yts -- voices` / `credits` | Voices in your ElevenLabs account / credits left |
@@ -139,11 +139,13 @@ every 6 hours  publish.yml    Approved and due within 36 h -> verify again -> up
                               -> ledger -> Posted/; afterwards check that it went public
 ```
 
-- **The week.** 7 days times the configured languages, one video per channel per day by default (`schedule.perChannelPerDay`), each language at its own local time (`schedule.publishAt`: Hindi 19:00, Telugu 19:30, English 20:30 in Asia/Kolkata). Topics come in curriculum order, leaving out what is published or planned, after any you list in `content/weeks/overrides.json`. One topic goes out on one day in every language.
+- **The week.** 7 days times the configured languages, one video per channel per day by default (`schedule.perChannelPerDay`), each language at its own local time (`schedule.publishAt`: Hindi 19:00, Telugu 19:30, English 20:30 in Asia/Kolkata). Topics come in curriculum order, leaving out what is published or planned, after any you list in `content/weeks/overrides.json`. Normally one topic goes out on one day in every language; a channel that still lacks a topic (its video there was missed, or the slot was kept free for you) gets it on its next day, so no channel is left without a video.
+- **Your own videos.** `schedule.reserved` keeps chosen slots free, for example `[{"weekday": "sunday", "languages": ["en"], "note": "owner's on-camera video"}]`: nothing is planned, made or posted there, and the week's README.txt and `week status` say which slots are yours. Empty by default.
 - **Storage.** `YouTube Shorts/2026-W49/Review`, `Approved`, `Posted`, `Skipped` in your OneDrive, with a `README.txt` that says how to approve and lists the week. Files are named so they sort by date on a phone: `2026-11-30 Mon 1 EN Load Balancing.mp4`, with the captions (`.srt`) and a small `.json` (title, description, publish time) next to each. A local folder works the same way (`storage.backend: "local"`).
-- **Your decision is the folder.** Only a video in Approved is posted. One still in Review at its time is missed and never posted; its topic comes back later. You can also approve through Claude (`approve_slots`) or `npm run yts -- week approve`. The routine is in [docs/WEEKLY_REVIEW.md](docs/WEEKLY_REVIEW.md).
+- **Your decision is the folder, until the video's time.** Only a video in Approved is posted. One still in Review at its time is missed and never posted; its topic comes back later. One moved out of Approved after its upload (to Skipped, or back to Review) is taken off YouTube's schedule by the next publish run, and stays private. You can also decide through Claude (`approve_slots`, `skip_slots`) or `npm run yts -- week approve`. The routine is in [docs/WEEKLY_REVIEW.md](docs/WEEKLY_REVIEW.md).
 - **The record.** `content/weeks/<week>.json` (committed by the workflows next to the ledger, and copied into the week's folder) holds the plan and what became of every video. A run that stops is continued by the next one; nothing is made or posted twice. The ledger is written the moment an upload succeeds.
-- **Safety before every upload.** The file must be byte for byte the one that was made, its storyboard and look unchanged, and it must pass the 59-second gate again; the channel id must be configured; the day's YouTube quota (costs in `quota` in the config) must hold it. After its time, a video that YouTube did not make public fails the run once, with what to do, and is never uploaded again.
+- **Safety before every upload.** The file must be byte for byte the one that was made, with a voice, its storyboard and look unchanged, and it must pass the 59-second gate again; it must still be in Approved right before the upload; the channel id must be configured; the day's YouTube quota (costs in `quota` in the config) must hold it. One publish run uploads at a time, wherever it runs (a lease in OneDrive). An upload that reached YouTube but ended in an error is recorded like any other, so it is never uploaded again. After its time, a video that YouTube did not make public fails the run once, with what to do.
+- **Before anything is paid for.** The weekly run reaches OneDrive first, and checks for each language that its channel id is set and its YouTube token belongs to that channel; a language that could not be published is not made.
 
 Secrets for these workflows, under **Settings > Secrets and variables > Actions**:
 
@@ -151,10 +153,10 @@ Secrets for these workflows, under **Settings > Secrets and variables > Actions*
 | --- | --- | --- |
 | `ELEVENLABS_API_KEY`, `ANTHROPIC_API_KEY` | weekly | As for the daily job below |
 | `ONEDRIVE_CLIENT_ID`, `ONEDRIVE_REFRESH_TOKEN` | weekly, publish | From [docs/ONEDRIVE_SETUP.md](docs/ONEDRIVE_SETUP.md). The sign-in lasts about 90 days; set the variable `ONEDRIVE_SIGNED_IN` to its date and the runs warn two weeks ahead |
-| `ONEDRIVE_TENANT_ID`, `ONEDRIVE_CLIENT_SECRET` | weekly, publish | Only for the app-only sign-in to a Microsoft 365 tenant you own (or no secret at all, with a federated credential) |
-| `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN_EN`, `YT_REFRESH_TOKEN_HI`, `YT_REFRESH_TOKEN_TE` | publish | As for the daily job below |
+| `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN_EN`, `YT_REFRESH_TOKEN_HI`, `YT_REFRESH_TOKEN_TE` | weekly (checks only), publish | As for the daily job below |
+| `ONEDRIVE_TENANT_ID`, `ONEDRIVE_CLIENT_SECRET` | weekly, publish | Not for the personal OneDrive: only for an app-only sign-in to a Microsoft 365 tenant of the channel's own ([docs/ONEDRIVE_SETUP.md](docs/ONEDRIVE_SETUP.md) section 7) |
 
-The weekly run takes about an hour or two for 21 videos (its limit is four hours, and a Saturday-morning run continues one that stopped). Starting **Weekly Shorts** by hand takes a week, days, topics, languages, a dry run (makes the videos without storing or recording anything) and a free preview without a voice. **Publish approved Shorts** takes a dry run.
+The weekly run takes about an hour or two for 21 videos (it starts no new video after 195 minutes, so it can record what it made before its limit, and a Saturday-morning run continues one that stopped). Starting **Weekly Shorts** by hand takes a week, days, topics, languages, a dry run (makes the videos without storing or recording anything) and a free preview without a voice. **Publish approved Shorts** takes a dry run.
 
 ## Posting every day
 
@@ -207,8 +209,8 @@ npm run mcp
 | `produce_short` | Voice, render, mix, verify. `voice: "tts"` spends credits and needs `confirmSpend: true` unless that narration is already recorded; `"cached"` only reuses a recording; `"silent"` makes a free preview |
 | `verify_short` | The 59.000 s gate |
 | `upload_short` | Uploads to YouTube; requires `confirm: true` |
-| `week_status` | A week of the schedule: every video, its time and state, as OneDrive has it now |
-| `approve_slots`, `skip_slots` | Move videos of a week to Approved or Skipped; approving requires `confirm: true` |
+| `week_status` | A week of the schedule: every video, its time and state, as OneDrive has it now, and the slots kept free for your own videos |
+| `approve_slots`, `skip_slots` | Move videos of a week to Approved or Skipped; approving requires `confirm: true`. An uploaded video can be skipped until its time |
 
 ## Claude Code cloud environment
 

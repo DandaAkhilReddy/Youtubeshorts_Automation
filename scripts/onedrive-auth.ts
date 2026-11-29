@@ -3,13 +3,14 @@
  * docs/ONEDRIVE_SETUP.md explains the steps around it.
  *
  *   npx tsx scripts/onedrive-auth.ts
- *   npx tsx scripts/onedrive-auth.ts --client-id <app id> --tenant common
+ *   npx tsx scripts/onedrive-auth.ts --client-id <app id>
  *
  * It shows a short code, you enter it at microsoft.com/devicelogin (on your
- * phone or this computer) and sign in to the Microsoft account whose OneDrive
- * the videos go to. It then checks that it can write there, makes the folder
- * the jobs use, and prints the refresh token to store as a GitHub secret.
- * Nothing is written to disk.
+ * phone or this computer) and sign in with your personal Microsoft account,
+ * the one whose OneDrive the videos go to. It then checks that it can write
+ * there, makes the folder the jobs use, and prints the refresh token to store
+ * as a GitHub secret. Nothing is written to disk. A work or school account is
+ * refused: the channel's OneDrive is the owner's personal one.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,7 +40,7 @@ async function main(): Promise<void> {
     .name('onedrive-auth')
     .description('One-time OneDrive sign-in for the weekly jobs. Prints a refresh token; writes nothing to disk.')
     .option('--client-id <id>', `the Application (client) id of your app registration (default: ${ONEDRIVE_ENV.clientId})`)
-    .option('--tenant <tenant>', '"common" for a personal or work account (default), "consumers" for personal only, or your tenant id')
+    .option('--tenant <tenant>', 'the sign-in authority (default: storage.onedrive.tenant in config/channel.json, "consumers": personal Microsoft accounts only)')
     .parse()
     .opts<{clientId?: string; tenant?: string}>();
 
@@ -74,7 +75,7 @@ async function main(): Promise<void> {
       clientId,
       onPrompt: (prompt) => {
         console.log(`\n${prompt.message}\n`);
-        console.log('Sign in with the Microsoft account whose OneDrive the videos should go to: your personal account, or one in a tenant you own. Not your employer\'s.');
+        console.log('Sign in with your personal Microsoft account: the one whose OneDrive gets the videos. Not a work or school account.');
         console.log(`Waiting for you to finish (${Math.round(prompt.expiresInSeconds / 60)} minutes at most)...`);
       },
     },
@@ -91,11 +92,20 @@ async function main(): Promise<void> {
     throw new Stop(`Signed in, but the OneDrive could not be used with the new token, so the token is not shown.\n${error instanceof Error ? error.message : String(error)}`);
   }
 
+  // The channel's OneDrive is the owner's personal one; a token for a work or school OneDrive is not handed out.
+  if (!/\(personal,/.test(found)) {
+    throw new Stop(
+      `Signed in, but this is not a personal OneDrive: ${found}\n` +
+        'The channel\'s videos go to your personal Microsoft account\'s OneDrive, never to a work or school (employer\'s) one. ' +
+        `Run this again and sign in with your personal account (${SETUP_DOC}). The token is not shown.`,
+    );
+  }
+
   const today = todayIn(config.schedule.timezone, new Date());
   const renewBy = addDays(today, REFRESH_TOKEN_DAYS - 10);
   console.log(`
 Connected. ${found}
-${/\(business/.test(found) ? '\nThis is a work or school OneDrive. Use one in a tenant you own (for example your own domain\'s), never your employer\'s: the videos and the token would live under their rules.\n' : ''}
+
 Refresh token. Treat it like a password: it is shown once and saved nowhere.
 
   ${refreshToken}
@@ -103,7 +113,7 @@ Refresh token. Treat it like a password: it is shown once and saved nowhere.
 What to do with it, on GitHub > your repository > Settings > Secrets and variables > Actions:
   1. Secrets tab > New repository secret
        ${ONEDRIVE_ENV.refreshToken}   the token above
-       ${ONEDRIVE_ENV.clientId}       ${clientId}${tenant !== 'common' ? `\n       ${ONEDRIVE_ENV.tenantId}       ${tenant}` : ''}
+       ${ONEDRIVE_ENV.clientId}       ${clientId}${!['common', 'consumers'].includes(tenant) ? `\n       ${ONEDRIVE_ENV.tenantId}       ${tenant}` : ''}
   2. Variables tab > New repository variable
        ${ONEDRIVE_ENV.signedIn}       ${today}
      With it, the jobs warn two weeks before this sign-in runs out.

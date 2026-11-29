@@ -13,15 +13,17 @@ name: Weekly Shorts
 #   ANTHROPIC_API_KEY       writes the storyboard when a topic has none yet
 #                           (or ANTHROPIC_FOUNDRY_API_KEY and ANTHROPIC_FOUNDRY_RESOURCE
 #                           when llm.provider in config/channel.json is "foundry")
-#   OneDrive, one of these sets (storage.onedrive.auth in config/channel.json):
-#     "delegated":          ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN (from scripts/onedrive-auth.ts)
-#     "app", with a secret: ONEDRIVE_CLIENT_ID, ONEDRIVE_TENANT_ID, ONEDRIVE_CLIENT_SECRET
-#     "app", no secret:     ONEDRIVE_CLIENT_ID, ONEDRIVE_TENANT_ID, and a federated credential
-#                           in Entra that trusts this repository's default branch
+#   YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN_EN, YT_REFRESH_TOKEN_HI, YT_REFRESH_TOKEN_TE
+#                           nothing is uploaded here: before anything is paid for, each language's
+#                           token is checked against youtube.channels.<language>.channelId, and a
+#                           language whose videos could not be published is not made
+#   ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN
+#                           the owner's personal OneDrive, from scripts/onedrive-auth.ts
+#                           (docs/ONEDRIVE_SETUP.md; app-only for a Microsoft 365 tenant is in its section 7)
 # Repository variables ("Variables" tab), all optional:
 #   ONEDRIVE_SIGNED_IN      the date scripts/onedrive-auth.ts printed; runs warn two weeks
-#                           before that sign-in runs out (it lasts about 90 days)
-#   ONEDRIVE_DRIVE          app-only: users/<you@yourdomain>, drives/<id> or sites/<id>
+#                           before that sign-in runs out (it lasts about 90 days), and the
+#                           weekly run fails, so that GitHub emails you, from a week before
 #   YTS_LLM_MAX_TOKENS, YTS_LLM_FALLBACK, YTS_FOUNDRY_FALLBACK_MODEL   as in daily.yml
 # See docs/ONEDRIVE_SETUP.md and docs/WEEKLY_REVIEW.md.
 
@@ -66,10 +68,10 @@ concurrency:
   group: shorts-schedule
   cancel-in-progress: false
 
+# Read and push the week's record. No id-token: the personal OneDrive signs in with its stored
+# refresh token (docs/ONEDRIVE_SETUP.md section 7 says what to add for app-only).
 permissions:
   contents: write
-  # Only the app-only OneDrive sign-in without a secret uses it, to ask GitHub for a token Entra trusts.
-  id-token: write
 
 jobs:
   mode:
@@ -93,8 +95,9 @@ jobs:
     needs: mode
     if: needs.mode.outputs.mode == 'review'
     runs-on: ubuntu-latest
-    # 21 videos take about an hour to voice and render. A run that reaches this limit is
-    # continued by the next one (the Saturday run, or a manual one), which makes only what is missing.
+    # 21 videos take about an hour to voice and render. "Make the week" stops starting videos after
+    # 195 minutes and is stopped at 215, which leaves time for the steps after it to record what was
+    # made and keep the voice takes. The next run (Saturday's, or one by hand) makes only what is missing.
     timeout-minutes: 240
     steps:
       # The week's record on the default branch is what publish.yml reads. A week made from any
@@ -160,8 +163,14 @@ jobs:
           restore-keys: voice-takes-
 
       - name: Make the week
+        timeout-minutes: 215
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_EN: ${{ secrets.YT_REFRESH_TOKEN_EN }}
+          YT_REFRESH_TOKEN_HI: ${{ secrets.YT_REFRESH_TOKEN_HI }}
+          YT_REFRESH_TOKEN_TE: ${{ secrets.YT_REFRESH_TOKEN_TE }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_FOUNDRY_API_KEY: ${{ secrets.ANTHROPIC_FOUNDRY_API_KEY }}
           ANTHROPIC_FOUNDRY_RESOURCE: ${{ secrets.ANTHROPIC_FOUNDRY_RESOURCE }}
@@ -188,7 +197,7 @@ jobs:
           if [ -n "$OPTIONAL_FOUNDRY_FALLBACK_MODEL" ]; then export YTS_FOUNDRY_FALLBACK_MODEL="$OPTIONAL_FOUNDRY_FALLBACK_MODEL"; fi
 
           # The "=" form keeps a value that starts with a dash from being read as another option.
-          args=()
+          args=(--stop-after=195)
           if [ -n "$INPUT_WEEK" ]; then args+=("--week=$INPUT_WEEK"); fi
           if [ -n "$INPUT_DAYS" ]; then args+=("--days=$INPUT_DAYS"); fi
           if [ -n "$INPUT_TOPICS" ]; then args+=("--topics=$INPUT_TOPICS"); fi

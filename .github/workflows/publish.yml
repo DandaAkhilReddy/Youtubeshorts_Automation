@@ -11,19 +11,23 @@ name: Publish approved Shorts
 #
 # Needs these repository secrets (Settings -> Secrets and variables -> Actions):
 #   YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN_EN, YT_REFRESH_TOKEN_HI, YT_REFRESH_TOKEN_TE
-#   OneDrive, the same set as weekly.yml:
-#     "delegated":          ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN
-#     "app", with a secret: ONEDRIVE_CLIENT_ID, ONEDRIVE_TENANT_ID, ONEDRIVE_CLIENT_SECRET
-#     "app", no secret:     ONEDRIVE_CLIENT_ID, ONEDRIVE_TENANT_ID, and a federated credential
-# Repository variables, optional: ONEDRIVE_SIGNED_IN, ONEDRIVE_DRIVE (see weekly.yml).
+#   ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN   the owner's personal OneDrive (see weekly.yml)
+# Repository variable, optional: ONEDRIVE_SIGNED_IN (see weekly.yml).
 # And youtube.channels.<language>.channelId in config/channel.json: a scheduled upload is
 # refused for a channel the config does not name. See docs/WEEKLY_REVIEW.md and docs/YOUTUBE_SETUP.md.
+#
+# Until a video's time, the folder stays the owner's decision: a video moved out of Approved after
+# its upload (to Skipped, or back to Review) is taken off YouTube's schedule by the next run.
+# A run takes a lease in the storage first (.publish-lock), so it never uploads at the same time as
+# another run, including one started with "npm run yts -- publish" on a computer.
 
 on:
   schedule:
-    # Every six hours at :41 (06:11, 12:11, 18:11 and 00:11 IST). A run with nothing due ends in a
-    # minute without touching YouTube. More than one run a day gives a video approved late on
-    # the day before its time a chance to make it, and a failed run a second chance.
+    # Every six hours at :41 (06:11, 12:11, 18:11 and 00:11 IST). A run with nothing due reads the
+    # week's record in storage and ends in a minute, without touching YouTube or writing anything.
+    # More than one run a day gives a video approved late on the day before its time a chance to make
+    # it, a skip after the upload a chance to be honoured before the video's time, and a failed run a
+    # second chance.
     - cron: '41 0,6,12,18 * * *'
   workflow_dispatch:
     inputs:
@@ -38,10 +42,9 @@ concurrency:
   group: shorts-schedule
   cancel-in-progress: false
 
+# Read and push the ledger and the week's record. No id-token (see weekly.yml).
 permissions:
   contents: write
-  # Only the app-only OneDrive sign-in without a secret uses it.
-  id-token: write
 
 jobs:
   mode:

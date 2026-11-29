@@ -2,22 +2,22 @@
 
 Every week works the same way:
 
-1. **Friday evening** the weekly job makes next week's videos: 7 days, every language, 21 videos with one video per channel per day. They land in your OneDrive, in `YouTube Shorts/<week>/Review`.
+1. **Friday evening** the weekly job makes next week's videos: 7 days, every language, one video per channel per day (21 videos, fewer when you keep slots free for your own videos). They land in your OneDrive, in `YouTube Shorts/<week>/Review`.
 2. **Over the weekend** you watch them on your phone and move the ones you want posted to `Approved`, and the ones you do not to `Skipped`.
-3. **From Monday** the publish job uploads each approved video a day or so ahead of its time, private and scheduled, and YouTube makes it public at that time. Nothing you did not approve is ever posted.
+3. **From the day before each video's time** the publish job uploads each approved video, private and scheduled, and YouTube makes it public at its time. Monday's videos go up on Sunday around midday (India time), while you may still be reviewing the rest of the week. Nothing you did not approve is ever posted.
 
 This page is the routine, written for the OneDrive app on a phone. The one-time setup is in [ONEDRIVE_SETUP.md](ONEDRIVE_SETUP.md) and [YOUTUBE_SETUP.md](YOUTUBE_SETUP.md).
 
 ## The weekend, step by step
 
 1. Open the **OneDrive** app. Go to **YouTube Shorts**, then the folder of next week, for example **2026-W50** (weeks are numbered the ISO way; the folder with the highest number is next week).
-2. Open **README.txt** if you want the list of the week: each video's day, time, language and state.
+2. Open **README.txt** if you want the list of the week: each video's day, time, language and state, the slots kept free for your own videos, and from when the first videos can be uploaded.
 3. Open **Review**. The videos are sorted by day: `2026-12-07 Mon 1 EN Load Balancing.mp4`, then the Hindi and Telugu ones of the same day. Tap one to watch it.
 4. For each video, decide:
    - **Post it:** tap the three dots (or long-press it) > **Move** > go up to the week's folder > **Approved** > **Move here**.
    - **Do not post it:** the same, into **Skipped**.
-   - Move only the `.mp4`. The `.srt` (captions) and `.json` (title, description, time) next to it follow on their own.
-5. That is all. You can change your mind until the video is uploaded: move it from Approved to Skipped or back.
+   - Move only the `.mp4`. The `.srt` (captions) and `.json` (title, description, time) next to it are moved after it by the publish job, the next time it looks at that week.
+5. That is all. You can change your mind until the video's time, also after it was uploaded (see "When things go out").
 
 You can select several videos at once (long-press one, then tap the others) and move them together.
 
@@ -37,7 +37,7 @@ npm run yts -- week skip 2026-12-09-1-hi          # one video, by the id week st
 npm run yts -- week skip load-balancing           # a topic in every language
 ```
 
-A selector is a slot id, a day (`mon` or `2026-12-07`), a language (`en`, `hi`, `te`), a topic id, or `all`; join two with `/` to mean both. From Friday to Sunday the commands work on the coming week; add `--week 2026-W50` for another.
+A selector is a slot id, a day (`mon` or `2026-12-07`), a language (`en`, `hi`, `te`), a topic id, or `all`; join two with `/` to mean both. From Friday to Sunday the commands work on the coming week; add `--week 2026-W50` for another. An approval closer than `minLeadMinutes` (20) to the video's time is refused: the upload could not finish before it.
 
 ## When things go out
 
@@ -49,17 +49,34 @@ A selector is a slot id, a day (`mon` or `2026-12-07`), a language (`en`, `hi`, 
 
 The times, the zone and the number of videos a day are in `config/channel.json` under `schedule` (section "Settings" below).
 
-The publish job runs every six hours. It uploads an approved video when its time is less than 36 hours away, so most videos are on YouTube, private and scheduled, a day before they go public. After the upload the files move to **Posted**.
+The publish job runs every six hours (06:11, 12:11, 18:11 and 00:11 India time). It uploads an approved video once its time is less than 36 hours away, so each day's videos go up around midday the day before: Monday's on Sunday at about 12:11. After the upload the files move to **Posted**, and the video waits on YouTube, private, until its time.
 
-- **Approving late?** A video approved less than about seven hours before its time may miss its slot. Run it by hand: GitHub > **Actions** > **Publish approved Shorts** > **Run workflow**, or `npm run yts -- publish`.
-- **Changed your mind about a video in Posted?** It is already on YouTube. Open it in YouTube Studio and set it to Private (or delete it) before its time.
-- **A video went out with a mistake?** Take it down in YouTube Studio. The ledger keeps it as published, so it is not uploaded again.
+- **Changed your mind after the upload?** Until the video's time the folder still decides. Move it from Posted to **Skipped** (or back to Review), and the next publish run takes it off YouTube's schedule: it stays private on YouTube and does not go public. Move it back to Approved before its time and it is scheduled again. `week skip` does the same. The job runs every six hours, so when the time is closer than that, also set the video to Private in YouTube Studio yourself, or start the job by hand (next point).
+- **Approving late?** A video approved less than about seven hours before its time may miss its slot. Start the job by hand: GitHub > **Actions** > **Publish approved Shorts** > **Run workflow**. It waits for any run already going, so nothing is posted twice. (`npm run yts -- publish` on a computer works too and takes the same lease in OneDrive, but the GitHub button is the one to use: it also records what it posted in the repository.)
+- **After the video's time** it is public, and moving files does not take it down. Take it down in YouTube Studio. The ledger keeps it as published, so it is not uploaded again. If you moved it to Skipped after the last publish run before its time, the next run fails once to tell you it went public anyway.
+
+## Slots kept free for your own videos
+
+When you record a video yourself, for example one on camera every Sunday, keep its slot free: the weekly job then plans and makes nothing there, and the publish job never touches it. You upload your own video in YouTube Studio as usual. In `config/channel.json`:
+
+```json
+"schedule": {
+  "reserved": [{"weekday": "sunday", "languages": ["en"], "note": "owner's on-camera video"}]
+}
+```
+
+- `weekday`: `monday` to `sunday`.
+- `languages`: the channels whose slot is kept free that day, for example `["en"]` or `["en", "hi"]`.
+- `note`: what it is for. The week's README.txt lists these slots under **KEPT FREE FOR YOUR OWN VIDEOS**, and `week status` and the `week_status` tool show them too.
+- `index` (optional): with more than one video a day per channel, which one to keep free (1 is the earliest). Left out, every video of that day in those languages.
+
+The default is an empty list: nothing is kept free until you add a slot. A channel with a slot kept free uses one topic less that week, so from then on it runs a topic behind the other channels; every topic still goes out on every channel. A reservation added after a week was made also counts: a video already made for that slot is not posted (it shows as "not posted: the slot is kept free"), and one already uploaded stays as it is.
 
 ## Choosing next week's topics
 
-The weekly job takes topics in the order of `content/curriculum.json`, leaving out those already published or planned. To put your own first:
+The weekly job takes topics in the order of `content/curriculum.json`, leaving out those already published or planned. Each channel is filled on its own: when a topic is still missing on one channel (its video there was missed, or that day was kept free for you), that channel gets it on its next day while the others go on with the next topic, so no channel is left without a video. To put your own topics first:
 
-- add them to `content/weeks/overrides.json`, by week:
+- add them to `content/weeks/overrides.json`, by week, before Friday's run:
 
   ```json
   {"2026-W50": ["tool-call-evals", "agent-loop"]}
@@ -67,19 +84,28 @@ The weekly job takes topics in the order of `content/curriculum.json`, leaving o
 
 - or, when you run **Weekly Shorts** by hand, list them in **topics**.
 
-`npm run yts -- week plan` shows what next week would hold, without making anything. A topic you skipped is not planned again by itself; put it in the list to have it made again (after fixing its storyboard, for example). A missed topic comes back on its own.
+A topic you list after Friday goes on a day of that week that you skipped: skip the day's videos (on the phone, or `week skip <day>`), then run **Weekly Shorts** by hand with the topic. It is made into Review like the others. When the week has no free or skipped day for it, the run says so and makes nothing for it.
+
+`npm run yts -- week plan` shows what next week would hold, without making anything. A topic you skipped is not planned again by itself; put it in the list to have it made again in a later week (after fixing its storyboard, for example). A missed topic comes back on its own.
 
 ## If something goes wrong
 
-GitHub emails you when a run fails. The run's page on GitHub lists the problems at the top.
+GitHub emails you when a run fails. The run's page on GitHub lists the problems at the top. The week's README.txt also says when topics are running out, weeks ahead, and when the OneDrive sign-in is about to end.
 
 | What happened | What it means | Do this |
 | --- | --- | --- |
 | Weekly run failed with "Cannot open OneDrive" or `AADSTS700082` | The OneDrive sign-in is missing or ran out (it lasts 90 days). Nothing was made, so no credits were spent | Sign in again: [ONEDRIVE_SETUP.md](ONEDRIVE_SETUP.md) section 6, then run **Weekly Shorts** by hand |
+| Weekly run failed: "The OneDrive sign-in ... runs out ... in N days" | A week or less is left. The week was made as usual; the run is marked failed only so that you hear about it | [ONEDRIVE_SETUP.md](ONEDRIVE_SETUP.md) section 6 |
+| Weekly run failed: "channelId is not set", or a token "belongs to the channel ..." | That language's videos could not be published, so they were not made and no credits were spent on them | [YOUTUBE_SETUP.md](YOUTUBE_SETUP.md) section 8, then run **Weekly Shorts** by hand |
+| Weekly run failed: "has no video for ... every topic ... is published or planned" | The curriculum ran out | Add topics to `content/curriculum.json`, then run **Weekly Shorts** by hand |
 | Weekly run failed on some videos | Those videos were not made; the others are in Review | The Saturday morning run tries again by itself. Or run **Weekly Shorts** by hand |
 | A weekly run stopped at the time limit | It made the first days | The Saturday run, or a manual run, makes the rest; nothing is made twice |
-| A video is "made again" and back in Review | Its storyboard or the channel's look changed after it was made, so the old video would no longer match | Approve the new one |
+| A video is "made again" and back in Review | Its storyboard or the channel's look changed after it was made, or it had no voice-over, so the old video would be refused | Approve the new one |
 | Publish run failed: "still PRIVATE after its publish time" | YouTube did not publish a scheduled video | Open it in Studio and make it public. If Studio refuses, see "Switching to public" in [YOUTUBE_SETUP.md](YOUTUBE_SETUP.md) |
+| Publish run failed: "could not be taken off YouTube's schedule" | You moved an uploaded video out of Approved, but the change did not go through | Set it to Private in YouTube Studio before its time (the message has the link) |
+| Publish run failed: "went public at its time, but its .mp4 is now in Skipped" | It was moved after the last run before its time | Take it down in YouTube Studio if you meant to |
+| Publish run failed: "Another publish run is going" | Two runs started together (one may be on a computer); this one uploaded nothing | Nothing, or start **Publish approved Shorts** again once the other run has finished |
+| Publish run failed: "The video is on YouTube ... recorded in the ledger" | The upload reached YouTube but ended in an error | Check the video in Studio (the message has the link). It is never uploaded again |
 | Publish run failed: "channelId is not set" | Scheduled uploads need the channel id in `config/channel.json` | [YOUTUBE_SETUP.md](YOUTUBE_SETUP.md) section 8 |
 | Publish run says "Stopping: ... quota" | The day's YouTube API quota is used up | Nothing: the next run after midnight Pacific Time uploads the rest |
 | Publish run refused a file "not the one that was made" | The `.mp4` in Approved was replaced or damaged | Put the original back, or run **Weekly Shorts** for that week to make it again |
@@ -98,7 +124,8 @@ In `config/channel.json`:
   "publishAt": {"en": "20:30", "hi": "19:00", "te": "19:30"},
   "autoApprove": false,
   "uploadAheadHours": 36,
-  "minLeadMinutes": 20
+  "minLeadMinutes": 20,
+  "reserved": []
 }
 ```
 
@@ -106,12 +133,13 @@ In `config/channel.json`:
 | --- | --- |
 | `mode` | `"review"`: this routine. `"auto"`: the older daily job makes and posts one topic a day without review, and the weekly and publish jobs do nothing |
 | `timezone` | The zone of the times and of the calendar week. Any IANA name; summer time is handled |
-| `weekStartsOn` | `"monday"` (ISO weeks), `"sunday"` or `"saturday"` |
+| `weekStartsOn` | `"monday"` (ISO weeks) or `"sunday"`. Either leaves the weekend to review a week made on Friday |
 | `perChannelPerDay` | Videos per channel per day. With 2 or more, give each language a list of times: `"en": ["13:00", "20:30"]` |
 | `publishAt` | Local time per language |
 | `autoApprove` | `true` puts every video straight into Approved: everything is posted unless you move it to Skipped in time |
 | `uploadAheadHours` | How far ahead of its time an approved video is uploaded |
-| `minLeadMinutes` | An approved video closer than this to its time is not uploaded any more (missed) |
+| `minLeadMinutes` | An approved video closer than this to its time is not uploaded any more (missed), and cannot be approved |
+| `reserved` | Slots kept free for your own videos (section above). Empty by default |
 
 In review mode `youtube.privacyStatus` and `youtube.publishAfterHours` are not used: every video is uploaded private, scheduled for its slot.
 
@@ -119,8 +147,8 @@ In review mode `youtube.privacyStatus` and `youtube.publishAfterHours` are not u
 
 | Item | Per week (21 videos) | Per month |
 | --- | --- | --- |
-| ElevenLabs voice-over | about 18,000 credits (about 850 per video) | about 77,000: the Creator plan (121,000) covers it, Starter (30,000) does not |
+| ElevenLabs voice-over | about 18,000 credits (about 850 per video; 850 less for each slot kept free) | about 77,000: the Creator plan (121,000) covers it, Starter (30,000) does not |
 | A video made again from a recorded take | 0 credits | |
 | GitHub Actions | about 1 to 2 hours for the weekly run, a few minutes a day for publishing | free on a public repository |
-| YouTube API quota | 3 of the 100 daily uploads, about 1,400 of the 10,000 daily units | |
+| YouTube API quota | 3 of the 100 daily uploads, about 1,400 of the 10,000 daily units (51 more for each video taken off its schedule) | |
 | OneDrive | about 300 to 500 MB | delete old weeks' `Posted` folders when space runs short |
