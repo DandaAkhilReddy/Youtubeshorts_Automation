@@ -6,7 +6,10 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 /** The look-and-feel settings that stay the same for every video of a channel. */
 export type Brand = {
-  /** Small label in the header, e.g. "SYSTEM DESIGN · 59s". */
+  /**
+   * The series label at the top of the header in the first five looks, e.g. "SYSTEM DESIGN · 59s". The `sketch`
+   * look does not draw it: its header shows the episode number, the title, the topic, the language and the `watermark`.
+   */
   seriesName: string;
   /** Channel handle shown on the end card, e.g. "@yourchannel". Null hides it. */
   handle: string | null;

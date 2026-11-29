@@ -17,7 +17,7 @@ npm run yts -- credits                               # ElevenLabs credits left
 npm run yts -- topics --next                         # what the daily job would make next
 ```
 
-Look at rendered frames with the Read tool before calling a visual change done. `scripts/stills.ts` renders any storyboard file, including ones under `tests/fixtures/`.
+Look at rendered frames with the Read tool before calling a visual change done. `scripts/stills.ts` renders any storyboard file, including ones under `tests/fixtures/`, in the channel's template from `config/channel.json`; add `--template=<name>` for another.
 
 ## Rules that are easy to break
 

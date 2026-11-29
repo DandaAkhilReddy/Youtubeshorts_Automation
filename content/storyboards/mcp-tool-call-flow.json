@@ -262,8 +262,8 @@
       },
       "narration": {
         "en": "The LLM runs nothing. It replies with a {toolcall}tool call: a name, get weather, and arguments, city Paris. The host {route}routes it to the right client, which sends {call}tools call. The server runs the tool and {result}returns a result. The host adds it to the conversation and {again}calls the LLM again. Now it {answer}answers, and the {you}host shows you.",
-        "hi": "LLM कुछ run नहीं करता, बस {toolcall}tool call देता है: name get weather, arguments में city Paris। Host सही client तक {route}route करता है। Client भेजता है {call}tools call। Server tool चलाकर {result}result लौटाता है। Host उसे conversation में जोड़कर LLM को {again}फिर से call करता है। अब {answer}answer आता है, {you}host आपको दिखाता है।",
-        "te": "LLM ఏదీ run చేయదు, {toolcall}tool call రాస్తుంది: name get weather, arguments లో city Paris. Host సరైన client కి {route}route చేస్తే, అది {call}tools call పంపుతుంది. Server tool run చేసి {result}result ఇస్తుంది. Host దాన్ని conversation లో కలిపి LLM ని {again}మళ్లీ call చేస్తుంది. {answer}Answer వస్తుంది, {you}host మీకు చూపిస్తుంది."
+        "hi": "LLM कुछ run नहीं करता, बस {toolcall}tool call देता है: name get weather, arguments में city Paris। {route}Host सही client तक route करता है। Client भेजता है {call}tools call। Server tool चलाकर {result}result लौटाता है। Host उसे conversation में जोड़कर LLM को {again}फिर से call करता है। अब {answer}answer आता है, {you}host आपको दिखाता है।",
+        "te": "LLM ఏదీ run చేయదు, {toolcall}tool call రాస్తుంది: name get weather, arguments లో city Paris. {route}Host సరైన client కి route చేస్తే, అది {call}tools call పంపుతుంది. Server tool run చేసి {result}result ఇస్తుంది. Host దాన్ని conversation లో కలిపి LLM ని {again}మళ్లీ call చేస్తుంది. {answer}Answer వస్తుంది, {you}host మీకు చూపిస్తుంది."
       }
     },
     {

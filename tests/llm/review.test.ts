@@ -4,7 +4,7 @@ import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {storyboardLanguages} from '../../src/core/validate';
 import {HOOK_MAX_WORDS, HOOK_MOTION_BY_S, MAX_QUIET_S} from '../../src/llm/guide';
 import {formatFindings, reviewStoryboard} from '../../src/llm/review';
-import {narration, storyboard} from './fixtures';
+import {narration, narrationWithMovedCue, storyboard} from './fixtures';
 
 const all = ['en', 'hi', 'te'] as const;
 const report = (board: unknown, languages: ReadonlyArray<'en' | 'hi' | 'te'> = all, recentTitles: string[] = []): string =>
@@ -23,6 +23,9 @@ const KNOWN_FINDINGS: Record<string, string[]> = {
     'IMPROVE youtube.hi.title: the title is 80 characters',
     'IMPROVE youtube.te.title: the title is 79 characters',
     'IMPROVE scenes[0].narration.hi: nothing moves until about 4.0 seconds in',
+    // 5.2 s on the estimated timing, but 4.8 s on the Hindi take that is recorded and produced (out/load-balancing/hi/timing.json):
+    // the video keeps to the limit, and moving {scale} would change the storyboard of three finished videos for an estimate.
+    'IMPROVE scenes[3].narration.hi: in Hindi, nothing new happens on screen for about 5 seconds, from 43s to 48s',
   ],
 };
 
@@ -171,6 +174,52 @@ describe('reviewStoryboard', () => {
     expect(text).toMatch(/IMPROVE scenes\[2\]\.visual: nothing new happens on screen for about \d+ seconds, from \d+s to \d+s, while the voice says "request moves on to the next/);
     // The other scenes still have a step every few seconds.
     expect(text.split('\n')).toHaveLength(1);
+  });
+
+  it('measures the stretches with nothing new on screen in every language, and sends one only a language has to its narration', () => {
+    // The Hindi of the third scene puts {three} on the last word of its sentence, as a verb at the end would: the same
+    // words, but the highlight comes seconds later than in the English.
+    const late = edit((b) => {
+      b.scenes[2]!.narration.hi = narrationWithMovedCue('hi', 'three', 'later');
+    });
+    expect(report(late, ['en', 'te'])).toBe('');
+    expect(report(late)).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[2\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Put \\{three\\} on an earlier word, keeping the markers in the order of the English \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+
+    // A stretch that ends where no word decides, the end of the voice here, is mended by putting the marker that starts it on a later word.
+    const early = edit((b) => {
+      b.scenes[3]!.narration.te = narrationWithMovedCue('te', 'four', 'earlier');
+    });
+    expect(report(early, ['en', 'hi'])).toBe('');
+    expect(report(early)).toMatch(/^IMPROVE scenes\[3\]\.narration\.te: in Telugu, nothing new happens on screen for about \d+ seconds, from \d+s to \d+s, while the voice says "[^"]+"\. Put \{four\} on a later word/);
+  });
+
+  it('keeps a note out of the hook line and the end card on the timing of every language', () => {
+    // A note fired from {two}, which the Hindi of the first scene puts on its second word: under the hook line in Hindi only.
+    const early = edit((b) => {
+      const visual = b.scenes[0]!.visual;
+      if (visual.type === 'diagram') visual.steps!.push({at: 'two', do: 'note', text: 'Round robin'});
+      b.scenes[0]!.narration.hi = narrationWithMovedCue('hi', 'two', 'earlier');
+    });
+    expect(report(early, ['en', 'te'])).toBe('');
+    expect(report(early)).toMatch(
+      /^IMPROVE scenes\[0\]\.narration\.hi: in Hindi, the note "Round robin" appears about 0\.\d seconds in, on top of the hook line, which is in the same strip under the diagram for the first 2\.5 seconds\. Put \{two\} on a later word, keeping the markers in the order of the English$/m,
+    );
+
+    // A note fired from {four}, which the Telugu of the last scene puts on its last word: still up under the end card in Telugu only.
+    const late = edit((b) => {
+      const visual = b.scenes[3]!.visual;
+      if (visual.type === 'diagram') visual.steps!.push({at: 'four', do: 'note', text: 'Round robin'});
+      b.scenes[3]!.narration.te = narrationWithMovedCue('te', 'four', 'later');
+    });
+    expect(report(late, ['en', 'hi'])).toBe('');
+    expect(report(late)).toMatch(
+      /^IMPROVE scenes\[3\]\.narration\.te: in Telugu, the note "Round robin" is still up when the narration ends and the end card takes the same strip under the diagram\. Put \{four\} on an earlier word, keeping the markers in the order of the English, at least 3 seconds before the last word$/m,
+    );
   });
 
   /**

@@ -7,7 +7,7 @@ import {spokenLength} from '../../src/llm/budget';
 import {LlmRefusalError, LlmRequestError, StoryboardGenerationError} from '../../src/llm/errors';
 import {MAX_REPAIR_ROUNDS, generateStoryboard, parseJsonReply, shortenNarration} from '../../src/llm/generate';
 import {storyboardGuide} from '../../src/llm/guide';
-import {HOOK, config, fakeClient, languagePack, narration, narrationReply, sceneIds, storyboard, systemText, topic, userText} from './fixtures';
+import {HOOK, config, fakeClient, languagePack, narration, narrationReply, narrationWithMovedCue, sceneIds, storyboard, systemText, topic, userText} from './fixtures';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -301,6 +301,17 @@ describe('generateStoryboard', () => {
       const {client, requests} = fakeClient([english(), roman, languagePack('hi')]);
       await generateStoryboard({topic, languages: ['en', 'hi'], config, client});
       expect(userText(requests[2]!)).toContain('must be Hindi written in Devanagari script');
+    });
+
+    it('gives a narration one round to move a marker that leaves the screen still for too long in that language', async () => {
+      // Valid, but its {three} is on the last word of its sentence: the English moves every few seconds, this does not.
+      const late = languagePack('hi', (sceneId) => (sceneId === 'failure' ? narrationWithMovedCue('hi', 'three', 'later') : narration('hi')));
+      const {client, requests} = fakeClient([english(), late, languagePack('hi')]);
+      const result = await generateStoryboard({topic, languages: ['en', 'hi'], config, client});
+
+      expect(result.attempts).toBe(3);
+      expect(result.warnings).toEqual([]);
+      expect(userText(requests[2]!)).toMatch(/IMPROVE scenes\[2\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds.* Put \{three\} on an earlier word/);
     });
 
     it('sends a reply back when a scene is missing from it', async () => {

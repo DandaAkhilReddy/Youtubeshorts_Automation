@@ -201,6 +201,8 @@ type SceneClock = {
   voiceEnd: number;
   /** Second at which each step (or sequence message) fires, in the order they are listed. Undefined for a cue the narration lacks. */
   steps: Array<number | undefined>;
+  /** The cue marker each step fires from. Undefined for "@start", "@end" and a percentage, which no word decides. */
+  cues: Array<string | undefined>;
   /**
    * The start of the scene shows something new: another picture, or the picture of the scene
    * before carried on and opened with something that scene did not end with.
@@ -246,11 +248,19 @@ function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
           refs.map((ref) => ref.at === '@start'),
         )
       : refs.map(() => true);
-    return {start, voiceEnd: sceneTiming.end, steps, newAtStart, seen, words: sceneTiming.words.map((word) => ({text: word.text, start: word.start}))};
+    return {
+      start,
+      voiceEnd: sceneTiming.end,
+      steps,
+      cues: refs.map((ref) => (ref.at.startsWith('@') ? undefined : ref.at)),
+      newAtStart,
+      seen,
+      words: sceneTiming.words.map((word) => ({text: word.text, start: word.start})),
+    };
   });
 }
 
-type Moment = {seconds: number; scene: number};
+type Moment = {seconds: number; scene: number; /** The cue marker of the step that happens, if a word decides when. */ cue?: string};
 
 /** When something new appears on screen. */
 function moments(clocks: SceneClock[]): Moment[] {
@@ -260,18 +270,38 @@ function moments(clocks: SceneClock[]): Moment[] {
     // opens on something the scene before did not end with; what it keeps in place shows nothing new.
     if (clock.newAtStart) events.push({seconds: clock.start, scene});
     clock.steps.forEach((seconds, index) => {
-      if (seconds !== undefined && clock.seen[index]) events.push({seconds, scene});
+      if (seconds !== undefined && clock.seen[index]) events.push({seconds, scene, cue: clock.cues[index]});
     });
   });
   return events.sort((a, b) => a.seconds - b.seconds);
 }
 
 /**
+ * Where a finding about when a step happens goes, and the start of what it says.
+ *
+ * The steps are written once, from the English, so a step that happens at the wrong
+ * moment in English is mended in the picture. In another language the same steps
+ * happen on that language's words: a step that comes too soon or too late there is
+ * mended by putting its cue marker on another word, which is the writer of that
+ * language's narration to do, so the finding goes to that narration. A step that no
+ * word decides ("@start", "@end", a percentage) can only be mended in the picture.
+ */
+function timingPlace(language: Language, scene: number, picturePath: string, cue: string | undefined): {path: string; lead: string; cue: string | null} {
+  if (language === 'en') return {path: picturePath, lead: '', cue: null};
+  const lead = `in ${LANGUAGE_INFO[language].name}, `;
+  return cue === undefined ? {path: picturePath, lead, cue: null} : {path: `scenes[${scene}].narration.${language}`, lead, cue};
+}
+
+/** The advice to put a marker on another word, keeping the order every language shares. */
+const moveMarker = (cue: string, sooner: boolean): string => `Put {${cue}} on ${sooner ? 'an earlier' : 'a later'} word, keeping the markers in the order of the English`;
+
+/**
  * The hook, the end card and every note without `near` are drawn in the same
  * strip under the diagram, so a note fired while one of the other two is up
- * lands on top of it.
+ * lands on top of it. When a note fires depends on the words before its cue,
+ * so this is checked on the timing of every language.
  */
-function stripFindings(storyboard: Storyboard, clocks: SceneClock[], add: (finding: Finding) => void): void {
+function stripFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], add: (finding: Finding) => void): void {
   const last = storyboard.scenes.length - 1;
   storyboard.scenes.forEach((scene, index) => {
     if (index !== 0 && index !== last) return;
@@ -282,27 +312,32 @@ function stripFindings(storyboard: Storyboard, clocks: SceneClock[], add: (findi
       if (step.do !== 'note' || ('near' in step && step.near !== undefined)) return;
       const seconds = clock.steps[stepIndex];
       if (seconds === undefined) return;
-      const path = `scenes[${index}].visual.steps[${stepIndex}]`;
-      const fix = visual.type === 'diagram' ? 'Fire it from a later cue, or give it a "near" so it is drawn above a node' : 'Fire it from a later cue';
+      const place = timingPlace(language, index, `scenes[${index}].visual.steps[${stepIndex}]`, clock.cues[stepIndex]);
+      // A finding on a narration does not point at the step, so it names the note.
+      const note = place.cue === null ? 'this note' : `the note "${step.text}"`;
+      const fix = (later: boolean): string =>
+        place.cue !== null
+          ? moveMarker(place.cue, !later)
+          : `Fire it from ${later ? 'a later' : 'an earlier'} cue${visual.type === 'diagram' ? ', or give it a "near" so it is drawn above a node' : ''}`;
       if (index === 0 && storyboard.hook !== undefined && seconds < HOOK_ON_SCREEN_S) {
         add({
           severity: 'improve',
-          path,
-          message: `this note appears about ${seconds.toFixed(1)} seconds in, on top of the hook line, which is in the same strip under the diagram for the first ${HOOK_ON_SCREEN_S} seconds. ${fix}`,
+          path: place.path,
+          message: `${place.lead}${note} appears about ${seconds.toFixed(1)} seconds in, on top of the hook line, which is in the same strip under the diagram for the first ${HOOK_ON_SCREEN_S} seconds. ${fix(true)}`,
         });
       }
       if (index === last && seconds + NOTE_ON_SCREEN_S > clock.voiceEnd) {
         add({
           severity: 'improve',
-          path,
-          message: `this note is still up when the narration ends and the end card takes the same strip under the diagram. ${fix.replace('later', 'earlier')}, at least ${Math.ceil(NOTE_ON_SCREEN_S)} seconds before the last word`,
+          path: place.path,
+          message: `${place.lead}${note} is still up when the narration ends and the end card takes the same strip under the diagram. ${fix(false)}, at least ${Math.ceil(NOTE_ON_SCREEN_S)} seconds before the last word`,
         });
       }
     });
   });
 }
 
-function motionFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], checkQuiet: boolean, add: (finding: Finding) => void): void {
+function motionFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], add: (finding: Finding) => void): void {
   const events = moments(clocks);
   const voiceEnd = clocks[clocks.length - 1]!.voiceEnd;
   const words = clocks.flatMap((clock) => clock.words);
@@ -318,21 +353,26 @@ function motionFindings(storyboard: Storyboard, language: Language, clocks: Scen
         ` Something must move within the first ${HOOK_MOTION_BY_S} seconds: put a cue marker on one of the first four or five words and fire a step from it`,
     });
   }
-  if (!checkQuiet) return;
-
+  // Every language: the steps are the same, but each language speaks the words they fire on at its own moments.
   let previous: Moment = {seconds: 0, scene: 0};
   for (const point of [...events, {seconds: voiceEnd, scene: storyboard.scenes.length - 1}]) {
     if (point.seconds - previous.seconds > MAX_QUIET_S) {
       const from = previous.seconds;
       const spoken = words.filter((word) => word.start >= from && word.start < point.seconds).map((word) => word.text);
       const quote = spoken.length > 12 ? `${spoken.slice(0, 6).join(' ')} ... ${spoken.slice(-4).join(' ')}` : spoken.join(' ');
+      // In the picture, the stretch belongs to the scene it starts in; that is where a step is missing. In another language
+      // than English the marker that ends the stretch can come sooner, or else the one that starts it later.
+      const picture = `scenes[${previous.scene}].visual`;
+      const atEnd = timingPlace(language, point.scene, picture, point.cue);
+      const atStart = timingPlace(language, previous.scene, picture, previous.cue);
+      const [place, sooner] = atEnd.cue !== null ? [atEnd, true] : [atStart, false];
+      const fix = place.cue !== null ? moveMarker(place.cue, sooner) : 'Add a cue marker and a step in that stretch so every sentence shows something';
       add({
         severity: 'improve',
-        // The stretch belongs to the scene it starts in; that is where a step is missing.
-        path: `scenes[${previous.scene}].visual`,
+        path: place.path,
         message:
-          `nothing new happens on screen for about ${Math.round(point.seconds - from)} seconds, from ${from.toFixed(0)}s to ${point.seconds.toFixed(0)}s, while the voice says "${quote}". ` +
-          `Add a cue marker and a step in that stretch so every sentence shows something (at most ${MAX_QUIET_S} seconds without a step)`,
+          `${place.lead}nothing new happens on screen for about ${Math.round(point.seconds - from)} seconds, from ${from.toFixed(0)}s to ${point.seconds.toFixed(0)}s, while the voice says "${quote}". ` +
+          `${fix} (at most ${MAX_QUIET_S} seconds without a step)`,
       });
     }
     if (point.seconds > previous.seconds) previous = point;
@@ -396,9 +436,8 @@ export function reviewStoryboard(candidate: unknown, options: ReviewOptions): Re
     for (const language of options.languages) {
       if (!present.includes(language)) continue;
       const clocks = sceneClocks(storyboard, language);
-      motionFindings(storyboard, language, clocks, language === 'en', add);
-      // Reported once, on the English timing: the picture is the same in every language.
-      if (language === 'en') stripFindings(storyboard, clocks, add);
+      motionFindings(storyboard, language, clocks, add);
+      stripFindings(storyboard, language, clocks, add);
     }
   }
 

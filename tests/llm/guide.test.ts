@@ -18,6 +18,7 @@ import {
   sequenceVisualSchema,
   storyboardSchema,
 } from '../../src/core/storyboard';
+import type {ResolvedSequence} from '../../src/core/resolve';
 import {checkStoryboard} from '../../src/core/validate';
 import {narrationBudget} from '../../src/llm/budget';
 import {
@@ -33,6 +34,9 @@ import {
 } from '../../src/llm/guide';
 import {reviewStoryboard} from '../../src/llm/review';
 import {lintStoryboard} from '../../src/video/lint';
+import {samePicture} from '../../src/video/scenes/carry';
+import {layoutSequence} from '../../src/video/scenes/sequence/layout';
+import {STAGE} from '../../src/video/theme';
 import {GUIDE_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {storyboard} from './fixtures';
 
@@ -97,6 +101,42 @@ describe('storyboardGuide', () => {
     expect(guide).toContain('Every lane starts empty, in every scene.');
     expect(guide).toContain('A lane that is already full flashes and drops it.');
     expect(guide).toContain('A short callout in the strip under the ring.');
+  });
+
+  it('says that the validator plays the diagram scenes through, which are the only ones it plays', () => {
+    expect(guide).toContain('The validator plays every diagram scene the way it is drawn, in every language the storyboard has');
+    expect(guide).not.toMatch(/plays (every|each) scene/);
+  });
+
+  it('says truthfully which numbers of messages keep the picture of a sequence, for two, three and four actors', () => {
+    expect(guide).toContain(
+      'These counts are one picture: three and four messages with two or three actors, four to eight with four actors, and six to eight with any number; nine messages always make the cards smaller.',
+    );
+    // Short labels and long ones: a label that takes more room changes where the cards give up size.
+    const casts = [
+      ['Client', 'Server'],
+      ['Orchestrator', 'Payment API'],
+      ['User', 'Client', 'Server'],
+      ['Customer', 'Orchestrator', 'Payment API'],
+      ['User', 'Host', 'Client', 'Server'],
+      ['Customer', 'Orchestrator', 'Gateway', 'Payment API'],
+    ];
+    for (const labels of casts) {
+      const actors = labels.map((label, index) => ({id: `a${index}`, kind: 'server' as const, label}));
+      const talk = (count: number): ResolvedSequence => ({
+        type: 'sequence',
+        actors,
+        messages: Array.from({length: count}, (_, index) => ({frame: 30 * index, from: actors[index % (actors.length - 1)]!.id, to: actors[(index % (actors.length - 1)) + 1]!.id, label: `call ${index}`})),
+      });
+      const carries = (count: number): boolean => samePicture(talk(count - 1), talk(count), STAGE);
+      const cast = labels.join(', ');
+      // One message, two and nine never carry on from one fewer; with four actors, three neither.
+      expect([carries(2), carries(3), carries(9)], cast).toEqual([false, false, false]);
+      expect(carries(4), cast).toBe(actors.length < 4);
+      for (const count of actors.length === 4 ? [5, 6, 7, 8] : [7, 8]) expect(carries(count), `${cast}: ${count - 1} to ${count} messages`).toBe(true);
+      const cardHeight = (count: number): number => layoutSequence(talk(count), STAGE).boxes.a0!.h;
+      expect(cardHeight(9), cast).toBeLessThan(cardHeight(8));
+    }
   });
 
   it('quotes limits read from the schema rather than typed in', () => {

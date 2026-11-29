@@ -4,23 +4,27 @@
  *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>]
  *   npx tsx scripts/stills.ts content/storyboards/load-balancing.json en 0,150,700 out/stills
  *
- * --captions renders with burned-in subtitles on, which also shortens the stage.
+ * The frames are drawn as the channel's videos are: in its template, with its
+ * mark and end card (config/channel.json). --template=<name> draws them in
+ * another template. --captions turns burned-in subtitles on, which also
+ * shortens the stage.
  *
  * Prints each scene's first frame and the frames its steps fire at, so you know
  * which frames are worth looking at.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {DEFAULT_BRAND, TEMPLATE_IDS} from '../src/core/brand';
+import {TEMPLATE_IDS} from '../src/core/brand';
 import {isLanguage} from '../src/core/languages';
 import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming} from '../src/core/timing';
 import {formatIssues, validateStoryboard} from '../src/core/validate';
+import {brandFor, loadConfig} from '../src/pipeline/config';
 import {renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
 
 const captions = process.argv.includes('--captions');
-// --template=<name> draws the frames in that template instead of the default one.
+// --template=<name> draws the frames in that template instead of the channel's.
 const templateArg = process.argv.find((arg) => arg.startsWith('--template='))?.slice('--template='.length);
 const template = TEMPLATE_IDS.find((id) => id === templateArg);
 if (templateArg !== undefined && template === undefined) {
@@ -44,7 +48,10 @@ if (!result.ok) process.exit(1);
 const layoutIssues = lintStoryboard(result.storyboard);
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
 
-const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand: {...DEFAULT_BRAND, burnCaptions: captions, ...(template ? {template} : {})}, episode: 1});
+const channel = brandFor(loadConfig(), language);
+const brand = {...channel, burnCaptions: captions || channel.burnCaptions, template: template ?? channel.template};
+console.log(`Template: ${brand.template}${template ? '' : ", the channel's (config/channel.json)"}`);
+const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand, episode: 1});
 for (const scene of props.scenes) {
   const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
   console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);

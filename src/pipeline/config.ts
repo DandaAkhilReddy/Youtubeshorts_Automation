@@ -25,6 +25,7 @@ export const TARGET_LUFS_RANGE = {min: -16, max: -13} as const;
 
 export const configSchema = z.strictObject({
   brand: z.strictObject({
+    /** The series label at the top of the header in the first five templates (midnight to terminal). The sketch header does not draw it. */
     seriesName: z.string().min(1).max(24),
     endCard: z.string().max(34),
     accent: colorSchema,
