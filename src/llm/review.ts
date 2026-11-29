@@ -13,7 +13,7 @@ import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
 import {resolveStoryboard, sceneStartSeconds, type ResolvedScene} from '../core/resolve';
 import {checkStoryboard, sceneCueRefs, storyboardLanguages, validateStoryboard} from '../core/validate';
-import {playedWhenCarried, samePicture} from '../video/scenes/carry';
+import {changesAtStart, playedWhenCarried, samePicture} from '../video/scenes/carry';
 import {STAGE} from '../video/theme';
 import {
   DESCRIPTION_MAX_BYTES,
@@ -201,8 +201,11 @@ type SceneClock = {
   voiceEnd: number;
   /** Second at which each step (or sequence message) fires, in the order they are listed. Undefined for a cue the narration lacks. */
   steps: Array<number | undefined>;
-  /** The scene keeps the picture of the one before it: its start shows nothing new. */
-  carried: boolean;
+  /**
+   * The start of the scene shows something new: another picture, or the picture of the scene
+   * before carried on and opened with something that scene did not end with.
+   */
+  newAtStart: boolean;
   /** Whether each step is seen happening. False for what a carried scene has in place before its first frame. */
   seen: boolean[];
   words: Array<{text: string; start: number}>;
@@ -232,7 +235,9 @@ function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
       if (percent) return sceneTiming.start + (Number(percent[1]) / 100) * (sceneTiming.end - sceneTiming.start);
       return sceneTiming.cueTimes[ref.at];
     });
-    const carried = index > 0 && drawn !== null && samePicture(drawn[index - 1]!.visual, drawn[index]!.visual, STAGE);
+    const before = index > 0 && drawn !== null ? drawn[index - 1]!.visual : null;
+    const carried = before !== null && samePicture(before, drawn![index]!.visual, STAGE);
+    const newAtStart = index > 0 && (!carried || changesAtStart(before!, drawn![index]!.visual, STAGE));
     const kinds = scene.visual.type === 'sequence' ? scene.visual.messages.map(() => 'message') : (scene.visual.steps ?? []).map((step) => step.do);
     const seen = carried
       ? playedWhenCarried(
@@ -241,7 +246,7 @@ function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
           refs.map((ref) => ref.at === '@start'),
         )
       : refs.map(() => true);
-    return {start, voiceEnd: sceneTiming.end, steps, carried, seen, words: sceneTiming.words.map((word) => ({text: word.text, start: word.start}))};
+    return {start, voiceEnd: sceneTiming.end, steps, newAtStart, seen, words: sceneTiming.words.map((word) => ({text: word.text, start: word.start}))};
   });
 }
 
@@ -251,9 +256,9 @@ type Moment = {seconds: number; scene: number};
 function moments(clocks: SceneClock[]): Moment[] {
   const events: Moment[] = [];
   clocks.forEach((clock, scene) => {
-    // A new picture counts as something happening. A picture that is carried on does not, and
-    // neither does what such a scene has in place when it starts.
-    if (scene > 0 && !clock.carried) events.push({seconds: clock.start, scene});
+    // A new picture counts as something happening. A picture that is carried on counts only when it
+    // opens on something the scene before did not end with; what it keeps in place shows nothing new.
+    if (clock.newAtStart) events.push({seconds: clock.start, scene});
     clock.steps.forEach((seconds, index) => {
       if (seconds !== undefined && clock.seen[index]) events.push({seconds, scene});
     });

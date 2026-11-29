@@ -9,7 +9,7 @@ import {DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedScene, type ResolvedSequence, type ResolvedVisual} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
-import {CARRY_PRE_ROLL, NEAR_ENOUGH, playedWhenCarried, preRoll, sameBox, samePicture, sameTextSize} from '../../src/video/scenes/carry';
+import {CARRY_PRE_ROLL, NEAR_ENOUGH, changesAtStart, playedWhenCarried, preRoll, sameBox, samePicture, sameTextSize} from '../../src/video/scenes/carry';
 import {layoutDiagram} from '../../src/video/scenes/diagram/layout';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {computeLogState} from '../../src/video/scenes/log/state';
@@ -484,6 +484,159 @@ describe('preRoll', () => {
       BY,
     ) as ResolvedLog;
     expect(log.steps.map((step) => `${step.do}@${step.frame}`)).toEqual(['append@0', `note@${BY}`]);
+  });
+});
+
+describe('changesAtStart', () => {
+  const before = diagram({
+    steps: [
+      {frame: 30, do: 'badge', id: 's1', text: 'busy', color: 'red'},
+      {frame: 60, do: 'fail', ids: ['s2']},
+      {frame: 80, do: 'highlight', ids: ['lb', 'users>lb'], color: 'green'},
+      {frame: 90, do: 'send', path: ['users', 'lb', 's1'], outcome: 'ok'},
+      {frame: 100, do: 'note', text: 'Round robin'},
+    ],
+  });
+  /** What a scene that continues `before` sets again as it starts, to open as `before` ended. */
+  const kept: ResolvedDiagram['steps'] = [
+    {frame: 0, do: 'badge', id: 's1', text: 'busy', color: 'red'},
+    {frame: 0, do: 'fail', ids: ['s2']},
+    {frame: 0, do: 'highlight', ids: ['lb', 'users>lb'], color: 'green'},
+  ];
+
+  it('is false when the scene opens as the one before it ended, whatever plays at its start or happens later', () => {
+    expect(changesAtStart(before, diagram({steps: kept}), STAGE)).toBe(false);
+    const busier = diagram({
+      steps: [{frame: 0, do: 'note', text: 'Still busy'}, {frame: 0, do: 'pulse', ids: ['lb']}, ...[...kept].reverse(), {frame: 50, do: 'recover', ids: ['s2']}, {frame: 70, do: 'clear'}],
+    });
+    expect(changesAtStart(before, busier, STAGE)).toBe(false);
+    // The message, its tick and the note of the scene before only passed through: nothing of them is left to differ.
+    expect(changesAtStart(diagram(), diagram({steps: [{frame: 40, do: 'send', path: ['users', 'lb'], outcome: 'ok'}]}), STAGE)).toBe(false);
+  });
+
+  it('is true when the scene opens on anything else', () => {
+    const opens = (steps: ResolvedDiagram['steps'], overrides: Partial<ResolvedDiagram> = {}): boolean => changesAtStart(before, diagram({steps, ...overrides}), STAGE);
+    // State the scene before ended with that is not set again: the badge, the failure and the glow go out.
+    expect(opens([])).toBe(true);
+    for (const dropped of kept) expect(opens(kept.filter((step) => step !== dropped)), dropped.do).toBe(true);
+    // State it did not have.
+    expect(opens([...kept, {frame: 0, do: 'badge', id: 's2', text: 'down'}])).toBe(true);
+    expect(opens([...kept, {frame: 0, do: 'dim', ids: ['users']}])).toBe(true);
+    expect(opens([...kept, {frame: 0, do: 'hide', ids: ['s1']}])).toBe(true);
+    expect(opens([...kept, {frame: 0, do: 'set', id: 'lb', sub: 'round robin'}])).toBe(true);
+    // The same state, said differently.
+    expect(opens(kept.map((step) => (step.do === 'badge' ? {...step, text: 'idle'} : step)))).toBe(true);
+    expect(opens(kept.map((step) => (step.do === 'highlight' ? {...step, color: 'amber' as const} : step)))).toBe(true);
+    expect(opens(kept, {nodes: diagram().nodes.map((node) => (node.id === 'users' ? {...node, label: 'Clients'} : node))})).toBe(true);
+    expect(opens(kept, {edges: diagram().edges!.map((edge) => (edge.to === 's1' ? {...edge, label: 'HTTP'} : edge))})).toBe(true);
+  });
+
+  it('does not count a colour that is not showing, or a row of data too old to be shown', () => {
+    // A highlight that was cleared leaves its colour behind in the state, but no glow on screen.
+    const cleared = diagram({
+      steps: [
+        {frame: 20, do: 'highlight', ids: ['s1'], color: 'green'},
+        {frame: 60, do: 'clear'},
+      ],
+    });
+    expect(changesAtStart(cleared, diagram(), STAGE)).toBe(false);
+
+    const stores = (texts: string[], frame: number): ResolvedDiagram => diagram({steps: texts.map((text) => ({frame, do: 'store' as const, id: 's1', text}))});
+    // Only the newest three rows are under the box at the end, so those three are all a scene has to store again.
+    expect(changesAtStart(stores(['run 1', 'run 2', 'run 3', 'run 4'], 40), stores(['run 2', 'run 3', 'run 4'], 0), STAGE)).toBe(false);
+    expect(changesAtStart(stores(['run 1', 'run 2', 'run 3', 'run 4'], 40), stores(['run 1', 'run 2', 'run 3'], 0), STAGE)).toBe(true);
+  });
+
+  it('does not tell what is drawn apart by the order it is declared in', () => {
+    const reordered = diagram({nodes: [...diagram().nodes].reverse(), edges: [...diagram().edges!].reverse(), steps: [...kept].reverse()});
+    expect(samePicture(before, reordered, STAGE)).toBe(true);
+    expect(changesAtStart(before, reordered, STAGE)).toBe(false);
+
+    // The nodes of a ring keep their order: a node with no colour of its own takes one by its place in the list.
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+    ];
+    const keys = [
+      {id: 'k1', label: 'user:7', pos: 100},
+      {id: 'k2', label: 'cart:3', pos: 200},
+    ];
+    const lit: ResolvedRing = {
+      type: 'ring',
+      nodes,
+      keys,
+      steps: [
+        {frame: 0, do: 'place', keys: ['k1', 'k2']},
+        {frame: 30, do: 'highlight', ids: ['k1', 'b']},
+        {frame: 30, do: 'arc', from: 40, to: 160},
+        {frame: 30, do: 'arc', from: 160, to: 280, color: 'green'},
+      ],
+    };
+    const again: ResolvedRing = {
+      type: 'ring',
+      nodes,
+      keys: [...keys].reverse(),
+      steps: [
+        {frame: 0, do: 'arc', from: 160, to: 280, color: 'green'},
+        {frame: 0, do: 'highlight', ids: ['b', 'k1']},
+        {frame: 0, do: 'place', keys: ['k2', 'k1']},
+        {frame: 0, do: 'arc', from: 40, to: 160},
+      ],
+    };
+    expect(samePicture(lit, again, STAGE)).toBe(true);
+    expect(changesAtStart(lit, again, STAGE)).toBe(false);
+    expect(changesAtStart(lit, {...again, nodes: [...nodes].reverse()}, STAGE)).toBe(true);
+  });
+
+  it('is always true for a sequence, whose messages are cleared when the next scene takes over', () => {
+    const talk = sequence([{frame: 10, from: 'host', to: 'server', label: 'tools/list'}]);
+    expect(changesAtStart(talk, talk, STAGE)).toBe(true);
+  });
+
+  it('compares a ring and a log by what is left standing in them', () => {
+    const nodes = [
+      {id: 'a', label: 'Cache A', pos: 40},
+      {id: 'b', label: 'Cache B', pos: 160},
+      {id: 'c', label: 'Cache C', pos: 280},
+      {id: 'd', label: 'Cache D', pos: 220},
+    ];
+    const keys = [
+      {id: 'k1', label: 'user:7', pos: 100},
+      {id: 'k2', label: 'cart:3', pos: 195},
+    ];
+    const place = {frame: 0, do: 'place' as const, keys: ['k1', 'k2']};
+    const joining = nodes.map((node) => (node.id === 'd' ? {...node, hidden: true} : node));
+    const join: ResolvedRing = {type: 'ring', nodes: joining, keys, steps: [place, {frame: 90, do: 'add', node: 'd'}, {frame: 120, do: 'note', text: 'Only one key moved'}]};
+    // The node that joined is there, and the key it took has its colour: declared plainly, or joined again as the scene starts.
+    expect(changesAtStart(join, {type: 'ring', nodes, keys, steps: [place]}, STAGE)).toBe(false);
+    expect(changesAtStart(join, {type: 'ring', nodes: joining, keys, steps: [place, {frame: 0, do: 'add', node: 'd'}]}, STAGE)).toBe(false);
+    // Left hidden, the node is gone again; without the place step, so are the keys.
+    expect(changesAtStart(join, {type: 'ring', nodes: joining, keys, steps: [place]}, STAGE)).toBe(true);
+    expect(changesAtStart(join, {type: 'ring', nodes, keys, steps: []}, STAGE)).toBe(true);
+    expect(changesAtStart(join, {type: 'ring', nodes, keys, steps: [place, {frame: 0, do: 'arc', from: 160, to: 220}]}, STAGE)).toBe(true);
+
+    const lanes = [
+      {id: 'leader', label: 'Leader'},
+      {id: 'follower', label: 'Follower'},
+    ];
+    const log = (steps: ResolvedLog['steps']): ResolvedLog => ({type: 'log', lanes, steps});
+    const written = log([
+      {frame: 10, do: 'append', lane: 'leader', text: 'x=1'},
+      {frame: 40, do: 'replicate', from: 'leader', to: ['follower']},
+      {frame: 70, do: 'commit', index: 1},
+    ]);
+    const again: ResolvedLog['steps'] = [
+      {frame: 0, do: 'append', lane: 'leader', text: 'x=1'},
+      {frame: 0, do: 'replicate', from: 'leader', to: ['follower']},
+      {frame: 0, do: 'commit', index: 1},
+    ];
+    expect(changesAtStart(written, log(again), STAGE)).toBe(false);
+    expect(changesAtStart(written, log([...again, {frame: 30, do: 'append', lane: 'leader', text: 'y=2'}]), STAGE)).toBe(false);
+    // An entry more, a follower that was not brought up to date, a commit that is missing.
+    expect(changesAtStart(written, log([...again, {frame: 0, do: 'append', lane: 'leader', text: 'y=2'}]), STAGE)).toBe(true);
+    expect(changesAtStart(written, log(again.filter((step) => step.do !== 'replicate')), STAGE)).toBe(true);
+    expect(changesAtStart(written, log(again.filter((step) => step.do !== 'commit')), STAGE)).toBe(true);
   });
 });
 

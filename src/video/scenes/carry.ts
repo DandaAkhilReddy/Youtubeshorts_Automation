@@ -12,13 +12,16 @@
  * Pure: no React. `SceneVisual` applies what is decided here, with the timing in
  * transition.ts.
  */
-import type {ResolvedVisual} from '../../core/resolve';
+import type {ResolvedDiagram, ResolvedLog, ResolvedRing, ResolvedVisual} from '../../core/resolve';
 import {CARD} from '../kit/card';
 import type {Box} from '../kit/geometry';
 import type {Rect} from '../theme';
-import {layoutDiagram, type DiagramLayout} from './diagram/layout';
+import {MAX_DATA_ROWS, layoutDiagram, type DiagramLayout} from './diagram/layout';
+import {computeDiagramState} from './diagram/state';
 import {cellCentre, layoutLog, type LogLayout} from './log/layout';
+import {computeLogState} from './log/state';
 import {layoutRing} from './ring/layout';
+import {computeRingState} from './ring/state';
 import {layoutSequence} from './sequence/layout';
 
 /**
@@ -181,16 +184,22 @@ export function playedWhenCarried(type: ResolvedVisual['type'], kinds: readonly 
   });
 }
 
-function later<T extends {frame: number; do: string}>(type: 'diagram' | 'ring' | 'log', steps: readonly T[], by: number): T[] {
-  const played = playedWhenCarried(
+type Step = {frame: number; do: string};
+type Stepped = 'diagram' | 'ring' | 'log';
+
+const played = (type: Stepped, steps: readonly Step[]): boolean[] =>
+  playedWhenCarried(
     type,
     steps.map((step) => step.do),
     steps.map((step) => step.frame <= 0),
   );
+
+function later<T extends Step>(type: Stepped, steps: readonly T[], by: number): T[] {
+  const moves = played(type, steps);
   // Every step keeps its place in the list, so the list is no longer in order of time: state that is
   // in place may be listed after a note that plays later. That changes nothing. What plays does not
   // depend on having come first, and a `clear`, which does, takes everything after it along.
-  return steps.map((step, index): T => (played[index] ? {...step, frame: step.frame + by} : step));
+  return steps.map((step, index): T => (moves[index] ? {...step, frame: step.frame + by} : step));
 }
 
 /**
@@ -209,4 +218,140 @@ export function preRoll(visual: ResolvedVisual, by: number): ResolvedVisual {
     case 'log':
       return {...visual, steps: later('log', visual.steps, by)};
   }
+}
+
+/** The steps a carried scene has in place before its first frame. */
+function inPlace<T extends Step>(type: Stepped, steps: readonly T[]): T[] {
+  const moves = played(type, steps);
+  return steps.filter((_, index) => !moves[index]);
+}
+
+/** Whether something is on screen, given how far in it is from 0 to 1. */
+const there = (strength: number): boolean => strength > 0.5;
+
+/** The colour something glows in, or null while it does not glow. */
+const lit = (glow: number, color: string): string | null => (there(glow) ? color : null);
+
+/**
+ * What is shown of each item, listed by its id in one fixed order: two scenes
+ * that declare the same boxes in another order draw the same thing.
+ */
+const byId = <T>(items: readonly T[], id: (item: T) => string, shown: (item: T) => unknown): Array<[string, unknown]> =>
+  items.map((item): [string, unknown] => [id(item), shown(item)]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+/**
+ * What a scene leaves standing once everything in it has come to rest: what is
+ * on screen and stays until a step changes it. What only passes is left out (a
+ * message, a ping, a note, the count of keys that moved), and so is a colour
+ * that is not showing.
+ */
+function standing(visual: ResolvedDiagram | ResolvedRing | ResolvedLog, stage: Rect): unknown {
+  // Long enough after the last step for whatever it set off to be over, as the pre-roll is for the steps at the start.
+  const frame = Math.max(0, ...visual.steps.map((step) => step.frame)) + CARRY_PRE_ROLL;
+  switch (visual.type) {
+    case 'diagram': {
+      const state = computeDiagramState(visual, frame);
+      const shownRows = layoutDiagram(visual, stage).dataRows;
+      const declared = new Map((visual.groups ?? []).map((group) => [group.id, group]));
+      return {
+        nodes: byId(
+          state.nodes,
+          (node) => node.id,
+          (node) =>
+            there(node.appear)
+              ? {
+                  is: [node.kind, node.label, node.sub, node.color],
+                  failed: there(node.failed),
+                  glow: lit(node.glow, node.glowColor),
+                  dim: there(node.dim),
+                  badge: node.badge && there(node.badge.appear) ? [node.badge.text, node.badge.color] : null,
+                  rows: node.rows.slice(-(shownRows[node.id] ?? MAX_DATA_ROWS)).map((row) => row.text),
+                }
+              : null,
+        ),
+        edges: byId(
+          state.edges,
+          (edge) => edge.key,
+          (edge) => (there(edge.draw * edge.opacity) ? {is: [edge.label, edge.dashed, edge.both], glow: lit(edge.glow, edge.glowColor), dim: there(edge.dim)} : null),
+        ),
+        groups: byId(
+          state.groups,
+          (group) => group.id,
+          (group) =>
+            there(group.appear)
+              ? {is: [declared.get(group.id)?.label, declared.get(group.id)?.color], glow: lit(group.glow, group.glowColor), dim: there(group.dim)}
+              : null,
+        ),
+      };
+    }
+    case 'ring': {
+      const state = computeRingState(visual, frame);
+      return {
+        nodes: byId(
+          state.nodes,
+          (node) => node.id,
+          (node) => (there(node.appear) ? {is: [node.label, node.color], glow: lit(node.glow, node.glowColor)} : null),
+        ),
+        keys: byId(
+          state.keys,
+          (key) => key.id,
+          (key) => (there(key.appear) ? {is: [key.label, key.color], glow: lit(key.glow, key.glowColor)} : null),
+        ),
+        owned: byId(
+          state.ownedArcs,
+          (arc) => arc.key,
+          (arc) => arc.color,
+        ),
+        arcs: state.litArcs
+          .filter((arc) => there(arc.opacity))
+          .map((arc) => [arc.from, arc.span, arc.color])
+          .sort(),
+      };
+    }
+    case 'log': {
+      const state = computeLogState(visual, frame);
+      return {
+        lanes: byId(
+          state.lanes,
+          (lane) => lane.id,
+          (lane) =>
+            there(lane.appear)
+              ? {
+                  is: [lane.kind, lane.label, lane.color],
+                  failed: there(lane.failed),
+                  glow: lit(lane.glow, lane.glowColor),
+                  entries: lane.cells.map((cell) => (cell.entry ? [cell.entry.text, cell.entry.color, there(cell.entry.committed)] : null)),
+                  read: lane.pointer && there(lane.pointer.appear) ? lane.pointer.index : null,
+                }
+              : null,
+        ),
+        commit: state.commit && there(state.commit.appear) ? state.commit.index : null,
+      };
+    }
+  }
+}
+
+/** The scene reduced to what it has in place when it continues another: its state at the start, with nothing that plays. */
+function asItStarts(visual: ResolvedDiagram | ResolvedRing | ResolvedLog): ResolvedDiagram | ResolvedRing | ResolvedLog {
+  switch (visual.type) {
+    case 'diagram':
+      return {...visual, steps: inPlace('diagram', visual.steps)};
+    case 'ring':
+      return {...visual, steps: inPlace('ring', visual.steps)};
+    case 'log':
+      return {...visual, steps: inPlace('log', visual.steps)};
+  }
+}
+
+/**
+ * Whether a scene that continues the picture of `before` opens on something
+ * else than `before` ended with. The dissolve between the two is then a change
+ * the viewer sees: a badge that is suddenly there, a highlight that goes out. In
+ * a sequence it always is one, because the messages of the scene before are
+ * cleared. When nothing differs, the start of the scene shows nothing at all.
+ */
+export function changesAtStart(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect): boolean {
+  if (before.type === 'sequence') return visual.type !== 'sequence' || before.messages.length > 0;
+  if (visual.type === 'sequence') return true;
+  return JSON.stringify(standing(before, stage)) !== JSON.stringify(standing(asItStarts(visual), stage));
 }
