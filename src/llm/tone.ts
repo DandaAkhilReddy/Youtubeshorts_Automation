@@ -8,7 +8,9 @@
  * tone is never read by a voice cast for another.
  *
  * The writer is given these rules twice: in the guide, which is the same for
- * every request, and in the request for the narration they apply to.
+ * every request, and in the request for the narration they apply to. The words
+ * no tone allows are also refused by the validator (src/core/forbidden.ts), so
+ * a storyboard written by hand is held to that part of the rules too.
  */
 
 export const TONE_IDS = ['teacher', 'roast'] as const;
@@ -65,32 +67,3 @@ export const EVERY_TONE: readonly string[] = [
   'Never insult or mock the viewer, a person, a group of people, a company, a product or a team.',
   'Hindi and Telugu follow these rules in their own code-mixed speech: the attitude in natural sentences of that language, the technical terms in English, the same speaking rate and budget as any other narration in that language.',
 ];
-
-// ---------------------------------------------------------------------------
-// The guard every written narration goes through
-// ---------------------------------------------------------------------------
-
-/**
- * Strong English profanity. It is never in a video, whatever the tone and
- * whichever language surrounds it: code-mixed Hindi and Telugu carry their
- * English words in Latin letters, so this catches them there too.
- */
-const PROFANITY = /\b(?:f+u+c+k\w*|f+ck\w*|shit\w*|bullshit\w*|bitch\w*|bastards?|assholes?|arseholes?|motherf\w*|cunts?|dickheads?|wtf|stfu)\b/giu;
-
-/**
- * A name for a person, said to "you". A roast aims at the decision; aimed at the
- * viewer, any of these is an insult. The same words about a design ("a dumb
- * retry loop") are not matched.
- */
-const NAME_CALLING =
-  /\byou(?:'re|’re| are)?\s+(?:(?:such|so|an?|total|complete|absolute)\s+)*(?:idiots?|morons?|stupid|dumb(?:ass)?|clowns?|fools?|losers?|noobs?|imbeciles?|useless|pathetic|clueless)\b/giu;
-
-/**
- * Words in a narration, title or description that no tone allows, as written,
- * each once. Empty when there are none. Only Latin-script words are checked;
- * the rules in the request cover the rest.
- */
-export function forbiddenWords(text: string): string[] {
-  const found = [...(text.match(PROFANITY) ?? []), ...(text.match(NAME_CALLING) ?? [])];
-  return [...new Set(found.map((word) => word.replace(/\s+/gu, ' ')))];
-}

@@ -1,10 +1,11 @@
 /**
  * Everything the schema cannot express: ids that must resolve, cues that must
- * exist in every language, messages that need an edge to travel along, and
- * narration that has to fit in 59 seconds.
+ * exist in every language, messages that need an edge to travel along,
+ * narration that has to fit in 59 seconds, and words no video may say.
  */
 import {z} from 'zod';
 import {MAX_TEMPO, MAX_VOICE_S, MIN_VOICE_S} from './constants';
+import {forbiddenMessage, forbiddenWords} from './forbidden';
 import {DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
 import {parseNarration} from './narration';
@@ -58,6 +59,16 @@ function checkDrawable(text: string, path: string, add: (level: Issue['level'], 
   );
 }
 
+/**
+ * Profanity and insults, which no narrator's tone allows (src/core/forbidden.ts).
+ * Checked here, in every narration, every piece of on-screen text and the YouTube
+ * text, so the rule holds for a storyboard however it was written.
+ */
+function checkWords(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const words = forbiddenWords(text);
+  if (words.length > 0) add('error', path, forbiddenMessage(words));
+}
+
 /** Every piece of on-screen text inside a visual, wherever the format puts it. */
 function checkVisualText(value: unknown, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
   if (Array.isArray(value)) {
@@ -65,7 +76,10 @@ function checkVisualText(value: unknown, path: string, add: (level: Issue['level
   } else if (typeof value === 'object' && value !== null) {
     for (const [key, child] of Object.entries(value)) {
       if (typeof child === 'string') {
-        if (ON_SCREEN_FIELDS.has(key)) checkDrawable(child, `${path}.${key}`, add);
+        if (ON_SCREEN_FIELDS.has(key)) {
+          checkDrawable(child, `${path}.${key}`, add);
+          checkWords(child, `${path}.${key}`, add);
+        }
       } else checkVisualText(child, `${path}.${key}`, add);
     }
   }
@@ -294,6 +308,9 @@ export function checkStoryboard(storyboard: Storyboard): Issue[] {
   checkDrawable(storyboard.title, 'title', add);
   if (storyboard.kicker !== undefined) checkDrawable(storyboard.kicker, 'kicker', add);
   if (storyboard.hook !== undefined) checkDrawable(storyboard.hook, 'hook', add);
+  for (const [field, text] of [['title', storyboard.title], ['kicker', storyboard.kicker], ['hook', storyboard.hook]] as const) {
+    if (text !== undefined) checkWords(text, field, add);
+  }
 
   storyboard.scenes.forEach((scene, index) => {
     const path = `scenes[${index}]`;
@@ -329,6 +346,7 @@ export function checkStoryboard(storyboard: Storyboard): Issue[] {
         add('error', p, `"${fragment}" looks like a broken cue marker; markers are written {like-this}`);
       }
       if (parsed.text.length === 0) add('error', p, 'narration has no spoken text');
+      checkWords(parsed.text, p, add);
       for (const id of used) {
         if (!(id in parsed.cues)) add('error', p, `a step fires at cue "${id}" but the narration has no {${id}} marker`);
       }
@@ -352,6 +370,16 @@ export function checkStoryboard(storyboard: Storyboard): Issue[] {
       }
     }
   });
+
+  for (const language of LANGUAGES) {
+    const meta = storyboard.youtube[language];
+    if (meta === undefined) continue;
+    const p = `youtube.${language}`;
+    checkWords(meta.title, `${p}.title`, add);
+    checkWords(meta.description, `${p}.description`, add);
+    meta.tags.forEach((tag, index) => checkWords(tag, `${p}.tags[${index}]`, add));
+    meta.hashtags.forEach((hashtag, index) => checkWords(hashtag, `${p}.hashtags[${index}]`, add));
+  }
 
   for (const language of languages) {
     if (storyboard.youtube[language] === undefined) {

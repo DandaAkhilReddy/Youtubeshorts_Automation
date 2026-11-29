@@ -5,6 +5,7 @@
  * narrator. The model is a scripted fake.
  */
 import {describe, expect, it} from 'vitest';
+import {forbiddenWords} from '../../src/core/forbidden';
 import {LANGUAGES} from '../../src/core/languages';
 import {parseNarration} from '../../src/core/narration';
 import type {Storyboard} from '../../src/core/storyboard';
@@ -15,7 +16,7 @@ import {addNarrationLanguages, generateStoryboard, shortenNarration} from '../..
 import {GUIDE_EXAMPLE_SCENE, GUIDE_EXAMPLE_YOUTUBE, GUIDE_ROAST_NARRATION, storyboardGuide} from '../../src/llm/guide';
 import {englishRequest, languageRequest, narratorBrief, shortenRequest} from '../../src/llm/prompts';
 import {reviewStoryboard} from '../../src/llm/review';
-import {EVERY_TONE, TONES, TONE_IDS, forbiddenWords} from '../../src/llm/tone';
+import {EVERY_TONE, TONES, TONE_IDS} from '../../src/llm/tone';
 import {PersonaError, narratorFor, storyboardNarrator} from '../../src/tts/persona';
 import {config as baseConfig, fakeClient, languagePack, narration, narrationReply, storyboard, systemText, topic, userText} from './fixtures';
 
@@ -185,15 +186,7 @@ describe('addNarrationLanguages and shortenNarration with personas', () => {
 });
 
 describe('words no tone allows', () => {
-  it('catches strong profanity and names said to the viewer, and leaves a jab at a design alone', () => {
-    expect(forbiddenWords('You are such an idiot.')).toEqual(['You are such an idiot']);
-    expect(forbiddenWords("Honestly, you're clueless about caching.")).toEqual(["you're clueless"]);
-    expect(forbiddenWords('Bullshit metrics, and wtf is this retry loop')).toEqual(['Bullshit', 'wtf']);
-    expect(forbiddenWords('Server two crash हुआ, wtf.')).toEqual(['wtf']);
-    expect(forbiddenWords('This retry loop is dumb, and you are about to make a dumb mistake. Callback hell is a real term.')).toEqual([]);
-    expect(forbiddenWords(GUIDE_ROAST_NARRATION.en)).toEqual([]);
-  });
-
+  // What the guard catches is tested in tests/core/forbidden.test.ts; here, that the writer is told.
   it('sends a narration or a title that has them back to the writer', async () => {
     const rude = english();
     rude.scenes[1]!.narration.en = `You absolute clown. ${rude.scenes[1]!.narration.en}`;
