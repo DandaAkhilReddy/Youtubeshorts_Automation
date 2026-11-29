@@ -19,7 +19,7 @@ import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {configSchema, loadConfig, type Config} from '../../src/pipeline/config';
 import {findCachedTake, takeCacheKey, type Alignment, type TtsRequest, type TtsTake} from '../../src/tts/elevenlabs';
 import {narrate, narrationCost, type VoiceService} from '../../src/tts/narrate';
-import {PersonaError} from '../../src/tts/persona';
+import {PersonaError, castPersona} from '../../src/tts/persona';
 import {buildNarrationScript} from '../../src/tts/take';
 import {takeFolderName} from '../pipeline/project';
 
@@ -189,3 +189,50 @@ describe('narrate', () => {
     expect(result.stats).toMatchObject({persona: 'roast', voice: 'Gravel', cached: true});
   }, 60_000);
 });
+
+describe("the owner's cloned voice", () => {
+  // A clone of an English voice, as the owner's ElevenLabs account has one; the id is made up. config/channel.json
+  // does not use a clone (that is the owner's choice); these are the two ways README "Your own voice" describes.
+  const CLONE = {id: 'TestCloneVoiceId00000', name: 'Test clone'};
+  const voice = base.voice;
+
+  it('narrates all three languages as a persona: eleven_v4 speaks Hindi and Telugu with the English clone', () => {
+    const own = configSchema.parse({
+      ...base,
+      voice: {...voice, personas: [{id: 'own', name: 'Own voice', tone: 'teacher', voices: {en: CLONE, hi: CLONE, te: CLONE}}], rotation: {by: 'fixed', persona: 'own'}},
+    });
+    const cacheDir = fs.mkdtempSync(path.join(tmp, 'clone-'));
+    for (const language of ['en', 'hi', 'te'] as const) {
+      expect(castPersonaFor(own, language)).toBe('own');
+      const board = roasted({[language]: 'own'});
+      const text = buildNarrationScript(board, language).text;
+      expect(narrationCost(board, language, own, cacheDir).recorded).toBe(false);
+      // The take a paid run records: the clone's id, the language's own code and the shared settings, nothing a clone refuses.
+      recordTake(cacheDir, request({text, language, voiceId: CLONE.id, modelId: own.voice.model}));
+      expect(narrationCost(board, language, own, cacheDir).recorded).toBe(true);
+    }
+    // Each language is a take of its own, although the voice is one.
+    const keys = (['en', 'hi', 'te'] as const).map((language) => takeCacheKey(request({text: 'same words', language, voiceId: CLONE.id})));
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it('can be the default English voice instead, and then every English narration is recorded again', () => {
+    const withEnglish = (en: {id: string; name: string}): Config => configSchema.parse({...base, voice: {...voice, voices: {...voice.voices, en}}});
+    const before = withEnglish({id: 'voice-before-en', name: 'Before'});
+    const switched = withEnglish(CLONE);
+    const cacheDir = fs.mkdtempSync(path.join(tmp, 'switch-'));
+    const text = buildNarrationScript(sample(), 'en').text;
+    // A take of the English voice used so far is no use to the clone: --cached refuses until the narration is voiced again.
+    recordTake(cacheDir, request({text, language: 'en', voiceId: 'voice-before-en'}));
+    expect(narrationCost(sample(), 'en', before, cacheDir).recorded).toBe(true);
+    expect(narrationCost(sample(), 'en', switched, cacheDir).recorded).toBe(false);
+    // Hindi and Telugu keep their voices and their takes.
+    recordTake(cacheDir, request({text: buildNarrationScript(sample(), 'hi').text, language: 'hi', voiceId: voice.voices.hi.id}));
+    expect(narrationCost(sample(), 'hi', switched, cacheDir).recorded).toBe(true);
+  });
+});
+
+/** Who the rotation picks for one language of the sample topic. */
+function castPersonaFor(config: Config, language: Language): string {
+  return castPersona(config, {topicId: 'load-balancing', day: '2026-12-05', episode: 1}, language);
+}
