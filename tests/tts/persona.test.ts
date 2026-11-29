@@ -1,6 +1,10 @@
 /**
  * Narrator personas in config/channel.json, the rotation that picks them, and
  * the narrator a storyboard resolves to. Nothing here reaches the voice service.
+ *
+ * Every test builds its own voice section on the committed one with personas
+ * and rotation taken out, so whatever the owner turns on in config/channel.json,
+ * and whichever day the tests run on, they test the same thing.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +13,7 @@ import {afterAll, describe, expect, it} from 'vitest';
 import {LANGUAGES} from '../../src/core/languages';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {configSchema, loadConfig, type Config} from '../../src/pipeline/config';
+import {inspectStoryboard} from '../../src/pipeline/inspect';
 import {
   DEFAULT_PERSONA,
   PersonaError,
@@ -22,12 +27,21 @@ import {
   rotationInWords,
   storyboardNarrator,
   todayFor,
+  topicNarrators,
   weekdayOf,
+  withPersonaProblems,
   withPersonas,
   type CastInput,
 } from '../../src/tts/persona';
 
+/** config/channel.json as committed, for the one test that checks it against the committed storyboards. */
 const shipped = loadConfig();
+
+/** The committed config without personas and rotation: what every other test builds on. */
+const base: Config = (() => {
+  const {personas: _personas, rotation: _rotation, ...voice} = shipped.voice;
+  return {...shipped, voice};
+})();
 
 /** A roast persona with English and Hindi voices and no Telugu one. */
 const ROAST = {
@@ -44,8 +58,8 @@ const TEACHER = {
   voices: {en: {id: 'voice-calm-en', name: 'Calm'}, hi: {id: 'voice-calm-hi', name: 'Shaant'}, te: {id: 'voice-calm-te', name: 'Prashaanta'}},
 };
 
-/** The shipped config with its voice section changed. */
-const withVoice = (voice: Record<string, unknown>): Record<string, unknown> => ({...shipped, voice: {...shipped.voice, ...voice}});
+/** The base config with its voice section changed. */
+const withVoice = (voice: Record<string, unknown>): Record<string, unknown> => ({...base, voice: {...base.voice, ...voice}});
 const parse = (voice: Record<string, unknown>) => configSchema.safeParse(withVoice(voice));
 const configWith = (voice: Record<string, unknown>): Config => configSchema.parse(withVoice(voice));
 const messages = (voice: Record<string, unknown>): string[] => {
@@ -53,22 +67,19 @@ const messages = (voice: Record<string, unknown>): string[] => {
   return result.success ? [] : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
 };
 
-/** The shipped config as it was before personas existed: no personas, no rotation. */
-function legacyConfig(): Record<string, unknown> {
-  const {personas: _personas, rotation: _rotation, ...voice} = shipped.voice;
-  return {...shipped, voice};
-}
+/** A config written before personas existed: no personas, no rotation. */
+const legacyConfig = (): Record<string, unknown> => structuredClone(base);
 
 const input = (day: string, topicId = 'load-balancing', episode: number | null = 1): CastInput => ({topicId, day, episode});
 
 describe('config: voice.personas and voice.rotation', () => {
-  it('ships the roast persona with no rotation, so the default narrator still speaks every video', () => {
-    expect(shipped.voice.personas?.map((persona) => persona.id)).toEqual(['roast']);
-    expect(shipped.voice.rotation).toBeUndefined();
-    for (const language of LANGUAGES) {
-      expect(castPersona(shipped, input('2026-12-05'), language)).toBe(DEFAULT_PERSONA);
-      expect(narratorFor(shipped, DEFAULT_PERSONA, language).voice.id).toBe(shipped.voice.voices[language].id);
+  it('loads the committed config, which can voice every narrator the committed storyboards name', () => {
+    // Whatever personas and rotation the owner has chosen: the config parses (it did, above) and validate would pass.
+    for (const file of fs.readdirSync('content/storyboards').filter((name) => name.endsWith('.json'))) {
+      const inspection = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(path.join('content/storyboards', file), 'utf8')), shipped.languages), shipped, {published: []});
+      expect(inspection.issues.filter((issue) => issue.path.startsWith('persona')), file).toEqual([]);
     }
+    for (const language of LANGUAGES) expect(narratorFor(shipped, DEFAULT_PERSONA, language).voice.id).toBe(shipped.voice.voices[language].id);
   });
 
   it('still loads a config written before personas existed, and narrates it with the voices under voice.voices', () => {
@@ -84,8 +95,8 @@ describe('config: voice.personas and voice.rotation', () => {
         name: 'Default narrator',
         tone: 'teacher',
         style: '',
-        voice: {id: shipped.voice.voices[language].id, name: shipped.voice.voices[language].name},
-        settings: {stability: shipped.voice.stability, similarityBoost: shipped.voice.similarityBoost},
+        voice: {id: base.voice.voices[language].id, name: base.voice.voices[language].name},
+        settings: {stability: base.voice.stability, similarityBoost: base.voice.similarityBoost},
       });
     }
   });
@@ -122,7 +133,7 @@ describe('config: voice.personas and voice.rotation', () => {
 
   it('refuses style and speed with eleven_v4, which does not use them, and takes them with a model that does', () => {
     const tuned = {...ROAST, voices: {en: {...ROAST.voices.en, style: 0.4, speed: 1.05}}};
-    expect(messages({personas: [tuned]})).toEqual([
+    expect(messages({model: 'eleven_v4', personas: [tuned]})).toEqual([
       expect.stringMatching(/^voice\.personas\.0\.voices\.en\.style: eleven_v4 does not use style \(ElevenLabs: "Style and Speed sliders are not available in Eleven v4"\)\. Leave it out/),
       expect.stringMatching(/^voice\.personas\.0\.voices\.en\.speed: eleven_v4 does not use speed/),
     ]);
@@ -156,7 +167,7 @@ describe('the rotation', () => {
     expect(castPersonas(config, input('2026-12-05'), LANGUAGES)).toEqual({en: 'roast', hi: 'roast', te: 'default'});
   });
 
-  it('weekday: goes by the day the video is for, and the same topic on the same day always gets the same narrator', () => {
+  it('weekday: goes by the day the video is published, and the same topic on the same day always gets the same narrator', () => {
     const config = configWith({personas: [ROAST, TEACHER], rotation: {by: 'weekday', weekdays: {sat: 'roast', sun: 'roast', mon: 'teacher'}}});
     expect(weekdayOf('2026-12-05')).toBe('sat');
     expect(castPersonas(config, input('2026-12-05'), ['en', 'hi'])).toEqual({en: 'roast', hi: 'roast'});
@@ -202,7 +213,7 @@ describe('the rotation', () => {
     const late = new Date('2026-11-29T20:00:00Z');
     expect(calendarDay(late, 'Asia/Kolkata')).toBe('2026-11-30');
     expect(calendarDay(late, 'UTC')).toBe('2026-11-29');
-    expect(todayFor(shipped, late)).toBe('2026-11-30');
+    expect(todayFor(configWith({personas: [ROAST]}), late)).toBe('2026-11-30');
     const pacific = configWith({personas: [ROAST], rotation: {by: 'weekday', weekdays: {sun: 'roast'}, timeZone: 'America/Los_Angeles'}});
     expect(todayFor(pacific, late)).toBe('2026-11-29');
     expect(castPersona(pacific, input(todayFor(pacific, late)), 'en')).toBe('roast');
@@ -218,10 +229,10 @@ describe('the rotation', () => {
   });
 
   it('says what it does in words', () => {
-    expect(rotationInWords(shipped)).toBe('Rotation: none. The default narrator speaks every video. "roast" is defined but never picked.');
+    expect(rotationInWords(configWith({personas: [ROAST]}))).toBe('Rotation: none. The default narrator speaks every video. "roast" is defined but never picked.');
     const weekday = configWith({personas: [ROAST, TEACHER], rotation: {by: 'weekday', weekdays: {sat: 'roast'}, languages: {te: 'teacher'}}});
     expect(rotationInWords(weekday)).toBe(
-      'Rotation: by the weekday of the day a video is for, counted in Asia/Kolkata: mon default, tue default, wed default, thu default, fri default, sat roast, sun default; te always teacher. A persona without a voice for a language leaves that language to the default narrator.',
+      'Rotation: by the weekday of the day a video is published, counted in Asia/Kolkata: mon default, tue default, wed default, thu default, fri default, sat roast, sun default; te always teacher. A persona without a voice for a language leaves that language to the default narrator.',
     );
     const lines = describePersonas(weekday);
     expect(lines).toContain('"roast": The Roaster, roast tone. Deadpan and quick.');
@@ -241,16 +252,16 @@ describe('narrators', () => {
       tone: 'roast',
       style: 'Deadpan and quick.',
       voice: {id: 'voice-roast-en', name: 'Gravel'},
-      settings: {stability: 0.35, similarityBoost: shipped.voice.similarityBoost},
+      settings: {stability: 0.35, similarityBoost: base.voice.similarityBoost},
     });
-    expect(narratorFor(config, 'roast', 'hi').settings).toEqual({stability: shipped.voice.stability, similarityBoost: 0.9});
+    expect(narratorFor(config, 'roast', 'hi').settings).toEqual({stability: base.voice.stability, similarityBoost: 0.9});
     expect(narratorFor(config, 'teacher', 'te')).toMatchObject({tone: 'teacher', style: '', voice: {id: 'voice-calm-te'}});
   });
 
   it('a storyboard that names no persona is narrated by the default narrator, as before', () => {
     const board = sample();
     expect(board.persona).toBeUndefined();
-    for (const language of LANGUAGES) expect(storyboardNarrator(config, board, language).voice.id).toBe(shipped.voice.voices[language].id);
+    for (const language of LANGUAGES) expect(storyboardNarrator(config, board, language).voice.id).toBe(base.voice.voices[language].id);
   });
 
   it('never hands a narration to a voice it was not written for: a persona the config cannot voice is an error, not a fallback', () => {
@@ -269,7 +280,44 @@ describe('narrators', () => {
       {level: 'error', path: 'persona.en', message: expect.stringContaining('"ghost" is not a narrator persona')},
       {level: 'error', path: 'persona.te', message: expect.stringContaining('has no Telugu voice')},
     ]);
-    expect(personaProblems(shipped, {})).toEqual([]);
+    expect(personaProblems(base, {})).toEqual([]);
+  });
+
+  it('only warns about a persona the config no longer has in a language whose video is already published', () => {
+    const problems = personaProblems(config, {persona: {en: 'ghost', hi: 'ghost'}}, ['en']);
+    expect(problems).toEqual([
+      {level: 'warning', path: 'persona.en', message: expect.stringMatching(/"ghost" is not a narrator persona.*The English video is already published, so this only matters if it is produced again\.$/)},
+      {level: 'error', path: 'persona.hi', message: expect.stringContaining('The Hindi voice-over cannot be recorded until the config has it.')},
+    ]);
+  });
+
+  it('adds those problems to an inspection: an error makes the storyboard not ok, a warning leaves it ok', () => {
+    const board = {...sample(), persona: {en: 'ghost'}};
+    const inspection = inspectStoryboard(board, LANGUAGES);
+    expect(inspection.ok).toBe(true);
+    const refused = withPersonaProblems(inspection, config, {published: []});
+    expect(refused).toMatchObject({ok: false, storyboard: null, readyForDaily: false});
+    expect(refused.issues).toContainEqual(expect.objectContaining({level: 'error', path: 'persona.en'}));
+    // Once the English video is out, retiring the persona only leaves a warning.
+    const published = withPersonaProblems(inspection, config, {published: [{topicId: board.topicId, language: 'en', videoId: 'v', url: 'u', channelId: null, privacyStatus: 'private', publishedAt: '2026-11-01T12:00:00Z'}]});
+    expect(published.ok).toBe(true);
+    expect(published.issues).toContainEqual(expect.objectContaining({level: 'warning', path: 'persona.en'}));
+    // A storyboard every narrator of which the config has comes back as it was.
+    expect(withPersonaProblems(inspectStoryboard({...sample(), persona: {en: 'roast'}}, LANGUAGES), config, {published: []}).ok).toBe(true);
+  });
+
+  it('tells someone writing a storyboard by hand who narrates, in which tone, and the persona field to write', () => {
+    const fresh = topicNarrators(config, null, {topicId: 'caching', day: '2026-12-05', episode: 9}, LANGUAGES);
+    expect(fresh.narrators.en).toEqual({persona: 'roast', name: 'The Roaster', tone: 'roast', style: 'Deadpan and quick.', voice: 'Gravel'});
+    expect(fresh.narrators.te).toMatchObject({persona: 'default', name: 'Default narrator', tone: 'teacher'});
+    expect(fresh.personaField).toEqual({en: 'roast', hi: 'roast'});
+    // A written storyboard keeps the narrators it records; one the config cannot voice is reported rather than thrown.
+    const written = topicNarrators(config, {...sample(), persona: {hi: 'ghost'}}, {topicId: 'load-balancing', day: '2026-12-05', episode: 1}, LANGUAGES);
+    expect(written.personaField).toEqual({hi: 'ghost'});
+    expect(written.narrators.hi).toEqual({persona: 'ghost', problem: expect.stringContaining('"ghost" is not a narrator persona')});
+    expect(written.narrators.en).toMatchObject({persona: 'default'});
+    // Nobody but the default narrator: no persona field at all.
+    expect(topicNarrators(base, null, {topicId: 'caching', day: '2026-12-05', episode: 9}, LANGUAGES).personaField).toBeNull();
   });
 
   it('records narrators after the hook, writes down no default, and drops the field when nobody is left', () => {

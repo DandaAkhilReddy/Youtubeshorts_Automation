@@ -21,6 +21,7 @@ import type {Storyboard} from '../core/storyboard';
 import {NarrationTooLongError} from '../core/timing';
 import {storyboardLanguages} from '../core/validate';
 import {verifyShort, formatReport} from '../render/verify';
+import {personaOf, todayFor} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
@@ -270,14 +271,20 @@ export type DailySummary = {
   failures: DailyFailure[];
 };
 
+/** Who narrates each language of a storyboard, for the log: "en roast, hi roast, te default". */
+const narratorsLine = (storyboard: Storyboard, languages: readonly Language[]): string =>
+  languages.map((language) => `${language} ${personaOf(storyboard, language)}`).join(', ');
+
 /**
  * Make sure the topic has a storyboard with narration for every language of this run.
  *
  * A storyboard that is written here is written for every language the channel
  * publishes in, whichever of them this run makes: one that lacks a language can
  * never be finished by a later run, and the series would stop at this topic.
+ * `day` is the day its videos are published, YYYY-MM-DD: the narrators of what
+ * is written are cast for that day.
  */
-async function ensureStoryboard(topic: Topic, options: DailyOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[]): Promise<void> {
+async function ensureStoryboard(topic: Topic, options: DailyOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[], day: string): Promise<void> {
   const {config} = options;
   if (!fs.existsSync(storyboardPath(topic.id))) {
     if (!options.writeStoryboard) {
@@ -285,9 +292,10 @@ async function ensureStoryboard(topic: Topic, options: DailyOptions, languages: 
     }
     options.log(`Writing the storyboard for "${topic.id}" with ${config.llm.model}`);
     const {generateStoryboard} = await writer();
-    const {storyboard, attempts, warnings} = await generateStoryboard({topic, languages: [...config.languages], config, recentTitles});
+    const {storyboard, attempts, warnings} = await generateStoryboard({topic, languages: [...config.languages], config, recentTitles, day});
     saveStoryboard(storyboard);
     options.log(`Storyboard written in ${attempts} attempt${attempts === 1 ? '' : 's'}`);
+    options.log(`  narrated by ${narratorsLine(storyboard, config.languages)} (cast for ${day})`);
     for (const warning of warnings) options.log(`  note: ${warning}`);
   }
 
@@ -309,8 +317,9 @@ async function ensureStoryboard(topic: Topic, options: DailyOptions, languages: 
   const toAdd = [...new Set([...needed, ...missingLanguages])];
   options.log(`Adding ${toAdd.map(languageName).join(', ')} narration to the storyboard for "${topic.id}" with ${config.llm.model}`);
   const {addNarrationLanguages} = await writer();
-  const added = await addNarrationLanguages({topic, storyboard, languages: toAdd, config, recentTitles});
+  const added = await addNarrationLanguages({topic, storyboard, languages: toAdd, config, recentTitles, day});
   saveStoryboard(added.storyboard);
+  options.log(`  narrated by ${narratorsLine(added.storyboard, toAdd)} (cast for ${day})`);
   for (const warning of added.warnings) options.log(`  note: ${warning}`);
 }
 
@@ -387,7 +396,8 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
 
   try {
     const recentTitles = ledger.published.slice(-30).map((entry) => curriculum.topics.find((t) => t.id === entry.topicId)?.title).filter((title): title is string => title !== undefined);
-    await ensureStoryboard(topic, options, languages, deps.writer, [...new Set(recentTitles)]);
+    // A daily run's videos go out today, on the channels' clock, so that is the day their narrators are cast for.
+    await ensureStoryboard(topic, options, languages, deps.writer, [...new Set(recentTitles)], todayFor(config));
   } catch (error) {
     fail(null, 'storyboard', message(error));
     return summary;

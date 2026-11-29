@@ -3,6 +3,9 @@
  * was recorded with, takes recorded before personas existed are still found,
  * and a narration is only ever recorded by the narrator it was written for.
  * Takes are files written by the test; the voice service is never called.
+ *
+ * The voice section is the test's own, so that a voice, model or setting the
+ * owner chooses in config/channel.json changes nothing here.
  */
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -21,14 +24,24 @@ import {buildNarrationScript} from '../../src/tts/take';
 import {takeFolderName} from '../pipeline/project';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
-const shipped = loadConfig();
+/** The committed config with a voice section of the test's own: no personas, no rotation, fixed voices and settings. */
+const base: Config = configSchema.parse({
+  ...loadConfig(),
+  voice: {
+    model: 'eleven_v4',
+    stability: 0.5,
+    similarityBoost: 0.75,
+    seed: 59,
+    voices: {en: {id: 'voice-default-en', name: 'Mark'}, hi: {id: 'voice-default-hi', name: 'Bunty'}, te: {id: 'voice-default-te', name: 'Srinu'}},
+  },
+});
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-persona-takes-'));
 afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
 
 const config: Config = configSchema.parse({
-  ...shipped,
+  ...base,
   voice: {
-    ...shipped.voice,
+    ...base.voice,
     personas: [
       {
         id: 'roast',
@@ -46,12 +59,12 @@ const roasted = (languages: Partial<Record<Language, string>>): Storyboard => ({
 
 const request = (overrides: Partial<TtsRequest> = {}): TtsRequest => ({
   text: 'Server two crashes.',
-  voiceId: shipped.voice.voices.en.id,
-  modelId: shipped.voice.model,
+  voiceId: base.voice.voices.en.id,
+  modelId: base.voice.model,
   language: 'en',
-  stability: shipped.voice.stability,
-  similarityBoost: shipped.voice.similarityBoost,
-  seed: shipped.voice.seed,
+  stability: base.voice.stability,
+  similarityBoost: base.voice.similarityBoost,
+  seed: base.voice.seed,
   ...overrides,
 });
 
@@ -67,7 +80,7 @@ function recordTake(cacheDir: string, take: TtsRequest): string {
 describe('the take cache', () => {
   it('keeps every take recorded before personas existed under the folder name it was saved with', () => {
     for (const language of ['en', 'hi', 'te'] as const) {
-      const before = request({language, voiceId: shipped.voice.voices[language].id, text: buildNarrationScript(sample(), language).text});
+      const before = request({language, voiceId: base.voice.voices[language].id, text: buildNarrationScript(sample(), language).text});
       expect(takeCacheKey(before)).toBe(takeFolderName(before));
     }
   });
@@ -107,7 +120,7 @@ describe('narrationCost', () => {
   it('prices a narration with the narrator the storyboard names, so another narrator\'s take does not count', () => {
     const cacheDir = fs.mkdtempSync(path.join(tmp, 'cost-'));
     const text = buildNarrationScript(sample(), 'hi').text;
-    recordTake(cacheDir, request({text, language: 'hi', voiceId: shipped.voice.voices.hi.id}));
+    recordTake(cacheDir, request({text, language: 'hi', voiceId: base.voice.voices.hi.id}));
     expect(narrationCost(sample(), 'hi', config, cacheDir).recorded).toBe(true);
 
     // The same words, written down as the roast persona's: its own voice has never recorded them.
@@ -171,7 +184,7 @@ describe('narrate', () => {
       outputFile: path.join(tmp, 'roast-take', 'voice.wav'),
       service: {...untouchable, findCachedTake: (wanted) => (asked.push(wanted), take)},
     });
-    expect(asked).toEqual([expect.objectContaining({voiceId: 'voice-roast-en', stability: 0.35, similarityBoost: shipped.voice.similarityBoost, text: script.text})]);
+    expect(asked).toEqual([expect.objectContaining({voiceId: 'voice-roast-en', stability: 0.35, similarityBoost: base.voice.similarityBoost, text: script.text})]);
     expect(asked[0]).not.toHaveProperty('style');
     expect(result.stats).toMatchObject({persona: 'roast', voice: 'Gravel', cached: true});
   }, 60_000);

@@ -5,9 +5,9 @@ import type {Storyboard} from '../../src/core/storyboard';
 import {validateStoryboard} from '../../src/core/validate';
 import {spokenLength} from '../../src/llm/budget';
 import {LlmRefusalError, LlmRequestError, StoryboardGenerationError} from '../../src/llm/errors';
-import {MAX_REPAIR_ROUNDS, generateStoryboard, parseJsonReply, shortenNarration} from '../../src/llm/generate';
+import {MAX_REPAIR_ROUNDS, parseJsonReply, shortenNarration} from '../../src/llm/generate';
 import {storyboardGuide} from '../../src/llm/guide';
-import {HOOK, config, fakeClient, languagePack, narration, narrationReply, sceneIds, storyboard, systemText, topic, userText} from './fixtures';
+import {HOOK, config, fakeClient, generateStoryboard, languagePack, narration, narrationReply, sceneIds, storyboard, systemText, topic, userText} from './fixtures';
 
 afterEach(() => {
   vi.unstubAllEnvs();

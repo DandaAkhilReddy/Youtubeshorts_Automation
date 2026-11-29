@@ -18,7 +18,7 @@ import {englishRequest, languageRequest, narratorBrief, shortenRequest} from '..
 import {reviewStoryboard} from '../../src/llm/review';
 import {EVERY_TONE, TONES, TONE_IDS} from '../../src/llm/tone';
 import {PersonaError, narratorFor, storyboardNarrator} from '../../src/tts/persona';
-import {config as baseConfig, fakeClient, languagePack, narration, narrationReply, storyboard, systemText, topic, userText} from './fixtures';
+import {DAY, config as baseConfig, fakeClient, languagePack, narration, narrationReply, storyboard, systemText, topic, userText} from './fixtures';
 
 const ROAST = {
   id: 'roast',
@@ -34,7 +34,7 @@ const TEACHER = {
   voices: {en: {id: 'voice-calm-en', name: 'Calm'}, hi: {id: 'voice-calm-hi', name: 'Shaant'}, te: {id: 'voice-calm-te', name: 'Prashaanta'}},
 };
 
-/** The test config with two personas and, optionally, a rotation. */
+/** The test config (no personas, no rotation, whatever config/channel.json says) with two personas and, optionally, a rotation. */
 const withRotation = (rotation?: Record<string, unknown>): Config =>
   configSchema.parse({...baseConfig, voice: {...baseConfig.voice, personas: [ROAST, TEACHER], ...(rotation ? {rotation} : {})}});
 
@@ -89,7 +89,7 @@ describe('the requests', () => {
 describe('generateStoryboard with personas', () => {
   it('has each language written for the narrator the rotation picks, and records it in the storyboard', async () => {
     const {client, requests} = fakeClient([english(), languagePack('hi'), languagePack('te')]);
-    const result = await generateStoryboard({topic, languages: ['en', 'hi', 'te'], config: roastConfig, client});
+    const result = await generateStoryboard({topic, languages: ['en', 'hi', 'te'], config: roastConfig, day: DAY, client});
 
     expect(userText(requests[0]!)).toContain(narratorBrief(narratorFor(roastConfig, 'roast', 'en'), 'en'));
     expect(userText(requests[1]!)).toContain(narratorBrief(narratorFor(roastConfig, 'roast', 'hi'), 'hi'));
@@ -107,17 +107,17 @@ describe('generateStoryboard with personas', () => {
 
   it('does not let the model choose the narrator: a persona in its reply is replaced by the one it was asked to write for', async () => {
     const forged = {...english(), persona: {en: 'teacher', hi: 'teacher'}};
-    const roasted = await generateStoryboard({topic, languages: ['en'], config: roastConfig, client: fakeClient([forged]).client});
+    const roasted = await generateStoryboard({topic, languages: ['en'], config: roastConfig, day: DAY, client: fakeClient([forged]).client});
     expect(roasted.storyboard.persona).toEqual({en: 'roast'});
-    const plain = await generateStoryboard({topic, languages: ['en'], config: withRotation(), client: fakeClient([forged]).client});
+    const plain = await generateStoryboard({topic, languages: ['en'], config: withRotation(), day: DAY, client: fakeClient([forged]).client});
     expect(plain.storyboard).not.toHaveProperty('persona');
   });
 
   it('keeps the system prompt the same whoever narrates, so the cached guide is reused', async () => {
     const roast = fakeClient([english()]);
-    await generateStoryboard({topic, languages: ['en'], config: roastConfig, client: roast.client});
+    await generateStoryboard({topic, languages: ['en'], config: roastConfig, day: DAY, client: roast.client});
     const teacher = fakeClient([english()]);
-    await generateStoryboard({topic, languages: ['en'], config: withRotation(), client: teacher.client});
+    await generateStoryboard({topic, languages: ['en'], config: withRotation(), day: DAY, client: teacher.client});
     expect(systemText(roast.requests[0]!)).toBe(systemText(teacher.requests[0]!));
     expect(userText(roast.requests[0]!)).not.toBe(userText(teacher.requests[0]!));
   });
@@ -130,18 +130,46 @@ describe('generateStoryboard with personas', () => {
     expect(monday.storyboard).not.toHaveProperty('persona');
   });
 
+  it('goes by the day the video is published, not the day it is written: a Friday batch for the weekend is cast for the weekend', async () => {
+    const config = withRotation({by: 'weekday', weekdays: {sat: 'roast', sun: 'roast'}});
+    for (const [day, expected] of [
+      ['2026-12-04', undefined],
+      ['2026-12-05', {en: 'roast', hi: 'roast'}],
+      ['2026-12-06', {en: 'roast', hi: 'roast'}],
+    ] as const) {
+      const {storyboard: written} = await generateStoryboard({topic, languages: ['en', 'hi'], config, day, client: fakeClient([english(), languagePack('hi')]).client});
+      expect(written.persona, day).toEqual(expected);
+    }
+  });
+
+  it('will not write without the day the video is published, or with a day that is not on the calendar, and asks nothing first', async () => {
+    const config = withRotation({by: 'weekday', weekdays: {sat: 'roast'}});
+    for (const day of [undefined, '2026-02-30', 'Saturday']) {
+      const {client, requests} = fakeClient([english()]);
+      // @ts-expect-error the day is required; a caller in plain JavaScript can still leave it out
+      const failure = await generateStoryboard({topic, languages: ['en'], config, day, client}).catch((error: unknown) => error);
+      expect(failure, String(day)).toBeInstanceOf(RangeError);
+      expect((failure as Error).message).toMatch(/is not a day written as YYYY-MM-DD/);
+      expect(requests).toHaveLength(0);
+    }
+    const {client, requests} = fakeClient([languagePack('hi')]);
+    // @ts-expect-error the same for a language added to a storyboard that exists
+    await expect(addNarrationLanguages({topic, storyboard: english(), languages: ['hi'], config, client})).rejects.toBeInstanceOf(RangeError);
+    expect(requests).toHaveLength(0);
+  });
+
   it('takes turns by the topic\'s episode, read from the curriculum unless it is given', async () => {
     const config = withRotation({by: 'cycle', cycle: ['default', 'roast']});
     const episode = episodeNumber(loadCurriculum(), topic.id)!;
-    const fromCurriculum = await generateStoryboard({topic, languages: ['en'], config, client: fakeClient([english()]).client});
+    const fromCurriculum = await generateStoryboard({topic, languages: ['en'], config, day: DAY, client: fakeClient([english()]).client});
     expect(fromCurriculum.storyboard.persona?.en ?? 'default').toBe(episode % 2 === 1 ? 'default' : 'roast');
-    const second = await generateStoryboard({topic, languages: ['en'], config, episode: 2, client: fakeClient([english()]).client});
+    const second = await generateStoryboard({topic, languages: ['en'], config, day: DAY, episode: 2, client: fakeClient([english()]).client});
     expect(second.storyboard.persona).toEqual({en: 'roast'});
   });
 
   it('lets the caller name the narrator of a language, over the rotation', async () => {
     const {client, requests} = fakeClient([english(), languagePack('hi')]);
-    const result = await generateStoryboard({topic, languages: ['en', 'hi'], config: roastConfig, personas: {en: 'teacher', hi: 'default'}, client});
+    const result = await generateStoryboard({topic, languages: ['en', 'hi'], config: roastConfig, personas: {en: 'teacher', hi: 'default'}, day: DAY, client});
     expect(userText(requests[0]!)).toContain('spoken by The Teacher (persona "teacher"), in the teacher tone');
     expect(userText(requests[1]!)).toContain("spoken by the channel's default narrator, in the teacher tone");
     expect(result.storyboard.persona).toEqual({en: 'teacher'});
@@ -150,7 +178,7 @@ describe('generateStoryboard with personas', () => {
   it('stops before the first request when a narrator cannot be voiced', async () => {
     for (const personas of [{en: 'ghost'}, {te: 'roast'}]) {
       const {client, requests} = fakeClient([english(), languagePack('hi'), languagePack('te')]);
-      const failure = await generateStoryboard({topic, languages: ['en', 'hi', 'te'], config: roastConfig, personas, client}).catch((error: unknown) => error);
+      const failure = await generateStoryboard({topic, languages: ['en', 'hi', 'te'], config: roastConfig, personas, day: DAY, client}).catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(PersonaError);
       expect((failure as Error).message).toMatch(/Nothing was requested\.$/);
       expect(requests).toHaveLength(0);
@@ -162,7 +190,7 @@ describe('addNarrationLanguages and shortenNarration with personas', () => {
   it('writes a language for the persona the storyboard already names for it', async () => {
     const base = {...english(), persona: {hi: 'roast'}};
     const {client, requests} = fakeClient([languagePack('hi'), languagePack('te')]);
-    const result = await addNarrationLanguages({topic, storyboard: base, languages: ['hi', 'te'], config: withRotation({by: 'fixed', persona: 'teacher'}), client});
+    const result = await addNarrationLanguages({topic, storyboard: base, languages: ['hi', 'te'], config: withRotation({by: 'fixed', persona: 'teacher'}), day: DAY, client});
     expect(userText(requests[0]!)).toContain('spoken by The Roaster (persona "roast"), in the roast tone');
     // Telugu names nobody, so the rotation decides.
     expect(userText(requests[1]!)).toContain('spoken by The Teacher (persona "teacher"), in the teacher tone');
@@ -192,7 +220,7 @@ describe('words no tone allows', () => {
     rude.scenes[1]!.narration.en = `You absolute clown. ${rude.scenes[1]!.narration.en}`;
     rude.youtube.en = {...rude.youtube.en, title: 'WTF is a load balancer | Load Balancing'};
     const {client, requests} = fakeClient([rude, english()]);
-    const result = await generateStoryboard({topic, languages: ['en'], config: roastConfig, client});
+    const result = await generateStoryboard({topic, languages: ['en'], config: roastConfig, day: DAY, client});
     const repair = userText(requests[1]!);
     expect(repair).toContain('ERROR scenes[1].narration.en: remove "You absolute clown": no tone allows profanity or calling anyone a name. A roast aims at the decision, never at the person');
     expect(repair).toContain('ERROR youtube.en.title: remove "WTF"');
@@ -210,7 +238,10 @@ describe('the guide', () => {
     }
     for (const line of EVERY_TONE) expect(guide).toContain(`- ${line}`);
     expect(guide).toContain('| `persona` | Optional: who narrates each language');
-    expect(guide).toContain('- [ ] Each narration is in the tone its request names.');
+    expect(guide).toContain("- [ ] Each narration is in its narrator's tone");
+    // Someone writing a storyboard by hand is told to ask who narrates, for the day the video is published.
+    expect(guide).toContain('`npm run yts -- personas --topic <topicId> --day <YYYY-MM-DD>`');
+    expect(guide).toContain('the MCP tool `narrators`');
   });
 
   it('shows the worked scene in the roast tone, which passes every check a narration has to pass', () => {

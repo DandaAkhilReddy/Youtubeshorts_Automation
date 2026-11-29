@@ -8,6 +8,7 @@ import {LANGUAGES, type Language} from '../../src/core/languages';
 import type {Scene, Storyboard, YoutubeMeta} from '../../src/core/storyboard';
 import {narrationBudget} from '../../src/llm/budget';
 import type {LlmClient, LlmMessage, LlmRequest} from '../../src/llm/client';
+import * as writer from '../../src/llm/generate';
 import {loadConfig, type Config} from '../../src/pipeline/config';
 import type {Topic} from '../../src/pipeline/topics';
 
@@ -24,6 +25,20 @@ export const topic: Topic = {
 // The repository's own config, so these tests follow the config schema as it grows.
 // Only the `llm` block matters here, and it is pinned.
 export const config: Config = {...loadConfig(), llm: {provider: 'anthropic', model: 'claude-opus-5-5', effort: 'high'}};
+// So is who narrates: no personas and no rotation, whatever config/channel.json says today. A rotation
+// the owner turns on, or the weekday the tests run on, must not change what these tests write.
+const {personas: _personas, rotation: _rotation, ...pinnedVoice} = config.voice;
+config.voice = pinnedVoice;
+
+/** The day the storyboards of these tests are for. With no rotation it changes nothing, but the writer needs one. */
+export const DAY = '2026-12-07';
+
+type GenerateInput = Parameters<typeof writer.generateStoryboard>[0];
+type AddInput = Parameters<typeof writer.addNarrationLanguages>[0];
+
+/** The writer's entry points for tests that are not about who narrates: every storyboard is written for DAY. */
+export const generateStoryboard = (input: Omit<GenerateInput, 'day'>) => writer.generateStoryboard({...input, day: DAY});
+export const addNarrationLanguages = (input: Omit<AddInput, 'day'>) => writer.addNarrationLanguages({...input, day: DAY});
 
 const SCENE_IDS = ['problem', 'spread', 'failure', 'takeaway'] as const;
 const CUES = ['one', 'two', 'three', 'four'] as const;

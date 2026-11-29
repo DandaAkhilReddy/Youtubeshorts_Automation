@@ -26,6 +26,7 @@ import {brandFor, loadConfig} from '../pipeline/config';
 import {formatInspection, inspectStoryboard, missingLanguagesNote, previewTiming, storyboardStatus} from '../pipeline/inspect';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
 import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic} from '../pipeline/topics';
+import {withPersonaProblems} from '../tts/persona';
 
 /** The stages that take a browser, minutes, credits or a YouTube account. Each is loaded when first used; tests pass stand-ins. */
 export type ServerDeps = {
@@ -114,7 +115,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Next topic',
       description:
-        'The next topic that is not yet published in every configured language, with its summary, key points and visual hint, and the state of its storyboard: missing, invalid, lacking some languages, or ready for the daily job.',
+        'The next topic that is not yet published in every configured language, with its summary, key points and visual hint, and the state of its storyboard: missing, invalid, lacking some languages, or ready for the daily job. Before writing its storyboard yourself, ask narrators who narrates each language.',
       inputSchema: {},
       annotations: {readOnlyHint: true},
     },
@@ -125,6 +126,35 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const topic = nextTopic(curriculum, loadLedger(), config.languages);
         if (!topic) return text('Every topic is published in every language. Add topics to content/curriculum.json.');
         return text({episode: episodeNumber(curriculum, topic.id), ...topicStoryboard(topic.id, config.languages), ...topic});
+      }),
+  );
+
+  server.registerTool(
+    'narrators',
+    {
+      title: 'Who narrates a topic',
+      description:
+        "Who narrates each language of a topic and in which tone: the narrator persona the channel's rotation picks for the day the video is published, or the one its storyboard already records for a language it has. Call it before writing a storyboard yourself. Then set the storyboard's persona field to personaField (leave the field out when it is null), and write each narration in its narrator's tone: section 10 of the guide says what each tone does and never does. Free: reads the config, the curriculum and the storyboard.",
+      inputSchema: {
+        topicId,
+        day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The day the video is published, YYYY-MM-DD. Default: today in the rotation's time zone"),
+      },
+      annotations: {readOnlyHint: true},
+    },
+    ({topicId: id, day}) =>
+      guarded(async () => {
+        const {storyboardSchema} = await import('../core/storyboard');
+        const {rotationInWords, todayFor, topicNarrators, weekdayOf} = await import('../tts/persona');
+        const config = loadConfig();
+        const curriculum = loadCurriculum();
+        if (!curriculum.topics.some((topic) => topic.id === id)) return failed(`"${id}" is not in content/curriculum.json.`);
+        const publishedOn = day ?? todayFor(config);
+        const weekday = weekdayOf(publishedOn);
+        const file = storyboardPath(id);
+        const parsed = fs.existsSync(file) ? storyboardSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8'))) : null;
+        const storyboard = parsed?.success ? parsed.data : null;
+        const {narrators, personaField} = topicNarrators(config, storyboard, {topicId: id, day: publishedOn, episode: episodeNumber(curriculum, id)}, config.languages);
+        return text({topicId: id, day: publishedOn, weekday, rotation: rotationInWords(config), storyboardWritten: storyboard !== null, narrators, personaField});
       }),
   );
 
@@ -158,7 +188,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const file = storyboardPath(id);
         if (!fs.existsSync(file)) return text(`There is no storyboard for "${id}" yet. Write one with save_storyboard.`);
         const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-        return text({file: relative(file), ...inspectionResult(inspectStoryboard(raw, loadConfig().languages)), storyboard: raw});
+        const config = loadConfig();
+        return text({file: relative(file), ...inspectionResult(withPersonaProblems(inspectStoryboard(raw, config.languages), config, loadLedger())), storyboard: raw});
       }),
   );
 
@@ -167,13 +198,14 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Validate a storyboard',
       description:
-        'Check a storyboard without saving it: schema, references between boxes and arrows, whether everything fits where it is drawn, cue markers present in every language, and whether each narration fits in 59 seconds. Returns errors (must fix) and warnings, and lists the configured languages it has no narration for: such a storyboard is valid and can be previewed, but the daily job cannot make it yet.',
+        'Check a storyboard without saving it: schema, references between boxes and arrows, whether everything fits where it is drawn, cue markers present in every language, whether each narration fits in 59 seconds, words no tone allows, and whether config/channel.json has every narrator persona it names. Returns errors (must fix) and warnings, and lists the configured languages it has no narration for: such a storyboard is valid and can be previewed, but the daily job cannot make it yet.',
       inputSchema: {storyboard: z.record(z.string(), z.unknown()).describe('The complete storyboard object')},
       annotations: {readOnlyHint: true},
     },
     ({storyboard}) =>
       guarded(async () => {
-        const inspection = inspectStoryboard(storyboard, loadConfig().languages);
+        const config = loadConfig();
+        const inspection = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger());
         return text({...inspectionResult(inspection), summary: formatInspection(inspection)});
       }),
   );
@@ -189,7 +221,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     },
     ({storyboard}) =>
       guarded(async () => {
-        const result = inspectStoryboard(storyboard, loadConfig().languages);
+        const config = loadConfig();
+        const result = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger());
         if (!result.ok) return failed(`Not saved. Fix these and call again:\n${formatIssues(result.issues)}`);
         const file = storyboardPath(result.storyboard.topicId);
         fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -254,21 +287,29 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
       title: 'Write a storyboard with the model',
       description:
         'Have the configured Claude model write the storyboard for a curriculum topic in every configured language, validate it and save it. Needs model credentials (see README). An agent that can write the storyboard itself should instead read get_storyboard_guide and call save_storyboard.',
-      inputSchema: {topicId, overwrite: z.boolean().optional().describe('Replace an existing storyboard (default false)')},
+      inputSchema: {
+        topicId,
+        overwrite: z.boolean().optional().describe('Replace an existing storyboard (default false)'),
+        day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The day the video is published, YYYY-MM-DD: the narrators are cast for it. Default: today in the rotation's time zone"),
+      },
       annotations: {readOnlyHint: false, openWorldHint: true},
     },
-    ({topicId: id, overwrite}) =>
+    ({topicId: id, overwrite, day}) =>
       guarded(async () => {
         const config = loadConfig();
+        const {todayFor, weekdayOf} = await import('../tts/persona');
+        const publishedOn = day ?? todayFor(config);
+        // A day that is not on the calendar is refused before the model is asked anything.
+        weekdayOf(publishedOn);
         const topic = loadCurriculum().topics.find((t) => t.id === id);
         if (!topic) return failed(`"${id}" is not in content/curriculum.json.`);
         const file = storyboardPath(id);
         if (fs.existsSync(file) && !overwrite) return failed(`A storyboard for "${id}" already exists. Pass overwrite: true to replace it.`);
         const {generateStoryboard} = await import('../llm/generate');
-        const result = await generateStoryboard({topic, languages: config.languages, config});
+        const result = await generateStoryboard({topic, languages: config.languages, config, day: publishedOn});
         fs.mkdirSync(path.dirname(file), {recursive: true});
         fs.writeFileSync(file, `${JSON.stringify(result.storyboard, null, 2)}\n`);
-        return text({saved: relative(file), attempts: result.attempts, warnings: result.warnings});
+        return text({saved: relative(file), attempts: result.attempts, narrators: result.storyboard.persona ?? {}, castFor: publishedOn, warnings: result.warnings});
       }),
   );
 

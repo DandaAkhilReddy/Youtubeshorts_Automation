@@ -25,6 +25,8 @@ import {idSchema, type Storyboard} from '../core/storyboard';
 import type {Issue} from '../core/validate';
 import {TONE_IDS, type ToneId} from '../llm/tone';
 import type {Config} from '../pipeline/config';
+import type {Inspection} from '../pipeline/inspect';
+import type {Ledger} from '../pipeline/topics';
 
 /** The id that stands for the default narrator, the voices under `voice.voices`. No persona may take it. */
 export const DEFAULT_PERSONA = 'default';
@@ -97,7 +99,7 @@ export const rotationSchema = z.discriminatedUnion('by', [
     languages: pinsSchema.optional(),
   }),
   z.strictObject({
-    /** The weekday of the day a video is for picks its persona. A weekday left out gets the default narrator. */
+    /** The weekday of the day a video is published picks its persona. A weekday left out gets the default narrator. */
     by: z.literal('weekday'),
     weekdays: z.strictObject({
       mon: castSchema.optional(),
@@ -108,7 +110,7 @@ export const rotationSchema = z.discriminatedUnion('by', [
       sat: castSchema.optional(),
       sun: castSchema.optional(),
     }),
-    /** The time zone "today" is counted in when a run is not told the day. */
+    /** The time zone "today" is counted in: the day the daily run's videos are published, and the day `personas` and the MCP tools assume when none is given. */
     timeZone: z.string().refine(isTimeZone, 'must be an IANA time zone, such as "Asia/Kolkata"').optional(),
     languages: pinsSchema.optional(),
   }),
@@ -285,8 +287,15 @@ export function storyboardNarrator(config: Config, storyboard: Pick<Storyboard, 
   }
 }
 
-/** Every persona a storyboard names that the config cannot voice, as validator issues. */
-export function personaProblems(config: Config, storyboard: Pick<Storyboard, 'persona'>): Issue[] {
+/**
+ * Every persona a storyboard names that the config cannot voice, as validator
+ * issues. For a language still to be voiced it is an error: produce would refuse
+ * it. For a language whose video is already published (`published`) it is a
+ * warning: that narration is only voiced again if the video is produced again,
+ * so a persona retired from the config does not fail validate for videos that
+ * are already out.
+ */
+export function personaProblems(config: Config, storyboard: Pick<Storyboard, 'persona'>, published: readonly Language[] = []): Issue[] {
   const issues: Issue[] = [];
   for (const language of LANGUAGES) {
     const id = storyboard.persona?.[language];
@@ -295,10 +304,32 @@ export function personaProblems(config: Config, storyboard: Pick<Storyboard, 'pe
       narratorFor(config, id, language);
     } catch (error) {
       if (!(error instanceof PersonaError)) throw error;
-      issues.push({level: 'error', path: `persona.${language}`, message: `${error.message} The ${languageName(language)} voice-over cannot be recorded until the config has it.`});
+      const name = languageName(language);
+      issues.push(
+        published.includes(language)
+          ? {level: 'warning', path: `persona.${language}`, message: `${error.message} The ${name} video is already published, so this only matters if it is produced again.`}
+          : {level: 'error', path: `persona.${language}`, message: `${error.message} The ${name} voice-over cannot be recorded until the config has it.`},
+      );
     }
   }
   return issues;
+}
+
+/**
+ * An inspection with `personaProblems` added, for the places an author checks a
+ * storyboard: validate, and the MCP tools that read, check and save one. A
+ * persona the config cannot voice in a language still to be published makes the
+ * storyboard not ok, since it would stop produce; `ledger` says what is published.
+ */
+export function withPersonaProblems(inspection: Inspection, config: Config, ledger: Pick<Ledger, 'published'>): Inspection {
+  if (!inspection.ok) return inspection;
+  const {topicId} = inspection.storyboard;
+  const published = ledger.published.filter((entry) => entry.topicId === topicId).map((entry) => entry.language);
+  const problems = personaProblems(config, inspection.storyboard, published);
+  if (problems.length === 0) return inspection;
+  const issues = [...inspection.issues, ...problems];
+  if (!problems.some((issue) => issue.level === 'error')) return {...inspection, issues};
+  return {ok: false, storyboard: null, issues, missingLanguages: inspection.missingLanguages, readyForDaily: false};
 }
 
 /**
@@ -320,7 +351,7 @@ export function withPersonas(storyboard: Storyboard, personas: Partial<Record<La
 
 export type CastInput = {
   topicId: string;
-  /** The day the video is for, written YYYY-MM-DD. A weekday rotation goes by it. */
+  /** The day the video is published, written YYYY-MM-DD. A weekday rotation goes by it. */
   day: string;
   /** The topic's position in the curriculum, which a cycle goes by. Null when it is not known. */
   episode: number | null;
@@ -416,6 +447,38 @@ export function narratorsOfTopic(
   ) as Record<Language, string>;
 }
 
+/** One language's narrator as the author of a storyboard needs to know it, or why the config cannot voice it. */
+export type NarratorSummary = {persona: string; name: string; tone: ToneId; style: string; voice: string} | {persona: string; problem: string};
+
+/**
+ * Who narrates each language of a topic (`narratorsOfTopic`), for someone about
+ * to write its storyboard by hand: each narrator's tone and style note, and the
+ * `persona` field the storyboard is to carry, which leaves out the languages of
+ * the default narrator. That field is null when every language is the default
+ * narrator's, and then the storyboard has no `persona` at all.
+ */
+export function topicNarrators(
+  config: Config,
+  storyboard: Pick<Storyboard, 'persona' | 'scenes'> | null,
+  input: CastInput,
+  languages: readonly Language[],
+): {narrators: Record<Language, NarratorSummary>; personaField: Partial<Record<Language, string>> | null} {
+  const cast = narratorsOfTopic(config, storyboard, input, languages);
+  const narrators = {} as Record<Language, NarratorSummary>;
+  for (const language of languages) {
+    const id = cast[language];
+    try {
+      const narrator = narratorFor(config, id, language);
+      narrators[language] = {persona: id, name: narrator.name, tone: narrator.tone, style: narrator.style, voice: narrator.voice.name || narrator.voice.id};
+    } catch (error) {
+      if (!(error instanceof PersonaError)) throw error;
+      narrators[language] = {persona: id, problem: error.message};
+    }
+  }
+  const named = languages.filter((language) => cast[language] !== DEFAULT_PERSONA);
+  return {narrators, personaField: named.length > 0 ? Object.fromEntries(named.map((language) => [language, cast[language]])) : null};
+}
+
 // ---------------------------------------------------------------------------
 // In words, for `yts personas`
 // ---------------------------------------------------------------------------
@@ -438,7 +501,7 @@ export function rotationInWords(config: Config): string {
     rotation.by === 'fixed'
       ? `"${rotation.persona}" narrates every topic`
       : rotation.by === 'weekday'
-        ? `by the weekday of the day a video is for, counted in ${rotation.timeZone ?? DEFAULT_TIME_ZONE}: ${(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((day) => `${day} ${rotation.weekdays[day] ?? DEFAULT_PERSONA}`).join(', ')}`
+        ? `by the weekday of the day a video is published, counted in ${rotation.timeZone ?? DEFAULT_TIME_ZONE}: ${(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const).map((day) => `${day} ${rotation.weekdays[day] ?? DEFAULT_PERSONA}`).join(', ')}`
         : `in turns by episode: ${rotation.cycle.map((id, index) => `${index + 1}. ${id}`).join(', ')}, then round again`;
   const pins = LANGUAGES.filter((language) => rotation.languages?.[language] !== undefined).map((language) => `${language} always ${rotation.languages![language]}`);
   return `Rotation: ${rule}${pins.length > 0 ? `; ${pins.join(', ')}` : ''}. A persona without a voice for a language leaves that language to the default narrator.`;

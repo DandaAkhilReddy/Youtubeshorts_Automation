@@ -22,7 +22,7 @@ The file lives at `content/storyboards/<topicId>.json`.
 | `title` | The concept name shown in the header, in English (text, up to 28 characters). |
 | `kicker` | Optional small label above the title: the area of system design (text, up to 24 characters). |
 | `hook` | The stake line shown large under the opening picture for the first 2.5 seconds, in English, the same in every language (text, up to 34 characters, at most 6 words). The schema lets you leave it out; always write one. See section 2. |
-| `persona` | Optional: who narrates each language, as the id of a narrator persona from `config/channel.json`, per language (`{"en": "roast", "hi": "roast"}`). A language it leaves out is narrated by the channel's default narrator, in the teacher tone. The pipeline sets it when it writes a narration. Set it yourself only to a persona the config defines, and write that language's narration in that persona's tone. See section 10. |
+| `persona` | Optional: who narrates each language, as the id of a narrator persona from `config/channel.json`, per language (`{"en": "roast", "hi": "roast"}`). A language it leaves out is narrated by the channel's default narrator, in the teacher tone. The pipeline sets it when it writes a narration. Writing a storyboard yourself, ask who narrates before you write (section 10), set this field to the answer and write each narration in its narrator's tone. |
 | `scenes` | 2 to 8 scenes, played in order. Four or five is right for most topics. |
 | `youtube` | Title, description, tags and hashtags, one block per language. See section 12. |
 
@@ -314,6 +314,8 @@ In every tone:
 
 The narrator of each language is recorded in the storyboard's `persona` field, and that narrator's voice reads the narration, so each narration is written for the narrator its request names. The languages of one storyboard can have different narrators: the Hindi video can be a roast while the English one is taught. Section 13 shows one scene in both tones.
 
+Who narrates is the channel's choice, never the writer's: a rotation in `config/channel.json` picks the narrator of each language of a topic from the day its video is published. A request from the pipeline has already asked, and names the narrator. Writing a storyboard yourself, ask before you write: `npm run yts -- personas --topic <topicId> --day <YYYY-MM-DD>`, with the day the video is published (today when left out), or the MCP tool `narrators`. Set `persona` to the field it gives, leave `persona` out when it gives none, and write each narration in its narrator's tone. A language the storyboard already has keeps the narrator it records.
+
 ## 11. Accuracy
 
 The audience is developers, and one wrong claim costs the channel its credibility.
@@ -487,11 +489,11 @@ Words
 - [ ] No digits and no symbols in narration.
 - [ ] Technical terms are English in Latin script and match the labels on screen.
 - [ ] Hindi and Telugu narration is natural speech in its own script, with the same cue markers in the same order as the English.
-- [ ] Each narration is in the tone its request names. A roast jabs at decisions, never at people, and never swears.
+- [ ] Each narration is in its narrator's tone: the one its request names, or, writing by hand, the one you asked for and recorded in `persona` (section 10). A roast jabs at decisions, never at people, and never swears.
 - [ ] Nothing is invented: no made-up numbers, no claims about named companies, nothing false for the sake of simplicity.
 
 YouTube
 
 - [ ] Each language has a title that leads with the stake, a description written for this video, five to ten tags and exactly 3 hashtags.
 
-Check a finished storyboard with `npm run yts -- validate <topicId>`. It reports schema errors, ids that do not resolve, missing cues and narration that does not fit.
+Check a finished storyboard with `npm run yts -- validate <topicId>`. It reports schema errors, ids that do not resolve, missing cues, narration that does not fit, words no tone allows and narrators the config cannot voice.

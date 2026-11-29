@@ -12,11 +12,11 @@
  * are small, flat objects, and those do use constrained output.
  *
  * Who narrates: before the first request, each language to be written is given
- * its narrator (src/tts/persona.ts), from the channel's rotation unless the
- * caller or the storyboard already names one. Each narration is written in its
- * narrator's tone, and the narrator is recorded in the storyboard's `persona`
- * field by this module, never by the model, so the voice-over later uses the
- * voice the words were written for.
+ * its narrator (src/tts/persona.ts), from the channel's rotation for the day the
+ * caller says the video is published, unless the caller or the storyboard
+ * already names one. Each narration is written in its narrator's tone, and the
+ * narrator is recorded in the storyboard's `persona` field by this module, never
+ * by the model, so the voice-over later uses the voice the words were written for.
  */
 import {BetaFallbackState} from '@anthropic-ai/sdk';
 import {z} from 'zod';
@@ -32,7 +32,7 @@ import {
   castPersonas,
   narratorFor,
   storyboardNarrator,
-  todayFor,
+  weekdayOf,
   withPersonas,
   type Narrator,
 } from '../tts/persona';
@@ -460,12 +460,17 @@ async function writeLanguages(input: {
 // Who narrates
 // ---------------------------------------------------------------------------
 
-/** How the narrators of a run are chosen. Everything is optional: by default the channel's rotation decides, for today. */
+/** How the narrators of a run are chosen: by the channel's rotation, for the day the videos are published, unless a caller names them. */
 export type CastOptions = {
   /** Narrate these languages with these personas ("default" for the default narrator), whatever the rotation says. */
   personas?: Partial<Record<Language, string>>;
-  /** The day the video is for, written YYYY-MM-DD, which a weekday rotation goes by. Defaults to today in the rotation's time zone. */
-  day?: string;
+  /**
+   * The day the videos are published, written YYYY-MM-DD, which a weekday
+   * rotation goes by. There is no default: only the caller knows it, and a
+   * script written on Friday for Sunday's video is cast for Sunday. The daily
+   * run passes today, on the channels' clock (`todayFor` in src/tts/persona.ts).
+   */
+  day: string;
   /** The topic's position in the series, which a cycle rotation goes by. Defaults to its place in content/curriculum.json. */
   episode?: number | null;
 };
@@ -492,6 +497,8 @@ function castNarrators(
   languages: readonly Language[],
   recorded: Storyboard['persona'],
 ): Partial<Record<Language, Narrator>> {
+  // A day that is not a calendar day is the caller's mistake, refused whoever narrates.
+  weekdayOf(options.day);
   const open = languages.filter((language) => options.personas?.[language] === undefined && recorded?.[language] === undefined);
   const rotation = config.voice.rotation;
   const picked: Partial<Record<Language, string>> =
@@ -501,7 +508,7 @@ function castNarrators(
           config,
           {
             topicId: topic.id,
-            day: options.day ?? todayFor(config),
+            day: options.day,
             episode: options.episode !== undefined ? options.episode : rotation?.by === 'cycle' ? episodeInCurriculum(topic.id) : null,
           },
           open,
