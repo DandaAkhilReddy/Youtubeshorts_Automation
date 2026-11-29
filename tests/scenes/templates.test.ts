@@ -269,6 +269,15 @@ describe('designs', () => {
     'Badge',
     'DataRows',
     'Mark',
+    'FailMark',
+    'KeyLabel',
+    'Tally',
+    'LogTape',
+    'LogCell',
+    'LogMiss',
+    'CommitMarker',
+    'ReadPointer',
+    'LaneName',
   ] as const;
 
   it('has drawing code for every look, complete', () => {
@@ -330,6 +339,71 @@ describe('designs', () => {
       ].join('\n');
       expect(crypto.createHash('sha1').update(html).digest('hex').slice(0, 16), id).toBe(FINGERPRINTS[id]);
     }
+  });
+
+  it('draws the first design\'s failed-message cross, ring keys and count, and log pieces exactly as before they were pieces of a design', () => {
+    // Fingerprints of the markup of each piece in each look of the first design, with the props below. They were
+    // taken when the pieces were moved out of the sequence, ring and log scenes and LaneLabel, after checking that
+    // every scene of the storyboards and fixtures, at every third frame, in every language and in every look of the
+    // first design, drew the same markup before and after the move. Update one only on purpose: they hash React SSR
+    // markup, so a react-dom upgrade can change them without changing pixels.
+    const FINGERPRINTS: Record<string, string> = {
+      midnight: '0edd37411f240609',
+      paper: 'aeac307accb303ce',
+      blueprint: '371ac193a402217c',
+      sunset: '5ef23f5d495792a0',
+      terminal: '27396dc617826115',
+    };
+    const classic = DESIGNS.classic;
+    const looks = TEMPLATE_IDS.filter((name) => TEMPLATES[name].design === 'classic');
+    const fingerprint = (id: (typeof looks)[number]): string => {
+      applyTemplate(id);
+      const render = (element: React.ReactElement): string => renderToStaticMarkup(element);
+      const svg = (element: React.ReactElement): string => render(React.createElement('svg', null, element));
+      const entry = {text: 'x=1', color: '#a78bfa', appear: 0.83, flash: 0.4, committed: 0.35};
+      const ghost = {text: 'y=2', color: '#f472b6', red: 0.6, shake: -0.7, vanish: 0.3, committed: 0.5};
+      const html = [
+        svg(React.createElement(classic.FailMark, {box: {cx: 812.4, cy: 963.2, w: 35.28, h: 35.28}, color: '#ff5d73', head: 1.04, impact: 0.4, shake: -0.6, fresh: 0.7, weight: 1.26, seed: 1})),
+        svg(React.createElement(classic.FailMark, {box: {cx: 500, cy: 900, w: 28, h: 28}, color: '#ff5d73', head: 0.01, impact: 0, shake: 0, fresh: 1, weight: 1, seed: 1})),
+        render(React.createElement(classic.KeyLabel, {box: {cx: 412.3, cy: 690.5, w: 134, h: 48}, text: 'user:7', texts: ['user:7', 'cart:3'], color: '#22d3ee', ringColor: '#f472b6', energy: 0.6, flash: 0.4, appear: 0.9, opacity: 0.85, fontSize: 30, seed: 2})),
+        render(React.createElement(classic.KeyLabel, {box: {cx: 300, cy: 500, w: 151, h: 44}, text: 'cart:992', texts: ['cart:992'], color: '#e2e8f0', ringColor: '#e2e8f0', energy: 0, flash: 0, appear: 0.4, opacity: 0.4, fontSize: 26, seed: 3})),
+        render(React.createElement(classic.Tally, {box: {cx: 496, cy: 880.5, w: 236, h: 124}, moved: 2, total: 6, color: '#4ade80', appear: 0.7, seed: 4})),
+        render(React.createElement(classic.Tally, {box: {cx: 496, cy: 880.5, w: 236, h: 124}, moved: 1, total: 10, color: '#fbbf24', appear: 1.03, seed: 4})),
+        render(React.createElement(classic.LogTape, {rect: {x: 301.5, y: 512.25, width: 640.5, height: 126.5}, pad: 8, radius: 24, color: '#a78bfa', glowColor: '#fbbf24', lit: 0.5, seed: 5})),
+        render(React.createElement(classic.LogTape, {rect: {x: 301.5, y: 712.25, width: 640.5, height: 126.5}, pad: 8, radius: 24, color: '#a78bfa', glowColor: '#a78bfa', lit: 0, seed: 5})),
+        render(
+          React.createElement(classic.LogCell, {
+            box: {cx: 420.35, cy: 575.5, w: 100.7, h: 110.7},
+            radius: 16,
+            cell: {index: 3, appear: 1, entry, ghost, miss: 0},
+            type: {size: 39.9, tracking: 0},
+            texts: ['x=1', 'y=2'],
+            warn: 0.6,
+            number: {size: 25, offset: 6, pointed: true, color: '#fbbf24'},
+            seed: 6,
+          }),
+        ),
+        render(
+          React.createElement(classic.LogCell, {
+            box: {cx: 510.5, cy: 575.5, w: 75.3, h: 82.9},
+            radius: 12,
+            cell: {index: 8, appear: 0.6, entry: null, ghost: null, miss: 0},
+            type: {size: 22, tracking: -0.4},
+            texts: [],
+            warn: 0,
+            number: {size: 22, offset: 6, pointed: false, color: '#fbbf24'},
+            seed: 7,
+          }),
+        ),
+        render(React.createElement(classic.LogMiss, {box: {cx: 620.2, cy: 940.1, w: 100.7, h: 110.7}, radius: 16, strength: 0.55, opacity: 0.9, seed: 8})),
+        render(React.createElement(classic.CommitMarker, {line: {x: 597.5, y: 460.25, width: 5, height: 707.5}, chip: {x: 544, y: 419.25, width: 112, height: 37}, text: 'commit', fontSize: 24, pulse: 0.3, appear: 0.95, seed: 9})),
+        render(React.createElement(classic.ReadPointer, {tip: {x: 420.35, y: 667.85}, caret: 11, chip: {cx: 431, w: 84, h: 39}, text: 'read', fontSize: 26, color: '#fbbf24', appear: 0.8, pulse: 0.5, opacity: 0.72, seed: 10})),
+        render(React.createElement('div', null, React.createElement(classic.LaneName, {w: 220, h: 140, failed: 0.7, seed: 11, children: React.createElement('div', null, 'audit-log')}))),
+        render(React.createElement('div', null, React.createElement(classic.LaneName, {w: 220, h: 140, failed: 0, seed: 11, children: React.createElement('div', null, 'audit-log')}))),
+      ].join('\n');
+      return crypto.createHash('sha1').update(html).digest('hex').slice(0, 16);
+    };
+    expect(Object.fromEntries(looks.map((id) => [id, fingerprint(id)]))).toEqual(FINGERPRINTS);
   });
 
   it('brings a box in whole: at the end of its entrance nothing is left of the way in', () => {
