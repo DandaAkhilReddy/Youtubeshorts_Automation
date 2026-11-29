@@ -6,7 +6,7 @@ import {clamp01} from './anim';
 import {chipBorder, chipDrop, chipEdge, chipRadius} from './chip';
 import type {Box} from './geometry';
 import {StatusMark} from './icons';
-import {BADGE, CARD, MARK, fitCardText, cardIconSize} from './card';
+import {BADGE, CARD, MARK, cardIconSize, cardSwell, fitCardText} from './card';
 import {seedOf} from './seed';
 import {canDraw, textWidth} from './text';
 
@@ -91,7 +91,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub, {labelMax, height: box.h});
   const iconSize = cardIconSize(box.h, textHeight, scale);
   const coming = drawing.entrance(appear);
-  const transformScale = coming.scale * (1 + 0.05 * pulse + 0.035 * glow + 0.06 * changed);
+  const transformScale = coming.scale * cardSwell({glow, pulse, changed});
   const faded = 1 - 0.72 * dim;
   const setting = labelSetting(fitted.lines, fitted.fontSize);
   const drop = chipDrop();

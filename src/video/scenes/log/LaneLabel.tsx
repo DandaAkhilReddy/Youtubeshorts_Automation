@@ -4,7 +4,7 @@ import {design} from '../../design';
 import {clamp01} from '../../kit/anim';
 import type {Box} from '../../kit/geometry';
 import {NodeCard, labelSetting} from '../../kit/NodeCard';
-import {CARD, fitCardText} from '../../kit/card';
+import {CARD, cardSwell, fitCardText} from '../../kit/card';
 import {seedOf} from '../../kit/seed';
 import {theme} from '../../theme';
 
@@ -57,7 +57,7 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, scale, kind, label, la
         width: box.w,
         height: box.h,
         opacity: coming.opacity,
-        transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px)${coming.rotate ? ` rotate(${coming.rotate.toFixed(2)}deg)` : ''} scale(${(coming.scale * (1 + 0.05 * pulse + 0.035 * glow)).toFixed(4)})`,
+        transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px)${coming.rotate ? ` rotate(${coming.rotate.toFixed(2)}deg)` : ''} scale(${(coming.scale * cardSwell({glow, pulse})).toFixed(4)})`,
       }}
     >
       <drawing.CardShell

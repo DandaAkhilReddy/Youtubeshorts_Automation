@@ -130,6 +130,13 @@ export type RingKeyState = {
   dim: number;
 };
 
+/**
+ * How much larger than its place the label of a key is drawn: it swells for a moment as the key
+ * flashes. A highlight is light and colour only, as on a card (see `cardSwell`): it can outlast its
+ * scene, and a label of another size would show twice while the next scene dissolves in.
+ */
+export const keySwell = (key: Pick<RingKeyState, 'flash' | 'glow'>): number => 1 + 0.1 * key.flash;
+
 /** A dot walking clockwise along the ring from a key to its owner, and the path it lights. */
 export type RingWalkState = {
   key: string;

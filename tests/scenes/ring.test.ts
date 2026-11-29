@@ -16,6 +16,7 @@ import {
   WALK_DELAY,
   clockwise,
   computeRingState,
+  keySwell,
   mixHex,
   ownerOf,
   walkFrames,
@@ -410,6 +411,19 @@ describe('highlight, arc, note and clear', () => {
     const cleared = computeRingState(visual, 170);
     expect(keyOf(cleared, 'k2').glow).toBe(0);
     expect(nodeOf(cleared, 'b').glow).toBe(0);
+  });
+
+  it('draws the label of a highlighted key at its own size, and lets it swell only for the moment of a flash', () => {
+    const visual = ring([
+      {frame: 0, do: 'place', keys: allKeys},
+      {frame: 50, do: 'highlight', ids: ['k2']},
+    ]);
+    // A highlight can outlast its scene: a label that is larger in one of two scenes that share a ring shows twice while they dissolve.
+    const lit = keyOf(computeRingState(visual, 120), 'k2');
+    expect(lit.glow).toBe(1);
+    expect(keySwell(lit)).toBe(1);
+    expect(keySwell({flash: 1, glow: 0})).toBeCloseTo(1.1);
+    expect(keySwell({flash: 0.5, glow: 1})).toBe(keySwell({flash: 0.5, glow: 0}));
   });
 
   it('glows in the item’s own colour when none is given', () => {
