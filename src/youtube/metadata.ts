@@ -12,6 +12,7 @@
  */
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
+import {DEFAULT_PERSONA} from '../tts/persona';
 
 export const YOUTUBE_LIMITS = {
   titleChars: 100,
@@ -190,7 +191,26 @@ export function buildVideoMetadata(
   const bodyBudget = YOUTUBE_LIMITS.descriptionBytes - (footer ? utf8Bytes(footer) + utf8Bytes(separator) : 0);
   const description = [shorten(body, bodyBudget, utf8Bytes), footer].filter((part) => part.length > 0).join(separator);
 
-  return {title, description, tags: cleanTags(meta.tags)};
+  return {title, description, tags: withPersonaTag(cleanTags(meta.tags), personaTag(storyboard, language))};
+}
+
+/**
+ * The tag that records which narrator persona spoke a video, for analytics:
+ * the Data API returns a video's tags, so the persona of every upload can be
+ * read back from the channel itself and set against its views. Viewers do not
+ * see tags, and the title is left alone. Null for the default narrator.
+ */
+export function personaTag(storyboard: Pick<Storyboard, 'persona'>, language: Language): string | null {
+  const persona = storyboard.persona?.[language];
+  return persona === undefined || persona === DEFAULT_PERSONA ? null : `persona-${persona}`;
+}
+
+/** The tags with the persona tag added last. It is the one tag analytics depend on, so storyboard tags make room for it. */
+function withPersonaTag(tags: string[], tag: string | null): string[] {
+  if (tag === null || tags.some((existing) => foldCase(existing) === foldCase(tag))) return tags;
+  const kept = [...tags];
+  while (kept.length > 0 && countTagCharacters([...kept, tag]) > YOUTUBE_LIMITS.tagChars) kept.pop();
+  return [...kept, tag];
 }
 
 /**

@@ -8,8 +8,8 @@
 import {describe, expect, it} from 'vitest';
 import {createLlmClient} from '../../src/llm/client';
 import {LlmRefusalError} from '../../src/llm/errors';
-import {generateStoryboard, shortenNarration} from '../../src/llm/generate';
-import {config, languagePack, narration, narrationReply, storyboard, topic} from './fixtures';
+import {shortenNarration} from '../../src/llm/generate';
+import {config, generateStoryboard, languagePack, narration, narrationReply, storyboard, topic} from './fixtures';
 
 type Captured = {url: string; headers: Headers; body: Record<string, unknown>};
 type Canned = {text: string; stop?: string; details?: unknown};

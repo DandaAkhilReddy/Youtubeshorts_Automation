@@ -10,8 +10,10 @@ import {parseNarration} from '../core/narration';
 import type {Storyboard} from '../core/storyboard';
 import {storyboardJsonSchema} from '../core/validate';
 import type {Topic} from '../pipeline/topics';
+import {DEFAULT_PERSONA, type Narrator} from '../tts/persona';
 import {narrationBudget, spokenLength} from './budget';
 import {HOOK_MAX_WORDS, readableJson, storyboardGuide, wordsFor} from './guide';
+import {EVERY_TONE, TONES} from './tone';
 
 /** Scene count assumed when budgeting a storyboard that does not exist yet. */
 const EXPECTED_SCENES = 5;
@@ -38,7 +40,33 @@ Every reply is exactly one JSON value, as the request describes it: no Markdown 
 
 const topicBlock = (topic: Topic): string => `<topic>\n${readableJson(topic)}\n</topic>`;
 
-export function englishRequest(input: {topic: Topic; recentTitles: readonly string[]}): string {
+/** Who a narrator is, in the words the requests use. */
+const narratorName = (narrator: Pick<Narrator, 'persona' | 'name'>): string =>
+  narrator.persona === DEFAULT_PERSONA ? "the channel's default narrator" : `${narrator.name} (persona "${narrator.persona}")`;
+
+/**
+ * Who speaks a narration and how: the narrator, the rules of its tone and the
+ * owner's note on its style. Every request that writes or rewrites a narration
+ * carries the one for that narration's language.
+ */
+export function narratorBrief(narrator: Narrator, language: Language): string {
+  const tone = TONES[narrator.tone];
+  return [
+    '<narrator>',
+    `The ${LANGUAGE_INFO[language].name} narration is spoken by ${narratorName(narrator)}, in the ${narrator.tone} tone (section 10 of the guide).`,
+    `Who is talking: ${tone.speaker}`,
+    ...(narrator.style ? [`How this narrator talks, in the channel's own words (the rules below still apply): ${narrator.style}`] : []),
+    'In this tone the narration:',
+    ...tone.does.map((line) => `- ${line}`),
+    'It never:',
+    ...tone.never.map((line) => `- ${line}`),
+    'In every tone:',
+    ...EVERY_TONE.map((line) => `- ${line}`),
+    '</narrator>',
+  ].join('\n');
+}
+
+export function englishRequest(input: {topic: Topic; recentTitles: readonly string[]; narrator: Narrator}): string {
   const budget = narrationBudget('en', EXPECTED_SCENES);
   const recent =
     input.recentTitles.length > 0
@@ -48,8 +76,11 @@ export function englishRequest(input: {topic: Topic; recentTitles: readonly stri
 
 ${topicBlock(input.topic)}
 
+${narratorBrief(input.narrator, 'en')}
+
 - \`topicId\`, \`title\` and \`kicker\` are the topic's \`id\`, \`title\` and \`kicker\`, unchanged.
-- \`hook\` is yours to write: at most ${HOOK_MAX_WORDS} words that state the stake of the first scene.
+- \`hook\` is yours to write: at most ${HOOK_MAX_WORDS} words that state the stake of the first scene. It is on screen in the video of every language, whoever narrates it, so it stays a plain stake line in every tone.
+- Write the English narration for the narrator above. Leave \`persona\` out: the pipeline records who narrates.
 - \`keyPoints\` are the facts the narration has to get across, in that order. \`visualHint\` says what to draw, and \`visuals\` lists the visual types that suit this topic.
 - Every scene's \`narration\` has only \`en\`, and \`youtube\` has only \`en\`.
 - The Hindi and Telugu narrations will have to carry your cue markers in the same order, so put each marker before a word those sentences will also contain. That is usually the English technical term.
@@ -66,11 +97,23 @@ const cueLine = (storyboard: Storyboard): string =>
     })
     .join('\n');
 
-export function languageRequest(input: {topic: Topic; storyboard: Storyboard; language: Language}): string {
+export function languageRequest(input: {
+  topic: Topic;
+  storyboard: Storyboard;
+  language: Language;
+  narrator: Narrator;
+  /** Who the English was written for, when that is known. Said only when its tone differs from this narration's. */
+  englishNarrator?: Pick<Narrator, 'persona' | 'name' | 'tone'> | null;
+}): string {
   const info = LANGUAGE_INFO[input.language];
   const scenes = input.storyboard.scenes.length;
   const budget = narrationBudget(input.language, scenes);
   const english = input.storyboard.scenes.reduce((sum, scene) => sum + spokenLength(scene.narration.en), 0);
+  const {narrator, englishNarrator} = input;
+  const otherTone =
+    englishNarrator && englishNarrator.tone !== narrator.tone
+      ? `\n- The English was written for ${narratorName(englishNarrator)} in the ${englishNarrator.tone} tone. Yours is for ${narratorName(narrator)} in the ${narrator.tone} tone: keep every fact and every cue marker, and say it the way your narrator would.`
+      : '';
   return `Add the ${info.name} version to this storyboard. The picture is finished and will not change. You are writing what the ${info.name} voice says over it, and the YouTube text for the ${info.name} channel.
 
 ${topicBlock(input.topic)}
@@ -79,12 +122,14 @@ ${topicBlock(input.topic)}
 ${readableJson(input.storyboard)}
 </storyboard>
 
+${narratorBrief(narrator, input.language)}
+
 Reply with one JSON object of this shape, with one \`narration\` entry per scene, in the storyboard's order:
 
 {"narration": [{"sceneId": "<the scene's id>", "text": "<${info.name} narration with cue markers>"}], "youtube": {"title": "...", "description": "...", "tags": ["..."], "hashtags": ["#..."]}}
 
 - Style: ${info.style}
-- Write it the way a ${info.name}-speaking developer would explain this picture to a colleague, starting from what each scene shows. It must say what the English says, with the same facts, but it should not read as a translation.
+- Write it the way a ${info.name}-speaking developer would explain this picture to a colleague, starting from what each scene shows, in the narrator's tone. It must say what the English says, with the same facts, but it should not read as a translation.${otherTone}
 - Each scene's text carries exactly the cue markers of that scene's English narration, each one once and in the same order:
 ${cueLine(input.storyboard)}
 - Put each marker immediately before the word that names what its step shows. When the natural word order would swap two markers, move a marker to an earlier word or rephrase.
@@ -99,6 +144,8 @@ export function shortenRequest(input: {
   targetSeconds: number;
   /** Total spoken characters the rewritten narration may have. */
   allowedChars: number;
+  /** Who speaks the narration being shortened. Its tone stays. */
+  narrator: Narrator;
 }): string {
   const {storyboard, language} = input;
   const info = LANGUAGE_INFO[language];
@@ -130,9 +177,12 @@ Spoken characters per scene (cue markers do not count, spaces do):
 ${lengths}
   - total: ${total} now, at most ${input.allowedChars}
 
+${narratorBrief(input.narrator, language)}
+
 - Shorten every scene by about the same proportion, so the picture keeps its rhythm.
 - Keep every cue marker, each one once, in the same order, and still immediately before the word that names what its step shows.
 - Keep the meaning and every fact. Cut filler, merge sentences, choose shorter words. Do not drop a step of the explanation or the takeaway, and do not add anything.
+- Keep the narrator's tone. When something has to go, a joke goes before a fact.
 - Do not cut much more than asked: a narration that ends early leaves the video silent.
 - Style: ${info.style}
 

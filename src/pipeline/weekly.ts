@@ -333,7 +333,9 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       // The storyboard: written or completed first, for every language this week still needs, so no video is made from a version about to change.
       const languagesWanted = [...new Set(candidates().map((slot) => slot.language))];
       try {
-        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title));
+        // Narrators are cast for the day a video is published (src/tts/persona.ts): here, the topic's first day in this run.
+        const firstDay = candidates().map((slot) => slot.date).sort()[0]!;
+        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title), firstDay);
         const {storyboard} = loadStoryboard(topic.id, config.languages);
         const {buildVideoMetadata, checkVideoMetadata} = await import('../youtube/metadata');
         for (const slot of candidates()) {

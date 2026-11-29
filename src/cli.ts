@@ -45,7 +45,10 @@ program
     const {loadConfig} = await import('./pipeline/config');
     const {inspectStoryboard, missingLanguagesNote} = await import('./pipeline/inspect');
     const {PATHS, storyboardPath} = await import('./pipeline/paths');
+    const {loadLedger} = await import('./pipeline/topics');
+    const {withPersonaProblems} = await import('./tts/persona');
     const config = loadConfig();
+    const ledger = loadLedger();
     const ids = topics.length > 0 ? topics : fs.readdirSync(PATHS.storyboards).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
     let failed = 0;
     let incomplete = 0;
@@ -56,7 +59,8 @@ program
         failed++;
         continue;
       }
-      const result = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages);
+      // With its narrators checked against the config: a persona it cannot voice would stop that language's voice-over.
+      const result = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages), config, ledger);
       console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
       if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
       // Not an error: an author may still be working in English. But the daily job cannot make this topic yet.
@@ -257,6 +261,56 @@ program
     for (const voice of await listAccountVoices()) {
       console.log(`${voice.id}  ${voice.name}  [${[voice.category, voice.language, voice.accent, voice.gender, voice.useCase].filter(Boolean).join(', ')}]`);
     }
+  });
+
+program
+  .command('personas')
+  .description('Show the narrator personas, their voices, the rotation, and who narrates a topic on a day (free: reads the config and the curriculum only)')
+  .option('--topic <id>', 'who narrates this topic, in each language')
+  .option('--day <YYYY-MM-DD>', 'the day the video is published (default: today in the rotation time zone)')
+  .action(async (options: {topic?: string; day?: string}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {loadCurriculum, loadLedger, isPublished, episodeNumber} = await import('./pipeline/topics');
+    const {storyboardPath} = await import('./pipeline/paths');
+    const {storyboardSchema} = await import('./core/storyboard');
+    const {describePersonas, narratorsOfTopic, todayFor, topicNarrators, weekdayOf} = await import('./tts/persona');
+    const config = loadConfig();
+    for (const line of describePersonas(config)) console.log(line);
+    const curriculum = loadCurriculum();
+    const day = options.day ?? todayFor(config);
+    weekdayOf(day);
+    // A topic whose storyboard is written keeps the narrators it records; the writer casts the others on the day it writes them.
+    const written = (topicId: string) => {
+      const file = storyboardPath(topicId);
+      const parsed = fs.existsSync(file) ? storyboardSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8'))) : null;
+      return parsed?.success ? parsed.data : null;
+    };
+    const narrators = (topicId: string): string => {
+      const storyboard = written(topicId);
+      const cast = narratorsOfTopic(config, storyboard, {topicId, day, episode: episodeNumber(curriculum, topicId)}, config.languages);
+      return `${Object.entries(cast).map(([language, persona]) => `${language} ${persona}`).join(', ')}${storyboard ? '  (storyboard written)' : ''}`;
+    };
+    if (options.topic) {
+      const topicId = options.topic;
+      if (!curriculum.topics.some((topic) => topic.id === topicId)) throw new Error(`"${topicId}" is not in content/curriculum.json`);
+      console.log(`${topicId} on ${day} (${weekdayOf(day)}): ${narrators(topicId)}`);
+      // What someone writing the storyboard by hand needs: the tone of each narration and the field that records it.
+      const {narrators: cast, personaField} = topicNarrators(config, written(topicId), {topicId, day, episode: episodeNumber(curriculum, topicId)}, config.languages);
+      for (const [language, narrator] of Object.entries(cast)) {
+        console.log('problem' in narrator ? `  ${language}  cannot be voiced: ${narrator.problem}` : `  ${language}  ${narrator.name}, ${narrator.tone} tone, voice ${narrator.voice}`);
+      }
+      console.log(
+        personaField
+          ? `In its storyboard: "persona": ${JSON.stringify(personaField)}, and each narration in its narrator's tone (guide section 10).`
+          : 'In its storyboard: no "persona" field; every narration in the teacher tone (guide section 10).',
+      );
+      return;
+    }
+    const ledger = loadLedger();
+    const upcoming = curriculum.topics.filter((topic) => config.languages.some((language) => !isPublished(ledger, topic.id, language))).slice(0, 6);
+    if (upcoming.length === 0) return;
+    console.log(`Who narrates the next topics, for videos published on ${day} (${weekdayOf(day)}):`);
+    for (const topic of upcoming) console.log(`  #${episodeNumber(curriculum, topic.id)} ${topic.id}: ${narrators(topic.id)}`);
   });
 
 program

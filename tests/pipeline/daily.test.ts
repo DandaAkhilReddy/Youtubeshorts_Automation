@@ -289,3 +289,37 @@ describe('runDaily', () => {
     expect(loadLedger().published).toEqual([]);
   });
 });
+
+describe('who narrates', () => {
+  it("has the writer cast the narrators for today on the channels' clock, the day the run's videos go out", async () => {
+    const days: string[] = [];
+    const recording: Writer = {
+      ...writer,
+      generateStoryboard: async (input) => {
+        days.push(`generate ${input.day}`);
+        return writer.generateStoryboard(input);
+      },
+      addNarrationLanguages: async (input) => {
+        days.push(`add ${input.day}`);
+        return writer.addNarrationLanguages(input);
+      },
+    };
+    // No personas and no rotation, whatever the committed config has: "today" is then counted in India, where the channels publish.
+    const {personas: _personas, rotation: _rotation, ...voice} = project.config.voice;
+    project.config.voice = voice;
+    project.writeConfig(project.config);
+    // 20:00 UTC on Saturday 5 December is already Sunday 6 December in India.
+    vi.useFakeTimers({toFake: ['Date'], now: new Date('2026-12-05T20:00:00Z')});
+    try {
+      fs.rmSync(storyboardPath(TOPIC));
+      await daily({languages: ['en'], upload: false, deps: {writer: async () => recording}});
+      project.writeStoryboard(onlyLanguages(sampleStoryboard(), ['en']));
+      await daily({languages: ['en', 'hi'], upload: false, deps: {writer: async () => recording}});
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(days).toEqual(['generate 2026-12-06', 'add 2026-12-06']);
+    expect(lines.join('\n')).toContain('narrated by en default, hi default, te default (cast for 2026-12-06)');
+    expect(lines.join('\n')).toContain('narrated by hi default, te default (cast for 2026-12-06)');
+  });
+});

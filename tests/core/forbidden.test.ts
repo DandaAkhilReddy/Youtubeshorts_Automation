@@ -1,0 +1,120 @@
+/**
+ * Words no video says or shows, whoever wrote the storyboard: the guard, and
+ * the validator that runs it, which is what `validate`, CI, the MCP tools,
+ * `produce` and the script writer all go through.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import {describe, expect, it} from 'vitest';
+import {forbiddenWords} from '../../src/core/forbidden';
+import {LANGUAGES} from '../../src/core/languages';
+import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
+import {validateStoryboard} from '../../src/core/validate';
+import {GUIDE_EXAMPLE_SCENE, GUIDE_EXAMPLE_YOUTUBE, GUIDE_ROAST_NARRATION} from '../../src/llm/guide';
+import {inspectStoryboard} from '../../src/pipeline/inspect';
+
+const STORYBOARDS = 'content/storyboards';
+const sample = (): Storyboard => storyboardSchema.parse(JSON.parse(fs.readFileSync(path.join(STORYBOARDS, 'load-balancing.json'), 'utf8')));
+
+describe('forbiddenWords', () => {
+  it('catches strong profanity, spelled out or masked with symbols or digits', () => {
+    expect(forbiddenWords('Bullshit metrics, and wtf is this retry loop')).toEqual(['Bullshit', 'wtf']);
+    for (const [text, word] of [
+      ['What the f*ck is a load balancer', 'f*ck'],
+      ['This design is sh*t', 'sh*t'],
+      ['f**k this retry loop', 'f**k'],
+      ['Holy sh!t, the cache', 'sh!t'],
+      ['What the f***', 'f***'],
+      ['A real a$$hole move', 'a$$hole'],
+      ['sh1t happens', 'sh1t'],
+      ['F@#K', 'F@#K'],
+    ]) {
+      expect(forbiddenWords(text!), text).toEqual([word]);
+    }
+  });
+
+  it('catches a name or an insult said to the viewer', () => {
+    expect(forbiddenWords('You are such an idiot.')).toEqual(['You are such an idiot']);
+    expect(forbiddenWords('You absolute clown.')).toEqual(['You absolute clown']);
+    expect(forbiddenWords('Listen, you stupid noob.')).toEqual(['you stupid noob']);
+    expect(forbiddenWords("Honestly, you're clueless about caching.")).toEqual(["you're clueless"]);
+    expect(forbiddenWords('You are so useless at this.')).toEqual(['You are so useless']);
+  });
+
+  it('leaves a teacher alone: a condition or a reassurance is not an insult, and neither is a jab at a design', () => {
+    for (const text of [
+      "Don't worry if you're clueless about caching.",
+      'If you are useless at estimating capacity, start here.',
+      "You're not an idiot for adding a cache.",
+      'This retry loop is dumb, and you are about to make a dumb mistake. Callback hell is a real term.',
+      'Wow! Server two crashed!',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('does not take symbols, digits or ordinary words for masked swearing', () => {
+    for (const text of [
+      'C# and F# and A* search',
+      'S3, EC2, k8s, i18n, a11y, sha256, base64, x86, Web3, w3c, utf8, md5, P2P, B2B',
+      'O(n*log n) time, and a*b',
+      'Shiitake, Scunthorpe, cocktail, assess, classic, Dickens, bassist',
+      'damn, hell, crap',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('checks Hindi and Telugu too, in their own scripts and in Latin letters, without taking ordinary words for swearing', () => {
+    expect(forbiddenWords('Server two crash हुआ, wtf.')).toEqual(['wtf']);
+    expect(forbiddenWords('ये design पूरा चूतियापा है')).toEqual(['चूतियापा']);
+    // With the nukta written either way, and reported as written.
+    expect(forbiddenWords('भोसड़ी')).toEqual(['भोसड़ी']);
+    expect(forbiddenWords('हरामज़ादा')).toEqual(['हरामज़ादा']);
+    expect(forbiddenWords('ఈ design లంజకొడుకు లాంటిది')).toEqual(['లంజకొడుకు']);
+    expect(forbiddenWords('chutiya design')).toEqual(['chutiya']);
+    for (const text of ['मसाला, गांडीव, लंदन, लंडन, हराम, साला', 'దెంగ్యూ fever, మడ్డి, రెండు servers గుద్దుకున్నాయి']) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('finds nothing in any committed storyboard or in the guide examples', () => {
+    for (const file of fs.readdirSync(STORYBOARDS).filter((name) => name.endsWith('.json'))) {
+      expect(validateStoryboard(JSON.parse(fs.readFileSync(path.join(STORYBOARDS, file), 'utf8'))).issues.filter((issue) => /no tone allows/.test(issue.message)), file).toEqual([]);
+    }
+    for (const language of LANGUAGES) {
+      expect(forbiddenWords(GUIDE_EXAMPLE_SCENE.narration[language]!), language).toEqual([]);
+      expect(forbiddenWords(GUIDE_ROAST_NARRATION[language]!), language).toEqual([]);
+      const meta = GUIDE_EXAMPLE_YOUTUBE[language];
+      expect(forbiddenWords([meta.title, meta.description, ...meta.tags, ...meta.hashtags].join('\n')), language).toEqual([]);
+    }
+  });
+});
+
+describe('the validator', () => {
+  it('refuses them in a storyboard written by hand, wherever they are: narration, on-screen text and YouTube text', () => {
+    const rude = sample();
+    rude.persona = {en: 'roast'};
+    rude.scenes[1]!.narration.en = `You absolute clown. ${rude.scenes[1]!.narration.en}`;
+    rude.scenes[1]!.narration.hi = `${rude.scenes[1]!.narration.hi} चूतियापा।`;
+    rude.youtube.en = {...rude.youtube.en, title: 'WTF is a load balancer | Load Balancing', tags: [...rude.youtube.en.tags, 'f*ck downtime']};
+    const visual = rude.scenes[0]!.visual;
+    if (visual.type !== 'diagram') throw new Error('the sample storyboard changed');
+    visual.nodes[0]!.label = 'Sh*t Server';
+
+    // What `validate`, CI, the MCP tools and `produce` run.
+    const inspection = inspectStoryboard(rude, LANGUAGES);
+    expect(inspection.ok).toBe(false);
+    const refused = inspection.issues.filter((issue) => issue.level === 'error' && /no tone allows/.test(issue.message)).map((issue) => `${issue.path}: ${issue.message.split(':')[0]}`);
+    expect(refused).toEqual([
+      'scenes[0].visual.nodes[0].label: remove "Sh*t"',
+      'scenes[1].narration.en: remove "You absolute clown"',
+      'scenes[1].narration.hi: remove "चूतियापा"',
+      'youtube.en.title: remove "WTF"',
+      `youtube.en.tags[${rude.youtube.en.tags.length - 1}]: remove "f*ck"`,
+    ]);
+    expect(inspection.issues.find((issue) => issue.path === 'scenes[1].narration.en')?.message).toBe(
+      'remove "You absolute clown": no tone allows profanity or calling anyone a name. A roast aims at the decision, never at the person',
+    );
+  });
+});
