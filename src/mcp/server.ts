@@ -244,7 +244,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Preview frames',
       description:
-        'Render still frames of a saved storyboard and return them as images, so you can check the diagram before paying for a voice-over. Free. Always shows the storyboard as it is saved now: the timing of the recorded voice take is used only while the narration is exactly the one that was recorded, otherwise timing is estimated from text length, and the result says which was used and why. Returns each scene\'s frame range and step frames too.',
+        'Render still frames of a saved storyboard and return them as images, so you can check the diagram before paying for a voice-over. Free. Always shows the storyboard as it is saved now: the timing of the recorded voice take is used only while the narration, its narrator and the voice settings of that narrator are exactly the ones that were recorded, otherwise timing is estimated from text length, and the result says which was used and why. Returns each scene\'s frame range and step frames too.',
       inputSchema: {
         topicId,
         language: language.optional(),
@@ -263,7 +263,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
           return failed(`The storyboard for "${id}" has no ${LANGUAGE_INFO[lang].name} narration yet, so there is nothing to time a ${LANGUAGE_INFO[lang].name} preview by. Preview a language it has, or add narration.${lang} to every scene.`);
         }
         const out = outputPaths(id, lang);
-        const {timing, reason} = previewTiming(storyboard, lang, out.timing);
+        const {narrationTakeKey} = await import('../tts/narrate');
+        const {timing, reason} = previewTiming(storyboard, lang, out.timing, narrationTakeKey(storyboard, lang, config));
         const props = resolveStoryboard(storyboard, timing, {brand: {...brandFor(config, lang), ...(template ? {template} : {})}, episode: 1});
         const wanted = frames ?? props.scenes.slice(0, 6).map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
         const folder = template ? outputPaths(id, lang, {sample: template}).stills : out.stills;

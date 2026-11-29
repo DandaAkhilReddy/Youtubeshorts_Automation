@@ -147,6 +147,8 @@ export type SavedTiming = {
   timing: VoiceTiming;
   /** `narrationFingerprint` of the narration the timing was measured from. */
   narrationSha256?: string;
+  /** `narrationTakeKey` (src/tts/narrate.ts) of the take it was measured from: the narration, its narrator's voice and settings. */
+  takeKey?: string;
 };
 
 export type PreviewTiming = {
@@ -163,8 +165,13 @@ export type PreviewTiming = {
  * have, or fails on a cue the old narration never had. So it is reused only
  * when it comes from a real take of exactly this narration; in every other
  * case the timing is estimated from the text, and the reason says so.
+ *
+ * `takeKey` is the take this narration would be recorded as now
+ * (`narrationTakeKey`, null when its narrator cannot be voiced). Given, the
+ * saved timing must be of that take too: a narration voiced again by another
+ * narrator, voice or setting is spoken at another pace.
  */
-export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string): PreviewTiming {
+export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string, takeKey?: string | null): PreviewTiming {
   const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language), reason: `Estimated from the length of the text: ${why}.`});
   if (!fs.existsSync(timingFile)) return estimate(`the ${LANGUAGE_INFO[language].name} narration has not been voiced yet`);
 
@@ -178,6 +185,13 @@ export function previewTiming(storyboard: Storyboard, language: Language, timing
   if (saved.narrationSha256 === undefined) return estimate('the saved timing does not record which narration it was measured from');
   if (saved.narrationSha256 !== narrationFingerprint(storyboard, language) || saved.timing.scenes.length !== storyboard.scenes.length) {
     return estimate('the narration changed after the voice take was recorded, so that take no longer says when things happen');
+  }
+  if (takeKey === null) return estimate(`config/channel.json cannot voice the narrator the storyboard names for ${LANGUAGE_INFO[language].name} now`);
+  if (takeKey !== undefined && saved.takeKey === undefined) {
+    return estimate('the saved timing does not record which voice spoke it (produce it again with --cached, which is free, to preview with its timing)');
+  }
+  if (takeKey !== undefined && saved.takeKey !== takeKey) {
+    return estimate("the narrator, its voice or its settings changed after the voice take was recorded, so the next voice-over will not keep that take's timing");
   }
   return {timing: saved.timing, reason: 'Measured from the recorded voice take of this narration.'};
 }

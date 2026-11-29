@@ -24,7 +24,7 @@ import {formatIssues} from '../core/validate';
 import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
-import {narrate, type NarrationResult} from '../tts/narrate';
+import {narrate, narrationTakeKey, type NarrationResult} from '../tts/narrate';
 import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
 import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
@@ -207,10 +207,13 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     timing = estimateTiming(storyboard, language);
     writeWav(out.voice, [new Float32Array(TOTAL_SAMPLES)]);
   }
+  // Which take it is, so that a preview keeps this timing only while the same take would be recorded.
+  const takeKey = narrated ? narrationTakeKey(storyboard, language, config) : null;
   const savedTiming: SavedTiming & {narration: NarrationResult['stats'] | null} = {
     timing,
     narration: narration?.stats ?? null,
     narrationSha256: narrationFingerprint(storyboard, language),
+    ...(takeKey !== null ? {takeKey} : {}),
   };
   fs.writeFileSync(out.timing, JSON.stringify(savedTiming, null, 2));
 

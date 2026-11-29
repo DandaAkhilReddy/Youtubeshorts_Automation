@@ -7,10 +7,11 @@ import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {storyboardSchema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
-import {narrationFingerprint} from '../../src/pipeline/inspect';
+import {narrationFingerprint, previewTiming, type SavedTiming} from '../../src/pipeline/inspect';
 import {unpublishableReason} from '../../src/pipeline/daily';
 import {outputPaths} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport} from '../../src/pipeline/produce';
+import {narrationTakeKey} from '../../src/tts/narrate';
 import {NARRATION_STATS, TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, snapshot, type ScratchProject} from './project';
 
 let project: ScratchProject;
@@ -214,6 +215,24 @@ describe('a template sample', () => {
     expect((JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'hi').report, 'utf8')) as ProduceReport).template).toBe('sunset');
     expect(unpublishableReason(TOPIC, 'hi', 'sunset')).toBeNull();
     expect(unpublishableReason(TOPIC, 'hi', 'midnight')).toMatch(/drawn in the "sunset" template and the channel now uses "midnight"/);
+  });
+});
+
+describe('the timing a narrated run saves', () => {
+  it("says which take it is, so a preview drops it once the narrator's voice changes", async () => {
+    await produce('cached');
+    const timingFile = outputPaths(TOPIC, 'hi').timing;
+    const saved = JSON.parse(fs.readFileSync(timingFile, 'utf8')) as SavedTiming;
+    const {storyboard} = loadStoryboard(TOPIC, project.config.languages);
+    expect(saved.takeKey).toBe(narrationTakeKey(storyboard, 'hi', project.config));
+    expect(previewTiming(storyboard, 'hi', timingFile, narrationTakeKey(storyboard, 'hi', project.config)).timing.source).toBe('tts');
+    // The owner gives the Hindi narrator another voice: the next voice-over is another take, at its own pace.
+    const voices = {...project.config.voice.voices, hi: {id: 'another-hindi-voice', name: 'Another'}};
+    const otherVoice = {...project.config, voice: {...project.config.voice, voices}};
+    expect(narrationTakeKey(storyboard, 'hi', otherVoice)).not.toBe(saved.takeKey);
+    expect(previewTiming(storyboard, 'hi', timingFile, narrationTakeKey(storyboard, 'hi', otherVoice)).timing.source).toBe('estimate');
+    // A persona the config does not have has no take at all.
+    expect(narrationTakeKey({...storyboard, persona: {hi: 'ghost'}}, 'hi', project.config)).toBeNull();
   });
 });
 

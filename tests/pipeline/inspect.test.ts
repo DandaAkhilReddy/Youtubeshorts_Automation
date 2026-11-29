@@ -179,6 +179,19 @@ describe('previewTiming', () => {
     expect(reason).toMatch(/does not record which narration/);
   });
 
+  it("goes back to an estimate when the narration would be voiced as another take: another narrator, voice or setting", () => {
+    const saved = saveTake(sampleStoryboard(), {takeKey: 'take-a'});
+    expect(previewTiming(sampleStoryboard(), 'en', file, 'take-a').timing).toEqual(saved.timing);
+    const changed = previewTiming(sampleStoryboard(), 'en', file, 'take-b');
+    expect(changed.timing.source).toBe('estimate');
+    expect(changed.reason).toMatch(/the narrator, its voice or its settings changed after the voice take was recorded/);
+    expect(previewTiming(sampleStoryboard(), 'en', file, null).reason).toMatch(/cannot voice the narrator the storyboard names for English/);
+    // A timing saved before takes were recorded with it cannot say, so it is not trusted when there is a take to compare.
+    saveTake(sampleStoryboard());
+    expect(previewTiming(sampleStoryboard(), 'en', file, 'take-a').reason).toMatch(/does not record which voice spoke it/);
+    expect(previewTiming(sampleStoryboard(), 'en', file).timing.source).toBe('tts');
+  });
+
   it('estimates when the saved file cannot be read', () => {
     fs.writeFileSync(file, '{"timing": ');
     expect(previewTiming(sampleStoryboard(), 'en', file).reason).toMatch(/could not be read/);

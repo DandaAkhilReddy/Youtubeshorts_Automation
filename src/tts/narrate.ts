@@ -13,8 +13,8 @@ import type {Storyboard} from '../core/storyboard';
 import type {VoiceTiming} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import {PATHS} from '../pipeline/paths';
-import {creditStatus, findCachedTake, synthesize, type TtsRequest, type TtsTake} from './elevenlabs';
-import {storyboardNarrator, type Narrator} from './persona';
+import {creditStatus, findCachedTake, synthesize, takeCacheKey, type TtsRequest, type TtsTake} from './elevenlabs';
+import {PersonaError, storyboardNarrator, type Narrator} from './persona';
 import {buildNarrationScript, timingFromAlignment} from './take';
 
 export type NarrationResult = {
@@ -133,6 +133,23 @@ export function narrationCost(storyboard: Storyboard, language: Language, config
   const narrator = storyboardNarrator(config, storyboard, language);
   const script = buildNarrationScript(storyboard, language);
   return {characters: codePointLength(script.text), recorded: findCachedTake(takeRequest(script.text, language, narrator, config), cacheDir) !== null};
+}
+
+/**
+ * Which take a narration is recorded as: the key of its request, made of the
+ * script and the voice and settings of its narrator. A saved timing is the
+ * timing of one take, so a preview reuses it only while this key is the same:
+ * another narrator, voice or setting speaks at another pace. Null when the
+ * storyboard names a persona the config cannot voice, which has no take.
+ */
+export function narrationTakeKey(storyboard: Storyboard, language: Language, config: Config): string | null {
+  try {
+    const narrator = storyboardNarrator(config, storyboard, language);
+    return takeCacheKey(takeRequest(buildNarrationScript(storyboard, language).text, language, narrator, config));
+  } catch (error) {
+    if (error instanceof PersonaError) return null;
+    throw error;
+  }
 }
 
 /** A path as the owner would type it: relative to the project when it is inside it. */

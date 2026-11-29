@@ -99,7 +99,8 @@ program
     const {storyboard, warnings} = loadStoryboard(topic, config.languages, {stage: stageFor(brand)});
     for (const warning of warnings) console.log(`warning: ${warning}`);
     const out = outputPaths(topic, options.language);
-    const {timing, reason} = previewTiming(storyboard, options.language, out.timing);
+    const {narrationTakeKey} = await import('./tts/narrate');
+    const {timing, reason} = previewTiming(storyboard, options.language, out.timing, narrationTakeKey(storyboard, options.language, config));
     // The same number `produce` writes in the circle, so a preview frame shows what the video will.
     const props = resolveStoryboard(storyboard, timing, {brand, episode: curriculum ? episodeNumber(curriculum, topic) : null});
     for (const scene of props.scenes) {
