@@ -84,7 +84,7 @@ The video is a fixed 1770 frames. The audio is assembled by sample index to exac
 
 A template is the look of a video. It never changes what is drawn or when, so one storyboard gives the same diagram, in step with the same voice, in every template.
 
-The first five share one design and differ in background, colours, the shape of the boxes and the way things move. `sketch` is a design of its own: it draws its boxes, arrows, messages, header and backdrop by hand, like a whiteboard, and writes its labels and title in a handwriting face. The channel uses `sketch`.
+The first five share one design and differ in background, colours, the shape of the boxes and the way things move. `sketch` is a design of its own: it draws its boxes, arrows, messages, header and backdrop by hand, like a whiteboard, and writes its labels, notes, badges, stored rows and title in a handwriting face. Every stroke and letter stays inside the box the layout measured for it, so what `validate` checked is what is drawn (`tests/scenes/sketch.test.ts`). The channel uses `sketch`.
 
 The `sketch` header is on the board from the first frame to the last, so whichever frame a feed shows as a video's picture says what it is about, in which language and whose it is: the episode number in a circle, the title, the topic, the language on a small sticky note (English, हिन्दी or తెలుగు), and the channel's mark (`"watermark"` under `"brand"` in `config/channel.json`; `null` for none). `tests/scenes/sketchHeader.test.ts` checks that the three on the topic line keep apart for every topic of the curriculum, and that the mark is never dropped.
 

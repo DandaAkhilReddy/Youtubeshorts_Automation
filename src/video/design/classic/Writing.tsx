@@ -1,0 +1,200 @@
+import React from 'react';
+import {clamp01, lerp} from '../../kit/anim';
+import {BADGE, MARK, ROW_SIZE, markShown, markSize} from '../../kit/card';
+import {chipBorder, chipDrop, chipEdge, chipFace, chipRadius} from '../../kit/chip';
+import {StatusMark} from '../../kit/icons';
+import {calloutFontSize} from '../../kit/text';
+import {TYPE, hexToRgba, shadowColor, theme} from '../../theme';
+import type {ArrowLabelProps, BadgeProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
+
+/**
+ * The small things the first design writes over the picture: chips with the look's corners, border, fill and
+ * shadow (see kit/chip.ts), text in the label and technical fonts. Sized by CSS around their text, which comes to
+ * the box the layout measured for each.
+ */
+
+/** A short note in a rounded box, centred where the layout put it. */
+export const ClassicNote: React.FC<NoteProps> = ({text, box, color, appear, maxWidth}) => {
+  if (appear <= 0.001) return null;
+  const face = chipFace(color, 0.94);
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: box.cx,
+        top: box.cy,
+        transform: `translate(-50%, -50%) scale(${(0.8 + 0.2 * appear).toFixed(3)})`,
+        opacity: clamp01(appear),
+        padding: '10px 22px',
+        borderRadius: chipRadius(16),
+        background: face.fill,
+        border: `${chipBorder(2.5)}px solid ${chipEdge(color)}`,
+        color: face.text,
+        fontFamily: theme.fontLatin,
+        fontWeight: 700,
+        fontSize: calloutFontSize(text, maxWidth),
+        lineHeight: 1.15,
+        // A note too wide even at its smallest size wraps onto a second line, which still fits the callout strip.
+        width: 'max-content',
+        maxWidth,
+        boxSizing: 'border-box',
+        textAlign: 'center',
+        textWrap: 'balance',
+        boxShadow: chipDrop() ?? `0 10px 30px ${shadowColor(0.5)}, 0 0 26px ${hexToRgba(color, 0.25 * theme.glow)}`,
+      }}
+    >
+      {text}
+    </div>
+  );
+};
+
+export const ClassicArrowLabel: React.FC<ArrowLabelProps> = ({box: tag, text}) => {
+  const drop = theme.chips.drop;
+  return (
+    <>
+      {drop > 0 ? <rect x={tag.cx - tag.w / 2 + drop} y={tag.cy - tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={chipEdge(theme.text)} /> : null}
+      <rect x={tag.cx - tag.w / 2} y={tag.cy - tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(11)} fill={theme.chip} stroke={theme.chips.borderColor ?? hexToRgba(theme.neutral, 0.35)} strokeWidth={chipBorder(1.5)} />
+      <text x={tag.cx} y={tag.cy + 9} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={500} fontSize={TYPE.small} fill={theme.textDim}>
+        {text}
+      </text>
+    </>
+  );
+};
+
+export const ClassicMessageLabel: React.FC<MessageLabelProps> = ({box: tag, text, color, opacity}) => {
+  const face = chipFace(color);
+  const drop = theme.chips.drop;
+  return (
+    <g opacity={opacity} transform={`translate(${tag.cx.toFixed(1)}, ${tag.cy.toFixed(1)})`}>
+      {drop > 0 ? <rect x={-tag.w / 2 + drop} y={-tag.h / 2 + drop} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={chipEdge(color)} /> : null}
+      <rect x={-tag.w / 2} y={-tag.h / 2} width={tag.w} height={tag.h} rx={chipRadius(14)} fill={face.fill} stroke={chipEdge(color)} strokeWidth={chipBorder(2.5)} />
+      <text x={0} y={10} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={TYPE.technical} fill={face.text}>
+        {text}
+      </text>
+    </g>
+  );
+};
+
+const channels = (hex: string): [number, number, number] => {
+  const value = hex.replace('#', '');
+  return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+};
+
+/** Colour `t` of the way from `a` to `b`. */
+const blend = (a: string, b: string, t: number): string => {
+  const [ar, ag, ab] = channels(a);
+  const [br, bg, bb] = channels(b);
+  const k = clamp01(t);
+  return `rgb(${Math.round(lerp(ar, br, k))}, ${Math.round(lerp(ag, bg, k))}, ${Math.round(lerp(ab, bb, k))})`;
+};
+
+export const ClassicSequenceLabel: React.FC<SequenceLabelProps> = ({box: pill, text, color, fontSize, appear: arriving, fresh}) => {
+  const appear = clamp01(arriving);
+  const solid = theme.chips.fill === 'solid';
+  const drop = theme.chips.drop;
+  return (
+    <g transform={`translate(${pill.cx.toFixed(1)}, ${pill.cy.toFixed(1)}) scale(${(0.8 + 0.2 * arriving).toFixed(3)})`} opacity={appear}>
+      {drop > 0 ? <rect x={-pill.w / 2 + drop} y={-pill.h / 2 + drop} width={pill.w} height={pill.h} rx={chipRadius(pill.h * 0.3)} fill={chipEdge(color)} /> : null}
+      <rect
+        x={-pill.w / 2}
+        y={-pill.h / 2}
+        width={pill.w}
+        height={pill.h}
+        rx={chipRadius(pill.h * 0.3)}
+        // A label that is no longer the newest calms down: its border thins, or its fill sinks back towards the chip colour.
+        fill={solid ? blend(theme.chip, color, lerp(0.6, 1, fresh)) : theme.chip}
+        stroke={theme.chips.borderColor ?? hexToRgba(color, lerp(0.4, 1, fresh))}
+        strokeWidth={chipBorder(lerp(2, 2.5, fresh))}
+      />
+      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={solid ? theme.onColor : blend(theme.textCalm, color, fresh)} style={{whiteSpace: 'pre'}}>
+        {text}
+      </text>
+    </g>
+  );
+};
+
+export const ClassicBadge: React.FC<BadgeProps> = ({text, color, appear, dim}) => {
+  const faded = 1 - 0.72 * dim;
+  const drop = chipDrop();
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        right: -BADGE.overhangX,
+        top: -BADGE.overhangY,
+        padding: `${BADGE.padY}px ${BADGE.padX}px`,
+        borderRadius: 999 * Math.min(1, theme.chips.round),
+        background: color,
+        color: theme.onColor,
+        fontFamily: theme.fontMono,
+        fontWeight: 700,
+        fontSize: BADGE.fontSize,
+        lineHeight: BADGE.lineHeight,
+        whiteSpace: 'nowrap',
+        // An outline is drawn outside the badge, so that it stays the size the layout measured.
+        outline: theme.chips.borderColor ? `${chipBorder(2.5)}px solid ${theme.chips.borderColor}` : undefined,
+        boxShadow: drop ?? `0 6px 18px ${hexToRgba(color, 0.45)}`,
+        // A badge stays legible even when its node is dimmed: it is usually why the node was dimmed.
+        opacity: 0.55 + 0.45 * faded,
+        transform: `scale(${appear.toFixed(3)})`,
+        transformOrigin: '80% 80%',
+      }}
+    >
+      {text}
+    </div>
+  );
+};
+
+export const ClassicDataRows: React.FC<DataRowsProps> = ({rows, color, card, dim}) => {
+  const faded = 1 - 0.72 * dim;
+  const drop = chipDrop();
+  return (
+    <div style={{position: 'absolute', left: 0, right: 0, top: card.h + 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, opacity: faded}}>
+      {rows.map((row, index) => (
+        <div
+          key={index}
+          style={{
+            padding: '2px 12px',
+            borderRadius: chipRadius(10),
+            background: hexToRgba(theme.chip, 0.94),
+            border: `${chipBorder(2)}px solid ${theme.chips.borderColor ?? hexToRgba(color, 0.6)}`,
+            boxShadow: drop ?? undefined,
+            color: theme.text,
+            fontFamily: theme.fontMono,
+            fontWeight: 500,
+            fontSize: ROW_SIZE,
+            lineHeight: 1.25,
+            whiteSpace: 'nowrap',
+            opacity: clamp01(row.appear),
+            transform: `scale(${(0.7 + 0.3 * row.appear).toFixed(3)})`,
+          }}
+        >
+          {row.text}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+export const ClassicMark: React.FC<MarkProps> = ({type, strength, box}) => (
+  <div
+    style={{
+      position: 'absolute',
+      left: box.cx - MARK.size / 2,
+      top: box.cy - MARK.size / 2,
+      width: MARK.size,
+      height: MARK.size,
+      borderRadius: '50%',
+      background: theme.chip,
+      border: `3.5px solid ${chipEdge(type === 'ok' ? theme.ok : theme.fail)}`,
+      boxShadow: chipDrop() ?? undefined,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      opacity: markShown(strength),
+      transform: `scale(${(markSize(strength) / MARK.size).toFixed(3)})`,
+    }}
+  >
+    <StatusMark type={type} size={34} color={type === 'ok' ? theme.ok : theme.fail} />
+  </div>
+);

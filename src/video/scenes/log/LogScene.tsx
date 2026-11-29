@@ -7,7 +7,8 @@ import {arrowHead} from '../../kit/geometry';
 import {StatusMark} from '../../kit/icons';
 import {design} from '../../design';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
-import {COLOR_HEX, calloutCentre, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
+import {COLOR_HEX, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
+import {noteBox} from '../diagram/layout';
 import {LaneLabel} from './LaneLabel';
 import {COMMIT_LABEL, INDEX_LINE_HEIGHT, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, copyRun, layoutLog, type LogLayout} from './layout';
 import {computeLogState, type CellState, type EntryState, type GhostState} from './state';
@@ -360,6 +361,7 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
           <LaneLabel
             key={index}
             box={box}
+            id={lane.id}
             scale={layout.scale}
             kind={lane.kind}
             label={lane.label}
@@ -391,10 +393,9 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
         })}
       </svg>
 
-      {state.notes.map((note) => {
-        const strip = calloutCentre(stage);
-        return <Callout key={note.key} text={note.text} x={strip.x} y={strip.y} color={note.color} appear={note.appear * stripClear(frame, stripBusy)} maxWidth={calloutMaxWidth(stage)} />;
-      })}
+      {state.notes.map((note) => (
+        <Callout key={note.key} text={note.text} box={noteBox(note.text, undefined, stage)} color={note.color} appear={note.appear * stripClear(frame, stripBusy)} maxWidth={calloutMaxWidth(stage)} />
+      ))}
     </div>
   );
 };

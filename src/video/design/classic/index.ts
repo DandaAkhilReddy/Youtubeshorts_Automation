@@ -9,6 +9,7 @@ import {ClassicPacket} from './Packet';
 import {ClassicSequenceArrow} from './SequenceArrow';
 import {ClassicIcon, ClassicShell, classicInk} from './Shell';
 import {ClassicWire} from './Wire';
+import {ClassicArrowLabel, ClassicBadge, ClassicDataRows, ClassicMark, ClassicMessageLabel, ClassicNote, ClassicSequenceLabel} from './Writing';
 
 /**
  * The first design, and what every other design starts from: a design only
@@ -29,4 +30,11 @@ export const classic: Design = {
   GroupFrame: ClassicGroupFrame,
   lineLayer: () => ({}),
   entrance,
+  Note: ClassicNote,
+  ArrowLabel: ClassicArrowLabel,
+  MessageLabel: ClassicMessageLabel,
+  SequenceLabel: ClassicSequenceLabel,
+  Badge: ClassicBadge,
+  DataRows: ClassicDataRows,
+  Mark: ClassicMark,
 };

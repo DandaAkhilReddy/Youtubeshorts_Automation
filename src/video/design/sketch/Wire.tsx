@@ -11,24 +11,32 @@ import {boilOf, handCurve, handDash, revealPattern} from './hand';
 /** How far each stroke of an arrowhead opens from the line, in degrees, and how much that varies from head to head. */
 const SPREAD = 25;
 const SPREAD_VARIES = 3;
+/** How much bolder than the line a head is gone over while a message is on its arrow. */
+export const LIT_HEAD = 1.5;
+
 /**
- * Length of an arrowhead's strokes. The layout checks measure an arrowhead as the first design draws it, a
- * triangle `ARROW_HEAD` long and about 29 degrees wide at its point. At the narrowest spread the strokes reach
- * exactly as far back as that triangle, and at the widest they stay inside its sides; only the round caps of the
- * strokes (and their slight bow, under a pixel) reach past it. The look's `stroke.head` sizes sequence arrows only.
+ * Length of the strokes of an arrowhead drawn with a marker `width` px wide. The layout checks measure an
+ * arrowhead as the first design draws it, a triangle `ARROW_HEAD` long and about 29 degrees wide at its point.
+ * Every stroke ends inside it with its round cap: at the narrowest spread a stroke and its cap reach exactly as far
+ * back as the triangle, and at the widest they stay inside its sides. (Where the strokes meet at the point, their
+ * width reaches a little past it, as any line's would.) The look's `stroke.head` sizes sequence arrows only.
  */
-const HEAD = ARROW_HEAD / Math.cos(((SPREAD - SPREAD_VARIES) * Math.PI) / 180);
+export const headLength = (width: number): number => ARROW_HEAD / Math.cos(((SPREAD - SPREAD_VARIES) * Math.PI) / 180) - width / 2;
 /** The dashes and gaps of a looser link, in px. */
 const DASH = 15;
 const GAP = 12;
 
-/** The two separate strokes of an open arrowhead whose tip is at `tip`, pointing along `angle`. */
-function barbs(tip: Point, angle: number, size: number, seed: number, boil: number): string[] {
+/**
+ * The two separate strokes of an open arrowhead whose tip is at `tip`, pointing along `angle`, drawn `width` px
+ * wide with a head `size` long for strokes `base` px wide. A bolder stroke is drawn that much shorter, so that it
+ * ends, with its cap, where the thinner one does, and covers it.
+ */
+export function barbs(tip: Point, angle: number, size: number, seed: number, boil: number, width: number, base = width): Array<{d: string; end: Point}> {
   return [-1, 1].map((side, index) => {
     const a = ((angle + 180 + side * (SPREAD + (unit(seed, 70 + index) * 2 - 1) * SPREAD_VARIES)) * Math.PI) / 180;
-    const length = size * (0.92 + 0.08 * unit(seed, 72 + index));
+    const length = size * (0.92 + 0.08 * unit(seed, 72 + index)) - (width - base) / 2;
     const end = {x: tip.x + Math.cos(a) * length, y: tip.y + Math.sin(a) * length};
-    return handDash(tip, end, side * (1 + 0.8 * unit(seed + boil, 74 + index)));
+    return {d: handDash(tip, end, side * (1 + 0.8 * unit(seed + boil, 74 + index))), end};
   });
 }
 
@@ -49,13 +57,13 @@ export const SketchWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed
   const retrace = on ? handCurve(curve, {seed: seed + 5, boil, bow: 5, jitter: 1.3}) : null;
   // The head comes in when the layout says it does: the checks count it as there from then on.
   const headIn = arrowHeadShown(share);
-  const size = HEAD;
+  const size = headLength(width);
   const ends: Array<{tip: Point; angle: number}> = [{tip: curve.p1, angle: angleOn(curve, 1)}];
   if (heads === 'both') ends.push({tip: curve.p0, angle: angleOn(curve, 0) + 180});
   const head = (colour: string, strokeWidth: number, opacity: number, key: string): React.ReactNode =>
     headIn > 0.01
       ? ends.flatMap(({tip, angle}, end) =>
-          barbs(tip, angle, size, seed + end, boil).map((d, index) => (
+          barbs(tip, angle, size, seed + end, boil, strokeWidth, width).map(({d}, index) => (
             <path
               key={`${key}-${end}-${index}`}
               d={d}
@@ -85,7 +93,7 @@ export const SketchWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed
             strokeLinejoin="round"
             strokeDasharray={dashed ? revealPattern(retrace.length * share, retrace.length, DASH, GAP) : share >= 0.999 ? undefined : revealPattern(retrace.length * share, retrace.length, null, 0)}
           />
-          {head(color, width * 1.5, 1, 'lit')}
+          {head(color, width * LIT_HEAD, 1, 'lit')}
         </g>
       ) : null}
     </>

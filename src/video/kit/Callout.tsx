@@ -1,8 +1,7 @@
 import React from 'react';
-import {hexToRgba, shadowColor, theme} from '../theme';
-import {clamp01} from './anim';
-import {chipBorder, chipDrop, chipEdge, chipFace, chipRadius} from './chip';
-import {calloutFontSize} from './text';
+import {design} from '../design';
+import type {Box} from './geometry';
+import {seedOf} from './seed';
 
 // The sizes of a callout are plain arithmetic and live with the other text measurements.
 export {calloutMaxWidth, calloutWidth} from './text';
@@ -33,9 +32,8 @@ export function stripClear(frame: number, busy: readonly StripWindow[] = []): nu
 
 export type CalloutProps = {
   text: string;
-  /** Centre of the box, in pixels of the frame. */
-  x: number;
-  y: number;
+  /** Where the layout put the note (`noteBox`), in pixels of the frame. It is drawn inside this box. */
+  box: Box;
   color: string;
   /** 0 = absent, 1 = fully in. */
   appear: number;
@@ -43,40 +41,12 @@ export type CalloutProps = {
 };
 
 /**
- * A short note in a rounded box. Every scene type draws its notes with this, so
- * a note looks the same on a diagram, a sequence, a ring or a log, and none of
- * them can be wider than the stage.
+ * A short note. Every scene type draws its notes with this, so a note looks the
+ * same on a diagram, a ring or a log, and none of them can be wider than the
+ * stage. The design of the look in use draws it.
  */
-export const Callout: React.FC<CalloutProps> = ({text, x, y, color, appear, maxWidth}) => {
+export const Callout: React.FC<CalloutProps> = ({text, box, color, appear, maxWidth}) => {
   if (appear <= 0.001) return null;
-  const face = chipFace(color, 0.94);
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: x,
-        top: y,
-        transform: `translate(-50%, -50%) scale(${(0.8 + 0.2 * appear).toFixed(3)})`,
-        opacity: clamp01(appear),
-        padding: '10px 22px',
-        borderRadius: chipRadius(16),
-        background: face.fill,
-        border: `${chipBorder(2.5)}px solid ${chipEdge(color)}`,
-        color: face.text,
-        fontFamily: theme.fontLatin,
-        fontWeight: 700,
-        fontSize: calloutFontSize(text, maxWidth),
-        lineHeight: 1.15,
-        // A note too wide even at its smallest size wraps onto a second line, which still fits the callout strip.
-        width: 'max-content',
-        maxWidth,
-        boxSizing: 'border-box',
-        textAlign: 'center',
-        textWrap: 'balance',
-        boxShadow: chipDrop() ?? `0 10px 30px ${shadowColor(0.5)}, 0 0 26px ${hexToRgba(color, 0.25 * theme.glow)}`,
-      }}
-    >
-      {text}
-    </div>
-  );
+  const Note = design().Note;
+  return <Note text={text} box={box} color={color} appear={appear} maxWidth={maxWidth} seed={seedOf(text)} />;
 };

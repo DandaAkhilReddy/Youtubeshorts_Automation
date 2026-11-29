@@ -4,7 +4,6 @@ import {HEIGHT, WIDTH} from '../../../core/constants';
 import type {ResolvedSequence} from '../../../core/resolve';
 import {design} from '../../design';
 import {clamp01, lerp} from '../../kit/anim';
-import {chipBorder, chipEdge, chipRadius} from '../../kit/chip';
 import {pointOn} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
@@ -19,19 +18,6 @@ export type SequenceSceneProps = {
   entranceLead?: number;
   /** Length of the scene in frames when it is followed by another one: messages cued on its last words are hurried to land before it leaves. */
   sceneFrames?: number;
-};
-
-const channels = (hex: string): [number, number, number] => {
-  const value = hex.replace('#', '');
-  return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
-};
-
-/** Colour `t` of the way from `a` to `b`. */
-const blend = (a: string, b: string, t: number): string => {
-  const [ar, ag, ab] = channels(a);
-  const [br, bg, bb] = channels(b);
-  const k = clamp01(t);
-  return `rgb(${Math.round(lerp(ar, br, k))}, ${Math.round(lerp(ag, bg, k))}, ${Math.round(lerp(ab, bb, k))})`;
 };
 
 type MessageProps = {message: MessageState; geometry: MessageGeometry; fontSize: number; weight: number};
@@ -53,30 +39,8 @@ const MessageMark: React.FC<MessageProps> = ({message, geometry, weight}) => {
 };
 
 const MessageLabel: React.FC<MessageProps> = ({message, geometry, fontSize}) => {
-  const {pill} = geometry;
-  const {color, fresh} = message;
-  const appear = clamp01(message.appear);
-  const solid = theme.chips.fill === 'solid';
-  const drop = theme.chips.drop;
-  return (
-    <g transform={`translate(${pill.cx.toFixed(1)}, ${pill.cy.toFixed(1)}) scale(${(0.8 + 0.2 * message.appear).toFixed(3)})`} opacity={appear}>
-      {drop > 0 ? <rect x={-pill.w / 2 + drop} y={-pill.h / 2 + drop} width={pill.w} height={pill.h} rx={chipRadius(pill.h * 0.3)} fill={chipEdge(color)} /> : null}
-      <rect
-        x={-pill.w / 2}
-        y={-pill.h / 2}
-        width={pill.w}
-        height={pill.h}
-        rx={chipRadius(pill.h * 0.3)}
-        // A label that is no longer the newest calms down: its border thins, or its fill sinks back towards the chip colour.
-        fill={solid ? blend(theme.chip, color, lerp(0.6, 1, fresh)) : theme.chip}
-        stroke={theme.chips.borderColor ?? hexToRgba(color, lerp(0.4, 1, fresh))}
-        strokeWidth={chipBorder(lerp(2, 2.5, fresh))}
-      />
-      <text x={0} y={fontSize * 0.345} textAnchor="middle" fontFamily={theme.fontMono} fontWeight={700} fontSize={fontSize} fill={solid ? theme.onColor : blend(theme.textCalm, color, fresh)} style={{whiteSpace: 'pre'}}>
-        {message.label}
-      </text>
-    </g>
-  );
+  const Label = design().SequenceLabel;
+  return <Label box={geometry.pill} text={message.label} color={message.color} fontSize={fontSize} appear={message.appear} fresh={message.fresh} seed={seedOf(`${message.index} ${message.label}`)} />;
 };
 
 const MessageDot: React.FC<MessageProps> = ({message, geometry, weight}) => {
@@ -139,7 +103,7 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
       {state.actors.map((actor) => {
         const box = layout.boxes[actor.id];
         if (!box) return null;
-        return <NodeCard key={actor.id} box={box} scale={layout.cardScale} kind={actor.kind} label={actor.label} labelMax={layout.labelSize} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} />;
+        return <NodeCard key={actor.id} box={box} id={actor.id} scale={layout.cardScale} kind={actor.kind} label={actor.label} labelMax={layout.labelSize} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} />;
       })}
     </div>
   );

@@ -2,7 +2,10 @@
  * Templates: that each one is complete and legible, and that switching between
  * them changes what the drawing code reads.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach, describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND, TEMPLATE_IDS} from '../../src/core/brand';
 import type {ColorName} from '../../src/core/storyboard';
@@ -245,7 +248,28 @@ describe('applyTemplate', () => {
 });
 
 describe('designs', () => {
-  const PIECES = ['Backdrop', 'Header', 'Hook', 'EndCard', 'CardShell', 'CardIcon', 'cardInk', 'Wire', 'Packet', 'SequenceArrow', 'GroupFrame', 'lineLayer', 'entrance'] as const;
+  const PIECES = [
+    'Backdrop',
+    'Header',
+    'Hook',
+    'EndCard',
+    'CardShell',
+    'CardIcon',
+    'cardInk',
+    'Wire',
+    'Packet',
+    'SequenceArrow',
+    'GroupFrame',
+    'lineLayer',
+    'entrance',
+    'Note',
+    'ArrowLabel',
+    'MessageLabel',
+    'SequenceLabel',
+    'Badge',
+    'DataRows',
+    'Mark',
+  ] as const;
 
   it('has drawing code for every look, complete', () => {
     for (const id of TEMPLATE_IDS) {
@@ -263,6 +287,48 @@ describe('designs', () => {
     for (const id of TEMPLATE_IDS) {
       applyTemplate(id);
       expect(design()).toBe(DESIGNS[TEMPLATES[id].design]);
+    }
+  });
+
+  it('draws the first design\'s notes, labels, badges, rows and marks exactly as before they were pieces of a design', () => {
+    // Fingerprints of the markup of each piece in each look of the first design, with the props below. They were
+    // taken when the pieces were moved out of the scenes and NodeCard, after checking that every scene type, at
+    // every seventh frame of the storyboards and fixtures, drew the same markup before and after the move. A change
+    // to how the first design draws one of these pieces changes its fingerprint: update it only on purpose.
+    const FINGERPRINTS: Record<string, string> = {
+      midnight: 'f2d49dc12551abd5',
+      paper: '6cae10c96df28ab6',
+      blueprint: 'f08aa537c24a99a4',
+      sunset: '80a31fac471305e8',
+      terminal: 'ab573f703107808e',
+    };
+    const classic = DESIGNS.classic;
+    for (const id of TEMPLATE_IDS.filter((name) => TEMPLATES[name].design === 'classic')) {
+      applyTemplate(id);
+      const svg = (element: React.ReactElement): string => renderToStaticMarkup(React.createElement('svg', null, element));
+      const html = [
+        renderToStaticMarkup(React.createElement(classic.Note, {text: 'Single point of failure', box: {cx: 496, cy: 1432, w: 520, h: 75.6}, color: '#ff5d73', appear: 0.7, maxWidth: 856, seed: 1})),
+        svg(React.createElement(classic.ArrowLabel, {box: {cx: 400, cy: 900, w: 70.8, h: 42}, text: 'MCP', seed: 2})),
+        svg(React.createElement(classic.MessageLabel, {box: {cx: 336, cy: 1078.3, w: 208, h: 48}, text: 'tools/list', color: '#e879f9', opacity: 0.8, seed: 3})),
+        svg(React.createElement(classic.SequenceLabel, {box: {cx: 496, cy: 645, w: 357, h: 47}, text: 'get_weather(Paris)', color: '#a78bfa', fontSize: 30, appear: 1.04, fresh: 0.4, seed: 4})),
+        renderToStaticMarkup(React.createElement(classic.Badge, {box: {cx: 200, cy: -2, w: 132, h: 39.2}, text: 'host only', color: '#4ade80', appear: 0.9, dim: 0.3, seed: 5})),
+        renderToStaticMarkup(
+          React.createElement(classic.DataRows, {
+            rows: [
+              {text: 'tools', appear: 1, box: {cx: 124, cy: 228.5, w: 106, h: 41}},
+              {text: 'prompts', appear: 0.5, box: {cx: 124, cy: 273.5, w: 137.2, h: 41}},
+            ],
+            texts: ['tools', 'prompts'],
+            color: '#22d3ee',
+            card: {w: 248, h: 200},
+            dim: 0.2,
+            seed: 6,
+          }),
+        ),
+        renderToStaticMarkup(React.createElement(classic.Mark, {type: 'fail', strength: 0.7, box: {cx: -8, cy: 208, w: 61, h: 61}, seed: 7})),
+        renderToStaticMarkup(React.createElement(classic.Mark, {type: 'ok', strength: 1, box: {cx: 240, cy: 208, w: 66, h: 66}, seed: 8})),
+      ].join('\n');
+      expect(crypto.createHash('sha1').update(html).digest('hex').slice(0, 16), id).toBe(FINGERPRINTS[id]);
     }
   });
 
