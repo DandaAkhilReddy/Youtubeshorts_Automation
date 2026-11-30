@@ -68,7 +68,7 @@ const REFERENCE_CARD_H = 196;
 /** Gap between the ring line and the nearest corner of a key pill. */
 const PILL_CLEARANCE = 20;
 /** The middle of the ring belongs to the "n / m keys moved" readout; key pills stay out of it. */
-const HUB = {w: 236, h: 124};
+export const HUB = {w: 236, h: 124};
 /** Key pills are tried on a grid this fine, out to this far from their key. */
 const SEARCH_STEP = 8;
 const SEARCH_REACH = 320;

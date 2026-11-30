@@ -1,9 +1,9 @@
 import React from 'react';
 import {clamp01, lerp} from '../../kit/anim';
 import {angleOn, arrowHead, type Point} from '../../kit/geometry';
-import {HEAD_SIZE} from '../../scenes/sequence/layout';
+import {HEAD_SIZE, MARK_RADIUS} from '../../scenes/sequence/layout';
 import {hexToRgba, theme} from '../../theme';
-import type {SequenceArrowProps} from '../types';
+import type {FailMarkProps, SequenceArrowProps} from '../types';
 
 /**
  * Dash pattern that shows only the first `drawn` pixels of a path. SVG has one
@@ -81,6 +81,20 @@ export const ClassicSequenceArrow: React.FC<SequenceArrowProps> = ({message, geo
       {kind !== 'fail' && message.impact > 0.02 ? (
         <circle cx={tip.x} cy={tip.y} r={(8 + 20 * message.impact) * weight} fill={hexToRgba(color, 0.3 * message.impact)} />
       ) : null}
+    </g>
+  );
+};
+
+/** The cross that ends a failed message: a disc with a cross on it that pops in and shudders, and a flash round it as it lands. */
+export const ClassicFailMark: React.FC<FailMarkProps> = ({box, color, head: arriving, impact, shake, fresh, weight}) => {
+  const head = clamp01(arriving);
+  if (head <= 0.02) return null;
+  const arm = MARK_RADIUS * 0.42 * weight;
+  return (
+    <g transform={`translate(${(box.cx + shake * 6).toFixed(1)}, ${box.cy.toFixed(1)}) scale(${(0.5 + 0.5 * arriving).toFixed(3)})`} opacity={head}>
+      {impact > 0.02 ? <circle r={(MARK_RADIUS + 20 * impact) * weight} fill={hexToRgba(color, 0.28 * impact)} /> : null}
+      <circle r={MARK_RADIUS * weight} fill={theme.chip} stroke={color} strokeWidth={3 * weight} opacity={lerp(0.75, 1, fresh)} />
+      <path d={`M ${-arm} ${-arm} L ${arm} ${arm} M ${arm} ${-arm} L ${-arm} ${arm}`} fill="none" stroke={color} strokeWidth={4 * weight} strokeLinecap="round" />
     </g>
   );
 };

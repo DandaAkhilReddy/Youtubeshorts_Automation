@@ -7,7 +7,7 @@ import {unit} from '../../kit/seed';
 import {CALLOUT_CHROME, calloutFontSize, textWidth} from '../../kit/text';
 import {TYPE, theme} from '../../theme';
 import type {ArrowLabelProps, BadgeProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
-import {handSetting, type HandSetting} from './faces';
+import {handSetting, inkReach, type HandSetting} from './faces';
 import {boilOf, drawn, handDash, handLoop, handPatch, handRing, type Stroke} from './hand';
 
 /*
@@ -25,7 +25,16 @@ import {boilOf, drawn, handDash, handLoop, handPatch, handRing, type Stroke} fro
  */
 const MIDDLE = 0.25;
 /** How tall a handwritten line's ink is, capitals to descenders, in em; it is centred in its box. */
-const LINE_INK = 0.95;
+export const LINE_INK = 0.95;
+
+/**
+ * How far from its middle line the ink of `texts` written like this can reach, up or down, in px: the room a mark
+ * drawn round them has to leave, worked out from `inkReach` and where `Words` puts the baseline.
+ */
+export const wordsReach = (set: HandSetting, texts: readonly string[]): number => {
+  const reach = inkReach(texts, set.metrics);
+  return Math.max(reach.up - MIDDLE, reach.down + MIDDLE) * set.size;
+};
 
 /**
  * A loop of marker that stays inside a w x h box: how far in it runs is worked out from how far it can stray, so
@@ -43,13 +52,21 @@ export const loopInset = (o: {width: number; bow: number; jitter: number}): numb
 /** How far in from its box's edge the ink of an `insideLoop` can reach: where whatever it encloses has to start. */
 export const loopReach = (o: {width: number; bow: number; jitter: number; close: number}): number => loopInset(o) + o.width / 2 + o.bow + o.jitter + o.close + 0.8;
 
+/**
+ * The roundest corners to ask of an `insideLoop` drawn round a text `across` px wide whose ink reaches `reach` px
+ * above and below the middle of a w x h box, at most `want`: corners whose curve keeps a pixel clear of the text's
+ * own corners, as the sides do. A corner can come out 1.3 times as round as asked (see `handLoop`).
+ */
+export const cornerRadius = (w: number, h: number, across: number, reach: number, style: {width: number; bow: number; jitter: number; close: number}, want: number): number =>
+  Math.min(want, Math.max(0, Math.max((w - across) / 2, h / 2 - reach) - loopReach(style) - 1) / 1.3);
+
 /** A sheet of paper or a dab of highlighter filling a w x h box, its edge a little uneven, never past the box. */
-const sheet = (w: number, h: number, seed: number, boil: number, radius: number): string =>
+export const sheet = (w: number, h: number, seed: number, boil: number, radius: number): string =>
   handPatch(w, h, {inset: 1.6, radius: Math.min(radius, h / 2 - 2), seed, boil, shift: {x: 0, y: 0}, jitter: 0.6});
 
-/** The words of a piece, centred on (cx, cy), in SVG. */
-const Words: React.FC<{text: string; cx: number; cy: number; set: HandSetting; color: string}> = ({text, cx, cy, set, color}) => (
-  <text x={cx} y={cy + MIDDLE * set.size} textAnchor="middle" fontFamily={set.family} fontWeight={set.weight} fontSize={set.size} fill={color} style={{whiteSpace: 'pre'}}>
+/** The words of a piece, centred on (cx, cy), in SVG; `tracking` spaces the letters of a text written as it was measured with it. */
+export const Words: React.FC<{text: string; cx: number; cy: number; set: HandSetting; color: string; tracking?: number}> = ({text, cx, cy, set, color, tracking}) => (
+  <text x={cx} y={cy + MIDDLE * set.size} textAnchor="middle" fontFamily={set.family} fontWeight={set.weight} fontSize={set.size} letterSpacing={tracking} fill={color} style={{whiteSpace: 'pre'}}>
     {text}
   </text>
 );
@@ -239,20 +256,26 @@ const MARK_OPEN = 0.06;
 const MARK_WAVER = 0.035;
 
 /**
- * The tick or cross a message leaves: written with a marker of its colour on a dot of clean board and circled,
- * the strokes drawn in as it lands. All of it inside the square the layout gives the mark at this size.
+ * A tick or a cross written with a marker of `color` on a dot of clean board and circled, in the square from (0, 0)
+ * to (2 x `half`, 2 x `half`): the ring is drawn in first and the strokes follow as `shown` goes from 0 to 1. The
+ * arms reach `arm` of the ring's radius from its middle, in strokes `ink` px wide for a ring of radius `r` (or at
+ * least `least`). All of it stays inside the square, the ring opened out and wavering included.
  */
-export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed}) => {
-  const frame = useCurrentFrame();
-  const boil = boilOf(frame);
-  const color = type === 'ok' ? theme.ok : theme.fail;
-  const half = Math.min(box.w, box.h) / 2;
-  const ringWidth = 3;
+export const MarkInk: React.FC<{type: 'ok' | 'fail'; half: number; shown: number; color: string; ringWidth: number; arm: number; ink: {share: number; least: number}; seed: number; boil: number}> = ({
+  type,
+  half,
+  shown,
+  color,
+  ringWidth,
+  arm: reach,
+  ink: inkOf,
+  seed,
+  boil,
+}) => {
   // The largest ring whose stroke, opened out and wavering, stays inside the square.
   const r = (half - ringWidth / 2 - 0.5) / (1 + MARK_OPEN * 0.7 + MARK_WAVER);
   const ring = handRing({x: half, y: half}, r, {seed, boil, turns: 1.08, open: MARK_OPEN});
-  const shown = markShown(strength);
-  const arm = r * 0.5;
+  const arm = r * reach;
   const wobble = (index: number): number => (unit(seed + 13 * (boil + 1), index) * 2 - 1) * r * 0.05;
   const strokes: Array<[Point, Point]> =
     type === 'ok'
@@ -264,9 +287,9 @@ export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed}) => 
           [{x: half - arm * 0.75, y: half - arm * 0.75 + wobble(1)}, {x: half + arm * 0.75, y: half + arm * 0.75}],
           [{x: half + arm * 0.75 + wobble(2), y: half - arm * 0.75}, {x: half - arm * 0.75, y: half + arm * 0.75}],
         ];
-  const ink = Math.max(3, r * 0.2);
+  const ink = Math.max(inkOf.least, r * inkOf.share);
   return (
-    <svg width={2 * half} height={2 * half} viewBox={`0 0 ${2 * half} ${2 * half}`} style={{position: 'absolute', left: box.cx - half, top: box.cy - half, opacity: shown}}>
+    <>
       <path d={disc({x: half, y: half}, r, seed, boil)} fill={theme.chip} />
       <path d={ring.d} fill="none" stroke={color} strokeWidth={ringWidth} strokeLinecap="round" {...drawn(ring, clamp01(shown * 1.2))} />
       {strokes.map(([a, b], index) => {
@@ -276,6 +299,23 @@ export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed}) => 
         const share = clamp01((shown - 0.15 - 0.3 * index) / 0.4);
         return share > 0.002 ? <path key={index} d={d} fill="none" stroke={color} strokeWidth={ink} strokeLinecap="round" {...drawn(stroke, share)} /> : null;
       })}
+    </>
+  );
+};
+
+/**
+ * The tick or cross a message leaves: written with a marker of its colour on a dot of clean board and circled,
+ * the strokes drawn in as it lands. All of it inside the square the layout gives the mark at this size.
+ */
+export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed}) => {
+  const frame = useCurrentFrame();
+  const boil = boilOf(frame);
+  const color = type === 'ok' ? theme.ok : theme.fail;
+  const half = Math.min(box.w, box.h) / 2;
+  const shown = markShown(strength);
+  return (
+    <svg width={2 * half} height={2 * half} viewBox={`0 0 ${2 * half} ${2 * half}`} style={{position: 'absolute', left: box.cx - half, top: box.cy - half, opacity: shown}}>
+      <MarkInk type={type} half={half} shown={shown} color={color} ringWidth={3} arm={0.5} ink={{share: 0.2, least: 3}} seed={seed} boil={boil} />
     </svg>
   );
 };
