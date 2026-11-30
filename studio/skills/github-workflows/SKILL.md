@@ -87,19 +87,26 @@ Reviewed files reach this repository only through a pull request the owner merge
 - the Judge: `content/storyboards/<topic>.json`, after it passed the final check;
 - the CEO: `content/weeks/overrides.json` and `content/curriculum.json`, as the approved plan says.
 
-**Make sure the branch exists.** The first of the two to need it creates it from the current default branch; doing it twice is harmless.
+**Make sure the branch exists.** The first of the two to need it creates it from this repository's default branch as it is now; doing it twice is harmless. The fork is brought level with this repository first, and the branch is created only when it is: a week's branch on an older base conflicts with the weeks merged since (both add `content/weeks/overrides.json`, for a start).
 
 ```bash
 WEEK="2026-W50"                                                   # the plan's ISO week
 FORK_DEFAULT="$(GH_TOKEN="$GH_FORK_TOKEN" gh api "repos/$GH_FORK_REPO" --jq .default_branch)"
+UPSTREAM_DEFAULT="$(gh api "repos/$GH_REPO" --jq .default_branch)"
 if ! GH_TOKEN="$GH_FORK_TOKEN" gh api "repos/$GH_FORK_REPO/branches/studio/$WEEK" --silent 2>/dev/null; then
-  GH_TOKEN="$GH_FORK_TOKEN" gh api --method POST "repos/$GH_FORK_REPO/merge-upstream" -f branch="$FORK_DEFAULT" --jq .message
+  GH_TOKEN="$GH_FORK_TOKEN" gh api --method POST "repos/$GH_FORK_REPO/merge-upstream" -f branch="$FORK_DEFAULT" --jq .message \
+    || { echo "STOP: the fork could not be synced with $GH_REPO, so no week's branch was created. Tell the owner: docs/PAPERCLIP.md, 'When the fork cannot be synced'."; exit 1; }
   SHA="$(GH_TOKEN="$GH_FORK_TOKEN" gh api "repos/$GH_FORK_REPO/git/ref/heads/$FORK_DEFAULT" --jq .object.sha)"
+  UPSTREAM_SHA="$(gh api "repos/$GH_REPO/git/ref/heads/$UPSTREAM_DEFAULT" --jq .object.sha)"
+  if [ -z "$SHA" ] || [ "$SHA" != "$UPSTREAM_SHA" ]; then
+    echo "STOP: the fork's $FORK_DEFAULT ($SHA) is not $GH_REPO's $UPSTREAM_DEFAULT ($UPSTREAM_SHA), so no week's branch was created. Run this once more; if it says so again, tell the owner: docs/PAPERCLIP.md, 'When the fork cannot be synced'."
+    exit 1
+  fi
   GH_TOKEN="$GH_FORK_TOKEN" gh api --method POST "repos/$GH_FORK_REPO/git/refs" -f ref="refs/heads/studio/$WEEK" -f sha="$SHA" --jq .ref
 fi
 ```
 
-If `merge-upstream` refuses because the fork's default branch has commits of its own, stop and tell the owner; never force anything.
+When it says STOP, stop: create no branch, push nothing, and tell the owner what it printed. GitHub refuses the sync when the fork's default branch has commits of its own, or when this repository changed a file under `.github/workflows` and the studio-fork token may not write workflow files; only the owner can sync the fork then. Never force anything, and never create the week's branch some other way. The second message can also mean that this repository moved on while the block ran (a workflow recorded a run); running the block once more tells the two apart.
 
 **Put one file on the branch.** First check whether the branch already has exactly this file:
 
