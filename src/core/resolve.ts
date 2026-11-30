@@ -170,18 +170,21 @@ const OPENING = /^[\p{Ps}\p{Pi}\p{Sc}]+$/u;
  * the word after it when it opens the scene or opens what follows ("(", "₹"). On its own it would be a page of
  * nothing but punctuation, or a mark highlighted as if it were said. Never across a scene: a scene with nothing but
  * such words shows no caption.
+ *
+ * `glue` is what goes between a mark and its word: nothing on a page, a space in the caption track (src/core/srt.ts),
+ * which keeps the mark with its word but reads exactly as the narration was typed ("It works — until").
  */
-export function captionWords(words: readonly TimedWord[]): TimedWord[] {
+export function captionWords(words: readonly TimedWord[], glue = ''): TimedWord[] {
   const joined: TimedWord[] = [];
   /** Marks waiting for the word after them, in the order they came. */
   let waiting: TimedWord[] = [];
   for (const word of words) {
     const previous = joined[joined.length - 1];
     if (!WORDLESS.test(word.text)) {
-      joined.push({text: waiting.map((mark) => mark.text).join('') + word.text, start: word.start, end: word.end});
+      joined.push({text: [...waiting, word].map((part) => part.text).join(glue), start: word.start, end: word.end});
       waiting = [];
     } else if (previous && waiting.length === 0 && !OPENING.test(word.text)) {
-      joined[joined.length - 1] = {...previous, text: previous.text + word.text, end: Math.max(previous.end, word.end)};
+      joined[joined.length - 1] = {...previous, text: previous.text + glue + word.text, end: Math.max(previous.end, word.end)};
     } else {
       waiting.push(word);
     }
@@ -189,7 +192,7 @@ export function captionWords(words: readonly TimedWord[]): TimedWord[] {
   // Marks at the end with no word after them close the word before them.
   const last = joined[joined.length - 1];
   if (last && waiting.length > 0) {
-    joined[joined.length - 1] = {...last, text: last.text + waiting.map((mark) => mark.text).join(''), end: Math.max(last.end, ...waiting.map((mark) => mark.end))};
+    joined[joined.length - 1] = {...last, text: [last, ...waiting].map((part) => part.text).join(glue), end: Math.max(last.end, ...waiting.map((mark) => mark.end))};
   }
   return joined;
 }
