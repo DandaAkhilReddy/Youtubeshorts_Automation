@@ -188,6 +188,26 @@ export function scheduleChanges(manifest: Manifest, seen: Seen, now: Date, sched
   return changes;
 }
 
+/**
+ * Uploaded videos still set to go public whose .mp4 is in none of the week's
+ * folders before their time: deleted, or moved out of the week. A deletion is
+ * not a decision the publish job takes from the folders, as it can be tidying
+ * up as well as a change of mind, so nothing changes on YouTube: the run says
+ * so once, with the time and where to change it. The same holds when the file
+ * goes during the upload. A slot kept free for the owner is left out: its
+ * video comes off the schedule whatever its files do.
+ */
+export function deletedBeforeTime(manifest: Manifest, seen: Seen, now: Date, schedule: Partial<Pick<Schedule, 'reserved'>> = {}): Slot[] {
+  return manifest.slots.filter(
+    (slot) =>
+      slot.status === 'scheduled' &&
+      slot.videoId !== null &&
+      Date.parse(slot.publishAt) > now.getTime() &&
+      reservationFor({reserved: schedule.reserved ?? []}, slot.date, slot.index, slot.language) === null &&
+      (seen.get(slotFile(slot, 'mp4')) ?? []).length === 0,
+  );
+}
+
 export type QuotaState = {uploadsUsed: number; uploadsLeft: number; unitsUsed: number; unitsLeft: number; canUpload: boolean; reason: string | null};
 
 /**
@@ -256,11 +276,17 @@ export function freeReservedCells(manifest: Manifest, view: WeekView | undefined
 const reservedNote = (manifest: Manifest, view: WeekView | undefined, slot: Pick<Slot, 'date' | 'index' | 'language'>): string | null =>
   view ? (reservationFor(view, slot.date, slot.index, slot.language)?.note ?? null) : null;
 
-/** What became of a video uploaded in a slot that was kept free for the owner afterwards; null for a slot without one. */
-function uploadedBefore(slot: Slot, now: Date): string | null {
-  if (!isPosted(slot.status)) return null;
-  const what = slot.status === 'scheduled' && Date.parse(slot.publishAt) > now.getTime() ? "the next publish run takes it off YouTube's schedule" : statusText(slot.status);
-  return `a video of the series was uploaded here before the slot was kept free; ${what}`;
+/** What became of the video of the series in a slot that was kept free for the owner after the week was planned. */
+function heldBefore(slot: Slot, now: Date): string {
+  if (isPosted(slot.status)) {
+    const what = slot.status === 'scheduled' && Date.parse(slot.publishAt) > now.getTime() ? "the next publish run takes it off YouTube's schedule" : statusText(slot.status);
+    return `a video of the series was uploaded here before the slot was kept free; ${what}`;
+  }
+  if (slot.status === 'skipped') return 'a video of the series planned here before the slot was kept free is skipped; it is not posted';
+  if (slot.status === 'missed') return 'a video of the series planned here missed its time; it was not posted';
+  return slot.videoSha256 !== null
+    ? 'a video of the series was made here before the slot was kept free; it is not posted'
+    : 'a video of the series was planned here before the slot was kept free; it is not made';
 }
 
 /** A slot's state in words; a slot kept free for the owner says what for. */
@@ -274,20 +300,35 @@ function slotStatusText(manifest: Manifest, view: WeekView | undefined, slot: Sl
   return statusText(slot.status);
 }
 
-/** A slot of a week kept free for the owner's own video. `holds` says what became of a video uploaded there before it was kept free. */
-export type OwnersSlot = {id: string; date: string; time: string; language: Language; note: string; holds: string | null};
+/**
+ * A slot of a week kept free for the owner's own video. `status` is that of the
+ * video of the series the week holds there, planned, made, skipped or uploaded
+ * before the slot was kept free, and `holds` says in words what became of it;
+ * both are null for a slot the week has no video in.
+ */
+export type OwnersSlot = {id: string; date: string; time: string; language: Language; note: string; status: SlotStatus | null; holds: string | null};
 
 /**
  * The slots of a week kept free for the owner's own videos: those the week has
- * no video in (kept free before it was planned), and those holding a video made,
- * skipped or even uploaded before the slot was kept free. For README.txt, `week
- * status` and the week_status tool alike.
+ * no video in (kept free before it was planned), and those holding a video
+ * planned, made, skipped or even uploaded before the slot was kept free, each
+ * with its state. For README.txt, `week status` and the week_status tool alike.
  */
 export function ownersSlots(manifest: Manifest, view: WeekView | undefined, now: Date): OwnersSlot[] {
-  const free = freeReservedCells(manifest, view).map(({id, date, time, language, note}): OwnersSlot => ({id, date, time, language, note, holds: null}));
+  const free = freeReservedCells(manifest, view).map(({id, date, time, language, note}): OwnersSlot => ({id, date, time, language, note, status: null, holds: null}));
   const held = manifest.slots
     .filter((slot) => slot.status === 'reserved' || reservedNote(manifest, view, slot) !== null)
-    .map((slot): OwnersSlot => ({id: slot.id, date: slot.date, time: slot.time, language: slot.language, note: reservedNote(manifest, view, slot) ?? 'your own video', holds: uploadedBefore(slot, now)}));
+    .map(
+      (slot): OwnersSlot => ({
+        id: slot.id,
+        date: slot.date,
+        time: slot.time,
+        language: slot.language,
+        note: reservedNote(manifest, view, slot) ?? 'your own video',
+        status: slot.status,
+        holds: heldBefore(slot, now),
+      }),
+    );
   return [...free, ...held].sort(byLocalTime);
 }
 
@@ -363,6 +404,8 @@ export function weekReadme(manifest: Manifest, now: Date, extra: readonly string
     `Changed your mind after a video was uploaded (it is in Posted)? Move it to Skipped before its time: the next publish run`,
     `takes it off YouTube's schedule and it stays private there. The job runs every ${PUBLISH_EVERY_HOURS} hours, so when its time is closer than that,`,
     'also set it to Private in YouTube Studio. After its time it is public: only YouTube Studio can take it down.',
+    'Deleting the .mp4 of an uploaded video does not take it off the schedule (deleting can also be tidying up): the next',
+    'publish run before its time fails once and names it, with its time and the YouTube Studio link. Move it to Skipped instead.',
     'Approving less than a day before the time? Run "Publish approved Shorts" on GitHub (Actions tab) so it is not missed.',
     ...(owners.length > 0
       ? ['', 'KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)', ...owners.map((cell) => `${shortDay(cell.date)} ${cell.time}  ${cell.language.toUpperCase()}  ${cell.note}${cell.holds ? `: ${cell.holds}` : ''}`)]

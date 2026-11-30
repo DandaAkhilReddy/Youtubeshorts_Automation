@@ -28,6 +28,7 @@ import {narrate, narrationTakeKey, type NarrationResult} from '../tts/narrate';
 import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
 import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
+import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
 export type ProduceOptions = {
@@ -75,9 +76,10 @@ export type ProduceResult = {
 /**
  * What a run records next to its video as report.json.
  *
- * For a narrated run it is also the proof an upload asks for: the two hashes
- * tie the report to one storyboard file and one MP4, so a video can be shown to
- * be the one this pipeline made, with a voice, from the storyboard as it is now.
+ * For a narrated run it is also the proof an upload asks for: the hashes tie
+ * the report to what its language's video is made from in the storyboard and
+ * to one MP4, so a video can be shown to be the one this pipeline made, with a
+ * voice, from the storyboard as it is now.
  */
 export type ProduceReport = {
   verify: VerifyReport;
@@ -87,6 +89,12 @@ export type ProduceReport = {
   warnings: string[];
   /** SHA-256 of the storyboard file the video was made from. */
   storyboardSha256: string;
+  /**
+   * The fingerprint of what this language's video is made from in it (`languageFingerprint`, src/pipeline/madeFrom.ts):
+   * the shared pictures and this language's narration, narrator and YouTube text. A report written before it existed
+   * has none: then the whole file has to match.
+   */
+  storyboardLanguageSha256?: string;
   /** SHA-256 of the finished MP4. */
   videoSha256: string;
   /** The template the video was drawn in. A report written before there were templates has none: that video is in the first one. */
@@ -247,7 +255,17 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   stage('verify');
   // A preview has no narration to measure, so only the structural checks apply to it.
   const verify = await run.verifyShort(out.video, {deep: narrated});
-  const report: ProduceReport = {verify, narration: narration?.stats ?? null, mix, warnings, storyboardSha256, videoSha256: sha256File(out.video), template: brand.template, burnCaptions: brand.burnCaptions};
+  const report: ProduceReport = {
+    verify,
+    narration: narration?.stats ?? null,
+    mix,
+    warnings,
+    storyboardSha256,
+    storyboardLanguageSha256: languageFingerprint(storyboard, language),
+    videoSha256: sha256File(out.video),
+    template: brand.template,
+    burnCaptions: brand.burnCaptions,
+  };
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);
 

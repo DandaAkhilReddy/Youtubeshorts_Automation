@@ -9,6 +9,7 @@ import {storyboardSchema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {narrationFingerprint, previewTiming, type SavedTiming} from '../../src/pipeline/inspect';
 import {unpublishableReason} from '../../src/pipeline/daily';
+import {languageFingerprint} from '../../src/pipeline/madeFrom';
 import {outputPaths} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport} from '../../src/pipeline/produce';
 import {narrationTakeKey} from '../../src/tts/narrate';
@@ -37,6 +38,9 @@ describe('a narrated run', () => {
     expect(report.verify.ok).toBe(true);
     expect(report.narration).not.toBeNull();
     expect(report.storyboardSha256).toBe(loadStoryboard(TOPIC, project.config.languages).sha256);
+    // And what the Hindi video is made from in it: the shared pictures and the Hindi narration, narrator and YouTube text.
+    expect(report.storyboardLanguageSha256).toBe(languageFingerprint(sampleStoryboard(), 'hi'));
+    expect(report.storyboardLanguageSha256).not.toBe(languageFingerprint(sampleStoryboard(), 'en'));
     expect(report.videoSha256).toBe(sha256File(out.video));
     expect(unpublishableReason(TOPIC, 'hi')).toBeNull();
   });

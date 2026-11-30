@@ -72,6 +72,12 @@ export const slotSchema = z.strictObject({
   metadata: metadataSchema.nullable(),
   videoSha256: z.string().nullable(),
   storyboardSha256: z.string().nullable(),
+  /**
+   * What this language's video is made from in its storyboard (src/pipeline/madeFrom.ts): the pictures every language
+   * shares and this language's narration, narrator and YouTube text, so another language's script can change without
+   * making this video stale. A record that does not say is matched by the whole storyboard file (storyboardSha256).
+   */
+  storyboardLanguageSha256: z.string().nullable().default(null),
   template: z.string().nullable(),
   /** Made with the narration burned in as captions (`brand.burnCaptions`). A record that does not say was made without them. */
   burnCaptions: z.boolean().default(false),

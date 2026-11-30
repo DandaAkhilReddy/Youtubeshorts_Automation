@@ -383,7 +383,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Verify a Short',
       description:
-        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now, in the template the channel uses and with burned-in captions only if the channel burns them in, is uploadable.',
+        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now (its pictures and that language\'s narration, narrator and YouTube text: another language\'s script may have changed), in the template the channel uses and with burned-in captions only if the channel burns them in, is uploadable.',
       inputSchema: {topicId, language},
       annotations: {readOnlyHint: true},
     },
@@ -438,15 +438,18 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     .min(1)
     .describe('Which videos: slot ids ("2026-12-01-1-en"), days ("tue", "2026-12-01"), languages ("hi"), topic ids, or "all"; join with "/" for both at once ("tue/en")');
   const reviewDeps = async () => ({openStorage: deps.openStorage ?? (await import('../storage/index')).openStorage, env: process.env});
-  const slotRows = (manifest: import('../schedule/manifest').Manifest | null) =>
-    (manifest?.slots ?? []).map((slot) => ({id: slot.id, date: slot.date, time: slot.time, language: slot.language, topicId: slot.topicId, title: slot.title, status: slot.status, ...(slot.url ? {url: slot.url} : {})}));
+  const slotRows = (manifest: import('../schedule/manifest').Manifest | null, owners: ReadonlyArray<{id: string; note: string}> = []) =>
+    (manifest?.slots ?? []).map((slot) => {
+      const owner = owners.find((entry) => entry.id === slot.id);
+      return {id: slot.id, date: slot.date, time: slot.time, language: slot.language, topicId: slot.topicId, title: slot.title, status: slot.status, ...(slot.url ? {url: slot.url} : {}), ...(owner ? {keptFreeFor: owner.note} : {})};
+    });
 
   server.registerTool(
     'week_status',
     {
       title: 'Week status',
       description:
-        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots; holds says what became of a video uploaded in one before it was kept free: the publish job takes it off its schedule). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
+        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots, also marked keptFreeFor in videos; status and holds say what became of a video of the series planned, made, skipped or uploaded in one before it was kept free: nothing of it is posted, and an uploaded one is taken off its schedule by the publish job). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
       inputSchema: {week},
       annotations: {readOnlyHint: true, openWorldHint: true},
     },
@@ -458,8 +461,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
           week: status.week,
           summary: status.text,
           warnings: status.warnings,
-          videos: slotRows(status.manifest),
-          // Slots kept free for the owner's own videos (schedule.reserved): nothing is made or posted there, and a video uploaded there before is taken off its schedule.
+          videos: slotRows(status.manifest, status.reserved),
+          // Slots kept free for the owner's own videos (schedule.reserved), each with the state of a video of the series made there before: nothing is made or posted there, and a video uploaded there before is taken off its schedule.
           ownersSlots: status.reserved,
         });
       }),

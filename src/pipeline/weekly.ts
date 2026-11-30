@@ -28,8 +28,9 @@ import {PersonaError, castPersona, storyboardNarrator} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {Config} from './config';
 import {ensureStoryboard, produceWithFit, type MakeOptions, type Writer} from './daily';
+import {currentStoryboard, matchesStoryboard, type StoryboardVersion} from './madeFrom';
 import {outputPaths, storyboardPath} from './paths';
-import {loadStoryboard, produceShort, sha256File, type ProduceReport} from './produce';
+import {loadStoryboard, produceShort, type ProduceReport} from './produce';
 import {loadCurriculum, loadLedger, loadOwnVideos, type OwnVideo, type Topic} from './topics';
 import {openWeek, removeSlotFiles, saveWeek, scanWeek, tidyCompanions, weekFolder} from './weekStore';
 
@@ -119,14 +120,20 @@ export function sidecar(slot: Slot, manifest: Manifest, config: Config): string 
   )}\n`;
 }
 
+/**
+ * Whether a made video's storyboard changed since, in what its language's video shows or says (src/pipeline/madeFrom.ts):
+ * another language's script tightened or added leaves it as it is. With no storyboard file there is nothing to compare.
+ */
+const storyboardChanged = (slot: Slot, storyboard: StoryboardVersion | null): boolean => storyboard !== null && !matchesStoryboard(slot, storyboard, slot.language);
+
 /** Why a slot is to be made in this run, or null when it is not. */
-function toMake(slot: Slot, storyboardSha: string | null, config: Config, now: Date, voice: WeeklyOptions['voice']): 'new' | 'remade' | null {
+function toMake(slot: Slot, storyboard: StoryboardVersion | null, config: Config, now: Date, voice: WeeklyOptions['voice']): 'new' | 'remade' | null {
   if (isPosted(slot.status) || slot.status === 'skipped' || slot.status === 'missed' || slot.status === 'reserved') return null;
   if (reservationFor(config.schedule, slot.date, slot.index, slot.language)) return null;
   if (Date.parse(slot.publishAt) - config.schedule.minLeadMinutes * 60_000 <= now.getTime()) return null;
   if (slot.status === 'planned' || slot.status === 'failed') return 'new';
-  // Made already: again only when the storyboard or the channel's look (its template, or burned-in captions) changed since, or it has no voice, because the publish job would refuse it.
-  if (storyboardSha !== null && slot.storyboardSha256 !== storyboardSha) return 'remade';
+  // Made already: again only when its storyboard or the channel's look (its template, or burned-in captions) changed since, or it has no voice, because the publish job would refuse it.
+  if (storyboardChanged(slot, storyboard)) return 'remade';
   if (slot.template !== null && slot.template !== config.brand.template) return 'remade';
   if (slot.burnCaptions !== config.brand.burnCaptions) return 'remade';
   if (!slot.narrated && voice === 'tts') return 'remade';
@@ -134,15 +141,12 @@ function toMake(slot: Slot, storyboardSha: string | null, config: Config, now: D
 }
 
 /** Why a made video is made again, in words. */
-function remadeBecause(slot: Slot, storyboardSha: string | null, config: Config): string {
-  if (storyboardSha !== null && slot.storyboardSha256 !== storyboardSha) return 'its storyboard changed since';
+function remadeBecause(slot: Slot, storyboard: StoryboardVersion | null, config: Config): string {
+  if (storyboardChanged(slot, storyboard)) return 'its storyboard changed since';
   if (slot.template !== null && slot.template !== config.brand.template) return "the channel's look changed since";
   if (slot.burnCaptions !== config.brand.burnCaptions) return config.brand.burnCaptions ? 'the channel burns captions in since' : 'the channel stopped burning captions in since';
   return 'it was made without a voice-over';
 }
-
-/** The hash produce records for the storyboard file (src/pipeline/produce.ts), or null when there is no file. */
-const storyboardSha = (topicId: string): string | null => (fs.existsSync(storyboardPath(topicId)) ? sha256File(storyboardPath(topicId)) : null);
 
 /** The languages a topic's storyboard file has narration for; none when there is no file, or it cannot be read. */
 function narratedLanguages(topicId: string): Language[] {
@@ -339,7 +343,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
   try {
     // Only the days and languages this run was asked for (all of them by default); the others wait for another run.
     const inScope = (slot: Slot): boolean => dates.includes(slot.date) && makeLanguages.includes(slot.language);
-    const pending = (slot: Slot): boolean => toMake(slot, storyboardSha(slot.topicId), config, now, options.voice) !== null;
+    const pending = (slot: Slot): boolean => toMake(slot, currentStoryboard(slot.topicId), config, now, options.voice) !== null;
     const unready = options.languages.filter((language) => !makeLanguages.includes(language));
     const elsewhere = manifest.slots.filter((slot) => pending(slot) && !inScope(slot) && !unready.includes(slot.language));
     if (elsewhere.length > 0) {
@@ -433,8 +437,9 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       }
       if (excluded.size > 0) await save();
 
-      // In passes: a script tightened for one language changes the storyboard, which leaves the languages made
-      // before it stale (they would be refused at upload). The next pass makes those again.
+      // In passes, so that a video left stale by a change to what it is made from after it was made in this run is
+      // made again. A script tightened for one language changes only that language's narration, which leaves the
+      // languages made before it as they are (src/pipeline/madeFrom.ts), so normally one pass makes everything.
       for (let pass = 1; pass <= MAX_PASSES && !stopped; pass++) {
         const waiting = candidates().filter((slot) => !excluded.has(slot.id));
         if (waiting.length === 0) break;
@@ -447,9 +452,9 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             break;
           }
           const slot = manifest.slots.find((entry) => entry.id === next.id)!;
-          const why = toMake(slot, storyboardSha(topicId), config, now, options.voice);
+          const why = toMake(slot, currentStoryboard(topicId), config, now, options.voice);
           if (why === null) continue;
-          log(`${slotLabel(slot)}: ${why === 'remade' ? `making it again (${remadeBecause(slot, storyboardSha(topicId), config)}; it needs your approval again)` : 'making it'}`);
+          log(`${slotLabel(slot)}: ${why === 'remade' ? `making it again (${remadeBecause(slot, currentStoryboard(topicId), config)}; it needs your approval again)` : 'making it'}`);
           let produced: Awaited<ReturnType<typeof produceShort>>;
           try {
             produced = await produceWithFit(topic, slot.language, options_, deps, slot.episode, options.voice);
@@ -484,6 +489,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             metadata: buildVideoMetadata(storyboard, slot.language, {episode: slot.episode}),
             videoSha256: report.videoSha256,
             storyboardSha256: report.storyboardSha256,
+            storyboardLanguageSha256: report.storyboardLanguageSha256 ?? null,
             template: report.template ?? config.brand.template,
             // A report that does not say was written before captions could be burned in, so it has none.
             burnCaptions: report.burnCaptions ?? false,

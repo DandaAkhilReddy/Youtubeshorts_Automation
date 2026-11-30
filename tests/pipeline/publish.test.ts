@@ -63,6 +63,27 @@ describe('publishShort', () => {
     nothingWasSent();
   });
 
+  it('takes a video whose storyboard changed only in another language, and refuses it once its own narration changed', async () => {
+    const storyboard = sampleStoryboard();
+    // English is tightened and the Hindi title rewritten: the Telugu video shows and says what it did.
+    storyboard.scenes[0]!.narration.en = storyboard.scenes[0]!.narration.en.replace(/\s+\S+$/u, '.');
+    storyboard.youtube.hi = {...storyboard.youtube.hi!, title: 'Another Hindi title'};
+    project.writeStoryboard(storyboard);
+    expect(unpublishableReason(TOPIC, 'te')).toBeNull();
+    // A report from before videos recorded what they are made from is held to the whole file, as it always was.
+    const out = outputPaths(TOPIC, 'te');
+    const {storyboardLanguageSha256: _language, ...older} = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(out.report, JSON.stringify(older));
+    expect(unpublishableReason(TOPIC, 'te')).toMatch(/storyboard changed after the video was made/);
+    await produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'cached'}, fakeStages().stages);
+    expect(unpublishableReason(TOPIC, 'te')).toBeNull();
+
+    storyboard.scenes[1]!.narration.te = `${storyboard.scenes[1]!.narration.te!} `;
+    project.writeStoryboard(storyboard);
+    await expect(publish()).rejects.toThrow(/storyboard changed after the video was made[\s\S]*produce load-balancing -l te/);
+    nothingWasSent();
+  });
+
   it('refuses a video with no report next to it', async () => {
     fs.rmSync(outputPaths(TOPIC, 'te').report);
     await expect(publish()).rejects.toThrow(/Refusing to upload[\s\S]*report\.json[\s\S]*produce load-balancing -l te/);

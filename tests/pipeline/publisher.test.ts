@@ -14,6 +14,8 @@ import {runPublish, type PublishRunOptions} from '../../src/pipeline/publisher';
 import {loadLedger, saveLedger, type Publication} from '../../src/pipeline/topics';
 import {loadManifest, manifestPath, saveManifest, serializeManifest} from '../../src/schedule/manifest';
 import {LEASE_FOLDER} from '../../src/storage/lease';
+import {LocalStorage} from '../../src/storage/local';
+import {StorageError, type Storage} from '../../src/storage/types';
 import type {ScheduleApi} from '../../src/youtube/visibility';
 import {CHANNEL, NEW_VIDEO_ID, apiError, fakeYoutube} from '../youtube/fake';
 import {fakeStages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
@@ -163,6 +165,17 @@ describe('runPublish', () => {
     expect(inserts()).toEqual([]);
     expect(summary.uploaded).toEqual([{slotId: '2026-11-30-1-en', url: 'https://www.youtube.com/shorts/alreadyThere'}]);
     expect(loadLedger().published[0]!.videoId).toBe('alreadyThere');
+  });
+
+  it('uploads a video whose storyboard changed since only in another language\'s script', async () => {
+    makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+    // A later week tightened the Hindi narration of the same topic.
+    const edited = sampleStoryboard();
+    edited.scenes[0]!.narration.hi = `${edited.scenes[0]!.narration.hi!} `;
+    project.writeStoryboard(edited);
+    const summary = await publish();
+    expect(summary.failures).toEqual([]);
+    expect(summary.uploaded.map((entry) => entry.slotId)).toEqual(['2026-11-30-1-en']);
   });
 
   it('puts an upload the week records back into the ledger', async () => {
@@ -455,6 +468,57 @@ describe('runPublish', () => {
       expect(loadManifest(WEEK)!.slots[0]!.status).toBe('scheduled');
     });
 
+    it('leaves a video whose .mp4 was deleted after its upload on its schedule, and fails once to say so with its time and the Studio link', async () => {
+      await uploadMonday();
+      fs.rmSync(path.join(folderPath('Posted'), MP4));
+      const before = await publish({at: new Date('2026-11-29T12:41:00Z')});
+      expect(before.withdrawn).toEqual([]);
+      expect(updates).toEqual([]);
+      expect(before.failures.map((failure) => failure.stage)).toEqual(['schedule']);
+      expect(before.failures[0]!.message).toMatch(
+        /its \.mp4 is in none of the week's folders \(deleted\?\), but the video is on YouTube and still goes public at 2026-11-30 20:30: deleting its files does not take it off YouTube's schedule\. [\s\S]*put the \.mp4 in Skipped[\s\S]*https:\/\/studio\.youtube\.com\/video\/newVideo001\/edit/,
+      );
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('scheduled');
+      // Said once: a later run before its time only notes it.
+      lines = [];
+      expect((await publish({at: new Date('2026-11-29T18:41:00Z')})).failures).toEqual([]);
+      expect(lines.join('\n')).toMatch(/its \.mp4 is still in none of the week's folders, and it goes public at 2026-11-30 20:30 \(said before\)/);
+      // After its time it is checked like any other upload, and nothing more is said: a file deleted then is tidied away.
+      youtube.state.status = {privacyStatus: 'public'};
+      expect((await publish({at: new Date('2026-11-30T18:41:00Z')})).failures).toEqual([]);
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('public');
+    });
+
+    it('follows the same rule for an .mp4 deleted while its video was uploading', async () => {
+      makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+      const original = youtube.client.videos.insert.getMockImplementation()!;
+      youtube.client.videos.insert.mockImplementation(async (params, options) => {
+        fs.rmSync(path.join(folderPath('Approved'), MP4));
+        return original(params, options);
+      });
+      const run = await publish();
+      expect(run.uploaded).toHaveLength(1);
+      expect(run.withdrawn).toEqual([]);
+      expect(updates).toEqual([]);
+      expect(run.failures.map((failure) => failure.stage)).toEqual(['schedule']);
+      expect(run.failures[0]!.message).toMatch(/its \.mp4 is in none of the week's folders \(deleted\?\), but the video is on YouTube and still goes public at 2026-11-30 20:30/);
+      expect(loadManifest(WEEK)!.slots[0]).toMatchObject({status: 'scheduled', videoId: NEW_VIDEO_ID});
+      // Its captions and record go where the uploaded videos are, and the next run does not say it again.
+      expect(filesIn('Posted')).toEqual(['2026-11-30 Mon 1 EN Load Balancing.json', '2026-11-30 Mon 1 EN Load Balancing.srt']);
+      expect((await publish({at: new Date('2026-11-29T12:41:00Z')})).failures).toEqual([]);
+    });
+
+    it('says loudly, once, that a video went public in a slot kept free for the owner after the last run before its time', async () => {
+      await uploadMonday();
+      config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}];
+      youtube.state.status = {privacyStatus: 'public'};
+      const after = await publish({at: new Date('2026-11-30T18:41:00Z')});
+      expect(after.failures.map((failure) => failure.stage)).toEqual(['check']);
+      expect(after.failures[0]!.message).toMatch(/went public at its time, but its slot is kept free for on-camera video \(schedule\.reserved\)[\s\S]*https:\/\/studio\.youtube\.com\/video\/newVideo001\/edit/);
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('public');
+      expect((await publish({at: new Date('2026-11-30T23:41:00Z')})).failures).toEqual([]);
+    });
+
     it('says loudly, once, that a video moved to Skipped too late went public anyway', async () => {
       await uploadMonday();
       moveByHand(MP4, 'Posted', 'Skipped');
@@ -485,6 +549,65 @@ describe('runPublish', () => {
     expect(count()).toBe(1);
     expect(loadLedger().published).toHaveLength(1);
     expect(fs.readdirSync(path.join(storageRoot(), LEASE_FOLDER))).toEqual([]);
+  });
+
+  it('reads the weeks again once it holds the lease, so a run that waited for another keeps that run\'s upload', async () => {
+    const made = makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+    const repoBefore = fs.readFileSync(manifestPath(WEEK), 'utf8');
+    const local = (): Storage => new LocalStorage(storageRoot());
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let reach: () => void = () => undefined;
+    const reached = new Promise<void>((resolve) => (reach = resolve));
+    // Run B, on GitHub: it reads the weeks, then its first write to the lease folder waits until run A has finished.
+    const slow = (): Storage => {
+      const inner = local();
+      let first = true;
+      return new Proxy(inner, {
+        get(target, property, receiver) {
+          if (property === 'writeText') {
+            return async (folder: string, name: string, text: string) => {
+              if (folder === LEASE_FOLDER && first) {
+                first = false;
+                reach();
+                await gate;
+              }
+              return target.writeText(folder, name, text);
+            };
+          }
+          const value = Reflect.get(target, property, receiver);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    };
+    const github = fakeYoutube();
+    withScheduling(github);
+    const linesB: string[] = [];
+    const runB = runPublish({
+      config,
+      dryRun: false,
+      log: (line) => linesB.push(line),
+      now: () => new Date('2026-11-29T06:41:30Z'),
+      deps: {env: {...ENV, GITHUB_RUN_ID: '900'}, openStorage: slow, youtube: {client: github.client, sleep: github.deps.sleep}, verifyShort: async (file, options) => fakeStages().stages.verifyShort(file, options)},
+    });
+    await reached;
+    // Run A, on the owner's computer, uploads Monday's English video; its ledger and repository copy stay on that computer.
+    expect((await publish({deps: {openStorage: local}})).uploaded).toHaveLength(1);
+    saveLedger({published: []});
+    fs.writeFileSync(manifestPath(WEEK), repoBefore);
+    github.state.uploads = [{videoId: NEW_VIDEO_ID, title: made.slots[0]!.metadata!.title}];
+    release();
+    const b = await runB;
+    expect(b.failures).toEqual([]);
+    expect(b.uploaded).toEqual([]);
+    expect(linesB.join('\n')).not.toMatch(/approved -> skipped|never uploaded/);
+    // B records A's upload everywhere it writes: storage, its repository copy and its ledger.
+    expect(JSON.parse(fs.readFileSync(path.join(storageRoot(), WEEK, 'week.json'), 'utf8')).slots[0]).toMatchObject({status: 'scheduled', videoId: NEW_VIDEO_ID});
+    expect(loadManifest(WEEK)!.slots[0]).toMatchObject({status: 'scheduled', videoId: NEW_VIDEO_ID});
+    expect(loadLedger().published.map((entry) => entry.videoId)).toEqual([NEW_VIDEO_ID]);
+    // So the owner's skip that follows is honoured.
+    moveByHand('2026-11-30 Mon 1 EN Load Balancing.mp4', 'Posted', 'Skipped');
+    expect((await publish({at: new Date('2026-11-29T12:41:00Z')})).withdrawn).toEqual(['2026-11-30-1-en']);
   });
 
   it('refuses to start while another run holds the lease, and says until when', async () => {
@@ -605,12 +728,43 @@ describe('runPublish', () => {
     expect(fs.existsSync(path.join(storageRoot(), LEASE_FOLDER))).toBe(false);
   });
 
-  it('does nothing at all before the first week is made', async () => {
-    const summary = await publish({deps: {openStorage: () => {
-      throw new Error('storage must not be opened');
-    }}});
-    expect(summary.failures).toEqual([]);
-    expect(lines.join('\n')).toMatch(/no week has been made yet/);
+  it('publishes the first week when only storage has its record and the repository has no week record at all', async () => {
+    // The very first weekly run could not push its commit: weekly.yml says the next run picks the week up from storage.
+    const made = makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+    fs.writeFileSync(path.join(storageRoot(), WEEK, 'week.json'), serializeManifest(made));
+    fs.rmSync(manifestPath(WEEK));
+    expect(fs.readdirSync(path.dirname(manifestPath(WEEK)))).toEqual([]);
+    const run = await publish();
+    expect(run.failures).toEqual([]);
+    expect(run.uploaded.map((entry) => entry.slotId)).toEqual(['2026-11-30-1-en']);
+    // And it is recorded in the repository, for the workflow to commit.
+    expect(loadManifest(WEEK)!.slots[0]).toMatchObject({status: 'scheduled', videoId: NEW_VIDEO_ID});
+  });
+
+  it('does nothing before the first week is made, quietly when storage is not set up or has no week either', async () => {
+    const notSetUp = await publish({
+      deps: {
+        openStorage: () => {
+          throw new StorageError('Cannot open OneDrive: ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN are not set (storage.onedrive.auth is "delegated").', {reason: 'missing-secrets'});
+        },
+      },
+    });
+    expect(notSetUp.failures).toEqual([]);
+    expect(lines.join('\n')).toMatch(/no week has been made yet \(content\/weeks has no week record\), and storage is not set up to look for one: Cannot open OneDrive/);
+    lines = [];
+    const empty = await publish();
+    expect(empty.failures).toEqual([]);
+    expect(lines.join('\n')).toMatch(/Nothing to publish or check now \(weeks looked at: .*; none of them has a plan\)/);
+    expect(youtube.state.order).toEqual([]);
+    // Storage that is set up but cannot be used is said, as it would be with a week record.
+    const broken = await publish({
+      deps: {
+        openStorage: () => {
+          throw new StorageError('The OneDrive sign-in has expired.', {reason: 'expired'});
+        },
+      },
+    });
+    expect(broken.failures.map((failure) => failure.stage)).toEqual(['storage']);
   });
 
   it('refuses to publish weeks in auto mode', async () => {

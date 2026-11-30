@@ -48,8 +48,8 @@ export const ledgerSchema = z.strictObject({published: z.array(publicationSchema
 export type Ledger = z.infer<typeof ledgerSchema>;
 
 /**
- * A video the owner posted on a topic themselves, in one language: their on-camera Sunday video on the topic that
- * channel had no day for, for example. Recorded in content/own-videos.json, apart from the ledger: nothing of the
+ * A video the owner posted on a topic themselves, in one language: their on-camera Sunday video on that Sunday's
+ * topic, for example. Recorded in content/own-videos.json, apart from the ledger: nothing of the
  * series was uploaded, so the publish job has nothing to check or change, and the workflows never write this file.
  */
 export const ownVideoSchema = z.strictObject({
