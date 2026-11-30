@@ -538,8 +538,39 @@ describe('runPublish', () => {
       youtube.state.status = {privacyStatus: 'public'};
       const after = await publish({at: new Date('2026-11-30T18:41:00Z')});
       expect(after.failures.map((failure) => failure.stage)).toEqual(['check']);
-      expect(after.failures[0]!.message).toMatch(/went public at its time, but its slot is kept free for on-camera video \(schedule\.reserved\)[\s\S]*https:\/\/studio\.youtube\.com\/video\/newVideo001\/edit/);
+      expect(after.failures[0]!.message).toMatch(/went public at its time, and its slot is kept free for on-camera video now \(schedule\.reserved\)[\s\S]*If you kept it free before then[\s\S]*https:\/\/studio\.youtube\.com\/video\/newVideo001\/edit/);
       expect(loadManifest(WEEK)!.slots[0]!.status).toBe('public');
+      expect((await publish({at: new Date('2026-11-30T23:41:00Z')})).failures).toEqual([]);
+    });
+
+    it('does not tell a slot kept free only after its video went public from one kept free too late, and says what to do in either case', async () => {
+      // Monday's video went public at 20:30 as planned. Only then did the owner keep Mondays free from now on: the
+      // next run sees the same week, YouTube and config as if the slot had been kept free just before 20:30.
+      await uploadMonday();
+      youtube.state.status = {privacyStatus: 'public'};
+      config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}];
+      const tuesday = await publish({at: new Date('2026-11-30T18:41:00Z')});
+      expect(tuesday.failures.map((failure) => failure.stage)).toEqual(['check']);
+      const said = tuesday.failures[0]!.message;
+      expect(said).toMatch(/went public at its time, and its slot is kept free for on-camera video now \(schedule\.reserved\)\. If you kept it free only after its time, there is nothing to do\./);
+      expect(said).toMatch(/If you kept it free before then[\s\S]*set it to Private or delete it in YouTube Studio: https:\/\/studio\.youtube\.com\/video\/newVideo001\/edit/);
+      // It asserts no cause the run cannot know.
+      expect(said).not.toMatch(/but its slot is kept free/);
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('public');
+      expect((await publish({at: new Date('2026-11-30T23:41:00Z')})).failures).toEqual([]);
+    });
+
+    it('keeps the alarm for a video YouTube left private after its time when its slot was kept free afterwards, and says it once', async () => {
+      // YouTube did not publish Monday's video (an unaudited API project), and the owner kept Mondays free after its time.
+      await uploadMonday();
+      config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}];
+      const tuesday = await publish({at: new Date('2026-11-30T18:41:00Z')});
+      expect(tuesday.failures.map((failure) => failure.stage)).toEqual(['check']);
+      const said = tuesday.failures[0]!.message;
+      expect(said).toMatch(/still private on YouTube after its time, and its slot is kept free for on-camera video now \(schedule\.reserved\), so it is left as it is\. If you kept the slot free before its time, there is nothing to do\. If you kept it free only after its time and meant the video to go out: https:\/\/www\.youtube\.com\/shorts\/newVideo001 is still PRIVATE/);
+      expect(said).toMatch(/still PRIVATE after its publish time[\s\S]*apply for the API compliance audit/);
+      // Recorded as taken off, so later runs neither check it again nor say it again.
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('withdrawn');
       expect((await publish({at: new Date('2026-11-30T23:41:00Z')})).failures).toEqual([]);
     });
 

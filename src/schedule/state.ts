@@ -263,14 +263,23 @@ function counts(manifest: Manifest): string {
   return [...tally.entries()].map(([status, count]) => `${count} ${statusText(status)}`).join(', ') || 'no videos';
 }
 
-/** What a week shows beyond its record: the slots kept free for the owner, and when its videos are uploaded. */
-export type WeekView = Pick<Schedule, 'reserved' | 'publishAt' | 'perChannelPerDay' | 'uploadAheadHours'>;
+/**
+ * What a week shows beyond its record: the slots kept free for the owner, and when its videos are uploaded.
+ * `languages` are the channels the weeks are made for (config/channel.json): a slot kept free on a channel the
+ * series does not publish in, such as Hindi while there is an English channel alone, is no slot of the week.
+ */
+export type WeekView = Pick<Schedule, 'reserved' | 'publishAt' | 'perChannelPerDay' | 'uploadAheadHours'> & {languages?: readonly Language[]};
+
+/** The week view of a config: its schedule, and the channels it publishes in. */
+export const weekView = (config: {schedule: Schedule; languages: readonly Language[]}): WeekView => ({...config.schedule, languages: config.languages});
 
 /** The slots of a week kept free for the owner that have no video in the record (a reservation made before the week was planned). */
 export function freeReservedCells(manifest: Manifest, view: WeekView | undefined): ReservedCell[] {
   if (!view) return [];
   const dates = weekDates(manifest.week, manifest.weekStartsOn);
-  return reservedCells(view, dates).filter((cell) => !manifest.slots.some((slot) => slot.date === cell.date && slot.index === cell.index && slot.language === cell.language));
+  return reservedCells(view, dates).filter(
+    (cell) => (view.languages ?? LANGUAGES).includes(cell.language) && !manifest.slots.some((slot) => slot.date === cell.date && slot.index === cell.index && slot.language === cell.language),
+  );
 }
 
 const reservedNote = (manifest: Manifest, view: WeekView | undefined, slot: Pick<Slot, 'date' | 'index' | 'language'>): string | null =>
@@ -289,15 +298,21 @@ function heldBefore(slot: Slot, now: Date): string {
     : 'a video of the series was planned here before the slot was kept free; it is not made';
 }
 
-/** A slot's state in words; a slot kept free for the owner says what for. */
+/**
+ * A slot's state in words. A slot kept free for the owner says what for, whatever became of the video of the series
+ * planned, made, skipped, missed or uploaded there before, as README.txt's list of the owner's slots does.
+ */
 function slotStatusText(manifest: Manifest, view: WeekView | undefined, slot: Slot, now: Date): string {
   const note = reservedNote(manifest, view, slot);
   if (slot.status === 'reserved') return note ? `not posted: the slot is kept free for ${note}` : statusText(slot.status);
-  if (note && isPosted(slot.status)) {
-    const what = slot.status === 'scheduled' && Date.parse(slot.publishAt) > now.getTime() ? ": the next publish run takes it off YouTube's schedule" : '';
-    return `${statusText(slot.status)} (the slot is kept free for ${note}${what})`;
-  }
-  return statusText(slot.status);
+  if (note === null) return statusText(slot.status);
+  const what =
+    slot.status === 'scheduled' && Date.parse(slot.publishAt) > now.getTime()
+      ? ": the next publish run takes it off YouTube's schedule"
+      : isPosted(slot.status) || slot.status === 'skipped' || slot.status === 'missed'
+        ? ''
+        : '; it is not posted';
+  return `${statusText(slot.status)} (the slot is kept free for ${note}${what})`;
 }
 
 /**
@@ -339,9 +354,11 @@ const byLocalTime = (a: {date: string; time: string; language: Language}, b: {da
 /** One line per video, grouped by day, for the CLI and the MCP tool. */
 export function formatWeekStatus(manifest: Manifest, now: Date, view?: WeekView): string {
   const free = freeReservedCells(manifest, view);
+  // Every slot kept free counts, also one that holds a video of the series made, skipped or uploaded there before.
+  const kept = ownersSlots(manifest, view, now).length;
   const lines = [
     `Week ${manifest.week}: ${longDay(manifest.firstDay)} to ${longDay(manifest.lastDay)}, times in ${manifest.timezone}.`,
-    `${manifest.slots.length} videos: ${counts(manifest)}.${free.length > 0 ? ` ${free.length} slot${free.length === 1 ? '' : 's'} kept free for your own video${free.length === 1 ? '' : 's'}.` : ''}`,
+    `${manifest.slots.length} videos: ${counts(manifest)}.${kept > 0 ? ` ${kept} slot${kept === 1 ? '' : 's'} kept free for your own video${kept === 1 ? '' : 's'}.` : ''}`,
   ];
   type Row = {date: string; time: string; language: Language; text: string};
   const rows: Row[] = sortSlots(manifest.slots).map((slot) => {

@@ -425,14 +425,15 @@ week
     const {loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos} = await import('./pipeline/topics');
     const {loadAllManifests, loadManifest, loadOverrides} = await import('./schedule/manifest');
     const {comingWeek, parseDays, planWeek} = await import('./schedule/plan');
-    const {formatWeekStatus} = await import('./schedule/state');
+    const {formatWeekStatus, weekView} = await import('./schedule/state');
     const config = loadConfig();
     const now = new Date();
     const label = options.week ?? comingWeek(now, config.schedule);
+    const languages = options.language.length > 0 ? options.language : config.languages;
     const plan = planWeek({
       week: label,
       schedule: config.schedule,
-      languages: options.language.length > 0 ? options.language : config.languages,
+      languages,
       curriculum: loadCurriculum(),
       ledger: loadLedger(),
       otherWeeks: loadAllManifests().filter((other) => other.week !== label),
@@ -443,7 +444,7 @@ week
       manualPosts: loadManualPosts(),
       now,
     });
-    console.log(formatWeekStatus(plan.manifest, now, config.schedule));
+    console.log(formatWeekStatus(plan.manifest, now, weekView({schedule: config.schedule, languages})));
     for (const note of plan.notes) console.log(`note: ${note}`);
     console.log(`${plan.added.length} of these would be new. Nothing was made or saved; "week produce" makes them.`);
   });

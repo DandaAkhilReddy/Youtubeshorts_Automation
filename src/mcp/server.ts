@@ -452,7 +452,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Week status',
       description:
-        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots, also marked keptFreeFor in videos; status and holds say what became of a video of the series planned, made, skipped or uploaded in one before it was kept free: nothing of it is posted, and an uploaded one is taken off its schedule by the publish job). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
+        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots, also marked keptFreeFor in videos; status and holds say what became of a video of the series planned, made, skipped or uploaded in one before it was kept free, and whether it went out: nothing more of it is posted, and one uploaded and still waiting for its time is taken off its schedule by the publish job). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
       inputSchema: {week},
       annotations: {readOnlyHint: true, openWorldHint: true},
     },

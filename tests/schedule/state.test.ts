@@ -115,8 +115,41 @@ describe('slots kept free for the owner', () => {
     expect(readme).toContain('Sun 6 Dec 19:00  HI  (yours)  -  kept free for live Q&A');
     expect(readme).toContain('Mon 30 Nov 20:30  EN  Load Balancing  -  not posted: the slot is kept free for on-camera video');
     const status = formatWeekStatus(manifest, SATURDAY, view);
-    expect(status).toMatch(/1 slot kept free for your own video\./);
+    // Both slots kept free count: the one the week has no video in, and the one holding a video made there before.
+    expect(status).toMatch(/2 slots kept free for your own videos\./);
     expect(status).toMatch(/Sun 6 Dec\n {2}19:00 HI {2}\(yours\) +kept free for live Q&A; nothing is made or posted {3}\[2026-12-06-1-hi\]/);
+  });
+
+  it('says in week status, whatever became of the video of the series there, that its slot is kept free, and counts every such slot', () => {
+    const view = schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi'], note: 'live video'}, {weekday: 'tuesday', languages: ['en'], note: 'Q&A'}, {weekday: 'sunday', languages: ['te'], note: 'on-camera video'}]});
+    const held = manifestOf(WEEK, [
+      slotOf('load-balancing', '2026-11-30', 'en', made({status: 'missed'})),
+      slotOf('load-balancing', '2026-11-30', 'hi', made({status: 'skipped'})),
+      // Not reconciled since the slot was kept free, as week plan shows a week: still in Review in the record.
+      slotOf('what-is-mcp', '2026-12-01', 'en', made()),
+      slotOf('caching', '2026-12-02', 'en', made()),
+    ]);
+    const tuesday = new Date('2026-12-01T03:30:00Z');
+    const status = formatWeekStatus(held, tuesday, view);
+    expect(status).toMatch(/19:00 HI {2}Load Balancing +skipped \(the slot is kept free for live video\) {3}\[2026-11-30-1-hi\]/);
+    expect(status).toMatch(/20:30 EN {2}Load Balancing +missed its time, not posted \(the slot is kept free for live video\) {3}\[2026-11-30-1-en\]/);
+    expect(status).toMatch(/20:30 EN {2}What Is MCP\? +in Review \(the slot is kept free for Q&A; it is not posted\) {3}\[2026-12-01-1-en\]/);
+    expect(status).toMatch(/20:30 EN {2}Caching +in Review {3}\[2026-12-02-1-en\]/);
+    // Monday's two, Tuesday's, and Sunday's, which the week has no video in.
+    expect(status).toMatch(/4 videos: [^\n]*\. 4 slots kept free for your own videos\./);
+    expect(ownersSlots(held, view, tuesday)).toHaveLength(4);
+    // README.txt says the same in its list of the week.
+    expect(weekReadme(held, tuesday, [], view)).toContain('Mon 30 Nov 19:00  HI  Load Balancing  -  skipped (the slot is kept free for live video)');
+  });
+
+  it('lists only the slots kept free on the channels the weeks are made for, as with an English channel alone', () => {
+    const view = {...schedule({reserved: [{weekday: 'sunday', languages: ['en', 'hi', 'te'], note: 'on-camera video'}]}), languages: ['en' as const]};
+    const english = manifestOf(WEEK, [slotOf('load-balancing', '2026-11-30', 'en', made()), slotOf('what-is-mcp', '2026-12-01', 'en', made())]);
+    expect(ownersSlots(english, view, SATURDAY).map((slot) => slot.id)).toEqual(['2026-12-06-1-en']);
+    const status = formatWeekStatus(english, SATURDAY, view);
+    expect(status).toMatch(/2 videos: 2 in Review\. 1 slot kept free for your own video\./);
+    expect(status).toMatch(/Sun 6 Dec\n {2}20:30 EN {2}\(yours\) +kept free for on-camera video; nothing is made or posted {3}\[2026-12-06-1-en\]\n\nAs of/);
+    expect(weekReadme(english, SATURDAY, [], view)).not.toMatch(/ (HI|TE) /);
   });
 
   it('lists every slot kept free with the state of the video of the series made, planned or skipped there before, as week_status gives them', () => {

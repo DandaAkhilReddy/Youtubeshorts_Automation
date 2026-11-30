@@ -20,7 +20,7 @@ import {storyboardLanguages} from '../core/validate';
 import {isPosted, loadAllManifests, loadOverrides, publishDays, slotFile, type Manifest, type Slot} from '../schedule/manifest';
 import {FORECAST_WEEKS, comingWeek, forecastDays, parseDays, planWeek} from '../schedule/plan';
 import {reservationFor, reservedCells} from '../schedule/settings';
-import {reconcile, slotLabel, type Seen} from '../schedule/state';
+import {reconcile, slotLabel, weekView, type Seen} from '../schedule/state';
 import {longDay, parseWeek, shortDay, weekDates, zonedIso} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import {StorageError, type Storage} from '../storage/types';
@@ -328,13 +328,13 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
   }
   summary.slots = manifest.slots.length;
   log(`Week ${week}: ${manifest.slots.length} videos planned (${summary.added} new in this run)${dryRun ? '; dry run: nothing goes to storage and nothing is recorded' : ''}.`);
-  if (!dryRun) await saveWeek(manifest, storage, {now, log, view: config.schedule});
+  if (!dryRun) await saveWeek(manifest, storage, {now, log, view: weekView(config)});
 
   const update = (slot: Slot): void => {
     manifest = {...manifest, slots: manifest.slots.map((entry) => (entry.id === slot.id ? slot : entry))};
   };
   const save = async (): Promise<void> => {
-    if (!dryRun) await saveWeek(manifest, storage, {now, log, view: config.schedule});
+    if (!dryRun) await saveWeek(manifest, storage, {now, log, view: weekView(config)});
   };
   // A free rehearsal writes no storyboard unless told to: the model's requests cost money, and the file would stay behind.
   const options_: MakeOptions = {config, writeStoryboard: options.writeStoryboard ?? options.voice !== 'silent', rehearsal: options.voice === 'silent', log};
@@ -536,7 +536,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
     fs.rmSync(scratch, {recursive: true, force: true});
   }
 
-  if (!dryRun && storage) await saveWeek(manifest, storage, {now, log, readme: true, notes: readmeNotes, view: config.schedule});
+  if (!dryRun && storage) await saveWeek(manifest, storage, {now, log, readme: true, notes: readmeNotes, view: weekView(config)});
   // GitHub emails only about a failed run, so a sign-in about to run out fails the run while there is still time to renew.
   if (signIn && signIn.daysLeft <= SIGN_IN_FAIL_DAYS) {
     fail({
