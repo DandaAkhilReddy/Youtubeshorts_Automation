@@ -3,7 +3,7 @@
   "topicId": "tool-argument-evals",
   "title": "Right Tool, Wrong Arguments",
   "kicker": "Evals",
-  "hook": "Right tool. Wrong refund.",
+  "hook": "Eval passed. Wrong refund.",
   "scenes": [
     {
       "id": "wrong",
@@ -266,7 +266,7 @@
         ]
       },
       "narration": {
-        "en": "So grade the arguments at {two}two levels. Level one, {valid}validity: do they fit the tool's input schema, {req}required fields and right types? Plain code checks that: {drop}drop the amount and it {fail}fails."
+        "en": "So grade the arguments at {two}two levels. Level one, {valid}validity: do they fit the tool's input schema, with {req}required fields and right types? Plain code checks that: {drop}drop the amount and it {fail}fails."
       }
     },
     {
@@ -592,7 +592,7 @@
         ]
       },
       "narration": {
-        "en": "Level two, {right}correctness: does each value match the {asked}task? Compare IDs, numbers and enums {exact}exactly: {fail}twenty four {fails}fails, {pass}forty two passes. Free {free}text, like a search query, gets a {fuzzy}fuzzy match or a {judge}model as grader."
+        "en": "Level two, {right}correctness: does each value match the {asked}task? Compare IDs, numbers and enums {exact}exactly: {fail}twenty four {fails}fails, {pass}forty two passes. Free {free}text, like a search query, gets a {fuzzy}fuzzy match or a {judge}model grader."
       }
     },
     {
@@ -671,6 +671,15 @@
             "color": "green"
           },
           {
+            "at": "uid",
+            "do": "send",
+            "path": [
+              "user",
+              "llm"
+            ],
+            "color": "green"
+          },
+          {
             "at": "fmt",
             "do": "set",
             "id": "date",
@@ -681,6 +690,15 @@
             "do": "highlight",
             "ids": [
               "date"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fmt",
+            "do": "send",
+            "path": [
+              "date",
+              "llm"
             ],
             "color": "green"
           }
@@ -694,7 +712,7 @@
   "youtube": {
     "en": {
       "title": "Your eval passed the wrong refund | Tool Argument Evals",
-      "description": "The model picked refund_order, the right tool, so a selection eval passed, but it sent order 24 instead of 42. Grade tool call arguments at two levels: validity, where code checks them against the tool's inputSchema (required fields, types) and strict mode on some model APIs can enforce it, and correctness, where each value is compared with what the task asked for: IDs, numbers and enums exactly, free text with a fuzzy match or a model as grader. Clear parameter names, like user_id instead of user, and formats spelled out in the schema help the model send the right values.\n\nOne concept per video, explained with an animated diagram.",
+      "description": "The model picked refund_order, the right tool, so a selection eval passed, but it sent order 24 instead of 42. Grade tool call arguments at two levels: validity, where code checks them against the tool's inputSchema (required fields, types) and strict mode on some model APIs can enforce it, and correctness, where each value is compared with what the task asked for: IDs, numbers and enums exactly, free text with a fuzzy match or a model grader. Clear parameter names, like user_id instead of user, and formats spelled out in the schema help the model send the right values.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "tool calling",
         "function calling",
