@@ -613,20 +613,44 @@ function stripFindings(storyboard: Storyboard, language: Language, clocks: Scene
  * Where the finding that nothing moves at the start goes, and what to do about it. In English, to the narration,
  * whose writer draws the picture as well: a cue marker on one of the first words, and a step fired from it. In
  * another language, when the English moves in time, the words of this language hold the first step back, and its
- * writer, who may only change words, is asked to put the marker of the earliest step a word decides (the first
- * marker of the opening) on one of its first words. When the English moves late too, or no word of the opening fires
- * a step, the picture is what keeps still: the finding stays on it, naming the language.
+ * writer, who may only change words, is asked to mend that. When no step at a percentage of the scene comes before
+ * the first marker of the opening in the English, that marker is the one to put on one of its first words. When one
+ * does, the marker put early would play before that step, out of the order the steps play in in English; that step
+ * comes sooner only as the whole scene is said more briefly, not only the words before it, so the advice is the length
+ * the scene has to come down to, which the English, saying the scene in time, shows can be done. When the English
+ * moves late too, or none of this applies, the picture is what keeps still: the finding stays on it, naming the
+ * language.
  */
 function openingPlace(storyboard: Storyboard, language: Language, clocks: SceneClock[], english: EnglishTiming): {path: string; lead: string; fix: string} {
   const addStep = 'put a cue marker on one of the first four or five words and fire a step from it';
   if (language === 'en') return {path: 'scenes[0].narration.en', lead: '', fix: addStep};
   const lead = `in ${LANGUAGE_INFO[language].name}, `;
-  const englishFirst = english.events.find((event) => event.scene === 0);
+  const picture = {path: 'scenes[0].visual', lead, fix: addStep};
+  const opening = english.events.filter((event) => event.scene === 0);
+  const englishFirst = opening[0];
+  if (englishFirst === undefined || englishFirst.seconds > HOOK_MOTION_BY_S) return picture;
   const clock = clocks[0]!;
   const fired = new Set(clock.cues.filter((cue, index): cue is string => cue !== undefined && clock.seen[index] === true));
   const marker = parseNarration(storyboard.scenes[0]!.narration[language] ?? '').order.find((cue) => fired.has(cue));
-  if (englishFirst === undefined || englishFirst.seconds > HOOK_MOTION_BY_S || marker === undefined) return {path: 'scenes[0].visual', lead, fix: addStep};
-  return {path: `scenes[0].narration.${language}`, lead, fix: `put {${marker}} on one of its first four or five words, keeping the markers in the order of the English`};
+  // When the English fires the marker's step, and whether a step no word decides comes before it there.
+  const markerSeconds = opening.find((event) => marker !== undefined && event.cue === marker)?.seconds;
+  const unwordedFirst = opening.some((event) => event.cue === undefined && (markerSeconds === undefined || event.seconds < markerSeconds - 1e-6));
+  if (marker !== undefined && markerSeconds !== undefined && !unwordedFirst) {
+    return {path: `scenes[0].narration.${language}`, lead, fix: `put {${marker}} on one of its first four or five words, keeping the markers in the order of the English`};
+  }
+  // The English's first step fires at a share of the scene: here it comes in time once the scene is said in at most
+  // the time that brings that share of it within HOOK_MOTION_BY_S of the start.
+  const share = englishFirst.cue === undefined && typeof englishFirst.at === 'number' ? shareOf(english.clocks[0]!, englishFirst) : 0;
+  const most = share > 0 ? Math.floor(((HOOK_MOTION_BY_S - clock.voiceStart) / share) * 10) / 10 : 0;
+  if (most <= 0 || most >= saidFor(clock)) return picture;
+  const where = share >= 1 ? 'at the end of the scene' : `at ${Math.round(share * 100)}% of the scene`;
+  return {
+    path: `scenes[0].narration.${language}`,
+    lead,
+    fix:
+      `say all of "${storyboard.scenes[0]!.id}" more briefly, in ${most.toFixed(1)} seconds or less (it takes ${saidFor(clock).toFixed(1)}, the English ${saidFor(english.clocks[0]!).toFixed(1)}): ` +
+      `its first step fires ${where}, which no word decides, so it comes sooner only as the whole scene does, not only the words before it`,
+  };
 }
 
 function motionFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], english: EnglishTiming, add: (finding: Finding) => void): void {

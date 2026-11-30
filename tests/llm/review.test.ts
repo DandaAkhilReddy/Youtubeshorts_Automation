@@ -203,6 +203,49 @@ describe('reviewStoryboard', () => {
       expect.stringMatching(/^IMPROVE scenes\[0\]\.visual: in Hindi, nothing moves until about \d+\.\d seconds in\. Something must move .*: put a cue marker on one of the first four or five words and fire a step from it$/),
       expect.stringMatching(/^IMPROVE scenes\[0\]\.visual: in Telugu, nothing moves until about \d+\.\d seconds in\. /),
     ]);
+
+    // When the first step fires at a share of the opening that comes in time in English, and only this Hindi, whose
+    // opening is longer, moves late, the first marker is not the one to move: on an early word, {two} would fire its
+    // step before the one at 12%, out of the order they play in in English. That step comes sooner only as the whole
+    // opening is said more briefly, which is the Hindi writer's to do.
+    const atShare = (hindi: string): Storyboard =>
+      edit((b) => {
+        const visual = b.scenes[0]!.visual;
+        if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'one' ? {...step, at: '@12%'} : step));
+        for (const language of all) b.scenes[0]!.narration[language] = b.scenes[0]!.narration[language]!.replace('{one}', '');
+        b.scenes[0]!.narration.hi = hindi;
+      });
+    const longer = narration('hi', undefined, 1.2).replace('{one}', '');
+    expect(report(atShare(longer), ['en', 'te'])).toBe('');
+    const told = report(atShare(longer));
+    expect(told).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[0\\]\\.narration\\.hi: in Hindi, nothing moves until about \\d+\\.\\d seconds in\\. Something must move within the first ${HOOK_MOTION_BY_S} seconds: ` +
+          `say all of "problem" more briefly, in \\d+\\.\\d seconds or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\): ` +
+          `its first step fires at 12% of the scene, which no word decides, so it comes sooner only as the whole scene does, not only the words before it$`,
+      ),
+    );
+    // In what order the step at 12% and the step of {two} play, in a language.
+    const order = (board: Storyboard, language: 'en' | 'hi'): string[] => {
+      const says = estimateTiming(board, language).scenes[0]!;
+      const share = says.start + 0.12 * (says.end - says.start);
+      return says.cueTimes.two! < share ? ['two', '@12%'] : ['@12%', 'two'];
+    };
+    expect(order(atShare(longer), 'en')).toEqual(['@12%', 'two']);
+    // Followed to the letter, the last words of the opening left out until it is said in the seconds named: it moves in
+    // time, and the two steps play in the order of the English.
+    const most = Number(/in (\d+\.\d) seconds or less/.exec(told)![1]);
+    let opening = longer;
+    for (let says = estimateTiming(atShare(opening), 'hi').scenes[0]!; says.end - says.start > most; says = estimateTiming(atShare(opening), 'hi').scenes[0]!) {
+      opening = `${opening.replace(/\.$/, '').split(' ').slice(0, -1).join(' ').replace(/[,.]$/, '')}.`;
+    }
+    expect(report(atShare(opening))).toBe('');
+    expect(order(atShare(opening), 'hi')).toEqual(['@12%', 'two']);
+    // The marker put on an early word instead, as the finding used to ask: the opening moves in time, but {two} plays first.
+    const sentences = longer.split('. ');
+    const early = [sentences[0]!.replace(/^(\S+ \S+) /, '$1 {two}'), sentences[1]!.replace('{two}', ''), ...sentences.slice(2)].join('. ');
+    expect(report(atShare(early))).not.toMatch(/nothing moves/);
+    expect(order(atShare(early), 'hi')).toEqual(['two', '@12%']);
   });
 
   it(`points at a stretch of more than ${MAX_QUIET_S} seconds with nothing new on screen, quoting what is said`, () => {
