@@ -8,9 +8,14 @@ import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
+import {LIT_HEAD, headSideReach} from '../../src/video/design/sketch/Wire';
+import {badgeBox} from '../../src/video/kit/card';
+import {angleOn, arrowHeadCorners, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
 import {HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
-import {layoutDiagram} from '../../src/video/scenes/diagram/layout';
+import {ARROW_HEAD, layoutDiagram, noteBox} from '../../src/video/scenes/diagram/layout';
+import {HEAD_REACH, headInk, inkDistance} from '../../src/video/scenes/diagram/overlaps';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
+import {TEMPLATES} from '../../src/video/templates';
 import {HEADER, STAGE, applyTemplate} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
@@ -241,6 +246,84 @@ describe('lintStoryboard: diagrams', () => {
     expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'wrong tool'.slice(0, room + 1)}]})).toHaveLength(1);
     // Nothing arrives at the top of the first row, so its badge can be long.
     expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 'agent', text: 'wrong tool'}]})).toEqual([]);
+  });
+
+  it('takes the ink of an arrowhead to reach past the sides of its triangle and round its point, never past its back', () => {
+    // Every design's heads stay within it: the whiteboard's strokes, gone over bolder while a message is on the arrow,
+    // reach their half width and their bow past the sides (Wire.tsx); the first design fills the triangle exactly.
+    for (const look of Object.values(TEMPLATES)) {
+      if (look.design === 'sketch') {
+        expect(headSideReach(look.stroke.width * LIT_HEAD), look.id).toBeLessThanOrEqual(HEAD_REACH);
+        expect(headSideReach(look.stroke.width * LIT_HEAD), look.id).toBeGreaterThan(HEAD_REACH - 0.05);
+      } else {
+        expect(look.stroke.head, look.id).toBeLessThanOrEqual(1);
+      }
+    }
+    // A head pointing down, its point at the origin and its back 16 px above it.
+    const corners = arrowHeadCorners({x: 0, y: 0}, 90, ARROW_HEAD);
+    const [tip, left] = corners;
+    const ink = headInk(corners);
+    const inked = (p: Point): boolean => inkDistance(p, p, ink) === 0;
+    // Beside a side, out to the reach; round the point, as far; behind the back, not at all, even beside a corner.
+    const length = Math.hypot(left.x - tip.x, left.y - tip.y);
+    const outward = {x: (left.y - tip.y) / length, y: -(left.x - tip.x) / length};
+    const besideSide = (out: number): Point => ({x: (tip.x + left.x) / 2 + outward.x * out, y: (tip.y + left.y) / 2 + outward.y * out});
+    expect(outward.x).toBeLessThan(0);
+    expect(inked(besideSide(HEAD_REACH - 0.1))).toBe(true);
+    expect(inked(besideSide(HEAD_REACH + 0.1))).toBe(false);
+    expect(inked({x: 0, y: HEAD_REACH - 0.1})).toBe(true);
+    expect(inked({x: 0, y: HEAD_REACH + 0.1})).toBe(false);
+    expect(inked({x: left.x - 1, y: left.y + 0.5})).toBe(true);
+    expect(inked({x: left.x, y: left.y - 0.5})).toBe(false);
+    expect(inked({x: left.x - 1, y: left.y - 0.5})).toBe(false);
+  });
+
+  it('counts a badge as over an arrowhead where it covers the ink a design draws past the triangle of the head', () => {
+    const base = fourTools(['search', 'refund', 'cancel', 'Grader']);
+    if (base.type !== 'diagram') throw new Error('expected a diagram');
+    // In a row of four, a badge of five letters keeps less than a pixel clear of the triangle of the head of the
+    // arrow into its box: it covers the outer edge of the stroke beside it.
+    const layout = layoutDiagram({...base, steps: []}, STAGE);
+    const curve = route(layout.boxes.agent!, layout.boxes.t2!, layout.routeStyle);
+    const [tip, left, right] = arrowHeadCorners(curve.p1, angleOn(curve, 1), ARROW_HEAD);
+    const pill = badgeBox('retry', layout.boxes.t2!);
+    const r = pill.h / 2;
+    const ends = [{x: pill.cx - (pill.w / 2 - r), y: pill.cy}, {x: pill.cx + (pill.w / 2 - r), y: pill.cy}] as const;
+    const clear = Math.min(...[[tip, left], [left, right], [right, tip]].map(([p, q]) => segmentDistance(ends[0], ends[1], p!, q!))) - r;
+    expect(clear).toBeGreaterThan(0);
+    expect(clear).toBeLessThan(1);
+    expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'retry'}]})).toEqual([
+      'scenes[0].visual.steps[0]: the badge "retry" on "t2" covers the head of the arrow between it and "agent". Keep it to 4 characters, or say it with the box\'s second line.',
+    ]);
+    expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'next'}]})).toEqual([]);
+  });
+
+  it('counts a note as over an arrowhead by the corners of its triangle, which a note as drawn keeps clear of the ink past them', () => {
+    // Two boxes over two, and a note about the lower left one whose box ends 2.9 px short of a back corner of the head
+    // of the arrow into the box beside it: within the reach of a stroke, beside the back corner, where the strokes
+    // end short of the back and the whiteboard rounds the corner of the note's sheet. Drawn, 6 px of board stay
+    // between them, so the note is not over the head.
+    const note = (text: string): Extract<Visual, {type: 'diagram'}> => ({
+      type: 'diagram',
+      rows: [
+        ['a', 'b'],
+        ['c', 'd'],
+      ],
+      nodes: ['a', 'b', 'c', 'd'].map(server),
+      edges: [{from: 'b', to: 'd'}],
+      steps: [{at: '@50%', do: 'note', text, near: 'c'}],
+    });
+    const layout = layoutDiagram({...note('x'), steps: []}, STAGE);
+    const box = noteBox('Hot data stays here in memory', layout.boxes.c!, STAGE);
+    const curve = route(layout.boxes.b!, layout.boxes.d!, layout.routeStyle);
+    const [, left] = arrowHeadCorners(curve.p1, angleOn(curve, 1), ARROW_HEAD);
+    expect(left.x - (box.cx + box.w / 2)).toBeGreaterThan(0);
+    expect(left.x - (box.cx + box.w / 2)).toBeLessThan(HEAD_REACH);
+    expect(warnings(note('Hot data stays here in memory'))).toEqual([]);
+    // A note over a corner of the head is over it.
+    expect(warnings(note('Hot data stays right here in memory'))).toEqual([
+      'scenes[0].visual.steps[0]: the note near "c" is drawn over the head of the arrow between "b" and "d". Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.',
+    ]);
   });
 
   it('never advises the length a badge already has, on any row the schema allows', () => {

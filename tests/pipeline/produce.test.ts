@@ -274,9 +274,9 @@ describe('the layout checks with the recorded voice', () => {
   });
 
   it('says of a finding the estimate made too only what the take changes about it: the advice', async () => {
-    // The review's case: a badge over the head of the arrow into its box. In the text's own timing it pops up long
-    // after the message has landed; in the take, while the message lands and the box is drawn larger.
-    const tools = ['t1', 't2', 't3', 't4'];
+    // The review's case: a badge over the head of the arrow into its box, which a message comes into from the side.
+    // In the text's own timing it pops up long after the message has landed; in the take, while the message lands
+    // and the box is drawn larger, which takes the badge further over the arrow.
     const badged = storyboardSchema.parse({
       ...board,
       scenes: [
@@ -284,26 +284,31 @@ describe('the layout checks with the recorded voice', () => {
           id: 'cue',
           visual: {
             type: 'diagram',
-            rows: [['agent'], tools],
-            nodes: [{id: 'agent', kind: 'agent', label: 'Agent'}, ...tools.map((id) => ({id, kind: 'tool', label: 'Tool'}))],
-            edges: tools.map((id) => ({from: 'agent', to: id})),
+            rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+            nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map((id) => ({id, kind: 'server', label: id.toUpperCase()})),
+            edges: [
+              {from: 'b1', to: 'c1'},
+              {from: 'c1', to: 'e1'},
+              {from: 'd1', to: 'e1'},
+              {from: 'e1', to: 'f1'},
+            ],
             steps: [
-              {at: 'go', do: 'send', path: ['agent', 't2']},
-              {at: 'mark', do: 'badge', id: 't2', text: 'wrong tool'},
+              {at: 'go', do: 'send', path: ['b1', 'c1']},
+              {at: 'mark', do: 'badge', id: 'c1', text: 'wrong tool'},
             ],
           },
           narration: {
-            en: 'The agent {go}calls the second tool, and a good while later, after some more words here, we {mark}mark it as the wrong one.',
-            hi: 'Agent दूसरे tool को {go}call करता है, और काफ़ी देर बाद, कुछ और बातों के बाद, हम उसे {mark}wrong tool बताते हैं।',
+            en: 'B1 {go}sends its log to C1, and a good while later, after some more words here, we {mark}mark C1 as the wrong one.',
+            hi: 'B1 अपना log C1 को {go}भेजता है, और काफ़ी देर बाद, कुछ और बातों के बाद, हम C1 को {mark}wrong बताते हैं।',
           },
         },
         board.scenes[1]!,
       ],
     });
     project.writeStoryboard(badged);
-    const fact = 'the badge "wrong tool" on "t2" covers the head of the arrow between it and "agent"';
+    const fact = 'the badge "wrong tool" on "c1" covers the head of the arrow between it and "b1"';
     const estimated = loadStoryboard(TOPIC, project.config.languages).warnings.filter((warning) => warning.includes(fact));
-    expect(estimated).toEqual([`scenes[0].visual.steps[1]: ${fact}. Keep it to 5 characters, or say it with the box's second line.`]);
+    expect(estimated).toEqual([`scenes[0].visual.steps[1]: ${fact}. Keep it to 6 characters, or say it with the box's second line.`]);
 
     const {stages} = fakeStages();
     stages.narrate = async (options) => {
