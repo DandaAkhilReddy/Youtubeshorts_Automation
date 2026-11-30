@@ -417,7 +417,7 @@ describe('the sketch box', () => {
     // the average were 0.25 and 0.59 on a diagram's boxes, 0.33 and 0.68 on a sequence's actors, 0.41 and 0.74 on a
     // log's blocks and 0.48 and 0.73 on a ring's nodes (0.52 and 0.71 on the small ones), measured the same way at
     // 6f0a81f.
-    const FLOORS: Record<string, readonly [number, number]> = {diagram: [0.3, 0.78], sequence: [0.5, 0.85], ring: [0.55, 0.85], 'small ring': [0.6, 0.8], log: [0.55, 0.85], lane: [0.75, 0.88]};
+    const FLOORS: Record<string, readonly [number, number]> = {diagram: [0.3, 0.78], sequence: [0.55, 0.85], ring: [0.55, 0.85], 'small ring': [0.6, 0.8], log: [0.55, 0.85], lane: [0.75, 0.88]};
     expect([...shares.keys()].sort()).toEqual(Object.keys(FLOORS).sort());
     for (const [kind, [least, mean]] of Object.entries(FLOORS)) {
       const of = shares.get(kind)!;
