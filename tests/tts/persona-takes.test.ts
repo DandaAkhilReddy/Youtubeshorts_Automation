@@ -186,7 +186,15 @@ describe('narrate', () => {
     });
     expect(asked).toEqual([expect.objectContaining({voiceId: 'voice-roast-en', stability: 0.35, similarityBoost: base.voice.similarityBoost, text: script.text})]);
     expect(asked[0]).not.toHaveProperty('style');
-    expect(result.stats).toMatchObject({persona: 'roast', voice: 'Gravel', cached: true});
+    expect(result.stats).toMatchObject({persona: 'roast', voice: 'Gravel', cached: true, clonedVoice: false});
+
+    // The same voice marked as a clone of a real person's voice: the run says so, and produce writes it into report.json for the uploads.
+    const marked = configSchema.parse({
+      ...config,
+      voice: {...config.voice, personas: config.voice.personas!.map((persona) => ({...persona, voices: {...persona.voices, en: {...persona.voices.en!, clone: true}}}))},
+    });
+    const cloned = await narrate({storyboard: board, language: 'en', config: marked, outputFile: path.join(tmp, 'roast-take', 'voice-clone.wav'), service: {...untouchable, findCachedTake: () => take}});
+    expect(cloned.stats).toMatchObject({persona: 'roast', clonedVoice: true});
   }, 60_000);
 });
 

@@ -1,0 +1,161 @@
+/**
+ * How fast a voice really speaks, measured from the takes already recorded in
+ * the take cache (.cache/tts). Free: it reads the files earlier voice-overs
+ * left behind, writes nothing and sends nothing anywhere.
+ *
+ * A voice's pace is its speaking rate against its language's
+ * (`LANGUAGE_INFO[language].charsPerSecond`), the rate scripts are budgeted
+ * at. It is measured the way the validator estimates a narration: spoken
+ * characters, scene breaks left out, over the seconds of speech less the pause
+ * the estimate allows between scenes. A voice given its measured pace in
+ * config/channel.json is then estimated at about the length its takes have.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import {LANGUAGE_INFO, isLanguage, type Language} from '../core/languages';
+import {codePointLength} from '../core/narration';
+import {ESTIMATED_PAUSE_S} from '../core/timing';
+import type {Config} from '../pipeline/config';
+import type {Alignment} from './elevenlabs';
+import {SCENE_SEPARATOR} from './take';
+
+/** What a recorded take holds, as the validator would count it. */
+export type TakeSpeech = {
+  /** Spoken characters, scene breaks left out. */
+  characters: number;
+  scenes: number;
+  /** From the first spoken character to the end of the last letter, the pauses between scenes included. */
+  seconds: number;
+};
+
+/** A letter, a digit or a mark that belongs to one (Devanagari and Telugu vowel signs are marks): what is spoken. */
+const isSpoken = (char: string): boolean => /[\p{L}\p{N}\p{M}]/u.test(char);
+
+/**
+ * The speech in one take: the text it was recorded from, and the voice model's alignment of it. Null when the
+ * alignment has no spoken character or does not hang together.
+ */
+export function takeSpeech(text: string, alignment: Alignment): TakeSpeech | null {
+  const {characters, starts, ends} = alignment;
+  if (!Array.isArray(characters) || characters.length === 0 || starts?.length !== characters.length || ends?.length !== characters.length) return null;
+  const first = characters.findIndex((char) => !/^\s*$/u.test(char));
+  let last = characters.length - 1;
+  while (last >= 0 && !isSpoken(characters[last]!)) last--;
+  if (first < 0 || last < first) return null;
+  const seconds = ends[last]! - starts[first]!;
+  if (!(seconds > 0)) return null;
+  const scenes = text.split(SCENE_SEPARATOR).length;
+  return {characters: codePointLength(text) - codePointLength(SCENE_SEPARATOR) * (scenes - 1), scenes, seconds};
+}
+
+/** The settings a take was recorded with, as the take cache tells takes apart. */
+export type TakeSettings = {stability: number; similarityBoost: number; style?: number; speed?: number};
+
+/** The takes of one voice in one language, with one model and one set of settings, and the pace they show. */
+export type MeasuredPace = {
+  voiceId: string;
+  language: Language;
+  modelId: string;
+  settings: TakeSettings;
+  takes: number;
+  characters: number;
+  /** Seconds of speech, less the pause the estimate allows between scenes. */
+  seconds: number;
+  charsPerSecond: number;
+  /** `charsPerSecond` against the language's rate: what to write as the voice's `pace`. */
+  pace: number;
+};
+
+type Recorded = {voiceId: string; language: Language; modelId: string; settings: TakeSettings; speech: TakeSpeech};
+
+const readJson = (file: string): unknown => {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+/** One take folder of the cache, or null when it is not a complete take this pipeline recorded. */
+function readTake(folder: string): Recorded | null {
+  const request = readJson(path.join(folder, 'request.json')) as Record<string, unknown> | null;
+  const alignment = readJson(path.join(folder, 'alignment.json')) as Alignment | null;
+  if (request === null || alignment === null || typeof request !== 'object') return null;
+  const {text, voiceId, modelId, language, stability, similarityBoost, style, speed} = request;
+  if (typeof text !== 'string' || typeof voiceId !== 'string' || typeof modelId !== 'string' || typeof language !== 'string' || !isLanguage(language)) return null;
+  if (typeof stability !== 'number' || typeof similarityBoost !== 'number') return null;
+  const speech = takeSpeech(text, alignment);
+  if (speech === null) return null;
+  const settings: TakeSettings = {stability, similarityBoost, ...(typeof style === 'number' ? {style} : {}), ...(typeof speed === 'number' ? {speed} : {})};
+  return {voiceId, language, modelId, settings, speech};
+}
+
+/**
+ * The pace of every voice that has takes in the cache, by language, model and settings, slowest first within a
+ * language. Reads only. Takes recorded before the cache kept their request (request.json) are left out.
+ */
+export function measurePaces(cacheDir: string): MeasuredPace[] {
+  if (!fs.existsSync(cacheDir)) return [];
+  const groups = new Map<string, Recorded[]>();
+  for (const entry of fs.readdirSync(cacheDir, {withFileTypes: true})) {
+    if (!entry.isDirectory()) continue;
+    const take = readTake(path.join(cacheDir, entry.name));
+    if (take === null) continue;
+    const key = JSON.stringify([take.language, take.voiceId, take.modelId, take.settings.stability, take.settings.similarityBoost, take.settings.style ?? null, take.settings.speed ?? null]);
+    groups.set(key, [...(groups.get(key) ?? []), take]);
+  }
+  const order: readonly string[] = ['en', 'hi', 'te'];
+  return [...groups.values()]
+    .map((takes): MeasuredPace => {
+      const {voiceId, language, modelId, settings} = takes[0]!;
+      const characters = takes.reduce((sum, take) => sum + take.speech.characters, 0);
+      // The estimate counts a fixed pause per scene break; whatever the real pauses take beyond it is the voice's pace too.
+      const seconds = takes.reduce((sum, take) => sum + take.speech.seconds - ESTIMATED_PAUSE_S * (take.speech.scenes - 1), 0);
+      const charsPerSecond = characters / seconds;
+      return {voiceId, language, modelId, settings, takes: takes.length, characters, seconds, charsPerSecond, pace: charsPerSecond / LANGUAGE_INFO[language].charsPerSecond};
+    })
+    .sort((a, b) => order.indexOf(a.language) - order.indexOf(b.language) || a.pace - b.pace);
+}
+
+/** Where config/channel.json uses a voice in a language, and the pace it gives it there. */
+function usesOf(config: Config, voiceId: string, language: Language): string[] {
+  const {voice} = config;
+  const uses: string[] = [];
+  const own = (entry: {pace?: number}): string => (entry.pace === undefined ? 'no pace set, so 1' : `pace ${entry.pace}`);
+  const fallback = voice.voices[language];
+  if (fallback.id === voiceId) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback)})`);
+  for (const persona of voice.personas ?? []) {
+    const entry = persona.voices[language];
+    if (entry === undefined) continue;
+    if (entry.id === voiceId) uses.push(`persona "${persona.id}", voices.${language} (${own(entry)})`);
+    else if (entry.id === undefined && fallback.id === voiceId) uses.push(`persona "${persona.id}", voices.${language}, which follows voice.voices.${language}`);
+  }
+  return uses;
+}
+
+const round = (value: number, digits: number): string => value.toFixed(digits);
+
+/** The measured paces in words, with where each voice is used now and what to write: for `yts pace`. */
+export function describePaces(measured: readonly MeasuredPace[], config: Config, cacheDir: string): string[] {
+  if (measured.length === 0) {
+    return [`No recorded takes in ${cacheDir} to measure. A pace is measured from the takes of earlier voice-overs; it costs nothing, but there have to be some.`];
+  }
+  const lines = [`Paces measured from the takes in ${cacheDir} (free: read from disk, nothing is sent or written).`];
+  for (const found of measured) {
+    const info = LANGUAGE_INFO[found.language];
+    const settings = Object.entries(found.settings)
+      .map(([key, value]) => `${key} ${value}`)
+      .join(', ');
+    lines.push(
+      `${found.language}  ${found.voiceId}  ${found.modelId}, ${settings}: ${found.takes} take${found.takes === 1 ? '' : 's'}, ` +
+        `${found.characters} characters in ${round(found.seconds, 1)} s of speech, ${round(found.charsPerSecond, 1)} a second against the ${info.name} rate of ${info.charsPerSecond}: pace ${round(found.pace, 2)}`,
+    );
+    const uses = usesOf(config, found.voiceId, found.language);
+    lines.push(uses.length > 0 ? `    used in config/channel.json as ${uses.join('; ')}` : '    not used in config/channel.json');
+  }
+  lines.push(
+    'To have scripts for a voice budgeted and estimated at its own rate, write its pace on that voice in config/channel.json, such as "pace": 0.95.',
+    'Within a few percent of 1 it changes little. One take is a rough measure; a few full narrations are a better one.',
+  );
+  return lines;
+}

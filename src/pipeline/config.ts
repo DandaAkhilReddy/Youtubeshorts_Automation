@@ -4,14 +4,8 @@ import {TEMPLATE_IDS, type Brand} from '../core/brand';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
 import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
-import {checkPersonaConfig, personaSchema, rotationSchema} from '../tts/persona';
+import {checkPersonaConfig, defaultVoiceSchema, personaSchema, rotationSchema} from '../tts/persona';
 import {PATHS} from './paths';
-
-const voiceRefSchema = z.strictObject({
-  /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. */
-  id: z.string().min(1),
-  name: z.string(),
-});
 
 const channelSchema = z.strictObject({
   /** The channel a language uploads to. When set, an upload is refused if the token belongs to another channel. */
@@ -44,7 +38,7 @@ export const configSchema = z.strictObject({
     stability: z.number().min(0).max(1),
     similarityBoost: z.number().min(0).max(1),
     seed: z.number().int().min(0),
-    voices: z.strictObject({en: voiceRefSchema, hi: voiceRefSchema, te: voiceRefSchema}),
+    voices: z.strictObject({en: defaultVoiceSchema, hi: defaultVoiceSchema, te: defaultVoiceSchema}),
     /** Narrators with voices and a tone of their own. The voices above are the default narrator. See README, "Narrator personas". */
     personas: z.array(personaSchema).max(12).optional(),
     /** Which persona narrates which topic, in which language. Without it the default narrator speaks every video. */

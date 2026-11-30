@@ -30,6 +30,12 @@ export type UploadRequest = {
   publishAt?: string | null;
   categoryId: string;
   containsSyntheticMedia: boolean;
+  /**
+   * The video is narrated in a voice marked as a clone of a real person's voice ("clone": true in
+   * config/channel.json). YouTube requires the altered or synthetic content label for it, so such a request must
+   * say containsSyntheticMedia true; one that does not is refused before anything is sent.
+   */
+  clonedVoice: boolean;
   notifySubscribers: boolean;
   captionsFile?: string | null;
   playlistId?: string | null;
@@ -231,6 +237,14 @@ function checkRequest(request: UploadRequest, now: Date): void {
   }
   if (typeof request.containsSyntheticMedia !== 'boolean') {
     problems.push('containsSyntheticMedia must be true or false (youtube.containsSyntheticMedia in config/channel.json)');
+  }
+  if (typeof request.clonedVoice !== 'boolean') {
+    problems.push('clonedVoice must be true or false: whether the narration is in a voice marked as a clone ("clone": true in config/channel.json)');
+  } else if (request.clonedVoice && request.containsSyntheticMedia !== true) {
+    problems.push(
+      'the video is narrated in a clone of a real person\'s voice ("clone": true in config/channel.json), and YouTube requires the altered or synthetic content label for it: ' +
+        'the request must say containsSyntheticMedia true, whatever youtube.containsSyntheticMedia says',
+    );
   }
   if (typeof request.notifySubscribers !== 'boolean') {
     problems.push('notifySubscribers must be true or false (youtube.notifySubscribers in config/channel.json)');

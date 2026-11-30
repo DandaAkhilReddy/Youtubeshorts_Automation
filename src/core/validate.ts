@@ -18,7 +18,7 @@ import {
   type SequenceVisual,
   type Storyboard,
 } from './storyboard';
-import {estimateSpeechSeconds} from './timing';
+import {estimateSpeechSeconds, type PaceOf} from './timing';
 
 export type Issue = {
   level: 'error' | 'warning';
@@ -292,8 +292,17 @@ export function sceneCueRefs(scene: Scene): Array<{at: string; path: string}> {
   return steps.map((s, i) => ({at: s.at, path: `visual.${key}[${i}]`}));
 }
 
+/** How a storyboard is checked. */
+export type CheckOptions = {
+  /**
+   * The pace of the voice that reads each language (src/core/timing.ts), which its 59-second estimate goes by. Without
+   * it every voice speaks at its language's rate. src/pipeline/inspect.ts gives the channel's (`channelPace`).
+   */
+  pace?: PaceOf;
+};
+
 /** Semantic checks on a storyboard that already matches the schema. */
-export function checkStoryboard(storyboard: Storyboard): Issue[] {
+export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = {}): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue['level'], path: string, message: string): void => {
     issues.push({level, path, message});
@@ -385,18 +394,18 @@ export function checkStoryboard(storyboard: Storyboard): Issue[] {
     if (storyboard.youtube[language] === undefined) {
       add('error', `youtube.${language}`, `missing YouTube title and description for ${LANGUAGE_INFO[language].name}`);
     }
-    const seconds = estimateSpeechSeconds(storyboard, language);
+    const pace = options.pace?.(storyboard, language) ?? 1;
+    const seconds = estimateSpeechSeconds(storyboard, language, pace);
     const p = `narration.${language}`;
+    const name = LANGUAGE_INFO[language].name;
+    // A voice measured faster or slower than the language's rate is estimated at its own pace, and the author is told so.
+    const at = pace === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate)`;
     if (seconds > MAX_VOICE_S * MAX_TEMPO) {
-      add(
-        'error',
-        p,
-        `${LANGUAGE_INFO[language].name} narration is estimated at ${seconds.toFixed(0)}s; at most ${MAX_VOICE_S.toFixed(0)}s fits. Cut about ${Math.ceil((1 - MAX_VOICE_S / seconds) * 100)}% of the words.`,
-      );
+      add('error', p, `${name} narration is estimated at ${seconds.toFixed(0)}s${at}; at most ${MAX_VOICE_S.toFixed(0)}s fits. Cut about ${Math.ceil((1 - MAX_VOICE_S / seconds) * 100)}% of the words.`);
     } else if (seconds > MAX_VOICE_S) {
-      add('warning', p, `${LANGUAGE_INFO[language].name} narration is estimated at ${seconds.toFixed(0)}s, slightly over the ${MAX_VOICE_S.toFixed(0)}s budget; the take may need speeding up.`);
+      add('warning', p, `${name} narration is estimated at ${seconds.toFixed(0)}s${at}, slightly over the ${MAX_VOICE_S.toFixed(0)}s budget; the take may need speeding up.`);
     } else if (seconds < MIN_VOICE_S) {
-      add('warning', p, `${LANGUAGE_INFO[language].name} narration is estimated at only ${seconds.toFixed(0)}s; aim for 50 to 56 seconds so the video does not feel empty.`);
+      add('warning', p, `${name} narration is estimated at only ${seconds.toFixed(0)}s${at}; aim for 50 to 56 seconds so the video does not feel empty.`);
     }
   }
 
@@ -404,7 +413,7 @@ export function checkStoryboard(storyboard: Storyboard): Issue[] {
 }
 
 /** Parse unknown JSON into a storyboard and run every check. */
-export function validateStoryboard(input: unknown): ValidationResult {
+export function validateStoryboard(input: unknown, options: CheckOptions = {}): ValidationResult {
   const parsed = storyboardSchema.safeParse(input);
   if (!parsed.success) {
     const issues: Issue[] = parsed.error.issues.map((issue) => ({
@@ -414,7 +423,7 @@ export function validateStoryboard(input: unknown): ValidationResult {
     }));
     return {ok: false, storyboard: null, issues};
   }
-  const issues = checkStoryboard(parsed.data);
+  const issues = checkStoryboard(parsed.data, options);
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues};
   return {ok: true, storyboard: parsed.data, issues};
 }

@@ -259,6 +259,19 @@ program
   });
 
 program
+  .command('pace')
+  .description("Measure how fast each voice speaks from the takes in .cache/tts, to give a voice its own pace (free: reads files only, sends nothing)")
+  .option('--cache <dir>', 'the take cache to read (default: .cache/tts)')
+  .action(async (options: {cache?: string}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {PATHS} = await import('./pipeline/paths');
+    const {describePaces, measurePaces} = await import('./tts/pace');
+    const dir = path.resolve(options.cache ?? PATHS.ttsCache);
+    const inside = path.relative(process.cwd(), dir);
+    for (const line of describePaces(measurePaces(dir), loadConfig(), inside && !inside.startsWith('..') ? inside : dir)) console.log(line);
+  });
+
+program
   .command('personas')
   .description('Show the narrator personas, their voices, the rotation, and who narrates a topic on a day (free: reads the config and the curriculum only)')
   .option('--topic <id>', 'who narrates this topic, in each language')
@@ -292,7 +305,7 @@ program
       // What someone writing the storyboard by hand needs: the tone of each narration and the field that records it.
       const {narrators: cast, personaField} = topicNarrators(config, written(topicId), {topicId, day, episode: episodeNumber(curriculum, topicId)}, config.languages);
       for (const [language, narrator] of Object.entries(cast)) {
-        console.log('problem' in narrator ? `  ${language}  cannot be voiced: ${narrator.problem}` : `  ${language}  ${narrator.name}, ${narrator.tone} tone, voice ${narrator.voice}`);
+        console.log('problem' in narrator ? `  ${language}  cannot be voiced: ${narrator.problem}` : `  ${language}  ${narrator.name}, ${narrator.tone} tone, voice ${narrator.voice}${narrator.pace === 1 ? '' : `, pace ${narrator.pace}`}`);
       }
       console.log(
         personaField

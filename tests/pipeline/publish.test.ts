@@ -182,6 +182,38 @@ describe('publishShort', () => {
   });
 });
 
+describe('publishShort and a cloned voice', () => {
+  const sentLabel = (): boolean | null | undefined => youtube.state.inserted?.requestBody.status?.containsSyntheticMedia;
+  const recordClone = (clonedVoice: boolean): void => {
+    const out = outputPaths(TOPIC, 'te');
+    const report = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(out.report, JSON.stringify({...report, narration: {...report.narration!, clonedVoice}}));
+  };
+
+  it("uploads a video its run recorded as narrated in a cloned voice with YouTube's synthetic content label, whatever the config says", async () => {
+    expect(project.config.youtube.containsSyntheticMedia).toBe(false);
+    recordClone(true);
+    const {warnings} = await publish();
+    expect(sentLabel()).toBe(true);
+    expect(warnings[0]).toBe(
+      'The narration is in a voice marked as a clone ("clone": true in config/channel.json), so the video went up with YouTube\'s altered or synthetic content label, although youtube.containsSyntheticMedia is false.',
+    );
+  });
+
+  it('labels it as well when the voice was marked as a clone after the video was made', async () => {
+    recordClone(false);
+    // The storyboard names no persona, so the default Telugu voice narrates it; the owner marks that voice now.
+    project.config.voice.voices.te = {...project.config.voice.voices.te, clone: true};
+    await publish();
+    expect(sentLabel()).toBe(true);
+  });
+
+  it("sends the config's own setting for a voice that is not a clone, and a report from before voices could be marked counts as not one", async () => {
+    await publish();
+    expect(sentLabel()).toBe(false);
+  });
+});
+
 describe('uploadFailureMessage', () => {
   it('adds the id and address of a video that reached YouTube although the upload failed', () => {
     const error = new YoutubeError('The Telugu video was uploaded, but YouTube stored it as PUBLIC instead of private.', {reason: 'privacy-mismatch', videoId: 'abc123XYZ_-'});

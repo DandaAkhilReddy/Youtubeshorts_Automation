@@ -13,25 +13,36 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
-import {estimateTiming, type VoiceTiming} from '../core/timing';
+import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
+import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {stageFor, type Rect} from '../video/theme';
 import {loadConfig} from './config';
 import {storyboardPath} from './paths';
+import {loadLedger} from './topics';
 
 /**
  * How a storyboard is checked. `stage` is the stage its video draws diagrams on. Without it, the channel's
  * (`channelStage`), so that no caller can check on another stage than the one the channel draws on by forgetting
  * it. Only what is drawn otherwise, such as a template sample with captions, names one.
+ *
+ * `pace` is the pace of the voice that reads each language (src/core/timing.ts), which the length estimate and the
+ * timing of the layout checks go by. Without it, the channel's (`channelPace`), for the same reason.
  */
-export type InspectOptions = {stage?: Rect};
+export type InspectOptions = {stage?: Rect; pace?: PaceOf};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
  * burns captions in (`stageFor` in src/video/theme.ts, which the renderer uses too).
  */
 export const channelStage = (): Rect => stageFor(loadConfig().brand);
+
+/**
+ * The pace each language of a storyboard is read at, as config/channel.json has it now: that of the voice of the
+ * narrator the storyboard names (`paceOf` in src/tts/persona.ts), 1 for a voice without a measured pace.
+ */
+export const channelPace = (): PaceOf => paceOf(loadConfig());
 
 export type Inspection = {
   /** The validator's findings followed by the layout's, errors and warnings alike. */
@@ -57,11 +68,12 @@ export type Inspection = {
  * It is reported, not refused, and it is not ready for the daily job.
  */
 export function inspectStoryboard(input: unknown, languages: readonly Language[], options: InspectOptions = {}): Inspection {
-  const validated = validateStoryboard(input);
+  const pace = options.pace ?? channelPace();
+  const validated = validateStoryboard(input, {pace});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage()})];
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(), pace})];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
@@ -82,7 +94,9 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
 export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming, options: InspectOptions = {}): Issue[] {
   const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;
   const stage = options.stage ?? channelStage();
-  const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language), stage});
+  const pace = options.pace ?? channelPace();
+  // The estimate the author was shown: at the pace of the voice that reads the language.
+  const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language, pace(storyboard, timing.language)), stage});
   return lintIssues(storyboard, {timing, stage}).flatMap(({level, path, message, fact, advice}): Issue[] => {
     const known = estimated.filter((issue) => issue.path === path && issue.fact === fact);
     if (known.length === 0) return [{level, path, message: `only with ${voice}, ${message}`}];
@@ -116,12 +130,19 @@ export type StoryboardStatus = {
   readyForDaily: boolean;
 };
 
-/** The state of a topic's storyboard file, for listings. Never throws: a file that cannot be read counts as invalid. */
+/**
+ * The state of a topic's storyboard file, for listings (`yts topics`, the MCP tools list_topics and next_topic).
+ * Never throws: a file that cannot be read counts as invalid.
+ *
+ * It is the state `validate` reports: the narrators the storyboard names are checked against config/channel.json
+ * and the ledger as they are now (`withPersonaProblems`), so a storyboard whose narrator the config cannot voice
+ * is not called ready here while validate refuses it.
+ */
 export function storyboardStatus(topicId: string, languages: readonly Language[], options: InspectOptions = {}): StoryboardStatus {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) return {hasStoryboard: false, valid: null, missingLanguages: [], readyForDaily: false};
   try {
-    const inspection = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options);
+    const inspection = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options), loadConfig(), loadLedger());
     return {hasStoryboard: true, valid: inspection.ok, missingLanguages: inspection.missingLanguages, readyForDaily: inspection.readyForDaily};
   } catch {
     return {hasStoryboard: true, valid: false, missingLanguages: [], readyForDaily: false};
@@ -157,22 +178,30 @@ export type PreviewTiming = {
   reason: string;
 };
 
+/** How the narration of a language would be voiced now, which decides whether a saved timing still holds. */
+export type VoiceNow = {
+  /**
+   * The take the narration would be recorded as now (`narrationTakeKey` in src/tts/narrate.ts: the script, the
+   * voice, the model and every setting), or null when the config cannot voice its narrator.
+   */
+  takeKey: string | null;
+  /** The pace of that narrator's voice (`narrationPace` in src/tts/persona.ts), which an estimate goes by. */
+  pace: number;
+};
+
 /**
  * The timing a preview of the storyboard on disk should be drawn with.
  *
- * A saved timing is only right for the narration it was measured from. Used
- * for anything else it shows steps at moments the next voice-over will not
- * have, or fails on a cue the old narration never had. So it is reused only
- * when it comes from a real take of exactly this narration; in every other
- * case the timing is estimated from the text, and the reason says so.
- *
- * `takeKey` is the take this narration would be recorded as now
- * (`narrationTakeKey`, null when its narrator cannot be voiced). Given, the
- * saved timing must be of that take too: a narration voiced again by another
- * narrator, voice or setting is spoken at another pace.
+ * A saved timing is only right for the take it was measured from. Used for
+ * anything else it shows steps at moments the next voice-over will not have,
+ * or fails on a cue the old narration never had. So it is reused only when it
+ * comes from a real take of exactly this narration, recorded as the take the
+ * narration would be recorded as now (`voice`): a narration voiced again by
+ * another narrator, voice, model or setting is spoken at another pace. In every
+ * other case the timing is estimated from the text, and the reason says so.
  */
-export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string, takeKey?: string | null): PreviewTiming {
-  const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language), reason: `Estimated from the length of the text: ${why}.`});
+export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string, voice: VoiceNow): PreviewTiming {
+  const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language, voice.pace), reason: `Estimated from the length of the text${voice.pace === 1 ? '' : ` at the pace of its voice (${voice.pace})`}: ${why}.`});
   if (!fs.existsSync(timingFile)) return estimate(`the ${LANGUAGE_INFO[language].name} narration has not been voiced yet`);
 
   let saved: SavedTiming;
@@ -186,12 +215,12 @@ export function previewTiming(storyboard: Storyboard, language: Language, timing
   if (saved.narrationSha256 !== narrationFingerprint(storyboard, language) || saved.timing.scenes.length !== storyboard.scenes.length) {
     return estimate('the narration changed after the voice take was recorded, so that take no longer says when things happen');
   }
-  if (takeKey === null) return estimate(`config/channel.json cannot voice the narrator the storyboard names for ${LANGUAGE_INFO[language].name} now`);
-  if (takeKey !== undefined && saved.takeKey === undefined) {
+  if (voice.takeKey === null) return estimate(`config/channel.json cannot voice the narrator the storyboard names for ${LANGUAGE_INFO[language].name} now`);
+  if (saved.takeKey === undefined) {
     return estimate('the saved timing does not record which voice spoke it (produce it again with --cached, which is free, to preview with its timing)');
   }
-  if (takeKey !== undefined && saved.takeKey !== takeKey) {
-    return estimate("the narrator, its voice or its settings changed after the voice take was recorded, so the next voice-over will not keep that take's timing");
+  if (saved.takeKey !== voice.takeKey) {
+    return estimate("the narrator, its voice, the model or the voice settings changed after the voice take was recorded, so the next voice-over will not keep that take's timing");
   }
   return {timing: saved.timing, reason: 'Measured from the recorded voice take of this narration.'};
 }

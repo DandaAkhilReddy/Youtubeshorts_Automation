@@ -25,6 +25,7 @@ import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, narrationTakeKey, type NarrationResult} from '../tts/narrate';
+import {narrationPace, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
 import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
@@ -193,7 +194,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   for (const file of [out.report, out.video, out.captions]) fs.rmSync(file, {force: true});
 
   stage('storyboard');
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage});
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config)});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }
@@ -210,9 +211,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     timing = narration.timing;
     warnings.push(...narration.warnings);
     // The storyboard was checked with timing estimated from its text. Now it is known when things really happen.
-    for (const issue of takeOnlyIssues(storyboard, timing, {stage: diagramStage})) warnings.push(`${issue.path}: ${issue.message}`);
+    for (const issue of takeOnlyIssues(storyboard, timing, {stage: diagramStage, pace: paceOf(config)})) warnings.push(`${issue.path}: ${issue.message}`);
   } else {
-    timing = estimateTiming(storyboard, language);
+    // At the pace of the voice that will read it, as validate estimated it.
+    timing = estimateTiming(storyboard, language, narrationPace(config, storyboard, language));
     writeWav(out.voice, [new Float32Array(TOTAL_SAMPLES)]);
   }
   // Which take it is, so that a preview keeps this timing only while the same take would be recorded.

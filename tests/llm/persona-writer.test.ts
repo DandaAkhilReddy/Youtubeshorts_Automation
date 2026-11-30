@@ -84,6 +84,22 @@ describe('the requests', () => {
     expect(shorter).toContain(narratorBrief(roastHi, 'hi'));
     expect(shorter).toContain('Keep the narrator\'s tone. When something has to go, a joke goes before a fact.');
   });
+
+  it("budget each narration at the pace of its narrator's voice, and say so when it is not the language's", () => {
+    const slow = configSchema.parse({
+      ...roastConfig,
+      voice: {...roastConfig.voice, personas: [{...ROAST, voices: {en: {...ROAST.voices.en, pace: 0.8}, hi: {...ROAST.voices.hi, pace: 1.2}}}, TEACHER]},
+    });
+    const aim = (text: string): number => Number(/Aim for about (\d+) characters/.exec(text)![1]);
+    const even = englishRequest({topic, recentTitles: [], narrator: roastEn});
+    const slower = englishRequest({topic, recentTitles: [], narrator: narratorFor(slow, 'roast', 'en')});
+    expect(aim(slower)).toBeLessThan(aim(even) * 0.81);
+    expect(slower).toContain("This narrator's voice speaks at 0.8 times the usual English rate, and this budget is for that voice.");
+    expect(even).not.toContain("This narrator's voice speaks at");
+    const faster = languageRequest({topic, storyboard: english(), language: 'hi', narrator: narratorFor(slow, 'roast', 'hi'), englishNarrator: roastEn});
+    expect(aim(faster)).toBeGreaterThan(aim(languageRequest({topic, storyboard: english(), language: 'hi', narrator: roastHi, englishNarrator: roastEn})) * 1.19);
+    expect(faster).toContain("This narrator's voice speaks at 1.2 times the usual Hindi rate");
+  });
 });
 
 describe('generateStoryboard with personas', () => {

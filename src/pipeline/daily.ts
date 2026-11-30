@@ -17,11 +17,11 @@ import path from 'node:path';
 import {DEFAULT_BRAND, type TemplateId} from '../core/brand';
 import {IDEAL_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
-import type {Storyboard} from '../core/storyboard';
+import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {NarrationTooLongError} from '../core/timing';
 import {storyboardLanguages} from '../core/validate';
 import {verifyShort, formatReport} from '../render/verify';
-import {personaOf, publishDayOf, todayFor, type PublishDay} from '../tts/persona';
+import {personaOf, publishDayOf, speaksInClone, todayFor, type PublishDay} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
@@ -126,9 +126,37 @@ export function unpublishableReason(topicId: string, language: Language, templat
 }
 
 /**
+ * Whether a video is narrated in a clone of a real person's voice, so that it is uploaded with YouTube's altered or
+ * synthetic content label whatever youtube.containsSyntheticMedia says: as the run that made it recorded
+ * (`recorded`, from a voice marked "clone": true then), or because the voice its storyboard's narrator speaks with
+ * is marked so now, which covers a voice marked after its videos were made.
+ */
+export function narratedInClone(config: Config, topicId: string, language: Language, recorded: boolean | undefined): boolean {
+  if (recorded === true) return true;
+  try {
+    const parsed = storyboardSchema.safeParse(JSON.parse(fs.readFileSync(storyboardPath(topicId), 'utf8')));
+    return parsed.success && speaksInClone(config, parsed.data, language);
+  } catch {
+    // No storyboard to read: the uploader refuses such a video before this matters.
+    return false;
+  }
+}
+
+/** What the run that made the video in the output folder recorded about a cloned voice, if its report says. */
+function recordedClone(topicId: string, language: Language): boolean | undefined {
+  try {
+    const report = JSON.parse(fs.readFileSync(outputPaths(topicId, language).report, 'utf8')) as Partial<ProduceReport>;
+    return report.narration?.clonedVoice;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Upload an already-produced video and record it. Only the narrated video made
  * from the current storyboard is accepted, and the file is verified again
- * first: nothing reaches YouTube that is not exactly 59 seconds.
+ * first: nothing reaches YouTube that is not exactly 59 seconds. A video
+ * narrated in a cloned voice goes up with the synthetic content label.
  */
 export async function publishShort(options: PublishOptions, deps: Partial<PublishDeps> = {}): Promise<Published> {
   const {topicId, language, config, privacyStatus} = options;
@@ -152,6 +180,7 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   const {storyboard} = loadStoryboard(topicId, config.languages);
   const channel = config.youtube.channels[language];
   const schedule = privacyStatus === 'private' && config.youtube.publishAfterHours !== null;
+  const clonedVoice = narratedInClone(config, topicId, language, recordedClone(topicId, language));
   const result = await uploadShort(
     {
       file: out.video,
@@ -160,7 +189,9 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
       privacyStatus,
       publishAt: schedule ? new Date(now().getTime() + config.youtube.publishAfterHours! * 3_600_000).toISOString() : null,
       categoryId: config.youtube.categoryId,
-      containsSyntheticMedia: config.youtube.containsSyntheticMedia,
+      // A clone of a real person's voice needs YouTube's altered or synthetic content label, whatever the config says.
+      containsSyntheticMedia: config.youtube.containsSyntheticMedia || clonedVoice,
+      clonedVoice,
       notifySubscribers: config.youtube.notifySubscribers,
       captionsFile: config.youtube.uploadCaptions && fs.existsSync(out.captions) ? out.captions : null,
       playlistId: channel.playlistId,
@@ -183,7 +214,10 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   const ledger = loadLedger();
   ledger.published.push(publication);
   saveLedger(ledger);
-  return {publication, warnings: result.warnings};
+  const labelled = clonedVoice && !config.youtube.containsSyntheticMedia
+    ? ['The narration is in a voice marked as a clone ("clone": true in config/channel.json), so the video went up with YouTube\'s altered or synthetic content label, although youtube.containsSyntheticMedia is false.']
+    : [];
+  return {publication, warnings: [...labelled, ...result.warnings]};
 }
 
 /**

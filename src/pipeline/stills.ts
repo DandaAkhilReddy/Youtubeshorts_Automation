@@ -14,6 +14,7 @@ import type {Language} from '../core/languages';
 import {resolveStoryboard, type RenderProps} from '../core/resolve';
 import type {VoiceTiming} from '../core/timing';
 import {narrationTakeKey} from '../tts/narrate';
+import {narrationPace, paceOf} from '../tts/persona';
 import {stageFor, type Rect} from '../video/theme';
 import {brandFor, type Config} from './config';
 import {previewTiming} from './inspect';
@@ -45,10 +46,10 @@ export type Preview = {
 export function previewOf(topicId: string, language: Language, config: Config, options: PreviewOptions): Preview {
   const brand = {...brandFor(config, language), ...(options.template ? {template: options.template} : {}), ...(options.captions ? {burnCaptions: true} : {})};
   const stage = stageFor(brand);
-  const {storyboard, warnings} = loadStoryboard(topicId, config.languages, {stage});
+  const {storyboard, warnings} = loadStoryboard(topicId, config.languages, {stage, pace: paceOf(config)});
   const out = outputPaths(topicId, language);
   // A saved timing is the take's only while the narration would be recorded as that same take now.
-  const {timing, reason} = previewTiming(storyboard, language, out.timing, narrationTakeKey(storyboard, language, config));
+  const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config), pace: narrationPace(config, storyboard, language)});
   const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode});
   // Frames in another template, or with captions, are kept apart from the ones in the channel's own look.
   const sample = options.template || options.captions ? {sample: options.template ?? config.brand.template, captions: options.captions === true} : null;

@@ -30,7 +30,7 @@ describe('previewOf', () => {
     project.config.voice.voices.en = {...project.config.voice.voices.en, id: 'AnotherVoiceId0000000'};
     const voiced = previewOf(TOPIC, 'en', project.config, {episode: 1});
     expect(voiced.timing.source).toBe('estimate');
-    expect(voiced.reason).toMatch(/the narrator, its voice or its settings changed after the voice take was recorded/);
+    expect(voiced.reason).toMatch(/the narrator, its voice, the model or the voice settings changed after the voice take was recorded/);
   });
 
   it('draws the look asked for, and keeps frames in another template or with captions apart from the channel\'s own', () => {
