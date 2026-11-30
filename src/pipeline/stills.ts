@@ -54,3 +54,30 @@ export function previewOf(topicId: string, language: Language, config: Config, o
   const sample = options.template || options.captions ? {sample: options.template ?? config.brand.template, captions: options.captions === true} : null;
   return {props, warnings, stage, timing, reason, folder: sample ? outputPaths(topicId, language, sample).stills : out.stills};
 }
+
+/** What `npm run yts -- stills` is asked for: its options as the command line parsed them. */
+export type StillsRequest = {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean};
+
+export type StillsDeps = {
+  renderStills: (props: RenderProps, frames: number[], outputDir: string) => Promise<string[]>;
+  /** Where each line the command prints goes. */
+  log: (line: string) => void;
+};
+
+/**
+ * `npm run yts -- stills`: the frames asked for (by default the middle of each scene), drawn as previewOf says, with
+ * what checking the storyboard on that stage found, where each scene and step is, and what the timing is. The command
+ * line hands its options over as they are, so `--captions` and `--template` reach previewOf. Returns the files drawn.
+ */
+export async function stills(topicId: string, request: StillsRequest, config: Config, episode: number | null, deps: StillsDeps): Promise<string[]> {
+  const {props, warnings, timing, reason, folder} = previewOf(topicId, request.language, config, {template: request.template, captions: request.captions, episode});
+  for (const warning of warnings) deps.log(`warning: ${warning}`);
+  for (const scene of props.scenes) {
+    const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
+    deps.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
+  }
+  const frames = request.frames ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
+  const files = await deps.renderStills(props, frames, folder);
+  deps.log(`Timing: ${timing.source}. ${reason}`);
+  return files;
+}

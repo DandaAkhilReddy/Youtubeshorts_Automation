@@ -10,7 +10,7 @@ import type {Issue} from '../../src/core/validate';
 import {inspectStoryboard, storyboardStatus, takeOnlyIssues} from '../../src/pipeline/inspect';
 import {reviewStoryboard} from '../../src/llm/review';
 import {loadStoryboard, produceShort, type ProduceOptions} from '../../src/pipeline/produce';
-import {previewOf} from '../../src/pipeline/stills';
+import {previewOf, stills} from '../../src/pipeline/stills';
 import {lintIssues, lintStoryboard, type LintIssue} from '../../src/video/lint';
 import {samePicture} from '../../src/video/scenes/carry';
 import {STAGE, STAGE_WITH_CAPTIONS, type Rect} from '../../src/video/theme';
@@ -116,6 +116,16 @@ describe('a preview (stills, preview_frames)', () => {
     burnCaptions(true);
     previewOf(TOPIC, 'hi', project.config, {episode: 1});
     expect(stagesUsed()).toEqual([STAGE_WITH_CAPTIONS]);
+  });
+
+  it('is checked on the shorter stage when the stills command is given --captions, and on the channel\'s without', async () => {
+    burnCaptions(false);
+    const deps = {renderStills: async () => [], log: () => undefined};
+    // The options as the command line parses them.
+    await stills(TOPIC, {language: 'hi', captions: true}, project.config, 1, deps);
+    expect(stagesUsed()).toEqual([STAGE_WITH_CAPTIONS]);
+    await stills(TOPIC, {language: 'hi'}, project.config, 1, deps);
+    expect(stagesUsed()).toEqual([STAGE]);
   });
 });
 
