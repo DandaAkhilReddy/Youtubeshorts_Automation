@@ -29,7 +29,10 @@
  *    uploader compares with the token's channel
  *  - nothing is posted in a slot kept free for the owner (schedule.reserved):
  *    nothing is uploaded there, and a video uploaded before the slot was kept
- *    free is taken off its schedule before its time
+ *    free is taken off its schedule before its time; one that went public
+ *    there all the same fails the run once
+ *  - deleting an uploaded video's .mp4 is not a decision (it can be tidying
+ *    up): the video stays on the schedule, and the run fails once to say so
  *  - quota is counted before each upload; when it runs out the run stops and
  *    the next one carries on
  */
@@ -41,7 +44,7 @@ import {formatReport, verifyShort} from '../render/verify';
 import {POSTED, isPosted, listWeeks, slotFile, type Folder, type Manifest, type Slot} from '../schedule/manifest';
 import {currentWeek} from '../schedule/plan';
 import {reservationFor} from '../schedule/settings';
-import {dueForCheck, dueForUpload, movedOutOfApproved, quotaToday, reconcile, scheduleChanges, slotLabel, type Seen} from '../schedule/state';
+import {deletedBeforeTime, dueForCheck, dueForUpload, movedOutOfApproved, quotaToday, reconcile, scheduleChanges, slotLabel, type Seen} from '../schedule/state';
 import {addDays, formatWeek, isoWeekOf, isoWeekMonday, zonedIso} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import {acquireLease, leaseRunId, type Lease} from '../storage/lease';
@@ -162,6 +165,10 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
     log(text);
   };
   const localTime = (slot: Slot): string => zonedIso(Date.parse(slot.publishAt), config.schedule.timezone).replace('T', ' ').slice(0, 16);
+  /** What the run says once about an uploaded video whose .mp4 is in none of the week's folders before its time. */
+  const deletedMessage = (slot: Slot): string =>
+    `${slotLabel(slot)}: its .mp4 is in none of the week's folders (deleted?), but the video is on YouTube and still goes public at ${localTime(slot)}: deleting its files does not take it off YouTube's schedule. ` +
+    `To keep it from going out, put the .mp4 in Skipped (OneDrive keeps deleted files in its recycle bin) before then, or set it to Private in YouTube Studio: ${studioUrl(slot.videoId!)}. If you only tidied up, there is nothing to do.`;
 
   if (config.mode !== 'review') {
     fail({slotId: null, stage: 'upload', message: 'config/channel.json has "mode": "auto": the daily job uploads, and there are no approved weeks to publish. Set "mode" to "review" to publish weeks.'});
@@ -183,10 +190,10 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
     return summary;
   }
   const labels = weeksAround(now, config);
-  const said = new Set<string>();
+  const logged = new Set<string>();
   const logOnce = (line: string): void => {
-    if (said.has(line)) return;
-    said.add(line);
+    if (logged.has(line)) return;
+    logged.add(line);
     log(line);
   };
   const readWeeks = async (): Promise<Map<string, Manifest>> => {
@@ -377,6 +384,22 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
       }
     }
 
+    // An uploaded video whose .mp4 is in no folder before its time: a deletion is not a decision taken from the folders (it
+    // can be tidying up), so it stays on YouTube's schedule, and the run fails once to say so. The upload path does the same.
+    for (const [week, manifest] of manifests) {
+      for (const slot of deletedBeforeTime(manifest, seenByWeek.get(week)!, now, config.schedule)) {
+        const said = deletedMessage(slot);
+        if (slot.lastError === said) {
+          log(`warning: ${slotLabel(slot)}: its .mp4 is still in none of the week's folders, and it goes public at ${localTime(slot)} (said before).`);
+        } else if (dryRun) {
+          log(`warning: ${said}`);
+        } else {
+          update(week, {...slot, lastError: said});
+          fail({slotId: slot.id, stage: 'schedule', message: said});
+        }
+      }
+    }
+
     // Did the videos whose time has passed go public?
     let checks = 0;
     for (const [week, manifest] of manifests) {
@@ -396,7 +419,11 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           const state = seen.get(slot.videoId!);
           const checkedAt = clock().toISOString();
           const where = seenByWeek.get(week)!.get(slotFile(slot, 'mp4')) ?? [];
-          const unwanted = slot.status === 'scheduled' && movedOutOfApproved(where);
+          // Not wanted any more, and not taken off its schedule before its time: moved out of Approved, or its slot kept free
+          // for the owner, after the last publish run before then (or the change did not go through, which was said then).
+          const kept = slot.status === 'scheduled' ? reservationFor(config.schedule, slot.date, slot.index, slot.language) : null;
+          const movedOut = slot.status === 'scheduled' && movedOutOfApproved(where);
+          const unwanted = kept !== null || movedOut;
           if (!state?.found) {
             update(week, {...slot, status: 'removed', checkedAt});
             note(`warning: ${slotLabel(slot)}: ${slot.url} is no longer on YouTube (deleted or removed). It is not uploaded again; the ledger keeps it.`);
@@ -409,13 +436,19 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
               fail({
                 slotId: slot.id,
                 stage: 'check',
-                message: `${slotLabel(slot)} went public at its time, but its .mp4 is now in ${where.includes('Skipped') ? 'Skipped' : 'Review'}: it was moved there after the last publish run before its time. Moving files does not take a video down: set it to Private or delete it in YouTube Studio: ${studioUrl(slot.videoId!)}`,
+                message: kept
+                  ? `${slotLabel(slot)} went public at its time, but its slot is kept free for ${kept.note} (schedule.reserved): it was not taken off YouTube's schedule before then (the slot was kept free after the last publish run before its time, or taking it off did not go through). Keeping a slot free does not take a video down: set it to Private or delete it in YouTube Studio: ${studioUrl(slot.videoId!)}`
+                  : `${slotLabel(slot)} went public at its time, but its .mp4 is now in ${where.includes('Skipped') ? 'Skipped' : 'Review'}: it was moved there after the last publish run before its time. Moving files does not take a video down: set it to Private or delete it in YouTube Studio: ${studioUrl(slot.videoId!)}`,
               });
             }
           } else if (unwanted) {
             // YouTube did not publish it, and the owner no longer wants it: that is what taking it off the schedule would have done.
             update(week, {...slot, status: 'withdrawn', checkedAt});
-            note(`${slotLabel(slot)}: it is still ${state.privacyStatus} on YouTube and you moved it out of Approved, so it is left private.`);
+            note(
+              kept
+                ? `${slotLabel(slot)}: it is still ${state.privacyStatus} on YouTube and its slot is kept free for ${kept.note}, so it is left private.`
+                : `${slotLabel(slot)}: it is still ${state.privacyStatus} on YouTube and you moved it out of Approved, so it is left private.`,
+            );
           } else {
             const first = slot.status !== 'held-private';
             update(week, {...slot, status: 'held-private', checkedAt});
@@ -621,7 +654,22 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
         } catch (error) {
           log(`warning: could not look at the folders of ${label} after its upload; the next run does: ${message(error).split('\n')[0]}`);
         }
-        if (after !== null && (movedOutOfApproved(after) || after.length === 0)) {
+        if (after !== null && after.length === 0) {
+          // Deleted while it was uploading: the same rule as for a video deleted after its upload. It stays on the schedule,
+          // and the run says so once.
+          seen.set(slotFile(slot, 'mp4'), after);
+          const said = deletedMessage(posted);
+          update(week, {...posted, lastError: said});
+          fail({slotId: slot.id, stage: 'schedule', message: said});
+          await saveWeek(manifests.get(week)!, storage, {now: clock(), log, view: config.schedule});
+          try {
+            for (const problem of await moveSlotFiles(storage, posted, week, seen, 'Posted')) log(`warning: ${problem}`);
+          } catch (error) {
+            log(`warning: could not move the captions and record of ${label} to Posted: ${message(error).split('\n')[0]}`);
+          }
+          continue;
+        }
+        if (after !== null && movedOutOfApproved(after)) {
           seen.set(slotFile(slot, 'mp4'), after);
           try {
             const change = await deps.setPublishTime(credentials, result.videoId, null, language, scheduleDeps);

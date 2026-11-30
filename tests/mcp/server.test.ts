@@ -341,8 +341,16 @@ describe('the week tools', () => {
     project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: "owner's on-camera video"}];
     project.writeConfig(project.config);
     const reply = await call('week_status');
-    expect(reply.json.ownersSlots).toEqual([{id: '2026-12-06-1-en', date: '2026-12-06', time: '20:30', language: 'en', note: "owner's on-camera video", holds: null}]);
+    expect(reply.json.ownersSlots).toEqual([{id: '2026-12-06-1-en', date: '2026-12-06', time: '20:30', language: 'en', note: "owner's on-camera video", status: null, holds: null}]);
     expect(reply.json.summary).toMatch(/kept free for owner's on-camera video; nothing is made or posted/);
+    // A slot kept free after its video was made is named too, with what became of that video, in both lists.
+    project.config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'live video'}];
+    project.writeConfig(project.config);
+    const later = await call('week_status');
+    expect(later.json.ownersSlots).toEqual([
+      {id: '2026-11-30-1-en', date: '2026-11-30', time: '20:30', language: 'en', note: 'live video', status: 'reserved', holds: 'a video of the series was made here before the slot was kept free; it is not posted'},
+    ]);
+    expect(later.json.videos).toContainEqual(expect.objectContaining({id: '2026-11-30-1-en', status: 'reserved', keptFreeFor: 'live video'}));
   });
 
   it('approve_slots does nothing without the owner\'s confirmation', async () => {

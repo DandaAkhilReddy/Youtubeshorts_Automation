@@ -115,6 +115,9 @@ function refusal(slot: Slot, decision: Decision, now: Date, schedule: Pick<Sched
     }
     if (slot.status === 'withdrawn' && decision === 'approve' && Date.parse(slot.publishAt) - lead > now.getTime()) return null;
     if (slot.status === 'withdrawn' && decision === 'skip') return 'already taken off its schedule; it stays private on YouTube';
+    if (slot.status === 'scheduled' && decision === 'approve' && reservation && Date.parse(slot.publishAt) > now.getTime()) {
+      return `already on YouTube (${slot.url}), and its slot is kept free for ${reservation.note} (schedule.reserved in config/channel.json): the next publish run takes it off its schedule, whatever its folder`;
+    }
     if (slot.status === 'scheduled' && decision === 'approve') return `already on YouTube: ${slot.url}`;
     return `already on YouTube (${slot.url}) and its time has passed; only YouTube Studio can change it now`;
   }
@@ -173,9 +176,10 @@ export async function decideSlots(options: ReviewOptions & {selectors: readonly 
       );
     }
     if (isPosted(slot.status)) {
+      const kept = reservationFor(schedule, slot.date, slot.index, slot.language);
       result.notes.push(
         options.decision === 'skip'
-          ? `${label} is on YouTube already: its files are in Skipped now, and the next publish run takes it off its schedule (it stays private there).`
+          ? `${label} is on YouTube already: its files are in Skipped now, and the next publish run takes it off its schedule (it stays private there)${kept ? `, as it does for any video in a slot kept free for ${kept.note}` : ''}.`
           : `${label} was taken off its schedule: its files are in Approved now, and the next publish run schedules it again for its time.`,
       );
     }

@@ -468,6 +468,57 @@ describe('runPublish', () => {
       expect(loadManifest(WEEK)!.slots[0]!.status).toBe('scheduled');
     });
 
+    it('leaves a video whose .mp4 was deleted after its upload on its schedule, and fails once to say so with its time and the Studio link', async () => {
+      await uploadMonday();
+      fs.rmSync(path.join(folderPath('Posted'), MP4));
+      const before = await publish({at: new Date('2026-11-29T12:41:00Z')});
+      expect(before.withdrawn).toEqual([]);
+      expect(updates).toEqual([]);
+      expect(before.failures.map((failure) => failure.stage)).toEqual(['schedule']);
+      expect(before.failures[0]!.message).toMatch(
+        /its \.mp4 is in none of the week's folders \(deleted\?\), but the video is on YouTube and still goes public at 2026-11-30 20:30: deleting its files does not take it off YouTube's schedule\. [\s\S]*put the \.mp4 in Skipped[\s\S]*https:\/\/studio\.youtube\.com\/video\/newVideo001\/edit/,
+      );
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('scheduled');
+      // Said once: a later run before its time only notes it.
+      lines = [];
+      expect((await publish({at: new Date('2026-11-29T18:41:00Z')})).failures).toEqual([]);
+      expect(lines.join('\n')).toMatch(/its \.mp4 is still in none of the week's folders, and it goes public at 2026-11-30 20:30 \(said before\)/);
+      // After its time it is checked like any other upload, and nothing more is said: a file deleted then is tidied away.
+      youtube.state.status = {privacyStatus: 'public'};
+      expect((await publish({at: new Date('2026-11-30T18:41:00Z')})).failures).toEqual([]);
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('public');
+    });
+
+    it('follows the same rule for an .mp4 deleted while its video was uploading', async () => {
+      makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+      const original = youtube.client.videos.insert.getMockImplementation()!;
+      youtube.client.videos.insert.mockImplementation(async (params, options) => {
+        fs.rmSync(path.join(folderPath('Approved'), MP4));
+        return original(params, options);
+      });
+      const run = await publish();
+      expect(run.uploaded).toHaveLength(1);
+      expect(run.withdrawn).toEqual([]);
+      expect(updates).toEqual([]);
+      expect(run.failures.map((failure) => failure.stage)).toEqual(['schedule']);
+      expect(run.failures[0]!.message).toMatch(/its \.mp4 is in none of the week's folders \(deleted\?\), but the video is on YouTube and still goes public at 2026-11-30 20:30/);
+      expect(loadManifest(WEEK)!.slots[0]).toMatchObject({status: 'scheduled', videoId: NEW_VIDEO_ID});
+      // Its captions and record go where the uploaded videos are, and the next run does not say it again.
+      expect(filesIn('Posted')).toEqual(['2026-11-30 Mon 1 EN Load Balancing.json', '2026-11-30 Mon 1 EN Load Balancing.srt']);
+      expect((await publish({at: new Date('2026-11-29T12:41:00Z')})).failures).toEqual([]);
+    });
+
+    it('says loudly, once, that a video went public in a slot kept free for the owner after the last run before its time', async () => {
+      await uploadMonday();
+      config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}];
+      youtube.state.status = {privacyStatus: 'public'};
+      const after = await publish({at: new Date('2026-11-30T18:41:00Z')});
+      expect(after.failures.map((failure) => failure.stage)).toEqual(['check']);
+      expect(after.failures[0]!.message).toMatch(/went public at its time, but its slot is kept free for on-camera video \(schedule\.reserved\)[\s\S]*https:\/\/studio\.youtube\.com\/video\/newVideo001\/edit/);
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('public');
+      expect((await publish({at: new Date('2026-11-30T23:41:00Z')})).failures).toEqual([]);
+    });
+
     it('says loudly, once, that a video moved to Skipped too late went public anyway', async () => {
       await uploadMonday();
       moveByHand(MP4, 'Posted', 'Skipped');
