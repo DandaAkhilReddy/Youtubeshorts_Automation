@@ -370,8 +370,9 @@ const hopOf = (play: ScenePlay<ResolvedDiagram>, step: number, from: string, to:
  * language says the same of it: for a badge that reaches an arrow only while its box is drawn larger, the largest
  * the box was drawn, what drew it larger and whether that took the badge onto the head; for a label that meets
  * something on a box only then, what drew the box larger and the first leg of the message's way it happened on;
- * for a stored row that hides a head only then, what drew the box larger and the fewest rows above it when it did.
- * Returns each overlap with those put in.
+ * for the stored rows of a box that hide the head of an arrow only then, what drew the box larger, the first of
+ * them as the author listed their store steps, and the fewest rows above any of them when it did. Returns each
+ * overlap with those put in.
  */
 function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagram>, overlap: Overlap) => Overlap {
   // Each language plays the steps in its own order: a step is known by where the author listed it.
@@ -379,15 +380,15 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
     const listed = (step: number): number => play.visual.steps[step]?.listed ?? step;
     if (overlap.kind === 'badge over arrow') return `badge ${listed(overlap.step)} ${overlap.edge}`;
     if (overlap.kind === 'label crowds') return `label ${listed(overlap.step)} ${JSON.stringify(overlap.covered)}`;
-    if (overlap.kind === 'row over head' && !overlap.atRest) return `row ${overlap.id} ${listed(overlap.step)} ${overlap.edge}`;
+    if (overlap.kind === 'row over head' && !overlap.atRest) return `row ${overlap.id} ${overlap.edge}`;
     return null;
   };
-  const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean; hop: Hop | null; index: number}>();
+  const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean; hop: Hop | null; index: number; row: {listed: number; text: string} | null}>();
   for (const {play, overlaps} of replays) {
     for (const overlap of overlaps) {
       const key = keyOf(play, overlap);
       if (key === null || (overlap.kind !== 'badge over arrow' && overlap.kind !== 'label crowds' && overlap.kind !== 'row over head')) continue;
-      const known = most.get(key) ?? {swell: 1, causes: new Set<SwellCause>(), head: false, hop: null, index: overlap.kind === 'row over head' ? overlap.index : 0};
+      const known = most.get(key) ?? {swell: 1, causes: new Set<SwellCause>(), head: false, hop: null, index: overlap.kind === 'row over head' ? overlap.index : 0, row: null};
       most.set(key, known);
       if (overlap.kind === 'badge over arrow') {
         known.swell = Math.max(known.swell, overlap.swell);
@@ -400,8 +401,13 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
         const hop = hopOf(play, overlap.step, overlap.from, overlap.to);
         if (known.hop === null || hop.order < known.hop.order) known.hop = hop;
       }
-      // How many rows above it a row hid the head with says how many rows leave it: the fewest any language saw.
-      if (overlap.kind === 'row over head') known.index = Math.min(known.index, overlap.index);
+      // How many rows above it a row hid the head with says how many rows leave it: the fewest any language saw. The
+      // row named is the first to do it, as the author listed the steps that store them: the same in every language.
+      if (overlap.kind === 'row over head') {
+        known.index = Math.min(known.index, overlap.index);
+        const listed = overlap.step < 0 ? -1 : (play.visual.steps[overlap.step]?.listed ?? overlap.step);
+        if (known.row === null || (listed >= 0 && (known.row.listed < 0 || listed < known.row.listed))) known.row = {listed, text: overlap.text};
+      }
       for (const cause of overlap.causes) known.causes.add(cause);
     }
   }
@@ -411,7 +417,12 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
     if (!known) return overlap;
     const causes = SWELL_CAUSES.filter((cause) => known.causes.has(cause));
     if (overlap.kind === 'label crowds') return {...overlap, causes, from: known.hop?.from ?? overlap.from, to: known.hop?.to ?? overlap.to};
-    if (overlap.kind === 'row over head') return {...overlap, causes, index: known.index};
+    if (overlap.kind === 'row over head') {
+      // The first row's store step, where this language lists it.
+      const row = known.row;
+      const step = row === null || row.listed < 0 ? -1 : play.visual.steps.findIndex((candidate, index) => (candidate.listed ?? index) === row.listed);
+      return {...overlap, causes, index: known.index, ...(step >= 0 ? {step, text: row!.text} : {})};
+    }
     if (overlap.kind !== 'badge over arrow') return overlap;
     if (overlap.atRest) return {...overlap, swell: known.swell};
     return {...overlap, swell: known.swell, causes, part: overlap.part === 'end' && known.head ? 'head' : overlap.part};

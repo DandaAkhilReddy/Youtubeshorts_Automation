@@ -9,6 +9,7 @@ import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, type Rect} from '../../theme';
+import {alikeRows} from '../alike';
 import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelShown, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
 
@@ -21,10 +22,15 @@ export type DiagramSceneProps = {
   sceneFrames?: number;
   /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
   stripBusy?: readonly StripWindow[];
+  /**
+   * The rows each box stores, by the id of the box, that are set alike with this scene's: those of every scene that
+   * draws its picture (see alike.ts). Its own when left out.
+   */
+  alike?: Readonly<Record<string, readonly string[]>>;
 };
 
 /** Boxes, arrows and messages. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy}) => {
+export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutDiagram(visual, stage), [visual, stage]);
 
@@ -38,12 +44,8 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     return map;
   }, [visual.edges, layout]);
 
-  // Every row each box stores in the scene, so that a design can set them all alike from the first one on.
-  const stored = useMemo(() => {
-    const texts = new Map<string, string[]>();
-    for (const step of visual.steps) if (step.do === 'store') texts.set(step.id, [...(texts.get(step.id) ?? []), step.text]);
-    return texts;
-  }, [visual.steps]);
+  // Every row each box stores in the picture, so that a design can set them all alike from the first one on.
+  const stored = useMemo(() => alike ?? alikeRows(visual), [alike, visual]);
 
   const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames});
   const s = layout.scale;
@@ -130,7 +132,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             changed={node.changed}
             badge={node.badge}
             rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
-            storedTexts={stored.get(node.id)}
+            storedTexts={stored[node.id]}
             mark={node.mark}
             markAt={layout.marks[node.id]}
           />

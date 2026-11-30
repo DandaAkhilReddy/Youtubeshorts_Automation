@@ -3,6 +3,7 @@ import {Sequence, useCurrentFrame} from 'remotion';
 import type {ResolvedVisual} from '../../core/resolve';
 import type {StripWindow} from '../kit/Callout';
 import type {Rect} from '../theme';
+import type {Alike} from './alike';
 import {DiagramScene} from './diagram/DiagramScene';
 import {LogScene} from './log/LogScene';
 import {playScene} from './play';
@@ -29,10 +30,10 @@ export type SceneVisualProps = {
    */
   continues?: boolean;
   /**
-   * The entries of a log or the keys of a ring that are set alike with this scene's own: those of every scene that
-   * draws its picture (see alike.ts). The scene's own when left out.
+   * The entries of a log, the keys of a ring or the rows the boxes of a diagram store that are set alike with this
+   * scene's own: those of every scene that draws its picture (see alike.ts). The scene's own when left out.
    */
-  alike?: readonly string[];
+  alike?: Alike;
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
@@ -46,16 +47,16 @@ export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, duration
   let content: React.ReactNode;
   switch (shown.type) {
     case 'diagram':
-      content = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} />;
+      content = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} alike={alike?.rows} />;
       break;
     case 'sequence':
       content = <SequenceScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} />;
       break;
     case 'ring':
-      content = <RingScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike} />;
+      content = <RingScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} />;
       break;
     case 'log':
-      content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike} />;
+      content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} />;
       break;
   }
   if (early > 0) {

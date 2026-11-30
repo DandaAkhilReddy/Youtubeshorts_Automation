@@ -170,11 +170,29 @@ const headAt = (curve: Curve, end: 'start' | 'finish'): [Point, Point, Point] =>
  * its sides (design/sketch/Wire.tsx, `headSideReach`: 3.9 px). The first design fills the triangle exactly.
  * tests/scenes/lint.test.ts holds every template to it.
  *
- * A badge is tested against the triangle grown by this much (`headInk`). A note is tested on the triangle's corners,
- * as before: growing the head changes what a note covers only beside a back corner of a head, where its strokes end
- * short of the back, and where the whiteboard rounds the corner of a note's sheet by 12 px or more.
+ * A badge is tested against the triangle grown by this much (`headInk`). A note is tested against the triangle and
+ * the two strokes beside its sides, which end short of its back (`noteOverHead`).
  */
 export const HEAD_REACH = 3.9;
+
+/**
+ * Where the line of the bolder stroke the whiteboard goes over an arrowhead with ends at the furthest from its point,
+ * in px: this far back along the arrow and this far out to either side, where the longest such stroke (13.9 px) ends
+ * at the widest spread (28 degrees, design/sketch/Wire.tsx). The ink of a head that is outside its triangle, black
+ * or bolder, is within `HEAD_REACH` of the two lines from the point to there (the black strokes are a pixel longer and
+ * a pixel thinner): none of it is beside the back corners. tests/scenes/lint.test.ts holds every head the whiteboard
+ * draws to it.
+ */
+export const HEAD_STROKE_END = {back: 12.29, out: 6.54} as const;
+
+/**
+ * What a note hides of what it is drawn over: its box (`noteBox`) less `inset` px all round, its corners rounded by
+ * `radius` px. The whiteboard lays a note on a sheet 1.6 px in from its box, its edge wavering by 0.6 px, its corners
+ * rounded by 12 px or more; where it smooths its edge it can come out up to about a pixel further, which in rows and
+ * circles of boxes, under hundreds of note texts, never covered a stroke of a head that this sheet clears. The first
+ * design's note is as large as its box, its corners rounded by 16 px.
+ */
+export const NOTE_SHEET = {inset: 1, radius: 12} as const;
 
 /**
  * All a design may ink of an arrowhead: its triangle with the two sides moved out by `HEAD_REACH` and the point
@@ -222,6 +240,46 @@ export function inkDistance(a: Point, b: Point, ink: HeadInk): number {
   const {polygon, tip} = ink;
   const fromPolygon = insideConvex(a, polygon) ? 0 : Math.min(...polygon.map((p, index) => segmentDistance(a, b, p, polygon[(index + 1) % polygon.length]!)));
   return Math.min(fromPolygon, Math.max(0, distanceToSegment(tip, a, b) - HEAD_REACH));
+}
+
+/** How far a segment stays from a box: 0 when it reaches into the box. */
+function segmentToBox(a: Point, b: Point, box: Box): number {
+  if (inside(a, box) || inside(b, box)) return 0;
+  const [x0, x1, y0, y1] = [box.cx - box.w / 2, box.cx + box.w / 2, box.cy - box.h / 2, box.cy + box.h / 2];
+  const corners = [
+    {x: x0, y: y0},
+    {x: x1, y: y0},
+    {x: x1, y: y1},
+    {x: x0, y: y1},
+  ];
+  return Math.min(...corners.map((p, index) => segmentDistance(a, b, p, corners[(index + 1) % 4]!)));
+}
+
+/** Where the strokes of the arrowhead with these corners, point first, end at the furthest (`HEAD_STROKE_END`). */
+export function headStrokeEnds([tip, left, right]: readonly [Point, Point, Point]): [Point, Point] {
+  const back = {x: (left.x + right.x) / 2 - tip.x, y: (left.y + right.y) / 2 - tip.y};
+  const length = Math.hypot(back.x, back.y) || 1;
+  const [ux, uy] = [back.x / length, back.y / length];
+  // Out towards each back corner, square to the arrow.
+  const end = (corner: Point): Point => {
+    const side = (corner.x - tip.x) * -uy + (corner.y - tip.y) * ux > 0 ? 1 : -1;
+    return {x: tip.x + ux * HEAD_STROKE_END.back - uy * side * HEAD_STROKE_END.out, y: tip.y + uy * HEAD_STROKE_END.back + ux * side * HEAD_STROKE_END.out};
+  };
+  return [end(left), end(right)];
+}
+
+/**
+ * Whether a note drawn in `box` hides any of the ink a design may draw of the arrowhead with these corners, point
+ * first: any of its triangle, which the first design fills, or of the strokes the whiteboard draws it with, within
+ * `HEAD_REACH` of the lines from the point to where they end (`headStrokeEnds`). The note hides its sheet
+ * (`NOTE_SHEET`): its box drawn in, shrunk by the rounding of its corners all round and grown back by a disc as large.
+ */
+export function noteOverHead(box: Box, corners: readonly [Point, Point, Point]): boolean {
+  const round = Math.max(0, Math.min(NOTE_SHEET.radius, box.w / 2 - NOTE_SHEET.inset, box.h / 2 - NOTE_SHEET.inset));
+  const core = {cx: box.cx, cy: box.cy, w: Math.max(0, box.w - 2 * (NOTE_SHEET.inset + round)), h: Math.max(0, box.h - 2 * (NOTE_SHEET.inset + round))};
+  if (insideConvex({x: core.cx, y: core.cy}, corners)) return true;
+  if (corners.some((corner, index) => segmentToBox(corner, corners[(index + 1) % 3]!, core) <= round)) return true;
+  return headStrokeEnds(corners).some((end) => segmentToBox(corners[0], end, core) <= round + HEAD_REACH);
 }
 
 /** Whether the label at the middle of an arrow lies on a box: by more than the few pixels a label may touch one with. */
@@ -405,8 +463,9 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
    */
   const crowded = new Map<string, {overlap: Extract<Overlap, {kind: 'label crowds'}>; causes: Set<SwellCause>}>();
   /**
-   * Stored rows that hide the head of an arrow only while their card is drawn larger, by row and arrow: the fewest
-   * rows above it when it did, and what drew the card larger whenever it did.
+   * Stored rows that hide the head of an arrow only while their card is drawn larger, by box and arrow, as a head the
+   * rows hide at rest is: the first of them as the author listed their store steps, the fewest rows above any of
+   * them when it did, and what drew the card larger whenever one did.
    */
   const lowered = new Map<string, {overlap: Extract<Overlap, {kind: 'row over head'}>; causes: Set<SwellCause>}>();
   // The store steps of each box, in the order the state stacks their rows.
@@ -479,13 +538,15 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
             return;
           }
           if (!grown || !triangles.some((head) => hidesHead(grown, head))) return;
-          const key = `${node.id} ${step} ${edge}`;
+          const key = `${node.id} ${edge}`;
           const seen = lowered.get(key) ?? {
             overlap: {kind: 'row over head', step, id: node.id, text: row.text, index, edge, atRest: false, causes: []},
             causes: new Set<SwellCause>(),
           };
           lowered.set(key, seen);
           seen.overlap.index = Math.min(seen.overlap.index, index);
+          const listed = (at: number): number => (at < 0 ? Infinity : (visual.steps[at]?.listed ?? at));
+          if (listed(step) < listed(seen.overlap.step)) Object.assign(seen.overlap, {step, text: row.text});
           for (const cause of causesOf(node)) seen.causes.add(cause);
         });
       });
@@ -534,7 +595,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
       const box = noteBox(note.text, anchor, stage);
       heads.forEach((triangles, index) => {
         if (!arrowThere.has(keyOf(index))) return;
-        if (triangles.some((corners) => corners.some((corner) => inside(corner, box)))) report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'head'});
+        if (triangles.some((corners) => noteOverHead(box, corners))) report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'head'});
         else if (!edges[index]!.both && starts[index]!.some((point) => inside(point, box))) report(`note ${step} arrow ${index}`, {kind: 'note over arrow', step, edge: index, part: 'start'});
       });
       for (const thing of things) if (overlap(box, thing.box)) report(`note ${step} ${nameOf(thing.covered)}`, {kind: 'note over', step, covered: thing.covered});

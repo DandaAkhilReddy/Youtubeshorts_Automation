@@ -157,6 +157,39 @@ const ICONS: Record<NodeKind, React.ReactNode> = {
   ),
 };
 
+/**
+ * How far the lines of each icon reach on its 48 grid, from their middles: a design that draws an icon adds half the
+ * width of its strokes, and whatever else it does to them. tests/scenes/sketch.test.ts reads the shapes above again
+ * and checks every number.
+ */
+export const ICON_LINES: Readonly<Record<NodeKind, {x0: number; y0: number; x1: number; y1: number}>> = {
+  user: {x0: 8, y0: 8, x1: 40, y1: 42},
+  client: {x0: 4, y0: 9, x1: 44, y1: 39},
+  mobile: {x0: 14, y0: 5, x1: 34, y1: 43},
+  server: {x0: 7, y0: 7, x1: 41, y1: 41},
+  service: {x0: 8, y0: 5, x1: 40, y1: 43},
+  worker: {x0: 5, y0: 5, x1: 43, y1: 43},
+  database: {x0: 9, y0: 5, x1: 39, y1: 43},
+  storage: {x0: 8, y0: 6, x1: 40, y1: 43},
+  cache: {x0: 11, y0: 4, x1: 37, y1: 44},
+  queue: {x0: 3, y0: 12, x1: 45, y1: 36},
+  broker: {x0: 6, y0: 6, x1: 42, y1: 42},
+  loadbalancer: {x0: 6, y0: 4, x1: 42, y1: 42},
+  gateway: {x0: 7, y0: 7, x1: 41, y1: 41},
+  cdn: {x0: 6, y0: 6, x1: 42, y1: 42},
+  dns: {x0: 6, y0: 5, x1: 42, y1: 43},
+  cloud: {x0: 5.13, y0: 9.99, x1: 45.47, y1: 38.02},
+  lock: {x0: 10, y0: 7, x1: 38, y1: 42},
+  clock: {x0: 6, y0: 6, x1: 42, y1: 42},
+  llm: {x0: 5, y0: 5, x1: 43, y1: 43},
+  agent: {x0: 4, y0: 4, x1: 44, y1: 40},
+  mcp: {x0: 11, y0: 5, x1: 40, y1: 40},
+  tool: {x0: 6.7, y0: 6.51, x1: 41.46, y1: 41.4},
+  file: {x0: 12, y0: 5, x1: 37, y1: 43},
+  key: {x0: 7, y0: 16, x1: 43, y1: 32},
+  box: {x0: 7, y0: 5, x1: 41, y1: 43},
+};
+
 export const KindIcon: React.FC<{kind: NodeKind; size: number; color: string; strokeWidth?: number}> = ({
   kind,
   size,

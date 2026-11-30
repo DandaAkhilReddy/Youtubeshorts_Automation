@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
+import {sceneStartSeconds} from '../../src/core/resolve';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
+import {estimateTiming} from '../../src/core/timing';
 import {storyboardLanguages} from '../../src/core/validate';
 import {HOOK_MAX_WORDS, HOOK_MOTION_BY_S, MAX_QUIET_S} from '../../src/llm/guide';
 import {formatFindings, reviewStoryboard} from '../../src/llm/review';
@@ -27,7 +29,7 @@ const KNOWN_FINDINGS: Record<string, string[]> = {
   'load-balancing.json': [
     'IMPROVE youtube.hi.title: the title is 80 characters',
     'IMPROVE youtube.te.title: the title is 79 characters',
-    'IMPROVE scenes[0].narration.hi: nothing moves until about 4.0 seconds in',
+    'IMPROVE scenes[0].narration.hi: in Hindi, nothing moves until about 4.0 seconds in',
     // 5.2 s on the estimated timing, but 4.8 s on the Hindi take that is recorded and produced (out/load-balancing/hi/timing.json):
     // the video keeps to the limit, and moving {scale} would change the storyboard of three finished videos for an estimate.
     'IMPROVE scenes[3].narration.hi: in Hindi, nothing new happens on screen for about 5 seconds, from 43s to 48s',
@@ -170,6 +172,82 @@ describe('reviewStoryboard', () => {
     expect(report(still, ['en'])).toContain('the first scene has no steps, so the opening is a still picture');
   });
 
+  it(`asks another language to put the marker of the first step on one of its first words, when only that language moves late`, () => {
+    // The Hindi of the opening says {one} on the last word of its first sentence: the English moves at once, the Hindi
+    // seconds later. Its writer may only change words: the marker that fires the first step is the one to move.
+    const late = edit((b) => {
+      b.scenes[0]!.narration.hi = narrationWithMovedCue('hi', 'one', 'later');
+    });
+    expect(report(late, ['en', 'te'])).toBe('');
+    expect(report(late)).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[0\\]\\.narration\\.hi: in Hindi, nothing moves until about \\d+\\.\\d seconds in\\. Something must move within the first ${HOOK_MOTION_BY_S} seconds: ` +
+          `put \\{one\\} on one of its first four or five words, keeping the markers in the order of the English$`,
+      ),
+    );
+    // Followed, the advice ends it.
+    expect(report(edit((b) => {
+      b.scenes[0]!.narration.hi = narration('hi');
+    }))).toBe('');
+
+    // When the first step fires at a share of the opening, no word decides when anything moves, in any language: the
+    // finding stays on the picture, naming the language, and the Hindi writer is not asked to mend it.
+    const shared = edit((b) => {
+      const visual = b.scenes[0]!.visual;
+      if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'one' ? {...step, at: '@40%'} : step));
+      for (const language of all) b.scenes[0]!.narration[language] = b.scenes[0]!.narration[language]!.replace('{one}', '');
+    });
+    const lines = report(shared).split('\n').filter((line) => /nothing moves/.test(line));
+    expect(lines).toEqual([
+      expect.stringMatching(/^IMPROVE scenes\[0\]\.narration\.en: nothing moves until about \d+\.\d seconds in\. Something must move .*: put a cue marker on one of the first four or five words and fire a step from it$/),
+      expect.stringMatching(/^IMPROVE scenes\[0\]\.visual: in Hindi, nothing moves until about \d+\.\d seconds in\. Something must move .*: put a cue marker on one of the first four or five words and fire a step from it$/),
+      expect.stringMatching(/^IMPROVE scenes\[0\]\.visual: in Telugu, nothing moves until about \d+\.\d seconds in\. /),
+    ]);
+
+    // When the first step fires at a share of the opening that comes in time in English, and only this Hindi, whose
+    // opening is longer, moves late, the first marker is not the one to move: on an early word, {two} would fire its
+    // step before the one at 12%, out of the order they play in in English. That step comes sooner only as the whole
+    // opening is said more briefly, which is the Hindi writer's to do.
+    const atShare = (hindi: string): Storyboard =>
+      edit((b) => {
+        const visual = b.scenes[0]!.visual;
+        if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'one' ? {...step, at: '@12%'} : step));
+        for (const language of all) b.scenes[0]!.narration[language] = b.scenes[0]!.narration[language]!.replace('{one}', '');
+        b.scenes[0]!.narration.hi = hindi;
+      });
+    const longer = narration('hi', undefined, 1.2).replace('{one}', '');
+    expect(report(atShare(longer), ['en', 'te'])).toBe('');
+    const told = report(atShare(longer));
+    expect(told).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[0\\]\\.narration\\.hi: in Hindi, nothing moves until about \\d+\\.\\d seconds in\\. Something must move within the first ${HOOK_MOTION_BY_S} seconds: ` +
+          `say all of "problem" more briefly, in \\d+\\.\\d seconds or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\): ` +
+          `its first step fires at 12% of the scene, which no word decides, so it comes sooner only as the whole scene does, not only the words before it$`,
+      ),
+    );
+    // In what order the step at 12% and the step of {two} play, in a language.
+    const order = (board: Storyboard, language: 'en' | 'hi'): string[] => {
+      const says = estimateTiming(board, language).scenes[0]!;
+      const share = says.start + 0.12 * (says.end - says.start);
+      return says.cueTimes.two! < share ? ['two', '@12%'] : ['@12%', 'two'];
+    };
+    expect(order(atShare(longer), 'en')).toEqual(['@12%', 'two']);
+    // Followed to the letter, the last words of the opening left out until it is said in the seconds named: it moves in
+    // time, and the two steps play in the order of the English.
+    const most = Number(/in (\d+\.\d) seconds or less/.exec(told)![1]);
+    let opening = longer;
+    for (let says = estimateTiming(atShare(opening), 'hi').scenes[0]!; says.end - says.start > most; says = estimateTiming(atShare(opening), 'hi').scenes[0]!) {
+      opening = `${opening.replace(/\.$/, '').split(' ').slice(0, -1).join(' ').replace(/[,.]$/, '')}.`;
+    }
+    expect(report(atShare(opening))).toBe('');
+    expect(order(atShare(opening), 'hi')).toEqual(['@12%', 'two']);
+    // The marker put on an early word instead, as the finding used to ask: the opening moves in time, but {two} plays first.
+    const sentences = longer.split('. ');
+    const early = [sentences[0]!.replace(/^(\S+ \S+) /, '$1 {two}'), sentences[1]!.replace('{two}', ''), ...sentences.slice(2)].join('. ');
+    expect(report(atShare(early))).not.toMatch(/nothing moves/);
+    expect(order(atShare(early), 'hi')).toEqual(['two', '@12%']);
+  });
+
   it(`points at a stretch of more than ${MAX_QUIET_S} seconds with nothing new on screen, quoting what is said`, () => {
     const quiet = storyboard(['en']);
     const visual = quiet.scenes[2]!.visual;
@@ -303,10 +381,37 @@ describe('reviewStoryboard', () => {
     expect(report(sooner)).toMatch(still('scenes[1].narration.hi', 'Put {three} on an earlier word'));
   });
 
-  it('asks the narration of a language to say more briefly a stretch that no marker bounds and only that language leaves still', () => {
+  it('names the marker that the English fires inside a stretch no marker bounds, which this language fires outside it', () => {
+    // In "failure" the first and the third step fire at a share of the scene. The English says {two} between them; this
+    // Hindi says it on the last word of the third sentence, after the third step: from the first step to the third
+    // nothing new happens in Hindi for seconds longer than five. {two} coming back into that stretch is what mends it.
+    const sentences = narration('hi').replace(/\{(one|three)\}/g, '').split('. ');
+    const third = sentences[2]!.split(' ');
+    third[third.length - 1] = `{two}${third[third.length - 1]}`;
+    const later = [sentences[0], sentences[1]!.replace('{two}', ''), third.join(' '), sentences[3]].join('. ');
+    const shares = (hindi: string): Storyboard =>
+      edit((b) => {
+        const visual = b.scenes[2]!.visual;
+        if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'one' ? {...step, at: '@5%'} : step.at === 'three' ? {...step, at: '@55%'} : step));
+        for (const language of all) b.scenes[2]!.narration[language] = b.scenes[2]!.narration[language]!.replace(/\{(one|three)\}/g, '');
+        b.scenes[2]!.narration.hi = hindi;
+      });
+    expect(report(shares(later), ['en', 'te'])).toBe('');
+    expect(report(shares(later))).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[2\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Put \\{two\\} on an earlier word, so that it comes in this stretch as it does in the English, keeping the markers in the order of the English \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+    // Followed, the advice ends it.
+    expect(report(shares(narration('hi').replace(/\{(one|three)\}/g, '')))).toBe('');
+  });
+
+  it('asks the narration of a language to say a whole scene more briefly when a stretch between two shares of it is still in that language only', () => {
     // In "failure" the highlight and the second message fire at a share of the scene instead of on a word, and this
     // Hindi says the scene in more words than the English: the stretch between them is longer in Hindi only, and no
-    // marker can move to end it. The words can be fewer, which is the Hindi writer's to do.
+    // marker can move to end it. It is 35% of the scene, however long the scene is said: saying only its own words
+    // more briefly shortens it by a third of that. The scene is what has to be shorter, which is the Hindi writer's to do.
     const shares = (scale: number): Storyboard =>
       edit((b) => {
         const visual = b.scenes[2]!.visual;
@@ -315,14 +420,168 @@ describe('reviewStoryboard', () => {
         b.scenes[2]!.narration.hi = narration('hi', ['one', 'two', 'three', 'four'], scale).replace(/\{(two|three)\}/g, '');
       });
     expect(report(shares(1.3), ['en', 'te'])).toBe('');
-    expect(report(shares(1.3))).toMatch(
+    const said = report(shares(1.3));
+    expect(said).toMatch(
       new RegExp(
         `^IMPROVE scenes\\[2\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
-          `Say these words more briefly, nearer the \\d+ seconds the English takes over them: no cue marker that could move starts or ends this stretch \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+          `Say all of "failure" more briefly, in \\d+\\.\\d seconds or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\): ` +
+          `no cue marker starts or ends this stretch, which is 35% of the scene and shortens only as the whole scene does \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
       ),
     );
-    // Said as briefly as the English, it is not still for too long.
-    expect(report(shares(1))).toBe('');
+    // Followed to the letter, the scene said in the seconds it names, the stretch ends.
+    const [most, takes] = /in (\d+\.\d) seconds or less \(it takes (\d+\.\d)/.exec(said)!.slice(1).map(Number) as [number, number];
+    expect(most).toBeLessThan(takes);
+    const scale = (1.3 * most) / takes;
+    expect(report(shares(scale))).toBe('');
+    // Only the words of the stretch cut to the English's length, as the advice used to ask: the scene loses a third of
+    // what they lose, and so does the stretch, which stays still for too long.
+    expect(report(shares(1.3 - 0.3 * 0.35))).toMatch(/Say all of "failure" more briefly/);
+  });
+
+  it('asks for the length of the scene a still stretch runs from when it runs from a share of that scene to the next picture', () => {
+    // "calls" sends at 15% and at 50% of the scene, and "store" opens on a picture of its own. This Hindi says "calls" in
+    // twice the English's time: from the second send to the next picture nothing new happens for seconds longer than
+    // five, in Hindi only, and no marker starts or ends that stretch. It is half of "calls", however long that is said,
+    // and the pause before the next picture.
+    const hindi =
+      'App API को एक request भेजता है, और API उसका जवाब तुरंत देता है। फिर app एक और request भेजता है, और API फिर से जवाब देता है, बिना रुके, बिना थके, पूरे दिन, बार बार, लगातार, हर user के लिए।';
+    const crossShare = (calls: string): Storyboard =>
+      storyboardSchema.parse({
+        schemaVersion: 1,
+        topicId: 'cross-share',
+        title: 'Cross Share',
+        kicker: 'Probe',
+        youtube: {
+          en: {title: 'Cross share probe', description: 'Probe.', tags: ['probe'], hashtags: ['#probe']},
+          hi: {title: 'Cross share probe', description: 'Probe.', tags: ['probe'], hashtags: ['#probe']},
+        },
+        scenes: [
+          {
+            id: 'calls',
+            visual: {
+              type: 'diagram',
+              rows: [['p', 'q']],
+              nodes: [
+                {id: 'p', kind: 'client', label: 'App'},
+                {id: 'q', kind: 'server', label: 'API'},
+              ],
+              edges: [{from: 'p', to: 'q'}],
+              steps: [
+                {at: '@15%', do: 'send', path: ['p', 'q']},
+                {at: '@50%', do: 'send', path: ['p', 'q']},
+              ],
+            },
+            narration: {en: 'The app sends a request to the API, and the API answers it right away. Then it sends one more request.', hi: calls},
+          },
+          {
+            id: 'store',
+            visual: {
+              type: 'diagram',
+              rows: [['x'], ['y']],
+              nodes: [
+                {id: 'x', kind: 'database', label: 'DB'},
+                {id: 'y', kind: 'cache', label: 'Cache'},
+              ],
+              edges: [{from: 'x', to: 'y'}],
+              steps: [
+                {at: 'go', do: 'send', path: ['x', 'y']},
+                {at: 'back', do: 'send', path: ['x', 'y']},
+              ],
+            },
+            narration: {
+              en: 'Behind the API sits a database. It {go}copies hot rows into a cache, and the cache {back}answers the next read in a fraction of the time the database would take.',
+              hi: 'API के पीछे एक database है। वो hot rows को {go}cache में copy करता है, और अगली read का जवाब cache {back}तुरंत दे देता है, database से कहीं ज़्यादा तेज़।',
+            },
+          },
+        ],
+      });
+    const still = (board: Storyboard): string[] =>
+      formatFindings(reviewStoryboard(board, {languages: ['en', 'hi']}).findings)
+        .split('\n')
+        .filter((line) => line.includes('nothing new happens'));
+    const said = still(crossShare(hindi));
+    expect(said).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^IMPROVE scenes\\[0\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+            `Say all of "calls" more briefly, in \\d+\\.\\d seconds or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\): ` +
+            `no cue marker starts or ends this stretch, which runs from 50% of "calls" to the start of "store" and shortens only as the whole of "calls" does \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+        ),
+      ),
+    ]);
+    // Followed to the letter, "calls" said in the seconds it names, whichever words are left out, the stretch ends.
+    const most = Number(/in (\d+\.\d) seconds or less/.exec(said[0]!)![1]);
+    const hindiSays = (board: Storyboard): {start: number; end: number; words: Array<{start: number}>} => estimateTiming(board, 'hi').scenes[0]!;
+    for (const leaveOut of [(words: string[]) => words.slice(0, -1), (words: string[]) => words.slice(1)]) {
+      let calls = hindi;
+      while (hindiSays(crossShare(calls)).end - hindiSays(crossShare(calls)).start > most) calls = `${leaveOut(calls.replace(/।$/, '').split(' ')).join(' ').replace(/[,।]$/, '')}।`;
+      expect(still(crossShare(calls))).toEqual([]);
+    }
+    // The advice it used to get, followed to the letter: every word before the stretch kept, and the words in it cut
+    // until they take the seconds the English takes over the stretch. The scene loses only what they lose, and the
+    // stretch, half of it, half of that: it stays still for too long.
+    const english = estimateTiming(crossShare(hindi), 'en');
+    const englishTakes = Math.max(1, Math.round(sceneStartSeconds(english, 1) - (english.scenes[0]!.start + english.scenes[0]!.end) / 2));
+    const half = hindiSays(crossShare(hindi));
+    const first = half.words.findIndex((word) => word.start >= (half.start + half.end) / 2 - 0.01);
+    let calls = hindi;
+    for (let says = hindiSays(crossShare(calls)); says.end - says.words[first]!.start > englishTakes; says = hindiSays(crossShare(calls))) {
+      calls = `${calls.replace(/।$/, '').split(' ').slice(0, -1).join(' ').replace(/[,।]$/, '')}।`;
+    }
+    expect(still(crossShare(calls))).toEqual([expect.stringMatching(/Say all of "calls" more briefly/)]);
+  });
+
+  it('asks the scenes a still stretch runs through across a cut to come nearer the English, with the pause between them at its longest', () => {
+    // From 75% of "spread" to 5% of "failure", which carries the picture on: still for seconds longer than five in this
+    // Hindi only, whose "spread" is long enough that the pauses between scenes are short. Saying the scenes more briefly
+    // leaves more time to share out, and the pause between them grows with it.
+    const across = (spread: string, failure: string): Storyboard =>
+      edit((b) => {
+        const before = b.scenes[1]!.visual;
+        if (before.type === 'diagram') before.steps = before.steps!.map((step) => (step.at === 'four' ? {...step, at: '@75%'} : step));
+        const after = b.scenes[2]!.visual;
+        if (after.type === 'diagram') after.steps = [{at: '@start', do: 'highlight', ids: ['s2'], color: 'green'}, ...after.steps!.map((step) => (step.at === 'one' ? {...step, at: '@5%'} : step))];
+        for (const language of all) {
+          b.scenes[1]!.narration[language] = b.scenes[1]!.narration[language]!.replace('{four}', '');
+          b.scenes[2]!.narration[language] = b.scenes[2]!.narration[language]!.replace('{one}', '');
+        }
+        b.scenes[1]!.narration.hi = spread;
+        b.scenes[2]!.narration.hi = failure;
+      });
+    const spread = narration('hi', undefined, 1.4).replace('{four}', '');
+    const failure = narration('hi').replace('{one}', '');
+    expect(report(across(spread, failure), ['en', 'te'])).toBe('');
+    const said = report(across(spread, failure));
+    expect(said).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[1\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Say all of "spread" more briefly, in \\d+\\.\\d seconds or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\), and all of "failure" in \\d+\\.\\d or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\): ` +
+          `no cue marker starts or ends this stretch, which runs from 75% of "spread" to 5% of "failure" and shortens only as the scenes it runs through do \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+    // Each comes nearer the English, and neither is asked to be shorter than the English is.
+    const asked = [...said.matchAll(/in (\d+\.\d) (?:seconds )?or less \(it takes (\d+\.\d), the English (\d+\.\d)\)/g)].map((match) => match.slice(1).map(Number) as [number, number, number]);
+    expect(asked).toHaveLength(2);
+    for (const [most, takes, englishTakes] of asked) {
+      expect(most).toBeLessThan(takes);
+      expect(most).toBeGreaterThanOrEqual(englishTakes - 0.1);
+    }
+    // Followed to the letter, the last words of each left out until it is said in the seconds it names, the stretch ends.
+    const saysFor = (board: Storyboard, scene: number): number => {
+      const says = estimateTiming(board, 'hi').scenes[scene]!;
+      return says.end - says.start;
+    };
+    const shorter = (text: string): string => `${text.replace(/\.$/, '').split(' ').slice(0, -1).join(' ').replace(/[,.]$/, '')}.`;
+    let [nowSpread, nowFailure] = [spread, failure];
+    while (saysFor(across(nowSpread, nowFailure), 1) > asked[0]![0]) nowSpread = shorter(nowSpread);
+    while (saysFor(across(nowSpread, nowFailure), 2) > asked[1]![0]) nowFailure = shorter(nowFailure);
+    expect(report(across(nowSpread, nowFailure))).toBe('');
+    // The pause between the two grew as the scenes came down: counted as it was, the stretch would not have ended.
+    const pause = (board: Storyboard): number => {
+      const says = estimateTiming(board, 'hi').scenes;
+      return says[2]!.start - says[1]!.end;
+    };
+    expect(pause(across(nowSpread, nowFailure))).toBeGreaterThan(pause(across(spread, failure)) + 0.25);
   });
 
   it('names both markers of a stretch that runs into a later scene when both can move, with the scene of the other one', () => {

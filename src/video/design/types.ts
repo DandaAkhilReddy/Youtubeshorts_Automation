@@ -154,7 +154,7 @@ export type BadgeProps = {box: Box; text: string; color: string; appear: number;
 /** The rows of data a card stores, each in its own box under the card (`dataRowBox`), in the card's own coordinates. */
 export type DataRowsProps = {
   rows: Array<{text: string; appear: number; box: Box}>;
-  /** Every row the card stores in the scene, shown or not yet: a design sets them all alike. */
+  /** Every row the card stores, shown or not yet, in this scene and in every scene that draws it with this one: a design sets them all alike. */
   texts: readonly string[];
   /** The card's own colour, and its size. */
   color: string;
@@ -281,6 +281,11 @@ export type Design = {
   /** The body of a box. It fills the box it is put in and draws `children` inside it. */
   CardShell: React.FC<CardShellProps>;
   CardIcon: React.FC<CardIconProps>;
+  /**
+   * The box all the ink `CardIcon` draws reaches, on every frame, for an icon of `kind` in a square `size` px wide
+   * drawn with `seed`, in the square's own coordinates: what a shell keeps clear of. Without it, the whole square.
+   */
+  iconInk?: (kind: NodeKind, size: number, seed: number) => Box;
   cardInk: (state: {color: string; failed: number; energy: number}) => CardInk;
 
   /** An arrow of a diagram. SVG: it is drawn inside a <g>. */
