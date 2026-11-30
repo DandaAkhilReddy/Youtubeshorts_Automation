@@ -357,7 +357,8 @@ const hopOf = (play: ScenePlay<ResolvedDiagram>, step: number, from: string, to:
  * What the replays of a scene found that depends on when things happen, taken over all of them, so that every
  * language says the same of it: for a badge that reaches an arrow only while its box is drawn larger, the largest
  * the box was drawn, what drew it larger and whether that took the badge onto the head; for a label that meets
- * something on a box only then, what drew the box larger and the first leg of the message's way it happened on.
+ * something on a box only then, what drew the box larger and the first leg of the message's way it happened on;
+ * for a stored row that hides a head only then, what drew the box larger and the fewest rows above it when it did.
  * Returns each overlap with those put in.
  */
 function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagram>, overlap: Overlap) => Overlap {
@@ -366,14 +367,15 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
     const listed = (step: number): number => play.visual.steps[step]?.listed ?? step;
     if (overlap.kind === 'badge over arrow') return `badge ${listed(overlap.step)} ${overlap.edge}`;
     if (overlap.kind === 'label crowds') return `label ${listed(overlap.step)} ${JSON.stringify(overlap.covered)}`;
+    if (overlap.kind === 'row over head' && !overlap.atRest) return `row ${listed(overlap.step)} ${overlap.edge}`;
     return null;
   };
-  const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean; hop: Hop | null}>();
+  const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean; hop: Hop | null; index: number}>();
   for (const {play, overlaps} of replays) {
     for (const overlap of overlaps) {
       const key = keyOf(play, overlap);
-      if (key === null || (overlap.kind !== 'badge over arrow' && overlap.kind !== 'label crowds')) continue;
-      const known = most.get(key) ?? {swell: 1, causes: new Set<SwellCause>(), head: false, hop: null};
+      if (key === null || (overlap.kind !== 'badge over arrow' && overlap.kind !== 'label crowds' && overlap.kind !== 'row over head')) continue;
+      const known = most.get(key) ?? {swell: 1, causes: new Set<SwellCause>(), head: false, hop: null, index: overlap.kind === 'row over head' ? overlap.index : 0};
       most.set(key, known);
       if (overlap.kind === 'badge over arrow') {
         known.swell = Math.max(known.swell, overlap.swell);
@@ -386,6 +388,8 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
         const hop = hopOf(play, overlap.step, overlap.from, overlap.to);
         if (known.hop === null || hop.order < known.hop.order) known.hop = hop;
       }
+      // How many rows above it a row hid the head with says how many rows leave it: the fewest any language saw.
+      if (overlap.kind === 'row over head') known.index = Math.min(known.index, overlap.index);
       for (const cause of overlap.causes) known.causes.add(cause);
     }
   }
@@ -395,6 +399,7 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
     if (!known) return overlap;
     const causes = SWELL_CAUSES.filter((cause) => known.causes.has(cause));
     if (overlap.kind === 'label crowds') return {...overlap, causes, from: known.hop?.from ?? overlap.from, to: known.hop?.to ?? overlap.to};
+    if (overlap.kind === 'row over head') return {...overlap, causes, index: known.index};
     if (overlap.kind !== 'badge over arrow') return overlap;
     if (overlap.atRest) return {...overlap, swell: known.swell};
     return {...overlap, swell: known.swell, causes, part: overlap.part === 'end' && known.head ? 'head' : overlap.part};
@@ -456,10 +461,16 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
       }
       case 'row over head': {
         // A row further down than the first goes with fewer rows; the first, only with a box that nothing ends under.
+        // One that hides the head only while its box swells does so again each time the box swells: the same holds.
         const elsewhere = circle ? 'under a box that no arrow ends under' : 'under a box in the bottom row, which no arrow enters from below';
+        const row = `the stored row ${quote(found.text)} under ${quote(found.id)}`;
+        const arrow = `the head of the arrow between ${ends(found.edge)}`;
         findings.push({
           path: found.step >= 0 ? stepPath(found.step) : `${path}.edges[${found.edge}]`,
-          fact: `the stored row ${quote(found.text)} under ${quote(found.id)} hides the head of the arrow between ${ends(found.edge)}`,
+          // Hidden only while the box is drawn larger: what draws it larger, and when, explains it.
+          ...(found.atRest
+            ? {fact: `${row} hides ${arrow}`}
+            : {fact: `${row} crowds ${arrow}`, explanation: `it hides the head while ${quote(found.id)} is drawn a little larger, ${swellsWhen(found.causes)}`}),
           advice: found.index > 0 ? `Keep to ${plural(found.index, 'stored row')} under ${quote(found.id)}, or store them ${elsewhere}.` : `Store the rows ${elsewhere}.`,
         });
         break;

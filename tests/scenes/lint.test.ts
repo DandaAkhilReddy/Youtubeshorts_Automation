@@ -685,6 +685,36 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     expect(warnings(tower(2, down.map((edge) => (edge.to === 'db' ? {...edge, hidden: true} : edge))))).toEqual([]);
   });
 
+  it('warns about a stored row that hides the head of an arrow only while its box swells, and names what swells it', () => {
+    // The review's probe: three rows, two jobs stored under the queue, and a message from the API landing on it. A
+    // row is drawn with its box, so while the box swells the second row hangs lower, over the head of the arrow down.
+    const queue = (stored: number, ...steps: NonNullable<Extract<Visual, {type: 'diagram'}>['steps']>): Visual => ({
+      type: 'diagram',
+      rows: [['p'], ['q'], ['r']],
+      nodes: [
+        {id: 'p', kind: 'server', label: 'API'},
+        {id: 'q', kind: 'server', label: 'Queue'},
+        {id: 'r', kind: 'server', label: 'Worker'},
+      ],
+      edges: [
+        {from: 'p', to: 'q'},
+        {from: 'q', to: 'r'},
+      ],
+      steps: [...['job 17', 'job 18'].slice(0, stored).map((text) => ({at: '@start', do: 'store' as const, id: 'q', text})), ...steps],
+    });
+    const lands = {at: '@40%', do: 'send' as const, path: ['p', 'q']};
+    expect(warnings(queue(2, lands))).toEqual([
+      'scenes[0].visual.steps[1]: the stored row "job 18" under "q" crowds the head of the arrow between "q" and "r": it hides the head while "q" is drawn a little larger, as it is for a moment when a message reaches it. Keep to 1 stored row under "q", or store them under a box in the bottom row, which no arrow enters from below.',
+    ]);
+    // At rest the head shows, and the advice works: with one row it shows while the box swells too.
+    expect(warnings(queue(2))).toEqual([]);
+    expect(warnings(queue(1, lands))).toEqual([]);
+    // Whatever swells the box is named; a message that only leaves it swells nothing there.
+    expect(warnings(queue(2, {at: '@40%', do: 'pulse', ids: ['q']})).join('\n')).toMatch(/hides the head while "q" is drawn a little larger, as it is for a moment when a pulse step pings it\./);
+    expect(warnings(queue(2, {at: '@40%', do: 'set', id: 'q', color: 'amber'})).join('\n')).toMatch(/hides the head while "q" is drawn a little larger, as it is for a moment when a set step changes it\./);
+    expect(warnings(queue(2, {at: '@40%', do: 'send', path: ['q', 'r']}))).toEqual([]);
+  });
+
   it('says when a box drawn larger reaches a message label passing it, and what to move', () => {
     // Two rows of the largest boxes; the server is told of its new tool as the request for its tools comes down.
     const pair = (...steps: NonNullable<Extract<Visual, {type: 'diagram'}>['steps']>): Visual => ({

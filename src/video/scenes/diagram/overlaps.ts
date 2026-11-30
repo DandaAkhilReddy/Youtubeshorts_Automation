@@ -65,8 +65,12 @@ export type Overlap =
    * other than the label's own message; none, when only that did (landing on a box it goes on from).
    */
   | {kind: 'label crowds'; step: number; label: string; from: string; to: string; covered: Covered; owner: string; causes: SwellCause[]}
-  /** A row stored under a box (the `index`-th shown there, put there by `step`) over the head of an arrow: see `hidesHead`. */
-  | {kind: 'row over head'; step: number; id: string; text: string; index: number; edge: number}
+  /**
+   * A row stored under a box (the `index`-th shown there, put there by `step`) over the head of an arrow: see
+   * `hidesHead`. `atRest` is false when it hides the head only while the box is drawn larger, as everything on a card
+   * is drawn with it; `causes` is then what drew it larger whenever it did.
+   */
+  | {kind: 'row over head'; step: number; id: string; text: string; index: number; edge: number; atRest: boolean; causes: SwellCause[]}
   | {kind: 'arrow behind box'; edge: number; box: string}
   | {kind: 'arrow through title'; edge: number; group: string}
   | {kind: 'arrow labels'; edge: number; other: number}
@@ -341,6 +345,11 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
    * that thing is, and what drew the card larger whenever the label reached it then.
    */
   const crowded = new Map<string, {overlap: Extract<Overlap, {kind: 'label crowds'}>; causes: Set<SwellCause>}>();
+  /**
+   * Stored rows that hide the head of an arrow only while their card is drawn larger, by row and arrow: the fewest
+   * rows above it when it did, and what drew the card larger whenever it did.
+   */
+  const lowered = new Map<string, {overlap: Extract<Overlap, {kind: 'row over head'}>; causes: Set<SwellCause>}>();
   // The store steps of each box, in the order the state stacks their rows.
   const storeSteps = new Map<string, number[]>();
   visual.steps.forEach((step, index) => {
@@ -400,11 +409,24 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
         // A row hangs where the arrows between its box and the row below run, so it can hide the head of one: of an
         // arrow that comes up into its box, or of the arrow down to the box beneath when the rows are close. Every
         // arrow down from its box starts under it, which is where rows hang; while the head shows, it still says
-        // where the arrow goes. Tested at rest: a row swells with its card only for a moment.
+        // where the arrow goes. A row is drawn with its card, so while the card swells it hangs lower and is wider,
+        // and it can hide the head of the arrow down only then: for a moment, as when a message lands on the box.
+        const step = stored[stored.length - rows.length + index] ?? -1;
+        const grown = swell > 1 ? swollen(box, card, swell) : null;
         heads.forEach((triangles, edge) => {
-          if (!arrowThere.has(keyOf(edge)) || !triangles.some((head) => hidesHead(box, head))) return;
-          const step = stored[stored.length - rows.length + index] ?? -1;
-          report(`row ${node.id} head ${edge}`, {kind: 'row over head', step, id: node.id, text: row.text, index, edge});
+          if (!arrowThere.has(keyOf(edge))) return;
+          if (triangles.some((head) => hidesHead(box, head))) {
+            report(`row ${node.id} head ${edge}`, {kind: 'row over head', step, id: node.id, text: row.text, index, edge, atRest: true, causes: []});
+            return;
+          }
+          if (!grown || !triangles.some((head) => hidesHead(grown, head))) return;
+          const seen = lowered.get(`${step} ${edge}`) ?? {
+            overlap: {kind: 'row over head', step, id: node.id, text: row.text, index, edge, atRest: false, causes: []},
+            causes: new Set<SwellCause>(),
+          };
+          lowered.set(`${step} ${edge}`, seen);
+          seen.overlap.index = Math.min(seen.overlap.index, index);
+          for (const cause of causesOf(node)) seen.causes.add(cause);
         });
       });
       const at = layout.marks[node.id];
@@ -492,6 +514,12 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
   // What a label meets while a card is drawn larger is said only of what it never meets at rest. No cause: its own message.
   for (const [key, seen] of crowded) {
     if (!found.has(key)) report(key, {...seen.overlap, causes: SWELL_CAUSES.filter((cause) => seen.causes.has(cause))});
+  }
+  // A head that rows hide only while their card is drawn larger is said only of a box and arrow it never is at rest.
+  // Whatever swells a card is one of the causes, so none found would be a mistake here: then name them all.
+  for (const [key, seen] of lowered) {
+    if (found.has(`row ${seen.overlap.id} head ${seen.overlap.edge}`)) continue;
+    report(`row swell ${key}`, {...seen.overlap, causes: SWELL_CAUSES.filter((cause) => seen.causes.size === 0 || seen.causes.has(cause))});
   }
 
   for (const [key, seen] of badged) {
