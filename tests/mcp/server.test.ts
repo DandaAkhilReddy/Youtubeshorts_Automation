@@ -9,6 +9,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Storyboard} from '../../src/core/storyboard';
+import {generateStoryboard} from '../../src/llm/generate';
 import {createServer, type ServerDeps} from '../../src/mcp/server';
 import {PATHS, outputPaths, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
@@ -18,6 +19,14 @@ import {fakeYoutube} from '../youtube/fake';
 import {buildNarrationScript} from '../../src/tts/take';
 import {TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, takeFolderName, type ScratchProject} from '../pipeline/project';
 import {filesIn, makeWeek, weekConfig} from '../pipeline/weekFixture';
+
+// The model is never asked anything here: write_storyboard gets the storyboard a test hands it, and any other call fails.
+vi.mock('../../src/llm/generate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/llm/generate')>()),
+  generateStoryboard: vi.fn(async () => {
+    throw new Error('A test asked the model for a storyboard without handing it one.');
+  }),
+}));
 
 type Reply = {isError: boolean; text: string; json: Record<string, unknown>; images: number};
 
@@ -164,6 +173,34 @@ describe('save_storyboard', () => {
     const reported = await call('get_storyboard', {topicId: TOPIC});
     expect(reported.json.valid).toBe(false);
     expect(reported.json.issues).toEqual([expect.objectContaining({level: 'error', path: 'made video 2099-01-05-1-hi', message: expect.stringMatching(/^the Hindi video of Mon 5 Jan 19:00 \(week 2099-W02, approved\)/)})]);
+  });
+});
+
+describe('write_storyboard', () => {
+  beforeEach(() => {
+    vi.mocked(generateStoryboard).mockClear();
+  });
+
+  it('saves nothing save_storyboard would refuse: a draft that a made video still to go out no longer matches', async () => {
+    // The weekly schedule made a Hindi video from the storyboard as it is, approved and waiting for its time.
+    makeWeek(weekConfig(project.config, 'UC_test'), [{topicId: TOPIC, date: '2099-01-05', language: 'hi', folder: 'Approved'}], '2099-W02');
+    const saved = fs.readFileSync(storyboardPath(TOPIC), 'utf8');
+    // The model's draft has another hook, which every language shows.
+    vi.mocked(generateStoryboard).mockResolvedValueOnce({storyboard: {...sampleStoryboard(), hook: 'One server is never enough.'}, attempts: 1, warnings: []});
+    const refused = await call('write_storyboard', {topicId: TOPIC, overwrite: true, day: '2099-01-05'});
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toMatch(/^Not saved/);
+    expect(refused.text).toMatch(/made video 2099-01-05-1-hi: the Hindi video of Mon 5 Jan 19:00 \(week 2099-W02, approved\) was made from another version of this storyboard and is still to go out/);
+    expect(fs.readFileSync(storyboardPath(TOPIC), 'utf8')).toBe(saved);
+    // A draft that changes only another language's narration leaves what that video shows and says as it was: it is saved.
+    const english = sampleStoryboard();
+    english.scenes[0]!.narration.en = english.scenes[0]!.narration.en.replace(/\s+\S+$/u, '.');
+    vi.mocked(generateStoryboard).mockResolvedValueOnce({storyboard: english, attempts: 1, warnings: []});
+    const written = await call('write_storyboard', {topicId: TOPIC, overwrite: true, day: '2099-01-05'});
+    expect(written.isError).toBe(false);
+    expect(written.json.saved).toBe(path.join('content', 'storyboards', `${TOPIC}.json`));
+    expect(fs.readFileSync(storyboardPath(TOPIC), 'utf8')).toBe(`${JSON.stringify(english, null, 2)}\n`);
+    expect(vi.mocked(generateStoryboard).mock.calls.map(([input]) => `${input.topic.id} ${input.day}`)).toEqual([`${TOPIC} 2099-01-05`, `${TOPIC} 2099-01-05`]);
   });
 });
 

@@ -294,7 +294,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Write a storyboard with the model',
       description:
-        'Have the configured Claude model write the storyboard for a curriculum topic in every configured language, validate it and save it. Needs model credentials (see README). An agent that can write the storyboard itself should instead read get_storyboard_guide and call save_storyboard.',
+        'Have the configured Claude model write the storyboard for a curriculum topic in every configured language, validate it and save it. Needs model credentials (see README). An agent that can write the storyboard itself should instead read get_storyboard_guide and call save_storyboard. Nothing is saved that save_storyboard would refuse, such as a change that a made video of the weekly schedule still to go out no longer matches.',
       inputSchema: {
         topicId,
         overwrite: z.boolean().optional().describe('Replace an existing storyboard (default false)'),
@@ -315,8 +315,13 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         if (fs.existsSync(file) && !overwrite) return failed(`A storyboard for "${id}" already exists. Pass overwrite: true to replace it.`);
         const {generateStoryboard} = await import('../llm/generate');
         const result = await generateStoryboard({topic, languages: config.languages, config, day: publishedOn});
+        // Nothing save_storyboard refuses is written here either: above all a change that a made video still to go out no
+        // longer matches, which the publish job would refuse, so that video would be missed.
+        const bytes = Buffer.from(`${JSON.stringify(result.storyboard, null, 2)}\n`);
+        const checked = withWaitingVideos(withPersonaProblems(inspectStoryboard(result.storyboard, config.languages), config, loadLedger()), waitingContext(config.schedule), bytes);
+        if (!checked.ok) return failed(`Not saved: ${fs.existsSync(file) ? `${relative(file)} is as it was` : 'nothing was written'}. The storyboard the model wrote does not pass the checks save_storyboard makes:\n${formatIssues(checked.issues)}`);
         fs.mkdirSync(path.dirname(file), {recursive: true});
-        fs.writeFileSync(file, `${JSON.stringify(result.storyboard, null, 2)}\n`);
+        fs.writeFileSync(file, bytes);
         return text({saved: relative(file), attempts: result.attempts, narrators: result.storyboard.persona ?? {}, castFor: publishedOn, warnings: result.warnings});
       }),
   );
