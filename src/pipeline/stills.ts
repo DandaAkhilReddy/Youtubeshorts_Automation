@@ -13,6 +13,7 @@ import type {TemplateId} from '../core/brand';
 import type {Language} from '../core/languages';
 import {resolveStoryboard, type RenderProps} from '../core/resolve';
 import type {VoiceTiming} from '../core/timing';
+import {validateStoryboard, type ValidationResult} from '../core/validate';
 import {narrationTakeKey} from '../tts/narrate';
 import {narrationPace, paceOf} from '../tts/persona';
 import {stageFor, type Rect} from '../video/theme';
@@ -82,4 +83,14 @@ export async function stills(topicId: string, request: StillsRequest, config: Co
   const files = await deps.renderStills(props, frames, folder);
   deps.log(`Timing: ${timing.source}. ${reason}`);
   return files;
+}
+
+/**
+ * How scripts/stills.ts checks the storyboard file it draws frames of, in `language`, as previewOf checks a topic's:
+ * at the pace of each narrator's voice, and with a narration whose take is recorded, or whose video is out, held to
+ * that take rather than to the estimate (`voicedAlready`), since nothing is voiced for a preview. A pace written after
+ * the take stops no preview; a narration still to be voiced has to fit the estimate.
+ */
+export function checkPreviewFile(input: unknown, language: Language, config: Config): ValidationResult {
+  return validateStoryboard(input, {pace: paceOf(config), voiced: voicedAlready([language], 'silent', config)});
 }
