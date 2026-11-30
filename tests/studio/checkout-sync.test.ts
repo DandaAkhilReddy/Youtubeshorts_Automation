@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import {ROOT} from './support';
+import {gitEnvironment, ROOT} from './support';
 
 const SCRIPT = path.join(ROOT, 'scripts', 'studio-sync-checkout.sh');
 
@@ -22,16 +22,8 @@ afterEach(() => {
   fs.rmSync(base, {recursive: true, force: true});
 });
 
-const gitEnv = {
-  GIT_AUTHOR_NAME: 'test',
-  GIT_AUTHOR_EMAIL: 'test@example.invalid',
-  GIT_COMMITTER_NAME: 'test',
-  GIT_COMMITTER_EMAIL: 'test@example.invalid',
-  GIT_CONFIG_NOSYSTEM: '1',
-};
-
 function git(cwd: string, ...args: string[]): string {
-  const result = spawnSync('git', args, {cwd, encoding: 'utf8', env: {...process.env, ...gitEnv, HOME: base}});
+  const result = spawnSync('git', args, {cwd, encoding: 'utf8', env: gitEnvironment(base)});
   if (result.status !== 0) throw new Error(`git ${args.join(' ')}: ${result.stderr}`);
   return result.stdout.trim();
 }
@@ -73,13 +65,13 @@ function setUp(): {shared: string; owner: string} {
 }
 
 function sync(cwd: string, env: Record<string, string> = {}) {
-  return spawnSync('sh', [SCRIPT], {cwd, encoding: 'utf8', env: {...process.env, ...gitEnv, HOME: base, GH_TOKEN: '', ...env}});
+  return spawnSync('sh', [SCRIPT], {cwd, encoding: 'utf8', env: gitEnvironment(base, {GH_TOKEN: '', ...env})});
 }
 
 describe('bringing the shared checkout up to date', () => {
   it('is something a plain pull cannot do once the week is merged', () => {
     const {shared} = setUp();
-    const pull = spawnSync('git', ['pull', '--ff-only'], {cwd: shared, encoding: 'utf8', env: {...process.env, ...gitEnv, HOME: base}});
+    const pull = spawnSync('git', ['pull', '--ff-only'], {cwd: shared, encoding: 'utf8', env: gitEnvironment(base)});
     expect(pull.status).not.toBe(0);
     expect(pull.stderr).toMatch(/overwritten/);
   });

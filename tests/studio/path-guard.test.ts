@@ -9,8 +9,8 @@ import {execFileSync, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {afterEach, describe, expect, it} from 'vitest';
-import {read, ROOT} from './support';
+import {afterAll, afterEach, beforeAll, describe, expect, it} from 'vitest';
+import {gitEnvironment, read, ROOT} from './support';
 
 const shells = ['sh', 'bash', 'zsh'].filter((shell) => spawnSync('sh', ['-c', `command -v ${shell}`]).status === 0);
 
@@ -19,8 +19,15 @@ afterEach(() => {
   for (const dir of made.splice(0)) fs.rmSync(dir, {recursive: true, force: true});
 });
 
+/** A home of the tests' own: git here reads none of the configuration of whoever runs them (gitEnvironment). */
+let home = '';
+beforeAll(() => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-paths-home-'));
+});
+afterAll(() => fs.rmSync(home, {recursive: true, force: true}));
+
 function git(dir: string, ...args: string[]): string {
-  return execFileSync('git', args, {cwd: dir, encoding: 'utf8', env: {...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid'}});
+  return execFileSync('git', args, {cwd: dir, encoding: 'utf8', env: gitEnvironment(home)});
 }
 
 function put(file: string, text: string): void {
@@ -59,7 +66,7 @@ function pullRequest(dir: string, change: (dir: string) => void, stage?: (dir: s
 
 /** The check as CI runs it on the merge commit: the base branch's script, base against merge. */
 function ciCheck(dir: string, shell: string) {
-  const result = spawnSync(shell, ['-c', 'git show HEAD^1:scripts/studio-check-paths.sh | sh -s -- HEAD^1 HEAD'], {cwd: dir, encoding: 'utf8', env: {...process.env, SHELL: shell}});
+  const result = spawnSync(shell, ['-c', 'git show HEAD^1:scripts/studio-check-paths.sh | sh -s -- HEAD^1 HEAD'], {cwd: dir, encoding: 'utf8', env: gitEnvironment(home, {SHELL: shell})});
   return {status: result.status, out: `${result.stdout}${result.stderr}`};
 }
 

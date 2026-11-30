@@ -2,15 +2,43 @@
  * Readers for the studio package (studio/, docs/PAPERCLIP.md) used by the studio tests.
  * The package is YAML and Markdown; the project has no YAML library, and the package keeps to
  * the small subset Paperclip's own reader understands (studio/.paperclip.yaml says which), so a
- * small reader for that subset is enough here.
+ * small reader for that subset is enough here. Also the environment git runs in for the tests
+ * that work on throwaway repositories.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export const ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const STUDIO = path.join(ROOT, 'studio');
 
 export const read = (relative: string): string => fs.readFileSync(path.join(ROOT, relative), 'utf8');
+
+/**
+ * The environment for git, and for a script that runs git, in a test's throwaway repositories: git as a
+ * fresh machine has it, whatever the machine running the tests is set up with. Nothing of the caller's
+ * git is passed on: no system or global configuration (a developer's may sign every commit with a key
+ * or a helper the test cannot reach, and every commit then fails with "failed to write commit object",
+ * or change what a command prints), no configuration handed down in the environment (`git -c`,
+ * GIT_CONFIG_COUNT), and no repository of the caller's (GIT_DIR and GIT_INDEX_FILE, which are set while
+ * a git hook runs). `home` is a folder of the test's own, for git versions that read the global
+ * configuration from HOME alone. Author and committer are fixed; `extra` comes last.
+ */
+export function gitEnvironment(home: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  return {
+    ...inherited,
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, '.config'),
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: os.devNull,
+    GIT_AUTHOR_NAME: 'test',
+    GIT_AUTHOR_EMAIL: 'test@example.invalid',
+    GIT_COMMITTER_NAME: 'test',
+    GIT_COMMITTER_EMAIL: 'test@example.invalid',
+    ...extra,
+  };
+}
 
 export type Yaml = string | number | boolean | null | Yaml[] | {[key: string]: Yaml};
 export type YamlMap = {[key: string]: Yaml};
