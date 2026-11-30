@@ -319,7 +319,7 @@ describe('generateStoryboard', () => {
       expect(userText(requests[2]!)).toMatch(/IMPROVE scenes\[2\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds.* Put \{three\} on an earlier word/);
     });
 
-    it('gives a narration one round to say more briefly a stretch that no marker bounds and only that language leaves still', async () => {
+    it('gives a narration one round to say more briefly a scene whose stretch between two shares of it only that language leaves still', async () => {
       // In "failure" two steps fire at a share of the scene, not on a word, and this Hindi says the scene in more words
       // than the English: between those two moments the screen is still for longer in Hindi only.
       const shares = (): Storyboard => {
@@ -336,7 +336,7 @@ describe('generateStoryboard', () => {
 
       expect(result.attempts).toBe(3);
       expect(result.warnings).toEqual([]);
-      expect(userText(requests[2]!)).toMatch(/IMPROVE scenes\[2\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds.* Say these words more briefly/);
+      expect(userText(requests[2]!)).toMatch(/IMPROVE scenes\[2\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds.* Say all of "failure" more briefly/);
     });
 
     it('does not send a narration back for a stretch that the picture leaves still in every language', async () => {

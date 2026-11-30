@@ -198,7 +198,8 @@ function hookFindings(storyboard: Storyboard, add: (finding: Finding) => void): 
 type SceneClock = {
   /** Second on the video timeline at which the scene's picture appears. */
   start: number;
-  /** Second at which the scene's narration ends. */
+  /** Seconds at which the scene's narration starts and ends: a percentage of the scene is a share of the time between them. */
+  voiceStart: number;
   voiceEnd: number;
   /** Second at which each step (or sequence message) fires, in the order they are listed. Undefined for a cue the narration lacks. */
   steps: Array<number | undefined>;
@@ -253,6 +254,7 @@ function sceneClocks(storyboard: Storyboard, language: Language, stage: Rect, pa
       : refs.map(() => true);
     return {
       start,
+      voiceStart: sceneTiming.start,
       voiceEnd: sceneTiming.end,
       steps,
       cues: refs.map((ref) => (ref.at.startsWith('@') ? undefined : ref.at)),
@@ -342,6 +344,33 @@ function sceneSaying(clocks: SceneClock[], from: Moment, to: Moment): number {
   return best;
 }
 
+/** How far through the speech of its scene a moment comes, from 0 to 1: the start of the scene and "@start" before any of it, at 0. */
+function shareOf(clock: SceneClock, moment: Moment): number {
+  if (moment.at === 'start') return 0;
+  return Math.min(1, Math.max(0, (moment.seconds - clock.voiceStart) / Math.max(1e-6, clock.voiceEnd - clock.voiceStart)));
+}
+
+/**
+ * A marker the English says between the same two moments as a still stretch of this language, and this language
+ * says before it starts or after it ends: the first that can move that way, and its scene. Where markers share a
+ * word, the one named is the one that can move without passing another.
+ */
+function markerBack(storyboard: Storyboard, language: Language, clocks: SceneClock[], english: EnglishTiming, from: Moment, to: Moment): {scene: number; cue: string; sooner: boolean} | null {
+  const [a, b] = [secondsOn(english.clocks, from), secondsOn(english.clocks, to)].sort((x, y) => x - y) as [number, number];
+  for (const event of english.events) {
+    if (event.cue === undefined || typeof event.at !== 'number' || event.seconds <= a + 1e-6 || event.seconds >= b - 1e-6) continue;
+    const here = secondsOn(clocks, event);
+    // After the stretch in this language, it has to come sooner; before it, later.
+    const sooner = here >= to.seconds - 1e-6;
+    if (!sooner && here > from.seconds + 1e-6) continue;
+    const clock = clocks[event.scene]!;
+    const word = wordOf(clock, here);
+    if (sooner ? word === 0 : word >= clock.words.length - 1) continue;
+    return {scene: event.scene, cue: markerAt(storyboard, language, clocks, {...event, seconds: here}, !sooner) ?? event.cue, sooner};
+  }
+  return null;
+}
+
 /**
  * Where a stretch with nothing new on screen is mended, given the moments that start and end it, and
  * what to do about it.
@@ -359,9 +388,13 @@ function sceneSaying(clocks: SceneClock[], from: Moment, to: Moment): number {
  * and later only if one comes after it. A stretch that runs into a later scene ends on the first marker
  * of that scene, which often sits on its first word; the marker that starts the stretch is then named
  * too, or instead. Where markers share a word, the one named is the one that can move without passing
- * another. When no marker can move, because no word decides when the stretch starts or ends ("@start",
- * "@end", a percentage, the start of a scene) or the marker is on the first or last word of its scene,
- * the words of the stretch are what make it longer than in English, and they can be said more briefly.
+ * another. When no marker that starts or ends the stretch can move, because no word decides when it starts
+ * or ends ("@start", "@end", a percentage, the start of a scene) or the marker is on the first or last word
+ * of its scene, a marker the English says between the same two moments, and this language before or after
+ * them, is named: put back inside the stretch, it splits it, as it does in the English. When there is none,
+ * the words are what make the stretch longer than in English. Between two shares of one scene, it shortens
+ * only as much as the whole scene does, so the advice is the length the scene has to come down to; otherwise
+ * the words of the stretch can be said more briefly.
  */
 function quietPlace(
   storyboard: Storyboard,
@@ -391,6 +424,30 @@ function quietPlace(
   }
   if (sooner !== null) return {path: narration(to.scene), lead, fix: moveMarker(sooner, true)};
   if (later !== null) return {path: narration(from.scene), lead, fix: moveMarker(later, false)};
+  const back = markerBack(storyboard, language, clocks, english, from, to);
+  if (back !== null) {
+    const way = back.sooner ? 'an earlier' : 'a later';
+    return {path: narration(back.scene), lead, fix: `Put {${back.cue}} on ${way} word, so that it comes in this stretch as it does in the English, keeping the markers in the order of the English`};
+  }
+  // Between two shares of one scene, the stretch is that share of however long the scene is said: the scene is
+  // what has to be shorter, as much as the share says.
+  if (from.scene === to.scene) {
+    const clock = clocks[from.scene]!;
+    const takes = clock.voiceEnd - clock.voiceStart;
+    const share = shareOf(clock, to) - shareOf(clock, from);
+    const most = takes - (to.seconds - from.seconds - MAX_QUIET_S) / Math.max(share, 1e-6);
+    if (share > 0 && most > 0) {
+      const englishClock = english.clocks[from.scene]!;
+      const id = storyboard.scenes[from.scene]!.id;
+      return {
+        path: narration(from.scene),
+        lead,
+        fix:
+          `Say all of "${id}" more briefly, in ${(Math.floor(most * 10) / 10).toFixed(1)} seconds or less (it takes ${takes.toFixed(1)}, the English ${(englishClock.voiceEnd - englishClock.voiceStart).toFixed(1)}): ` +
+          `no cue marker starts or ends this stretch, which is ${Math.round(share * 100)}% of the scene and shortens only as the whole scene does`,
+      };
+    }
+  }
   // The English, which leaves the screen still for less, is the length to come nearer: in seconds, when nothing
   // new comes between the same two moments there either.
   const scene = sceneSaying(clocks, from, to);
@@ -461,20 +518,40 @@ function stripFindings(storyboard: Storyboard, language: Language, clocks: Scene
   });
 }
 
+/**
+ * Where the finding that nothing moves at the start goes, and what to do about it. In English, to the narration,
+ * whose writer draws the picture as well: a cue marker on one of the first words, and a step fired from it. In
+ * another language, when the English moves in time, the words of this language hold the first step back, and its
+ * writer, who may only change words, is asked to put the marker of the earliest step a word decides (the first
+ * marker of the opening) on one of its first words. When the English moves late too, or no word of the opening fires
+ * a step, the picture is what keeps still: the finding stays on it, naming the language.
+ */
+function openingPlace(storyboard: Storyboard, language: Language, clocks: SceneClock[], english: EnglishTiming): {path: string; lead: string; fix: string} {
+  const addStep = 'put a cue marker on one of the first four or five words and fire a step from it';
+  if (language === 'en') return {path: 'scenes[0].narration.en', lead: '', fix: addStep};
+  const lead = `in ${LANGUAGE_INFO[language].name}, `;
+  const englishFirst = english.events.find((event) => event.scene === 0);
+  const clock = clocks[0]!;
+  const fired = new Set(clock.cues.filter((cue, index): cue is string => cue !== undefined && clock.seen[index] === true));
+  const marker = parseNarration(storyboard.scenes[0]!.narration[language] ?? '').order.find((cue) => fired.has(cue));
+  if (englishFirst === undefined || englishFirst.seconds > HOOK_MOTION_BY_S || marker === undefined) return {path: 'scenes[0].visual', lead, fix: addStep};
+  return {path: `scenes[0].narration.${language}`, lead, fix: `put {${marker}} on one of its first four or five words, keeping the markers in the order of the English`};
+}
+
 function motionFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], english: EnglishTiming, add: (finding: Finding) => void): void {
   const events = moments(clocks);
   const voiceEnd = clocks[clocks.length - 1]!.voiceEnd;
   const words = clocks.flatMap((clock) => clock.words);
   const first = events.find((event) => event.scene === 0);
   if (first === undefined || first.seconds > HOOK_MOTION_BY_S) {
+    const place = openingPlace(storyboard, language, clocks, english);
     add({
       severity: 'improve',
-      path: `scenes[0].narration.${language}`,
+      path: place.path,
       message:
-        (first === undefined
-          ? 'the first scene has no steps, so the opening is a still picture.'
-          : `nothing moves until about ${first.seconds.toFixed(1)} seconds in.`) +
-        ` Something must move within the first ${HOOK_MOTION_BY_S} seconds: put a cue marker on one of the first four or five words and fire a step from it`,
+        place.lead +
+        (first === undefined ? 'the first scene has no steps, so the opening is a still picture.' : `nothing moves until about ${first.seconds.toFixed(1)} seconds in.`) +
+        ` Something must move within the first ${HOOK_MOTION_BY_S} seconds: ${place.fix}`,
     });
   }
   // Every language: the steps are the same, but each language speaks the words they fire on at its own moments.
