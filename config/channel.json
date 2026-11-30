@@ -8,9 +8,7 @@
     "watermark": "agentchains.ai"
   },
   "languages": [
-    "en",
-    "hi",
-    "te"
+    "en"
   ],
   "voice": {
     "model": "eleven_v4",
@@ -20,7 +18,8 @@
     "voices": {
       "en": {
         "id": "W2IW4V30ewwauqELaemh",
-        "name": "Owner clone"
+        "name": "Owner clone",
+        "clone": true
       },
       "hi": {
         "id": "FZkK3TvQ0pjyDmT8fzIW",

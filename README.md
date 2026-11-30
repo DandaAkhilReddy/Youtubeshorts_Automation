@@ -119,11 +119,11 @@ A template is one file of settings in `src/video/templates/`. Its drawing code i
 
 ## Languages and voices
 
-`config/channel.json` holds the voice per language:
+`config/channel.json` holds the voice per language, and under `languages` the ones the channel publishes in. For now that is English alone, narrated in the owner's own cloned voice; the Hindi and Telugu voices stay in place for their channels, which come later:
 
 | Language | Default voice | Rate scripts are written to |
 |---|---|---|
-| English | Mark - Natural Conversations | 15.8 characters a second |
+| English | Owner clone: the owner's cloned voice, marked `"clone": true` (see [Your own voice](#your-own-voice)) | 15.8 characters a second |
 | Hindi | Bunty - Punchy, Crisp and Reel King | 14.5 characters a second |
 | Telugu | Srinu - Energetic, Confident Telugu | 14.5 characters a second |
 
@@ -189,7 +189,7 @@ The same topic on the same day always gets the same narrator, and from then on t
 
 ### Your own voice
 
-A clone of your own voice in your ElevenLabs account can narrate too. `npm run yts -- voices` lists it with its id and marks it `cloned`; the examples below call it "Owner clone" and write its id as `<your clone's voice id>`. Nothing uses it until you change `config/channel.json`. There are two ways to use it.
+A clone of your own voice in your ElevenLabs account can narrate too. `npm run yts -- voices` lists it with its id and marks it `cloned`; the examples below call it "Owner clone" and write its id as `<your clone's voice id>`. There are two ways to use it; the shipped `config/channel.json` uses the first, with the owner's clone as the English voice.
 
 As the default English voice, set this under `voice.voices`:
 
@@ -352,6 +352,7 @@ content/curriculum.json    ordered topics
 content/storyboards/       one JSON per topic
 content/ledger.json        what has been published (written by the daily and publish jobs)
 content/own-videos.json    videos you posted yourself on a topic (written by "own"), which the series then never makes for that channel
+content/manual-posts.json  the videos handed to the owner to upload by hand, one a day (no command reads it)
 content/weeks/             one record per week (written by the weekly and publish jobs), overrides.json for your own topics
 src/core/                  storyboard schema, validation, cue parsing, 59 s timeline (no Node APIs)
 src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log), layout lint
