@@ -1,13 +1,13 @@
 /**
  * The caption track uploaded with each video (by hand, for now): lines that read exactly as the narration was typed,
- * cut where a reader would pause.
+ * cut where a reader would pause, each up while its words are said.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {LANGUAGES} from '../../src/core/languages';
 import {parseNarration} from '../../src/core/narration';
-import {buildCues} from '../../src/core/srt';
+import {buildCues, type Pause} from '../../src/core/srt';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
 
@@ -112,6 +112,81 @@ describe('the caption track: where a line ends', () => {
       const cues = buildCues(estimateTiming(storyboard, language));
       expect(cues.map((cue) => cue.text).join(' '), language).toBe(storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!).text).join(' '));
       for (const cue of cues) if (cue.text.includes(' ')) expect(Array.from(cue.text).length, `${language} "${cue.text}"`).toBeLessThanOrEqual(42);
+    }
+  });
+});
+
+describe('the caption track: when a line is up', () => {
+  /**
+   * Two sentences as the voice model aligns them: "Then" is put at 3.0 s. `voiceBack` is when the voice really comes
+   * back after the full stop, which the voice track's pause says.
+   */
+  const twoSentences = (voiceBack: number, pauses: Pause[] = [{start: 2.2, end: voiceBack}]) => {
+    const timing: VoiceTiming = {
+      language: 'en',
+      source: 'tts',
+      scenes: [
+        {
+          start: 0.3,
+          end: 4.4,
+          cueTimes: {},
+          words: [
+            {text: 'Your', start: 0.3, end: 0.5},
+            {text: 'app', start: 0.55, end: 0.8},
+            {text: 'runs', start: 0.85, end: 1.1},
+            {text: 'on', start: 1.15, end: 1.25},
+            {text: 'one', start: 1.3, end: 1.5},
+            // The alignment stretches the full stop over the pause.
+            {text: 'server.', start: 1.55, end: 2.9},
+            {text: 'Then', start: 3.0, end: 3.2},
+            {text: 'it', start: 3.25, end: 3.35},
+            {text: 'goes', start: 3.4, end: 3.6},
+            {text: 'viral.', start: 3.65, end: 4.4},
+          ],
+        },
+      ],
+    };
+    return buildCues(timing, [{start: 0, end: 0.36}, ...pauses]);
+  };
+
+  it('brings a line up as its voice comes back after a pause, however late the alignment puts its first word', () => {
+    // The alignment is half a second late: the line comes up with the voice, and the one before is gone by then.
+    const [first, second] = twoSentences(2.5);
+    expect(second!.start).toBe(2.5);
+    expect(first!.end).toBe(2.5);
+    // And a little early: the line waits for the voice.
+    expect(twoSentences(3.1)[1]!.start).toBe(3.1);
+    // The first line comes up as the voice starts, not with the lead-in before it.
+    expect(first!.start).toBe(0.36);
+  });
+
+  it('keeps the alignment when the voice track has no pause there to go by', () => {
+    // No pause at all; one too short to be more than a consonant; one before the word before it; one ending long after.
+    for (const pauses of [[], [{start: 2.45, end: 2.5}], [{start: 1.2, end: 1.5}], [{start: 2.2, end: 3.4}]]) {
+      expect(twoSentences(0, pauses)[1]!.start, JSON.stringify(pauses)).toBe(3);
+    }
+  });
+
+  it('takes a pause broken by a click or a breath for one pause', () => {
+    expect(twoSentences(0, [{start: 2.2, end: 2.5}, {start: 2.52, end: 2.7}])[1]!.start).toBe(2.7);
+  });
+
+  it('leaves a line that starts inside running speech where the alignment puts it, whatever silence is near', () => {
+    // "on the same machine," follows "land" with no punctuation: a silence before it is a stop or a breath, not a pause.
+    const timing = spoken('Thousands of requests land on the same machine, the CPU maxes out, and it dies.');
+    const on = timing.scenes[0]!.words[4]!;
+    const cues = buildCues(timing, [{start: on.start - 0.3, end: on.start - 0.1}]);
+    expect(cues[1]!.text).toBe('on the same machine,');
+    expect(cues[1]!.start).toBe(on.start);
+  });
+
+  it('never has two lines up at once, nor a line before the one before it is', () => {
+    for (const voiceBack of [2.3, 2.6, 2.95, 3.1]) {
+      const cues = twoSentences(voiceBack);
+      for (let i = 1; i < cues.length; i++) {
+        expect(cues[i]!.start).toBeGreaterThan(cues[i - 1]!.start);
+        expect(cues[i - 1]!.end).toBeLessThanOrEqual(cues[i]!.start);
+      }
     }
   });
 });

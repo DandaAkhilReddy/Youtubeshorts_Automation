@@ -50,6 +50,38 @@ export function writeWav(file: string, channels: Float32Array[], sampleRate = SA
   fs.writeFileSync(file, buffer);
 }
 
+/**
+ * The samples of a 16-bit PCM WAV at `SAMPLE_RATE`, such as `writeWav` writes, with its channels mixed down to one.
+ * Null for any other file.
+ */
+export function readWavMono(file: string): Float32Array | null {
+  const bytes = fs.readFileSync(file);
+  if (bytes.length < 12 || bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WAVE') return null;
+  let channels = 0;
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const id = bytes.toString('ascii', at, at + 4);
+    const size = bytes.readUInt32LE(at + 4);
+    const body = at + 8;
+    if (id === 'fmt ') {
+      const pcm = bytes.readUInt16LE(body) === 1 && bytes.readUInt32LE(body + 4) === SAMPLE_RATE && bytes.readUInt16LE(body + 14) === 16;
+      if (!pcm) return null;
+      channels = bytes.readUInt16LE(body + 2);
+    } else if (id === 'data') {
+      if (channels < 1) return null;
+      const frames = Math.floor(Math.min(size, bytes.length - body) / (2 * channels));
+      const samples = new Float32Array(frames);
+      for (let frame = 0; frame < frames; frame++) {
+        let sum = 0;
+        for (let channel = 0; channel < channels; channel++) sum += bytes.readInt16LE(body + 2 * (frame * channels + channel));
+        samples[frame] = sum / channels / 32768;
+      }
+      return samples;
+    }
+    at = body + size + (size % 2);
+  }
+  return null;
+}
+
 /** Root-mean-square level in dBFS over a range of samples. Silence returns -Infinity. */
 export function rmsDb(samples: Float32Array, start = 0, end = samples.length): number {
   let sum = 0;

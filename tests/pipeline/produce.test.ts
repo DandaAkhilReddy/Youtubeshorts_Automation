@@ -5,6 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {writeWav} from '../../src/audio/pcm';
+import {SAMPLE_RATE, TOTAL_SAMPLES} from '../../src/core/constants';
 import {storyboardSchema} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
 import {narrationFingerprint, previewTiming, type SavedTiming} from '../../src/pipeline/inspect';
@@ -44,6 +46,32 @@ describe('a narrated run', () => {
     expect(report.storyboardLanguageSha256).not.toBe(languageFingerprint(sampleStoryboard(), 'en'));
     expect(report.videoSha256).toBe(sha256File(out.video));
     expect(unpublishableReason(TOPIC, 'hi')).toBeNull();
+  });
+
+  it('brings a line of the caption track up as its voice comes back, by the voice track it laid out', async () => {
+    // A take whose alignment puts the first word of every scene 0.2 s after its voice is heard.
+    const {stages} = fakeStages();
+    let timing: VoiceTiming | null = null;
+    stages.narrate = async (options) => {
+      timing = {...estimateTiming(options.storyboard, options.language), source: 'tts'};
+      const track = new Float32Array(TOTAL_SAMPLES);
+      for (const scene of timing.scenes) {
+        for (let i = Math.round((scene.start - 0.2) * SAMPLE_RATE); i < Math.round(scene.end * SAMPLE_RATE); i++) track[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+      }
+      writeWav(options.outputFile, [track]);
+      return {voiceFile: options.outputFile, timing, stats: NARRATION_STATS, warnings: []};
+    };
+    await produce('cached', stages);
+
+    const seconds = (stamp: string): number => {
+      const [h, m, s, ms] = stamp.split(/[:,]/).map(Number) as [number, number, number, number];
+      return h * 3600 + m * 60 + s + ms / 1000;
+    };
+    const starts = [...fs.readFileSync(outputPaths(TOPIC, 'hi').captions, 'utf8').matchAll(/^(\S+) --> /gm)].map((match) => seconds(match[1]!));
+    for (const scene of timing!.scenes) {
+      expect(starts.some((start) => Math.abs(start - (scene.start - 0.2)) < 0.025)).toBe(true);
+      expect(starts).not.toContain(Math.round(scene.start * 1000) / 1000);
+    }
   });
 
   it('saves the timing together with the narration it was measured from', async () => {

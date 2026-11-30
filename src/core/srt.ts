@@ -23,6 +23,9 @@ const stamp = (seconds: number): string => {
 
 export type SrtCue = {start: number; end: number; text: string};
 
+/** A stretch of the voice track in which nobody speaks, in seconds on the video's timeline. */
+export type Pause = {start: number; end: number};
+
 const wordSet = (list: string): ReadonlySet<string> => new Set(list.split(/\s+/u).filter((word) => word !== ''));
 
 /**
@@ -158,29 +161,76 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
   return starts.map((from, index) => units.slice(from, starts[index + 1] ?? n));
 }
 
+/** A pause at least this long is one between words, not the silence of a stop consonant inside a word. */
+const MIN_PAUSE_SECONDS = 0.08;
+/** Pauses this close together are one: a click or a breath between them is not the voice coming back. */
+const PAUSE_GAP_SECONDS = 0.04;
+/** How much later than the alignment says a word starts its voice may come back and still be waited for. */
+const LATE_VOICE_SECONDS = 0.15;
+
+/**
+ * When the voice is heard saying `first`, the first word of a cue that starts where the narration pauses: as the last
+ * pause of the voice track that ends after `after` and before the alignment's time for the word (or a little after
+ * it) ends, or at the alignment's time when there is no such pause.
+ *
+ * The voice model's alignment can put the start of a word that follows a pause up to about half a second after the
+ * voice comes back (it stretches the punctuation and the space before it), and now and then a little before. A cue
+ * that came up by the alignment would come up late, and the one before it would stay on screen while the next line
+ * is already being said. `after` is the start of the word before, or of the cue before when that came up later, so
+ * that a cue never comes up on the voice of a word it does not hold.
+ */
+function heardFrom(first: TimedWord, after: number, pauses: readonly Pause[]): number {
+  const ends = pauses.filter((pause) => pause.end - pause.start >= MIN_PAUSE_SECONDS && pause.end > after && pause.end <= first.start + LATE_VOICE_SECONDS).map((pause) => pause.end);
+  return ends.length > 0 ? Math.max(...ends) : first.start;
+}
+
 /**
  * Group words into subtitle cues: a sentence at a time, cut where a reader would pause when it is too long for one
  * cue (`cutSentence`). A cue reads exactly as the narration was typed. Punctuation typed as a word of its own stays
  * in the cue of its word, as on the burned-in pages (captionWords), so no cue is a lone "।" or "...", but keeps its
- * space: "It works — until", "Reads & writes". A cue comes up when its first word is said.
+ * space: "It works — until", "Reads & writes".
+ *
+ * A cue comes up when its first word is said: by the alignment, or, given the `pauses` of the voice track, when the
+ * voice comes back after the pause before it, for a cue that starts a scene or follows the end of a clause or a
+ * sentence (`heardFrom`); one that starts inside running speech keeps the alignment's time. It goes when its last
+ * word has been said, and not before it has been up for `MIN_CUE_SECONDS`, unless the next cue comes up sooner: two
+ * cues are never up at once.
  */
-export function buildCues(timing: VoiceTiming): SrtCue[] {
-  const cues: SrtCue[] = [];
+export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = []): SrtCue[] {
+  /** The cues as units of words, with whether each starts where the narration pauses. */
+  const pieces: Array<{units: TimedWord[]; atPause: boolean}> = [];
   for (const scene of timing.scenes) {
     let sentence: TimedWord[] = [];
     const flush = (): void => {
       if (sentence.length === 0) return;
       for (const units of cutSentence(sentence, timing.language)) {
-        cues.push({start: units[0]!.start, end: units[units.length - 1]!.end, text: units.map((unit) => unit.text).join(' ')});
+        const before = pieces[pieces.length - 1]?.units.at(-1);
+        pieces.push({units, atPause: before === undefined || CLAUSE_END.test(before.text) || SENTENCE_END.test(before.text)});
       }
       sentence = [];
     };
+    const sceneStart = pieces.length;
     for (const unit of captionWords(scene.words, ' ')) {
       sentence.push(unit);
       if (SENTENCE_END.test(unit.text)) flush();
     }
     flush();
+    // A scene always starts after a pause, whatever the one before ended with.
+    if (pieces[sceneStart]) pieces[sceneStart]!.atPause = true;
   }
+
+  const joined: Pause[] = [];
+  for (const pause of [...pauses].sort((a, b) => a.start - b.start)) {
+    const last = joined[joined.length - 1];
+    if (last && pause.start - last.end <= PAUSE_GAP_SECONDS) last.end = Math.max(last.end, pause.end);
+    else joined.push({start: pause.start, end: pause.end});
+  }
+  const cues: SrtCue[] = [];
+  pieces.forEach(({units, atPause}, index) => {
+    const after = Math.max(pieces[index - 1]?.units.at(-1)?.start ?? 0, cues.at(-1)?.start ?? 0);
+    const start = atPause ? heardFrom(units[0]!, after, joined) : units[0]!.start;
+    cues.push({start, end: units[units.length - 1]!.end, text: units.map((unit) => unit.text).join(' ')});
+  });
   // Keep cues readable and never overlapping.
   for (let i = 0; i < cues.length; i++) {
     const cue = cues[i]!;
@@ -190,8 +240,9 @@ export function buildCues(timing: VoiceTiming): SrtCue[] {
   return cues;
 }
 
-export function buildSrt(timing: VoiceTiming): string {
-  return buildCues(timing)
+/** The caption track as a SubRip file. Pass the `pauses` of the voice track when it is at hand (`buildCues`). */
+export function buildSrt(timing: VoiceTiming, pauses: readonly Pause[] = []): string {
+  return buildCues(timing, pauses)
     .map((cue, index) => `${index + 1}\n${stamp(cue.start)} --> ${stamp(cue.end)}\n${cue.text}\n`)
     .join('\n');
 }
