@@ -163,7 +163,7 @@
         ]
       },
       "narration": {
-        "en": "A trajectory eval compares it with a {ref}reference, the calls you expect. {exact}Exact match wants the same calls in the same order: {strict}strict, so keep it for regression tests."
+        "en": "A trajectory eval compares it with a {ref}reference, the calls you expect. {exact}Exact match wants the same calls in the same order: {strict}strict, good for regression tests."
       }
     },
     {
@@ -278,7 +278,7 @@
         ]
       },
       "narration": {
-        "en": "Run it {again}again, and it also {seat}checks the seat map. Exact match {fails}fails, but in-order match {passes}passes: every expected call in order, extras allowed. {any}Any-order match ignores order too."
+        "en": "Run it {again}again, and it also {seat}checks the seat map. Exact match {fails}fails, but in-order match {passes}passes: every expected call in order, extras allowed. {any}Any-order match passes too, whatever the order."
       }
     },
     {
@@ -489,14 +489,14 @@
         ]
       },
       "narration": {
-        "en": "But several {paths}paths can be valid, so also grade the {outcome}outcome: is there a {paid}paid booking in the database? Pick the match that {fits}fits the task, and {both}check both."
+        "en": "Several {paths}paths can be valid, so also grade the {outcome}outcome: is there a {paid}paid booking in the database? Pick the match that {fits}fits the task, and {both}check both."
       }
     }
   ],
   "youtube": {
     "en": {
       "title": "Four tool calls, one skipped. Would you catch it? | Trajectory Evals",
-      "description": "Real tasks take several tool calls, and the ordered list of calls your agent makes for one task is its trajectory. A trajectory eval compares it with a reference: exact match wants the same calls in the same order, in-order match wants every expected call in order but allows extra ones, and any-order match also ignores the order. Precision is the share of the calls made that were needed, and recall is the share of the needed calls that were made. Several paths can be valid, so also grade the outcome, such as whether a paid booking really exists in the database.\n\nOne concept per video, explained with an animated diagram.",
+      "description": "A trajectory eval compares your agent's trajectory, the ordered list of tool calls it made for one task, with a reference: exact match wants the same calls in the same order, in-order match keeps the order but allows extra calls, and any-order match also ignores the order. Precision is the share of the calls made that were needed, and recall is the share of the needed calls that were made. Several paths can be valid, so also grade the outcome, such as whether a paid booking really exists in the database.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "trajectory evals",
         "trajectory evaluation",
