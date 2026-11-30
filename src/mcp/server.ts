@@ -19,11 +19,10 @@ import {z} from 'zod';
 import {ensureProxyAwareNode} from '../bootstrap';
 import {TOTAL_FRAMES} from '../core/constants';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
-import {resolveStoryboard} from '../core/resolve';
 import {formatIssues, storyboardJsonSchema} from '../core/validate';
 import {TEMPLATE_IDS} from '../core/brand';
-import {brandFor, loadConfig} from '../pipeline/config';
-import {formatInspection, inspectStoryboard, missingLanguagesNote, previewTiming, storyboardStatus} from '../pipeline/inspect';
+import {loadConfig} from '../pipeline/config';
+import {formatInspection, inspectStoryboard, missingLanguagesNote, storyboardStatus} from '../pipeline/inspect';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
 import {episodeNumber, isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic} from '../pipeline/topics';
 import {withPersonaProblems} from '../tts/persona';
@@ -265,12 +264,10 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         if (storyboard.scenes.some((scene) => scene.narration[lang] === undefined)) {
           return failed(`The storyboard for "${id}" has no ${LANGUAGE_INFO[lang].name} narration yet, so there is nothing to time a ${LANGUAGE_INFO[lang].name} preview by. Preview a language it has, or add narration.${lang} to every scene.`);
         }
-        const out = outputPaths(id, lang);
-        const {narrationTakeKey} = await import('../tts/narrate');
-        const {timing, reason} = previewTiming(storyboard, lang, out.timing, narrationTakeKey(storyboard, lang, config));
-        const props = resolveStoryboard(storyboard, timing, {brand: {...brandFor(config, lang), ...(template ? {template} : {})}, episode: 1});
+        // Drawn and timed as `stills` draws and times them (src/pipeline/stills.ts).
+        const {previewOf} = await import('../pipeline/stills');
+        const {props, timing, reason, folder} = previewOf(id, lang, config, {template, episode: 1});
         const wanted = frames ?? props.scenes.slice(0, 6).map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
-        const folder = template ? outputPaths(id, lang, {sample: template}).stills : out.stills;
         const files = await renderStills(props, wanted, folder, 'preview', 0.5);
         const scenes = props.scenes.map((scene) => ({
           id: scene.id,

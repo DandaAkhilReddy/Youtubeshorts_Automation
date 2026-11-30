@@ -160,6 +160,15 @@ describe('preview_frames', () => {
     expect(reply.json.timingNote).toMatch(/narration changed after the voice take was recorded/);
   });
 
+  it('estimates again once the narration would be voiced as another take: here the channel changed its English voice', async () => {
+    project.config.voice.voices.en = {...project.config.voice.voices.en, id: 'AnotherVoiceId0000000'};
+    project.writeConfig(project.config);
+    const reply = await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100]});
+    expect(reply.isError).toBe(false);
+    expect(reply.json.timing).toBe('estimate');
+    expect(reply.json.timingNote).toMatch(/the narrator, its voice or its settings changed after the voice take was recorded/);
+  });
+
   it('does not reuse the timing of a run without a voice', async () => {
     fs.rmSync(outputPaths(TOPIC, 'en').dir, {recursive: true});
     await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'silent'}, fakeStages().stages);
@@ -244,6 +253,16 @@ describe('verify_short', () => {
     const reply = await call('verify_short', {topicId: TOPIC, language: 'en'});
     expect(reply.json).toMatchObject({ok: true, uploadable: false});
     expect(reply.json.notUploadableBecause).toMatch(/storyboard changed/);
+  });
+
+  it('says a video made with other burned-in captions than the channel has now cannot be uploaded', async () => {
+    project.writeStoryboard(sampleStoryboard());
+    await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'cached'}, fakeStages().stages);
+    project.config.brand.burnCaptions = true;
+    project.writeConfig(project.config);
+    const reply = await call('verify_short', {topicId: TOPIC, language: 'en'});
+    expect(reply.json).toMatchObject({ok: true, uploadable: false});
+    expect(reply.json.notUploadableBecause).toMatch(/has no burned-in captions, and the channel burns them in now/);
   });
 
   it('does not take a preview for the video', async () => {

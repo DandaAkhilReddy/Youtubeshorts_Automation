@@ -84,33 +84,21 @@ program
   .option('-t, --template <name>', `draw them in this template instead of the channel's: ${TEMPLATE_IDS.join(', ')}`, parseTemplate)
   .option('--captions', 'draw them with burned-in captions, whatever the channel says')
   .action(async (topic: string, options: {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean}) => {
-    const {loadConfig, brandFor} = await import('./pipeline/config');
-    const {loadStoryboard} = await import('./pipeline/produce');
-    const {outputPaths} = await import('./pipeline/paths');
-    const {previewTiming} = await import('./pipeline/inspect');
-    const {resolveStoryboard} = await import('./core/resolve');
+    const {loadConfig} = await import('./pipeline/config');
+    const {previewOf} = await import('./pipeline/stills');
     const {renderStills} = await import('./render/render');
     const {loadCurriculumIfPresent} = await import('./pipeline/daily');
     const {episodeNumber} = await import('./pipeline/topics');
-    const {stageFor} = await import('./video/theme');
     const config = loadConfig();
     const curriculum = loadCurriculumIfPresent();
-    const brand = {...brandFor(config, options.language), ...(options.template ? {template: options.template} : {}), ...(options.captions ? {burnCaptions: true} : {})};
-    const {storyboard, warnings} = loadStoryboard(topic, config.languages, {stage: stageFor(brand)});
-    for (const warning of warnings) console.log(`warning: ${warning}`);
-    const out = outputPaths(topic, options.language);
-    const {narrationTakeKey} = await import('./tts/narrate');
-    const {timing, reason} = previewTiming(storyboard, options.language, out.timing, narrationTakeKey(storyboard, options.language, config));
     // The same number `produce` writes in the circle, so a preview frame shows what the video will.
-    const props = resolveStoryboard(storyboard, timing, {brand, episode: curriculum ? episodeNumber(curriculum, topic) : null});
+    const {props, warnings, timing, reason, folder} = previewOf(topic, options.language, config, {template: options.template, captions: options.captions, episode: curriculum ? episodeNumber(curriculum, topic) : null});
+    for (const warning of warnings) console.log(`warning: ${warning}`);
     for (const scene of props.scenes) {
       const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
       console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
     }
     const frames = options.frames ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
-    // Frames in another template, or with captions, are kept apart from the ones in the channel's own look.
-    const sample = options.template || options.captions ? {sample: options.template ?? config.brand.template, captions: options.captions === true} : null;
-    const folder = sample ? outputPaths(topic, options.language, sample).stills : out.stills;
     const files = await renderStills(props, frames, folder);
     console.log(`Timing: ${timing.source}. ${reason}`);
     for (const file of files) console.log(path.relative(process.cwd(), file));

@@ -10,6 +10,7 @@ import type {Issue} from '../../src/core/validate';
 import {inspectStoryboard, storyboardStatus, takeOnlyIssues} from '../../src/pipeline/inspect';
 import {reviewStoryboard} from '../../src/llm/review';
 import {loadStoryboard, produceShort, type ProduceOptions} from '../../src/pipeline/produce';
+import {previewOf} from '../../src/pipeline/stills';
 import {lintIssues, lintStoryboard, type LintIssue} from '../../src/video/lint';
 import {samePicture} from '../../src/video/scenes/carry';
 import {STAGE, STAGE_WITH_CAPTIONS, type Rect} from '../../src/video/theme';
@@ -99,6 +100,22 @@ describe('produce', () => {
       const stage = on ? STAGE_WITH_CAPTIONS : STAGE;
       expect(stagesUsed(), `burnCaptions ${on}`).toEqual([stage, stage, stage]);
     }
+  });
+});
+
+describe('a preview (stills, preview_frames)', () => {
+  it('is checked on the stage it is drawn on: the channel\'s, or the shorter one when it is drawn with captions', () => {
+    burnCaptions(false);
+    previewOf(TOPIC, 'hi', project.config, {episode: 1});
+    expect(stagesUsed()).toEqual([STAGE]);
+    // stills --captions, whatever the channel says.
+    previewOf(TOPIC, 'hi', project.config, {captions: true, episode: 1});
+    expect(stagesUsed()).toEqual([STAGE_WITH_CAPTIONS]);
+    previewOf(TOPIC, 'hi', project.config, {template: 'paper', episode: 1});
+    expect(stagesUsed()).toEqual([STAGE]);
+    burnCaptions(true);
+    previewOf(TOPIC, 'hi', project.config, {episode: 1});
+    expect(stagesUsed()).toEqual([STAGE_WITH_CAPTIONS]);
   });
 });
 

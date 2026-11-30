@@ -109,6 +109,21 @@ describe('publishShort', () => {
     expect(publication.videoId).toBe(NEW_VIDEO_ID);
   });
 
+  it('refuses a video made with other burned-in captions than the channel has now, either way, until it is produced again', async () => {
+    // The video made above has none; the owner turns them on, and the caption track would no longer be all there is.
+    project.config.brand.burnCaptions = true;
+    await expect(publish()).rejects.toThrow(/has no burned-in captions, and the channel burns them in now \(brand\.burnCaptions is true\)[\s\S]*produce load-balancing -l te/);
+    nothingWasSent();
+    await produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'cached'}, fakeStages().stages);
+    // Made with them, and the owner turns them off again: the narration would show twice, burned in and as the track.
+    project.config.brand.burnCaptions = false;
+    await expect(publish()).rejects.toThrow(/has the narration burned in as captions, and the channel has them off now \(brand\.burnCaptions is false\)/);
+    nothingWasSent();
+    project.config.brand.burnCaptions = true;
+    const {publication} = await publish();
+    expect(publication.videoId).toBe(NEW_VIDEO_ID);
+  });
+
   it('takes a video whose report is from before there were templates to be in the first one', async () => {
     // A channel that has kept the first look, as every channel did then.
     project.config.brand.template = 'midnight';
