@@ -11,6 +11,7 @@ import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest'
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {DRAWABLE_CHARS} from '../../src/core/glyphs.gen';
 import {resolveStoryboard} from '../../src/core/resolve';
+import type {NodeKind} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import {design} from '../../src/video/design';
@@ -18,6 +19,7 @@ import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {HAND_LEAST, handSetting} from '../../src/video/design/sketch/faces';
 import {SketchGroupFrame, sketchGroupTitle} from '../../src/video/design/sketch/GroupFrame';
 import {BOIL_FRAMES, EASE, EASE_BEND, boilOf, easedPush, handDash, handLoop, type Stroke} from '../../src/video/design/sketch/hand';
+import {ICON_PASSES} from '../../src/video/design/sketch/Icon';
 import {CLEAR, FIRST_PASS, FLICK_BEND, FLICK_GAP, OUTLINE_BAND, SECOND_LIT, SECOND_PASS, SketchShell, UNDERLINE, flickStrokes, keepOut, shellStrokes, underlineAt, underlineBox, washPatch} from '../../src/video/design/sketch/Shell';
 import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design/sketch/Wire';
 import {labelLoop} from '../../src/video/design/sketch/Writing';
@@ -25,6 +27,7 @@ import type {CardShellProps} from '../../src/video/design/types';
 import {BADGE, CARD, ROW_SIZE, badgeBox, cardIconSize, fitCardText, markSize} from '../../src/video/kit/card';
 import {arrowHeadCorners, route, type Box, type Point} from '../../src/video/kit/geometry';
 import {FACE_INK, INK_ROUNDING, NodeCard, labelSetting, lineInk, nodeCardText} from '../../src/video/kit/NodeCard';
+import {ICON_LINES, KindIcon} from '../../src/video/kit/icons';
 import {seedOf, unit} from '../../src/video/kit/seed';
 import {CALLOUT_CHROME, calloutFontSize, calloutMaxWidth, textWidth, type FontName} from '../../src/video/kit/text';
 import {ARROW_HEAD, GROUP_TITLE_SPACING, dataRowBox, edgeLabelBox, groupTitleBox, layoutDiagram, messageLabelBox, nodeTexts, noteBox} from '../../src/video/scenes/diagram/layout';
@@ -205,7 +208,7 @@ describe('the sketch box', () => {
    * A box as a layout makes it, the text in it as NodeCard (or, for the block of a lane without an icon, LaneLabel)
    * hands it to the shell, and a seed.
    */
-  type Case = {what: string; id: string; scene: string; lane: boolean; w: number; h: number; scale: number; seed: number; text: CardShellProps['text']; label: string; sub?: string; labelMax?: number};
+  type Case = {what: string; id: string; scene: string; lane: boolean; w: number; h: number; scale: number; seed: number; text: CardShellProps['text']; label: string; sub?: string; labelMax?: number; kind?: NodeKind};
 
   /** Every box the layouts make for the committed storyboards and the fixtures, with every text it shows, at the seed it is drawn with. */
   let layoutCases: Case[] | null = null;
@@ -213,10 +216,11 @@ describe('the sketch box', () => {
   const collectLayoutCases = (): Case[] => {
     const files = [...fs.readdirSync('content/storyboards').map((file) => `content/storyboards/${file}`), ...fs.readdirSync('tests/fixtures').filter((file) => file.endsWith('.json')).map((file) => `tests/fixtures/${file}`)];
     const cases = new Map<string, Case>();
-    const add = (file: string, scene: string, id: string, box: Box, scale: number, label: string, sub: string | undefined, labelMax: number, icon: boolean): void => {
+    const add = (file: string, scene: string, id: string, box: Box, scale: number, label: string, sub: string | undefined, labelMax: number, kind: NodeKind | null): void => {
       const what = `${id} "${label}${sub ? ` / ${sub}` : ''}" ${box.w.toFixed(0)}x${box.h.toFixed(0)}@${scale.toFixed(2)} in ${file}`;
-      const text = icon ? nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax}).place : laneText(box.w, box.h, label, labelMax).place;
-      cases.set(what, {what, id, scene, lane: !icon, w: box.w, h: box.h, scale, seed: seedOf(id), text, label, sub, labelMax});
+      // As NodeCard sets it: the ink of its icon where the design draws an icon of its kind, with its seed.
+      const text = kind ? nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax, kind, seed: seedOf(id)}).place : laneText(box.w, box.h, label, labelMax).place;
+      cases.set(what, {what, id, scene, lane: !kind, w: box.w, h: box.h, scale, seed: seedOf(id), text, label, sub, labelMax, ...(kind ? {kind} : {})});
     };
     for (const file of files) {
       const storyboard = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8'))).storyboard;
@@ -224,17 +228,19 @@ describe('the sketch box', () => {
       for (const {visual} of resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: DEFAULT_BRAND, episode: 1}).scenes) {
         if (visual.type === 'diagram') {
           const layout = layoutDiagram(visual, STAGE);
-          for (const t of nodeTexts(visual)) if (layout.boxes[t.id]) add(file, 'diagram', t.id, layout.boxes[t.id]!, layout.scale, t.label, t.sub, layout.labelSize, true);
+          const kinds = new Map(visual.nodes.map((node) => [node.id, node.kind]));
+          for (const t of nodeTexts(visual)) if (layout.boxes[t.id]) add(file, 'diagram', t.id, layout.boxes[t.id]!, layout.scale, t.label, t.sub, layout.labelSize, kinds.get(t.id)!);
         } else if (visual.type === 'sequence') {
           const layout = layoutSequence(visual, STAGE);
-          for (const actor of visual.actors) if (layout.boxes[actor.id]) add(file, 'sequence', actor.id, layout.boxes[actor.id]!, layout.cardScale, actor.label, undefined, layout.labelSize, true);
+          for (const actor of visual.actors) if (layout.boxes[actor.id]) add(file, 'sequence', actor.id, layout.boxes[actor.id]!, layout.cardScale, actor.label, undefined, layout.labelSize, actor.kind);
         } else if (visual.type === 'ring') {
+          // RingScene draws every node as a server.
           const layout = layoutRing(visual, STAGE);
-          for (const node of visual.nodes) if (layout.nodes[node.id]) add(file, 'ring', node.id, layout.nodes[node.id]!, layout.cardScale, node.label, undefined, layout.labelSize, true);
+          for (const node of visual.nodes) if (layout.nodes[node.id]) add(file, 'ring', node.id, layout.nodes[node.id]!, layout.cardScale, node.label, undefined, layout.labelSize, 'server');
         } else {
           const layout = layoutLog(visual, STAGE);
           visual.lanes.forEach((lane, index) => {
-            if (layout.cards[index]) add(file, 'log', lane.id, layout.cards[index]!, layout.scale, lane.label, undefined, layout.labelSize, lane.kind !== undefined);
+            if (layout.cards[index]) add(file, 'log', lane.id, layout.cards[index]!, layout.scale, lane.label, undefined, layout.labelSize, lane.kind ?? null);
           });
         }
       }
@@ -397,15 +403,21 @@ describe('the sketch box', () => {
       ]);
     };
     const shares = new Map<string, number[]>();
-    for (const c of LAYOUT_CASES_OF()) for (const frame of BOILS) shares.set(kindOf(c), [...(shares.get(kindOf(c)) ?? []), apart(c, boilOf(frame))]);
-    // On every kind of box, at its least and on average. It eases out to the outline only where the icon or the text
-    // comes within reach of it: as they do on "MCP Server", whose icon and two lines of label fill its card from 15 px
-    // below its top to 14 px above its bottom, and on the small nodes of a crowded ring, whose icon stands 15 px below
-    // their top and whose name runs to 14 px from their sides and 14 px above their bottom. In the look the owner
-    // chose, whose outline ran along the very edge of the box (and partly past it), the least and the average were
-    // 0.25 and 0.59 on a diagram's boxes, 0.33 and 0.68 on a sequence's actors, 0.41 and 0.74 on a log's blocks and
-    // 0.48 and 0.73 on a ring's nodes, measured the same way at 6f0a81f.
-    const FLOORS: Record<string, readonly [number, number]> = {diagram: [0.2, 0.7], sequence: [0.55, 0.8], ring: [0.25, 0.65], log: [0.55, 0.8], lane: [0.75, 0.85]};
+    for (const c of LAYOUT_CASES_OF()) {
+      for (const frame of BOILS) {
+        // The small nodes of a crowded ring, as well as every ring node.
+        for (const kind of [kindOf(c), ...(c.scene === 'ring' && c.w < 160 ? ['small ring'] : [])]) shares.set(kind, [...(shares.get(kind) ?? []), apart(c, boilOf(frame))]);
+      }
+    }
+    // On every kind of box, at its least and on average. It eases out to the outline only where the ink of the icon or
+    // of the text comes within reach of it: as it does on "MCP Server", whose icon and two lines of label fill its card
+    // from 17 px below its top to 16 px above its bottom, and on the small nodes of a crowded ring, whose icon's ink
+    // stands 19 px below their top and whose name runs to 12 px from their sides and ends 21 px above their bottom. In
+    // the look the owner chose, whose outline ran along the very edge of the box (and partly past it), the least and
+    // the average were 0.25 and 0.59 on a diagram's boxes, 0.33 and 0.68 on a sequence's actors, 0.41 and 0.74 on a
+    // log's blocks and 0.48 and 0.73 on a ring's nodes (0.52 and 0.71 on the small ones), measured the same way at
+    // 6f0a81f.
+    const FLOORS: Record<string, readonly [number, number]> = {diagram: [0.3, 0.78], sequence: [0.5, 0.85], ring: [0.55, 0.85], 'small ring': [0.6, 0.8], log: [0.55, 0.85], lane: [0.75, 0.88]};
     expect([...shares.keys()].sort()).toEqual(Object.keys(FLOORS).sort());
     for (const [kind, [least, mean]] of Object.entries(FLOORS)) {
       const of = shares.get(kind)!;
@@ -521,7 +533,9 @@ describe('the sketch box', () => {
       expect(c.text.bottom, c.what).toBeCloseTo(y + column, 9);
       const expected: Box[] = [];
       if (icon > 0) {
-        expected.push({cx: c.w / 2, cy: y + icon / 2, w: icon, h: icon});
+        // Where the design says the ink of its icon reaches in the square the icon is drawn in, centred across the card.
+        const drawn = design().iconInk!(c.kind!, icon, c.seed);
+        expected.push({cx: (c.w - icon) / 2 + drawn.cx, cy: y + drawn.cy, w: drawn.w, h: drawn.h});
         y += icon + 4;
       }
       for (const text of fitted.label.lines) {
@@ -532,8 +546,6 @@ describe('the sketch box', () => {
       expect(c.text.ink.length, c.what).toBe(expected.length);
       c.text.ink.forEach((box, index) => {
         for (const key of ['cx', 'cy', 'w', 'h'] as const) expect(box[key], `${c.what}: ${key} of box ${index}`).toBeCloseTo(expected[index]![key], 9);
-        // Each takes in the box its line is set in.
-        expect(box.w, c.what).toBeGreaterThanOrEqual(index === 0 && icon > 0 ? icon : 0);
       });
       checked++;
     }
@@ -545,7 +557,7 @@ describe('the sketch box', () => {
       const html = render(
         c.lane
           ? React.createElement(LaneLabel, {...common, kind: null, labelMax: c.labelMax!, failed: 0, shake: 0, glow: 0, glowColor: theme.colors.green})
-          : React.createElement(NodeCard, {...common, kind: 'server', sub: c.sub, labelMax: c.labelMax}),
+          : React.createElement(NodeCard, {...common, kind: c.kind!, sub: c.sub, labelMax: c.labelMax}),
       );
       const {first, second, ring} = shellStrokes({w: c.w, h: c.h, scale: c.scale, seed: c.seed, boil: 0, text: c.text});
       for (const stroke of [first, second, ring!]) expect(html, c.what).toContain(`d="${stroke.d}"`);
@@ -706,6 +718,138 @@ describe('a stroke of the sketch design that makes way for what it keeps clear o
   });
 });
 
+describe('the ink of a box\'s icon, as NodeCard hands it to the shell', () => {
+  /** Points along the lines of an icon's SVG, on its 48 grid: circles, ellipses, rects and paths, arcs included. */
+  function iconLines(markup: string): Point[] {
+    const points: Point[] = [];
+    const attr = (attrs: string, name: string): number => Number(new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1] ?? 0);
+    for (const [, tag, attrs] of markup.matchAll(/<(circle|ellipse|rect|path) ([^>]*?)\/?>/g) as Iterable<[string, string, string]>) {
+      if (tag === 'circle' || tag === 'ellipse') {
+        const [cx, cy] = [attr(attrs, 'cx'), attr(attrs, 'cy')];
+        const [rx, ry] = tag === 'circle' ? [attr(attrs, 'r'), attr(attrs, 'r')] : [attr(attrs, 'rx'), attr(attrs, 'ry')];
+        for (let k = 0; k < 720; k++) points.push({x: cx + rx * Math.cos((k * Math.PI) / 360), y: cy + ry * Math.sin((k * Math.PI) / 360)});
+      } else if (tag === 'rect') {
+        const [x, y, w, h] = [attr(attrs, 'x'), attr(attrs, 'y'), attr(attrs, 'width'), attr(attrs, 'height')];
+        points.push({x, y}, {x: x + w, y}, {x: x + w, y: y + h}, {x, y: y + h});
+      } else points.push(...pathLines(/\bd="([^"]*)"/.exec(attrs)![1]!));
+    }
+    return points;
+  }
+  /** Points along SVG path data of any commands, relative or absolute: lines, cubics, smooth cubics and arcs. */
+  function pathLines(d: string): Point[] {
+    const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e-?\d+)?/g) ?? [];
+    const points: Point[] = [];
+    let [i, cmd, cur, start, control] = [0, '', {x: 0, y: 0} as Point, {x: 0, y: 0} as Point, null as Point | null];
+    const num = (): number => Number(tokens[i++]);
+    while (i < tokens.length) {
+      if (/^[a-zA-Z]$/.test(tokens[i]!)) cmd = tokens[i++]!;
+      const relative = cmd === cmd.toLowerCase();
+      const at = (x: number, y: number): Point => (relative ? {x: cur.x + x, y: cur.y + y} : {x, y});
+      const kind = cmd.toUpperCase();
+      if (kind === 'M') {
+        cur = start = at(num(), num());
+        points.push(cur);
+        cmd = relative ? 'l' : 'L';
+      } else if (kind === 'L') points.push((cur = at(num(), num())));
+      else if (kind === 'H') points.push((cur = {x: relative ? cur.x + num() : num(), y: cur.y}));
+      else if (kind === 'V') points.push((cur = {x: cur.x, y: relative ? cur.y + num() : num()}));
+      else if (kind === 'C' || kind === 'S') {
+        const a = kind === 'C' ? at(num(), num()) : control ? {x: 2 * cur.x - control.x, y: 2 * cur.y - control.y} : cur;
+        const b = at(num(), num());
+        const p = at(num(), num());
+        for (let k = 1; k <= 200; k++) {
+          const [t, u] = [k / 200, 1 - k / 200];
+          points.push({x: u * u * u * cur.x + 3 * u * u * t * a.x + 3 * u * t * t * b.x + t * t * t * p.x, y: u * u * u * cur.y + 3 * u * u * t * a.y + 3 * u * t * t * b.y + t * t * t * p.y});
+        }
+        [control, cur] = [b, p];
+        continue;
+      } else if (kind === 'A') {
+        // From the endpoints to the centre, as the SVG specification does it (no icon turns its ellipses).
+        let [rx, ry] = [Math.abs(num()), Math.abs(num())];
+        num();
+        const [large, sweep] = [num(), num()];
+        const p = at(num(), num());
+        const [x1, y1] = [(cur.x - p.x) / 2, (cur.y - p.y) / 2];
+        const lambda = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
+        if (lambda > 1) [rx, ry] = [rx * Math.sqrt(lambda), ry * Math.sqrt(lambda)];
+        const root = (large !== sweep ? 1 : -1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1) / (rx * rx * y1 * y1 + ry * ry * x1 * x1)));
+        const [cx, cy] = [(root * rx * y1) / ry + (cur.x + p.x) / 2, (-root * ry * x1) / rx + (cur.y + p.y) / 2];
+        const from = Math.atan2((cur.y - cy) / ry, (cur.x - cx) / rx);
+        let turn = Math.atan2((p.y - cy) / ry, (p.x - cx) / rx) - from;
+        if (sweep && turn < 0) turn += 2 * Math.PI;
+        if (!sweep && turn > 0) turn -= 2 * Math.PI;
+        for (let k = 1; k <= 400; k++) points.push({x: cx + rx * Math.cos(from + (turn * k) / 400), y: cy + ry * Math.sin(from + (turn * k) / 400)});
+        cur = p;
+      } else if (kind === 'Z') points.push((cur = start));
+      else throw new Error(`no ${cmd} in ${d}`);
+      control = null;
+    }
+    return points;
+  }
+  const KINDS = Object.keys(ICON_LINES) as NodeKind[];
+
+  it('reads how far the lines of every icon reach from the shapes the kit draws', () => {
+    expect(KINDS.length).toBe(25);
+    for (const kind of KINDS) {
+      const points = iconLines(render(React.createElement(KindIcon, {kind, size: 48, color: '#000'})));
+      const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+      const lines = ICON_LINES[kind];
+      // Every point of every line inside, and the extent as close as a hundredth of the grid.
+      for (const [said, found, outward] of [
+        [lines.x0, Math.min(...xs), -1],
+        [lines.y0, Math.min(...ys), -1],
+        [lines.x1, Math.max(...xs), 1],
+        [lines.y1, Math.max(...ys), 1],
+      ] as const) {
+        expect((said - found) * outward, kind).toBeGreaterThanOrEqual(-1e-9);
+        expect((said - found) * outward, kind).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it('takes in all the ink the sketch draws an icon with: both passes, askew, on every boil', () => {
+    // The icon as SketchIcon draws it: how far it is turned and where its faint pass sits, read from the markup.
+    let checked = 0;
+    for (const kind of KINDS) {
+      const lines = iconLines(render(React.createElement(KindIcon, {kind, size: 48, color: '#000'})));
+      for (const size of [36, 53, 60, 86]) {
+        for (let seed = 0; seed < 12; seed++) {
+          const ink = design().iconInk!(kind, size, seed * 7919);
+          const [x0, x1, y0, y1] = [ink.cx - ink.w / 2, ink.cx + ink.w / 2, ink.cy - ink.h / 2, ink.cy + ink.h / 2];
+          for (const frame of BOILS) {
+            clock.frame = frame;
+            const html = render(React.createElement(design().CardIcon, {kind, size, color: '#000', boxColor: '#000', seed: seed * 7919}));
+            const tilt = (Number(/rotate\((-?[\d.]+)deg\)/.exec(html)![1]) * Math.PI) / 180;
+            const [dx, dy] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(html)!.slice(1).map(Number) as [number, number];
+            const widths = [...html.matchAll(/stroke-width="([\d.]+)"/g)].map((match) => Number(match[1]));
+            expect(widths).toEqual([ICON_PASSES.faint, ICON_PASSES.firm]);
+            for (const [width, offset] of [
+              [ICON_PASSES.firm, {x: 0, y: 0}],
+              [ICON_PASSES.faint, {x: dx, y: dy}],
+            ] as const) {
+              const half = (width * size) / 48 / 2;
+              for (const p of lines) {
+                // On the square, the pass's offset, then the whole set turned about the middle of the square.
+                const [x, y] = [(p.x * size) / 48 + offset.x - size / 2, (p.y * size) / 48 + offset.y - size / 2];
+                const turned = {x: size / 2 + x * Math.cos(tilt) - y * Math.sin(tilt), y: size / 2 + x * Math.sin(tilt) + y * Math.cos(tilt)};
+                expect(Math.min(turned.x - half - x0, x1 - turned.x - half, turned.y - half - y0, y1 - turned.y - half), `${kind} ${size} #${seed} at ${frame}`).toBeGreaterThanOrEqual(-1e-6);
+              }
+            }
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBe(25 * 4 * 12 * 3);
+    clock.frame = 0;
+    // A server's lines leave a sixth of its square empty above and below them: its ink stands that far in, less how far
+    // the faint pass and the tilt take it.
+    const server = design().iconInk!('server', 53, 1);
+    expect(server.cy - server.h / 2).toBeGreaterThan(2.5);
+    expect(server.cy - server.h / 2).toBeLessThan((7 * 53) / 48);
+  });
+});
+
 describe('the ink of a box\'s text, as NodeCard hands it to the shell', () => {
   /** The tables of one face in a bundled WOFF 1.0 file, read the way scripts/gen-fonts.mjs reads them. */
   function fontTables(file: string): Record<string, Buffer> {
@@ -760,6 +904,8 @@ describe('the ink of a box\'s text, as NodeCard hands it to the shell', () => {
     expect(Object.keys(FACE_INK).sort()).toEqual(faces.map(([name]) => name).sort());
     for (const [name, pkg, weights] of faces) {
       const ink = FACE_INK[name];
+      // How far below the baseline each character reaches, at the lowest of the weights; the letters not listed as low.
+      const depth = new Map<string, number>();
       for (const weight of weights) {
         const files = ['latin', 'latin-ext'].map((subset) => `node_modules/@fontsource/${pkg}/files/${pkg}-${subset}-${weight}-normal.woff`).filter((file) => fs.existsSync(file)).map(fontTables);
         const head = files[0]!;
@@ -778,22 +924,40 @@ describe('the ink of a box\'s text, as NodeCard hands it to the shell', () => {
           const advance = tables!.hmtx!.readUInt16BE(Math.min(glyph, tables!.hhea!.readUInt16BE(34) - 1) * 4) / units;
           expect(ink.top, `${name} ${weight}: ${char} up`).toBeGreaterThanOrEqual(yMax - 1e-9);
           expect(ink.bottom, `${name} ${weight}: ${char} down`).toBeGreaterThanOrEqual(-yMin - 1e-9);
+          expect(ink.low[char] ?? ink.flat, `${name} ${weight}: ${char} down, as listed`).toBeGreaterThanOrEqual(-yMin - 1e-9);
+          depth.set(char, Math.max(depth.get(char) ?? -Infinity, -yMin));
           expect(ink.left[char] ?? 0, `${name} ${weight}: ${char} left`).toBeGreaterThanOrEqual(-xMin - 1e-9);
           expect(ink.right[char] ?? 0, `${name} ${weight}: ${char} right`).toBeGreaterThanOrEqual(xMax - advance - 1e-9);
         }
       }
+      // And not by much more: the letters not listed reach to within a thousandth of an em of `flat`, every one listed
+      // to within one of its own depth, which is more than `flat`; the lowest of them is `bottom`.
+      const unlisted = [...depth].filter(([char]) => ink.low[char] === undefined).map(([, d]) => d);
+      expect(ink.flat - Math.max(...unlisted), name).toBeLessThan(0.001 + 1e-9);
+      for (const [char, low] of Object.entries(ink.low)) {
+        expect(low - depth.get(char)!, `${name}: ${char}`).toBeLessThan(0.001 + 1e-9);
+        expect(low, `${name}: ${char}`).toBeGreaterThan(ink.flat);
+      }
+      expect(Math.max(...Object.values(ink.low)), name).toBe(ink.bottom);
     }
   });
 
-  it('takes in a line\'s box, its letters\' reach above, below and past its ends, and the browser\'s rounding', () => {
+  it('takes in a line\'s letters: their reach above its baseline and past its ends, as low as its lowest letter goes, and the browser\'s rounding', () => {
     // A handwritten label: line height 1.08 of the size it was fitted at, drawn up to 1.08 times that.
     const box = lineInk('jumpy q', 'shantell', 45.36, 248, 100, 42 * CARD.lineHeight);
     const baseline = 100 + (42 * CARD.lineHeight) / 2 + ((1.02 - 0.32) / 2) * 45.36;
-    expect(box.cy + box.h / 2).toBeCloseTo(baseline + 0.269 * 45.36 + INK_ROUNDING, 9);
+    // Its lowest letters are the p and the y.
+    expect(box.cy + box.h / 2).toBeCloseTo(baseline + 0.261 * 45.36 + INK_ROUNDING, 9);
     expect(box.cy - box.h / 2).toBeCloseTo(baseline - 1.016 * 45.36 - INK_ROUNDING, 9);
     const across = textWidth('jumpy q', 45.36, 'shantell');
     expect(box.cx - box.w / 2).toBeCloseTo((248 - across) / 2 - 0.035 * 45.36 - INK_ROUNDING, 9);
     expect(box.cx + box.w / 2).toBeCloseTo((248 + across) / 2 + 0.077 * 45.36 + INK_ROUNDING, 9);
+    // A name with no letter that goes below the line ends just under its baseline, well above the bottom of its line.
+    const name = lineInk('node-A-1', 'shantell', 26, 156, 100, 26 * CARD.lineHeight);
+    const under = 100 + (26 * CARD.lineHeight) / 2 + ((1.02 - 0.32) / 2) * 26;
+    expect(name.cy + name.h / 2).toBeCloseTo(under + FACE_INK.shantell.flat * 26 + INK_ROUNDING, 9);
+    expect(name.cy + name.h / 2).toBeLessThan(100 + 26 * CARD.lineHeight);
+    expect(lineInk('node-g-1', 'shantell', 26, 156, 100, 26 * CARD.lineHeight).h - name.h).toBeCloseTo((0.26 - FACE_INK.shantell.flat) * 26, 9);
   });
 });
 

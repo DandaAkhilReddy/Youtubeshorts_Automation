@@ -281,6 +281,11 @@ export type Design = {
   /** The body of a box. It fills the box it is put in and draws `children` inside it. */
   CardShell: React.FC<CardShellProps>;
   CardIcon: React.FC<CardIconProps>;
+  /**
+   * The box all the ink `CardIcon` draws reaches, on every frame, for an icon of `kind` in a square `size` px wide
+   * drawn with `seed`, in the square's own coordinates: what a shell keeps clear of. Without it, the whole square.
+   */
+  iconInk?: (kind: NodeKind, size: number, seed: number) => Box;
   cardInk: (state: {color: string; failed: number; energy: number}) => CardInk;
 
   /** An arrow of a diagram. SVG: it is drawn inside a <g>. */

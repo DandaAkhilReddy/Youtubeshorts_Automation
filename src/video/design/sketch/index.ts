@@ -7,7 +7,7 @@ import {sketchEntrance} from './entrance';
 import {SketchGroupFrame} from './GroupFrame';
 import {SketchHeader} from './Header';
 import {SketchHook} from './Hook';
-import {SketchIcon} from './Icon';
+import {SketchIcon, sketchIconInk} from './Icon';
 import {sketchInk} from './ink';
 import {SketchCommitMarker, SketchLaneName, SketchLogCell, SketchLogMiss, SketchLogTape, SketchReadPointer} from './Log';
 import {SketchPacket} from './Packet';
@@ -36,6 +36,7 @@ export const sketch: Design = {
   EndCard: SketchEndCard,
   CardShell: SketchShell,
   CardIcon: SketchIcon,
+  iconInk: sketchIconInk,
   cardInk: sketchInk,
   Wire: SketchWire,
   Packet: SketchPacket,
