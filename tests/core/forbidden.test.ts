@@ -95,6 +95,10 @@ describe('forbiddenWords', () => {
     for (const text of ['yerripuku', 'yerripooku', 'eripuku', 'erripuku', 'Yerripooku', 'eerripuku', 'errippuku']) {
       expect(forbiddenWords(`Ee design ${text}`), text).toEqual([text]);
     }
+    // "pooku", with its long vowel, after anything, as "పూకు" is refused in Telugu script ("పిచ్చిపూకు", "నీపూకు").
+    for (const text of ['pichipooku', 'picchipooku', 'neepooku', 'Pichipooku', 'pichipuuku']) {
+      for (const language of [undefined, ...LANGUAGES]) expect(forbiddenWords(`Ee design ${text}`, language), `${language}: ${text}`).toEqual([text]);
+    }
     // As in Telugu script, where they always were.
     expect(forbiddenWords('దెంగిన, దెంగెయ్, దెంగేస్తా, దెంగించుకో, యెర్రిపూకు')).toEqual(['దెంగిన', 'దెంగెయ్', 'దెంగేస్తా', 'దెంగించుకో', 'యెర్రిపూకు']);
   });
@@ -105,11 +109,17 @@ describe('forbiddenWords', () => {
       expect(forbiddenWords(text, 'hi'), text).toEqual([]);
       expect(forbiddenWords(text), text).toEqual([]);
     }
+    // Spelled "dengee", "dengein" or "dengay", they pass in Hindi text, which the validator says a field is in.
+    for (const text of ['Aaj hum sikha dengee', 'Hum aapko samjha dengein', 'Hum aapko samjha dengay']) {
+      expect(forbiddenWords(text, 'hi'), text).toEqual([]);
+    }
     // In Telugu text they are the verb ("dengey" its imperative, "దెంగెయ్"), and English has no word spelled so.
-    for (const word of ['denge', 'dengi', 'dengey']) {
+    for (const word of ['denge', 'dengi', 'dengey', 'dengee', 'dengein', 'dengay']) {
       expect(forbiddenWords(`Ee design ni ${word}`, 'te'), word).toEqual([word]);
       expect(forbiddenWords(`The ${word} design`, 'en'), word).toEqual([word]);
     }
+    // The other spellings pass only where the text is known to be Hindi.
+    for (const word of ['dengee', 'dengein', 'dengay']) expect(forbiddenWords(`Hum aapko samjha ${word}`), word).toEqual([word]);
     // The fever and the name are no form of it, in any language.
     for (const language of [undefined, ...LANGUAGES]) expect(forbiddenWords('Dengue fever, dengue’s season, dengues, Deng Xiaoping', language), language).toEqual([]);
   });
@@ -141,6 +151,17 @@ describe('forbiddenWords', () => {
       'What fools the cache is stale data.',
       'You really fool yourself with that dashboard.',
       'You just clown around with prod.',
+      // What deceives them, whatever comes after its "is".
+      'What fools most people is... the cache.',
+      'And what fools most people is... the cache.',
+      'What fools most people is, of course, the word eventually.',
+      'What fools most teams is: the cache.',
+      'What fools them is, of course, the TTL.',
+      // A verb after "can you" or "how do you", even before "and" or "or".
+      'Can you fool or bypass the rate limiter?',
+      'Can you fool and overload a load balancer?',
+      'How do you fool or trick a health check?',
+      'Who do you fool and who do you help?',
     ]) {
       expect(forbiddenWords(text), text).toEqual([]);
     }
@@ -163,6 +184,18 @@ describe('forbiddenWords', () => {
       ['Are you really that stupid?', ['Are you really that stupid']],
       ['Are you just stupid?', ['Are you just stupid']],
       ['Are you that dumb?', ['Are you that dumb']],
+      // The commonest intensifiers, one before "are", and "that" before the insult.
+      ["You're very stupid.", ["You're very stupid"]],
+      ['You are very dumb.', ['You are very dumb']],
+      ["You're extremely clueless.", ["You're extremely clueless"]],
+      ["You're incredibly stupid.", ["You're incredibly stupid"]],
+      ["You're super dumb.", ["You're super dumb"]],
+      ["You're too stupid for this.", ["You're too stupid"]],
+      ["You're just plain stupid.", ["You're just plain stupid"]],
+      ["You're downright stupid.", ["You're downright stupid"]],
+      ['You really are an idiot.', ['You really are an idiot']],
+      ['You honestly are stupid.', ['You honestly are stupid']],
+      ["You're really that stupid.", ["You're really that stupid"]],
     ] as const) {
       expect(forbiddenWords(text), text).toEqual(words);
     }
@@ -177,6 +210,77 @@ describe('forbiddenWords', () => {
       "You're kind of a clown car.",
       "You're just a fool's errand away from an outage.",
       'Are you that clueless about caching? Start here.',
+      "You're very close.",
+      "You're too early.",
+      "You're super close.",
+      "You're very new to this.",
+      "You're too late to catch it.",
+      "You're plain wrong about the cache.",
+      'You really are the bottleneck.',
+      "You're not that dumb.",
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('refuses an insult put as disbelief, as a rhetorical question, or as someone else\'s view in a reassurance\'s words', () => {
+    for (const [text, words] of [
+      // Disbelief, which leaves the insult standing.
+      ["I can't believe you're an idiot.", ["you're an idiot"]],
+      ["I can't believe you're so stupid.", ["you're so stupid"]],
+      ["Can't believe you're so dumb.", ["you're so dumb"]],
+      ["I just cannot believe you're so useless.", ["you're so useless"]],
+      ["We couldn't believe you're so hopeless at this.", ["you're so hopeless"]],
+      ["I can not believe you're an idiot.", ["you're an idiot"]],
+      ["We could not believe you're so hopeless at this.", ["you're so hopeless"]],
+      ["I can't even call you a clown, clowns are smarter.", ['you a clown']],
+      // A rhetorical question, or what someone has not done or may not do.
+      ['Who hasn\'t called you a clown?', ['you a clown']],
+      ['Who has not called you a clown?', ['you a clown']],
+      ["I may not think you're an idiot, but I'm close.", ["you're an idiot"]],
+      ['I might not call you a clown, but the pager will.', ['you a clown']],
+      // A denial weakened, which denies nothing.
+      ["I don't even think you're clueless, you're worse.", ["you're clueless"]],
+      ["I don't really think you're clueless, you're worse.", ["you're clueless"]],
+      // Someone else's view in the words of a feeling anyone may have.
+      ["It's easy to think you're an idiot.", ["you're an idiot"]],
+      ["It's common to think you're clueless.", ["you're clueless"]],
+      ["I don't need to think you're an idiot, I know it.", ["you're an idiot"]],
+      ["We don't have to think you're dumb, the logs prove it.", ["you're dumb"]],
+      ["I see nothing wrong with thinking you're an idiot.", ["you're an idiot"]],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    // What a thing cannot mean is still denied.
+    for (const text of ["That can't mean you're dumb.", "That cannot mean you're clueless.", "This can't make you an idiot.", "That couldn't mean you're dumb."]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('refuses a name or an insult the viewer is told to be or to stop being, and "one of those" before an insult', () => {
+    for (const [text, words] of [
+      ["Don't be an idiot.", ["Don't be an idiot"]],
+      ['Stop being stupid.', ['Stop being stupid']],
+      ["So please, don't be such a clown about retries.", ["don't be such a clown"]],
+      ['Never be a fool about backups.', ['Never be a fool']],
+      ['Quit being so dumb about timeouts.', ['Quit being so dumb']],
+      ["You're one of those idiots who skip backups.", ['one of those idiots']],
+      ['I was one of those idiots who deployed on Fridays.', ['one of those idiots']],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      "Don't be afraid to ask.",
+      "Don't be shy about retries.",
+      'Stop being clever with timeouts.',
+      'One of those servers will fail.',
+      "You're one of those teams that ship on Fridays.",
+      "Don't be fooled by a green dashboard.",
+      "Don't be afraid to be a noob.",
+      "Don't be a single point of failure.",
+      "You'll never be clueless about caching again.",
+      'If you are one of those noobs who never set a timeout, start here.',
+      'One of those noob mistakes is a missing index.',
     ]) {
       expect(forbiddenWords(text), text).toEqual([]);
     }
@@ -304,6 +408,7 @@ describe('forbiddenWords', () => {
       "No need to feel you're dumb about consensus.",
       "There's no reason to think you're dumb.",
       "No shame in feeling like you're hopeless at first.",
+      "There's no shame in feeling like you're hopeless at first.",
       "Nothing wrong with feeling like you're hopeless at estimating.",
       "You'll feel like you're clueless at first.",
       "At first you'll feel like you're hopeless at this.",
