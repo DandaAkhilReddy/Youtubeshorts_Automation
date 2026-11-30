@@ -58,7 +58,7 @@ on:
         type: boolean
         default: false
       silent:
-        description: 'Free preview: no voice-over, no credits, nothing stored or recorded'
+        description: 'Free preview: no voice-over, no credits, no storyboard written (a topic without one is not previewed), nothing stored or recorded'
         required: false
         type: boolean
         default: false

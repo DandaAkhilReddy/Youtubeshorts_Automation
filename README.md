@@ -62,7 +62,7 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 | `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
 | `npm run yts -- daily [--no-upload] [--topic <id>]` | The whole daily run (uploads only in `"mode": "auto"`) |
 | `npm run yts -- week plan [--week <w>] [--days <d>] [--topics <ids>]` | Which topic goes out when in a week, without making anything (free) |
-| `npm run yts -- week produce [--week <w>] [--days <d>] [--topics <ids>] [--dry-run \| --silent]` | Makes a week and puts every video in storage for review. Spends voice credits unless `--silent` |
+| `npm run yts -- week produce [--week <w>] [--days <d>] [--topics <ids>] [--dry-run \| --silent] [--write \| --no-write]` | Makes a week and puts every video in storage for review, writing missing storyboards with the model. Spends voice credits unless `--silent`: a free rehearsal, which writes no storyboard unless `--write` |
 | `npm run yts -- week status [--week <w>]` | Every video of a week and whether it waits for you, is approved, skipped or on YouTube |
 | `npm run yts -- week approve <videos...>` / `week skip <videos...>` | Moves videos to Approved (they will be posted) or Skipped (never posted; an uploaded one is taken off its schedule until its time) |
 | `npm run yts -- own <topic> -l <lang> [--video <url>] [--date <YYYY-MM-DD>]` | Records a video you posted yourself on a topic, such as your Sunday one, so the weekly and daily jobs never make that topic for that channel. Writes `content/own-videos.json`; commit it |

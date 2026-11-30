@@ -231,6 +231,26 @@ describe('runWeekly', () => {
     expect(fs.existsSync(manifestPath(WEEK))).toBe(false);
   });
 
+  it('writes no storyboard in a free rehearsal unless asked to, so it costs no model requests and leaves no file behind', async () => {
+    const silent = await weekly({days: '2', voice: 'silent', writeStoryboard: undefined});
+    expect(written).toEqual([]);
+    expect(fs.existsSync(storyboardPath('caching'))).toBe(false);
+    expect(silent.failures.map((failure) => `${failure.slotId} ${failure.stage}`)).toEqual(['2026-12-01-1-hi storyboard', '2026-12-01-1-te storyboard', '2026-12-01-1-en storyboard']);
+    expect(silent.failures[0]!.message).toBe(
+      'There is no storyboard for "caching", and a rehearsal (--silent) does not write one. Add content/storyboards/caching.json, or add --write to have the model write it (that costs model requests and saves the file).',
+    );
+    expect(silent.produced).toHaveLength(3);
+    // Asked to, it does.
+    const asked = await weekly({days: '2', voice: 'silent', writeStoryboard: true});
+    expect(written).toEqual(['generate caching en,hi,te']);
+    expect(asked.failures).toEqual([]);
+    // A voiced run writes one by default, as before.
+    fs.rmSync(storyboardPath('caching'));
+    written = [];
+    expect((await weekly({days: '2', writeStoryboard: undefined})).failures).toEqual([]);
+    expect(written).toEqual(['generate caching en,hi,te']);
+  });
+
   it('fails the slots of a topic without a storyboard when writing is off, and makes the others', async () => {
     const summary = await weekly({days: '2', writeStoryboard: false});
     expect(summary.failures.map((failure) => `${failure.slotId} ${failure.stage}`)).toEqual(['2026-12-01-1-hi storyboard', '2026-12-01-1-te storyboard', '2026-12-01-1-en storyboard']);

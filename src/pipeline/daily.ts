@@ -276,7 +276,13 @@ export type DailyOptions = {
 export type DailyFailure = {language: Language | null; stage: 'topic' | 'storyboard' | 'produce' | 'upload'; message: string};
 
 /** What writing a storyboard and producing a video need from a run's options; the weekly run shares them. */
-export type MakeOptions = Pick<DailyOptions, 'config' | 'writeStoryboard' | 'log'>;
+export type MakeOptions = Pick<DailyOptions, 'config' | 'writeStoryboard' | 'log'> & {
+  /** A free rehearsal (week produce --silent), which writes nothing unless told to: said when a storyboard is missing. */
+  rehearsal?: boolean;
+};
+
+/** In a rehearsal, how to have the model write what is missing after all. */
+const WRITE_IN_REHEARSAL = 'add --write to have the model write it (that costs model requests and saves the file)';
 
 export type DailySummary = {
   topicId: string | null;
@@ -316,7 +322,11 @@ export async function ensureStoryboard(topic: Topic, options: MakeOptions, langu
   const {config} = options;
   if (!fs.existsSync(storyboardPath(topic.id))) {
     if (!options.writeStoryboard) {
-      throw new Error(`There is no storyboard for "${topic.id}" and writing one was disabled. Add content/storyboards/${topic.id}.json or drop --no-write.`);
+      throw new Error(
+        options.rehearsal
+          ? `There is no storyboard for "${topic.id}", and a rehearsal (--silent) does not write one. Add content/storyboards/${topic.id}.json, or ${WRITE_IN_REHEARSAL}.`
+          : `There is no storyboard for "${topic.id}" and writing one was disabled. Add content/storyboards/${topic.id}.json or drop --no-write.`,
+      );
     }
     options.log(`Writing the storyboard for "${topic.id}" with ${config.llm.model}`);
     const {generateStoryboard} = await writer();
@@ -337,8 +347,8 @@ export async function ensureStoryboard(topic: Topic, options: MakeOptions, langu
   const names = needed.map(languageName).join(', ');
   if (!options.writeStoryboard) {
     throw new Error(
-      `The storyboard for "${topic.id}" has no ${names} narration (${needed.map((language) => `narration.${language}`).join(', ')}), and writing was disabled. ` +
-        `Add it to content/storyboards/${topic.id}.json with a youtube block for each language, or drop --no-write.`,
+      `The storyboard for "${topic.id}" has no ${names} narration (${needed.map((language) => `narration.${language}`).join(', ')}), and ${options.rehearsal ? 'a rehearsal (--silent) does not write it' : 'writing was disabled'}. ` +
+        `Add it to content/storyboards/${topic.id}.json with a youtube block for each language, or ${options.rehearsal ? WRITE_IN_REHEARSAL : 'drop --no-write'}.`,
     );
   }
   // While the writer is at it, every language the channel lacks is added, not only the ones of this run.

@@ -458,14 +458,15 @@ week
   .option('--topics <ids>', 'topic ids to make first, comma-separated', parseTopics, [])
   .option('-l, --language <code>', 'limit to these languages; repeat or comma-separate', collectLanguages, [])
   .option('--dry-run', 'make the videos but put nothing in storage and record nothing')
-  .option('--silent', 'free previews without a voice; always a dry run')
+  .option('--silent', 'free previews without a voice; always a dry run, and writes no missing storyboard unless --write')
+  .option('--write', 'let the model write a missing storyboard, also in a rehearsal (costs model requests and saves the file)')
   .option('--no-write', 'do not let the model write a missing storyboard; fail instead')
   .option('--stop-after <minutes>', 'start no new video after this many minutes, so the run ends cleanly before a time limit; the next run makes the rest', (value: string) => {
     const minutes = Number(value);
     if (!Number.isFinite(minutes) || minutes <= 0) throw new Error(`--stop-after "${value}": give a number of minutes, for example 200`);
     return minutes;
   })
-  .action(async (options: {week?: string; days?: string; topics: string[]; language: Language[]; dryRun?: boolean; silent?: boolean; write: boolean; stopAfter?: number}) => {
+  .action(async (options: {week?: string; days?: string; topics: string[]; language: Language[]; dryRun?: boolean; silent?: boolean; write?: boolean; stopAfter?: number}) => {
     const {loadConfig} = await import('./pipeline/config');
     const {runWeekly} = await import('./pipeline/weekly');
     const config = loadConfig();

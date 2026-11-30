@@ -17,7 +17,7 @@ npm run yts -- credits                               # ElevenLabs credits left
 npm run yts -- personas --topic <topic> --day <date> # who narrates each language of a topic, in which tone (free)
 npm run yts -- topics --next                         # what the daily job would make next
 npm run yts -- week plan                             # which topic goes out when next week (free, changes nothing)
-npm run yts -- week produce --silent --days 1        # free rehearsal of the weekly run: previews, nothing stored or recorded
+npm run yts -- week produce --silent --days 1        # free rehearsal of the weekly run: previews; writes, stores and records nothing
 npm run yts -- week status                           # the week being reviewed, as storage (OneDrive) has it now
 npm run yts -- week produce                          # the weekly run: SPENDS ElevenLabs credits, about 850 per video
 npm run yts -- week approve <videos>                 # decides that videos are posted; week skip keeps them off

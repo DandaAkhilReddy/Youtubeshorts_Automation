@@ -56,8 +56,11 @@ export type WeeklyOptions = {
   dryRun: boolean;
   /** "silent" makes free previews without a voice; it is always a dry run. */
   voice: 'tts' | 'silent';
-  /** Let the model write a missing storyboard, add a missing language and tighten a script that runs long. */
-  writeStoryboard: boolean;
+  /**
+   * Let the model write a missing storyboard, add a missing language and tighten a script that runs long. Left out:
+   * yes in a voiced run, no in a rehearsal (voice "silent"), which is free and leaves nothing behind.
+   */
+  writeStoryboard?: boolean;
   /** Start no new video after this many minutes, so the run ends cleanly before a hard time limit; the next run makes the rest. */
   stopAfterMinutes?: number;
   log: (line: string) => void;
@@ -325,7 +328,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
   const save = async (): Promise<void> => {
     if (!dryRun) await saveWeek(manifest, storage, {now, log, view: config.schedule});
   };
-  const options_: MakeOptions = {config, writeStoryboard: options.writeStoryboard, log};
+  // A free rehearsal writes no storyboard unless told to: the model's requests cost money, and the file would stay behind.
+  const options_: MakeOptions = {config, writeStoryboard: options.writeStoryboard ?? options.voice !== 'silent', rehearsal: options.voice === 'silent', log};
   const titles = new Map(curriculum.topics.map((topic) => [topic.id, topic.title]));
   const recentTitles = [...new Set([...ledger.published.slice(-30).map((entry) => titles.get(entry.topicId)), ...manifest.slots.map((slot) => slot.title)].filter((title): title is string => title !== undefined))];
   const work = (dir: string): string => fs.mkdtempSync(path.join(dir, 'yts-week-'));
