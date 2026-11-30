@@ -84,8 +84,10 @@ gh api "repos/$GH_REPO/contents/content/ledger.json" -H "Accept: application/vnd
 
 Reviewed files reach this repository only through a pull request the owner merges, from the branch `studio/<week>` of the studio's fork (`studio/2026-W50` for the week starting 7 December 2026). Two agents put files there, and only these:
 
-- the Judge: `content/storyboards/<topic>.json`, after it passed the final check;
+- the Judge: `content/storyboards/<topic>.json`, after it passed the final check, within that topic's final-check task;
 - the CEO: `content/weeks/overrides.json` and `content/curriculum.json`, as the approved plan says.
+
+**Nothing goes on the branch once the week is handed over.** When the CEO has created the owner's task "Merge and make the week of ...", the owner reviews exactly the commit that task names, and merges only that one. From then on neither the Judge nor the CEO puts anything on the branch, not even a fix. A change after that goes through the CEO, who cancels the owner's task first (weekly-planning skill, section 7). Before you commit, check that no such task of that week is open; if one is, stop and ask the CEO.
 
 **Make sure the branch exists.** The first of the two to need it creates it from this repository's default branch as it is now; doing it twice is harmless. The fork is brought level with this repository first, and the branch is created only when it is: a week's branch on an older base conflicts with the weeks merged since (both add `content/weeks/overrides.json`, for a start).
 

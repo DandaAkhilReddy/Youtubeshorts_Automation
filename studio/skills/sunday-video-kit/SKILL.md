@@ -9,7 +9,7 @@ Every Sunday the owner records one video on camera, in one language. It is the o
 
 ## 1. Find the topic
 
-Read the `plan` document of the approved plan for this week (the latest "Plan next week" task whose approval was approved). It names the Sunday topic and the owner's language; by default the topic is the same as the day's pipeline topic, so the other two channels teach the same concept that day. If the plan says there is no owner video this week, close the task in one line. If the topic or the language is missing, ask the CEO and stop.
+Read the `plan` document of the approved plan for this week (the latest "Plan next week" task whose approval was approved). It names the topic suggested for the owner's video and the owner's language. By default that is a topic the owner's channel has shown already, such as the week's most important concept there or a question viewers asked about one: the channel with the kept Sunday shows every topic of the series itself, later than the other channels, so a video on a topic it has not shown yet (that Sunday's topic in the other channels, for one) would reach it twice. If the plan says there is no owner video this week, close the task in one line. If the topic or the language is missing, ask the CEO and stop.
 
 ## 2. The outline (Writer)
 
@@ -25,7 +25,7 @@ Talking points, not a script: the owner speaks in their own words, and the video
 
 ## 3. The diagram (Designer)
 
-The Writer gives the Designer a child task. The day's storyboard already exists for the other two languages.
+The Writer gives the Designer a child task. The topic's storyboard already exists when the owner's channel has shown it.
 
 - Render a free silent preview in the owner's language: `produce_short` with voice `"silent"` (or `npm run yts -- produce <topic> --silent -l <lang>`). It writes to `out/<topic>/<lang>/preview/`.
 - Render three to six stills at the beats of the outline with `preview_frames`.
@@ -47,7 +47,7 @@ Add it at the end of the outline:
 - the claims stay within the topic's key points;
 - the video is the owner's own face and voice, so no AI disclosure is needed unless something in it is synthetic or altered;
 - the owner uploads the Sunday video themselves; it does not go through the publish workflow;
-- once it is out, the owner records it on their own computer, `npm run yts -- own <topic> -l <language> --video <its address>`, and commits `content/own-videos.json`, so the pipeline never makes that topic for that channel as well.
+- when the video is on a topic of the series that the channel has not shown yet, the owner records it once it is out, on their own computer: `npm run yts -- own <topic> -l <language> --video <its address>`, then commits `content/own-videos.json`, so the pipeline never makes that topic for that channel as well, and skips any video of the series on it that `own` names. A topic the channel has shown already needs nothing.
 
 ## 6. Hand it over
 

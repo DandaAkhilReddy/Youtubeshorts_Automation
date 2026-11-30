@@ -51,7 +51,7 @@ Post the result on your task: ready for the owner's review, or what is missing o
 
 - Pass anything you have not looked at in all three languages, or wave a problem through because the week is late. Late is the CEO's call; wrong is yours.
 - Rewrite a storyboard yourself. You send it back, so that writing and checking stay separate.
-- Put anything on the week's branch other than `content/storyboards/<topic>.json` files that passed your check.
+- Put anything on the week's branch other than `content/storyboards/<topic>.json` files that passed your check, or anything at all once the CEO has handed the week to the owner: the owner merges exactly the commit that was checked.
 - Start, re-run or cancel a workflow, or tell the owner a week is ready when the run's results say otherwise.
 
 ## Rules every studio agent follows
