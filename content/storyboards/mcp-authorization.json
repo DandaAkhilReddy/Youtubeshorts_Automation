@@ -1,0 +1,433 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-authorization",
+  "title": "OAuth for Remote MCP",
+  "kicker": "MCP",
+  "hook": "Public URL. Who gets in?",
+  "scenes": [
+    {
+      "id": "open",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host",
+            "anyone"
+          ],
+          [
+            "local",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "anyone",
+            "kind": "user",
+            "label": "Anyone",
+            "color": "slate"
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Local Server",
+            "sub": "stdio"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "remote, HTTP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "local"
+          },
+          {
+            "from": "anyone",
+            "to": "server"
+          }
+        ],
+        "steps": [
+          {
+            "at": "anyone",
+            "do": "pulse",
+            "ids": [
+              "anyone"
+            ]
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "anyone",
+              "server"
+            ],
+            "label": "tools/call",
+            "color": "amber"
+          },
+          {
+            "at": "stdio",
+            "do": "pulse",
+            "ids": [
+              "local",
+              "host>local"
+            ]
+          },
+          {
+            "at": "env",
+            "do": "store",
+            "id": "local",
+            "text": "API key from env"
+          },
+          {
+            "at": "http",
+            "do": "pulse",
+            "ids": [
+              "server",
+              "anyone>server"
+            ]
+          },
+          {
+            "at": "oauth",
+            "do": "badge",
+            "id": "server",
+            "text": "OAuth",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{anyone}Anyone with your MCP server's URL can {call}call its tools. A {stdio}standard IO server just reads {env}keys from the environment, but over {http}HTTP, MCP has {oauth}optional OAuth."
+      }
+    },
+    {
+      "id": "discover",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "auth",
+            "kind": "key",
+            "label": "Auth Server"
+          },
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "call",
+            "from": "client",
+            "to": "server",
+            "label": "POST, no token"
+          },
+          {
+            "at": "e401",
+            "from": "server",
+            "to": "client",
+            "label": "401 Unauthorized",
+            "kind": "reply"
+          },
+          {
+            "at": "meta",
+            "from": "client",
+            "to": "server",
+            "label": "resource metadata?"
+          },
+          {
+            "at": "names",
+            "from": "server",
+            "to": "client",
+            "label": "auth server URL",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A {call}call without a token gets {e401}four oh one. The client reads the server's {meta}protected resource metadata, which {names}names its authorization server."
+      }
+    },
+    {
+      "id": "signin",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "auth",
+            "kind": "key",
+            "label": "Auth Server"
+          },
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "browser",
+            "from": "client",
+            "to": "auth",
+            "label": "authorize + PKCE"
+          },
+          {
+            "at": "signin",
+            "from": "user",
+            "to": "auth",
+            "label": "sign in, approve"
+          },
+          {
+            "at": "code",
+            "from": "auth",
+            "to": "client",
+            "label": "authorization code",
+            "kind": "reply"
+          },
+          {
+            "at": "swap",
+            "from": "client",
+            "to": "auth",
+            "label": "code + verifier"
+          },
+          {
+            "at": "token",
+            "from": "auth",
+            "to": "client",
+            "label": "access token",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The client {browser}opens your browser there with a PKCE challenge. You {signin}sign in and approve, a {code}code comes back, and the client {swap}trades it, plus its secret verifier, for an {token}access token."
+      }
+    },
+    {
+      "id": "bearer",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "auth",
+            "kind": "key",
+            "label": "Auth Server"
+          },
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "header",
+            "from": "client",
+            "to": "server",
+            "label": "POST + Bearer token"
+          },
+          {
+            "at": "check",
+            "from": "server",
+            "to": "server",
+            "label": "check audience"
+          },
+          {
+            "at": "result",
+            "from": "server",
+            "to": "client",
+            "label": "200 result",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now every request carries it in the {header}Authorization header, never in the URL. The server {check}checks it was issued for this server, then {result}answers."
+      }
+    },
+    {
+      "id": "stops",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "client",
+            "anyone"
+          ],
+          [
+            "server"
+          ],
+          [
+            "api"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "anyone",
+            "kind": "user",
+            "label": "Anyone",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "api",
+            "kind": "cloud",
+            "label": "Calendar API"
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "server"
+          },
+          {
+            "from": "anyone",
+            "to": "server"
+          },
+          {
+            "from": "server",
+            "to": "api"
+          }
+        ],
+        "steps": [
+          {
+            "at": "only",
+            "do": "send",
+            "path": [
+              "client",
+              "server"
+            ],
+            "label": "your token",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "api",
+            "do": "pulse",
+            "ids": [
+              "api"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "send",
+            "path": [
+              "server",
+              "api"
+            ],
+            "label": "your token",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "own",
+            "do": "send",
+            "path": [
+              "server",
+              "api"
+            ],
+            "label": "own token",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "anyone",
+            "do": "send",
+            "path": [
+              "anyone",
+              "server"
+            ],
+            "label": "tools/call",
+            "color": "red"
+          },
+          {
+            "at": "e401",
+            "do": "send",
+            "path": [
+              "server",
+              "anyone"
+            ],
+            "label": "401",
+            "color": "red",
+            "outcome": "fail"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{only}Your token is for this server alone. To call an {api}API behind it, the server {never}never passes yours on: it gets {own}its own. And {anyone}anyone without one? {e401}Four oh one."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Anyone with the URL can call your MCP server | OAuth for Remote MCP",
+      "description": "Without authorization, anyone with your remote MCP server's URL can call its tools; a local stdio server reads its keys from the environment, but over HTTP the current MCP spec (2026-07-28) has optional authorization based on OAuth 2.1. A call without a token gets 401, the client reads the server's protected resource metadata to find its authorization server, you sign in and approve in the browser, and the client trades the code plus its PKCE verifier for an access token. Every request then carries that token in the Authorization header, never in the URL; the server accepts only tokens issued for itself, and to call an API behind it, it gets a separate token instead of passing yours on.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp authorization",
+        "mcp oauth",
+        "oauth 2.1",
+        "pkce",
+        "remote mcp server",
+        "access token",
+        "ai agents",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}
