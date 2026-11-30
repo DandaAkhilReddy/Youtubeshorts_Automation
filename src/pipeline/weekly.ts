@@ -18,7 +18,7 @@ import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {storyboardLanguages} from '../core/validate';
 import {isPosted, loadAllManifests, loadOverrides, publishDays, slotFile, type Manifest, type Slot} from '../schedule/manifest';
-import {comingWeek, parseDays, planWeek} from '../schedule/plan';
+import {FORECAST_WEEKS, comingWeek, forecastDays, parseDays, planWeek} from '../schedule/plan';
 import {reservationFor, reservedCells} from '../schedule/settings';
 import {reconcile, slotLabel, type Seen} from '../schedule/state';
 import {longDay, parseWeek, shortDay, weekDates, zonedIso} from '../schedule/time';
@@ -338,6 +338,9 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       log(`${elsewhere.length} more video${elsewhere.length === 1 ? '' : 's'} of week ${week} wait for another run: this one makes only ${dates.length === 7 ? 'every day' : dates.map(shortDay).join(', ')} in ${makeLanguages.join(', ') || 'no language'}.`);
     }
 
+    // When a channel that runs behind shows a topic it lacks in this week: the coming weeks, planned ahead only when asked.
+    const ahead = forecastDays({manifest, schedule: config.schedule, languages: config.languages, curriculum, ledger, otherWeeks, overridesFor: loadOverrides, now});
+
     // One topic at a time, in the order the week happens, so a run that stops leaves the first days complete.
     const topicOrder = [...new Set(manifest.slots.filter(inScope).map((slot) => slot.topicId))];
     for (const topicId of topicOrder) {
@@ -356,19 +359,30 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       try {
         // A narration's narrator is cast for the day its video is published (src/tts/persona.ts), as the daily run casts for
         // today. Each channel is planned on its own, so a topic can go out on different days in different languages: each
-        // language is cast for the day of its own video, in this week or another. A language with no video of the topic
-        // planned yet is cast for the topic's first day in this run, and the log says so.
+        // language is cast for the day of its own video, in this week or another. A language whose channel runs behind and
+        // has no video of the topic planned yet is cast for the day the coming weeks, planned ahead, give it; only when none
+        // within FORECAST_WEEKS would, for the topic's first day in this run. The log says which.
         const firstDay = candidates().map((slot) => slot.date).sort()[0]!;
         const planned = publishDays(topic.id, [manifest, ...otherWeeks]);
-        const days = Object.fromEntries(LANGUAGES.map((language) => [language, planned[language] ?? firstDay])) as Record<Language, string>;
         const before = narratedLanguages(topic.id);
+        const unplanned = config.languages.filter((language) => planned[language] === undefined && !before.includes(language));
+        const forecast = unplanned.length > 0 ? ahead(topic.id, unplanned) : {};
+        const days = Object.fromEntries(LANGUAGES.map((language) => [language, planned[language] ?? forecast[language] ?? firstDay])) as Record<Language, string>;
         await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title), days);
         const {storyboard} = loadStoryboard(topic.id, config.languages);
         written = storyboard;
-        const guessed = storyboardLanguages(storyboard).filter((language) => !before.includes(language) && planned[language] === undefined);
+        const fresh = storyboardLanguages(storyboard).filter((language) => !before.includes(language) && planned[language] === undefined);
+        const names = (languages: readonly Language[]): string => languages.map((language) => LANGUAGE_INFO[language].name).join(' and ');
+        for (const day of [...new Set(fresh.map((language) => forecast[language]).filter((date): date is string => date !== undefined))].sort()) {
+          const spoken = fresh.filter((language) => forecast[language] === day);
+          log(`note: no ${names(spoken)} video of "${topic.id}" is planned yet; the coming weeks, planned ahead, give it ${longDay(day)}, so its narrator was cast for that day.`);
+        }
+        const guessed = fresh.filter((language) => forecast[language] === undefined);
         if (guessed.length > 0) {
-          const names = guessed.map((language) => LANGUAGE_INFO[language].name).join(' and ');
-          log(`note: no ${names} video of "${topic.id}" is planned yet, so its narrator was cast for ${longDay(firstDay)}, the topic's first day in this run. The storyboard keeps that narrator.`);
+          log(
+            `note: no ${names(guessed)} video of "${topic.id}" is planned yet, nor in the next ${FORECAST_WEEKS} weeks planned ahead, so its narrator was cast for ${longDay(firstDay)}, the topic's first day in this run. ` +
+              'The storyboard keeps that narrator.',
+          );
         }
         const {buildVideoMetadata, checkVideoMetadata} = await import('../youtube/metadata');
         for (const slot of candidates()) {
@@ -398,6 +412,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
               `[${slot.id}] note: its ${LANGUAGE_INFO[slot.language].name} narration is written for "${narrator.persona}", and the rotation picks "${rotation}" for ${longDay(slot.date)}. ` +
                 `The storyboard decides; to follow the rotation, change persona.${slot.language} and rewrite that narration in the new narrator's tone.`,
             );
+            // The owner watches it with this in mind: the storyboard was written so before the video's day was known, or by hand.
+            readmeNotes.push(`${slotLabel(slot)} is narrated by "${narrator.persona}"; the rotation picks "${rotation}" for that day.`);
           }
         } catch (error) {
           if (!(error instanceof PersonaError)) throw error;

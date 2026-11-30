@@ -13,11 +13,12 @@ import type {Config} from '../../src/pipeline/config';
 import type {Writer} from '../../src/pipeline/daily';
 import {PATHS, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
-import type {Curriculum} from '../../src/pipeline/topics';
+import {loadCurriculum, type Curriculum} from '../../src/pipeline/topics';
 import {runWeekly, type WeeklyOptions} from '../../src/pipeline/weekly';
 import {loadManifest, manifestPath, overridesPath, saveManifest} from '../../src/schedule/manifest';
+import {planWeek} from '../../src/schedule/plan';
 import {LocalStorage} from '../../src/storage/local';
-import {castPersonas, withPersonas, type PublishDay} from '../../src/tts/persona';
+import {castPersona, castPersonas, withPersonas, type PublishDay} from '../../src/tts/persona';
 import {fakeClient, storyboard as draftFromModel} from '../llm/fixtures';
 import {fakeStages, onlyLanguages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
 
@@ -573,15 +574,70 @@ describe('runWeekly', () => {
       expect(caching.persona).toEqual({hi: 'roast', te: 'roast'});
       expect(JSON.parse(fs.readFileSync(storyboardPath('sharding'), 'utf8'))).not.toHaveProperty('persona');
       expect(lines.join('\n')).toContain('narrated by en default, hi roast, te roast (cast for 2026-12-01 (hi, te), 2026-12-02 (en))');
-      // Sunday's topic has no English video this week: its English is cast for the topic's first day here, and the log says so.
+      // Sunday's topic has no English video this week. English shows it next week, on Tuesday (Monday is kept free), which
+      // the coming weeks planned ahead tell: its English is cast for that Tuesday, the roast's day, and the log says so.
       expect(dayOf('cdn', 'en')).toBeUndefined();
-      expect(days).toContain('cdn en 2026-12-06, hi 2026-12-06, te 2026-12-06');
-      expect(lines.join('\n')).toContain('note: no English video of "cdn" is planned yet, so its narrator was cast for Sunday 6 December 2026');
+      expect(days).toContain('cdn en 2026-12-08, hi 2026-12-06, te 2026-12-06');
+      expect(JSON.parse(fs.readFileSync(storyboardPath('cdn'), 'utf8')).persona).toEqual({en: 'roast'});
+      expect(lines.join('\n')).toContain('note: no English video of "cdn" is planned yet; the coming weeks, planned ahead, give it Tuesday 8 December 2026, so its narrator was cast for that day.');
       // Every narrator written in this run is the one the rotation picks for its video's day. Only the committed storyboard
       // of the first topic, written for the default narrator, goes out in English on a Tuesday, and that is said.
       expect(lines.filter((line) => line.includes('and the rotation picks'))).toEqual([
         '[2026-12-01-1-en] note: its English narration is written for "default", and the rotation picks "roast" for Tuesday 1 December 2026. The storyboard decides; to follow the rotation, change persona.en and rewrite that narration in the new narrator\'s tone.',
       ]);
+    });
+
+    it('casts every narration for the day its video really goes out, week after week, while a channel keeps a day free', async () => {
+      // English keeps Sunday free, so it falls one more topic behind every week; the roast narrates weekends.
+      const ids = Array.from({length: 30}, (_, i) => (i === 0 ? 'load-balancing' : `topic-${String(i + 1).padStart(2, '0')}`));
+      fs.writeFileSync(PATHS.curriculum, JSON.stringify({series: 'Test', topics: ids.map(topic)}));
+      project.config.languages = ['en', 'hi'];
+      project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}];
+      project.config.voice.rotation = {by: 'weekday', weekdays: {sat: 'roast', sun: 'roast'}};
+      const fridays = [FRIDAY, new Date('2026-12-04T15:37:00Z')];
+      const weeks = ['2026-W49', '2026-W50'];
+      for (const [index, friday] of fridays.entries()) {
+        const summary = await weekly({now: () => friday, deps: {writer: async () => castingWriter(project.config, [])}});
+        expect(summary.week).toBe(weeks[index]);
+        expect(summary.failures).toEqual([]);
+        // The owner approves the week and the publish job uploads all of it.
+        const manifest = loadManifest(weeks[index]!)!;
+        saveManifest({...manifest, slots: manifest.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`, url: `https://youtu.be/v-${slot.id}`, channelId: CHANNEL_ID, uploadedAt: friday.toISOString()}))});
+      }
+      // Week 51 as its Friday run will plan it.
+      const next = planWeek({week: '2026-W51', schedule: project.config.schedule, languages: project.config.languages, curriculum: loadCurriculum(), ledger: {published: []}, otherWeeks: weeks.map((week) => loadManifest(week)!), existing: null, overrides: [], now: new Date('2026-12-11T15:37:00Z')});
+      // English shows each topic a day later every week: topic 7, Hindi's Sunday topic of week 49, on Monday 7 December, and
+      // topics 13 and 14 on Monday and Tuesday of week 51. Each was written before its day was in any week's record.
+      const english = [...weeks.flatMap((week) => loadManifest(week)!.slots), ...next.manifest.slots].filter((slot) => slot.language === 'en' && fs.existsSync(storyboardPath(slot.topicId)));
+      expect(english.map((slot) => `${slot.date} ${slot.topicId}`)).toEqual(expect.arrayContaining(['2026-12-07 topic-07', '2026-12-14 topic-13', '2026-12-15 topic-14']));
+      expect(english).toHaveLength(14);
+      // Every English narration is the one the rotation picks for the day its video really goes out.
+      const wrong = english.filter((slot) => {
+        const written = JSON.parse(fs.readFileSync(storyboardPath(slot.topicId), 'utf8')).persona?.en ?? 'default';
+        return written !== castPersona(project.config, {topicId: slot.topicId, day: slot.date, episode: slot.episode}, 'en');
+      });
+      expect(wrong.map((slot) => `${slot.date} ${slot.topicId}`)).toEqual([]);
+      expect(lines.filter((line) => line.includes('and the rotation picks'))).toEqual([]);
+    });
+
+    it('casts a language for the day another week gives its video, when the storyboard is written in a later week', async () => {
+      // Week 49's run could not write Sunday's storyboard, so Sunday's Hindi video waits there unmade ("failed").
+      project.config.languages = ['en', 'hi'];
+      project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}];
+      project.config.voice.rotation = {by: 'weekday', weekdays: {sun: 'roast'}};
+      const refusing: Writer = {...writer, generateStoryboard: async (input) => (input.topic.id === 'cdn' ? Promise.reject(new Error('the model is down')) : writer.generateStoryboard(input))};
+      expect((await weekly({deps: {writer: async () => refusing}})).failures.map((failure) => failure.slotId)).toEqual(['2026-12-06-1-hi']);
+      const w49 = loadManifest(WEEK)!;
+      expect(w49.slots.filter((slot) => slot.topicId === 'cdn').map((slot) => `${slot.date} ${slot.language} ${slot.status}`)).toEqual(['2026-12-06 hi failed']);
+      // The owner approves the rest and the publish job uploads it.
+      saveManifest({...w49, slots: w49.slots.map((slot) => (slot.status === 'review' ? {...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`, url: `https://youtu.be/v-${slot.id}`, channelId: CHANNEL_ID} : slot))});
+      // Friday's run of week 50 makes English's video of that topic on Monday, and writes the storyboard for every language.
+      const days: string[] = [];
+      const summary = await weekly({now: () => new Date('2026-12-04T15:37:00Z'), languages: ['en'], days: '1', deps: {writer: async () => castingWriter(project.config, days)}});
+      expect(summary.failures).toEqual([]);
+      expect(days).toContain('cdn en 2026-12-07, hi 2026-12-06');
+      // Hindi goes out on Sunday in week 49, the roast's day; English on Monday in week 50.
+      expect(JSON.parse(fs.readFileSync(storyboardPath('cdn'), 'utf8')).persona).toEqual({hi: 'roast'});
     });
 
     it('does not make a video whose narrator the config cannot voice, even in a free rehearsal, and makes the others', async () => {
@@ -605,6 +661,8 @@ describe('runWeekly', () => {
       expect(lines.join('\n')).toContain(
         '[2026-11-30-1-hi] note: its Hindi narration is written for "default", and the rotation picks "roast" for Monday 30 November 2026. The storyboard decides; to follow the rotation, change persona.hi and rewrite that narration in the new narrator\'s tone.',
       );
+      // The week's README.txt says so too, for the owner watching it.
+      expect(fs.readFileSync(path.join(storageRoot(), WEEK, 'README.txt'), 'utf8')).toContain('Mon 30 Nov 19:00 HI Load Balancing is narrated by "default"; the rotation picks "roast" for that day.');
     });
   });
 

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {mergeManifests} from '../../src/schedule/manifest';
-import {baseName, parseDays, planWeek, safeTitle, selectSlots, type PlanInput} from '../../src/schedule/plan';
+import {baseName, forecastDays, parseDays, planWeek, safeTitle, selectSlots, type PlanInput} from '../../src/schedule/plan';
 import {CURRICULUM, FRIDAY, LANGS, NEXT_WEEK, WEEK, emptyLedger, made, manifestOf, publication, schedule, slotOf} from './fixtures';
 
 const plan = (overrides: Partial<PlanInput> = {}) =>
@@ -220,6 +220,30 @@ describe('planWeek with the owner\'s decisions', () => {
     // Hindi and Telugu show topic 7 and topic 14 on the Sundays; English never gets them (docs/WEEKLY_REVIEW.md says so).
     expect(english).toEqual([...ids.slice(0, 6), ...ids.slice(7, 13)]);
     expect(next.notes.some((note) => note.startsWith('"topic-14" was asked for, but week 2026-W50 has no free day for it in en'))).toBe(true);
+  });
+
+  it('tells the day a channel that runs behind will show a topic, by planning the coming weeks ahead as their Friday runs would', () => {
+    // English keeps Sunday free, so it falls one more topic behind every week: a topic it lacks goes out weeks later there.
+    const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
+    const curriculum = {series: 'Test', topics: Array.from({length: 40}, (_, i) => ({...CURRICULUM.topics[0]!, id: `topic-${i + 1}`, title: `Topic ${i + 1}`}))};
+    const base = {schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), overridesFor: () => [] as string[], now: FRIDAY};
+    const first = planWeek({week: WEEK, ...base, otherWeeks: [], existing: null, overrides: []});
+    const ahead = forecastDays({...base, manifest: first.manifest, otherWeeks: []});
+    // Hindi and Telugu show topic 7 on Sunday 6 December; English shows it on its next day, Monday 7 December.
+    expect(ahead('topic-7', ['en'])).toEqual({en: '2026-12-07'});
+    // Topic 20 is two weeks out in Hindi and Telugu, and three topics further back in English.
+    expect(ahead('topic-20', ['en', 'hi', 'te'])).toEqual({hi: '2026-12-19', te: '2026-12-19', en: '2026-12-22'});
+    // It is the day the next Friday's run then really gives it, once week 49 has gone out.
+    const posted = {...first.manifest, slots: first.manifest.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`}))};
+    const second = planWeek({week: NEXT_WEEK, ...base, otherWeeks: [posted], existing: null, overrides: [], now: new Date('2026-12-04T15:37:00Z')});
+    expect(second.manifest.slots.find((slot) => slot.topicId === 'topic-7' && slot.language === 'en')!.date).toBe('2026-12-07');
+    // A topic the owner skipped on a channel gets no day there: only the owner's own list brings it back.
+    const skipped = manifestOf('2026-W48', [slotOf('load-balancing', '2026-11-23', 'en', made({status: 'skipped'}))]);
+    const without = plan({otherWeeks: [skipped]}).manifest;
+    expect(forecastDays({...base, schedule: schedule(), curriculum: CURRICULUM, manifest: without, otherWeeks: [skipped]})('load-balancing', ['en', 'hi'])).toEqual({});
+    // A later week's list is planned first, as its run would.
+    const listed = forecastDays({...base, manifest: first.manifest, otherWeeks: [], overridesFor: (week) => (week === NEXT_WEEK ? ['topic-30'] : [])});
+    expect(listed('topic-30', ['en', 'hi'])).toEqual({en: '2026-12-07', hi: '2026-12-07'});
   });
 
   it('keeps only the named video of the day free when a channel posts more than once a day', () => {

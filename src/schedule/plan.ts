@@ -6,7 +6,7 @@
  */
 import {LANGUAGES, isLanguage, type Language} from '../core/languages';
 import {episodeNumber, isPublished, type Curriculum, type Ledger, type Topic} from '../pipeline/topics';
-import {isPosted, sortSlots, type Manifest, type Slot} from './manifest';
+import {isPosted, publishDays, sortSlots, type Manifest, type Slot} from './manifest';
 import {dayTimes, reservationFor, type Schedule} from './settings';
 import {WEEKDAYS, WEEKDAY_SHORT, addDays, daysBetween, isDate, shortDay, todayIn, weekDates, weekLabel, weekStartOf, weekdayShort, zonedTimeToUtc, type LocalDate} from './time';
 
@@ -304,6 +304,90 @@ export function planWeek(input: PlanInput): Plan {
     replaced: sortSlots(replaced),
   };
   return {manifest, added, notes, unfilled, topicsLeft};
+}
+
+// ---------------------------------------------------------------------------
+// The weeks after: when a channel that runs behind shows a topic
+// ---------------------------------------------------------------------------
+
+/** How many weeks after the one being made are planned ahead to find a topic's day: half a year. */
+export const FORECAST_WEEKS = 26;
+
+export type ForecastInput = {
+  /** The week being made, as planned. */
+  manifest: Manifest;
+  schedule: Schedule;
+  /** Every language the channels publish in: a later Friday run plans them all. */
+  languages: readonly Language[];
+  curriculum: Curriculum;
+  ledger: Ledger;
+  /** The records of the other weeks. */
+  otherWeeks: readonly Manifest[];
+  /** The topics listed for a later week (content/weeks/overrides.json). */
+  overridesFor: (week: string) => readonly string[];
+  now: Date;
+  /** How many weeks to plan ahead at most; FORECAST_WEEKS by default. */
+  weeks?: number;
+};
+
+/**
+ * The days the coming weeks will most likely give a topic in the languages that
+ * no week gives it yet: the weeks after `manifest`'s planned ahead, in memory,
+ * as their Friday runs would plan them if everything planned so far goes out.
+ *
+ * A channel that runs behind the others, because it keeps a day free for the
+ * owner or missed a video, shows a topic in a later week than they do, and
+ * falls further behind every week it keeps a day free. A narration is cast for
+ * the day its video is published, and is written when the topic first goes out
+ * on any channel; this is the day it will be published on the channel that is
+ * behind. The answer can still change: a later list of topics, a missed or
+ * skipped video.
+ *
+ * Returns a lookup that plans only as many weeks ahead as it is asked to, once
+ * for every topic of a run. A language that no week within `weeks` would give
+ * the topic (a topic skipped there, or past the end of the curriculum) is left
+ * out.
+ */
+export function forecastDays(input: ForecastInput): (topicId: string, languages: readonly Language[]) => Partial<Record<Language, LocalDate>> {
+  const limit = input.weeks ?? FORECAST_WEEKS;
+  const ahead: Manifest[] = [];
+  let ended = false;
+  const planNext = (): boolean => {
+    if (ended || ahead.length >= limit) return false;
+    const last = ahead.at(-1) ?? input.manifest;
+    const week = weekLabel(addDays(weekDates(last.week, input.schedule.weekStartsOn)[0]!, 7), input.schedule.weekStartsOn);
+    try {
+      const plan = planWeek({
+        week,
+        schedule: input.schedule,
+        languages: input.languages,
+        curriculum: input.curriculum,
+        ledger: input.ledger,
+        otherWeeks: [input.manifest, ...input.otherWeeks.filter((other) => other.week !== week), ...ahead],
+        existing: input.otherWeeks.find((other) => other.week === week) ?? null,
+        overrides: input.overridesFor(week),
+        now: input.now,
+      });
+      ahead.push(plan.manifest);
+      // Nothing new, and no topic left on any channel: the curriculum has run out.
+      if (plan.added.length === 0 && Object.values(plan.topicsLeft).every((left) => left === 0)) ended = true;
+      return true;
+    } catch {
+      // A later week its own run could not plan either (a listed topic left the curriculum); that run says why.
+      ended = true;
+      return false;
+    }
+  };
+  return (topicId, languages) => {
+    const found: Partial<Record<Language, LocalDate>> = {};
+    for (let index = 0; languages.some((language) => found[language] === undefined); index++) {
+      if (index >= ahead.length && !planNext()) break;
+      const days = publishDays(topicId, [ahead[index]!]);
+      for (const language of languages) found[language] ??= days[language];
+    }
+    for (const language of languages) if (found[language] === undefined) delete found[language];
+    return found;
+  };
 }
 
 // ---------------------------------------------------------------------------
