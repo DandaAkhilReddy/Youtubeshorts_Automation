@@ -33,6 +33,9 @@ export function reviewWeek(now: Date, schedule: Pick<Schedule, 'timezone' | 'wee
 
 export const slotId = (date: LocalDate, index: number, language: Language): string => `${date}-${index}-${language}`;
 
+/** A day and the video's number that day as text that sorts in the order they come: "2026-12-07#1". */
+const dayOrder = (date: LocalDate, index: number): string => `${date}#${index}`;
+
 /**
  * A title as a file name that OneDrive, SharePoint, Windows and a phone all
  * accept: the characters they refuse become spaces.
@@ -133,16 +136,21 @@ export type Plan = {
 
 const languageNames = (languages: readonly Language[]): string => languages.join(', ');
 
-type Candidate = {topic: Topic; kind: 'sticky' | 'override' | 'curriculum'};
+type Candidate = {topic: Topic; kind: 'sticky' | 'carried' | 'override' | 'curriculum'};
 
 /**
  * Plan a week: give every channel one topic per video of the day.
  *
  * Normally a topic goes out on one day in every language. Each channel is
- * filled on its own, though, so a topic that one channel still lacks (its video
- * there was missed, or that day was kept free for the owner) takes that
- * channel's next day while the other channels go on with the next topic,
- * instead of leaving them without a video.
+ * filled on its own, though, and keeps the order of the curriculum: a topic
+ * that one channel still lacks while the series has given it a day on another
+ * (its video there was missed or failed, or that day was kept free for the
+ * owner) takes that channel's next day, while the other channels go on with the
+ * next topic. That carried topic also comes before the topics the owner listed
+ * for the week, on that channel only; the listed topics follow it in their
+ * order. So no channel is left without a video and none loses a topic: a
+ * channel falls one more topic behind the others for every slot it misses or
+ * keeps free. Viewers never see it, as each language is a channel of its own.
  */
 export function planWeek(input: PlanInput): Plan {
   const {week, schedule, curriculum, ledger, now} = input;
@@ -161,17 +169,26 @@ export function planWeek(input: PlanInput): Plan {
     if (!byId.has(id)) throw new Error(`The topic "${id}" asked for in week ${week} is not in content/curriculum.json. Check the spelling, or add the topic to the curriculum first.`);
   }
 
-  // Who holds each topic and language elsewhere.
+  // Who holds each topic and language elsewhere, and the earliest day the series gave each topic on some channel (posted
+  // there, waiting for its time or for the owner, or skipped by the owner; the owner's own videos are not the series').
   const holders = new Map<string, Array<'posted' | 'pending' | 'skipped'>>();
+  const shownAt = new Map<string, string>();
+  const show = (topicId: string, at: string): void => {
+    const known = shownAt.get(topicId);
+    if (known === undefined || at < known) shownAt.set(topicId, at);
+  };
+  for (const entry of ledger.published) show(entry.topicId, '');
   for (const manifest of input.otherWeeks) {
     if (manifest.week === week) continue;
     for (const slot of [...manifest.slots, ...manifest.replaced]) {
       const held = holdsTopic(slot, now);
       if (held === null) continue;
+      show(slot.topicId, dayOrder(slot.date, slot.index));
       const key = `${slot.topicId}/${slot.language}`;
       holders.set(key, [...(holders.get(key) ?? []), held]);
     }
   }
+  for (const slot of [...existing, ...replaced]) if (holdsTopic(slot, now) !== null) show(slot.topicId, dayOrder(slot.date, slot.index));
   const inThisWeek = new Set([...existing, ...replaced].map((slot) => `${slot.topicId}/${slot.language}`));
   const own = input.ownVideos ?? [];
   /** Languages this topic can still be planned in. An override may take back a topic that was skipped or missed elsewhere, never one that is posted or pending, or that the owner covered with a video of their own. */
@@ -220,7 +237,8 @@ export function planWeek(input: PlanInput): Plan {
         continue;
       }
 
-      // The topics already at this time first, so a channel added later gets the same topic as the others; then the owner's, then the curriculum.
+      // The topics already at this time first, so a channel added later gets the same topic as the others; then a topic a
+      // channel lacks (below), then the owner's, then the curriculum.
       const sticky: Candidate[] = [];
       for (const slot of existing.filter((entry) => entry.date === date && entry.index === index && entry.status !== 'skipped')) {
         const topic = byId.get(slot.topicId);
@@ -233,13 +251,21 @@ export function planWeek(input: PlanInput): Plan {
         if (!sticky.some((candidate) => candidate.topic.id === topic.id)) sticky.push({topic, kind: 'sticky'});
       }
 
-      for (const candidate of [...sticky, ...overrides, ...curriculumCandidates]) {
+      // A topic the series gave an earlier day on another channel, which a channel still lacks (missed or failed there, or
+      // its day kept free for the owner), comes before the owner's list on that channel only: that channel keeps the order
+      // of the curriculum, and the list follows. Without a list the curriculum order alone gives each channel the earliest
+      // topic it lacks.
+      const here = dayOrder(date, index);
+      const carried: Candidate[] =
+        overrides.length > 0 ? curriculumCandidates.filter(({topic}) => (shownAt.get(topic.id) ?? here) < here).map(({topic}) => ({topic, kind: 'carried'})) : [];
+
+      for (const candidate of [...sticky, ...carried, ...overrides, ...curriculumCandidates]) {
         const pool = candidate.kind === 'override' ? [...open, ...skipped] : open;
         if (pool.length === 0) {
           if (candidate.kind === 'curriculum') break;
           continue;
         }
-        const free = freeLanguages(candidate.topic.id, candidate.kind !== 'curriculum').filter((language) => pool.includes(language));
+        const free = freeLanguages(candidate.topic.id, candidate.kind === 'sticky' || candidate.kind === 'override').filter((language) => pool.includes(language));
         if (free.length === 0) continue;
         for (const language of free) {
           const old = at(date, index, language);
@@ -253,6 +279,7 @@ export function planWeek(input: PlanInput): Plan {
           }
           added.push(newSlot({date, index, language, topic: candidate.topic, episode: episodeNumber(curriculum, candidate.topic.id), schedule}));
           inThisWeek.add(`${candidate.topic.id}/${language}`);
+          show(candidate.topic.id, here);
         }
         if (candidate.kind === 'sticky') notes.push(`${shortDay(date)}: added ${languageNames(free)} to "${candidate.topic.title}".`);
         if (candidate.kind === 'override') {
@@ -278,7 +305,12 @@ export function planWeek(input: PlanInput): Plan {
     const stillFree = freeLanguages(topic.id, true);
     const skippedHere = existing.filter((slot) => slot.topicId === topic.id && slot.status === 'skipped').map((slot) => slot.language);
     const inWeek = languages.some((language) => inThisWeek.has(`${topic.id}/${language}`));
-    if (stillFree.length > 0) {
+    if (stillFree.length > 0 && placed.length > 0) {
+      // Out on another channel this week, so a channel that lacks it shows it on its next days, in order: nothing to do.
+      notes.push(
+        `"${topic.id}" goes out in ${languageNames(stillFree)} in a later week: ${stillFree.length === 1 ? 'that channel has' : 'those channels have'} fewer free days this week than the list has topics (a day kept free for you, or a topic ${stillFree.length === 1 ? 'it' : 'they'} lacked shown first), and the rest of the list follows there on the next days, in order.`,
+      );
+    } else if (stillFree.length > 0) {
       notes.push(
         `"${topic.id}" was asked for, but week ${week} has no free day for it in ${languageNames(stillFree)}: every day there has a video that is made, planned or on YouTube, or is too close. ` +
           'Skip a day\'s video (npm run yts -- week skip <day>) and run the weekly job again to put it there, or list it for a later week.',

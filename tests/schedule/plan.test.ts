@@ -196,7 +196,7 @@ describe('planWeek with the owner\'s decisions', () => {
     expect(plan({existing: skippedCaching, overrides: ['caching'], now: SATURDAY}).notes).toEqual(['"caching" was asked for, but it is in week 2026-W49 already and was skipped in hi. To have that video posted after all, move its .mp4 back to Approved.']);
   });
 
-  it('keeps the owner\'s reserved slots free, and gives that topic to the channel\'s next day', () => {
+  it('keeps the owner\'s reserved slots free, and that channel keeps the curriculum order: one more topic behind the others for every week a slot is kept free', () => {
     const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
     const {manifest} = plan({schedule: sundays});
     expect(manifest.slots).toHaveLength(20);
@@ -207,19 +207,64 @@ describe('planWeek with the owner\'s decisions', () => {
     const next = planWeek({week: NEXT_WEEK, schedule: sundays, languages: LANGS, curriculum: CURRICULUM, ledger: emptyLedger(), otherWeeks: [manifest], existing: null, overrides: [], now: FRIDAY});
     const sunday = manifest.slots.find((slot) => slot.date === '2026-12-06')!.topicId;
     expect(next.manifest.slots.find((slot) => slot.date === '2026-12-07' && slot.language === 'en')!.topicId).toBe(sunday);
+    // Week after week, as the Friday runs plan them with everything before posted: English falls one more topic behind
+    // every week, never loses one, and each language is a channel of its own, so viewers never see the difference.
+    const curriculum = {series: 'Test', topics: Array.from({length: 40}, (_, i) => ({...CURRICULUM.topics[0]!, id: `topic-${i + 1}`, title: `Topic ${i + 1}`}))};
+    const done: Manifest[] = [];
+    const lag: number[] = [];
+    for (const [index, week] of ['2026-W49', '2026-W50', '2026-W51', '2026-W52'].entries()) {
+      const friday = new Date(FRIDAY.getTime() + index * 7 * 86_400_000);
+      const planned = planWeek({week, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: done, existing: null, overrides: [], now: friday}).manifest;
+      const monday = (language: string) => Number(planned.slots.find((slot) => slot.date === planned.firstDay && slot.language === language)!.topicId.split('-')[1]);
+      lag.push(monday('hi') - monday('en'));
+      done.push({...planned, slots: planned.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`}))});
+    }
+    expect(lag).toEqual([0, 1, 2, 3]);
+    const order = (language: string) => done.flatMap((week) => week.slots).filter((slot) => slot.language === language).map((slot) => slot.topicId);
+    expect(order('en')).toEqual(curriculum.topics.slice(0, 24).map((topic) => topic.id));
+    expect(order('hi')).toEqual(curriculum.topics.slice(0, 28).map((topic) => topic.id));
   });
 
-  it('gives a channel the topic it lacks only on a day the listed topics leave free, so a list for the whole week leaves it none', () => {
+  it('gives a channel the topic it lacks before the listed topics, on that channel only, and the list follows in its order', () => {
     // The studio lists each week's seven topics (content/weeks/overrides.json); the owner keeps Sunday free in English.
     const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
     const curriculum = {series: 'Test', topics: Array.from({length: 14}, (_, i) => ({...CURRICULUM.topics[0]!, id: `topic-${i + 1}`, title: `Topic ${i + 1}`}))};
     const ids = curriculum.topics.map((topic) => topic.id);
     const first = planWeek({week: WEEK, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: [], existing: null, overrides: ids.slice(0, 7), now: FRIDAY});
-    const next = planWeek({week: NEXT_WEEK, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: [first.manifest], existing: null, overrides: ids.slice(7), now: new Date('2026-12-04T15:37:00Z')});
-    const english = [...first.manifest.slots, ...next.manifest.slots].filter((slot) => slot.language === 'en').map((slot) => slot.topicId);
-    // Hindi and Telugu show topic 7 and topic 14 on the Sundays; English never gets them (docs/WEEKLY_REVIEW.md says so).
-    expect(english).toEqual([...ids.slice(0, 6), ...ids.slice(7, 13)]);
-    expect(next.notes.some((note) => note.startsWith('"topic-14" was asked for, but week 2026-W50 has no free day for it in en'))).toBe(true);
+    const posted = {...first.manifest, slots: first.manifest.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`}))};
+    const next = planWeek({week: NEXT_WEEK, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: [posted], existing: null, overrides: ids.slice(7), now: new Date('2026-12-04T15:37:00Z')});
+    const topicsOf = (language: string) => [...first.manifest.slots, ...next.manifest.slots].filter((slot) => slot.language === language).map((slot) => slot.topicId);
+    // Hindi and Telugu show topic 7 on Sunday 6 December; English shows it on its next day, Monday, ahead of the list.
+    expect(next.manifest.slots.filter((slot) => slot.date === '2026-12-07').map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi topic-8', 'te topic-8', 'en topic-7']);
+    expect(topicsOf('en')).toEqual(ids.slice(0, 12));
+    expect(topicsOf('hi')).toEqual(ids);
+    expect(topicsOf('te')).toEqual(ids);
+    // Topics 13 and 14 go out in English the week after, where they come first in turn; nothing for the owner to do.
+    const later = (id: string) =>
+      `"${id}" goes out in en in a later week: that channel has fewer free days this week than the list has topics (a day kept free for you, or a topic it lacked shown first), and the rest of the list follows there on the next days, in order.`;
+    expect(next.notes).toEqual([later('topic-13'), later('topic-14')]);
+    expect(first.notes).toEqual([later('topic-7')]);
+  });
+
+  it('loses no curriculum topic on any channel, week after week, with the studio\'s list of seven topics and a Sunday kept free in English', () => {
+    // As the studio writes content/weeks/overrides.json: each week, the next seven topics of the curriculum, in day order.
+    const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
+    const curriculum = {series: 'Test', topics: Array.from({length: 50}, (_, i) => ({...CURRICULUM.topics[0]!, id: `topic-${i + 1}`, title: `Topic ${i + 1}`}))};
+    const ids = curriculum.topics.map((topic) => topic.id);
+    const weeks = ['2026-W49', '2026-W50', '2026-W51', '2026-W52', '2026-W53'];
+    const done: Manifest[] = [];
+    for (const [index, week] of weeks.entries()) {
+      const friday = new Date(FRIDAY.getTime() + index * 7 * 86_400_000);
+      const {manifest, notes} = planWeek({week, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: done, existing: null, overrides: ids.slice(7 * index, 7 * index + 7), now: friday});
+      expect(manifest.slots, week).toHaveLength(20);
+      expect(notes.filter((note) => note.includes('has no free day')), week).toEqual([]);
+      done.push({...manifest, slots: manifest.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`}))});
+    }
+    const order = (language: string) => done.flatMap((week) => week.slots).filter((slot) => slot.language === language).map((slot) => slot.topicId);
+    // Every channel shows the curriculum in order, without a gap or a repeat: English, six a week, ends five topics behind.
+    expect(order('hi')).toEqual(ids.slice(0, 35));
+    expect(order('te')).toEqual(ids.slice(0, 35));
+    expect(order('en')).toEqual(ids.slice(0, 30));
   });
 
   it('tells the day a channel that runs behind will show a topic, by planning the coming weeks ahead as their Friday runs would', () => {
@@ -241,13 +286,14 @@ describe('planWeek with the owner\'s decisions', () => {
     const skipped = manifestOf('2026-W48', [slotOf('load-balancing', '2026-11-23', 'en', made({status: 'skipped'}))]);
     const without = plan({otherWeeks: [skipped]}).manifest;
     expect(forecastDays({...base, schedule: schedule(), curriculum: CURRICULUM, manifest: without, otherWeeks: [skipped]})('load-balancing', ['en', 'hi'])).toEqual({});
-    // A later week's list is planned first, as its run would.
+    // A later week's list is planned first, as its run would: in English after topic 7, which English lacks.
     const listed = forecastDays({...base, manifest: first.manifest, otherWeeks: [], overridesFor: (week) => (week === NEXT_WEEK ? ['topic-30'] : [])});
-    expect(listed('topic-30', ['en', 'hi'])).toEqual({en: '2026-12-07', hi: '2026-12-07'});
+    expect(listed('topic-30', ['en', 'hi'])).toEqual({en: '2026-12-08', hi: '2026-12-07'});
+    expect(listed('topic-7', ['en'])).toEqual({en: '2026-12-07'});
   });
 
   it('never gives a channel a topic the owner covered there with a video of their own, also in a week without a list', () => {
-    // Two weeks with the studio's full lists leave English no day for the Sunday topics, which the owner covers on camera.
+    // Two weeks with the studio's full lists, then one without; the owner covers the Sunday topics in English on camera.
     const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
     const curriculum = {series: 'Test', topics: Array.from({length: 30}, (_, i) => ({...CURRICULUM.topics[0]!, id: `topic-${i + 1}`, title: `Topic ${i + 1}`}))};
     const ids = curriculum.topics.map((topic) => topic.id);
@@ -259,13 +305,13 @@ describe('planWeek with the owner\'s decisions', () => {
         const {manifest} = planWeek({week, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: done, existing: null, overrides: lists[index]!, ownVideos, now: fridays[index]!});
         done.push({...manifest, slots: manifest.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`}))});
       }
-      return done[2]!.slots.filter((slot) => slot.language === 'en').map((slot) => slot.topicId);
+      return done.flatMap((week) => week.slots).filter((slot) => slot.language === 'en').map((slot) => slot.topicId);
     };
-    // Unrecorded, the first week without a list gives English both Sunday topics first: a second video of each.
-    expect(english([]).slice(0, 2)).toEqual(['topic-7', 'topic-14']);
-    // Recorded, English goes on where the other channels are.
+    // Unrecorded, English shows each Sunday topic on its next day, as every topic: a second video of the one the owner covered.
+    expect(english([])).toEqual(ids.slice(0, 18));
+    // Recorded, English never gets those two, and every other topic still comes in order.
     const own = [{topicId: 'topic-7', language: 'en' as const, date: '2026-12-06', url: null}, {topicId: 'topic-14', language: 'en' as const, date: '2026-12-13', url: null}];
-    expect(english(own)).toEqual(['topic-15', 'topic-16', 'topic-17', 'topic-18', 'topic-19', 'topic-20']);
+    expect(english(own)).toEqual(ids.slice(0, 20).filter((id) => id !== 'topic-7' && id !== 'topic-14'));
     // Not even the owner's list brings such a topic back on that channel, and the count of topics left knows it.
     const listed = planWeek({week: '2026-W51', schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: [], existing: null, overrides: ['topic-7'], ownVideos: own, now: fridays[2]!});
     expect(listed.manifest.slots.filter((slot) => slot.topicId === 'topic-7').map((slot) => slot.language)).toEqual(['hi', 'te']);

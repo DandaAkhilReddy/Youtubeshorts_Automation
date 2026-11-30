@@ -481,6 +481,34 @@ describe('runWeekly', () => {
       expect(readme).toContain("Sun 6 Dec 20:30  EN  (yours)  -  kept free for owner's on-camera video");
     });
 
+    it('gives the channel whose Sunday is kept free that Sunday\'s topic on its next day, ahead of the studio\'s list in content/weeks/overrides.json', async () => {
+      const ids = Array.from({length: 16}, (_, i) => (i === 0 ? 'load-balancing' : `topic-${String(i + 1).padStart(2, '0')}`));
+      fs.writeFileSync(PATHS.curriculum, JSON.stringify({series: 'Test', topics: ids.map(topic)}));
+      project.config.languages = ['en', 'hi'];
+      project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}];
+      // As the studio writes the file: each approved week's seven topics, in day order.
+      fs.mkdirSync(path.dirname(overridesPath()), {recursive: true});
+      fs.writeFileSync(overridesPath(), `${JSON.stringify({'2026-W49': ids.slice(0, 7), '2026-W50': ids.slice(7, 14)}, null, 2)}\n`);
+      const weeks = ['2026-W49', '2026-W50'];
+      for (const [index, friday] of [FRIDAY, new Date('2026-12-04T15:37:00Z')].entries()) {
+        const summary = await weekly({now: () => friday});
+        expect(summary.week).toBe(weeks[index]);
+        expect(summary.failures).toEqual([]);
+        // The owner approves the week and the publish job uploads all of it.
+        const manifest = loadManifest(weeks[index]!)!;
+        saveManifest({...manifest, slots: manifest.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`, url: `https://youtu.be/v-${slot.id}`, channelId: CHANNEL_ID, uploadedAt: friday.toISOString()}))});
+      }
+      const topicsOf = (language: Language) => weeks.flatMap((week) => loadManifest(week)!.slots).filter((slot) => slot.language === language).map((slot) => `${slot.date} ${slot.topicId}`);
+      // Hindi shows topic 7 on Sunday 6 December; English on Monday 7 December, and then the list of week 50 in its order.
+      expect(topicsOf('en').slice(5, 8)).toEqual(['2026-12-05 topic-06', '2026-12-07 topic-07', '2026-12-08 topic-08']);
+      expect(topicsOf('en').map((entry) => entry.split(' ')[1])).toEqual(ids.slice(0, 12));
+      expect(topicsOf('hi').map((entry) => entry.split(' ')[1])).toEqual(ids.slice(0, 14));
+      // Topics 13 and 14 come in English in week 51, and the run says so.
+      expect(lines).toContain(
+        'note: "topic-13" goes out in en in a later week: that channel has fewer free days this week than the list has topics (a day kept free for you, or a topic it lacked shown first), and the rest of the list follows there on the next days, in order.',
+      );
+    });
+
     it('does not make a slot planned before it was kept free', async () => {
       await weekly({days: '1'});
       project.config.schedule.reserved = [{weekday: 'monday', languages: ['hi'], note: 'live video'}];

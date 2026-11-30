@@ -70,11 +70,11 @@ When you record a video yourself, for example one on camera every Sunday, keep i
 - `note`: what it is for. The week's README.txt lists these slots under **KEPT FREE FOR YOUR OWN VIDEOS**, and `week status` and the `week_status` tool show them too.
 - `index` (optional): with more than one video a day per channel, which one to keep free (1 is the earliest). Left out, every video of that day in those languages.
 
-The default is an empty list: nothing is kept free until you add a slot. A channel with a slot kept free uses one topic less that week, so it falls one more topic behind the other channels for every week a slot is kept free; every topic still goes out on every channel, unless a list of topics for the week leaves it no day (next section). A reservation added after a week was made also counts: a video already made for that slot is not posted (it shows as "not posted: the slot is kept free"), and one already uploaded is taken off YouTube's schedule by the next publish run, whichever folder its `.mp4` is in, and stays private there; README.txt lists it under **KEPT FREE FOR YOUR OWN VIDEOS** with what became of it. The job runs every six hours, so when the video's time is closer than that, also set it to Private in YouTube Studio. After its time it is public, and only YouTube Studio can take it down. To post it after all, take the slot out of `reserved` and move its `.mp4` to Approved before its time.
+The default is an empty list: nothing is kept free until you add a slot. Each channel keeps the curriculum order, so a channel with a slot kept free shows that day's topic on its next day instead, and falls one more topic behind the other channels for each week a slot is kept free. Every topic still goes out on every channel, also with a list of topics for the week (next section), and viewers never see the difference, because each language is its own channel. A reservation added after a week was made also counts: a video already made for that slot is not posted (it shows as "not posted: the slot is kept free"), and one already uploaded is taken off YouTube's schedule by the next publish run, whichever folder its `.mp4` is in, and stays private there; README.txt lists it under **KEPT FREE FOR YOUR OWN VIDEOS** with what became of it. The job runs every six hours, so when the video's time is closer than that, also set it to Private in YouTube Studio. After its time it is public, and only YouTube Studio can take it down. To post it after all, take the slot out of `reserved` and move its `.mp4` to Approved before its time.
 
 ## Choosing next week's topics
 
-The weekly job takes topics in the order of `content/curriculum.json`, leaving out those already published or planned. Each channel is filled on its own: when a topic is still missing on one channel (its video there was missed, or that day was kept free for you), that channel gets it on its next day while the others go on with the next topic, so no channel is left without a video. To put your own topics first:
+The weekly job takes topics in the order of `content/curriculum.json`, leaving out those already published or planned. Each channel is filled on its own and keeps that order: when a topic is still missing on one channel (its video there was missed, or that day was kept free for you), that channel gets it on its next day while the others go on with the next topic, so no channel is left without a video and none loses a topic. To put your own topics first:
 
 - add them to `content/weeks/overrides.json`, by week, before Friday's run:
 
@@ -84,16 +84,15 @@ The weekly job takes topics in the order of `content/curriculum.json`, leaving o
 
 - or, when you run **Weekly Shorts** by hand, list them in **topics**.
 
-Topics you list come first, on every channel. A channel that still lacks an earlier topic, such as the one whose Sunday you keep free, gets it only on a day your list leaves free; a list for the whole week, as the studio writes it (docs/PAPERCLIP.md), leaves none. Two ways to handle that:
+Topics you list come first, in their order, with one exception: a channel that still lacks a topic the others have shown, such as the one whose Sunday you keep free, gets that topic on its next day, before your list, and your list follows there in its order. With a list for the whole week, as the studio writes it (docs/PAPERCLIP.md), that channel shows the topics at the end of the list in a later week, ahead of that week's list, and the run's log names them ("goes out in en in a later week"). No topic is lost on any channel.
 
-- **Make your own video on that topic in that language, and record it** once it is out:
+When a video of your own covers a topic of the series in a language, for example your Sunday video on that Sunday's topic, record it once it is out:
 
-  ```bash
-  npm run yts -- own mcp-transports -l en --video https://youtube.com/shorts/<id>
-  ```
+```bash
+npm run yts -- own mcp-transports -l en --video https://youtube.com/shorts/<id>
+```
 
-  then commit `content/own-videos.json` and push it. The weekly and daily jobs then never make that topic for that channel. Without the record, nothing knows about your video: the first week without a full list (a plan you rejected, a week the studio did not run, a run started by hand without topics) gives that channel every Sunday topic it skipped, yours included, as a second video of it. `own` also names any video of the series on that topic and channel that is still to go out, for you to skip.
-- **Or leave the list out**: that channel then shows the topic on its next day, a topic behind the others.
+then commit `content/own-videos.json` and push it. The weekly and daily jobs then never make that topic for that channel. Without the record nothing knows about your video, and that channel gets the topic from the series as well, on its next day, as a second video of it. `own` also names any video of the series on that topic and channel that is still to go out, for you to skip.
 
 A topic you list after Friday goes on a day of that week that you skipped: skip the day's videos (on the phone, or `week skip <day>`), then run **Weekly Shorts** by hand with the topic. It is made into Review like the others. When the week has no free or skipped day for it, the run says so and makes nothing for it.
 
