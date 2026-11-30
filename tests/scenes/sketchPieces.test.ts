@@ -12,7 +12,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
-import {resolveStoryboard, type ResolvedLog, type ResolvedRing} from '../../src/core/resolve';
+import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import {design} from '../../src/video/design';
@@ -26,8 +26,7 @@ import {unit} from '../../src/video/kit/seed';
 import {METRIC_CHARS} from '../../src/video/kit/metrics.gen';
 import {textWidth, type FontName} from '../../src/video/kit/text';
 import {DiagramScene} from '../../src/video/scenes/diagram/DiagramScene';
-import {alikeTexts, alikeTextsOverRuns} from '../../src/video/scenes/alike';
-import {samePicture} from '../../src/video/scenes/carry';
+import {alikeOverRuns, alikeRows, alikeTexts} from '../../src/video/scenes/alike';
 import {LaneLabel} from '../../src/video/scenes/log/LaneLabel';
 import {INDEX_LINE_HEIGHT, MARKER_HALF, layoutLog} from '../../src/video/scenes/log/layout';
 import {LogScene} from '../../src/video/scenes/log/LogScene';
@@ -35,11 +34,13 @@ import {computeLogState, type CellState} from '../../src/video/scenes/log/state'
 import {HUB, layoutRing} from '../../src/video/scenes/ring/layout';
 import {RingScene} from '../../src/video/scenes/ring/RingScene';
 import {playScene} from '../../src/video/scenes/play';
+import {sceneRuns} from '../../src/video/scenes/runs';
 import {MARK_RADIUS} from '../../src/video/scenes/sequence/layout';
 import {SequenceScene} from '../../src/video/scenes/sequence/SequenceScene';
 import {CARRY_FRAMES} from '../../src/video/scenes/transition';
 import {mix} from '../../src/video/templates/surfaces';
 import {STAGE, TYPE, applyTemplate, theme} from '../../src/video/theme';
+import {CARRIED, CARRIED_ROWS} from './carried';
 
 // The pieces read the frame to boil their strokes; outside a video it is whatever the test says it is.
 const clock = vi.hoisted(() => ({frame: 0}));
@@ -886,99 +887,8 @@ describe('what the sketch pieces of the other scenes write on', () => {
   });
 });
 
-/**
- * A log and a ring that are each carried on into a scene which adds one entry or key that is wide in the handwriting
- * (the probe the review of the second round found the cut with).
- */
-const CARRIED = {
-  schemaVersion: 1,
-  topicId: 'carried-pieces',
-  title: 'Carried Pieces',
-  kicker: 'Probe',
-  hook: 'Same picture, next scene',
-  youtube: {en: {title: 'Carried pieces', description: 'A carried log and a carried ring.', tags: ['probe'], hashtags: ['#probe']}},
-  scenes: [
-    {
-      id: 'log1',
-      visual: {
-        type: 'log',
-        capacity: 5,
-        lanes: [
-          {id: 'lead', kind: 'database', label: 'leader'},
-          {id: 'f1', kind: 'database', label: 'follower'},
-        ],
-        steps: [
-          {at: '@start', do: 'append', lane: 'lead', text: 'x=1'},
-          {at: 'two', do: 'append', lane: 'lead', text: 'y=2'},
-          {at: 'copy', do: 'replicate', from: 'lead', to: ['f1']},
-        ],
-      },
-      narration: {en: 'The leader starts with one entry. It writes {two}a second entry to its log, and then it {copy}copies both entries to the follower, which now holds the same two entries in the same order as the leader does.'},
-    },
-    {
-      id: 'log2',
-      visual: {
-        type: 'log',
-        capacity: 5,
-        lanes: [
-          {id: 'lead', kind: 'database', label: 'leader'},
-          {id: 'f1', kind: 'database', label: 'follower'},
-        ],
-        steps: [
-          {at: '@start', do: 'append', lane: 'lead', text: 'x=1'},
-          {at: '@start', do: 'append', lane: 'lead', text: 'y=2'},
-          {at: '@start', do: 'replicate', from: 'lead', to: ['f1']},
-          {at: 'more', do: 'append', lane: 'lead', text: 'WWW'},
-        ],
-      },
-      narration: {en: 'Both logs agree so far. Then a third write {more}arrives at the leader, and for a moment the follower is one entry behind it, until the next copy goes out and the two logs agree again.'},
-    },
-    {
-      id: 'ring1',
-      visual: {
-        type: 'ring',
-        nodes: [
-          {id: 'a', label: 'node-A', pos: 10, color: 'cyan'},
-          {id: 'b', label: 'node-B', pos: 130, color: 'violet'},
-          {id: 'c', label: 'node-C', pos: 250, color: 'amber'},
-        ],
-        keys: [
-          {id: 'k1', label: 'user:7', pos: 60},
-          {id: 'k2', label: 'cart:3', pos: 190},
-        ],
-        steps: [
-          {at: '@start', do: 'place', keys: ['k1', 'k2']},
-          {at: 'hot', do: 'highlight', ids: ['k1'], color: 'pink'},
-        ],
-      },
-      narration: {en: 'Now a hash ring with three nodes and two keys. Each key belongs to the next node clockwise from it. This {hot}key here belongs to node B, because node B is the first node after it.'},
-    },
-    {
-      id: 'ring2',
-      visual: {
-        type: 'ring',
-        nodes: [
-          {id: 'a', label: 'node-A', pos: 10, color: 'cyan'},
-          {id: 'b', label: 'node-B', pos: 130, color: 'violet'},
-          {id: 'c', label: 'node-C', pos: 250, color: 'amber'},
-        ],
-        keys: [
-          {id: 'k1', label: 'user:7', pos: 60},
-          {id: 'k2', label: 'cart:3', pos: 190},
-          {id: 'k3', label: 'WWWWWW', pos: 310},
-        ],
-        steps: [
-          {at: '@start', do: 'place', keys: ['k1', 'k2']},
-          {at: 'third', do: 'place', keys: ['k3']},
-        ],
-      },
-      narration: {en: 'The same ring, the same two keys. Then a {third}third key drops onto the ring, and it walks clockwise to node A, the first node after it, while the other keys stay where they are.'},
-    },
-  ],
-};
-
-describe('a log or a ring carried on from one scene into the next, in the sketch look', () => {
-  it('sets the entries or the keys of a picture alike over every scene that draws it', () => {
+describe('a log, a ring or a diagram carried on from one scene into the next, in the sketch look', () => {
+  it('sets the entries, the keys or the stored rows of a picture alike over every scene that draws it', () => {
     const log = (texts: string[]): ResolvedLog => ({type: 'log', lanes: [{id: 'a', label: 'a'}], steps: texts.map((text, index) => ({frame: index, do: 'append', lane: 'a', text}))});
     const ring = (labels: string[]): ResolvedRing => ({
       type: 'ring',
@@ -989,69 +899,100 @@ describe('a log or a ring carried on from one scene into the next, in the sketch
       keys: labels.map((label, index) => ({id: `k${index}`, label, pos: 20 + 40 * index})),
       steps: [],
     });
-    const visuals = [log(['x=1', 'y=2']), log(['x=1', 'WWW', 'x=1']), ring(['user:7']), ring(['cart:3', 'user:7']), ring(['img:42']), log(['z=9'])];
-    const run = (texts: string[], length: number): string[][] => Array.from({length}, () => texts);
-    expect(alikeTextsOverRuns(visuals, [false, true, false, true, true, false])).toEqual([...run(['x=1', 'y=2', 'WWW'], 2), ...run(['user:7', 'cart:3', 'img:42'], 3), ['z=9']]);
-    // Each scene on its own: its own texts, as a scene sets them when it is handed none.
-    expect(alikeTextsOverRuns(visuals, visuals.map(() => false))).toEqual(visuals.map(alikeTexts));
+    const diagram = (stored: Array<[string, string]>): ResolvedDiagram => ({
+      type: 'diagram',
+      rows: [['a', 'b']],
+      nodes: [
+        {id: 'a', kind: 'server', label: 'A'},
+        {id: 'b', kind: 'database', label: 'B'},
+      ],
+      steps: stored.map(([id, text], index) => ({frame: index, do: 'store', id, text})),
+    });
+    const visuals = [
+      log(['x=1', 'y=2']),
+      log(['x=1', 'WWW', 'x=1']),
+      ring(['user:7']),
+      ring(['cart:3', 'user:7']),
+      ring(['img:42']),
+      log(['z=9']),
+      diagram([['a', 'k=1'], ['b', 'v1'], ['a', 'k=1']]),
+      diagram([['b', 'v2'], ['b', 'v1'], ['a', 'Mia']]),
+    ];
+    const run = <T,>(value: T, length: number): T[] => Array.from({length}, () => value);
+    const alike = alikeOverRuns(visuals, [false, true, false, true, true, false, false, true]);
+    expect(alike.map((each) => each.texts)).toEqual([...run(['x=1', 'y=2', 'WWW'], 2), ...run(['user:7', 'cart:3', 'img:42'], 3), ['z=9'], ...run([], 2)]);
+    // The rows of each box, by its id: each once, in the order the run stores them.
+    expect(alike.map((each) => each.rows)).toEqual([...run({}, 6), ...run({a: ['k=1', 'Mia'], b: ['v1', 'v2']}, 2)]);
+    // Each scene on its own: its own texts and rows, as a scene sets them when it is handed none.
+    expect(alikeOverRuns(visuals, visuals.map(() => false))).toEqual(visuals.map((visual) => ({texts: alikeTexts(visual), rows: alikeRows(visual)})));
     expect(alikeTexts({type: 'sequence', actors: [], messages: []})).toEqual([]);
+    expect(alikeRows({type: 'sequence', actors: [], messages: []})).toEqual({});
   });
 
-  it('writes every entry and key the two scenes share in the same face and at the same size on both sides of the cut', () => {
-    const storyboard = validateStoryboard(CARRIED).storyboard!;
-    const scenes = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1}).scenes;
-    // As `Short` works them out: which scenes carry the picture on, and what each is handed to set alike.
-    const carried = scenes.map((scene, index) => index > 0 && samePicture(scenes[index - 1]!.visual, scene.visual, STAGE));
-    expect(scenes.filter((_, index) => carried[index]).map((scene) => scene.id)).toEqual(['log2', 'ring2']);
-    const handed = alikeTextsOverRuns(
-      scenes.map((scene) => scene.visual),
-      carried,
-    );
-    /** How each text is written in these frames of a scene, drawn as `SceneVisual` draws it. */
-    const settings = (index: number, frames: readonly number[], alike: readonly string[] | undefined): Map<string, Set<string>> => {
-      const scene = scenes[index]!;
-      const play = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === scenes.length - 1, carried: carried[index]!});
-      const found = new Map<string, Set<string>>();
-      for (const frame of frames) {
-        clock.frame = frame + play.early;
-        const v = play.visual;
-        const element =
-          v.type === 'log'
-            ? React.createElement(LogScene, {visual: v, stage: STAGE, entranceLead: play.entranceLead, alike})
-            : v.type === 'ring'
-              ? React.createElement(RingScene, {visual: v, stage: STAGE, entranceLead: play.entranceLead, alike})
-              : null;
-        for (const line of textsIn(render(element!))) {
-          const seen = found.get(line.text) ?? new Set<string>();
-          found.set(line.text, seen.add(`${line.family} at ${line.size}`));
-        }
-      }
-      return found;
-    };
+  it('writes every entry, key and stored row the two scenes share in the same face and at the same size on both sides of the cut', () => {
     let shared = 0;
     let jumping = 0;
-    carried.forEach((isCarried, index) => {
-      if (!isCarried) return;
-      const before = scenes[index - 1]!;
-      // The scene before stays on for CARRY_FRAMES after its end, while this one dissolves in over it.
-      const ending = Array.from({length: CARRY_FRAMES + 1}, (_, k) => before.durationInFrames - 1 + k);
-      const opening = Array.from({length: CARRY_FRAMES + 1}, (_, k) => k);
-      for (const way of ['handed', 'own'] as const) {
-        const one = settings(index - 1, ending, way === 'handed' ? handed[index - 1] : undefined);
-        const two = settings(index, opening, way === 'handed' ? handed[index] : undefined);
-        for (const [text, setting] of one) {
-          if (!two.has(text)) continue;
-          const all = new Set([...setting, ...two.get(text)!]);
-          if (way === 'own') jumping += all.size > 1 ? 1 : 0;
-          else {
-            expect([...all], `${before.id} into ${scenes[index]!.id}: ${text}`).toHaveLength(1);
-            shared++;
+    const carriedIds: string[] = [];
+    for (const board of [CARRIED, CARRIED_ROWS]) {
+      const storyboard = validateStoryboard(board).storyboard!;
+      const scenes = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1}).scenes;
+      // As `Short` works them out: which scenes carry the picture on, and what each is handed to set alike.
+      const runs = sceneRuns(
+        scenes.map((scene) => scene.visual),
+        STAGE,
+      );
+      carriedIds.push(...scenes.filter((_, index) => runs[index]!.carried).map((scene) => scene.id));
+      expect(scenes.filter((_, index) => runs[index + 1]?.carried).map((scene) => scene.id)).toEqual(scenes.filter((_, index) => runs[index]!.continues).map((scene) => scene.id));
+      /** How each text is written in these frames of a scene, drawn as `SceneVisual` draws it, handed what it sets alike or not. */
+      const settings = (index: number, frames: readonly number[], handed: boolean): Map<string, Set<string>> => {
+        const scene = scenes[index]!;
+        const play = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === scenes.length - 1, carried: runs[index]!.carried});
+        const alike = handed ? runs[index]!.alike : undefined;
+        const found = new Map<string, Set<string>>();
+        for (const frame of frames) {
+          clock.frame = frame + play.early;
+          const v = play.visual;
+          const common = {stage: STAGE, entranceLead: play.entranceLead};
+          const element =
+            v.type === 'log'
+              ? React.createElement(LogScene, {...common, visual: v, alike: alike?.texts})
+              : v.type === 'ring'
+                ? React.createElement(RingScene, {...common, visual: v, alike: alike?.texts})
+                : v.type === 'diagram'
+                  ? React.createElement(DiagramScene, {...common, visual: v, sceneFrames: play.sceneFrames, alike: alike?.rows})
+                  : null;
+          for (const line of textsIn(render(element!))) {
+            const seen = found.get(line.text) ?? new Set<string>();
+            found.set(line.text, seen.add(`${line.family} at ${line.size}`));
           }
         }
-      }
-    });
-    // x=1 and y=2 in the log, user:7 and cart:3 on the ring; each of them would change at the cut if each scene set only its own.
-    expect(shared).toBe(4);
-    expect(jumping).toBe(4);
+        return found;
+      };
+      runs.forEach(({carried}, index) => {
+        if (!carried) return;
+        const before = scenes[index - 1]!;
+        // The scene before stays on for CARRY_FRAMES after its end, while this one dissolves in over it.
+        const ending = Array.from({length: CARRY_FRAMES + 1}, (_, k) => before.durationInFrames - 1 + k);
+        const opening = Array.from({length: CARRY_FRAMES + 1}, (_, k) => k);
+        for (const way of ['handed', 'own'] as const) {
+          const one = settings(index - 1, ending, way === 'handed');
+          const two = settings(index, opening, way === 'handed');
+          for (const [text, setting] of one) {
+            if (!two.has(text)) continue;
+            const all = new Set([...setting, ...two.get(text)!]);
+            if (way === 'own') jumping += all.size > 1 ? 1 : 0;
+            else {
+              expect([...all], `${before.id} into ${scenes[index]!.id}: ${text}`).toHaveLength(1);
+              shared++;
+            }
+          }
+        }
+      });
+    }
+    expect(carriedIds).toEqual(['log2', 'ring2', 'diag2']);
+    // x=1 and y=2 in the log, user:7 and cart:3 on the ring, x=1, id:7 and v1 under the store; each of them would
+    // change at the cut if each scene set only its own.
+    expect(shared).toBe(7);
+    expect(jumping).toBe(7);
   });
 });

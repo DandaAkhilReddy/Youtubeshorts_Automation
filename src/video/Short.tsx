@@ -6,8 +6,7 @@ import {HOOK_FRAMES} from './chrome/Hook';
 import {design} from './design';
 import './fonts.gen';
 import {SceneVisual} from './scenes/SceneVisual';
-import {alikeTextsOverRuns} from './scenes/alike';
-import {samePicture} from './scenes/carry';
+import {sceneRuns} from './scenes/runs';
 import {CARRY_FRAMES} from './scenes/transition';
 import {accentColor, applyTemplate, stageFor} from './theme';
 
@@ -23,10 +22,9 @@ export const Short: React.FC<RenderProps> = (props) => {
   const accent = accentColor(props.brand.accent);
   const stage = stageFor(props.brand);
   const lastIndex = props.scenes.length - 1;
-  // A scene that draws the same picture as the one before it continues it instead of replacing it.
-  const carried = useMemo(() => props.scenes.map((scene, index) => index > 0 && samePicture(props.scenes[index - 1]!.visual, scene.visual, stage)), [props.scenes, stage]);
-  // A picture carried on is one picture: its entries or keys are set alike over every scene that draws it.
-  const alike = useMemo(() => alikeTextsOverRuns(props.scenes.map((scene) => scene.visual), carried), [props.scenes, carried]);
+  // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
+  // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
+  const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
   // The strip under the stage is shared: the hook has it at the start, the end card from the last word on.
   const taken: Array<[number, number]> = [...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []), [props.voiceEndFrame + END_CARD_DELAY, Infinity]];
 
@@ -45,7 +43,7 @@ export const Short: React.FC<RenderProps> = (props) => {
       <AbsoluteFill style={{isolation: 'isolate'}}>
         {props.scenes.map((scene, index) => (
           // A scene that is continued stays on while the next one dissolves in over it.
-          <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (carried[index + 1] ? CARRY_FRAMES : 0)}>
+          <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : 0)}>
             <SceneVisual
               visual={scene.visual}
               stage={stage}
@@ -53,9 +51,7 @@ export const Short: React.FC<RenderProps> = (props) => {
               isFirst={index === 0}
               isLast={index === lastIndex}
               stripBusy={taken.map(([from, to]) => [from - scene.from, to - scene.from] as const)}
-              carried={carried[index] ?? false}
-              continues={carried[index + 1] ?? false}
-              alike={alike[index]}
+              {...runs[index]!}
             />
           </Sequence>
         ))}

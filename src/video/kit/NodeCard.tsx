@@ -116,7 +116,10 @@ export type NodeCardProps = {
   changed?: number;
   badge?: {text: string; color: string; appear: number} | null;
   rows?: Array<{text: string; appear: number}>;
-  /** Every row the box stores in the scene, shown yet or not: a design sets them all alike. Defaults to the rows shown. */
+  /**
+   * Every row the box stores, shown yet or not, in this scene and in every scene that draws its picture with this one:
+   * a design sets them all alike. Defaults to the rows shown.
+   */
   storedTexts?: readonly string[];
   mark?: {type: 'ok' | 'fail'; strength: number} | null;
   /** Centre of the mark, measured from the card's top left corner. Defaults to just outside the bottom left corner. */

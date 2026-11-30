@@ -154,7 +154,7 @@ export type BadgeProps = {box: Box; text: string; color: string; appear: number;
 /** The rows of data a card stores, each in its own box under the card (`dataRowBox`), in the card's own coordinates. */
 export type DataRowsProps = {
   rows: Array<{text: string; appear: number; box: Box}>;
-  /** Every row the card stores in the scene, shown or not yet: a design sets them all alike. */
+  /** Every row the card stores, shown or not yet, in this scene and in every scene that draws it with this one: a design sets them all alike. */
   texts: readonly string[];
   /** The card's own colour, and its size. */
   color: string;
