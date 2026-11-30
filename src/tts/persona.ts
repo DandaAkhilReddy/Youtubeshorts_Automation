@@ -46,19 +46,38 @@ export const DEFAULT_TIME_ZONE = 'Asia/Kolkata';
  */
 export const SPEED_RANGE = {min: 0.9, max: 1.1} as const;
 
-export const personaVoiceSchema = z.strictObject({
-  /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. */
-  id: z.string().min(1),
-  name: z.string(),
-  /** In place of `voice.stability` for this voice. Lower is more expressive and less predictable. */
-  stability: z.number().min(0).max(1).optional(),
-  /** In place of `voice.similarityBoost` for this voice. */
-  similarityBoost: z.number().min(0).max(1).optional(),
-  /** Style exaggeration. The eleven_v4 models do not use it. */
-  style: z.number().min(0).max(1).optional(),
-  /** Speaking speed, 1.0 being the voice's own. The eleven_v3 and eleven_v4 models do not use it. */
-  speed: z.number().min(SPEED_RANGE.min).max(SPEED_RANGE.max).optional(),
-});
+/**
+ * A persona's voice in one language. With an `id` it is a voice of its own. Without one it is the default
+ * narrator's voice of that language (`voice.voices`), whatever that is now, with the settings given here: the
+ * persona then follows a change of the default voice, as the shipped roast does.
+ */
+export const personaVoiceSchema = z
+  .strictObject({
+    /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. Leave it out to speak with the default narrator's voice of the language. */
+    id: z.string().min(1).optional(),
+    /** The voice's name, for listings and logs. Given with an `id`; without one, the voice is listed under the default voice's name. */
+    name: z.string().optional(),
+    /** In place of `voice.stability` for this voice. Lower is more expressive and less predictable. */
+    stability: z.number().min(0).max(1).optional(),
+    /** In place of `voice.similarityBoost` for this voice. */
+    similarityBoost: z.number().min(0).max(1).optional(),
+    /** Style exaggeration. The eleven_v4 models do not use it. */
+    style: z.number().min(0).max(1).optional(),
+    /** Speaking speed, 1.0 being the voice's own. The eleven_v3 and eleven_v4 models do not use it. */
+    speed: z.number().min(SPEED_RANGE.min).max(SPEED_RANGE.max).optional(),
+  })
+  .superRefine((own, ctx) => {
+    if (own.id !== undefined && own.name === undefined) {
+      ctx.addIssue({code: 'custom', path: ['name'], message: 'give the voice a name as well, as under voice.voices: listings and logs show it'});
+    }
+    if (own.id === undefined && own.name !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['name'],
+        message: "leave out the name too, or give the voice an id: without an id this is the default narrator's voice of the language (voice.voices), listed under its own name",
+      });
+    }
+  });
 
 export const personaSchema = z.strictObject({
   /** What storyboards and the rotation call this persona. */
@@ -251,12 +270,14 @@ export function narratorFor(config: Config, personaId: string, language: Languag
   if (own === undefined) {
     throw new PersonaError(`The persona "${persona.id}" (${persona.name}) has no ${languageName(language)} voice in config/channel.json (voices.${language}).`);
   }
+  // Without an id of its own, the persona speaks with the default narrator's voice of the language, as it is now.
+  const spoken = own.id === undefined ? voice.voices[language] : {id: own.id, name: own.name ?? ''};
   return {
     persona: persona.id,
     name: persona.name,
     tone: persona.tone,
     style: persona.style ?? '',
-    voice: {id: own.id, name: own.name},
+    voice: {id: spoken.id, name: spoken.name},
     settings: {
       stability: own.stability ?? voice.stability,
       similarityBoost: own.similarityBoost ?? voice.similarityBoost,
@@ -528,7 +549,9 @@ export function describePersonas(config: Config): string[] {
     for (const language of LANGUAGES) {
       const own = persona.voices[language];
       const settings = own === undefined ? '' : settingsInWords(own);
-      lines.push(own === undefined ? `  ${language}  no voice: the default narrator speaks this language instead` : `  ${language}  ${own.name || '(unnamed)'} (${own.id})${settings ? `  ${settings}` : ''}`);
+      const named = (entry: {id: string; name: string}): string => `${entry.name || '(unnamed)'} (${entry.id})`;
+      const spoken = own === undefined ? '' : own.id === undefined ? `the default narrator's voice, ${named(voice.voices[language])}` : named({id: own.id, name: own.name ?? ''});
+      lines.push(own === undefined ? `  ${language}  no voice: the default narrator speaks this language instead` : `  ${language}  ${spoken}${settings ? `  ${settings}` : ''}`);
     }
   }
   lines.push(rotationInWords(config));

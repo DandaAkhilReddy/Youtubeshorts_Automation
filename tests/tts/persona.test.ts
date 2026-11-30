@@ -332,3 +332,33 @@ describe('narrators', () => {
     expect(back).toEqual(board);
   });
 });
+
+describe('a persona voice without an id of its own', () => {
+  /** The roast as the committed config ships it: the default narrator's voices, in the roast's tone. */
+  const FOLLOWING = {id: 'roast', name: 'The Roaster', tone: 'roast', voices: {en: {}, hi: {stability: 0.35}, te: {}}};
+  const withDefaultEnglish = (en: {id: string; name: string}): Config =>
+    configWith({voices: {...base.voice.voices, en}, personas: [FOLLOWING], rotation: {by: 'fixed', persona: 'roast'}});
+
+  it('speaks with the default narrator\'s voice of that language, and follows it when it changes', () => {
+    const before = withDefaultEnglish({id: 'voice-before-en', name: 'Before'});
+    expect(narratorFor(before, 'roast', 'en')).toMatchObject({persona: 'roast', tone: 'roast', voice: {id: 'voice-before-en', name: 'Before'}});
+    // The owner makes another voice (their clone, say) the default English voice: the roast speaks with it too, as README says.
+    const after = withDefaultEnglish({id: 'voice-after-en', name: 'After'});
+    expect(narratorFor(after, 'roast', 'en').voice).toEqual(expect.objectContaining({id: 'voice-after-en', name: 'After'}));
+    expect(narratorFor(after, DEFAULT_PERSONA, 'en').voice.id).toBe('voice-after-en');
+  });
+
+  it('keeps settings of its own on the default voice, and still narrates that language', () => {
+    const config = withDefaultEnglish({id: 'voice-before-en', name: 'Before'});
+    expect(narratorFor(config, 'roast', 'hi')).toMatchObject({voice: {id: base.voice.voices.hi.id}, settings: {stability: 0.35, similarityBoost: base.voice.similarityBoost}});
+    expect(castPersonas(config, input('2026-12-05'), LANGUAGES)).toEqual({en: 'roast', hi: 'roast', te: 'roast'});
+    expect(describePersonas(config)).toContain(`  hi  the default narrator's voice, ${base.voice.voices.hi.name} (${base.voice.voices.hi.id})  stability 0.35`);
+  });
+
+  it('may not name the voice: a name goes with an id of its own, and an id with a name', () => {
+    expect(messages({personas: [{...FOLLOWING, voices: {en: {name: 'Gravel'}}}]})).toEqual([
+      expect.stringMatching(/^voice\.personas\.0\.voices\.en\.name: leave out the name too, or give the voice an id/),
+    ]);
+    expect(messages({personas: [{...FOLLOWING, voices: {en: {id: 'voice-roast-en'}}}]})).toEqual([expect.stringMatching(/^voice\.personas\.0\.voices\.en\.name: give the voice a name/)]);
+  });
+});
