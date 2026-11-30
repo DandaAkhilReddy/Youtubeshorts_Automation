@@ -166,21 +166,27 @@ export type PreviewTiming = {
   reason: string;
 };
 
+/** How the narration of a language would be voiced now, which decides whether a saved timing still holds. */
+export type VoiceNow = {
+  /**
+   * The take the narration would be recorded as now (`narrationTakeKey` in src/tts/narrate.ts: the script, the
+   * voice, the model and every setting), or null when the config cannot voice its narrator.
+   */
+  takeKey: string | null;
+};
+
 /**
  * The timing a preview of the storyboard on disk should be drawn with.
  *
- * A saved timing is only right for the narration it was measured from. Used
- * for anything else it shows steps at moments the next voice-over will not
- * have, or fails on a cue the old narration never had. So it is reused only
- * when it comes from a real take of exactly this narration; in every other
- * case the timing is estimated from the text, and the reason says so.
- *
- * `takeKey` is the take this narration would be recorded as now
- * (`narrationTakeKey`, null when its narrator cannot be voiced). Given, the
- * saved timing must be of that take too: a narration voiced again by another
- * narrator, voice or setting is spoken at another pace.
+ * A saved timing is only right for the take it was measured from. Used for
+ * anything else it shows steps at moments the next voice-over will not have,
+ * or fails on a cue the old narration never had. So it is reused only when it
+ * comes from a real take of exactly this narration, recorded as the take the
+ * narration would be recorded as now (`voice`): a narration voiced again by
+ * another narrator, voice, model or setting is spoken at another pace. In every
+ * other case the timing is estimated from the text, and the reason says so.
  */
-export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string, takeKey?: string | null): PreviewTiming {
+export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string, voice: VoiceNow): PreviewTiming {
   const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language), reason: `Estimated from the length of the text: ${why}.`});
   if (!fs.existsSync(timingFile)) return estimate(`the ${LANGUAGE_INFO[language].name} narration has not been voiced yet`);
 
@@ -195,12 +201,12 @@ export function previewTiming(storyboard: Storyboard, language: Language, timing
   if (saved.narrationSha256 !== narrationFingerprint(storyboard, language) || saved.timing.scenes.length !== storyboard.scenes.length) {
     return estimate('the narration changed after the voice take was recorded, so that take no longer says when things happen');
   }
-  if (takeKey === null) return estimate(`config/channel.json cannot voice the narrator the storyboard names for ${LANGUAGE_INFO[language].name} now`);
-  if (takeKey !== undefined && saved.takeKey === undefined) {
+  if (voice.takeKey === null) return estimate(`config/channel.json cannot voice the narrator the storyboard names for ${LANGUAGE_INFO[language].name} now`);
+  if (saved.takeKey === undefined) {
     return estimate('the saved timing does not record which voice spoke it (produce it again with --cached, which is free, to preview with its timing)');
   }
-  if (takeKey !== undefined && saved.takeKey !== takeKey) {
-    return estimate("the narrator, its voice or its settings changed after the voice take was recorded, so the next voice-over will not keep that take's timing");
+  if (saved.takeKey !== voice.takeKey) {
+    return estimate("the narrator, its voice, the model or the voice settings changed after the voice take was recorded, so the next voice-over will not keep that take's timing");
   }
   return {timing: saved.timing, reason: 'Measured from the recorded voice take of this narration.'};
 }

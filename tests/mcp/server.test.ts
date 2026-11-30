@@ -166,7 +166,7 @@ describe('preview_frames', () => {
     const reply = await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100]});
     expect(reply.isError).toBe(false);
     expect(reply.json.timing).toBe('estimate');
-    expect(reply.json.timingNote).toMatch(/the narrator, its voice or its settings changed after the voice take was recorded/);
+    expect(reply.json.timingNote).toMatch(/the narrator, its voice, the model or the voice settings changed after the voice take was recorded/);
   });
 
   it('does not reuse the timing of a run without a voice', async () => {

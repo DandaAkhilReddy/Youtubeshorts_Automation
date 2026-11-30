@@ -48,7 +48,7 @@ export function previewOf(topicId: string, language: Language, config: Config, o
   const {storyboard, warnings} = loadStoryboard(topicId, config.languages, {stage});
   const out = outputPaths(topicId, language);
   // A saved timing is the take's only while the narration would be recorded as that same take now.
-  const {timing, reason} = previewTiming(storyboard, language, out.timing, narrationTakeKey(storyboard, language, config));
+  const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config)});
   const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode});
   // Frames in another template, or with captions, are kept apart from the ones in the channel's own look.
   const sample = options.template || options.captions ? {sample: options.template ?? config.brand.template, captions: options.captions === true} : null;
