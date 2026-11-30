@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
+import {LANGUAGES} from '../../src/core/languages';
 import {quotaSchema} from '../../src/schedule/settings';
-import {deletedBeforeTime, dueForCheck, dueForUpload, formatWeekStatus, ownersSlots, quotaToday, reconcile, scheduleChanges, seenFromListing, weekReadme} from '../../src/schedule/state';
+import {deletedBeforeTime, dueForCheck, dueForUpload, formatWeekStatus, ownersSlots, quotaToday, reconcile, scheduleChanges, seenFromListing, weekReadme, weekView} from '../../src/schedule/state';
 import {FRIDAY, WEEK, emptyLedger, made, manifestOf, publication, schedule, slotOf} from './fixtures';
 
 /** Saturday 28 November, 12:00 in Kolkata: the owner is reviewing week 49. */
@@ -104,7 +105,7 @@ describe('slots kept free for the owner', () => {
   });
 
   it('says in README.txt and week status which slots are the owner\'s, also when the week has no video there', () => {
-    const view = {...sundays(), reserved: [{weekday: 'monday' as const, languages: ['en' as const], note: 'on-camera video'}, {weekday: 'sunday' as const, languages: ['hi' as const], note: 'live Q&A'}]};
+    const view = weekView({schedule: {...sundays(), reserved: [{weekday: 'monday' as const, languages: ['en' as const], note: 'on-camera video'}, {weekday: 'sunday' as const, languages: ['hi' as const], note: 'live Q&A'}]}, languages: LANGUAGES});
     const manifest = reconcile(week(), {seen: null, ledger: emptyLedger(), now: SATURDAY, minLeadMinutes: 20, reserved: view.reserved}).manifest;
     const readme = weekReadme(manifest, SATURDAY, [], view);
     expect(readme).toContain(
@@ -121,7 +122,7 @@ describe('slots kept free for the owner', () => {
   });
 
   it('says in week status, whatever became of the video of the series there, that its slot is kept free, and counts every such slot', () => {
-    const view = schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi'], note: 'live video'}, {weekday: 'tuesday', languages: ['en'], note: 'Q&A'}, {weekday: 'sunday', languages: ['te'], note: 'on-camera video'}]});
+    const view = weekView({schedule: schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi'], note: 'live video'}, {weekday: 'tuesday', languages: ['en'], note: 'Q&A'}, {weekday: 'sunday', languages: ['te'], note: 'on-camera video'}]}), languages: LANGUAGES});
     const held = manifestOf(WEEK, [
       slotOf('load-balancing', '2026-11-30', 'en', made({status: 'missed'})),
       slotOf('load-balancing', '2026-11-30', 'hi', made({status: 'skipped'})),
@@ -153,7 +154,7 @@ describe('slots kept free for the owner', () => {
   });
 
   it('lists every slot kept free with the state of the video of the series made, planned or skipped there before, as week_status gives them', () => {
-    const view = schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi'], note: 'live video'}, {weekday: 'wednesday', languages: ['en'], note: 'Q&A'}, {weekday: 'sunday', languages: ['te'], note: 'on-camera video'}]});
+    const view = weekView({schedule: schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi'], note: 'live video'}, {weekday: 'wednesday', languages: ['en'], note: 'Q&A'}, {weekday: 'sunday', languages: ['te'], note: 'on-camera video'}]}), languages: LANGUAGES});
     const held = manifestOf(WEEK, [
       slotOf('load-balancing', '2026-11-30', 'en', made()),
       slotOf('load-balancing', '2026-11-30', 'hi', made({status: 'skipped'})),
@@ -222,7 +223,7 @@ describe('a video taken out of Approved after its upload', () => {
   });
 
   it('says in README.txt and week status what became of a video uploaded in a slot later kept free for the owner', () => {
-    const view = schedule({reserved: [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}, {weekday: 'tuesday', languages: ['en'], note: 'live Q&A'}]});
+    const view = weekView({schedule: schedule({reserved: [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}, {weekday: 'tuesday', languages: ['en'], note: 'live Q&A'}]}), languages: LANGUAGES});
     const before = new Date('2026-11-29T12:41:00Z');
     const readme = weekReadme(uploaded(), before, [], view);
     expect(readme).toContain(
@@ -300,7 +301,7 @@ describe('what the owner reads', () => {
   });
 
   it('says when the week\'s videos are uploaded, and what moving one to Skipped does after that', () => {
-    const text = weekReadme(week(), FRIDAY, [], schedule());
+    const text = weekReadme(week(), FRIDAY, [], weekView({schedule: schedule(), languages: LANGUAGES}));
     expect(text).toContain('The publish job uploads each approved video up to 36 hours before its time, private and scheduled,');
     // Monday 19:00 in Kolkata, less 36 hours.
     expect(text).toContain("This week's first videos can go up from Sun 29 Nov 07:00.");

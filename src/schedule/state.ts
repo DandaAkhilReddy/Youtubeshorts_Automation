@@ -267,8 +267,9 @@ function counts(manifest: Manifest): string {
  * What a week shows beyond its record: the slots kept free for the owner, and when its videos are uploaded.
  * `languages` are the channels the weeks are made for (config/channel.json): a slot kept free on a channel the
  * series does not publish in, such as Hindi while there is an English channel alone, is no slot of the week.
+ * Required, so that a schedule alone, which keeps slots free in languages the series may not publish in, is no view.
  */
-export type WeekView = Pick<Schedule, 'reserved' | 'publishAt' | 'perChannelPerDay' | 'uploadAheadHours'> & {languages?: readonly Language[]};
+export type WeekView = Pick<Schedule, 'reserved' | 'publishAt' | 'perChannelPerDay' | 'uploadAheadHours'> & {languages: readonly Language[]};
 
 /** The week view of a config: its schedule, and the channels it publishes in. */
 export const weekView = (config: {schedule: Schedule; languages: readonly Language[]}): WeekView => ({...config.schedule, languages: config.languages});
@@ -278,7 +279,7 @@ export function freeReservedCells(manifest: Manifest, view: WeekView | undefined
   if (!view) return [];
   const dates = weekDates(manifest.week, manifest.weekStartsOn);
   return reservedCells(view, dates).filter(
-    (cell) => (view.languages ?? LANGUAGES).includes(cell.language) && !manifest.slots.some((slot) => slot.date === cell.date && slot.index === cell.index && slot.language === cell.language),
+    (cell) => view.languages.includes(cell.language) && !manifest.slots.some((slot) => slot.date === cell.date && slot.index === cell.index && slot.language === cell.language),
   );
 }
 
