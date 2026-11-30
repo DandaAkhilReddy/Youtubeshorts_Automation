@@ -123,7 +123,7 @@ A template is one file of settings in `src/video/templates/`. Its drawing code i
 
 | Language | Default voice | Rate scripts are written to |
 |---|---|---|
-| English | Owner clone: the owner's cloned voice, marked `"clone": true` (see [Your own voice](#your-own-voice)) | 15.8 characters a second |
+| English | Owner clone: the owner's cloned voice, marked `"clone": true` (see [Your own voice](#your-own-voice)) | 15.8 characters a second; 14.2 for the clone, which carries its measured `"pace": 0.9` |
 | Hindi | Bunty - Punchy, Crisp and Reel King | 14.5 characters a second |
 | Telugu | Srinu - Energetic, Confident Telugu | 14.5 characters a second |
 
@@ -189,7 +189,7 @@ The same topic on the same day always gets the same narrator, and from then on t
 
 ### Your own voice
 
-A clone of your own voice in your ElevenLabs account can narrate too. `npm run yts -- voices` lists it with its id and marks it `cloned`; the examples below call it "Owner clone" and write its id as `<your clone's voice id>`. There are two ways to use it; the shipped `config/channel.json` uses the first, with the owner's clone as the English voice.
+A clone of your own voice in your ElevenLabs account can narrate too. `npm run yts -- voices` lists it with its id and marks it `cloned`; the examples below call it "Owner clone" and write its id as `<your clone's voice id>`. There are two ways to use it; the shipped `config/channel.json` uses the first, with the owner's clone as the English voice, at the pace `npm run yts -- pace` measured from its first four narrations: 0.9, about 14.2 characters a second (a single narration measured anywhere from 0.85 to 0.96, so a script estimated near the limit can still run long).
 
 As the default English voice, set this under `voice.voices`:
 
