@@ -344,7 +344,7 @@ agents:
         CONFIDENTIAL_TERMS:
           kind: secret
           requirement: optional
-          description: The owner's private list of words that must never appear in public, such as the employer's name, products and projects, separated by commas or new lines. Searched for, never printed.
+          description: Names that must never appear in public and are public themselves, such as the employer's name and its public products, separated by commas or new lines. Never internal names or codenames. Searched for, never printed.
   hindi-reviewer:
     icon: lightbulb
     appearance:
@@ -407,7 +407,7 @@ agents:
         CONFIDENTIAL_TERMS:
           kind: secret
           requirement: optional
-          description: The owner's private list of words that must never appear in public, such as the employer's name, products and projects, separated by commas or new lines. Searched for, never printed.
+          description: Names that must never appear in public and are public themselves, such as the employer's name and its public products, separated by commas or new lines. Never internal names or codenames. Searched for, never printed.
   analyst:
     icon: telescope
     appearance:

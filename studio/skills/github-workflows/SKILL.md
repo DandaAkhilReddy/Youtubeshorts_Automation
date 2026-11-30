@@ -89,6 +89,8 @@ Reviewed files reach this repository only through a pull request the owner merge
 
 **Nothing goes on the branch once the week is handed over.** When the CEO has created the owner's task "Merge and make the week of ...", the owner reviews exactly the commit that task names, and merges only that one. From then on neither the Judge nor the CEO puts anything on the branch, not even a fix. A change after that goes through the CEO, who cancels the owner's task first (weekly-planning skill, section 7). Before you commit, check that no such task of that week is open; if one is, stop and ask the CEO.
 
+These calls to the fork (merge-upstream, creating the branch, reading and writing files on it) have not yet been tried against GitHub itself: if one answers differently than this skill expects, stop, quote what it printed, and tell the owner.
+
 **Make sure the branch exists.** The first of the two to need it creates it from this repository's default branch as it is now; doing it twice is harmless. The fork is brought level with this repository first, and the branch is created only when it is: a week's branch on an older base conflicts with the weeks merged since (both add `content/weeks/overrides.json`, for a start).
 
 ```bash

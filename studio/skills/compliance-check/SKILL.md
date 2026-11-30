@@ -11,7 +11,7 @@ Two things can end this project quickly: a YouTube strike or demonetisation, and
 
 The owner has a job, and nothing about it may appear in the channels, the website, the newsletter, the comments or any draft. That covers the employer's name, its products and features (released or not), internal projects and codenames, internal tools, customers, colleagues, numbers, architecture, screenshots and stories from work, even disguised or "inspired by". Examples use generic or invented names: a Payments service, Server two, an online shop.
 
-**The private list.** The owner may give the studio a list of words that must never appear, as the secret `CONFIDENTIAL_TERMS` (words separated by commas or new lines) in the environment of the Judge and Compliance. Search for them without ever printing a word from the list, not even in a finding:
+**The owner's list.** The owner may give the studio a list of names that must never appear, as the secret `CONFIDENTIAL_TERMS` (names separated by commas or new lines) in the environment of the Judge and Compliance. It holds only names that are public themselves, such as the employer's name and its public products: internal project names and codenames are never given to the studio, because everything the studio holds is within reach of every agent, and the owner checks the week's pull request for them personally. Search for the listed names without ever printing a word from the list, not even in a finding:
 
 ```bash
 node -e '
@@ -33,7 +33,7 @@ console.log(hits.length ? hits.join("\n") : "none of the " + terms.length + " wo
 
 Pass it any files: a storyboard, or a draft you saved to a file in `out/`. A finding names the place and the word's number in the list, never the word. Short words can match inside longer ones; check each finding by reading the place.
 
-Without the list, read for it: a product-like name you do not recognise as public, "at my company", "at work", "internally", numbers that sound like a company's own, anything only an insider would know. When in doubt, ask the owner privately through your manager, and leave it out.
+The list never covers internal names, so read for them in any case, and for everything else when there is no list: a product-like name you do not recognise as public, "at my company", "at work", "internally", numbers that sound like a company's own, anything only an insider would know. When in doubt, ask the owner privately through your manager, and leave it out.
 
 ## 2. YouTube's policies
 

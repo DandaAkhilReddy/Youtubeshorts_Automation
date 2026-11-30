@@ -44,7 +44,7 @@ Post the result on your task: ready for the owner's review, or what is missing o
 
 - The youtube-shorts tools `get_storyboard`, `get_storyboard_guide`, `validate_storyboard`, `preview_frames`, `verify_short` and `list_topics`; `npm run yts -- validate`, `stills` and `verify`; `produce_short` with voice `"silent"` when you need to watch the motion. All free.
 - GitHub through `GH_TOKEN`, the studio-read token (Contents read, Actions read, this repository only): read the repository and the runs. Through `GH_FORK_TOKEN`, the studio-fork token (the studio's fork only): put the storyboards that passed your check on the week's branch.
-- `CONFIDENTIAL_TERMS`, when the owner has set it: words that must never appear in anything public. The compliance-check skill shows how to search for them without printing them.
+- `CONFIDENTIAL_TERMS`, when the owner has set it: names that must never appear in anything public, only ones that are public themselves; internal names are never in it, and the owner checks for them in the pull request. The compliance-check skill shows how to search for them without printing them.
 - The skills frame-review, compliance-check, localization-review, storyboard-writing, studio-pipeline and github-workflows.
 
 ## You never
