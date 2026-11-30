@@ -260,7 +260,14 @@ function sceneClocks(storyboard: Storyboard, language: Language): SceneClock[] {
   });
 }
 
-type Moment = {seconds: number; scene: number; /** The cue marker of the step that happens, if a word decides when. */ cue?: string};
+type Moment = {
+  seconds: number;
+  scene: number;
+  /** What happens: the start of the scene (the start of the video, for the first), the end of the voice, or the step listed at this index. */
+  at: 'start' | 'end' | number;
+  /** The cue marker of the step that happens, if a word decides when. */
+  cue?: string;
+};
 
 /** When something new appears on screen. */
 function moments(clocks: SceneClock[]): Moment[] {
@@ -268,12 +275,90 @@ function moments(clocks: SceneClock[]): Moment[] {
   clocks.forEach((clock, scene) => {
     // A new picture counts as something happening. A picture that is carried on counts only when it
     // opens on something the scene before did not end with; what it keeps in place shows nothing new.
-    if (clock.newAtStart) events.push({seconds: clock.start, scene});
+    if (clock.newAtStart) events.push({seconds: clock.start, scene, at: 'start'});
     clock.steps.forEach((seconds, index) => {
-      if (seconds !== undefined && clock.seen[index]) events.push({seconds, scene, cue: clock.cues[index]});
+      if (seconds !== undefined && clock.seen[index]) events.push({seconds, scene, at: index, cue: clock.cues[index]});
     });
   });
   return events.sort((a, b) => a.seconds - b.seconds);
+}
+
+/** The timing of the English narration, which the picture is written from, and what happens on screen with it. */
+type EnglishTiming = {clocks: SceneClock[]; events: Moment[]};
+
+/** When the same moment comes on another language's timing. Every step has a time there: its cue is in every language. */
+function secondsOn(clocks: SceneClock[], moment: Moment): number {
+  if (moment.at === 'start') return clocks[moment.scene]!.start;
+  if (moment.at === 'end') return clocks[clocks.length - 1]!.voiceEnd;
+  return clocks[moment.scene]!.steps[moment.at] ?? moment.seconds;
+}
+
+/** The longest time with nothing new on screen between two seconds, given what happens on screen. */
+function longestStill(events: readonly Moment[], from: number, to: number): number {
+  const [start, end] = from <= to ? [from, to] : [to, from];
+  let last = start;
+  let longest = 0;
+  for (const event of events) {
+    if (event.seconds <= start || event.seconds >= end) continue;
+    longest = Math.max(longest, event.seconds - last);
+    last = event.seconds;
+  }
+  return Math.max(longest, end - last);
+}
+
+/** Which word of its scene a cue fires on: the first that starts where the cue does or later. Past the last word when none does. */
+function wordOf(clock: SceneClock, seconds: number): number {
+  const index = clock.words.findIndex((word) => word.start >= seconds - 0.01);
+  return index < 0 ? clock.words.length : index;
+}
+
+const ADD_A_STEP = 'Add a cue marker and a step in that stretch so every sentence shows something';
+
+/**
+ * Where a stretch with nothing new on screen is mended, given the moments that start and end it, and
+ * what to do about it.
+ *
+ * In English it is mended in the picture, which is written from the English. In another language the
+ * same steps fire on that language's words, so the English timing decides. When the English shows
+ * something new at least every `MAX_QUIET_S` seconds over the same stretch of the story, counting
+ * whatever happens in it there, this language's words leave the screen still, and a marker of its own
+ * narration can come sooner or later: the finding goes to that narration. When the English is still over
+ * that stretch too, the picture leaves it still, which no marker can mend: the finding stays on the
+ * picture, naming the language, and the writer of that narration, who may only change words, is not
+ * asked to mend it.
+ *
+ * Cues belong to their scene, so a marker can come sooner only if a word of its scene comes before it,
+ * and later only if one comes after it. A stretch that runs into a later scene ends on the first marker
+ * of that scene, which often sits on its first word; the marker that starts the stretch is then named
+ * too, or instead.
+ */
+function quietPlace(
+  storyboard: Storyboard,
+  language: Language,
+  clocks: SceneClock[],
+  english: EnglishTiming,
+  from: Moment,
+  to: Moment,
+): {path: string; lead: string; fix: string} {
+  // In the picture, the stretch belongs to the scene it starts in; that is where a step is missing.
+  const picture = {path: `scenes[${from.scene}].visual`, fix: ADD_A_STEP};
+  if (language === 'en') return {...picture, lead: ''};
+  const lead = `in ${LANGUAGE_INFO[language].name}, `;
+  if (longestStill(english.events, secondsOn(english.clocks, from), secondsOn(english.clocks, to)) > MAX_QUIET_S) return {...picture, lead};
+
+  const narration = (scene: number): string => `scenes[${scene}].narration.${language}`;
+  const sooner = to.cue !== undefined && wordOf(clocks[to.scene]!, to.seconds) > 0 ? to.cue : null;
+  const later = from.cue !== undefined && wordOf(clocks[from.scene]!, from.seconds) < clocks[from.scene]!.words.length - 1 ? from.cue : null;
+  if (sooner !== null && later !== null && to.scene !== from.scene) {
+    return {
+      path: narration(from.scene),
+      lead,
+      fix: `Put {${later}} on a later word, or the {${sooner}} of "${storyboard.scenes[to.scene]!.id}" on an earlier word, keeping the markers in the order of the English`,
+    };
+  }
+  if (sooner !== null) return {path: narration(to.scene), lead, fix: moveMarker(sooner, true)};
+  if (later !== null) return {path: narration(from.scene), lead, fix: moveMarker(later, false)};
+  return {...picture, lead};
 }
 
 /**
@@ -337,7 +422,7 @@ function stripFindings(storyboard: Storyboard, language: Language, clocks: Scene
   });
 }
 
-function motionFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], add: (finding: Finding) => void): void {
+function motionFindings(storyboard: Storyboard, language: Language, clocks: SceneClock[], english: EnglishTiming, add: (finding: Finding) => void): void {
   const events = moments(clocks);
   const voiceEnd = clocks[clocks.length - 1]!.voiceEnd;
   const words = clocks.flatMap((clock) => clock.words);
@@ -354,25 +439,19 @@ function motionFindings(storyboard: Storyboard, language: Language, clocks: Scen
     });
   }
   // Every language: the steps are the same, but each language speaks the words they fire on at its own moments.
-  let previous: Moment = {seconds: 0, scene: 0};
-  for (const point of [...events, {seconds: voiceEnd, scene: storyboard.scenes.length - 1}]) {
+  let previous: Moment = {seconds: 0, scene: 0, at: 'start'};
+  for (const point of [...events, {seconds: voiceEnd, scene: storyboard.scenes.length - 1, at: 'end' as const}]) {
     if (point.seconds - previous.seconds > MAX_QUIET_S) {
       const from = previous.seconds;
       const spoken = words.filter((word) => word.start >= from && word.start < point.seconds).map((word) => word.text);
       const quote = spoken.length > 12 ? `${spoken.slice(0, 6).join(' ')} ... ${spoken.slice(-4).join(' ')}` : spoken.join(' ');
-      // In the picture, the stretch belongs to the scene it starts in; that is where a step is missing. In another language
-      // than English the marker that ends the stretch can come sooner, or else the one that starts it later.
-      const picture = `scenes[${previous.scene}].visual`;
-      const atEnd = timingPlace(language, point.scene, picture, point.cue);
-      const atStart = timingPlace(language, previous.scene, picture, previous.cue);
-      const [place, sooner] = atEnd.cue !== null ? [atEnd, true] : [atStart, false];
-      const fix = place.cue !== null ? moveMarker(place.cue, sooner) : 'Add a cue marker and a step in that stretch so every sentence shows something';
+      const place = quietPlace(storyboard, language, clocks, english, previous, point);
       add({
         severity: 'improve',
         path: place.path,
         message:
           `${place.lead}nothing new happens on screen for about ${Math.round(point.seconds - from)} seconds, from ${from.toFixed(0)}s to ${point.seconds.toFixed(0)}s, while the voice says "${quote}". ` +
-          `${fix} (at most ${MAX_QUIET_S} seconds without a step)`,
+          `${place.fix} (at most ${MAX_QUIET_S} seconds without a step)`,
       });
     }
     if (point.seconds > previous.seconds) previous = point;
@@ -433,10 +512,13 @@ export function reviewStoryboard(candidate: unknown, options: ReviewOptions): Re
 
   // Timing can only be estimated for a storyboard whose cues all resolve.
   if (validatorPassed) {
+    // Every storyboard is narrated in English, which the picture is written from; another language is measured against it.
+    const englishClocks = sceneClocks(storyboard, 'en');
+    const english: EnglishTiming = {clocks: englishClocks, events: moments(englishClocks)};
     for (const language of options.languages) {
       if (!present.includes(language)) continue;
-      const clocks = sceneClocks(storyboard, language);
-      motionFindings(storyboard, language, clocks, add);
+      const clocks = language === 'en' ? englishClocks : sceneClocks(storyboard, language);
+      motionFindings(storyboard, language, clocks, english, add);
       stripFindings(storyboard, language, clocks, add);
     }
   }

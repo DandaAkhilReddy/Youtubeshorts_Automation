@@ -34,9 +34,9 @@ import {
 } from '../../src/llm/guide';
 import {reviewStoryboard} from '../../src/llm/review';
 import {lintStoryboard} from '../../src/video/lint';
-import {samePicture} from '../../src/video/scenes/carry';
+import {NEAR_ENOUGH, samePicture} from '../../src/video/scenes/carry';
 import {layoutSequence} from '../../src/video/scenes/sequence/layout';
-import {STAGE} from '../../src/video/theme';
+import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 import {GUIDE_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {storyboard} from './fixtures';
 
@@ -108,34 +108,87 @@ describe('storyboardGuide', () => {
     expect(guide).not.toMatch(/plays (every|each) scene/);
   });
 
-  it('says truthfully which numbers of messages keep the picture of a sequence, for two, three and four actors', () => {
+  it('says only what always holds about which numbers of messages keep the picture of a sequence', () => {
     expect(guide).toContain(
-      'These counts are one picture: three and four messages with two or three actors, four to eight with four actors, and six to eight with any number; nine messages always make the cards smaller.',
+      'The same actors with as many messages as the scene before always carry on, their cards never get larger as messages are added, and from four messages on the conversation starts at the top of the stage.',
     );
-    // Short labels and long ones: a label that takes more room changes where the cards give up size.
-    const casts = [
-      ['Client', 'Server'],
-      ['Orchestrator', 'Payment API'],
-      ['User', 'Client', 'Server'],
-      ['Customer', 'Orchestrator', 'Payment API'],
-      ['User', 'Host', 'Client', 'Server'],
-      ['Customer', 'Orchestrator', 'Gateway', 'Payment API'],
-    ];
-    for (const labels of casts) {
+    expect(guide).toContain(
+      'Unless captions are drawn into the video, which makes the stage shorter, one message and two are centred on it, each at a height of its own, and these counts are always one picture: three and four messages with two or three actors, four to seven with four actors, and six and seven with any number.',
+    );
+    const talk = (labels: readonly string[], count: number): ResolvedSequence => {
       const actors = labels.map((label, index) => ({id: `a${index}`, kind: 'server' as const, label}));
-      const talk = (count: number): ResolvedSequence => ({
+      return {
         type: 'sequence',
         actors,
         messages: Array.from({length: count}, (_, index) => ({frame: 30 * index, from: actors[index % (actors.length - 1)]!.id, to: actors[(index % (actors.length - 1)) + 1]!.id, label: `call ${index}`})),
-      });
-      const carries = (count: number): boolean => samePicture(talk(count - 1), talk(count), STAGE);
+      };
+    };
+    const carries = (labels: readonly string[], a: number, b: number): boolean => samePicture(talk(labels, a), talk(labels, b), STAGE);
+
+    // Where the cards give up size otherwise depends on the cast, which is why the guide leaves it to the validator.
+    // A label on two lines moves it: with four actors, three messages are a picture of their own for one cast and the
+    // picture of four for another, and seven and eight messages, or eight and nine, are one picture only for some casts.
+    expect([carries(['User', 'Host', 'Client', 'Server'], 3, 4), carries(['User', 'LLM', 'Host', 'MCP Server'], 3, 4)]).toEqual([false, true]);
+    expect([carries(['Client', 'Server'], 7, 8), carries(['Worker Agent', 'Worker'], 7, 8)]).toEqual([true, false]);
+    expect([carries(['Client', 'Server'], 8, 9), carries(['User', 'LLM', 'Host', 'MCP Server'], 8, 9)]).toEqual([false, true]);
+
+    // Between them these give every grouping of the message counts into one picture that a sweep of 20,000 casts of two,
+    // three and four actors found, with labels on one line and on two.
+    const casts: string[][] = [
+      ['Client', 'Server'], // 1, 2, 3-4, 5, 6-8, 9
+      ['Worker Agent', 'Worker'], // 1, 2, 3-4, 5-7, 8-9: from five messages on, "Worker Agent" takes two lines
+      ['Orchestrator', 'Customer MCP'], // 1, 2, 3-4, 5-7, 8, 9
+      ['MemoryWorker', 'Server'], // 1, 2, 3-5, 6-8, 9
+      ['User', 'Client', 'Server'], // 1, 2, 3-4, 5, 6-8, 9
+      ['Customer', 'Orchestrator', 'Payment API'], // 1, 2, 3-5, 6-8, 9
+      ['Ledger API', 'Leader', 'Worker Agent'], // 1, 2, 3-4, 5-7, 8-9
+      ['Orchestrator', 'Worker Host', 'Customer MCP'], // 1, 2, 3-4, 5-7, 8, 9
+      ['User', 'Host', 'Client', 'Server'], // 1, 2, 3, 4-8, 9
+      ['User', 'LLM', 'Host', 'MCP Server'], // 1, 2, 3-7, 8-9: "MCP Server" takes two lines
+      ['Service', 'Inventory', 'Stock', 'Stock Cache'], // 1, 2, 3-7, 8, 9
+      ['Primary DB', 'Order', 'Broker', 'Backend CDN'], // 1, 2, 3-8, 9
+    ];
+    // And every cast of a sequence that the channel's storyboards or the test fixtures draw.
+    for (const folder of ['../../content/storyboards/', '../fixtures/'].map((path) => new URL(path, import.meta.url))) {
+      for (const name of fs.readdirSync(folder).filter((file) => file.endsWith('.json'))) {
+        const raw = JSON.parse(fs.readFileSync(new URL(name, folder), 'utf8')) as {scenes?: Array<{visual?: {type?: string; actors?: Array<{label: string}>}}>};
+        for (const scene of raw.scenes ?? []) {
+          const labels = scene.visual?.type === 'sequence' ? (scene.visual.actors ?? []).map((actor) => actor.label) : [];
+          if (labels.length > 0 && !casts.some((cast) => cast.join('/') === labels.join('/'))) casts.push(labels);
+        }
+      }
+    }
+    expect(casts.some((cast) => cast.join('/') === 'User/LLM/Host/MCP Server')).toBe(true);
+
+    const counts = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (const labels of casts) {
       const cast = labels.join(', ');
-      // One message, two and nine never carry on from one fewer; with four actors, three neither.
-      expect([carries(2), carries(3), carries(9)], cast).toEqual([false, false, false]);
-      expect(carries(4), cast).toBe(actors.length < 4);
-      for (const count of actors.length === 4 ? [5, 6, 7, 8] : [7, 8]) expect(carries(count), `${cast}: ${count - 1} to ${count} messages`).toBe(true);
-      const cardHeight = (count: number): number => layoutSequence(talk(count), STAGE).boxes.a0!.h;
-      expect(cardHeight(9), cast).toBeLessThan(cardHeight(8));
+      for (const stage of [STAGE, STAGE_WITH_CAPTIONS]) {
+        const same = (a: number, b: number): boolean => samePicture(talk(labels, a), talk(labels, b), stage);
+        const card = (count: number) => layoutSequence(talk(labels, count), stage).boxes.a0!;
+        const top = (count: number): number => card(count).cy - card(count).h / 2;
+        const where = `${cast}, ${stage === STAGE ? 'full stage' : 'stage with captions'}`;
+        // On either stage: as many messages are the same picture, more never make the cards larger, and from four on the cards stand at the top.
+        for (const count of counts) expect(same(count, count), `${where}: ${count} messages`).toBe(true);
+        for (const count of counts.slice(1)) {
+          expect(card(count).w, `${where}: ${count - 1} to ${count} messages`).toBeLessThanOrEqual(card(count - 1).w);
+          expect(card(count).h, `${where}: ${count - 1} to ${count} messages`).toBeLessThanOrEqual(card(count - 1).h);
+        }
+        for (const count of counts.filter((c) => c >= 4)) expect(top(count) - stage.y, `${where}: ${count} messages`).toBeLessThan(10);
+        if (stage !== STAGE) continue;
+
+        // Without captions: one message and two stand lower, each at a height of its own, and are a picture of their own.
+        expect(top(1) > top(2) && top(2) > top(4), where).toBe(true);
+        for (const own of [1, 2]) {
+          for (const count of counts.filter((c) => c !== own)) {
+            expect(same(own, count), `${where}: ${own} and ${count} messages`).toBe(false);
+            expect(Math.abs(top(own) - top(count)), `${where}: ${own} and ${count} messages`).toBeGreaterThan(NEAR_ENOUGH.box);
+          }
+        }
+        // And these counts are always one picture, every one of them with every other.
+        const always = labels.length < 4 ? [[3, 4], [6, 7]] : [[4, 5], [4, 6], [4, 7], [5, 6], [5, 7], [6, 7]];
+        for (const [a, b] of always) expect(same(a!, b!), `${where}: ${a} and ${b} messages`).toBe(true);
+      }
     }
   });
 
