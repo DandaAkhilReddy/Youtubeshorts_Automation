@@ -5,7 +5,7 @@
  * shown before anything is made.
  */
 import {LANGUAGES, isLanguage, type Language} from '../core/languages';
-import {episodeNumber, isCovered, type Curriculum, type Ledger, type OwnVideo, type Topic} from '../pipeline/topics';
+import {episodeNumber, isCovered, type Curriculum, type Ledger, type ManualPost, type OwnVideo, type Topic} from '../pipeline/topics';
 import {isPosted, publishDays, sortSlots, type Manifest, type Slot} from './manifest';
 import {dayTimes, reservationFor, type Schedule} from './settings';
 import {WEEKDAYS, WEEKDAY_SHORT, addDays, daysBetween, isDate, shortDay, todayIn, weekDates, weekLabel, weekStartOf, weekdayShort, zonedTimeToUtc, type LocalDate} from './time';
@@ -122,6 +122,8 @@ export type PlanInput = {
   overrides: readonly string[];
   /** Videos the owner posted on a topic themselves (content/own-videos.json): that topic is done in that language, as if published. */
   ownVideos?: readonly OwnVideo[];
+  /** Videos of the series handed to the owner to upload by hand (content/manual-posts.json): published in their language, as the ledger's are. */
+  manualPosts?: readonly ManualPost[];
   now: Date;
 };
 
@@ -171,14 +173,16 @@ export function planWeek(input: PlanInput): Plan {
   }
 
   // Who holds each topic and language elsewhere, and the earliest day the series gave each topic on some channel (posted
-  // there, waiting for its time or for the owner, or skipped by the owner; the owner's own videos are not the series').
+  // there, by the publish job or by the owner's hand, waiting for its time or for the owner, or skipped by the owner; the
+  // owner's own videos are not the series').
   const holders = new Map<string, Array<'posted' | 'pending' | 'skipped'>>();
   const shownAt = new Map<string, string>();
   const show = (topicId: string, at: string): void => {
     const known = shownAt.get(topicId);
     if (known === undefined || at < known) shownAt.set(topicId, at);
   };
-  for (const entry of ledger.published) show(entry.topicId, '');
+  const handed = input.manualPosts ?? [];
+  for (const entry of [...ledger.published, ...handed]) show(entry.topicId, '');
   for (const manifest of input.otherWeeks) {
     if (manifest.week === week) continue;
     for (const slot of [...manifest.slots, ...manifest.replaced]) {
@@ -192,11 +196,11 @@ export function planWeek(input: PlanInput): Plan {
   for (const slot of [...existing, ...replaced]) if (holdsTopic(slot, now) !== null) show(slot.topicId, dayOrder(slot.date, slot.index));
   const inThisWeek = new Set([...existing, ...replaced].map((slot) => `${slot.topicId}/${slot.language}`));
   const own = input.ownVideos ?? [];
-  /** Languages this topic can still be planned in. An override may take back a topic that was skipped or missed elsewhere, never one that is posted or pending, or that the owner covered with a video of their own. */
+  /** Languages this topic can still be planned in. An override may take back a topic that was skipped or missed elsewhere, never one that is posted (handed over included) or pending, or that the owner covered with a video of their own. */
   const freeLanguages = (topicId: string, override: boolean): Language[] =>
     languages.filter((language) => {
       const key = `${topicId}/${language}`;
-      if (isCovered(ledger, own, topicId, language) || inThisWeek.has(key)) return false;
+      if (isCovered(ledger, own, topicId, language, handed) || inThisWeek.has(key)) return false;
       const held = holders.get(key) ?? [];
       return override ? !held.some((kind) => kind === 'posted' || kind === 'pending') : held.length === 0;
     });
@@ -362,6 +366,7 @@ export type ForecastInput = {
   /** The topics listed for a later week (content/weeks/overrides.json). */
   overridesFor: (week: string) => readonly string[];
   ownVideos?: readonly OwnVideo[];
+  manualPosts?: readonly ManualPost[];
   now: Date;
   /** How many weeks to plan ahead at most; FORECAST_WEEKS by default. */
   weeks?: number;
@@ -404,6 +409,7 @@ export function forecastDays(input: ForecastInput): (topicId: string, languages:
         existing: input.otherWeeks.find((other) => other.week === week) ?? null,
         overrides: input.overridesFor(week),
         ownVideos: input.ownVideos,
+        manualPosts: input.manualPosts,
         now: input.now,
       });
       ahead.push(plan.manifest);

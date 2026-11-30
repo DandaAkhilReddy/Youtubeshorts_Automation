@@ -252,7 +252,7 @@ The weekly run takes about an hour or two for 21 videos (it starts no new video 
 
 ## Posting every day
 
-In `"mode": "auto"`, `.github/workflows/daily.yml` runs once a day (17:47 IST) and on demand from the Actions tab; in review mode it uploads nothing. It picks the first topic in `content/curriculum.json` that is not in `content/ledger.json`, writes its storyboard with Claude if there is none, produces and verifies one video per language, uploads each to its channel, and commits the ledger and any new storyboard.
+In `"mode": "auto"`, `.github/workflows/daily.yml` runs once a day (17:47 IST) and on demand from the Actions tab; in review mode it uploads nothing. It picks the first topic in `content/curriculum.json` that a language still lacks (one not in `content/ledger.json`, not handed to you to upload by hand in `content/manual-posts.json`, and not covered by a video of your own in `content/own-videos.json`), writes its storyboard with Claude if there is none, produces and verifies one video per language, uploads each to its channel, and commits the ledger and any new storyboard.
 
 Before it writes or voices anything, the run checks for every language that the YouTube credentials are there, that the token still works and that it belongs to the configured channel. A language that fails this is skipped before any credits are spent.
 
@@ -352,7 +352,7 @@ content/curriculum.json    ordered topics
 content/storyboards/       one JSON per topic
 content/ledger.json        what has been published (written by the daily and publish jobs)
 content/own-videos.json    videos you posted yourself on a topic (written by "own"), which the series then never makes for that channel
-content/manual-posts.json  the videos handed to the owner to upload by hand, one a day (no command reads it)
+content/manual-posts.json  the videos handed to you to upload by hand, three a day for now (Monday to Saturday), which the series then never makes again for that channel
 content/weeks/             one record per week (written by the weekly and publish jobs), overrides.json for your own topics
 src/core/                  storyboard schema, validation, cue parsing, 59 s timeline (no Node APIs)
 src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log), layout lint

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, onTestFinished} from 'vitest';
 import {configSchema, loadConfig} from '../../src/pipeline/config';
-import {episodeNumber, isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic, saveLedger, saveOwnVideos, type Curriculum, type Ledger} from '../../src/pipeline/topics';
+import {episodeNumber, isCovered, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic, saveLedger, saveOwnVideos, type Curriculum, type Ledger, type ManualPost} from '../../src/pipeline/topics';
 
 /** A folder of this test's own, removed again when the test is over. */
 const scratchDir = (prefix: string): string => {
@@ -55,6 +55,16 @@ describe('nextTopic', () => {
     expect(nextTopic(curriculum, {published: []}, ['en', 'hi'], own)?.id).toBe('first');
   });
 
+  it('counts a video handed over to be uploaded by hand as published in its language, though the ledger does not list it', () => {
+    const handed: ManualPost[] = [{date: '2026-11-30', topicId: 'first', language: 'en', episode: 1, title: 'First explained in 59 seconds'}];
+    expect(nextTopic(curriculum, {published: []}, ['en'], [], handed)?.id).toBe('second');
+    expect(nextTopic(curriculum, {published: []}, ['en', 'hi'], [], handed)?.id).toBe('first');
+    expect(nextTopic(curriculum, {published: [published('first', 'hi')]}, ['en', 'hi'], [], handed)?.id).toBe('second');
+    expect(isCovered({published: []}, [], 'first', 'en', handed)).toBe(true);
+    expect(isCovered({published: []}, [], 'first', 'hi', handed)).toBe(false);
+    expect(isPublished({published: []}, 'first', 'en')).toBe(false);
+  });
+
   it('returns null when everything is published', () => {
     const ledger: Ledger = {published: curriculum.topics.map((t) => published(t.id, 'en'))};
     expect(nextTopic(curriculum, ledger, ['en'])).toBeNull();
@@ -72,6 +82,29 @@ describe('ledger and curriculum files', () => {
     expect(() => loadOwnVideos(file)).toThrow(/content\/own-videos\.json must look like/);
   });
 
+
+  it('reads the videos handed over to be uploaded by hand, treats a missing file as none, and says what a broken one should look like', () => {
+    const file = path.join(scratchDir('yts-manual-'), 'manual-posts.json');
+    expect(loadManualPosts(file)).toEqual([]);
+    const posts = [{date: '2026-11-30', topicId: 'first', language: 'en', episode: 1, title: 'First explained in 59 seconds'}];
+    fs.writeFileSync(file, JSON.stringify({about: 'Handed to the owner to upload by hand.', posts}));
+    expect(loadManualPosts(file)).toEqual(posts);
+    fs.writeFileSync(file, JSON.stringify({posts}));
+    expect(loadManualPosts(file)).toEqual(posts);
+    fs.writeFileSync(file, JSON.stringify({posts: [{...posts[0], language: 'fr'}]}));
+    expect(() => loadManualPosts(file)).toThrow(/content\/manual-posts\.json must look like .*posts\.0\.language/);
+    // A misspelt field is refused rather than read as a post without it.
+    fs.writeFileSync(file, JSON.stringify({posts: [{...posts[0], topicID: 'first'}]}));
+    expect(() => loadManualPosts(file)).toThrow(/content\/manual-posts\.json must look like/);
+  });
+
+  it('lists in content/manual-posts.json only topics of the curriculum, once per language, each at the episode number its header shows', () => {
+    const committed = loadManualPosts();
+    const series = loadCurriculum();
+    for (const post of committed) expect(episodeNumber(series, post.topicId), `${post.topicId} in ${post.language}`).toBe(post.episode);
+    const keys = committed.map((post) => `${post.topicId}/${post.language}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
 
   it('round-trips the ledger and treats a missing file as empty', () => {
     const file = path.join(scratchDir('yts-ledger-'), 'ledger.json');

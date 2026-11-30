@@ -28,7 +28,7 @@ import type {Config} from './config';
 import {currentStoryboard, matchesStoryboard} from './madeFrom';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport, type ProduceResult} from './produce';
-import {episodeNumber, isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
+import {episodeNumber, handedOver, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
 
 /** How many times a script that runs long is sent back to be tightened before giving up. */
 const MAX_SHORTEN_ROUNDS = 2;
@@ -452,8 +452,9 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
   const curriculum = loadCurriculum();
   const ledger = loadLedger();
   const ownVideos = loadOwnVideos();
+  const manualPosts = loadManualPosts();
 
-  const topic = options.topicId ? curriculum.topics.find((t) => t.id === options.topicId) : nextTopic(curriculum, ledger, options.languages, ownVideos);
+  const topic = options.topicId ? curriculum.topics.find((t) => t.id === options.topicId) : nextTopic(curriculum, ledger, options.languages, ownVideos, manualPosts);
   if (!topic) {
     const why = options.topicId ? `"${options.topicId}" is not in content/curriculum.json` : 'every topic is already published in every language; add topics to content/curriculum.json';
     options.log(`Nothing to make: ${why}`);
@@ -467,7 +468,9 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
   let languages: Language[] = [];
   for (const language of options.languages) {
     const own = ownVideos.find((video) => video.topicId === topic.id && video.language === language);
+    const handed = handedOver(manualPosts, topic.id, language);
     if (options.upload && isPublished(ledger, topic.id, language)) options.log(`[${language}] already published; skipping`);
+    else if (options.upload && handed) options.log(`[${language}] handed over on ${handed.date} to be uploaded by hand (content/manual-posts.json); skipping`);
     else if (options.upload && own) options.log(`[${language}] you posted your own video of it (${own.date}, content/own-videos.json); skipping`);
     else languages.push(language);
   }

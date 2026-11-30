@@ -31,7 +31,7 @@ import {ensureStoryboard, produceWithFit, type MakeOptions, type Writer} from '.
 import {currentStoryboard, matchesStoryboard, type StoryboardVersion} from './madeFrom';
 import {outputPaths, storyboardPath} from './paths';
 import {loadStoryboard, produceShort, type ProduceReport} from './produce';
-import {loadCurriculum, loadLedger, loadOwnVideos, type OwnVideo, type Topic} from './topics';
+import {loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, type ManualPost, type OwnVideo, type Topic} from './topics';
 import {openWeek, removeSlotFiles, saveWeek, scanWeek, tidyCompanions, weekFolder} from './weekStore';
 
 /** Everything the weekly run reaches outside the project for. Tests replace it. */
@@ -252,8 +252,10 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
 
   const curriculum = loadCurriculum();
   const ledger = loadLedger();
-  // Topics the owner covered on a channel with a video of their own are done there, as if published.
+  // Topics the owner covered on a channel with a video of their own are done there, as if published, and so are the
+  // videos handed to the owner to upload by hand.
   let ownVideos: OwnVideo[] = [];
+  let manualPosts: ManualPost[] = [];
   let manifest: Manifest;
   let seen: Seen | null = null;
   let dates: string[];
@@ -275,6 +277,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
     dates = parseDays(options.days, week, config.schedule);
     const overrides = [...new Set([...options.topics, ...loadOverrides(week)])];
     ownVideos = loadOwnVideos();
+    manualPosts = loadManualPosts();
     const plan = planWeek({
       week,
       schedule: config.schedule,
@@ -286,6 +289,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
       dates,
       overrides,
       ownVideos,
+      manualPosts,
       now,
     });
     for (const note of plan.notes) log(`note: ${note}`);
@@ -351,7 +355,7 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
     }
 
     // When a channel that runs behind shows a topic it lacks in this week: the coming weeks, planned ahead only when asked.
-    const ahead = forecastDays({manifest, schedule: config.schedule, languages: config.languages, curriculum, ledger, otherWeeks, overridesFor: loadOverrides, ownVideos, now});
+    const ahead = forecastDays({manifest, schedule: config.schedule, languages: config.languages, curriculum, ledger, otherWeeks, overridesFor: loadOverrides, ownVideos, manualPosts, now});
 
     // One topic at a time, in the order the week happens, so a run that stops leaves the first days complete.
     const topicOrder = [...new Set(manifest.slots.filter(inScope).map((slot) => slot.topicId))];

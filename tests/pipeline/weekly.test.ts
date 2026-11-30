@@ -616,6 +616,15 @@ describe('runWeekly', () => {
     expect(topicsOf('hi')).toContain('caching');
   });
 
+  it('never plans a topic for a channel it was handed over on to be uploaded by hand', async () => {
+    fs.writeFileSync(PATHS.manualPosts, JSON.stringify({posts: [{date: '2026-11-23', topicId: 'caching', language: 'en', episode: 2, title: 'Caching'}]}));
+    const summary = await weekly({languages: ['en', 'hi']});
+    expect(summary.failures).toEqual([]);
+    const topicsOf = (language: Language) => loadManifest(WEEK)!.slots.filter((slot) => slot.language === language).map((slot) => slot.topicId);
+    expect(topicsOf('en')).toEqual(['load-balancing', 'sharding', 'queues', 'replication', 'rate-limiting', 'cdn', 'consistent-hashing']);
+    expect(topicsOf('hi')).toContain('caching');
+  });
+
   it('puts a topic the owner lists after Friday on a day they skipped, and makes it', async () => {
     await weekly({days: '3'});
     for (const name of inFolder('Review').filter((file) => file.startsWith('2026-12-02'))) {

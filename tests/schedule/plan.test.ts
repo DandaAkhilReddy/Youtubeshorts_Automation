@@ -318,6 +318,28 @@ describe('planWeek with the owner\'s decisions', () => {
     expect(listed.topicsLeft).toEqual({en: 22, hi: 23, te: 23});
   });
 
+  it('counts a video handed over to be uploaded by hand as an upload: done on its channel, and shown by the series to the others', () => {
+    const handed = [{date: '2026-11-27', topicId: 'load-balancing', language: 'en' as const, episode: 1, title: 'Load Balancing explained in 59 seconds'}];
+    const uploaded = {published: [publication('load-balancing', 'en', 'v1')]};
+    const days = (result: ReturnType<typeof plan>) => result.manifest.slots.map((slot) => `${slot.date} ${slot.language} ${slot.topicId}`);
+    // English goes on with the next topic; the other channels still show it.
+    expect(days(plan({manualPosts: handed})).slice(0, 3)).toEqual(['2026-11-30 hi load-balancing', '2026-11-30 te load-balancing', '2026-11-30 en what-is-mcp']);
+    // Exactly as an upload the ledger records, also with a list of topics, which the channels that lack it follow.
+    for (const overrides of [[], ['sharding']]) {
+      const byHand = plan({manualPosts: handed, overrides});
+      const throughApi = plan({ledger: uploaded, overrides});
+      expect(days(byHand)).toEqual(days(throughApi));
+      expect(byHand.notes).toEqual(throughApi.notes);
+      expect(byHand.topicsLeft).toEqual(throughApi.topicsLeft);
+    }
+    // The coming weeks count it as well: English never gets a day for it.
+    const week = plan({manualPosts: handed}).manifest;
+    const ahead = (manualPosts: typeof handed) =>
+      forecastDays({schedule: schedule(), languages: LANGS, curriculum: CURRICULUM, ledger: emptyLedger(), overridesFor: () => [], manualPosts, manifest: week, otherWeeks: [], now: FRIDAY})('load-balancing', ['en']);
+    expect(ahead([])).toEqual({en: '2026-12-07'});
+    expect(ahead(handed)).toEqual({});
+  });
+
   it('keeps only the named video of the day free when a channel posts more than once a day', () => {
     const twice = schedule({perChannelPerDay: 2, publishAt: {en: ['09:00', '20:30'], hi: ['08:00', '19:00'], te: ['08:30', '19:30']}, reserved: [{weekday: 'monday', languages: ['en', 'te'], index: 2}]});
     const {manifest} = plan({schedule: twice, dates: ['2026-11-30']});

@@ -8,7 +8,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Language} from '../../src/core/languages';
 import {storyboardLanguages} from '../../src/core/validate';
 import {runDaily, type DailyDeps, type DailyOptions, type Writer} from '../../src/pipeline/daily';
-import {storyboardPath} from '../../src/pipeline/paths';
+import {PATHS, storyboardPath} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort} from '../../src/pipeline/produce';
 import {loadLedger, saveLedger, saveOwnVideos} from '../../src/pipeline/topics';
 import {buildVideoMetadata, checkVideoMetadata} from '../../src/youtube/metadata';
@@ -241,6 +241,19 @@ describe('runDaily', () => {
       expect(summary.failures).toEqual([]);
       expect(voiced()).toEqual(['narrate hi', 'narrate te']);
       expect(lines).toContain('[en] you posted your own video of it (2026-11-29, content/own-videos.json); skipping');
+    });
+
+    it('does not make a language handed over to be uploaded by hand, and goes on with the next topic once every language is', async () => {
+      const handOver = (languages: Language[]) =>
+        fs.writeFileSync(PATHS.manualPosts, JSON.stringify({posts: languages.map((language) => ({date: '2026-11-30', topicId: TOPIC, language, episode: 1, title: 'Load Balancing explained in 59 seconds'}))}));
+      handOver(['en']);
+      const summary = await daily({env: {...CLIENT, YT_REFRESH_TOKEN_HI: 'token-hi', YT_REFRESH_TOKEN_TE: 'token-te'}});
+      expect(summary.failures).toEqual([]);
+      expect(voiced()).toEqual(['narrate hi', 'narrate te']);
+      expect(lines).toContain('[en] handed over on 2026-11-30 to be uploaded by hand (content/manual-posts.json); skipping');
+
+      handOver(['en', 'hi', 'te']);
+      expect((await daily({writeStoryboard: false})).topicId).toBe('caching');
     });
 
     it('checks nothing about YouTube when the run does not upload', async () => {

@@ -28,7 +28,7 @@ import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../src/core/languages';
 import {loadConfig} from '../src/pipeline/config';
-import {loadCurriculum, loadLedger, loadOwnVideos} from '../src/pipeline/topics';
+import {loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos} from '../src/pipeline/topics';
 import {loadAllManifests, loadManifest, type Manifest, type SlotStatus} from '../src/schedule/manifest';
 import {planWeek} from '../src/schedule/plan';
 import {reservedCells, type Schedule} from '../src/schedule/settings';
@@ -316,8 +316,9 @@ export function weekPlanOf(manifest: Manifest, schedule: Pick<Schedule, 'reserve
 
 /**
  * The week as the weekly job will plan it once the owner has merged it: the checkout's configuration,
- * curriculum, ledger, week records and the owner's own videos, with `topics` as the week's list in
- * content/weeks/overrides.json. The same plan `npm run yts -- week plan --week <week> --topics <topics>` prints.
+ * curriculum, ledger, week records, the videos handed over to be uploaded by hand and the owner's own
+ * videos, with `topics` as the week's list in content/weeks/overrides.json. The same plan
+ * `npm run yts -- week plan --week <week> --topics <topics>` prints.
  */
 export function planFromCheckout(week: string, topics: readonly string[], now: Date = new Date()): WeekPlan {
   const config = loadConfig();
@@ -331,6 +332,7 @@ export function planFromCheckout(week: string, topics: readonly string[], now: D
     existing: loadManifest(week),
     overrides: [...topics],
     ownVideos: loadOwnVideos(),
+    manualPosts: loadManualPosts(),
     now,
   });
   return weekPlanOf(plan.manifest, config.schedule, config.languages, plan.notes);

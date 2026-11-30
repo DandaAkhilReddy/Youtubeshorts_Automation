@@ -102,6 +102,17 @@ describe('a storyboard without every configured language', () => {
     expect((await call('next_topic')).json).toMatchObject({id: TOPIC, hasStoryboard: true, missingLanguages: ['hi', 'te'], readyForDaily: false});
   });
 
+  it('counts a topic handed over in every language to be uploaded by hand as published, in next_topic and list_topics', async () => {
+    project.writeStoryboard(sampleStoryboard());
+    const posts = (['en', 'hi', 'te'] as const).map((language) => ({date: '2026-11-30', topicId: TOPIC, language, episode: 1, title: 'Load Balancing explained in 59 seconds'}));
+    fs.writeFileSync(PATHS.manualPosts, JSON.stringify({posts}));
+    expect((await call('next_topic')).json).toMatchObject({id: 'caching', hasStoryboard: false});
+    const listed = (await call('list_topics')).json.topics as Array<Record<string, unknown>>;
+    expect(listed[0]).toMatchObject({id: TOPIC, published: [], handedOver: ['en', 'hi', 'te'], ownVideo: []});
+    const open = (await call('list_topics', {onlyUnpublished: true})).json.topics as Array<Record<string, unknown>>;
+    expect(open.map((row) => row.id)).toEqual(['caching']);
+  });
+
   it('has nothing to report once every language is there', async () => {
     const reply = await call('save_storyboard', {storyboard: sampleStoryboard()});
     expect(reply.json).toMatchObject({missingLanguages: [], readyForDaily: true});
