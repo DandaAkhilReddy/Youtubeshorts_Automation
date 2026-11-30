@@ -724,7 +724,7 @@ The same scene in the roast tone. The visual and its steps are exactly the ones 
 
 ${codeBlock(GUIDE_ROAST_NARRATION)}
 
-- Two jabs, both at decisions: designing as if servers never crash, and leaving out the health checks. Neither is aimed at the viewer or at anyone else, and both are true as spoken.
+- Two jabs, the most one scene has: the first sets up the crash (designing as if servers never crash), the last closes the scene on the fix (leaving out the health checks). Both are at decisions, neither is aimed at the viewer or at anyone else, and both are true as spoken.
 - The first is said while the new picture builds itself and the second while the last requests travel, so the screen is never still for a joke.
 - Between them the mechanism is said straight: the crash, the health checks, the traffic taken away, the requests that go on to the healthy servers, the users who never notice.
 - The same four markers in the same order, before the same English terms, and each narration is within a tenth of its teacher version's length.

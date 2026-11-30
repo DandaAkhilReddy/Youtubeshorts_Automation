@@ -36,7 +36,7 @@
         "id": "roast",
         "name": "The Roaster",
         "tone": "roast",
-        "style": "A tired, funny staff engineer in a code review: deadpan, quick, a little smug about having seen this outage before. One jab, then a proper explanation.",
+        "style": "A tired, funny staff engineer in a code review: deadpan, quick, a little smug about having seen this outage before. A short jab wherever the picture earns one, then the proper explanation.",
         "voices": {
           "en": {
             "id": "UgBBYS2sOqTuMpoF3BR0",

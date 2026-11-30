@@ -292,7 +292,7 @@ It does this:
 
 - Roasts decisions, never people: the single server, the missing health check, the retry loop without backoff, the shortcut the viewer is about to take.
 - Dry, deadpan one-liners in short, punchy sentences. A consequence may be exaggerated for a laugh only when it is plainly a joke ("your pager becomes a lifestyle"), never as a claim.
-- The roast is the setup and the explanation is the payoff: after each jab comes the real mechanism, said straight.
+- Jabs go where the picture earns them, at most two in a scene: one that sets up a point, and one that closes the scene on the fix. Between them the real mechanism is said straight: the roast is the setup and the explanation is the payoff.
 - Each jab is short and lands on something the picture shows, a box failing or a message lost, or plays while a new picture builds itself. The picture never stands still for a joke.
 - Ends on the fix, said plainly, so the viewer leaves knowing what to do.
 
@@ -457,7 +457,7 @@ The same scene in the roast tone. The visual and its steps are exactly the ones 
 }
 ```
 
-- Two jabs, both at decisions: designing as if servers never crash, and leaving out the health checks. Neither is aimed at the viewer or at anyone else, and both are true as spoken.
+- Two jabs, the most one scene has: the first sets up the crash (designing as if servers never crash), the last closes the scene on the fix (leaving out the health checks). Both are at decisions, neither is aimed at the viewer or at anyone else, and both are true as spoken.
 - The first is said while the new picture builds itself and the second while the last requests travel, so the screen is never still for a joke.
 - Between them the mechanism is said straight: the crash, the health checks, the traffic taken away, the requests that go on to the healthy servers, the users who never notice.
 - The same four markers in the same order, before the same English terms, and each narration is within a tenth of its teacher version's length.
