@@ -220,7 +220,7 @@ const DIAGRAM_STEPS: Record<string, string> = {
   recover: 'The node comes back up.',
   badge: 'A small chip on the corner of a node: a role, a count, a status. Empty text removes it.',
   set: 'The node changes its label, second line, icon or colour with a flash: a follower becomes the leader.',
-  store: 'A row of data drops under the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible under a node in the bottom row, the newest one or two under a node with a row below it.',
+  store: 'A row of data drops under the node: a record in a database, an entry in a cache, a job in a queue. The newest three stay visible under a node in the bottom row, the newest one or two under a node with a row below it, where they lie over the arrows to that row: a row hides the head of an arrow that points up into the node (or both ways), and where the rows are close, as in a diagram of four rows, a second row hides the head of the arrow down to the node beneath. The validator reports a hidden arrowhead.',
   note: 'A short callout. With `near` it sits just above that node; without, in the strip under the diagram. It stays about three seconds, and a new note replaces the old one.',
 };
 
@@ -554,7 +554,7 @@ ${stepTable(diagramStepSchema, DIAGRAM_STEPS)}
 - **Few notes.** A note is a caption of a few words for the one thing the picture cannot show ("Single point of failure", "Round robin"). One per scene is plenty, ${MAX_NOTES_PER_SCENE} is the limit. Never put a sentence on screen: the voice explains, the picture shows.
 - **Keep notes out of the hook's and the end card's way.** A note without \`near\` appears in the strip under the diagram. The hook line occupies that strip for the first ${seconds(HOOK_ON_SCREEN_S)} seconds of the video, and the end card takes it over when the last word has been spoken. So do not fire such a note in the first three seconds of the first scene or in the last three seconds of the last scene. In a diagram, \`near\` draws the note just above that node instead, over whatever is drawn there: an arrowhead, an arrow label, a badge, the title of a group, the rows stored under the box above, or the header when the node is in the top row of a full diagram. Use it only for a node with free space above it; the validator reports anything a note covers.
 - **Group members sit next to each other** in the rows. A group is drawn as one box around all of its members, so anything placed between them looks like a member too.
-- **Two groups need room between them.** A frame is drawn a little outside its members, so two groups side by side in a row of three or four boxes, or one above the other in a diagram of four rows, run into each other. Put a box that is in neither group between them; the validator reports frames that meet.
+- **Two groups need room between them.** A frame is drawn a little outside its members, so two groups side by side in a row of three or four boxes, or one above the other in a diagram of four rows, run into each other. Side by side, put a box that is in neither group between them in their row, or give the row fewer boxes; one above the other, put a row of boxes that are in neither group between them, or use fewer rows. The validator reports frames that meet.
 - **Leave out what the story does not use.** Every box should be touched by at least one step or carry a message.
 
 ## 6. \`sequence\`: who says what to whom

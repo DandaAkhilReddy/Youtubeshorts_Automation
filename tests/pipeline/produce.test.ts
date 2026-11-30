@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {storyboardSchema} from '../../src/core/storyboard';
-import {estimateTiming} from '../../src/core/timing';
+import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
 import {narrationFingerprint} from '../../src/pipeline/inspect';
+import {lintIssues} from '../../src/video/lint';
 import {unpublishableReason} from '../../src/pipeline/daily';
 import {outputPaths} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport} from '../../src/pipeline/produce';
@@ -317,5 +318,67 @@ describe('the layout checks with the recorded voice', () => {
       ...estimated,
       `scenes[0].visual.steps[1]: ${fact}, as the estimate found too. With the recorded Hindi voice, keep it to 4 characters, or say it with the box's second line.`,
     ]);
+  });
+
+  it('has nothing to add about a crowding the estimate found when the take changes only what draws the box larger', async () => {
+    // The review's case: a badge that reaches the arrow into its box only while the box swells, as it does when the
+    // message lands and when the box is pinged. Whether the badge is up when the message lands depends on the timing.
+    const crowding = (hi: string) =>
+      storyboardSchema.parse({
+        ...board,
+        scenes: [
+          {
+            id: 'cue',
+            visual: {
+              type: 'diagram',
+              rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+              nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map((id) => ({id, kind: 'server', label: id.toUpperCase()})),
+              edges: [
+                {from: 'b1', to: 'c1'},
+                {from: 'c1', to: 'e1'},
+                {from: 'd1', to: 'e1'},
+                {from: 'e1', to: 'f1'},
+              ],
+              steps: [
+                {at: 'go', do: 'send', path: ['b1', 'c1']},
+                {at: 'mark', do: 'badge', id: 'c1', text: 'leader'},
+                {at: 'ping', do: 'pulse', ids: ['c1']},
+              ],
+            },
+            narration: {en: 'B1 {go}sends its log to C1, {mark}the leader, and after a few more words of this sentence it is {ping}pinged.', hi},
+          },
+          board.scenes[1]!,
+        ],
+      });
+    const fact = 'the badge "leader" on "c1" crowds the arrow between it and "b1"';
+    const cases = [
+      // In the text's own timing the badge is up as the message lands; in the take it comes long after.
+      {hi: 'B1 अपना log C1 को {go}भेजता {mark}है, और C1 leader बन जाता है, फिर बहुत देर बाद, कई और शब्दों के बाद, उसे {ping}ping किया जाता है।', mark: 2.5, causes: ['when a message reaches it and when a pulse step pings it', 'when a pulse step pings it']},
+      // And the other way round.
+      {hi: 'B1 अपना log C1 को {go}भेजता है, और काफ़ी देर बाद, कई और शब्दों के बाद, C1 {mark}leader बनता है, और फिर थोड़ी देर में उसे {ping}ping किया जाता है।', mark: 0.1, causes: ['when a pulse step pings it', 'when a message reaches it and when a pulse step pings it']},
+    ];
+    for (const {hi, mark, causes} of cases) {
+      const crowded = crowding(hi);
+      project.writeStoryboard(crowded);
+      const {stages} = fakeStages();
+      stages.narrate = async (options) => {
+        fs.writeFileSync(options.outputFile, 'voice');
+        const estimate = estimateTiming(options.storyboard, options.language);
+        const [first, ...rest] = estimate.scenes;
+        const take = {...estimate, source: 'tts' as const, scenes: [{...first!, cueTimes: {...first!.cueTimes, mark: first!.cueTimes.go! + mark}}, ...rest]};
+        return {voiceFile: options.outputFile, timing: take, stats: NARRATION_STATS, warnings: []};
+      };
+      // The estimate and the take tell the crowding differently: what draws the box larger is not the same.
+      const said = (timing: VoiceTiming): string[] => lintIssues(crowded, {timing}).filter((issue) => issue.fact === fact).map((issue) => /as it is for a moment (when .*)$/.exec(issue.explanation)?.[1] ?? '');
+      const estimate = estimateTiming(crowded, 'hi');
+      const [first, ...rest] = estimate.scenes;
+      expect(said(estimate)).toEqual([causes[0]]);
+      expect(said({...estimate, source: 'tts', scenes: [{...first!, cueTimes: {...first!.cueTimes, mark: first!.cueTimes.go! + mark}}, ...rest]})).toEqual([causes[1]]);
+
+      const result = await produce('cached', stages);
+      // The run says it once, as the estimate did, and nothing about the take: the author has nothing new to do.
+      expect(result.warnings.filter((warning) => warning.includes(fact))).toHaveLength(1);
+      expect(result.warnings.join('\n')).not.toMatch(/only with the recorded|as the estimate found too/);
+    }
   });
 });
