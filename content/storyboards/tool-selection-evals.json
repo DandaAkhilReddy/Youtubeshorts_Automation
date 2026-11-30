@@ -1,0 +1,815 @@
+{
+  "schemaVersion": 1,
+  "topicId": "tool-selection-evals",
+  "title": "Did It Pick the Right Tool?",
+  "kicker": "Evals",
+  "hook": "Wrong tool. Fluke or pattern?",
+  "scenes": [
+    {
+      "id": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "case",
+            "score"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "get",
+            "search",
+            "none"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "case",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "score",
+            "kind": "service",
+            "label": "Score"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "color": "blue"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue"
+          },
+          {
+            "id": "none",
+            "kind": "box",
+            "label": "No Tool",
+            "sub": "text reply"
+          }
+        ],
+        "edges": [
+          {
+            "from": "case",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "score"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tools",
+            "label": "Tools",
+            "members": [
+              "get",
+              "search"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "label": "order #42?",
+            "color": "blue"
+          },
+          {
+            "at": "wrong",
+            "do": "highlight",
+            "ids": [
+              "search"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "get",
+            "do": "highlight",
+            "ids": [
+              "get"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fluke",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "score",
+            "do": "pulse",
+            "ids": [
+              "score"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{ask}Ask your agent for order forty two, and it {wrong}calls search orders instead of {get}get order. A {fluke}fluke, or a pattern? One chat can't tell you, but {score}scoring many can."
+      }
+    },
+    {
+      "id": "case",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "case",
+            "score"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "get",
+            "search",
+            "none"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "case",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "score",
+            "kind": "service",
+            "label": "Score"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "color": "blue"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue"
+          },
+          {
+            "id": "none",
+            "kind": "box",
+            "label": "No Tool",
+            "sub": "text reply"
+          }
+        ],
+        "edges": [
+          {
+            "from": "case",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "score"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tools",
+            "label": "Tools",
+            "members": [
+              "get",
+              "search"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "test",
+            "do": "set",
+            "id": "case",
+            "kind": "file",
+            "label": "Order #42?"
+          },
+          {
+            "at": "expect",
+            "do": "set",
+            "id": "case",
+            "sub": "get_order"
+          },
+          {
+            "at": "expect",
+            "do": "pulse",
+            "ids": [
+              "get"
+            ]
+          },
+          {
+            "at": "run",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "called",
+            "do": "highlight",
+            "ids": [
+              "search"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "called",
+            "do": "send",
+            "path": [
+              "llm",
+              "score"
+            ],
+            "label": "search_orders",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "compare",
+            "do": "highlight",
+            "ids": [
+              "get"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "compare",
+            "do": "badge",
+            "id": "score",
+            "text": "0/1",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So make it a {test}test case: the prompt, plus the {expect}tool you expect. {run}Run it, read the tool {called}call from the transcript, and {compare}compare the two names."
+      }
+    },
+    {
+      "id": "score",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "case",
+            "score"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "get",
+            "search",
+            "none"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "case",
+            "kind": "file",
+            "label": "Order #42?",
+            "sub": "get_order"
+          },
+          {
+            "id": "score",
+            "kind": "service",
+            "label": "Score"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "color": "blue"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue"
+          },
+          {
+            "id": "none",
+            "kind": "box",
+            "label": "No Tool",
+            "sub": "text reply"
+          }
+        ],
+        "edges": [
+          {
+            "from": "case",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "score"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tools",
+            "label": "Tools",
+            "members": [
+              "get",
+              "search"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "score",
+            "text": "0/1",
+            "color": "red"
+          },
+          {
+            "at": "all",
+            "do": "set",
+            "id": "case",
+            "label": "My orders?",
+            "sub": "search_orders"
+          },
+          {
+            "at": "all",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "@10%",
+            "do": "send",
+            "path": [
+              "llm",
+              "score"
+            ],
+            "label": "search_orders",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "@15%",
+            "do": "badge",
+            "id": "score",
+            "text": "1/2",
+            "color": "green"
+          },
+          {
+            "at": "@17%",
+            "do": "set",
+            "id": "case",
+            "label": "Order #17?",
+            "sub": "get_order"
+          },
+          {
+            "at": "@17%",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "@22%",
+            "do": "send",
+            "path": [
+              "llm",
+              "score"
+            ],
+            "label": "get_order",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "@27%",
+            "do": "badge",
+            "id": "score",
+            "text": "2/3",
+            "color": "green"
+          },
+          {
+            "at": "thanks",
+            "do": "set",
+            "id": "case",
+            "label": "Thanks!",
+            "sub": "no tool"
+          },
+          {
+            "at": "thanks",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "res",
+            "do": "highlight",
+            "ids": [
+              "none"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "res",
+            "do": "send",
+            "path": [
+              "llm",
+              "score"
+            ],
+            "label": "no tool",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "acc",
+            "do": "badge",
+            "id": "score",
+            "text": "3/4",
+            "color": "green"
+          },
+          {
+            "at": "acc",
+            "do": "note",
+            "text": "correct picks / total cases",
+            "color": "green"
+          },
+          {
+            "at": "three",
+            "do": "set",
+            "id": "score",
+            "sub": "75%"
+          },
+          {
+            "at": "three",
+            "do": "pulse",
+            "ids": [
+              "score"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "Do the {all}same for every case, including ones that need no tool, like a {thanks}thank you. {res}Tool selection {acc}accuracy is correct picks divided by total cases: here, {three}three of four, or seventy five percent."
+      }
+    },
+    {
+      "id": "misses",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "case",
+            "score"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "get",
+            "search",
+            "none"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "case",
+            "kind": "file",
+            "label": "Order #42?",
+            "sub": "get_order"
+          },
+          {
+            "id": "score",
+            "kind": "service",
+            "label": "Score",
+            "sub": "75%"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "color": "blue"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue"
+          },
+          {
+            "id": "none",
+            "kind": "box",
+            "label": "No Tool",
+            "sub": "text reply"
+          }
+        ],
+        "edges": [
+          {
+            "from": "case",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "score"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tools",
+            "label": "Tools",
+            "members": [
+              "get",
+              "search"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "score",
+            "text": "3/4",
+            "color": "green"
+          },
+          {
+            "at": "wrong",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "wrong",
+            "do": "highlight",
+            "ids": [
+              "search"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "notool",
+            "do": "clear"
+          },
+          {
+            "at": "notool",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "notool",
+            "do": "highlight",
+            "ids": [
+              "none"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "extra",
+            "do": "clear"
+          },
+          {
+            "at": "extra",
+            "do": "set",
+            "id": "case",
+            "label": "Thanks!",
+            "sub": "no tool"
+          },
+          {
+            "at": "extra",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "extra",
+            "do": "highlight",
+            "ids": [
+              "search"
+            ],
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Misses come in three kinds: the {wrong}wrong tool, like search orders, {notool}no tool when one was needed, and {extra}a tool when none was."
+      }
+    },
+    {
+      "id": "pairs",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "case",
+            "score"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "get",
+            "search",
+            "none"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "case",
+            "kind": "file",
+            "label": "Order #42?",
+            "sub": "get_order"
+          },
+          {
+            "id": "score",
+            "kind": "service",
+            "label": "Score",
+            "sub": "75%"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "color": "blue"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue"
+          },
+          {
+            "id": "none",
+            "kind": "box",
+            "label": "No Tool",
+            "sub": "text reply"
+          }
+        ],
+        "edges": [
+          {
+            "from": "case",
+            "to": "llm"
+          },
+          {
+            "from": "llm",
+            "to": "score"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tools",
+            "label": "Tools",
+            "members": [
+              "get",
+              "search"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "score",
+            "text": "3/4",
+            "color": "green"
+          },
+          {
+            "at": "pair",
+            "do": "highlight",
+            "ids": [
+              "get",
+              "search"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "case",
+              "llm"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "again",
+            "do": "pulse",
+            "ids": [
+              "search"
+            ]
+          },
+          {
+            "at": "pattern",
+            "do": "send",
+            "path": [
+              "llm",
+              "score"
+            ],
+            "label": "search_orders",
+            "count": 3,
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "desc",
+            "do": "note",
+            "text": "Descriptions overlap?",
+            "color": "amber"
+          },
+          {
+            "at": "fix",
+            "do": "badge",
+            "id": "get",
+            "text": "fix",
+            "color": "amber"
+          },
+          {
+            "at": "fix",
+            "do": "badge",
+            "id": "search",
+            "text": "fix",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Then group the misses by {pair}pair: if search orders keeps {again}turning up where get order belongs, that's a {pattern}pattern. Their {desc}descriptions probably overlap, so {fix}fix those two."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Wrong tool call: fluke or pattern? | Tool Selection Accuracy",
+      "description": "Your agent is asked for order 42 and calls search_orders instead of get_order: fluke or pattern? Turn prompts into test cases, each with the tool you expect, including prompts that need no tool, then run each one and compare the tool it called with the one you expected: tool selection accuracy is correct picks divided by total cases. Every miss is a wrong tool, no tool when one was needed, or a tool when none was, and a pair of tools that keeps getting mixed up probably has overlapping descriptions.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "tool selection",
+        "tool selection accuracy",
+        "tool calling",
+        "function calling",
+        "llm evals",
+        "agent evaluation",
+        "ai agents",
+        "evals"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#evals",
+        "#aiagents"
+      ]
+    }
+  }
+}

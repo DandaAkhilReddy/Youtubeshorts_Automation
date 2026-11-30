@@ -1,0 +1,518 @@
+{
+  "schemaVersion": 1,
+  "topicId": "trajectory-evals",
+  "title": "Trajectory Evals",
+  "kicker": "Evals",
+  "hook": "4 tool calls. Were they right?",
+  "scenes": [
+    {
+      "id": "path",
+      "visual": {
+        "type": "log",
+        "capacity": 5,
+        "lanes": [
+          {
+            "id": "expected",
+            "kind": "file",
+            "label": "Expected"
+          },
+          {
+            "id": "actual",
+            "kind": "agent",
+            "label": "Actual"
+          }
+        ],
+        "steps": [
+          {
+            "at": "find",
+            "do": "append",
+            "lane": "actual",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "read",
+            "do": "append",
+            "lane": "actual",
+            "text": "read",
+            "color": "cyan"
+          },
+          {
+            "at": "book",
+            "do": "append",
+            "lane": "actual",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "pay",
+            "do": "append",
+            "lane": "actual",
+            "text": "pay",
+            "color": "cyan"
+          },
+          {
+            "at": "traj",
+            "do": "highlight",
+            "lanes": [
+              "actual"
+            ],
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your agent {find}finds a flight, {read}reads the fare rules, {book}books it, then {pay}pays. That ordered list of tool calls is its {traj}trajectory."
+      }
+    },
+    {
+      "id": "exact",
+      "visual": {
+        "type": "log",
+        "capacity": 5,
+        "lanes": [
+          {
+            "id": "expected",
+            "kind": "file",
+            "label": "Expected"
+          },
+          {
+            "id": "actual",
+            "kind": "agent",
+            "label": "Actual"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "actual",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "actual",
+            "text": "read",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "actual",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "actual",
+            "text": "pay",
+            "color": "cyan"
+          },
+          {
+            "at": "ref",
+            "do": "append",
+            "lane": "expected",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "ref",
+            "do": "append",
+            "lane": "expected",
+            "text": "read",
+            "color": "cyan"
+          },
+          {
+            "at": "ref",
+            "do": "append",
+            "lane": "expected",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "ref",
+            "do": "append",
+            "lane": "expected",
+            "text": "pay",
+            "color": "cyan"
+          },
+          {
+            "at": "exact",
+            "do": "highlight",
+            "lanes": [
+              "expected",
+              "actual"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "exact",
+            "do": "note",
+            "text": "exact match: pass",
+            "color": "green"
+          },
+          {
+            "at": "strict",
+            "do": "note",
+            "text": "strict: for regression tests",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A trajectory eval compares it with a {ref}reference, the calls you expect. {exact}Exact match wants the same calls in the same order: {strict}strict, good for regression tests."
+      }
+    },
+    {
+      "id": "inorder",
+      "visual": {
+        "type": "log",
+        "capacity": 5,
+        "lanes": [
+          {
+            "id": "expected",
+            "kind": "file",
+            "label": "Expected"
+          },
+          {
+            "id": "actual",
+            "kind": "agent",
+            "label": "Actual"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "read",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "pay",
+            "color": "cyan"
+          },
+          {
+            "at": "again",
+            "do": "append",
+            "lane": "actual",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "again",
+            "do": "append",
+            "lane": "actual",
+            "text": "read",
+            "color": "cyan"
+          },
+          {
+            "at": "seat",
+            "do": "append",
+            "lane": "actual",
+            "text": "seat",
+            "color": "amber"
+          },
+          {
+            "at": "seat",
+            "do": "append",
+            "lane": "actual",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "seat",
+            "do": "append",
+            "lane": "actual",
+            "text": "pay",
+            "color": "cyan"
+          },
+          {
+            "at": "fails",
+            "do": "highlight",
+            "lanes": [
+              "actual"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "passes",
+            "do": "highlight",
+            "lanes": [
+              "actual"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "passes",
+            "do": "note",
+            "text": "in-order match: pass, 1 extra call",
+            "color": "green"
+          },
+          {
+            "at": "any",
+            "do": "note",
+            "text": "any-order match: order ignored",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Run it {again}again, and it also {seat}checks the seat map. Exact match {fails}fails, but in-order match {passes}passes: every expected call in order, extras allowed. {any}Any-order match passes too, whatever the order."
+      }
+    },
+    {
+      "id": "recall",
+      "visual": {
+        "type": "log",
+        "capacity": 5,
+        "lanes": [
+          {
+            "id": "expected",
+            "kind": "file",
+            "label": "Expected"
+          },
+          {
+            "id": "actual",
+            "kind": "agent",
+            "label": "Actual"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "read",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "expected",
+            "text": "pay",
+            "color": "cyan"
+          },
+          {
+            "at": "third",
+            "do": "append",
+            "lane": "actual",
+            "text": "find",
+            "color": "cyan"
+          },
+          {
+            "at": "skip",
+            "do": "append",
+            "lane": "actual",
+            "text": "book",
+            "color": "cyan"
+          },
+          {
+            "at": "skip",
+            "do": "append",
+            "lane": "actual",
+            "text": "pay",
+            "color": "cyan"
+          },
+          {
+            "at": "prec",
+            "do": "note",
+            "text": "precision: 3 of 3",
+            "color": "green"
+          },
+          {
+            "at": "needed",
+            "do": "highlight",
+            "lanes": [
+              "actual"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "recall",
+            "do": "highlight",
+            "lanes": [
+              "actual"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "recall",
+            "do": "note",
+            "text": "recall: 3 of 4, read missing",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A {third}third run {skip}skips the fare rules. {prec}Precision asks how many of its calls were {needed}needed: three of three. {recall}Recall asks how many needed calls it made: three of four."
+      }
+    },
+    {
+      "id": "outcome",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "grader"
+          ],
+          [
+            "traj",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "grader",
+            "kind": "service",
+            "label": "Grader"
+          },
+          {
+            "id": "traj",
+            "kind": "file",
+            "label": "Trajectory"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Bookings DB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "grader",
+            "to": "traj"
+          },
+          {
+            "from": "grader",
+            "to": "db"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "booking: paid"
+          },
+          {
+            "at": "paths",
+            "do": "pulse",
+            "ids": [
+              "traj"
+            ]
+          },
+          {
+            "at": "outcome",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "paid",
+            "do": "send",
+            "path": [
+              "grader",
+              "db"
+            ],
+            "label": "paid booking?",
+            "color": "amber",
+            "outcome": "ok"
+          },
+          {
+            "at": "fits",
+            "do": "send",
+            "path": [
+              "grader",
+              "traj"
+            ],
+            "label": "match?",
+            "color": "cyan",
+            "outcome": "ok"
+          },
+          {
+            "at": "both",
+            "do": "clear"
+          },
+          {
+            "at": "both",
+            "do": "highlight",
+            "ids": [
+              "traj",
+              "db"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "both",
+            "do": "badge",
+            "id": "grader",
+            "text": "pass",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Several {paths}paths can be valid, so also grade the {outcome}outcome: is there a {paid}paid booking in the database? Pick the match that {fits}fits the task, and {both}check both."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Four tool calls, one skipped. Would you catch it? | Trajectory Evals",
+      "description": "A trajectory eval compares your agent's trajectory, the ordered list of tool calls it made for one task, with a reference: exact match wants the same calls in the same order, in-order match keeps the order but allows extra calls, and any-order match also ignores the order. Precision is the share of the calls made that were needed, and recall is the share of the needed calls that were made. Several paths can be valid, so also grade the outcome, such as whether a paid booking really exists in the database.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "trajectory evals",
+        "trajectory evaluation",
+        "agent evaluation",
+        "agent trajectory",
+        "llm evals",
+        "ai agents",
+        "tool calling",
+        "precision and recall",
+        "evals"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#evals",
+        "#aiagents"
+      ]
+    }
+  }
+}

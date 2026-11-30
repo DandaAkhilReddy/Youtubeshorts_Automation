@@ -1,0 +1,786 @@
+{
+  "schemaVersion": 1,
+  "topicId": "how-model-picks-tool",
+  "title": "How a Model Picks a Tool",
+  "kicker": "Tool Calls",
+  "hook": "Refund #42. Which tool?",
+  "scenes": [
+    {
+      "id": "blind",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host",
+            "server"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "search",
+            "weather"
+          ],
+          [
+            "refund",
+            "cancel"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your code"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue"
+          },
+          {
+            "id": "weather",
+            "kind": "tool",
+            "label": "get_weather",
+            "color": "blue"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order",
+            "color": "blue"
+          },
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order",
+            "color": "blue",
+            "sub": "Cancel, refund",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "ctx",
+            "label": "Context",
+            "members": [
+              "search",
+              "weather",
+              "refund",
+              "cancel"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "refund #42",
+            "color": "blue"
+          },
+          {
+            "at": "three",
+            "do": "pulse",
+            "ids": [
+              "search",
+              "weather",
+              "refund"
+            ]
+          },
+          {
+            "at": "code",
+            "do": "dim",
+            "ids": [
+              "server",
+              "host>server"
+            ]
+          },
+          {
+            "at": "how",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "puts",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "definitions",
+            "color": "blue"
+          },
+          {
+            "at": "context",
+            "do": "clear"
+          },
+          {
+            "at": "context",
+            "do": "highlight",
+            "ids": [
+              "ctx"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "desc",
+            "do": "set",
+            "id": "search",
+            "sub": "Finds orders"
+          },
+          {
+            "at": "desc",
+            "do": "set",
+            "id": "weather",
+            "sub": "Weather now"
+          },
+          {
+            "at": "desc",
+            "do": "set",
+            "id": "refund",
+            "sub": "Refunds order"
+          },
+          {
+            "at": "schema",
+            "do": "badge",
+            "id": "search",
+            "text": "query"
+          },
+          {
+            "at": "schema",
+            "do": "badge",
+            "id": "weather",
+            "text": "city"
+          },
+          {
+            "at": "schema",
+            "do": "badge",
+            "id": "refund",
+            "text": "order_id"
+          }
+        ]
+      },
+      "narration": {
+        "en": "You {ask}ask your app to refund order forty two. The model gets {three}three tools but {code}none of their code, so {how}how does it pick? It only sees what your app {puts}puts in its {context}context: each tool's name, {desc}description and {schema}input schema."
+      }
+    },
+    {
+      "id": "pick",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host",
+            "server"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "search",
+            "weather"
+          ],
+          [
+            "refund",
+            "cancel"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your code"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue",
+            "sub": "Finds orders"
+          },
+          {
+            "id": "weather",
+            "kind": "tool",
+            "label": "get_weather",
+            "color": "blue",
+            "sub": "Weather now"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order",
+            "color": "blue",
+            "sub": "Refunds order"
+          },
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order",
+            "color": "blue",
+            "sub": "Cancel, refund",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "ctx",
+            "label": "Context",
+            "members": [
+              "search",
+              "weather",
+              "refund",
+              "cancel"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "search",
+            "text": "query"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "weather",
+            "text": "city"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "refund",
+            "text": "order_id"
+          },
+          {
+            "at": "match",
+            "do": "pulse",
+            "ids": [
+              "search",
+              "weather",
+              "refund"
+            ]
+          },
+          {
+            "at": "fits",
+            "do": "highlight",
+            "ids": [
+              "refund"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fits",
+            "do": "dim",
+            "ids": [
+              "search",
+              "weather"
+            ]
+          },
+          {
+            "at": "write",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "tool call",
+            "color": "violet"
+          },
+          {
+            "at": "args",
+            "do": "note",
+            "text": "refund_order { order_id: 42 }",
+            "color": "violet"
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "none",
+            "do": "clear"
+          },
+          {
+            "at": "none",
+            "do": "dim",
+            "ids": [
+              "search",
+              "weather",
+              "refund"
+            ]
+          },
+          {
+            "at": "none",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "hi there",
+            "color": "blue"
+          },
+          {
+            "at": "text",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "text reply",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "It {match}matches your request to those descriptions, and {fits}refund order fits. It {write}writes a tool call: that name, plus {args}arguments shaped by the schema, and your {app}app makes the call. If {none}no tool fits, it can {text}answer without one."
+      }
+    },
+    {
+      "id": "lookalike",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host",
+            "server"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "search",
+            "weather"
+          ],
+          [
+            "refund",
+            "cancel"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your code"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue",
+            "sub": "Finds orders"
+          },
+          {
+            "id": "weather",
+            "kind": "tool",
+            "label": "get_weather",
+            "color": "blue",
+            "sub": "Weather now"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order",
+            "color": "blue",
+            "sub": "Refunds order"
+          },
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order",
+            "color": "blue",
+            "sub": "Cancel, refund",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "ctx",
+            "label": "Context",
+            "members": [
+              "search",
+              "weather",
+              "refund",
+              "cancel"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "search",
+            "text": "query"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "weather",
+            "text": "city"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "refund",
+            "text": "order_id"
+          },
+          {
+            "at": "cancel",
+            "do": "show",
+            "ids": [
+              "cancel"
+            ]
+          },
+          {
+            "at": "cancel",
+            "do": "badge",
+            "id": "cancel",
+            "text": "order_id"
+          },
+          {
+            "at": "also",
+            "do": "highlight",
+            "ids": [
+              "refund",
+              "cancel"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "also",
+            "do": "note",
+            "text": "Descriptions overlap",
+            "color": "amber"
+          },
+          {
+            "at": "same",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "refund #42",
+            "color": "blue"
+          },
+          {
+            "at": "wrong",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "cancel_order",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "wrong",
+            "do": "highlight",
+            "ids": [
+              "cancel"
+            ],
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now add a look-alike, {cancel}cancel order, whose description {also}also mentions refunds. The {same}same request can now {wrong}come back as cancel order."
+      }
+    },
+    {
+      "id": "fix",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host",
+            "server"
+          ],
+          [
+            "llm"
+          ],
+          [
+            "search",
+            "weather"
+          ],
+          [
+            "refund",
+            "cancel"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "your code"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "search",
+            "kind": "tool",
+            "label": "search_orders",
+            "color": "blue",
+            "sub": "Finds orders"
+          },
+          {
+            "id": "weather",
+            "kind": "tool",
+            "label": "get_weather",
+            "color": "blue",
+            "sub": "Weather now"
+          },
+          {
+            "id": "refund",
+            "kind": "tool",
+            "label": "refund_order",
+            "color": "blue",
+            "sub": "Refunds order"
+          },
+          {
+            "id": "cancel",
+            "kind": "tool",
+            "label": "cancel_order",
+            "color": "blue",
+            "sub": "Cancel, refund"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "ctx",
+            "label": "Context",
+            "members": [
+              "search",
+              "weather",
+              "refund",
+              "cancel"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "search",
+            "text": "query"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "weather",
+            "text": "city"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "refund",
+            "text": "order_id"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "cancel",
+            "text": "order_id"
+          },
+          {
+            "at": "name",
+            "do": "pulse",
+            "ids": [
+              "search",
+              "weather",
+              "refund",
+              "cancel"
+            ]
+          },
+          {
+            "at": "when",
+            "do": "set",
+            "id": "cancel",
+            "sub": "Not for refund"
+          },
+          {
+            "at": "params",
+            "do": "pulse",
+            "ids": [
+              "refund",
+              "cancel"
+            ]
+          },
+          {
+            "at": "param",
+            "do": "note",
+            "text": "order_id, not order",
+            "color": "green"
+          },
+          {
+            "at": "words",
+            "do": "dim",
+            "ids": [
+              "server",
+              "host>server"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "refund #42",
+            "color": "blue"
+          },
+          {
+            "at": "right",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "refund_order",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "right",
+            "do": "highlight",
+            "ids": [
+              "refund"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So give each tool a {name}clear name, a description that says {when}when to use it and when not, and {params}unambiguous parameters, like {param}order ID, not order. The model never {words}sees your code, only your words, so {right}choose them well."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Asked for a refund, got cancel_order | How a Model Picks a Tool",
+      "description": "You ask for a refund, and the model has to pick a tool without ever seeing your code: of each tool it sees only the name, description and input schema that the host puts in its context. It matches your request against those descriptions and writes a tool call, the name plus arguments shaped by the schema, for your app to make, and if no tool fits it can answer without one. Add a look-alike such as cancel_order, whose description also mentions refunds, and the same request can come back as the wrong tool, so give every tool a clear name, a description that says when to use it and when not, and unambiguous parameters such as order_id.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "tool calling",
+        "function calling",
+        "tool selection",
+        "tool descriptions",
+        "llm tool use",
+        "mcp",
+        "model context protocol",
+        "mcp tools",
+        "ai agents"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#toolcalling",
+        "#aiagents"
+      ]
+    }
+  }
+}
