@@ -45,6 +45,13 @@ const readmeContent = (text: string): string => text.replace(/\nUpdated [^\n]*\n
  * videos, with the README the owner reads. A storage write that fails is
  * reported, not thrown: the repository's copy is the one that counts.
  *
+ * The copy in storage is merged in first, slot by slot, by how far each got
+ * (mergeManifests): another run may have recorded a step this one did not
+ * see since it read the week, above all an upload (a weekly run takes no
+ * lease, and a decision from the owner's checkout writes storage only), and a
+ * run working from older data must never drop a video id. Where both copies
+ * got as far, this run's copy is the latest decision. Returns what was written.
+ *
  * A copy whose content would not change is not written again, so a run with
  * nothing to do leaves the repository without a commit to make and OneDrive
  * without a new version of the file.
@@ -57,23 +64,34 @@ export async function saveWeek(
   manifest: Manifest,
   storage: Storage | null,
   options: {now: Date; log: (line: string) => void; readme?: boolean; notes?: readonly string[]; repository?: boolean; view?: WeekView},
-): Promise<void> {
-  const next = {...manifest, updatedAt: options.now.toISOString()};
+): Promise<Manifest> {
+  let next: Manifest = {...manifest, updatedAt: options.now.toISOString()};
+  let stored: Manifest | null = null;
+  let readable = storage !== null;
+  if (storage) {
+    try {
+      const text = await storage.readText(weekFolder(next.week), MANIFEST_FILE);
+      try {
+        stored = text === null ? null : parseManifest(text, MANIFEST_FILE);
+      } catch {
+        // Not a week record: it is written again below.
+        stored = null;
+      }
+    } catch (error) {
+      readable = false;
+      options.log(`warning: could not read the week's record in ${storage.where}, so it was not written there: ${(error as Error).message.split('\n')[0]}`);
+    }
+  }
+  // This run's copy wins where both got as far; a step only the stored copy has is kept.
+  if (stored !== null) next = mergeManifests(next, {...stored, updatedAt: ''});
   const content = manifestContent(next);
   if (options.repository !== false) {
     const current = loadManifest(next.week);
     if (current === null || manifestContent(current) !== content) saveManifest(next);
   }
-  if (!storage) return;
+  if (!storage || !readable) return next;
   try {
-    const stored = await storage.readText(weekFolder(next.week), MANIFEST_FILE);
-    let same = false;
-    try {
-      same = stored !== null && manifestContent(parseManifest(stored, MANIFEST_FILE)) === content;
-    } catch {
-      same = false;
-    }
-    if (!same) await storage.writeText(weekFolder(next.week), MANIFEST_FILE, serializeManifest(next));
+    if (stored === null || manifestContent(stored) !== content) await storage.writeText(weekFolder(next.week), MANIFEST_FILE, serializeManifest(next));
     if (options.readme) {
       const text = weekReadme(next, options.now, options.notes ?? [], options.view);
       const before = await storage.readText(weekFolder(next.week), README_FILE);
@@ -82,6 +100,7 @@ export async function saveWeek(
   } catch (error) {
     options.log(`warning: could not write the week's record to ${storage.where}: ${(error as Error).message.split('\n')[0]}`);
   }
+  return next;
 }
 
 /**

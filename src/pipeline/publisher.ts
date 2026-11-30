@@ -15,7 +15,9 @@
  *  - the folder stays the owner's decision until a video's time: one moved out
  *    of Approved after its upload (to Skipped, or back to Review) is taken off
  *    YouTube's schedule, also when the move happens during the upload
- *  - one publish run at a time, wherever it runs: a lease in storage
+ *  - one publish run at a time, wherever it runs: a lease in storage, and the
+ *    weeks are read again once it is held, so a run that waited for another
+ *    one works from what that one recorded
  *  - the ledger is read before every upload and written right after it, also
  *    when the upload reached YouTube but ended in an error, so no crash or
  *    error can cause a second upload; the uploader also looks for the same
@@ -43,7 +45,7 @@ import {dueForCheck, dueForUpload, movedOutOfApproved, quotaToday, reconcile, sc
 import {addDays, formatWeek, isoWeekOf, isoWeekMonday, zonedIso} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import {acquireLease, leaseRunId, type Lease} from '../storage/lease';
-import type {Storage} from '../storage/types';
+import {StorageError, type Storage} from '../storage/types';
 import {credentialsFromEnv} from '../youtube/credentials';
 import {YoutubeError} from '../youtube/errors';
 import {shortUrl, type UploadDeps} from '../youtube/upload';
@@ -166,27 +168,39 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
     return summary;
   }
 
-  if (listWeeks().length === 0) {
-    log('Nothing to publish: no week has been made yet (content/weeks has no week record).');
-    return summary;
-  }
-
-  // Storage is read on every run: the owner decides there, and a week whose commit was lost is only there.
+  // Storage is read on every run: the owner decides there, and a week whose commit was lost is only there, the very first
+  // week included. Only when the repository has no week record and storage is not set up is there nothing to read.
   let storage: Storage;
   try {
     storage = deps.openStorage(config);
     log(await storage.check());
   } catch (error) {
+    if (listWeeks().length === 0 && error instanceof StorageError && error.reason === 'missing-secrets') {
+      log(`Nothing to publish: no week has been made yet (content/weeks has no week record), and storage is not set up to look for one: ${message(error).split('\n')[0]}`);
+      return summary;
+    }
     fail({slotId: null, stage: 'storage', message: `${message(error)}\n  Nothing was uploaded.`});
     return summary;
   }
   const labels = weeksAround(now, config);
-  const opened = new Map<string, Manifest>();
-  try {
+  const said = new Set<string>();
+  const logOnce = (line: string): void => {
+    if (said.has(line)) return;
+    said.add(line);
+    log(line);
+  };
+  const readWeeks = async (): Promise<Map<string, Manifest>> => {
+    const found = new Map<string, Manifest>();
     for (const week of labels) {
-      const manifest = await openWeek(week, storage, log);
-      if (manifest) opened.set(week, manifest);
+      const manifest = await openWeek(week, storage, logOnce);
+      if (manifest) found.set(week, manifest);
     }
+    return found;
+  };
+  // A first look, so that a run with nothing to do ends without the lease, YouTube or a write.
+  let opened: Map<string, Manifest>;
+  try {
+    opened = await readWeeks();
   } catch (error) {
     fail({slotId: null, stage: 'storage', message: `${message(error)}\n  Nothing was uploaded.`});
     return summary;
@@ -221,18 +235,29 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
   }
 
   try {
-    await publishWeeks();
+    // Read again now that no other publish run can write: one that held the lease while this one waited for it may
+    // have uploaded a video, and working from the first look would record that video as never uploaded.
+    if (lease) {
+      try {
+        opened = await readWeeks();
+      } catch (error) {
+        fail({slotId: null, stage: 'storage', message: `${message(error)}\n  Nothing was uploaded.`});
+        return summary;
+      }
+      summary.weeks = [...opened.keys()];
+    }
+    await publishWeeks(opened);
   } finally {
     if (lease) await lease.release();
   }
   return summary;
 
-  async function publishWeeks(): Promise<void> {
+  async function publishWeeks(weeks: ReadonlyMap<string, Manifest>): Promise<void> {
     // Every week as storage shows it now: the owner's moves on the phone, and anything a lost commit missed.
     const manifests = new Map<string, Manifest>();
     const seenByWeek = new Map<string, Seen>();
     try {
-      for (const [week, before] of opened) {
+      for (const [week, before] of weeks) {
         const seen = await scanWeek(storage, week);
         const result = reconcile(before, {seen, ledger: loadLedger(), now, minLeadMinutes: config.schedule.minLeadMinutes, reserved: config.schedule.reserved});
         for (const change of result.changes) log(change);
