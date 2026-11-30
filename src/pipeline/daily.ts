@@ -427,7 +427,8 @@ export async function produceWithFit(
       if (!(error instanceof NarrationTooLongError) || !options.writeStoryboard || round >= MAX_SHORTEN_ROUNDS) throw error;
       options.log(`[${language}] narration ran ${error.speechSeconds.toFixed(1)} s; asking for a shorter script (round ${round + 1})`);
       const {shortenNarration} = await deps.writer();
-      const {storyboard} = loadStoryboard(topic.id, options.config.languages);
+      // The take of this narration ran long, so it is voiced: it is shortened from what it is, whatever the estimate says.
+      const {storyboard} = loadStoryboard(topic.id, options.config.languages, {voiced: voicedWith(language)});
       saveStoryboard(await shortenNarration({storyboard, language, actualSeconds: error.speechSeconds, targetSeconds: IDEAL_VOICE_S, config: options.config}));
     }
   }

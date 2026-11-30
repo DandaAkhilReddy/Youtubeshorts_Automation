@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import {runDaily} from '../../src/pipeline/daily';
+import {NarrationTooLongError} from '../../src/core/timing';
+import {runDaily, type Writer} from '../../src/pipeline/daily';
 import {PATHS} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
 import {runWeekly} from '../../src/pipeline/weekly';
@@ -95,19 +96,20 @@ describe('the weekly run and a pace written after a narration was voiced', () =>
 });
 
 describe('the daily run and a pace written after a narration was voiced', () => {
-  const daily = () =>
+  const daily = (deps: Parameters<typeof runDaily>[0]['deps'] = {}, writeStoryboard = false) =>
     runDaily({
       config: {...project.config, mode: 'auto'},
       topicId: 'load-balancing',
       languages: ['te'],
       upload: false,
-      writeStoryboard: false,
+      writeStoryboard,
       log: () => {},
       deps: {
         produceShort: async (options) => {
           runs.push(options);
           return produceShort(options, fakeStages().stages);
         },
+        ...deps,
       },
     });
 
@@ -117,6 +119,36 @@ describe('the daily run and a pace written after a narration was voiced', () => 
     const summary = await daily();
     expect(summary.failures).toEqual([]);
     expect(summary.produced.map((made) => made.language)).toEqual(['te']);
+  });
+
+  it('has the writer shorten a narration whose recorded take ran long, as it would one voiced anew', async () => {
+    recordTeluguThenSlowIt();
+    slowTelugu();
+    const shortened: string[] = [];
+    const writer = {
+      shortenNarration: async (input) => {
+        shortened.push(input.language);
+        return input.storyboard;
+      },
+    } as Writer;
+    let first = true;
+    await daily(
+      {
+        produceShort: async (options) => {
+          runs.push(options);
+          if (first) {
+            first = false;
+            // The recorded take, laid on the timeline, says it runs long.
+            throw new NarrationTooLongError(61, 57.2);
+          }
+          return produceShort(options, fakeStages().stages);
+        },
+        writer: async () => writer,
+      },
+      true,
+    );
+    expect(shortened).toEqual(['te']);
+    expect(runs).toHaveLength(2);
   });
 
   it('still holds a narration it would voice anew to the estimate, before anything is paid for', async () => {
