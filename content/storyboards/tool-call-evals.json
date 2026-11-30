@@ -178,7 +178,7 @@
         ]
       },
       "narration": {
-        "en": "Your unit tests {pass}pass, yet your {agent}agent calls the wrong tool. They {direct}call refund order directly, but in production a {model}model chooses, and it {wrong}picks cancel order. No unit test {miss}sees it.",
+        "en": "Your unit tests {pass}pass, yet your {agent}agent calls the wrong tool. They {direct}call refund order directly, but in production a {model}model chooses, and it {wrong}picks cancel order. No {miss}unit test sees it.",
         "hi": "Unit tests {pass}pass, फिर भी {agent}agent गलत tool call करता है। कैसे? Test refund order को {direct}सीधे call करता है। Production में tool चुनता है {model}model। Refund के लिए {wrong}cancel order चुन लेता है। Unit test को ये {miss}दिखता नहीं।",
         "te": "Unit tests {pass}pass. అయినా {agent}agent wrong tool call చేసింది. ఎలా? Test లో refund order ని {direct}direct call చేస్తాం. Production లో tool ఎంచుకునేది {model}model. Refund కి {wrong}cancel order ఎంచుకుంది. Unit test కి {miss}కనిపించదు."
       }
@@ -572,7 +572,6 @@
               "host",
               "llm"
             ],
-            "count": 3,
             "color": "blue"
           },
           {
@@ -590,7 +589,7 @@
         ]
       },
       "narration": {
-        "en": "Run it {again}again, and now the model {wrong}picks cancel order. The tool {runs}runs fine, but the {grader}grader says {fail}fail. Model output {varies}varies between runs, so {many}run each task several times and {rate}report a pass rate.",
+        "en": "Run it {again}again, and now the model {wrong}picks cancel order. The tool {runs}runs fine, but the {grader}grader says {fail}fail. Model output {varies}varies between runs, so {many}run each task several times and report a {rate}pass rate.",
         "hi": "वही task {again}फिर चलाइए। अब model {wrong}cancel order चुन लेता है। Tool ठीक {runs}चलता है, पर {grader}grader कहता है {fail}fail। Model output हर run में {varies}बदल सकता है। {many}हर task कई बार चलाइए, {rate}pass rate निकालिए।",
         "te": "అదే task {again}మళ్లీ run చేయండి. ఈసారి model {wrong}cancel order ఎంచుకుంది. Tool బాగానే {runs}run అయింది, {grader}grader మాత్రం {fail}fail అంది. Model output ప్రతి run కీ {varies}మారొచ్చు. {many}ప్రతి task చాలాసార్లు run చేసి, {rate}pass rate చూడండి."
       }
