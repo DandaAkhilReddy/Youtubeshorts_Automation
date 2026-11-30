@@ -1,22 +1,32 @@
 #!/bin/sh
-# Checks that nothing which can spend ElevenLabs credits or publish (the pipeline's
-# ElevenLabs, YouTube and OneDrive credentials), no GitHub login and no Paperclip board
-# login is within reach of the studio's agents. Every studio agent runs it first, from
-# the root of its checkout:
+# Checks that nothing which can spend ElevenLabs credits or publish (the pipeline's ElevenLabs,
+# YouTube and OneDrive credentials), no model key outside the studio's own, no GitHub login, no
+# Paperclip board login and no other account's home folder is within reach of the studio's
+# agents. Every studio agent runs it at the start of every run, from the root of its checkout:
 #
 #   sh scripts/studio-check-credentials.sh
 #
-# It looks at the environment, the checkout's .env files, every .env file it can read in
-# its own home folder and in the other home folders next to it (where the owner's own
-# working copy would be, when Paperclip runs under an account of its own), and the places
-# where the GitHub CLI, git and the Paperclip CLI keep logins. It prints names and places
-# only, never a value. Exit status 1 when it found something, 0 otherwise.
+# What it looks at:
+# - the environment, for the pipeline's credentials (the agent's own model key is expected there);
+# - .env-style files (.env, .env.*, .envrc): the checkout's, and every one it can read in its own
+#   home folder and in the other home folders under /home and /Users, where the owner's own working
+#   copy would be. A pipeline credential or a model key (ANTHROPIC_API_KEY and the like) with a value
+#   counts: a model key there is not the studio's own, and would let an agent spend outside its
+#   budget and the Console workspace's spend limit;
+# - shell profiles: this account's, for the pipeline's credentials, and every readable one of
+#   another account, for those and for model keys;
+# - every other home folder this account can open at all;
+# - the places where the GitHub CLI, git and the Paperclip CLI keep logins.
+# It prints names and places only, never a value. Exit status 1 when it found something, 0 otherwise.
 #
-# Plain POSIX sh, so that it works the same under dash, bash and zsh: no ${!name}, no
-# arrays, no unquoted globs, no word splitting of variables.
+# Plain POSIX sh, so that it works the same under dash, bash and zsh: no ${!name}, no arrays, no
+# unquoted globs, no word splitting of variables.
 
 # The pipeline's credentials; YT_CLIENT_ID and ONEDRIVE_CLIENT_ID are not secrets.
-names_pattern='ELEVENLABS_API_KEY|YT_CLIENT_SECRET|YT_REFRESH_TOKEN_[A-Z]+|ONEDRIVE_CLIENT_SECRET|ONEDRIVE_REFRESH_TOKEN'
+pipeline_names='ELEVENLABS_API_KEY|YT_CLIENT_SECRET|YT_REFRESH_TOKEN_[A-Z]+|ONEDRIVE_CLIENT_SECRET|ONEDRIVE_REFRESH_TOKEN'
+# Model credentials: Anthropic's API, Claude through Microsoft Foundry or Amazon Bedrock, a Claude Code login token.
+model_names='ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_FOUNDRY_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|AWS_BEARER_TOKEN_BEDROCK'
+model_note='a model key that is not the studio'"'"'s own: an agent could spend with it outside its budget and the Console workspace'"'"'s spend limit'
 
 pretty() {
   case "$1" in
@@ -25,16 +35,53 @@ pretty() {
   esac
 }
 
-# The credential names a .env-style file gives a value to, on one line.
-env_file_names() {
-  grep -E -o "^[[:space:]]*(export[[:space:]]+)?($names_pattern)[[:space:]]*=[[:space:]]*[^[:space:]#]" "$1" 2>/dev/null \
-    | sed -E 's/^[[:space:]]*(export[[:space:]]+)?//; s/[[:space:]]*=.*$//' \
-    | sort -u | tr '\n' ' ' | sed 's/ $//'
+# The names matching a pattern ($2) that a file ($1) gives a value to, on one line: NAME=value,
+# export NAME=value, declare -x or typeset -x NAME=value, and fish's set -x NAME value.
+assigned_names() {
+  {
+    grep -E -o "^[[:space:]]*((export|declare[[:space:]]+-x|typeset[[:space:]]+-x)[[:space:]]+)?($2)[[:space:]]*=[[:space:]]*[^[:space:]#]" "$1" 2>/dev/null \
+      | sed -E 's/^[[:space:]]*((export|declare[[:space:]]+-x|typeset[[:space:]]+-x)[[:space:]]+)?//; s/[[:space:]]*=.*$//'
+    grep -E -o "^[[:space:]]*set[[:space:]]+(-[[:alpha:]]+[[:space:]]+)*($2)[[:space:]]+[^[:space:]#]" "$1" 2>/dev/null \
+      | sed -E 's/^[[:space:]]*set[[:space:]]+(-[[:alpha:]]+[[:space:]]+)*//; s/[[:space:]].*$//'
+  } | sort -u | tr '\n' ' ' | sed 's/ $//'
 }
 
-report_env_file() {
-  found_names="$(env_file_names "$1")"
+# One line per kind of credential a file holds. $2: "models" to report model keys too.
+report_file() {
+  found_names="$(assigned_names "$1" "$pipeline_names")"
   if [ -n "$found_names" ]; then printf 'FOUND %s: %s\n' "$(pretty "$1")" "$found_names"; fi
+  if [ "$2" = models ]; then
+    found_names="$(assigned_names "$1" "$model_names")"
+    if [ -n "$found_names" ]; then printf 'FOUND %s: %s (%s)\n' "$(pretty "$1")" "$found_names" "$model_note"; fi
+  fi
+}
+
+# The shell start-up files of a home folder ($1) that this account can read. $2 as for report_file.
+report_profiles() {
+  for profile in .profile .bash_profile .bash_login .bashrc .zshenv .zprofile .zshrc .zlogin .config/fish/config.fish; do
+    if [ -f "$1/$profile" ] && [ -r "$1/$profile" ]; then report_file "$1/$profile" "$2"; fi
+  done
+}
+
+# Every .env-style file this account can read in a folder, to a depth.
+report_env_files() {
+  find "$1" -xdev -maxdepth "$2" \
+    \( -name node_modules -o -name .git -o -name Library -o -name .cache -o -name .npm -o -name .Trash -o -name .local \) -prune \
+    -o -type f \( -name '.env' -o -name '.env.*' -o -name '.envrc' \) -print 2>/dev/null \
+    | while IFS= read -r file; do
+        if [ -r "$file" ]; then report_file "$file" models; fi
+      done
+}
+
+# The folders that hold the home folders: STUDIO_HOMES_ROOT when set (a test), otherwise /home and /Users.
+homes_roots() {
+  if [ -n "$STUDIO_HOMES_ROOT" ]; then
+    printf '%s\n' "$STUDIO_HOMES_ROOT"
+  else
+    for root in /home /Users; do
+      if [ -d "$root" ]; then printf '%s\n' "$root"; fi
+    done
+  fi
 }
 
 findings="$(
@@ -42,24 +89,16 @@ findings="$(
     if [ -n "$(printenv "$name" 2>/dev/null)" ]; then printf 'FOUND environment variable %s\n' "$name"; fi
   done
 
-  for file in .env .env.local .env.production .env.development; do
-    if [ -f "$file" ]; then report_env_file "$PWD/$file"; fi
+  # The checkout must hold no keys at all: the project's MCP server and command line read its .env.
+  for file in .env .env.local .env.production .env.development .envrc; do
+    if [ -f "$file" ]; then report_file "$PWD/$file" models; fi
   done
 
   if [ -n "$HOME" ] && [ -d "$HOME" ]; then
-    # The folder that holds the home folders: other accounts' files are found wherever this
-    # account may read them. Only /home and /Users, never a whole disk.
-    homes="${STUDIO_HOMES_ROOT:-$(dirname "$HOME")}"
-    case "$homes" in
-      /home|/Users|"$STUDIO_HOMES_ROOT") depth=6 ;;
-      *) homes="$HOME"; depth=5 ;;
-    esac
-    find "$homes" -xdev -maxdepth "$depth" \
-      \( -name node_modules -o -name .git -o -name Library -o -name .cache -o -name .npm -o -name .Trash -o -name .local \) -prune \
-      -o -type f \( -name '.env' -o -name '.env.*' \) -print 2>/dev/null \
-      | while IFS= read -r file; do
-          if [ -r "$file" ]; then report_env_file "$file"; fi
-        done
+    report_env_files "$HOME" 5
+
+    # This account's own shell profiles may set its own model key, never a pipeline credential.
+    report_profiles "$HOME" pipeline
 
     gh_dir="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}"
     if [ -f "$gh_dir/hosts.yml" ] && grep -q 'oauth_token:' "$gh_dir/hosts.yml" 2>/dev/null; then
@@ -72,6 +111,21 @@ findings="$(
       printf 'FOUND %s: a Paperclip board login, with which an agent could decide approvals\n' "$(pretty "$HOME/.paperclip/auth.json")"
     fi
   fi
+
+  # Every other account's home folder: whatever this account can read there is within every agent's reach.
+  homes_roots | while IFS= read -r root; do
+    find "$root" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | while IFS= read -r home; do
+      case "$home" in
+        */Shared | */lost+found) continue ;;
+      esac
+      if [ -n "$HOME" ] && [ -d "$HOME" ] && [ "$home" -ef "$HOME" ]; then continue; fi
+      if [ -r "$home" ]; then
+        printf 'FOUND %s: another account'"'"'s home folder, which this account can open; its owner closes it with chmod 700 ~\n' "$home"
+        report_env_files "$home" 5
+      fi
+      report_profiles "$home" models
+    done
+  done
 )"
 
 notes="$(
@@ -91,5 +145,5 @@ if [ -n "$findings" ]; then
   echo 'Stop: tell the owner what was found (the names and places above, never a value), and do nothing else in this run.'
   exit 1
 fi
-echo 'clean: no ElevenLabs, YouTube or OneDrive credential, no GitHub login and no Paperclip board login within reach'
+echo 'clean: no ElevenLabs, YouTube or OneDrive credential, no model key but your own, no GitHub login, no Paperclip board login and no other home folder within reach'
 exit 0

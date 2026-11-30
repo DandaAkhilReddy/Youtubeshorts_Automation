@@ -105,3 +105,32 @@ describe('the agents instructions', () => {
     expect(new Set(blocks).size).toBe(1);
   });
 });
+
+describe('the owner guide', () => {
+  const guide = read('docs/PAPERCLIP.md');
+
+  it("asks for public names only in the word list every agent can reach, and says why", () => {
+    const step = guide.slice(guide.indexOf('6. **The list of public names'), guide.indexOf('7. **Give the agents a model'));
+    expect(step).toMatch(/public already/);
+    expect(step).toMatch(/no internal project names, codenames/);
+    expect(step).toMatch(/within every agent's reach/);
+    expect(step).toMatch(/check the week's pull request for internal names yourself/);
+    const agents = asMap(paperclipYaml().agents, 'agents');
+    const lists = Object.entries(agents).flatMap(([slug, config]) => {
+      const input = ((asMap(config, slug).inputs as YamlMap | undefined)?.env as YamlMap | undefined)?.CONFIDENTIAL_TERMS;
+      return input === undefined ? [] : [String(asMap(input, `${slug} CONFIDENTIAL_TERMS`).description)];
+    });
+    expect(lists).toHaveLength(2);
+    for (const description of lists) {
+      expect(description).toMatch(/public themselves/);
+      expect(description).toMatch(/Never internal names or codenames/);
+    }
+  });
+
+  it("gives Paperclip's address on the tailnet as Paperclip serves it: plain http on port 3100", () => {
+    expect(guide).not.toMatch(/https:\/\/<the VM/);
+    expect(guide).toContain('`--api-base http://<the VM\'s Tailscale IP or allowed name>:3100`');
+    expect(guide).toContain('npx paperclipai onboard --bind tailnet');
+    expect(guide).toContain('npx paperclipai allowed-hostname <name>');
+  });
+});

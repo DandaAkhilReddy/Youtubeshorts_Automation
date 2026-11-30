@@ -56,3 +56,21 @@ jobs:
           path: out/**/stills/*.png
           retention-days: 7
           if-no-files-found: ignore
+
+  # A pull request from another repository, such as the studio's fork (docs/PAPERCLIP.md), may only add or
+  # change plain files in the paths the studio writes. Red means: do not merge. The check is taken from the
+  # base branch (the merge commit's first parent), never from the pull request, which could change it. It
+  # needs no secret and no permission beyond reading the repository.
+  studio-paths:
+    name: Studio paths
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Only plain files in the studio's paths
+        run: git show HEAD^1:scripts/studio-check-paths.sh | sh -s -- HEAD^1 HEAD
