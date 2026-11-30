@@ -22,7 +22,7 @@ import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {formatIssues, storyboardJsonSchema} from '../core/validate';
 import {TEMPLATE_IDS} from '../core/brand';
 import {loadConfig} from '../pipeline/config';
-import {formatInspection, inspectStoryboard, missingLanguagesNote, storyboardStatus} from '../pipeline/inspect';
+import {formatInspection, inspectStoryboard, missingLanguagesNote, publishedNarrations, storyboardStatus} from '../pipeline/inspect';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
 import {episodeNumber, handedOver, isCovered, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic} from '../pipeline/topics';
 import {withPersonaProblems} from '../tts/persona';
@@ -196,7 +196,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         if (!fs.existsSync(file)) return text(`There is no storyboard for "${id}" yet. Write one with save_storyboard.`);
         const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
         const config = loadConfig();
-        return text({file: relative(file), ...inspectionResult(withPersonaProblems(inspectStoryboard(raw, config.languages), config, loadLedger())), storyboard: raw});
+        return text({file: relative(file), ...inspectionResult(withPersonaProblems(inspectStoryboard(raw, config.languages), config, publishedNarrations())), storyboard: raw});
       }),
   );
 
@@ -212,7 +212,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     ({storyboard}) =>
       guarded(async () => {
         const config = loadConfig();
-        const inspection = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger());
+        const inspection = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, publishedNarrations());
         return text({...inspectionResult(inspection), summary: formatInspection(inspection)});
       }),
   );
@@ -229,7 +229,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     ({storyboard}) =>
       guarded(async () => {
         const config = loadConfig();
-        const result = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger());
+        const result = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, publishedNarrations());
         if (!result.ok) return failed(`Not saved. Fix these and call again:\n${formatIssues(result.issues)}`);
         const file = storyboardPath(result.storyboard.topicId);
         fs.mkdirSync(path.dirname(file), {recursive: true});

@@ -23,11 +23,10 @@ import {z} from 'zod';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {idSchema, type Storyboard} from '../core/storyboard';
 import type {PaceOf} from '../core/timing';
-import type {Issue} from '../core/validate';
+import type {Issue, VoicedOf} from '../core/validate';
 import {TONE_IDS, type ToneId} from '../llm/tone';
 import type {Config} from '../pipeline/config';
 import type {Inspection} from '../pipeline/inspect';
-import type {Ledger} from '../pipeline/topics';
 
 /** The id that stands for the default narrator, the voices under `voice.voices`. No persona may take it. */
 export const DEFAULT_PERSONA = 'default';
@@ -430,13 +429,15 @@ export function personaProblems(config: Config, storyboard: Pick<Storyboard, 'pe
  * An inspection with `personaProblems` added, for the places an author checks a
  * storyboard: validate, and the MCP tools that read, check and save one. A
  * persona the config cannot voice in a language still to be published makes the
- * storyboard not ok, since it would stop produce; `ledger` says what is published.
+ * storyboard not ok, since it would stop produce. `published` says which
+ * narrations have their video out: src/pipeline/inspect.ts gives the committed
+ * records' (`publishedNarrations`), uploads in the ledger and videos handed over
+ * to be uploaded by hand, as the length estimate takes them.
  */
-export function withPersonaProblems(inspection: Inspection, config: Config, ledger: Pick<Ledger, 'published'>): Inspection {
+export function withPersonaProblems(inspection: Inspection, config: Config, published: VoicedOf): Inspection {
   if (!inspection.ok) return inspection;
-  const {topicId} = inspection.storyboard;
-  const published = ledger.published.filter((entry) => entry.topicId === topicId).map((entry) => entry.language);
-  const problems = personaProblems(config, inspection.storyboard, published);
+  const {storyboard} = inspection;
+  const problems = personaProblems(config, storyboard, LANGUAGES.filter((language) => published(storyboard, language)));
   if (problems.length === 0) return inspection;
   const issues = [...inspection.issues, ...problems];
   if (!problems.some((issue) => issue.level === 'error')) return {...inspection, issues};

@@ -1,13 +1,14 @@
 /**
  * A voice's own pace: measured for free from the takes in the cache, and used
- * wherever a narration is budgeted or estimated before it is voiced. Takes are
- * files written by the test; the voice service is never called.
+ * wherever a narration is budgeted or estimated before it is voiced, never
+ * against one already voiced, whose take says whether it fits. Takes are files
+ * written by the test; the voice service is never called.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {afterAll, describe, expect, it} from 'vitest';
-import {LANGUAGE_INFO, type Language} from '../../src/core/languages';
+import {afterAll, afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {LANGUAGES, LANGUAGE_INFO, type Language} from '../../src/core/languages';
 import {codePointLength, parseNarration} from '../../src/core/narration';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {ESTIMATED_PAUSE_S, estimateSpeechSeconds, estimateTiming} from '../../src/core/timing';
@@ -15,13 +16,18 @@ import {checkStoryboard} from '../../src/core/validate';
 import {narrationBudget} from '../../src/llm/budget';
 import {reviewStoryboard} from '../../src/llm/review';
 import {configSchema, type Config} from '../../src/pipeline/config';
-import {inspectStoryboard} from '../../src/pipeline/inspect';
+import {publishShort} from '../../src/pipeline/daily';
+import {inspectStoryboard, storyboardStatus} from '../../src/pipeline/inspect';
+import {PATHS} from '../../src/pipeline/paths';
+import {produceShort} from '../../src/pipeline/produce';
+import {saveLedger} from '../../src/pipeline/topics';
 import type {TtsRequest} from '../../src/tts/elevenlabs';
 import {describePaces, measurePaces, takeSpeech} from '../../src/tts/pace';
 import {narrationPace, narratorFor, paceOf} from '../../src/tts/persona';
 import {buildNarrationScript} from '../../src/tts/take';
 import {lintStoryboard} from '../../src/video/lint';
-import {scratchProject, testConfig} from '../pipeline/project';
+import {TOPIC, fakeStages, sampleStoryboard, scratchProject, takeFolderName, testConfig, type ScratchProject} from '../pipeline/project';
+import {fakeYoutube} from '../youtube/fake';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-pace-'));
 afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
@@ -194,12 +200,14 @@ describe('a voice with a pace of its own', () => {
   it('is what inspectStoryboard, the layout checks and a preview estimate with, for the narrator the storyboard names', () => {
     const board = sample();
     const project = slowEnglish();
-    // A caller can name the pace of a config of its own.
-    expect(inspectStoryboard(board, ['en'], {pace: paceOf(project)}).ok).toBe(false);
-    // Without one, the channel's pace is read from config/channel.json, as the stage is: here a scratch project's, so
-    // that the pace the owner gives a voice changes nothing in this test. A voice at its language's rate, then a slow one.
+    // In a scratch project, so that neither the pace the owner gives a voice nor the videos the owner has posted
+    // (whose narrations count as voiced) change anything in this test.
     const scratch = scratchProject();
     try {
+      // A caller can name the pace of a config of its own.
+      expect(inspectStoryboard(board, ['en'], {pace: paceOf(project)}).ok).toBe(false);
+      // Without one, the channel's pace is read from config/channel.json, as the stage is. A voice at its language's
+      // rate, then a slow one.
       expect(inspectStoryboard(board, ['en']).ok).toBe(true);
       expect(reviewStoryboard(board, {languages: ['en']}).findings.filter((finding) => finding.path === 'narration.en')).toEqual([]);
       scratch.writeConfig(project);
@@ -215,5 +223,79 @@ describe('a voice with a pace of its own', () => {
     // And the writer's review sends the same words back as too long for that voice.
     const review = reviewStoryboard(board, {languages: ['en'], pace: () => 0.8});
     expect(review.findings).toContainEqual(expect.objectContaining({severity: 'error', path: 'narration.en', message: expect.stringContaining('at the pace of its voice (0.8 times the English rate)')}));
+  });
+});
+
+describe('a pace written after a narration was voiced', () => {
+  // The owner measures a voice with `yts pace` once its first videos are out, and writes what it says on the voice.
+  // The sample's Telugu narration, which fits at the Telugu rate, is estimated at over a minute read a fifth slower.
+  const ENV = {YT_CLIENT_ID: 'client-id', YT_CLIENT_SECRET: 'client-secret', YT_REFRESH_TOKEN_TE: 'refresh-token'};
+  let project: ScratchProject;
+  beforeEach(() => {
+    project = scratchProject();
+    project.config.audio.music = 'none';
+    project.writeConfig(project.config);
+    project.writeStoryboard(sampleStoryboard());
+  });
+  afterEach(() => project.remove());
+
+  const slowTelugu = (): void => {
+    project.config.voice.voices.te = {...project.config.voice.voices.te, pace: 0.8};
+    project.writeConfig(project.config);
+  };
+  const produce = (voice: 'tts' | 'cached' | 'silent') => produceShort({topicId: TOPIC, language: 'te', config: project.config, voice}, fakeStages().stages);
+  const telugu = (issues: readonly {path: string}[]) => issues.filter((issue) => issue.path === 'narration.te');
+
+  it('still refuses a narration about to be voiced that it makes too long, before anything is recorded', async () => {
+    slowTelugu();
+    const {stages, calls} = fakeStages();
+    await expect(produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'tts'}, stages)).rejects.toThrow(
+      /Telugu narration is estimated at \d+s at the pace of its voice \(0\.8 times the Telugu rate\); at most \d+s fits\. Cut about/,
+    );
+    expect(calls).toEqual([]);
+    expect(inspectStoryboard(sampleStoryboard(), LANGUAGES).ok).toBe(false);
+  });
+
+  it('lets the video made from it be uploaded and made again from its take', async () => {
+    await produce('cached');
+    slowTelugu();
+    const youtube = fakeYoutube();
+    const {publication} = await publishShort({topicId: TOPIC, language: 'te', config: project.config, privacyStatus: 'private'}, {verifyShort: fakeStages().stages.verifyShort, env: ENV, youtube: youtube.deps});
+    expect(publication).toMatchObject({topicId: TOPIC, language: 'te'});
+    // Re-rendered from the recorded take, which says whether it fits: the estimate is only mentioned.
+    const again = await produce('cached');
+    expect(again.warnings).toContainEqual(expect.stringMatching(/^narration\.te: Telugu narration is estimated at \d+s .*It is voiced already, and its take, not this estimate, says whether it fits/));
+  });
+
+  it('lets a narration recorded before it be produced from that take, which costs nothing', async () => {
+    const board = sampleStoryboard();
+    const voice = project.config.voice;
+    const folder = path.join(PATHS.ttsCache, takeFolderName({text: buildNarrationScript(board, 'te').text, voiceId: voice.voices.te.id, modelId: voice.model, language: 'te', stability: voice.stability, similarityBoost: voice.similarityBoost, seed: voice.seed}));
+    fs.mkdirSync(folder, {recursive: true});
+    fs.writeFileSync(path.join(folder, 'take.mp3'), 'audio');
+    fs.writeFileSync(path.join(folder, 'alignment.json'), '{}');
+    slowTelugu();
+    const {stages, calls} = fakeStages();
+    await produceShort({topicId: TOPIC, language: 'te', config: project.config, voice: 'tts'}, stages);
+    expect(calls).toContain('narrate te');
+  });
+
+  it('only warns in validate about a narration whose video is out, published or handed over to be uploaded by hand', () => {
+    slowTelugu();
+    project.config.voice.voices.en = {...project.config.voice.voices.en, pace: 0.8};
+    project.writeConfig(project.config);
+    const findings = () => inspectStoryboard(sampleStoryboard(), LANGUAGES);
+    expect(findings().ok).toBe(false);
+    saveLedger({published: [{topicId: TOPIC, language: 'te', videoId: 'v1', url: 'https://www.youtube.com/shorts/v1', channelId: null, privacyStatus: 'private', publishedAt: '2026-11-30T14:00:00Z'}]});
+    fs.writeFileSync(PATHS.manualPosts, JSON.stringify({posts: [{date: '2026-11-30', topicId: TOPIC, language: 'en', episode: 1, title: 'Load Balancing explained in 59 seconds'}]}));
+    const inspection = findings();
+    expect(inspection.ok).toBe(true);
+    for (const issues of [telugu(inspection.issues), inspection.issues.filter((issue) => issue.path === 'narration.en')]) {
+      expect(issues).toEqual([expect.objectContaining({level: 'warning', message: expect.stringMatching(/estimated at \d+s at the pace of its voice \(0\.8 times the .* rate\); at most \d+s fits\. It is voiced already, and its take, not this estimate, says whether it fits: this matters only if it is voiced again\.$/)})]);
+    }
+    // As validate, the MCP tools and the topic listings see it.
+    expect(storyboardStatus(TOPIC, LANGUAGES)).toMatchObject({valid: true});
+    // A caller that makes the narration again from nothing names it as still to be voiced.
+    expect(telugu(inspectStoryboard(sampleStoryboard(), LANGUAGES, {voiced: () => false}).issues)).toEqual([expect.objectContaining({level: 'error'})]);
   });
 });

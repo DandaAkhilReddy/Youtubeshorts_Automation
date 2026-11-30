@@ -26,6 +26,7 @@ import type {YoutubeCredentials} from '../youtube/credentials';
 import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
 import {currentStoryboard, matchesStoryboard} from './madeFrom';
+import {voicedWith} from './inspect';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport, type ProduceResult} from './produce';
 import {episodeNumber, handedOver, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
@@ -177,7 +178,8 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   const {uploadShort} = await import('../youtube/upload');
 
   const curriculum = loadCurriculumIfPresent();
-  const {storyboard} = loadStoryboard(topicId, config.languages);
+  // The video was made from this language's narration as it stands (checked above): its take, not an estimate, says it fits.
+  const {storyboard} = loadStoryboard(topicId, config.languages, {voiced: voicedWith(language)});
   const channel = config.youtube.channels[language];
   const schedule = privacyStatus === 'private' && config.youtube.publishAfterHours !== null;
   const clonedVoice = narratedInClone(config, topicId, language, recordedClone(topicId, language));

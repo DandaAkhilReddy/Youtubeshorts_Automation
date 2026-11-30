@@ -43,12 +43,12 @@ program
   .action(async (topics: string[]) => {
     const {formatIssues} = await import('./core/validate');
     const {loadConfig} = await import('./pipeline/config');
-    const {inspectStoryboard, missingLanguagesNote} = await import('./pipeline/inspect');
+    const {inspectStoryboard, missingLanguagesNote, publishedNarrations} = await import('./pipeline/inspect');
     const {PATHS, storyboardPath} = await import('./pipeline/paths');
-    const {loadLedger} = await import('./pipeline/topics');
     const {withPersonaProblems} = await import('./tts/persona');
     const config = loadConfig();
-    const ledger = loadLedger();
+    // A narration whose video is out (published or handed over) was voiced: its take, not a pace written since, says it fits.
+    const published = publishedNarrations();
     const ids = topics.length > 0 ? topics : fs.readdirSync(PATHS.storyboards).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
     let failed = 0;
     let incomplete = 0;
@@ -60,7 +60,7 @@ program
         continue;
       }
       // With its narrators checked against the config: a persona it cannot voice would stop that language's voice-over.
-      const result = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages), config, ledger);
+      const result = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages, {voiced: published}), config, published);
       console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
       if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
       // Not an error: an author may still be working in English. But the daily job cannot make this topic yet.

@@ -20,15 +20,15 @@ import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
 import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
-import {formatIssues} from '../core/validate';
+import {formatIssues, type VoicedOf} from '../core/validate';
 import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
-import {narrate, narrationTakeKey, type NarrationResult} from '../tts/narrate';
-import {narrationPace, paceOf} from '../tts/persona';
+import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '../tts/narrate';
+import {PersonaError, narrationPace, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
-import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
+import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, publishedNarrations, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
@@ -153,6 +153,19 @@ export function loadStoryboard(topicId: string, languages: readonly Language[], 
   };
 }
 
+/** Whether a language's narration is recorded as the take it would be recorded as now, which is reused for free. */
+function takeRecorded(storyboard: Storyboard, language: Language, config: Config): boolean {
+  // A scene without the narration has no take of it; the validator says what is missing.
+  if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) return false;
+  try {
+    return narrationCost(storyboard, language, config).recorded;
+  } catch (error) {
+    // A narrator the config cannot voice has no take; narrate says so before anything is paid for.
+    if (error instanceof PersonaError) return false;
+    throw error;
+  }
+}
+
 /** The built-in background bed for a topic: its own key and chord order, generated once and reused. */
 function padFile(topicId: string): string {
   const file = path.join(PATHS.audioCache, `pad-${topicId}.wav`);
@@ -194,7 +207,11 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   for (const file of [out.report, out.video, out.captions]) fs.rmSync(file, {force: true});
 
   stage('storyboard');
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config)});
+  // A narration made from its recorded take is held to that take, not to the estimate (`voiced`): a pace measured
+  // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated.
+  const published = publishedNarrations();
+  const voiced: VoicedOf = (board, other) => (other === language && narrated ? options.voice === 'cached' || takeRecorded(board, language, config) : published(board, other));
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }

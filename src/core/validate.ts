@@ -292,6 +292,12 @@ export function sceneCueRefs(scene: Scene): Array<{at: string; path: string}> {
   return steps.map((s, i) => ({at: s.at, path: `visual.${key}[${i}]`}));
 }
 
+/**
+ * Whether a storyboard's narration in a language, as it stands, has been voiced: its video is out, or it is being made
+ * or uploaded from a recorded take of it.
+ */
+export type VoicedOf = (storyboard: Storyboard, language: Language) => boolean;
+
 /** How a storyboard is checked. */
 export type CheckOptions = {
   /**
@@ -299,6 +305,14 @@ export type CheckOptions = {
    * it every voice speaks at its language's rate. src/pipeline/inspect.ts gives the channel's (`channelPace`).
    */
   pace?: PaceOf;
+  /**
+   * Which narrations are voiced already. The estimate is for a narration still to be voiced: once there is a take, the
+   * take says whether it fits (NarrationTooLongError when it is laid on the timeline, src/render/verify.ts on the
+   * finished file), so a voiced narration the estimate finds too long is warned about, not refused. A pace measured
+   * after it was voiced changes no take. Without it, every narration is still to be voiced. src/pipeline/inspect.ts
+   * gives the ones whose video is out (`publishedNarrations`).
+   */
+  voiced?: VoicedOf;
 };
 
 /** Semantic checks on a storyboard that already matches the schema. */
@@ -401,7 +415,10 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
     // A voice measured faster or slower than the language's rate is estimated at its own pace, and the author is told so.
     const at = pace === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate)`;
     if (seconds > MAX_VOICE_S * MAX_TEMPO) {
-      add('error', p, `${name} narration is estimated at ${seconds.toFixed(0)}s${at}; at most ${MAX_VOICE_S.toFixed(0)}s fits. Cut about ${Math.ceil((1 - MAX_VOICE_S / seconds) * 100)}% of the words.`);
+      const estimate = `${name} narration is estimated at ${seconds.toFixed(0)}s${at}; at most ${MAX_VOICE_S.toFixed(0)}s fits.`;
+      if (options.voiced?.(storyboard, language)) {
+        add('warning', p, `${estimate} It is voiced already, and its take, not this estimate, says whether it fits: this matters only if it is voiced again.`);
+      } else add('error', p, `${estimate} Cut about ${Math.ceil((1 - MAX_VOICE_S / seconds) * 100)}% of the words.`);
     } else if (seconds > MAX_VOICE_S) {
       add('warning', p, `${name} narration is estimated at ${seconds.toFixed(0)}s${at}, slightly over the ${MAX_VOICE_S.toFixed(0)}s budget; the take may need speeding up.`);
     } else if (seconds < MIN_VOICE_S) {
