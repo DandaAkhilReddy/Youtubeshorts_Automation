@@ -47,10 +47,9 @@ export type CardShellProps = CardState & {
   clip: string | undefined;
   /**
    * Where the icon, the label and the second line are, from the top of the box: a mark under the text goes below
-   * `bottom`. `ink` holds the boxes their ink reaches, in the box's own coordinates (see `cardText` in NodeCard);
-   * without it, take the text to fill the room it is fitted in.
+   * `bottom`. `ink` holds the boxes their ink reaches, in the box's own coordinates (see `cardText` in NodeCard).
    */
-  text: {top: number; bottom: number; ink?: readonly Box[]};
+  text: {top: number; bottom: number; ink: readonly Box[]};
   /** The icon, the label and the second line, already sized and centred in the box. Draw them once. */
   children: React.ReactNode;
 };

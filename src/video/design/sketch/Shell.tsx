@@ -1,7 +1,6 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {clamp01} from '../../kit/anim';
-import {CARD} from '../../kit/card';
 import type {Box, Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
 import {mix} from '../../templates/surfaces';
@@ -23,26 +22,43 @@ export const CLEAR = 3;
  * The two passes of the marker round a box. A hand going twice round a box: the first pass in the box's colour,
  * its sides bowing either way, its corners each rounded its own way, started near the top left corner just outside
  * its line and run on past where it started, its end drifting in, so that the end shows inside the start; the
- * second, thinner, a little further in with corners a little rounder, so that the two part and cross. Both are
- * drawn inside the box the layout measured, which is the box the layout checks test against labels, arrowheads and
- * the rest: each is set in far enough for its outward bow, its wavering and half its width. Where the icon or the
- * text comes close, a pass eases out of their way (see `Room` in hand.ts) and keeps `CLEAR` px of clean board to them.
+ * second, thinner, further in with corners a little rounder, so that the two part and cross (on nearly a fifth of the
+ * second's length a pixel or more of clean board shows between them, as in the look the owner chose). Both are drawn
+ * inside the box the layout measured, which is the box the layout checks test against labels, arrowheads and the
+ * rest (see `passInsets`). Where the icon or the text comes close, a pass eases out of their way (see `Room` in
+ * hand.ts) and keeps `CLEAR` px of clean board to them.
  */
-export const FIRST_PASS = {inset: 5, overshoot: 30, drift: -5, lead: 1.2, bow: 2.4, bowOut: 1.4, jitter: 0.9, round: 1, width: 1} as const;
-export const SECOND_PASS = {inset: 7, overshoot: 22, drift: 1.2, lead: -0.6, bow: 2.6, jitter: 1, round: 1.15, width: 0.55} as const;
+export const FIRST_PASS = {inset: 4.5, overshoot: 30, drift: -5, lead: 1.2, bow: 2.4, bowOut: 1, jitter: 0.9, round: 1, width: 1} as const;
+export const SECOND_PASS = {gap: 3, overshoot: 22, drift: 1.2, lead: -0.6, bow: 2.6, jitter: 1.15, round: 1.15, width: 0.55} as const;
 /** How much wider the second pass is drawn while the box is highlighted, as a share of the look's border. */
 export const SECOND_LIT = 0.35;
 /** The ring scribbled round a box that a message has just reached: a loop of its own, inside the outline. */
 export const HIT_RING = {inset: 14, overshoot: 70, drift: 0, bow: 1.4, outward: true, jitter: 1} as const;
 
 /**
+ * How far in the two passes run round a box drawn with a border `border` px wide. On a full-size box the first runs
+ * `FIRST_PASS.inset` px in, far enough for its outward bow, its wavering and half its width with a little to spare,
+ * and the second `SECOND_PASS.gap` px further in. A smaller box is drawn with a thinner marker, and the passes come out
+ * with it: the first by as much as half its width shrinks, which leaves it as close to the edge, and the gap between
+ * them by as much as their two half widths shrink, so that it takes as much wavering to part them by a pixel of clean
+ * board on a box of any size. That leaves the ring of a hit more room inside them on the small, crowded boxes of a
+ * ring or a log, whose text comes nearest their edges.
+ */
+export function passInsets(border: number): {first: number; second: number} {
+  const thinner = theme.card.border - border;
+  const first = FIRST_PASS.inset - (thinner * FIRST_PASS.width) / 2;
+  return {first, second: first + SECOND_PASS.gap - (thinner * (FIRST_PASS.width + SECOND_PASS.width)) / 2};
+}
+
+/**
  * How far into the box the ink of the two passes reaches along a side, away from the corners and from where each
- * starts and ends: its inset, its inward bow, its wavering and half its width. An underline goes only where the
- * box has room for it below the text and above this band, and the passes are kept clear of it (`keepOut`).
+ * starts and ends, on a full-size box (the look's border is 4 px): its inset, its inward bow, its wavering and half
+ * its width. On a smaller box it reaches less far. An underline goes only where the box has room for it below the
+ * text and above this band, and the passes are kept clear of it (`keepOut`).
  */
 export const OUTLINE_BAND = Math.max(
   FIRST_PASS.inset + FIRST_PASS.bow + WAVER_REACH * FIRST_PASS.jitter + FIRST_PASS.width * 2,
-  SECOND_PASS.inset + SECOND_PASS.bow + WAVER_REACH * SECOND_PASS.jitter + (SECOND_PASS.width + SECOND_LIT) * 2,
+  FIRST_PASS.inset + SECOND_PASS.gap + SECOND_PASS.bow + WAVER_REACH * SECOND_PASS.jitter + (SECOND_PASS.width + SECOND_LIT) * 2,
 );
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -54,16 +70,6 @@ export const WASH_REST = 0.11;
 /** The wash: set in this far, laid off the outline by up to `shift` px each way, its edge wavering by `jitter`. */
 export const WASH = {inset: 8, shift: {x: 6, y: 5}, jitter: 1.1} as const;
 
-/**
- * What the ink of the icon and the text of a box takes up, as the shell keeps clear of it: the boxes NodeCard hands,
- * or, from a piece that hands none, the whole room its text is fitted in (`CARD.inset` from every side).
- */
-export function textRoom(w: number, h: number, text: CardShellProps['text']): readonly Box[] {
-  if (text.ink) return text.ink;
-  const side = CARD.inset / 2;
-  return [{cx: w / 2, cy: h / 2, w: Math.max(0, w - 2 * side), h: Math.max(0, h - 2 * side)}];
-}
-
 /** The box the ink of the underline a highlighted box gets would take up, or null when the box has no room for one. */
 export function underlineBox(w: number, h: number, below: number, width: number): Box | null {
   const y = underlineAt(h, below, width);
@@ -74,12 +80,13 @@ export function underlineBox(w: number, h: number, below: number, width: number)
 }
 
 /**
- * What the strokes drawn over a box keep `CLEAR` of: the ink of its icon and text, and the underline it gets when
- * highlighted, whether it is highlighted now or not, so that a highlight never moves them.
+ * What the strokes drawn over a box keep `CLEAR` of: the ink of its icon and text (the boxes NodeCard or LaneLabel
+ * hands as `text.ink`), and the underline it gets when highlighted, whether it is highlighted now or not, so that a
+ * highlight never moves them.
  */
 export function keepOut(w: number, h: number, text: CardShellProps['text'], border: number): readonly Box[] {
   const under = underlineBox(w, h, text.bottom, border * UNDERLINE);
-  return under ? [...textRoom(w, h, text), under] : textRoom(w, h, text);
+  return under ? [...text.ink, under] : text.ink;
 }
 
 /** Corner radius of the look for a box of this scale: as round as the look's on a full-size box, a little tighter on a small one. */
@@ -99,11 +106,13 @@ export function shellStrokes(o: {w: number; h: number; scale: number; seed: numb
   const radius = radiusFor(o.scale);
   const keep = keepOut(w, h, o.text, border);
   const room = (half: number): Room => ({w, h, keep, clear: CLEAR, half});
+  const inset = passInsets(border);
   // Each box is started somewhere near its top left corner, the second pass somewhere across from the first.
   const start = unit(seed, 1) * 0.3 - 0.08;
-  const first = handLoop(w, h, {...FIRST_PASS, radius: radius * FIRST_PASS.round, seed, boil, start, room: room((border * FIRST_PASS.width) / 2)});
+  const first = handLoop(w, h, {...FIRST_PASS, inset: inset.first, radius: radius * FIRST_PASS.round, seed, boil, start, room: room((border * FIRST_PASS.width) / 2)});
   const second = handLoop(w, h, {
     ...SECOND_PASS,
+    inset: inset.second,
     radius: radius * SECOND_PASS.round,
     seed: seed + 7,
     boil,
@@ -205,36 +214,69 @@ export const FLICK_GAP = 1.5;
 /** A flick shorter than this is left out rather than drawn as a dot. */
 const FLICK_LEAST = 6;
 
+type Segment = readonly [Point, Point];
+
+/** How far `p` is from the segment from `a` to `b`. */
+function toSegment(p: Point, [a, b]: Segment): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared)) : 0;
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+
+/**
+ * How far along the ray from the corner (0, 0) in the direction `way` (of length 1) the last point within `r` of the
+ * segment from `a` to `b` is; -Infinity when none is. Everything within `r` of the segment is a disc round each end and
+ * the band between the lines `r` either side of it, so the last such point is where the ray leaves one of those.
+ */
+function lastWithin(way: Point, [a, b]: Segment, r: number): number {
+  let last = -Infinity;
+  for (const end of [a, b]) {
+    const off = end.x * way.y - end.y * way.x;
+    if (Math.abs(off) <= r) last = Math.max(last, end.x * way.x + end.y * way.y + Math.sqrt(r * r - off * off));
+  }
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const length = Math.hypot(dx, dy);
+  const across = (way.x * -dy + way.y * dx) / Math.max(length, 1e-12);
+  if (length > 0 && Math.abs(across) > 1e-12) {
+    for (const side of [-1, 1]) {
+      const t = ((a.x * -dy + a.y * dx) / length + side * r) / across;
+      const s = ((way.x * t - a.x) * dx + (way.y * t - a.y) * dy) / (length * length);
+      if (s >= 0 && s <= 1) last = Math.max(last, t);
+    }
+  }
+  return last;
+}
+
 /**
  * The three short strokes flicked into a box from its top left corner when its value has just changed, as far as
- * `reach` (0 to 1) of the way out: each starts inside both passes of the outline, clear of their ink, and ends
- * before it comes within `CLEAR` of the icon or the text, or is left out when that leaves too little of it.
+ * `reach` (0 to 1) of the way out: each starts inside both passes of the outline, `FLICK_GAP` clear of their ink,
+ * and ends before it comes within `CLEAR` of the icon or the text, or is left out when that leaves too little of it.
+ * The passes are measured along their `line`, as straight pieces between its points, which stray from the passes as
+ * drawn by less than the slack the gap is checked with.
  */
 export function flickStrokes(o: {w: number; h: number; seed: number; boil: number; reach: number; width: number; passes: readonly Stroke[]; passWidths: readonly number[]; text: CardShellProps['text']}): Array<{from: Point; to: Point}> {
   const keep = keepOut(o.w, o.h, o.text, o.width);
   const half = o.width / 2 + FLICK_BEND / 2;
   // How close the middle of a flick may come to the middle of each pass as it is drawn: their ink, and a gap.
-  const lines = o.passes.map((pass, k) => ({points: pass.line ?? [], reach: o.passWidths[k]! / 2 + half + FLICK_GAP + ROOM_SLACK}));
-  const touches = (p: Point): boolean =>
-    lines.some(({points, reach}) => points.some((q) => Math.abs(q.x - p.x) < reach && Math.abs(q.y - p.y) < reach && Math.hypot(q.x - p.x, q.y - p.y) < reach)) ||
-    keep.some((box) => Math.hypot(p.x - Math.min(box.cx + box.w / 2, Math.max(box.cx - box.w / 2, p.x)), p.y - Math.min(box.cy + box.h / 2, Math.max(box.cy - box.h / 2, p.y))) < half + CLEAR + ROOM_SLACK);
+  const lines = o.passes.map((pass, k) => {
+    const points = pass.line ?? [];
+    return {segments: points.slice(1).map((p, j): Segment => [points[j]!, p]), reach: o.passWidths[k]! / 2 + half + FLICK_GAP + ROOM_SLACK};
+  });
   return [25, 45, 65].flatMap((angle, index) => {
     const a = ((angle + (unit(o.seed + o.boil, 20 + index) * 2 - 1) * 4) * Math.PI) / 180;
     const way = {x: Math.cos(a), y: Math.sin(a)};
-    // It starts past the last point where the ink of a pass at the top left corner reaches its line.
-    let from = 0;
-    for (const {points, reach} of lines) {
-      for (const p of points) {
-        if (p.x > o.w / 2 || p.y > o.h / 2) continue;
-        const along = p.x * way.x + p.y * way.y;
-        const off = Math.abs(p.x * way.y - p.y * way.x);
-        if (off < reach) from = Math.max(from, along + Math.sqrt(reach * reach - off * off));
-      }
-    }
-    // A hair past that point, which is exactly as far as the ink keeps from it.
-    from += 0.05;
-    // It runs in as far as it is flicked, and stops short of any other ink.
+    // It starts a hair past the last point where the ink of a pass at the top left corner (in the top left quarter of
+    // the box: the ray meets the far sides too) reaches its line.
+    const corner = (segment: Segment): boolean => Math.min(segment[0].x, segment[1].x) <= o.w / 2 && Math.min(segment[0].y, segment[1].y) <= o.h / 2;
+    const from = Math.max(0, ...lines.flatMap(({segments, reach}) => segments.filter(corner).map((segment) => lastWithin(way, segment, reach)))) + 0.05;
+    // It runs in as far as it is flicked, and stops short of any other ink: checked every quarter of a pixel, which the
+    // slack covers, against the pieces of the passes that can come near it.
     const far = from + (index === 1 ? 22 : 16) * o.reach;
+    const near = lines.map(({segments, reach}) => ({reach, segments: segments.filter(([p, q]) => Math.min(p.x, q.x) < way.x * far + reach && Math.min(p.y, q.y) < way.y * far + reach)}));
+    const touches = (p: Point): boolean =>
+      near.some(({segments, reach}) => segments.some((segment) => toSegment(p, segment) < reach)) ||
+      keep.some((box) => Math.hypot(p.x - Math.min(box.cx + box.w / 2, Math.max(box.cx - box.w / 2, p.x)), p.y - Math.min(box.cy + box.h / 2, Math.max(box.cy - box.h / 2, p.y))) < half + CLEAR + ROOM_SLACK);
     let to = from;
     for (let t = from; t <= far + 1e-9; t += 0.25) {
       if (touches({x: way.x * t, y: way.y * t})) break;
