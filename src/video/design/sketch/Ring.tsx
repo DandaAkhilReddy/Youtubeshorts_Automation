@@ -23,11 +23,10 @@ type LoopStyle = {width: number; bow: number; jitter: number; overshoot: number;
 
 /**
  * The loop round a key, close and steady: a key's label leaves little room above and below its letters. It is gone
- * over a little bolder while the key is lit, where that still clears every letter.
+ * over bolder, by `KEY_LIT`, while the key is lit.
  */
 export const KEY_LOOP: LoopStyle = {width: 2.2, bow: 0.3, jitter: 0.3, overshoot: 18, close: 0.2};
 export const KEY_LIT = 0.6;
-const THIN_LOOP: LoopStyle = {width: 1.8, bow: 0.35, jitter: 0.3, overshoot: 14, close: 0.2};
 
 /**
  * Where a key's words sit in its box: how far below the box's middle `Words` is handed their middle, and how far
@@ -35,7 +34,7 @@ const THIN_LOOP: LoopStyle = {width: 1.8, bow: 0.35, jitter: 0.3, overshoot: 14,
  * written piece does. A key set as measured is centred on the ink of the technical font instead, much as the first
  * design centres it: that face reaches far above its small letters and hardly below its baseline (`INK_REACH`), so
  * on the handwriting's middle line it would sit high in its box and leave a loop no room above it (in a 44 px box
- * at 26 px, 5.88 px where the thinnest loop needs 5.9).
+ * at 26 px, 5.88 px where its loop needs 6.8).
  */
 export function keyPlace(set: HandSetting, text: string): {shift: number; reach: number} {
   if (set.hand) return {shift: 0, reach: wordsReach(set, [text])};
@@ -44,16 +43,16 @@ export function keyPlace(set: HandSetting, text: string): {shift: number; reach:
 }
 
 /**
- * The loop for a key's label set as `set` in a box `h` tall, and how much bolder it may go while lit: laid out for
- * its boldest stroke, so that however lit, its ink stays in the box and a pixel clear of the highest and lowest
- * ink any text can have where the key's words sit (`keyPlace`).
+ * The loop for a key's label set as `set` in a box `h` tall, laid out for its boldest stroke, the one it is gone over
+ * with while the key is lit: however lit, its ink stays in the box and a pixel clear of the highest and lowest ink any
+ * text can have where the key's words sit (`keyPlace`). Null where there is no room for that: a thinner loop, which
+ * could not be gone over bolder, would show nothing when the key flashes in its own colour, so the key is underlined
+ * instead (`keyUnderline`), which can be. The line needs less room than any loop: 5.2 px below the words' ink, where
+ * the thinnest loop would need 5.9 px above and below them.
  */
-export function keyLoop(h: number, set: HandSetting, text: string): {style: LoopStyle; lit: number} | null {
-  const room = h / 2 - keyPlace(set, text).reach;
+export function keyLoop(h: number, set: HandSetting, text: string): LoopStyle | null {
   const bold = {...KEY_LOOP, width: KEY_LOOP.width + KEY_LIT};
-  if (loopReach(bold) + 1 <= room) return {style: bold, lit: KEY_LIT};
-  const plain = [KEY_LOOP, THIN_LOOP].find((loop) => loopReach(loop) + 1 <= room);
-  return plain ? {style: plain, lit: 0} : null;
+  return loopReach(bold) + 1 <= h / 2 - keyPlace(set, text).reach ? bold : null;
 }
 
 /**
@@ -76,9 +75,9 @@ export function keyCorner(w: number, h: number, across: number, reach: number, s
 }
 
 /**
- * The line under a key whose letters leave a loop no room (an accented capital in the handwriting reaches too high
- * for one): the loop's marker, gone over bolder by as much while the key is lit, and how far its middle strays
- * from where it is drawn, its ends and its bow together.
+ * The line under a key whose letters leave its loop no room (an accent reaches too high for one in the handwriting,
+ * and in the technical font at either size the layout sets keys at): the loop's marker, gone over bolder by as much
+ * while the key is lit, and how far its middle strays from where it is drawn, its ends and its bow together.
  */
 const KEY_LINE = {width: KEY_LOOP.width, lit: KEY_LIT, stray: 0.7};
 
@@ -106,7 +105,8 @@ function underKey(w: number, y: number, across: number, seed: number, boil: numb
 
 /**
  * A key's label: written in the key's colour on a patch of clean board and circled with the same marker, all of
- * it inside the box the layout placed it in; underlined instead where its letters leave a loop no room. A key that
+ * it inside the box the layout placed it in; underlined instead where its letters leave no room for a loop that can
+ * be gone over bolder (`keyLoop`). A key that
  * is lit (highlighted, or flashing as it sets off for a new owner) has its loop, or its line, gone over, bolder, in
  * the colour it lights up in. Nothing glows or swells: the box stays the size the layout gave it. Its words are set
  * like the other keys of the ring, those of every scene that draws it.
@@ -120,10 +120,10 @@ export const SketchKeyLabel: React.FC<KeyLabelProps> = ({box, text, texts, color
   const loop = keyLoop(box.h, set, text);
   const across = textWidth(text, set.size, set.metrics);
   // Corners as round as a label's, or tighter where the letters come close to the corners of the box.
-  const corner = loop ? keyCorner(box.w, box.h, across, place.reach, loop.style, box.h * 0.32) : box.h * 0.32;
+  const corner = loop ? keyCorner(box.w, box.h, across, place.reach, loop, box.h * 0.32) : box.h * 0.32;
   const under = loop ? null : keyUnderline(box.h, set, text);
-  const stroke = loop ? insideLoop(box.w, box.h, {...loop.style, seed, boil, radius: corner}) : under !== null ? underKey(box.w, under, across, seed, boil) : null;
-  const width = loop ? loop.style.width - loop.lit * (1 - lit) : KEY_LINE.width + KEY_LINE.lit * lit;
+  const stroke = loop ? insideLoop(box.w, box.h, {...loop, seed, boil, radius: corner}) : under !== null ? underKey(box.w, under, across, seed, boil) : null;
+  const width = loop ? loop.width - KEY_LIT * (1 - lit) : KEY_LINE.width + KEY_LINE.lit * lit;
   return (
     <svg width={box.w} height={box.h} viewBox={`0 0 ${box.w} ${box.h}`} style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, opacity}}>
       <path d={sheet(box.w, box.h, seed, boil, corner + 2)} fill={theme.chip} />

@@ -357,12 +357,12 @@ describe('the keys of a sketch hash ring', () => {
     }
   });
 
-  it('keeps the loop of a key a pixel clear of any letter at its boldest, or leaves the loop out', () => {
+  it('keeps the loop of a key a pixel clear of any letter at its boldest, or leaves the loop out and underlines the key', () => {
     for (const fontSize of [TYPE.small, TYPE.technical]) {
       // The box the ring's layout gives a key at this size.
       const h = fontSize + 18;
       // Handwritten at the size it was measured at, and as measured in the technical font; plain and accented.
-      for (const text of ['user:7', 'img:0042', '#[Q$]', 'Ärger:7']) {
+      for (const text of ['user:7', 'img:0042', '#[Q$]', 'café:1', 'Ärger:7']) {
         for (const set of [handSetting(text, fontSize, 'mono', 700), {family: theme.fontMono, weight: 700, metrics: 'mono' as const, size: fontSize, hand: false}]) {
           // How far the ink reaches from the middle of the box: from the handwriting's middle line, or centred on the ink of the technical font.
           const ink = inkReach([text], set.metrics);
@@ -370,28 +370,30 @@ describe('the keys of a sketch hash ring', () => {
           expect(keyPlace(set, text).reach, `${text} in ${set.family}`).toBeCloseTo(reachOf, 9);
           const loop = keyLoop(h, set, text);
           const what = `${text} in ${set.family} at ${set.size}`;
-          // Every key of plain characters gets a loop at either size the layout sets keys at, in either face, and it can go over bolder while lit.
-          if (/^[\x20-\x7e]*$/.test(text)) expect(loop?.lit, what).toBe(KEY_LIT);
+          // Every key of plain characters gets a loop at either size the layout sets keys at, in either face; every
+          // other key a line under it. Either can be gone over bolder while the key is lit.
+          if (/^[\x20-\x7e]*$/.test(text)) expect(loop, what).not.toBeNull();
+          else expect(keyUnderline(h, set, text), what).not.toBeNull();
           if (!loop) continue;
+          // The loop as it is drawn while lit, its boldest.
+          expect(loop.width, what).toBe(KEY_LOOP.width + KEY_LIT);
           // Its reach at its boldest, in from the box's edge, against the room the highest and lowest letters leave.
-          const style = loop.style;
-          const reach = style.width / 2 + style.bow + style.jitter + 0.8 + style.width / 2 + style.bow + style.jitter + style.close + 0.8;
+          const reach = loop.width / 2 + loop.bow + loop.jitter + 0.8 + loop.width / 2 + loop.bow + loop.jitter + loop.close + 0.8;
           expect(reach + 1, what).toBeLessThanOrEqual(h / 2 - reachOf + 1e-9);
         }
       }
     }
-    // Handwritten at 30 px in its 48 px box, a key's loop can go over bolder while it is lit.
-    const lit = keyLoop(48, handSetting('user:7', 30, 'mono', 700), 'user:7')!;
-    expect(lit.lit).toBe(KEY_LIT);
-    expect(lit.style.width).toBe(KEY_LOOP.width + KEY_LIT);
     expect(keyLoop(30, handSetting('user:7', 26, 'mono', 700), 'user:7')).toBeNull();
-    // An accented capital in the handwriting reaches too high for any loop in the layout's boxes: such a key is underlined instead.
+    // An accent reaches too high for a loop that can be gone over bolder: in the handwriting at either size, and as
+    // measured at 26 px it leaves 6.01 px above and below its letters, where that loop needs 6.8. Such a key is
+    // underlined instead.
     for (const fontSize of [TYPE.small, TYPE.technical]) {
-      const set = handSetting('Ärger:7', fontSize, 'mono', 700);
-      expect(set.hand).toBe(true);
-      expect(keyLoop(fontSize + 18, set, 'Ärger:7')).toBeNull();
-      expect(keyUnderline(fontSize + 18, set, 'Ärger:7')).not.toBeNull();
+      for (const set of [handSetting('Ärger:7', fontSize, 'mono', 700), {family: theme.fontMono, weight: 700, metrics: 'mono' as const, size: fontSize, hand: false}]) {
+        expect(keyLoop(fontSize + 18, set, 'Ärger:7'), `${set.family} at ${fontSize}`).toBeNull();
+        expect(keyUnderline(fontSize + 18, set, 'Ärger:7'), `${set.family} at ${fontSize}`).not.toBeNull();
+      }
     }
+    expect(22 - keyPlace({family: theme.fontMono, weight: 700, metrics: 'mono', size: 26, hand: false}, 'café:1').reach).toBeCloseTo(6.01, 9);
   });
 
   it('sets a key written as measured on the middle of its ink, and a handwritten one on the handwriting\'s middle line', () => {
@@ -424,8 +426,8 @@ describe('the keys of a sketch hash ring', () => {
       const box = {cx: 300, cy: 700, w: Math.round(textWidth(text, fontSize, 'mono') + 26), h: fontSize + 18};
       const set = handAlike(text, fontSize, 'mono', 700, texts);
       const loop = keyLoop(box.h, set, text)!;
-      const corner = keyCorner(box.w, box.h, textWidth(text, set.size, set.metrics), keyPlace(set, text).reach, loop.style, box.h * 0.32);
-      rounder += corner > cornerRadius(box.w, box.h, textWidth(text, set.size, set.metrics), keyPlace(set, text).reach, loop.style, box.h * 0.32) + 2 ? 1 : 0;
+      const corner = keyCorner(box.w, box.h, textWidth(text, set.size, set.metrics), keyPlace(set, text).reach, loop, box.h * 0.32);
+      rounder += corner > cornerRadius(box.w, box.h, textWidth(text, set.size, set.metrics), keyPlace(set, text).reach, loop, box.h * 0.32) + 2 ? 1 : 0;
       for (let seed = 0; seed < 60; seed++) {
         for (const frame of BOILS) {
           clock.frame = frame;
@@ -442,33 +444,49 @@ describe('the keys of a sketch hash ring', () => {
 
   it('shows every key of every ring, and when it lights up: a loop, or a line under it, gone over in the colour it lights up in', () => {
     const drawing = design();
+    /** The key `text` in `box`, set alike with `texts` at `fontSize`, at rest, highlighted and flashing in its own colour. */
+    const expectShown = (box: Box, text: string, texts: readonly string[], fontSize: number, what: string): void => {
+      const draw = (energy: number, ringColor: string): string =>
+        render(React.createElement(drawing.KeyLabel, {box, text, texts, color: theme.colors.amber, ringColor, energy, flash: energy, appear: 1, opacity: 1, fontSize, seed: 11}));
+      const rest = draw(0, theme.colors.pink);
+      // A stroke of its own colour round it or under it, besides the patch of clean board.
+      expect(pathsIn(rest).filter((path) => path.width > 0).length, what).toBe(1);
+      expect(rest, what).toContain(`stroke="${theme.colors.amber}"`);
+      // Highlighted: gone over in the highlight's colour. Flashing in its own colour: gone over bolder.
+      const highlighted = draw(1, theme.colors.pink);
+      expect(highlighted, what).not.toBe(rest);
+      expect(highlighted, what).toContain(`stroke="${theme.colors.pink}"`);
+      const flashing = draw(1, theme.colors.amber);
+      expect(flashing, what).not.toBe(rest);
+      const width = (html: string): number => Math.max(...pathsIn(html).map((path) => path.width));
+      expect(width(flashing), what).toBeGreaterThan(width(rest));
+    };
     let keys = 0;
     for (const {scene, visual} of RINGS) {
       const layout = layoutRing(visual, STAGE);
-      const texts = keysOf(visual);
       for (const key of visual.keys ?? []) {
-        const box = layout.keys[key.id]!.pill;
-        const draw = (energy: number, ringColor: string): string =>
-          render(React.createElement(drawing.KeyLabel, {box, text: key.label, texts, color: theme.colors.amber, ringColor, energy, flash: energy, appear: 1, opacity: 1, fontSize: layout.keyFontSize, seed: 11}));
-        const rest = draw(0, theme.colors.pink);
-        const what = `${scene.id} ${key.label}`;
-        // A stroke of its own colour round it or under it, besides the patch of clean board.
-        expect(pathsIn(rest).filter((path) => path.width > 0).length, what).toBe(1);
-        expect(rest, what).toContain(`stroke="${theme.colors.amber}"`);
-        // Highlighted: gone over in the highlight's colour. Flashing in its own colour: gone over bolder.
-        const highlighted = draw(1, theme.colors.pink);
-        expect(highlighted, what).not.toBe(rest);
-        expect(highlighted, what).toContain(`stroke="${theme.colors.pink}"`);
-        const flashing = draw(1, theme.colors.amber);
-        expect(flashing, what).not.toBe(rest);
-        const width = (html: string): number => Math.max(...pathsIn(html).map((path) => path.width));
-        expect(width(flashing), what).toBeGreaterThan(width(rest));
+        expectShown(layout.keys[key.id]!.pill, key.label, keysOf(visual), layout.keyFontSize, `${scene.id} ${key.label}`);
         keys++;
       }
     }
     // The rings of the fixtures, those whose keys are all written as measured among them.
     expect(RINGS.map(({scene}) => scene.id)).toEqual(expect.arrayContaining(['vnodes', 'cluster']));
     expect(keys).toBeGreaterThan(40);
+    // No fixture has a key beyond plain ASCII. Keys with an accent, whose letters reach higher, in a ring set as
+    // measured (the handwriting cannot fit "www:1"), and handwritten, at either size the layout sets keys at.
+    for (const fontSize of [TYPE.small, TYPE.technical]) {
+      for (const [text, other] of [
+        ['café:1', 'www:1'],
+        ['Ärger:7', 'www:1'],
+        ['café:1', 'cart:3'],
+        ['Ärger:7', 'cart:3'],
+      ] as const) {
+        const texts = [text, other];
+        expect(handAlike(text, fontSize, 'mono', 700, texts).hand, `${text} with ${other} at ${fontSize}`).toBe(other === 'cart:3');
+        const box = {cx: 300, cy: 700, w: Math.round(textWidth(text, fontSize, 'mono') + 26), h: fontSize + 18};
+        expectShown(box, text, texts, fontSize, `${text} with ${other} at ${fontSize}`);
+      }
+    }
   });
 
   it('underlines a key whose letters leave a loop no room, in its box and clear of its letters, and goes over the line when it lights up', () => {
