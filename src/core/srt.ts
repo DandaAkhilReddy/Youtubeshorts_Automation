@@ -33,7 +33,7 @@ const wordSet = (list: string): ReadonlySet<string> => new Set(list.split(/\s+/u
  * auxiliaries ("the host", "on the same machine", "and add more servers", "they come back", "is called"). A cut before
  * one falls where a reader would pause; a cue that ends on one breaks the phrase it starts. "It", "you" and "there"
  * are not among them: as often as not they end a phrase ("use it", "shows you", "opens your browser there"). Before an
- * auxiliary they start one too (`SUBJECTS`).
+ * auxiliary they may start one too, as its subject (`SUBJECTS`).
  */
 const OPENS_PHRASE: Partial<Record<Language, ReadonlySet<string>>> = {
   en: wordSet(`
@@ -76,7 +76,8 @@ const LEANS_ON_PREVIOUS: Partial<Record<Language, ReadonlySet<string>>> = {
  * English words that lean on an "of" after them: those that say how many ("none / of their code", "one / of the
  * servers") and the first word of a compound preposition ("instead / of get order"). The number words lean on it too,
  * and on whatever they count or name ("three / tools", "the July twenty twenty-six / spec"), unless a phrase starts
- * after them ("server two / and server three"). A number may be written with hyphens ("twenty-six") or in digits.
+ * after them ("server two / and server three") or they end a name (`endsName`). A number may be written with hyphens
+ * ("twenty-six") or in digits.
  */
 const LEANS_ON_OF = wordSet('none some all each one most any many few several both either neither half instead because out ahead regardless');
 const NUMBERS = wordSet(`
@@ -84,56 +85,129 @@ const NUMBERS = wordSet(`
   nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion`);
 
 /**
- * English pronouns that start a clause as its subject when an auxiliary comes after them, and lean on it: "it / was
- * issued", "they / can", "there / is". "It", "you" and "there" start a phrase only so (`OPENS_PHRASE`).
+ * English pronouns that start a clause as its subject when an auxiliary comes after them, and lean on it: "they / can",
+ * "there / is", "it / was issued". "It", "you" and "there" start a phrase only so (`OPENS_PHRASE`). Right after a
+ * preposition a pronoun is its object ("returns to it / is untrusted input"), and "it" and "you" are as often the object
+ * of a verb before them ("the host gives it / will show up"): those two are a subject only where a clause starts
+ * (`BEFORE_SUBJECT`), and only of an auxiliary they agree with (`DISAGREES`).
  */
 const SUBJECTS = wordSet('i we he she they it you there');
 const AUXILIARIES = wordSet(`
   is are was were be been being am do does did has have had can cannot could will would shall should may might must
   don't doesn't didn't isn't aren't wasn't weren't won't wouldn't can't couldn't shouldn't haven't hasn't hadn't`);
+/** The auxiliaries that are not a verb of their own: an object does not end before them ("let it be"). */
+const NOT_FINITE = wordSet('be been being');
+const PREPOSITIONS = wordSet(`
+  to of in on at for with from by into onto over under through between without within about against across behind per via
+  around among upon during including unlike beyond along near toward towards inside outside`);
+/**
+ * Words after which "it" or "you" starts a clause: those that open one ("and it / can never be lost", "where it / was"),
+ * the adverbs that come before its subject ("then suddenly it / can no longer reach the server"), and the verbs that
+ * take one, in their usual forms ("the server checks / it was issued for itself").
+ */
+const BEFORE_SUBJECT = wordSet(`
+  and but or nor so yet because which who whom whose where when while if unless until since although though whether how
+  why what that once than as after before whenever wherever whatever whoever
+  now then still also just only even already maybe perhaps suddenly finally eventually usually often sometimes always never
+  soon later again today instead otherwise meanwhile anyway actually really probably certainly clearly simply first next
+  check checks checked checking know knows knew known knowing say says said saying think thinks thought thinking
+  see sees saw seen seeing mean means meant meaning show shows showed shown showing find finds found finding
+  notice notices noticed noticing assume assumes assumed assuming ensure ensures ensured ensuring
+  verify verifies verified verifying confirm confirms confirmed confirming hope hopes hoped hoping
+  believe believes believed believing guess guesses guessed guessing learn learns learned learnt learning
+  prove proves proved proven proving`);
+/**
+ * The auxiliaries "it" and "you" are never the subject of, so that before one they are an object: "what the model shows
+ * you / is a guess". "It" can be the subject of a bare "have" or "do" ("let it have the last word").
+ */
+const DISAGREES = new Map<string, ReadonlySet<string>>([
+  ['it', wordSet("am are were aren't weren't haven't")],
+  ['you', wordSet("am is was has does isn't wasn't hasn't doesn't")],
+]);
+/**
+ * Verbs that take a clause, in forms that are never anything else: the clause starts after them, whatever its first word
+ * ("your agent says / order forty two went out Monday"), unless an object comes first ("the agent knows it").
+ */
+const TAKE_A_CLAUSE = wordSet('says said thinks knows believes assumes ensures verifies confirms learns proves sees');
+const OBJECTS = wordSet('it you them him her us me itself themselves yourself');
 
 /** A word that ends a clause: with a comma, a semicolon or a colon, or a dash typed after it. */
 const CLAUSE_END = /[,;:–—-]$/u;
 const SENTENCE_END = /[.?!।]$/u;
+/** A word with punctuation or a sign typed after it ("server two,", "AI:"). */
+const PUNCTUATED = /[\p{P}\p{S}]$/u;
 
 /** A word as the lists above hold it: in lower case, without the punctuation around it. The signs of its letters stay. */
 const bare = (text: string): string => text.toLowerCase().replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
 const listed = (lists: Partial<Record<Language, ReadonlySet<string>>>, word: TimedWord, language: Language): boolean => lists[language]?.has(bare(word.text)) ?? false;
 const isNumber = (word: TimedWord): boolean => /^\p{Nd}+$/u.test(bare(word.text)) || bare(word.text).split('-').every((part) => NUMBERS.has(part));
+/** Whether `prior`, the word before a pronoun, is a preposition, so that the pronoun is its object. */
+const prepositionBefore = (prior: TimedWord | undefined): boolean => prior !== undefined && !PUNCTUATED.test(prior.text) && PREPOSITIONS.has(bare(prior.text));
 
-/** Whether `before` is the subject of the auxiliary `after` (`SUBJECTS`). */
-const subjectOf = (before: TimedWord, after: TimedWord | undefined, language: Language): boolean =>
-  language === 'en' && after !== undefined && SUBJECTS.has(bare(before.text)) && AUXILIARIES.has(bare(after.text));
+/** Whether `word`, after `prior`, is the subject of the auxiliary `next` (`SUBJECTS`). */
+function subjectOf(prior: TimedWord | undefined, word: TimedWord, next: TimedWord | undefined, language: Language): boolean {
+  if (language !== 'en' || next === undefined) return false;
+  const pronoun = bare(word.text);
+  if (!SUBJECTS.has(pronoun) || !AUXILIARIES.has(bare(next.text)) || prepositionBefore(prior)) return false;
+  const disagrees = DISAGREES.get(pronoun);
+  if (disagrees === undefined) return true;
+  return !disagrees.has(bare(next.text)) && (prior === undefined || PUNCTUATED.test(prior.text) || BEFORE_SUBJECT.has(bare(prior.text)));
+}
 
 /**
- * Whether `before` leans on `after` without being in `LEANS_ON_NEXT`: a subject on its auxiliary (`SUBJECTS`), a
- * quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`).
+ * Whether `word`, after `prior`, is "it" or "you" as an object that ends the subject of the auxiliary `next`: right after
+ * a preposition, or before an auxiliary it is never the subject of ("everything the tool returns to it / is untrusted
+ * input", "the token the server hands you / is only good for that one server"). A reader pauses there as at a comma.
  */
-function leansOn(before: TimedWord, after: TimedWord, language: Language): boolean {
-  if (language !== 'en' || /[\p{P}\p{S}]$/u.test(before.text)) return false;
-  if (subjectOf(before, after, language)) return true;
+function endsSubject(prior: TimedWord | undefined, word: TimedWord, next: TimedWord | undefined, language: Language): boolean {
+  if (language !== 'en' || next === undefined || PUNCTUATED.test(word.text)) return false;
+  const disagrees = DISAGREES.get(bare(word.text));
+  const auxiliary = bare(next.text);
+  if (disagrees === undefined || !AUXILIARIES.has(auxiliary) || NOT_FINITE.has(auxiliary)) return false;
+  return disagrees.has(auxiliary) || prepositionBefore(prior);
+}
+
+/**
+ * Whether a number of one word after `prior` ends a name ("replica three / timed out", "version one / gets an error")
+ * rather than count or name what comes after it: `prior` is a word it names, not one that opens a phrase or leans on
+ * the next, a number or punctuation ("a ten / second lease", "the first three / tools", "twenty twenty-six / spec").
+ */
+const endsName = (prior: TimedWord | undefined, language: Language): boolean =>
+  prior !== undefined && !PUNCTUATED.test(prior.text) && !isNumber(prior) && !listed(OPENS_PHRASE, prior, language) && !listed(LEANS_ON_NEXT, prior, language);
+
+/**
+ * Whether `before`, after `prior`, leans on `after` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
+ * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a
+ * number on the rest of the number ("forty / two").
+ */
+function leansOn(prior: TimedWord | undefined, before: TimedWord, after: TimedWord, language: Language): boolean {
+  if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
+  if (subjectOf(prior, before, after, language)) return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || isNumber(before);
-  return isNumber(before) && !listed(OPENS_PHRASE, after, language);
+  if (!isNumber(before)) return false;
+  return isNumber(after) || (!endsName(prior, language) && !listed(OPENS_PHRASE, after, language));
 }
 
 /**
  * What a sentence cut into cues costs: the lower, the more naturally it reads. A cut at the end of a clause is best,
- * then one where a phrase begins or ends, then one between two other words; a cue that ends on a word leaning on the
- * next one, or starts with one leaning on the one before, breaks a phrase in two. A lone word reads badly, and so does
- * a scrap of a clause on its own: in English a cue of one or two words that starts or ends inside a clause ("spread /
- * their data.", "Every write / to a replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb
- * and its auxiliary, "भेजता है।", is a phrase of its own), or a clause cut so that one or two of its words stand apart
- * from the rest ("nothing; it replies / with a tool call"), one word worst of all ("a code comes / back, and"). Each
- * cue costs a little, so that a sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues
- * of very different lengths.
+ * and so is one where an object ends the subject of what follows (`endsSubject`); then one where a phrase begins or
+ * ends, then one between two other words; a cue that ends on a word leaning on the next one, or starts with one leaning
+ * on the one before, breaks a phrase in two. A lone word reads badly, and so does a scrap of a clause on its own: in
+ * English a cue of one or two words that starts or ends inside a clause ("spread / their data.", "Every write / to a
+ * replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb and its auxiliary, "भेजता है।", is
+ * a phrase of its own), or a clause cut so that one or two of its words stand apart from the rest ("nothing; it
+ * replies / with a tool call"), one word worst of all ("a code comes / back, and"). Each cue costs a little, so that a
+ * sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues of very different lengths.
  */
 const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, uneven: 1 / 300} as const;
 
-/** What it costs to end a cue after `before` and start the next one with `after`, the word before `next`. */
-function cutCost(before: TimedWord, after: TimedWord, next: TimedWord | undefined, language: Language): number {
-  if (CLAUSE_END.test(before.text)) return COST.clause;
-  if (listed(OPENS_PHRASE, before, language) || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || leansOn(before, after, language)) return COST.broken;
-  const opens = listed(OPENS_PHRASE, after, language) || subjectOf(after, next, language);
+/** What it costs to end a cue before `units[at]`. */
+function cutCost(units: readonly TimedWord[], at: number, language: Language): number {
+  const [prior, before, after, next] = [units[at - 2], units[at - 1]!, units[at]!, units[at + 1]];
+  if (CLAUSE_END.test(before.text) || endsSubject(prior, before, after, language)) return COST.clause;
+  if (listed(OPENS_PHRASE, before, language) || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || leansOn(prior, before, after, language)) return COST.broken;
+  const clause = language === 'en' && TAKE_A_CLAUSE.has(bare(before.text)) && !OBJECTS.has(bare(after.text));
+  const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(before, after, next, language);
   return opens || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
 }
 
@@ -186,7 +260,7 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
       for (let to = m; to <= n; to++) {
         for (let from = m - 1; from < to; from++) {
           if (cost[m - 1]![from] === Infinity || !fits(from, to)) continue;
-          const total = cost[m - 1]![from]! + cueCost(from, to, count) + (from > 0 ? cutCost(units[from - 1]!, units[from]!, units[from + 1], language) : 0);
+          const total = cost[m - 1]![from]! + cueCost(from, to, count) + (from > 0 ? cutCost(units, from, language) : 0);
           if (total < cost[m]![to]!) {
             cost[m]![to] = total;
             start[m]![to] = from;

@@ -99,6 +99,72 @@ describe('the caption track: where a line ends', () => {
     expect(lines('So for every write the leader takes there is one entry in the log.')).toEqual(['So for every write the leader takes', 'there is one entry in the log.']);
   });
 
+  it('keeps "it" or "you" with the words before it where it is their object, and cuts before the auxiliary after it', () => {
+    // As the track cut them when it took every "it" or "you" before an auxiliary for its subject: "The token the server
+    // hands / you is only good for that one server.", "The cache in front / of it was the first thing", "Every tool the
+    // host gives / it will show up in the model's context.". After a preposition, after a verb that takes no clause or
+    // before an auxiliary it never takes, the pronoun is an object, and the auxiliary starts what is said of the subject
+    // it ends: "Whatever the server sends back to you / is just text", "and each model call and tool call in it / is a
+    // span." (episode 18, tool-call-tracing, as cut before: "and each model call / and tool call in it is a span.").
+    const cuts: Array<[string, string[]]> = [
+      ['Anything the model reads from it can steer what the agent does next.', ['Anything the model reads from it', 'can steer what the agent does next.']],
+      ['Whatever the server sends back to you is just text the model reads.', ['Whatever the server sends back to you', 'is just text the model reads.']],
+      ["Every tool the host gives it will show up in the model's context.", ['Every tool the host gives it', "will show up in the model's context."]],
+      ['What the model shows you is a guess, not a measurement of anything.', ['What the model shows you is a guess,', 'not a measurement of anything.']],
+      ['The token the server hands you is only good for that one server.', ['The token the server hands you', 'is only good for that one server.']],
+      ['Any instruction hidden in it can make the model call the wrong tool.', ['Any instruction hidden in it', 'can make the model call the wrong tool.']],
+      ['Everything the tool returns to it is untrusted input for the model.', ['Everything the tool returns to it', 'is untrusted input for the model.']],
+      ['The page the agent fetched for you can carry instructions the model follows.', ['The page the agent fetched for you', 'can carry instructions the model follows.']],
+      ['Whoever holds the token and replays it can act as you on that server.', ['Whoever holds the token and replays it', 'can act as you on that server.']],
+      ['The schema the server sends with it is all the model knows about a tool.', ['The schema the server sends with it', 'is all the model knows about a tool.']],
+      ['Each message the client sends to it is one line of JSON on standard input.', ['Each message the client sends to it', 'is one line of JSON on standard input.']],
+      ['Whatever a tool description tells it will be read as an instruction.', ['Whatever a tool description tells it', 'will be read as an instruction.']],
+      ['The answer the grader gives you is only as good as its rubric.', ['The answer the grader gives you', 'is only as good as its rubric.']],
+      ['A tool result that contains it can still trick the model into a second call.', ['A tool result that contains it', 'can still trick the model', 'into a second call.']],
+      ['The list the server returns to you is what the model can choose from.', ['The list the server returns to you', 'is what the model can choose from.']],
+      ['Whatever the model sends it is checked against the schema before the call.', ['Whatever the model sends it is checked', 'against the schema before the call.']],
+      ['The error the server returns to it is shown to the model as a tool result.', ['The error the server returns to it', 'is shown to the model as a tool result.']],
+      ['The cache in front of it was the first thing to fall over under load.', ['The cache in front of it', 'was the first thing', 'to fall over under load.']],
+      ['A trace covers one request, and each model call and tool call in it is a span.', ['A trace covers one request,', 'and each model call and tool call in it', 'is a span.']],
+      // After a verb that takes a clause, but before an auxiliary "you" never takes; and "there" after a preposition.
+      ['Every report the dashboard shows you is a summary of the last seven days.', ['Every report the dashboard shows you', 'is a summary of the last seven days.']],
+      ['Everything the server keeps in there is lost the moment the process restarts.', ['Everything the server keeps in there', 'is lost the moment the process restarts.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
+  it('takes "it" or "you" for a subject where a clause starts: after a verb that takes one, a word that opens one, or an adverb before it', () => {
+    // Episode 13 (mcp-authorization): the server checks that the token was issued for it.
+    expect(lines('The server checks it was issued for itself, then answers.')).toEqual(['The server checks', 'it was issued for itself, then answers.']);
+    expect(lines('The host restarts, and eventually it will reconnect to every server on its own.')).toEqual([
+      'The host restarts,',
+      'and eventually it will reconnect',
+      'to every server on its own.',
+    ]);
+    // A verb that takes a clause is followed by its start, whatever the clause's first word: episode 23
+    // (model-graded-evals), as the track cut it: "Your agent says order / forty two went out Monday.".
+    expect(lines('Your agent says order forty two went out Monday.')).toEqual(['Your agent says', 'order forty two went out Monday.']);
+  });
+
+  it('leaves "there" before an auxiliary to start a clause, even where it is a place', () => {
+    expect(lines('The data you keep there is gone the moment the process restarts.')).toEqual(['The data you keep there is gone', 'the moment the process restarts.']);
+    // Not the cut a reader would make ("writes there / is parsed"), as before: nothing in the words tells this "there"
+    // from the one in "the leader takes / there is one entry" but that "parsed" starts no noun.
+    expect(lines('Every byte the server writes there is parsed as a protocol message.')).toEqual(['Every byte the server writes', 'there is parsed as a protocol message.']);
+  });
+
+  it('keeps the words of a number together, and lets a number that ends a name end a line', () => {
+    // As the track cut them when every number leaned on the word after it: "The request we sent to replica / three timed
+    // out", "A client that still speaks version / one gets an error", "The leader sees that follower / one never".
+    expect(lines('The request we sent to replica three timed out after five whole seconds.')).toEqual(['The request we sent to replica three', 'timed out after five whole seconds.']);
+    expect(lines('A client that still speaks version one gets an error back from the server.')).toEqual(['A client that still speaks version one', 'gets an error back from the server.']);
+    expect(lines('The leader sees that follower one never acknowledged the last entry.')).toEqual(['The leader sees that follower one', 'never acknowledged the last entry.']);
+    // A number of more words still leans on what it counts or names, and its words stay together: not "order forty /
+    // two went out".
+    expect(lines('Your agent says order forty two went out Monday, but it never shipped.')).toEqual(['Your agent says', 'order forty two went out Monday,', 'but it never shipped.']);
+    expect(lines('The refund tool for order forty two returned an error the model never saw.').join(' / ')).not.toContain('forty / two');
+  });
+
   it('keeps a sentence that fits on one line whole, and starts every sentence on a line of its own', () => {
     expect(lines('Remember: one host, one client per server.')).toEqual(['Remember: one host, one client per server.']);
     expect(lines('Your LLM has never called an MCP server. Not once. It only writes text.')).toEqual([
@@ -129,6 +195,36 @@ describe('the caption track: where a line ends', () => {
   /** A subject a line must not end on when the next one starts with its auxiliary ("it / was issued", "there / is"). */
   const SUBJECTS = new Set('i we he she they it you there'.split(' '));
   const AUXILIARIES = new Set('is are was were be been am do does did has have had can could will would should may might must'.split(' '));
+  /**
+   * A pronoun right after a preposition is its object, and so are "it" and "you" except where a clause starts before them
+   * and before an auxiliary they can take: a line may end on one ("returns to it / is untrusted input", "the host gives
+   * it / will show up", "the server hands you / is only good").
+   */
+  const PREPOSITIONS = new Set(
+    'to of in on at for with from by into onto over under through between without within about against across behind per via around among upon during including unlike beyond along near toward towards inside outside'.split(' '),
+  );
+  const BEFORE_SUBJECT = new Set(
+    `and but or nor so yet because which who whom whose where when while if unless until since although though whether how why what that once than as after
+    before whenever wherever whatever whoever now then still also just only even already maybe perhaps suddenly finally eventually usually often
+    sometimes always never soon later again today instead otherwise meanwhile anyway actually really probably certainly clearly simply first next
+    check checks checked checking know knows knew known knowing say says said saying think thinks thought thinking see sees saw seen seeing mean means
+    meant meaning show shows showed shown showing find finds found finding notice notices noticed noticing assume assumes assumed assuming ensure
+    ensures ensured ensuring verify verifies verified verifying confirm confirms confirmed confirming hope hopes hoped hoping believe believes believed
+    believing guess guesses guessed guessing learn learns learned learnt learning prove proves proved proven proving`.split(/\s+/u),
+  );
+  const DISAGREES = new Map([
+    ['it', new Set('am are were'.split(' '))],
+    ['you', new Set('am is was has does'.split(' '))],
+  ]);
+  /** Whether `word`, after `prior` (as typed, or none at the start of a sentence), is the subject of `auxiliary`. */
+  const subject = (prior: string | undefined, word: string, auxiliary: string): boolean => {
+    if (!SUBJECTS.has(word) || !AUXILIARIES.has(auxiliary)) return false;
+    const pause = prior === undefined || /[\p{P}\p{S}]$/u.test(prior);
+    const before = prior?.toLowerCase() ?? '';
+    if (!pause && PREPOSITIONS.has(before)) return false;
+    const disagrees = DISAGREES.get(word);
+    return disagrees === undefined || (!disagrees.has(auxiliary) && (pause || BEFORE_SUBJECT.has(before)));
+  };
 
   it.each(storyboards().filter(([, storyboard]) => storyboard.scenes.every((scene) => scene.narration.en !== undefined)))(
     'reads %s in English line by line as it was written, every line ending where a phrase does',
@@ -149,7 +245,7 @@ describe('the caption track: where a line ends', () => {
         const word = last.toLowerCase();
         expect(OPENERS.has(word), what).toBe(false);
         expect(BEFORE_OF.has(word) && following === 'of', what).toBe(false);
-        expect(SUBJECTS.has(word) && following !== undefined && AUXILIARIES.has(following), what).toBe(false);
+        expect(following !== undefined && subject(words[words.length - 2], word, following), what).toBe(false);
       });
     },
   );
