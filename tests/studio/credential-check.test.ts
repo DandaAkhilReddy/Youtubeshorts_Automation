@@ -1,15 +1,16 @@
 /**
- * The credential check every studio agent runs first (studio/skills/studio-pipeline). It must
- * work in whatever shell the agent's commands run in (zsh on a Mac, dash as sh on Linux, bash),
- * find pipeline credentials anywhere the agent's user can read them, not only in the workspace,
- * and never print a value.
+ * The credential check every studio agent runs at the start of every run (the shared rules of
+ * studio/agents/<agent>/AGENTS.md, and studio/skills/studio-pipeline). It must work in whatever shell the
+ * agent's commands run in (zsh on a Mac, dash as sh on Linux, bash), find pipeline credentials and
+ * model keys other than the agent's own anywhere the agent's user can read them, not only in the
+ * workspace, report any other account's home folder it can open, and never print a value.
  */
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {afterEach, describe, expect, it} from 'vitest';
-import {codeBlocks, read, ROOT} from './support';
+import {agentSlugs, codeBlocks, read, ROOT} from './support';
 
 const SECRET = 'do-not-print-1f2e3d';
 
@@ -119,11 +120,62 @@ describe.each(shells)('the credential check in %s', (shell) => {
     expect(result.status).not.toBe(0);
   });
 
+  it('names a model key in a .env file, which is not the agent\'s own, but not the agent\'s own key in its environment', () => {
+    const owners = runCheck(shell, {otherHome: {'work/shorts/.env': `ANTHROPIC_API_KEY=${SECRET}\nANTHROPIC_FOUNDRY_API_KEY="${SECRET}"\n`}});
+    expect(owners.stdout).toMatch(/owner\/work\/shorts\/\.env: ANTHROPIC_API_KEY ANTHROPIC_FOUNDRY_API_KEY \(a model key that is not the studio's own/);
+    const checkout = runCheck(shell, {workspace: {'.env': `CLAUDE_CODE_OAUTH_TOKEN=${SECRET}\n`}});
+    expect(checkout.stdout).toMatch(/\.env: CLAUDE_CODE_OAUTH_TOKEN \(a model key/);
+    const direnv = runCheck(shell, {home: {'projects/other/.envrc': `export ANTHROPIC_AUTH_TOKEN=${SECRET}\n`}});
+    expect(direnv.stdout).toMatch(/~\/projects\/other\/\.envrc: ANTHROPIC_AUTH_TOKEN/);
+    for (const result of [owners, checkout, direnv]) {
+      expect(result.stdout + result.stderr).not.toContain(SECRET);
+      expect(result.status).not.toBe(0);
+    }
+    const own = runCheck(shell, {env: {ANTHROPIC_API_KEY: SECRET}});
+    expect(own.stdout).not.toMatch(/FOUND/);
+    expect(own.status).toBe(0);
+  });
+
+  it("names credentials exported by a shell profile: the pipeline's in its own, model keys too in another account's", () => {
+    const ownProfile = runCheck(shell, {home: {'.zshrc': `export ELEVENLABS_API_KEY=${SECRET}\nexport ANTHROPIC_API_KEY=${SECRET}\n`}});
+    expect(ownProfile.stdout).toMatch(/~\/\.zshrc: ELEVENLABS_API_KEY\n/);
+    expect(ownProfile.stdout).not.toMatch(/ANTHROPIC_API_KEY/);
+    expect(ownProfile.status).not.toBe(0);
+    // The agent's own model key in its own profile is like the one in its environment.
+    const ownKey = runCheck(shell, {home: {'.bashrc': `export ANTHROPIC_API_KEY=${SECRET}\n`}});
+    expect(ownKey.stdout).not.toMatch(/FOUND/);
+    expect(ownKey.status).toBe(0);
+    const theirs = runCheck(shell, {otherHome: {'.bash_profile': `export YT_REFRESH_TOKEN_EN="${SECRET}"\ndeclare -x ANTHROPIC_API_KEY=${SECRET}\n`, '.config/fish/config.fish': `set -gx ONEDRIVE_REFRESH_TOKEN ${SECRET}\n`}});
+    expect(theirs.stdout).toMatch(/owner\/\.bash_profile: YT_REFRESH_TOKEN_EN\n/);
+    expect(theirs.stdout).toMatch(/owner\/\.bash_profile: ANTHROPIC_API_KEY \(a model key/);
+    expect(theirs.stdout).toMatch(/owner\/\.config\/fish\/config\.fish: ONEDRIVE_REFRESH_TOKEN/);
+    for (const result of [ownProfile, ownKey, theirs]) expect(result.stdout + result.stderr).not.toContain(SECRET);
+    expect(theirs.status).not.toBe(0);
+  });
+
+  it("names another account's home folder that it can open, even with nothing in it", () => {
+    const result = runCheck(shell, {otherHome: {'notes.txt': 'nothing secret\n'}});
+    expect(result.stdout).toMatch(/FOUND .*homes[^\n]*\/owner: another account's home folder, which this account can open/);
+    expect(result.stdout).not.toMatch(/FOUND [^\n]*\/studio: another account/);
+    expect(result.status).not.toBe(0);
+  });
+
   it("says that Paperclip's secrets key is within reach, as a note", () => {
     const result = runCheck(shell, {home: {'.paperclip/instances/default/secrets/master.key': SECRET}});
     expect(result.stdout).toMatch(/NOTE .*master\.key/);
     expect(result.stdout).not.toMatch(/FOUND/);
     expect(result.stdout + result.stderr).not.toContain(SECRET);
     expect(result.status).toBe(0);
+  });
+});
+
+describe('every studio agent', () => {
+  it('runs the same check at the start of every run, from the rules all of them share', () => {
+    const command = skillCheck().trim();
+    for (const slug of agentSlugs()) {
+      const text = read(`studio/agents/${slug}/AGENTS.md`);
+      const rules = text.slice(text.indexOf('## Rules every studio agent follows'));
+      expect(rules, slug).toContain(`At the start of every run, from the root of the checkout, run \`${command}\``);
+    }
   });
 });
