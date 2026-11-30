@@ -9,12 +9,13 @@ import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
 import {loadConfig} from '../../src/pipeline/config';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
-import {LIT_HEAD, headSideReach} from '../../src/video/design/sketch/Wire';
+import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design/sketch/Wire';
 import {badgeBox} from '../../src/video/kit/card';
-import {angleOn, arrowHeadCorners, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
+import {angleOn, arrowHeadCorners, distanceToSegment, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
+import {unit} from '../../src/video/kit/seed';
 import {HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
 import {ARROW_HEAD, layoutDiagram, noteBox} from '../../src/video/scenes/diagram/layout';
-import {HEAD_REACH, headInk, inkDistance} from '../../src/video/scenes/diagram/overlaps';
+import {HEAD_REACH, headInk, headStrokeEnds, inkDistance} from '../../src/video/scenes/diagram/overlaps';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {TEMPLATES} from '../../src/video/templates';
 import {HEADER, STAGE, STAGE_WITH_CAPTIONS, applyTemplate, stageFor} from '../../src/video/theme';
@@ -299,10 +300,53 @@ describe('lintStoryboard: diagrams', () => {
     expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'next'}]})).toEqual([]);
   });
 
-  it('counts a note as over an arrowhead by the corners of its triangle, which a note as drawn keeps clear of the ink past them', () => {
+  it('takes the strokes of a whiteboard head to keep inside its triangle, or near the lines from its point to where they end', () => {
+    // Every head the whiteboard can draw, black and gone over bolder while a message is on its arrow: each point of
+    // its ink is inside the triangle the layout gives the head, or within HEAD_REACH of a line from the point to where
+    // its strokes end at the furthest (`headStrokeEnds`). None of it is beside a back corner.
+    const insideTriangle = (p: Point, [a, b, c]: readonly [Point, Point, Point]): boolean => {
+      const turns = [
+        [a, b],
+        [b, c],
+        [c, a],
+      ].map(([from, to]) => Math.sign((to!.x - from!.x) * (p.y - from!.y) - (to!.y - from!.y) * (p.x - from!.x)));
+      return !turns.includes(1) || !turns.includes(-1);
+    };
+    for (const look of Object.values(TEMPLATES).filter((each) => each.design === 'sketch')) {
+      const width = look.stroke.width;
+      let least = Infinity;
+      for (let seed = 0; seed < 3000; seed++) {
+        const tip = {x: 500, y: 900};
+        const angle = 360 * unit(seed, 3);
+        const corners = arrowHeadCorners(tip, angle, ARROW_HEAD);
+        const ends = headStrokeEnds(corners);
+        for (const strokeWidth of [width, width * LIT_HEAD]) {
+          for (const {d} of barbs(tip, angle, headLength(width), seed, seed % 3, strokeWidth, width)) {
+            const n = d.match(/-?\d*\.?\d+/g)!.map(Number) as [number, number, number, number, number, number];
+            for (let k = 0; k <= 40; k++) {
+              const [t, u] = [k / 40, 1 - k / 40];
+              const p = {x: u * u * n[0] + 2 * u * t * n[2] + t * t * n[4], y: u * u * n[1] + 2 * u * t * n[3] + t * t * n[5]};
+              for (let turn = 0; turn < 24; turn++) {
+                const a = (turn * Math.PI) / 12;
+                const edge = {x: p.x + (Math.cos(a) * strokeWidth) / 2, y: p.y + (Math.sin(a) * strokeWidth) / 2};
+                if (insideTriangle(edge, corners)) continue;
+                const room = HEAD_REACH - Math.min(...ends.map((end) => distanceToSegment(edge, tip, end)));
+                expect(room, `${look.id} ${strokeWidth} px, seed ${seed}`).toBeGreaterThanOrEqual(-1e-9);
+                least = Math.min(least, room);
+              }
+            }
+          }
+        }
+      }
+      // And that is where they end: the ink of some head comes within a tenth of a pixel of that reach.
+      expect(least, look.id).toBeLessThan(0.1);
+    }
+  });
+
+  it('counts a note as over an arrowhead where its sheet covers the triangle or the ink of a stroke beside it, not beside a back corner', () => {
     // Two boxes over two, and a note about the lower left one whose box ends 2.9 px short of a back corner of the head
-    // of the arrow into the box beside it: within the reach of a stroke, beside the back corner, where the strokes
-    // end short of the back and the whiteboard rounds the corner of the note's sheet. Drawn, 6 px of board stay
+    // of the arrow into the box beside it: within the reach of a stroke of a head from its triangle, but beside the
+    // back corner, where the strokes end short of the back and the note's sheet is rounded. Drawn, 6 px of board stay
     // between them, so the note is not over the head.
     const note = (text: string): Extract<Visual, {type: 'diagram'}> => ({
       type: 'diagram',
@@ -322,9 +366,34 @@ describe('lintStoryboard: diagrams', () => {
     expect(left.x - (box.cx + box.w / 2)).toBeLessThan(HEAD_REACH);
     expect(warnings(note('Hot data stays here in memory'))).toEqual([]);
     // A note over a corner of the head is over it.
-    expect(warnings(note('Hot data stays right here in memory'))).toEqual([
-      'scenes[0].visual.steps[0]: the note near "c" is drawn over the head of the arrow between "b" and "d". Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.',
-    ]);
+    const over = (near: string, from: string, to: string): string =>
+      `scenes[0].visual.steps[0]: the note near "${near}" is drawn over the head of the arrow between ${from === near ? 'it' : `"${from}"`} and ${to === near ? 'it' : `"${to}"`}. Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.`;
+    expect(warnings(note('Hot data stays right here in memory'))).toEqual([over('c', 'b', 'd')]);
+
+    // On a circle of eight, a note about c6 whose box takes in no corner of the head of the arrow from c3 to c7: a
+    // corner of the box reaches 0.16 px into the triangle by its side, where the sheet is rounded, and the sheet
+    // covers the outer edge of the stroke beside that side, bolder while a message is on the arrow.
+    const circle = (text: string): Visual => ({
+      type: 'diagram',
+      layout: 'circle',
+      rows: [
+        ['c0', 'c1', 'c2', 'c3'],
+        ['c4', 'c5', 'c6', 'c7'],
+      ],
+      nodes: ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7'].map(server),
+      edges: [{from: 'c3', to: 'c7'}],
+      steps: [
+        {at: '@40%', do: 'note', text, near: 'c6'},
+        {at: '@45%', do: 'send', path: ['c3', 'c7']},
+      ],
+    });
+    const round = layoutDiagram({...(circle('x') as Extract<Visual, {type: 'diagram'}>), steps: []}, STAGE);
+    const head = arrowHeadCorners(route(round.boxes.c3!, round.boxes.c7!, round.routeStyle).p1, angleOn(route(round.boxes.c3!, round.boxes.c7!, round.routeStyle), 1), ARROW_HEAD);
+    const sheet = noteBox('Vote replica', round.boxes.c6!, STAGE);
+    expect(head.some((corner) => Math.abs(corner.x - sheet.cx) <= sheet.w / 2 && Math.abs(corner.y - sheet.cy) <= sheet.h / 2)).toBe(false);
+    expect(warnings(circle('Vote replica'))).toEqual([over('c6', 'c3', 'c7')]);
+    // Without the arrow there is nothing for it to be over.
+    expect(warnings({...(circle('Vote replica') as Extract<Visual, {type: 'diagram'}>), edges: [], steps: [{at: '@40%', do: 'note', text: 'Vote replica', near: 'c6'}]})).toEqual([]);
   });
 
   it('never advises the length a badge already has, on any row the schema allows', () => {

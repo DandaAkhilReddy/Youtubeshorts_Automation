@@ -20,10 +20,10 @@ const BARB_BOW = 0.9;
  * How far the ink of an arrowhead drawn `width` px wide reaches past the sides of the triangle the layout checks
  * measure (`arrowHeadCorners`): `ARROW_HEAD` long and about 29 degrees wide at its point. At the point, where its
  * two strokes meet, it reaches half its width past them, as any line's would; and at the widest spread a stroke runs
- * so close beside a side that, with its bow, its outer edge is up to `BARB_BOW` further out. That changes nothing
- * the layout checks look for: whether a label covers the point of a head or the point half a head behind it, or a
- * note one of its corners. A badge, which they count as over a head only where it meets the triangle, can cover
- * that much of the outer edge of a stroke without being reported.
+ * so close beside a side that, with its bow, its outer edge is up to `BARB_BOW` further out. The layout checks take
+ * it in where it counts (scenes/diagram/overlaps.ts, `HEAD_REACH`): a badge is tested against the triangle grown by
+ * this much, and a note against the triangle and the strokes beside its sides. Whether a label or a stored row covers
+ * the point of a head, or the point half a head behind it, does not depend on it.
  */
 export const headSideReach = (width: number): number => width / 2 + BARB_BOW;
 
