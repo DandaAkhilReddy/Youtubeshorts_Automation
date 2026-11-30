@@ -19,7 +19,7 @@ import {DEFAULT_BRAND} from '../core/brand';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedSequence, type ResolvedVisual} from '../core/resolve';
 import type {SequenceVisual, Storyboard} from '../core/storyboard';
-import {estimateTiming, type VoiceTiming} from '../core/timing';
+import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {BADGE, CARD, badgeBox, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
@@ -524,6 +524,11 @@ export type LintOptions = {
    * (`stageFor` in theme.ts). Everything is laid out on it, as the renderer lays it out.
    */
   stage?: Rect;
+  /**
+   * Without `timing`: the pace of the voice that reads each language (src/core/timing.ts), which its estimated
+   * timing goes by. Without it every voice speaks at its language's rate.
+   */
+  pace?: PaceOf;
 };
 
 /** Where in its scene a path such as `scenes[2].visual.steps[4]` points, as a number to sort by. */
@@ -560,7 +565,7 @@ export function lintIssues(storyboard: Storyboard, options: LintOptions = {}): L
   };
   // When a step happens depends on the words before its cue, so each language plays the scenes at its own moments.
   const narrated = LANGUAGES.filter((language) => storyboard.scenes.every((scene) => scene.narration[language] !== undefined));
-  const timings = options.timing ? [options.timing] : narrated.map((language) => estimateTiming(storyboard, language));
+  const timings = options.timing ? [options.timing] : narrated.map((language) => estimateTiming(storyboard, language, options.pace?.(storyboard, language) ?? 1));
   const played = timings.map((timing) => resolveStoryboard(storyboard, timing, {brand: DEFAULT_BRAND}).scenes);
   // Where things are and how large does not depend on when they happen: any language shows it.
   const scenes = played[0]!;

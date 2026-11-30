@@ -10,10 +10,10 @@ import {DEFAULT_BRAND} from '../core/brand';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
-import {estimateTiming} from '../core/timing';
+import {estimateTiming, type PaceOf} from '../core/timing';
 import {resolveStoryboard, sceneStartSeconds, type ResolvedScene} from '../core/resolve';
 import {checkStoryboard, sceneCueRefs, storyboardLanguages, validateStoryboard} from '../core/validate';
-import {channelStage} from '../pipeline/inspect';
+import {channelPace, channelStage} from '../pipeline/inspect';
 import {changesAtStart, playedWhenCarried, samePicture} from '../video/scenes/carry';
 import type {Rect} from '../video/theme';
 import {
@@ -215,12 +215,13 @@ type SceneClock = {
 };
 
 /**
- * When each step fires, in seconds on the video timeline, using the estimated
- * timing. Mirrors how core/resolve places steps. Whether a scene carries the
- * picture of the one before on depends on the `stage` it is drawn on.
+ * When each step fires, in seconds on the video timeline, using the timing
+ * estimated at the pace of the voice that reads the language. Mirrors how
+ * core/resolve places steps. Whether a scene carries the picture of the one
+ * before on depends on the `stage` it is drawn on.
  */
-function sceneClocks(storyboard: Storyboard, language: Language, stage: Rect): SceneClock[] {
-  const timing = estimateTiming(storyboard, language);
+function sceneClocks(storyboard: Storyboard, language: Language, stage: Rect, pace: PaceOf): SceneClock[] {
+  const timing = estimateTiming(storyboard, language, pace(storyboard, language));
   // The scenes as they are drawn, to know which of them keep the picture of the scene before.
   let drawn: ResolvedScene[] | null = null;
   try {
@@ -398,6 +399,11 @@ export type ReviewOptions = {
    * src/pipeline/inspect.ts), as every other check of a storyboard takes it.
    */
   stage?: Rect;
+  /**
+   * The pace of the voice that reads each language, which the length estimate and the moments steps happen at go
+   * by (src/core/timing.ts). Without it, the channel's (`channelPace` in src/pipeline/inspect.ts), as validate takes it.
+   */
+  pace?: PaceOf;
 };
 
 export type Review = {
@@ -420,7 +426,8 @@ export function reviewStoryboard(candidate: unknown, options: ReviewOptions): Re
     return {storyboard: null, findings};
   }
   const storyboard = parsed.data;
-  for (const issue of checkStoryboard(storyboard)) {
+  const pace = options.pace ?? channelPace();
+  for (const issue of checkStoryboard(storyboard, {pace})) {
     add({severity: issue.level === 'error' ? 'error' : 'improve', path: issue.path, message: issue.message});
   }
   const validatorPassed = !findings.some((finding) => finding.severity === 'error');
@@ -444,7 +451,7 @@ export function reviewStoryboard(candidate: unknown, options: ReviewOptions): Re
     const stage = options.stage ?? channelStage();
     for (const language of options.languages) {
       if (!present.includes(language)) continue;
-      const clocks = sceneClocks(storyboard, language, stage);
+      const clocks = sceneClocks(storyboard, language, stage, pace);
       motionFindings(storyboard, language, clocks, add);
       stripFindings(storyboard, language, clocks, add);
     }

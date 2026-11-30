@@ -66,8 +66,13 @@ export function narratorBrief(narrator: Narrator, language: Language): string {
   ].join('\n');
 }
 
+/** Said with a budget when the narrator's voice was measured faster or slower than the language's rate, so the number is not taken for a mistake. */
+const paceNote = (narrator: Pick<Narrator, 'pace'>, language: Language): string =>
+  narrator.pace === 1 ? '' : ` This narrator's voice speaks at ${narrator.pace} times the usual ${LANGUAGE_INFO[language].name} rate, and this budget is for that voice.`;
+
 export function englishRequest(input: {topic: Topic; recentTitles: readonly string[]; narrator: Narrator}): string {
-  const budget = narrationBudget('en', EXPECTED_SCENES);
+  // At the pace of the narrator's own voice: a slower voice fits fewer characters into the same seconds.
+  const budget = narrationBudget('en', EXPECTED_SCENES, input.narrator.pace);
   const recent =
     input.recentTitles.length > 0
       ? `\n\nThese are the YouTube titles of the most recent videos in the series. Give this video a title that reuses neither their wording nor their pattern.\n\n<recent_titles>\n${input.recentTitles.map((title) => `- ${title}`).join('\n')}\n</recent_titles>`
@@ -84,7 +89,7 @@ ${narratorBrief(input.narrator, 'en')}
 - \`keyPoints\` are the facts the narration has to get across, in that order. \`visualHint\` says what to draw, and \`visuals\` lists the visual types that suit this topic.
 - Every scene's \`narration\` has only \`en\`, and \`youtube\` has only \`en\`.
 - The Hindi and Telugu narrations will have to carry your cue markers in the same order, so put each marker before a word those sentences will also contain. That is usually the English technical term.
-- Aim for about ${budget.target} characters of spoken English in total (about ${wordsFor('en', budget.target)} words), and no more than ${budget.max}.${recent}
+- Aim for about ${budget.target} characters of spoken English in total (about ${wordsFor('en', budget.target)} words), and no more than ${budget.max}.${paceNote(input.narrator, 'en')}${recent}
 
 Reply with the complete storyboard as one JSON object.`;
 }
@@ -107,7 +112,7 @@ export function languageRequest(input: {
 }): string {
   const info = LANGUAGE_INFO[input.language];
   const scenes = input.storyboard.scenes.length;
-  const budget = narrationBudget(input.language, scenes);
+  const budget = narrationBudget(input.language, scenes, input.narrator.pace);
   const english = input.storyboard.scenes.reduce((sum, scene) => sum + spokenLength(scene.narration.en), 0);
   const {narrator, englishNarrator} = input;
   const otherTone =
@@ -133,7 +138,7 @@ Reply with one JSON object of this shape, with one \`narration\` entry per scene
 - Each scene's text carries exactly the cue markers of that scene's English narration, each one once and in the same order:
 ${cueLine(input.storyboard)}
 - Put each marker immediately before the word that names what its step shows. When the natural word order would swap two markers, move a marker to an earlier word or rephrase.
-- Aim for about ${budget.target} characters of spoken ${info.name} in total (about ${wordsFor(input.language, budget.target)} words), and no more than ${budget.max}. Cue markers do not count, spaces do. The English is ${english} characters; give each scene about the same share of the total as it has in English.
+- Aim for about ${budget.target} characters of spoken ${info.name} in total (about ${wordsFor(input.language, budget.target)} words), and no more than ${budget.max}.${paceNote(narrator, input.language)} Cue markers do not count, spaces do. The English is ${english} characters; give each scene about the same share of the total as it has in English.
 - \`youtube\` follows section 12 of the guide for a ${info.name} video.`;
 }
 

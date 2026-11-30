@@ -116,7 +116,7 @@ describe('previewTiming', () => {
   afterEach(() => fs.rmSync(file, {force: true}));
 
   /** How the narration would be voiced now: as the take a narrated run saved below. */
-  const NOW: VoiceNow = {takeKey: 'take-a'};
+  const NOW: VoiceNow = {takeKey: 'take-a', pace: 1};
 
   /** What a narrated run of `storyboard` would have saved. The take runs a little later than the estimate, so the two can be told apart. */
   const saveTake = (storyboard: Storyboard, extra: Partial<SavedTiming> = {}): SavedTiming => {
@@ -200,14 +200,21 @@ describe('previewTiming', () => {
 
   it("goes back to an estimate when the narration would be voiced as another take: another narrator, voice, model or setting", () => {
     const saved = saveTake(sampleStoryboard(), {takeKey: 'take-a'});
-    expect(previewTiming(sampleStoryboard(), 'en', file, {takeKey: 'take-a'}).timing).toEqual(saved.timing);
-    const changed = previewTiming(sampleStoryboard(), 'en', file, {takeKey: 'take-b'});
+    expect(previewTiming(sampleStoryboard(), 'en', file, {takeKey: 'take-a', pace: 1}).timing).toEqual(saved.timing);
+    const changed = previewTiming(sampleStoryboard(), 'en', file, {takeKey: 'take-b', pace: 1});
     expect(changed.timing.source).toBe('estimate');
     expect(changed.reason).toMatch(/the narrator, its voice, the model or the voice settings changed after the voice take was recorded/);
-    expect(previewTiming(sampleStoryboard(), 'en', file, {takeKey: null}).reason).toMatch(/cannot voice the narrator the storyboard names for English/);
+    expect(previewTiming(sampleStoryboard(), 'en', file, {takeKey: null, pace: 1}).reason).toMatch(/cannot voice the narrator the storyboard names for English/);
     // A timing saved before takes were recorded with it cannot say which voice spoke it, so it is never trusted.
     saveTake(sampleStoryboard(), {takeKey: undefined});
-    expect(previewTiming(sampleStoryboard(), 'en', file, {takeKey: 'take-a'}).reason).toMatch(/does not record which voice spoke it/);
+    expect(previewTiming(sampleStoryboard(), 'en', file, {takeKey: 'take-a', pace: 1}).reason).toMatch(/does not record which voice spoke it/);
+  });
+
+  it('estimates at the pace of the voice that will read the narration, and says so', () => {
+    const {timing, reason} = previewTiming(sampleStoryboard(), 'en', file, {takeKey: 'take-a', pace: 0.8});
+    expect(timing).toEqual(estimateTiming(sampleStoryboard(), 'en', 0.8));
+    expect(timing.scenes.at(-1)!.end).toBeGreaterThan(estimateTiming(sampleStoryboard(), 'en').scenes.at(-1)!.end);
+    expect(reason).toMatch(/^Estimated from the length of the text at the pace of its voice \(0\.8\): the English narration has not been voiced yet/);
   });
 
   it('cannot be asked without saying how the narration would be voiced now', () => {

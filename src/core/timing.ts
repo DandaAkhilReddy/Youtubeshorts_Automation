@@ -147,13 +147,26 @@ export function takeToTimeline(plan: TimelinePlan, index: number, takeSeconds: n
 export const ESTIMATED_PAUSE_S = 0.35;
 
 /**
- * Guess the timing from text length alone. Used for previews, tests and budget
- * checks before any speech has been generated. Never throws for long scripts:
- * it squeezes them to fit so a preview can always be rendered (validation is
- * what reports a script as too long).
+ * How fast the voice that reads a storyboard's narration in a language speaks, against that language's rate
+ * (`LANGUAGE_INFO[language].charsPerSecond`): 1 at that rate, 0.9 for a voice a tenth slower. A voice in
+ * config/channel.json can carry its own, measured from its recorded takes (`yts pace`), and src/tts/persona.ts
+ * (`paceOf`) gives the one of the narrator a storyboard names. Everything that budgets or estimates a narration
+ * before it is voiced goes by it: the writer's budget, the validator's 59-second estimate, the layout checks and
+ * a preview's timing.
  */
-export function estimateTiming(storyboard: Storyboard, language: Language): VoiceTiming {
-  const cps = LANGUAGE_INFO[language].charsPerSecond;
+export type PaceOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language) => number;
+
+/** Characters a voice speaks per second at a pace. */
+const charsPerSecondAt = (language: Language, pace: number): number => LANGUAGE_INFO[language].charsPerSecond * pace;
+
+/**
+ * Guess the timing from text length alone, at the pace of the voice that will
+ * read it. Used for previews, tests and budget checks before any speech has been
+ * generated. Never throws for long scripts: it squeezes them to fit so a preview
+ * can always be rendered (validation is what reports a script as too long).
+ */
+export function estimateTiming(storyboard: Storyboard, language: Language, pace = 1): VoiceTiming {
+  const cps = charsPerSecondAt(language, pace);
   const parsed = storyboard.scenes.map((scene) => {
     const raw = scene.narration[language];
     if (raw === undefined) {
@@ -201,9 +214,9 @@ export function estimateTiming(storyboard: Storyboard, language: Language): Voic
   return {language, source: 'estimate', scenes};
 }
 
-/** Estimated spoken length of the whole narration in seconds, pauses included. */
-export function estimateSpeechSeconds(storyboard: Storyboard, language: Language): number {
-  const cps = LANGUAGE_INFO[language].charsPerSecond;
+/** Estimated spoken length of the whole narration in seconds, pauses included, at the pace of the voice that reads it. */
+export function estimateSpeechSeconds(storyboard: Storyboard, language: Language, pace = 1): number {
+  const cps = charsPerSecondAt(language, pace);
   let total = 0;
   for (const scene of storyboard.scenes) {
     const raw = scene.narration[language];

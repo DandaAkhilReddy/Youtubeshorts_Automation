@@ -22,6 +22,7 @@
 import {z} from 'zod';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {idSchema, type Storyboard} from '../core/storyboard';
+import type {PaceOf} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {TONE_IDS, type ToneId} from '../llm/tone';
 import type {Config} from '../pipeline/config';
@@ -47,6 +48,25 @@ export const DEFAULT_TIME_ZONE = 'Asia/Kolkata';
 export const SPEED_RANGE = {min: 0.9, max: 1.1} as const;
 
 /**
+ * What a voice's pace may be: its speaking rate against its language's (src/core/timing.ts), as `yts pace`
+ * measures it from recorded takes. Outside this range it is a typing mistake, or a voice too slow or too fast to
+ * explain anything in 59 seconds.
+ */
+export const PACE_RANGE = {min: 0.5, max: 1.5} as const;
+
+/** A voice's measured pace, written on the voice. Scripts for it are budgeted and estimated at that rate. */
+const paceSchema = z.number().min(PACE_RANGE.min).max(PACE_RANGE.max);
+
+/** One of the default narrator's voices, under `voice.voices`. */
+export const defaultVoiceSchema = z.strictObject({
+  /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. */
+  id: z.string().min(1),
+  name: z.string(),
+  /** Its speaking rate against the language's, such as 0.94 for a voice six percent slower (`npm run yts -- pace`). Without it, 1. */
+  pace: paceSchema.optional(),
+});
+
+/**
  * A persona's voice in one language. With an `id` it is a voice of its own. Without one it is the default
  * narrator's voice of that language (`voice.voices`), whatever that is now, with the settings given here: the
  * persona then follows a change of the default voice, as the shipped roast does.
@@ -65,16 +85,22 @@ export const personaVoiceSchema = z
     style: z.number().min(0).max(1).optional(),
     /** Speaking speed, 1.0 being the voice's own. The eleven_v3 and eleven_v4 models do not use it. */
     speed: z.number().min(SPEED_RANGE.min).max(SPEED_RANGE.max).optional(),
+    /** With an `id`: the voice's speaking rate against the language's (`npm run yts -- pace`). Without one, the default voice's pace counts. */
+    pace: paceSchema.optional(),
   })
   .superRefine((own, ctx) => {
     if (own.id !== undefined && own.name === undefined) {
       ctx.addIssue({code: 'custom', path: ['name'], message: 'give the voice a name as well, as under voice.voices: listings and logs show it'});
     }
-    if (own.id === undefined && own.name !== undefined) {
+    if (own.id !== undefined) return;
+    // What describes a voice belongs to the voice: without an id it is the default one, described under voice.voices.
+    const described: Record<'name' | 'pace', string> = {name: 'listed under its own name', pace: 'and its pace is set there'};
+    for (const key of ['name', 'pace'] as const) {
+      if (own[key] === undefined) continue;
       ctx.addIssue({
         code: 'custom',
-        path: ['name'],
-        message: "leave out the name too, or give the voice an id: without an id this is the default narrator's voice of the language (voice.voices), listed under its own name",
+        path: [key],
+        message: `leave out the ${key} too, or give the voice an id: without an id this is the default narrator's voice of the language (voice.voices), ${described[key]}`,
       });
     }
   });
@@ -232,6 +258,11 @@ export type Narrator = {
   /** The owner's note on how this narrator talks. Empty for the default narrator. */
   style: string;
   voice: {id: string; name: string};
+  /**
+   * How fast that voice speaks against the language's rate (src/core/timing.ts): what its scripts are budgeted and
+   * estimated at. 1 unless config/channel.json gives the voice a measured `pace`.
+   */
+  pace: number;
   /** What the voice service is sent with the text, besides the model and the seed. */
   settings: {stability: number; similarityBoost: number; style?: number; speed?: number};
 };
@@ -256,6 +287,7 @@ export function narratorFor(config: Config, personaId: string, language: Languag
       tone: 'teacher',
       style: '',
       voice: {id: voice.voices[language].id, name: voice.voices[language].name},
+      pace: voice.voices[language].pace ?? 1,
       settings: {stability: voice.stability, similarityBoost: voice.similarityBoost},
     };
   }
@@ -270,14 +302,15 @@ export function narratorFor(config: Config, personaId: string, language: Languag
   if (own === undefined) {
     throw new PersonaError(`The persona "${persona.id}" (${persona.name}) has no ${languageName(language)} voice in config/channel.json (voices.${language}).`);
   }
-  // Without an id of its own, the persona speaks with the default narrator's voice of the language, as it is now.
-  const spoken = own.id === undefined ? voice.voices[language] : {id: own.id, name: own.name ?? ''};
+  // Without an id of its own, the persona speaks with the default narrator's voice of the language, as it is now, at its pace.
+  const spoken = own.id === undefined ? voice.voices[language] : {id: own.id, name: own.name ?? '', pace: own.pace};
   return {
     persona: persona.id,
     name: persona.name,
     tone: persona.tone,
     style: persona.style ?? '',
     voice: {id: spoken.id, name: spoken.name},
+    pace: spoken.pace ?? 1,
     settings: {
       stability: own.stability ?? voice.stability,
       similarityBoost: own.similarityBoost ?? voice.similarityBoost,
@@ -289,6 +322,22 @@ export function narratorFor(config: Config, personaId: string, language: Languag
 
 /** The persona a storyboard names for a language, or "default" when it names none. */
 export const personaOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language): string => storyboard.persona?.[language] ?? DEFAULT_PERSONA;
+
+/**
+ * The pace a storyboard's narration in a language is read at: that of the voice of the narrator the storyboard
+ * names for it. A persona the config cannot voice counts as 1; that it cannot be voiced is reported on its own.
+ */
+export function narrationPace(config: Config, storyboard: Pick<Storyboard, 'persona'>, language: Language): number {
+  try {
+    return narratorFor(config, personaOf(storyboard, language), language).pace;
+  } catch (error) {
+    if (error instanceof PersonaError) return 1;
+    throw error;
+  }
+}
+
+/** `narrationPace` for a config, in the form the validator, the layout checks and the writer's review take it. */
+export const paceOf = (config: Config): PaceOf => (storyboard, language) => narrationPace(config, storyboard, language);
 
 /**
  * The narrator of a storyboard in one language. A persona the config cannot
@@ -479,8 +528,11 @@ export function narratorsOfTopic(
   ) as Record<Language, string>;
 }
 
-/** One language's narrator as the author of a storyboard needs to know it, or why the config cannot voice it. */
-export type NarratorSummary = {persona: string; name: string; tone: ToneId; style: string; voice: string} | {persona: string; problem: string};
+/**
+ * One language's narrator as the author of a storyboard needs to know it, or why the config cannot voice it. `pace`
+ * is the voice's: the narration is budgeted and estimated at it.
+ */
+export type NarratorSummary = {persona: string; name: string; tone: ToneId; style: string; voice: string; pace: number} | {persona: string; problem: string};
 
 /**
  * Who narrates each language of a topic (`narratorsOfTopic`), for someone about
@@ -501,7 +553,7 @@ export function topicNarrators(
     const id = cast[language];
     try {
       const narrator = narratorFor(config, id, language);
-      narrators[language] = {persona: id, name: narrator.name, tone: narrator.tone, style: narrator.style, voice: narrator.voice.name || narrator.voice.id};
+      narrators[language] = {persona: id, name: narrator.name, tone: narrator.tone, style: narrator.style, voice: narrator.voice.name || narrator.voice.id, pace: narrator.pace};
     } catch (error) {
       if (!(error instanceof PersonaError)) throw error;
       narrators[language] = {persona: id, problem: error.message};
@@ -516,7 +568,7 @@ export function topicNarrators(
 // ---------------------------------------------------------------------------
 
 const settingsInWords = (own: PersonaVoice): string =>
-  (['stability', 'similarityBoost', 'style', 'speed'] as const)
+  (['stability', 'similarityBoost', 'style', 'speed', 'pace'] as const)
     .filter((key) => own[key] !== undefined)
     .map((key) => `${key} ${own[key]}`)
     .join(', ');
@@ -543,7 +595,10 @@ export function rotationInWords(config: Config): string {
 export function describePersonas(config: Config): string[] {
   const {voice} = config;
   const lines = ['"default": the default narrator, teacher tone'];
-  for (const language of LANGUAGES) lines.push(`  ${language}  ${voice.voices[language].name || '(unnamed)'} (${voice.voices[language].id})`);
+  for (const language of LANGUAGES) {
+    const own = voice.voices[language];
+    lines.push(`  ${language}  ${own.name || '(unnamed)'} (${own.id})${own.pace !== undefined ? `  pace ${own.pace}` : ''}`);
+  }
   for (const persona of voice.personas ?? []) {
     lines.push(`"${persona.id}": ${persona.name}, ${persona.tone} tone${persona.style ? `. ${persona.style}` : ''}`);
     for (const language of LANGUAGES) {

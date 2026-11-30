@@ -22,6 +22,7 @@ import {formatIssues, validateStoryboard} from '../src/core/validate';
 import {brandFor, loadConfig} from '../src/pipeline/config';
 import {renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
+import {narrationPace, paceOf} from '../src/tts/persona';
 import {stageFor} from '../src/video/theme';
 
 const captions = process.argv.includes('--captions');
@@ -42,17 +43,19 @@ if (!isLanguage(language)) {
   process.exit(2);
 }
 
-const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')));
+const config = loadConfig();
+// Estimated at the pace of each narrator's voice, as validate and the previews estimate it.
+const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), {pace: paceOf(config)});
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
-const channel = brandFor(loadConfig(), language);
+const channel = brandFor(config, language);
 const brand = {...channel, burnCaptions: captions || channel.burnCaptions, template: template ?? channel.template};
 console.log(`Template: ${brand.template}${template ? '' : ", the channel's (config/channel.json)"}`);
 // Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
 // It is laid out on the stage these frames are drawn on: the shorter one when captions are burned in.
-const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand)});
+const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand), pace: paceOf(config)});
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
-const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language), {brand, episode: 1});
+const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language, narrationPace(config, result.storyboard, language)), {brand, episode: 1});
 for (const scene of props.scenes) {
   const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
   console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);

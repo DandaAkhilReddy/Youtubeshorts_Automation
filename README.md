@@ -71,6 +71,7 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 | `npm run yts -- topics [--next]` | The curriculum and what is published |
 | `npm run yts -- voices` / `credits` | Voices in your ElevenLabs account / credits left |
 | `npm run yts -- personas [--topic <id> --day <YYYY-MM-DD>]` | The narrator personas, their voices, the rotation and who narrates a topic (free) |
+| `npm run yts -- pace [--cache <dir>]` | How fast each voice speaks, measured from the takes in `.cache/tts`, and the `pace` to give it (free: reads files only) |
 | `npm run yts -- guide` | Prints the storyboard authoring guide |
 | `npm run studio` | Opens Remotion Studio to scrub through the animation |
 | `npm run check` | Typecheck and tests |
@@ -120,11 +121,13 @@ A template is one file of settings in `src/video/templates/`. Its drawing code i
 
 `config/channel.json` holds the voice per language:
 
-| Language | Default voice | Measured pace |
+| Language | Default voice | Rate scripts are written to |
 |---|---|---|
-| English | Mark - Natural Conversations | 15.8 chars/s |
-| Hindi | Bunty - Punchy, Crisp and Reel King | 14.7 chars/s |
-| Telugu | Srinu - Energetic, Confident Telugu | 14.7 chars/s |
+| English | Mark - Natural Conversations | 15.8 characters a second |
+| Hindi | Bunty - Punchy, Crisp and Reel King | 14.5 characters a second |
+| Telugu | Srinu - Energetic, Confident Telugu | 14.5 characters a second |
+
+The rates are in `src/core/languages.ts`. A voice that speaks faster or slower than its language's rate carries its own `pace` (see [A voice's own pace](#narrator-personas)).
 
 All use the `eleven_v4` model, the only current ElevenLabs family that speaks Telugu. To change a voice, put another voice id in `config/channel.json` (`npm run yts -- voices` lists the ones in your account; any Voice Library id works on a paid plan). Your own cloned voice works too; set `youtube.containsSyntheticMedia` according to YouTube's disclosure rules if you use a clone of a real person.
 
@@ -162,7 +165,7 @@ Both keys go inside `"voice"`. `tone` is `teacher` or `roast` (`src/llm/tone.ts`
 
 **Adding a voice from ElevenLabs.** Pick or make the voice in ElevenLabs: from the Voice Library (add it to My Voices), with Voice Design (describe it in words), or as a clone of your own voice (see [Your own voice](#your-own-voice)). For Hindi and Telugu choose voices that speak them with `eleven_v4`, the only family that speaks Telugu. `npm run yts -- voices` lists the voices in your account with their ids; put the id and a name under the persona's `voices.<language>`. A voice without an id (`{}`, or `{"stability": 0.35}` with a setting of its own) is the default narrator's voice of that language, so the persona follows `voice.voices` when you change it. Each voice may set `stability` (lower is more expressive and less predictable, which can suit a roast; the shared value is 0.5) and `similarityBoost`. The request also has `style` and `speed`, but ElevenLabs' v4 models do not use them, so with `eleven_v4` the config refuses them: a setting that does nothing would still record every narration again. A persona narrates only the languages it has a voice for; the default narrator speaks the others, in its own tone.
 
-**Measure a new voice before a rotation picks it.** Scripts are written to the measured pace of the default voices (the table in [Languages and voices](#languages-and-voices)), and a persona's voice is budgeted at that same pace. The 59-second timeline absorbs a voice a few percent faster or slower; much further out, a slower voice makes scripts run long, and the daily run then has them shortened and voiced again, a voice-over each time, while a faster one leaves a silent stretch at the end. So voice one narration per language with the new voice first (with your OK: about 800 credits each) and compare `narration.charsPerSecond` in that video's `report.json` with the table.
+**A voice's own pace.** Scripts are written to each language's rate (the table in [Languages and voices](#languages-and-voices)), and a voice that speaks faster or slower carries its own `pace`: its rate against the language's, such as `0.94` for a voice six percent slower. The writer's budget, `validate`'s 59-second estimate, the layout checks and a preview's timing all go by the pace of the voice that will read the narration, so a slow voice is written a shorter script rather than one that runs long and is shortened and voiced again, a voice-over each time, and a fast one a longer script rather than one that leaves a silent stretch at the end. `npm run yts -- pace` measures every voice that has takes in `.cache/tts`, for free: it reads the takes earlier voice-overs left there, sends nothing and writes nothing, and says where each voice is used and the pace to write on it, as in `"en": {"id": "<voice id>", "name": "Gravel", "pace": 0.94}` (or on the voice under `voice.voices`). A new voice has no takes yet, so voice one narration per language with it first (with your OK: about 800 credits each), then measure. Within a few percent of 1 a pace changes little, since the timeline absorbs that much. A persona voice without an id has the default voice's pace.
 
 **Rotation.** `voice.rotation` decides who narrates a topic:
 
@@ -182,7 +185,7 @@ The same topic on the same day always gets the same narrator, and from then on t
 
 **What the roast may and may not do.** It roasts decisions, never people: the single server, the missing health check, the retry loop without backoff, the shortcut the viewer is about to take. A short, deadpan jab where the picture earns one, at most two in a scene, then the real mechanism said straight, ending on the fix; a jab lands on something the picture shows, so the diagram never stands still for a joke. It never calls anyone a name, never jokes about a group or anyone's identity (juniors, managers, a country, a language, an accent, a gender, a religion), never mocks a real company, product, team or person, never swears or uses a slur, and never says something false as sarcasm, because a voice-over cannot be heard winking. The explanation stays complete and accurate within the same 59 seconds, and Hindi and Telugu keep their code-mixed style and their speaking rates. Three things hold it to that. The writer gets these rules with every narration. `validate`, which the writer, CI, the MCP tools and `produce` all run, refuses a storyboard however it was written if its narration, its on-screen text or its YouTube text has strong English profanity (spelled out, masked or inside a compound), one of the strongest Hindi or Telugu swear words, a name or an insult said to the viewers ("you guys are idiots"), or a name for whoever would do something ("only an idiot would"). A reassurance or a condition is not an insult: "it doesn't mean you're dumb" and "if you're new to this" pass. The lists in `src/core/forbidden.ts` are a short backstop, and the rest is left to the rules and to you. And nothing goes public before you have watched it, because uploads are private by default.
 
-**What it costs.** A voice-over costs about one credit per character: about 850 credits for an English video and about 780 for a Hindi or Telugu one. For one video a day on each language's channel that is the 2,400 credits a day and about 71,000 a month in [Costs](#costs); three a day on each channel, nine in all, would be three times that, over 210,000 a month, more than the Creator plan's 121,000. A persona does not change the price of a character, whichever voice reads it. What does cost is recording a narration again: changing the persona of a narration that has already been voiced, or changing a persona's voice or its settings, records each affected narration anew, and so does a voice whose pace keeps making scripts run long. Takes are kept by voice and settings, so switching back costs nothing while the old take is still in `.cache/tts`.
+**What it costs.** A voice-over costs about one credit per character: about 850 credits for an English video and about 780 for a Hindi or Telugu one. For one video a day on each language's channel that is the 2,400 credits a day and about 71,000 a month in [Costs](#costs); three a day on each channel, nine in all, would be three times that, over 210,000 a month, more than the Creator plan's 121,000. A persona does not change the price of a character, whichever voice reads it. What does cost is recording a narration again: changing the persona of a narration that has already been voiced, or changing a persona's voice or its settings, records each affected narration anew, and so does a slow voice without its measured `pace`, whose scripts keep running long. A pace itself changes no take: it only changes how long the next script is written. Takes are kept by voice and settings, so switching back costs nothing while the old take is still in `.cache/tts`.
 
 ### Your own voice
 
@@ -214,7 +217,7 @@ Or as a persona, which the rotation picks for the videos you choose. `eleven_v4`
 Before either:
 
 - Set `youtube.containsSyntheticMedia` to `true` in the same change. A cloned voice of a real person needs YouTube's altered or synthetic content label (`docs/YOUTUBE_SETUP.md`), and nothing turns it on by itself.
-- Measure its pace in each language you will use it for, as above: one voice-over each, about 800 credits.
+- Give it its pace in each language you will use it for: once it has narrated one video in a language (about 800 credits each, with your OK), `npm run yts -- pace` measures it from that take for free.
 - Takes are kept per voice, so a video already made with another voice is voiced again, about 800 credits, the next time it is produced, and `produce --cached` refuses it until then. Videos already published are not touched.
 
 ## Posting a week at a time, reviewed

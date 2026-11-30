@@ -639,7 +639,7 @@ Length is judged in characters of spoken text: cue markers do not count, spaces 
 
 ${budgetTable()}
 
-The table is for a storyboard with ${TYPICAL_SCENES} scenes. Each scene break adds a short pause, so fewer scenes leave room for a few more characters. The validator does the exact sum and reports the estimate in seconds.
+The table is for a storyboard with ${TYPICAL_SCENES} scenes. Each scene break adds a short pause, so fewer scenes leave room for a few more characters. The validator does the exact sum and reports the estimate in seconds, at the pace of the voice that reads the narration: a voice measured faster or slower than the rate here has its own pace in \`config/channel.json\`, and a request for its narration gives the budget at that pace. Writing by hand, \`npm run yts -- personas --topic <topicId>\` and the MCP tool \`narrators\` say each narrator's pace: multiply the table's numbers by it.
 
 - Count before you finish. A script that runs long is the most common reason a storyboard is sent back. A first draft tends to run long: write to the word count, then cut.
 ${tighterLanguages}
