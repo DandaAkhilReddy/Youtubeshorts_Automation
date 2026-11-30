@@ -1,0 +1,885 @@
+{
+  "schemaVersion": 1,
+  "topicId": "evals-fix-tool-descriptions",
+  "title": "Evals Fix Tool Descriptions",
+  "kicker": "Evals",
+  "hook": "Eval failed. Blame the model?",
+  "scenes": [
+    {
+      "id": "fail",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "run",
+            "failed"
+          ],
+          [
+            "srch",
+            "get",
+            "you"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "run",
+            "kind": "worker",
+            "label": "Eval Run"
+          },
+          {
+            "id": "failed",
+            "kind": "file",
+            "label": "Failed Cases"
+          },
+          {
+            "id": "srch",
+            "kind": "tool",
+            "label": "search_orders",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          }
+        ],
+        "edges": [
+          {
+            "from": "run",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "run",
+            "to": "failed"
+          },
+          {
+            "from": "failed",
+            "to": "you"
+          },
+          {
+            "from": "you",
+            "to": "get"
+          },
+          {
+            "from": "get",
+            "to": "run",
+            "both": true
+          },
+          {
+            "from": "srch",
+            "to": "run",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "srch",
+              "get"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "eval",
+            "do": "send",
+            "path": [
+              "run",
+              "llm"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "llm",
+              "run"
+            ],
+            "count": 3,
+            "color": "red"
+          },
+          {
+            "at": "three",
+            "do": "send",
+            "path": [
+              "run",
+              "failed"
+            ],
+            "count": 3,
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "wrong",
+            "do": "highlight",
+            "ids": [
+              "srch"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "wrong",
+            "do": "pulse",
+            "ids": [
+              "srch"
+            ]
+          },
+          {
+            "at": "right",
+            "do": "highlight",
+            "ids": [
+              "get"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "swap",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "swap",
+            "do": "badge",
+            "id": "llm",
+            "text": "swap?",
+            "color": "amber"
+          },
+          {
+            "at": "read",
+            "do": "badge",
+            "id": "llm",
+            "text": ""
+          },
+          {
+            "at": "read",
+            "do": "send",
+            "path": [
+              "failed",
+              "you"
+            ],
+            "label": "transcripts",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your {eval}eval just {back}failed {three}three cases: each time the model {wrong}picked search orders where you {right}expected get order. Before you {swap}swap the model, {read}read the failed cases."
+      }
+    },
+    {
+      "id": "read",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "run",
+            "failed"
+          ],
+          [
+            "srch",
+            "get",
+            "you"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "run",
+            "kind": "worker",
+            "label": "Eval Run"
+          },
+          {
+            "id": "failed",
+            "kind": "file",
+            "label": "Failed Cases"
+          },
+          {
+            "id": "srch",
+            "kind": "tool",
+            "label": "search_orders",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          }
+        ],
+        "edges": [
+          {
+            "from": "run",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "run",
+            "to": "failed"
+          },
+          {
+            "from": "failed",
+            "to": "you"
+          },
+          {
+            "from": "you",
+            "to": "get"
+          },
+          {
+            "from": "get",
+            "to": "run",
+            "both": true
+          },
+          {
+            "from": "srch",
+            "to": "run",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "srch",
+              "get"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "pair",
+            "do": "highlight",
+            "ids": [
+              "srch",
+              "get"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "pair",
+            "do": "pulse",
+            "ids": [
+              "srch",
+              "get"
+            ]
+          },
+          {
+            "at": "prompts",
+            "do": "store",
+            "id": "failed",
+            "text": "order #42 status"
+          },
+          {
+            "at": "one",
+            "do": "clear"
+          },
+          {
+            "at": "one",
+            "do": "highlight",
+            "ids": [
+              "get"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "They show {pair}which two tools the model confuses, and what the {prompts}prompts looked like: each asks for {one}one order by its ID."
+      }
+    },
+    {
+      "id": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "run",
+            "failed"
+          ],
+          [
+            "srch",
+            "get",
+            "you"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "run",
+            "kind": "worker",
+            "label": "Eval Run"
+          },
+          {
+            "id": "failed",
+            "kind": "file",
+            "label": "Failed Cases"
+          },
+          {
+            "id": "srch",
+            "kind": "tool",
+            "label": "search_orders",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          }
+        ],
+        "edges": [
+          {
+            "from": "run",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "run",
+            "to": "failed"
+          },
+          {
+            "from": "failed",
+            "to": "you"
+          },
+          {
+            "from": "you",
+            "to": "get"
+          },
+          {
+            "from": "get",
+            "to": "run",
+            "both": true
+          },
+          {
+            "from": "srch",
+            "to": "run",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "srch",
+              "get"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "failed",
+            "text": "order #42 status"
+          },
+          {
+            "at": "vague",
+            "do": "pulse",
+            "ids": [
+              "srch",
+              "get"
+            ]
+          },
+          {
+            "at": "overlap",
+            "do": "highlight",
+            "ids": [
+              "srch",
+              "get"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "param",
+            "do": "badge",
+            "id": "get",
+            "text": "order?",
+            "color": "amber"
+          },
+          {
+            "at": "both",
+            "do": "clear"
+          },
+          {
+            "at": "both",
+            "do": "set",
+            "id": "srch",
+            "sub": "gets orders",
+            "color": "red"
+          },
+          {
+            "at": "both",
+            "do": "set",
+            "id": "get",
+            "sub": "gets orders",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The usual causes are a {vague}vague description, two tools that {overlap}overlap, or an {param}unclear parameter name, and here {both}both descriptions just say gets orders."
+      }
+    },
+    {
+      "id": "fix",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "run",
+            "failed"
+          ],
+          [
+            "srch",
+            "get",
+            "you"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "run",
+            "kind": "worker",
+            "label": "Eval Run"
+          },
+          {
+            "id": "failed",
+            "kind": "file",
+            "label": "Failed Cases"
+          },
+          {
+            "id": "srch",
+            "kind": "tool",
+            "label": "search_orders",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          }
+        ],
+        "edges": [
+          {
+            "from": "run",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "run",
+            "to": "failed"
+          },
+          {
+            "from": "failed",
+            "to": "you"
+          },
+          {
+            "from": "you",
+            "to": "get"
+          },
+          {
+            "from": "get",
+            "to": "run",
+            "both": true
+          },
+          {
+            "from": "srch",
+            "to": "run",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "srch",
+              "get"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "failed",
+            "text": "order #42 status"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srch",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "get",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "get",
+            "text": "order?",
+            "color": "amber"
+          },
+          {
+            "at": "rewrite",
+            "do": "send",
+            "path": [
+              "you",
+              "get"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "rewrite",
+            "do": "set",
+            "id": "get",
+            "sub": "1 order by ID",
+            "color": "green"
+          },
+          {
+            "at": "rewrite",
+            "do": "note",
+            "text": "Get one order by ID. Not for search.",
+            "color": "green"
+          },
+          {
+            "at": "when",
+            "do": "highlight",
+            "ids": [
+              "get"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "not",
+            "do": "pulse",
+            "ids": [
+              "srch"
+            ]
+          },
+          {
+            "at": "args",
+            "do": "badge",
+            "id": "get",
+            "text": ""
+          },
+          {
+            "at": "args",
+            "do": "pulse",
+            "ids": [
+              "get"
+            ]
+          },
+          {
+            "at": "merge",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "merge",
+            "do": "note",
+            "text": "Or merge them, or prefix names",
+            "color": "amber"
+          },
+          {
+            "at": "prefix",
+            "do": "pulse",
+            "ids": [
+              "srch",
+              "get"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "So {rewrite}rewrite get order's description: what it does, {when}when to use it, {not}when not to, and what each {args}parameter means. Or change the tools: {merge}merge two that overlap, or {prefix}prefix names with their service."
+      }
+    },
+    {
+      "id": "rerun",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "run",
+            "failed"
+          ],
+          [
+            "srch",
+            "get",
+            "you"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "run",
+            "kind": "worker",
+            "label": "Eval Run"
+          },
+          {
+            "id": "failed",
+            "kind": "file",
+            "label": "Failed Cases"
+          },
+          {
+            "id": "srch",
+            "kind": "tool",
+            "label": "search_orders",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order",
+            "sub": "gets orders",
+            "color": "blue"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          }
+        ],
+        "edges": [
+          {
+            "from": "run",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "run",
+            "to": "failed"
+          },
+          {
+            "from": "failed",
+            "to": "you"
+          },
+          {
+            "from": "you",
+            "to": "get"
+          },
+          {
+            "from": "get",
+            "to": "run",
+            "both": true
+          },
+          {
+            "from": "srch",
+            "to": "run",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "srch",
+              "get"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "get",
+            "sub": "1 order by ID",
+            "color": "green"
+          },
+          {
+            "at": "rerun",
+            "do": "send",
+            "path": [
+              "get",
+              "run",
+              "llm"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "rerun",
+            "do": "send",
+            "path": [
+              "srch",
+              "run",
+              "llm"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "llm",
+              "run"
+            ],
+            "count": 3,
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "pass",
+            "do": "highlight",
+            "ids": [
+              "get"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "pass",
+            "do": "badge",
+            "id": "failed",
+            "text": "none",
+            "color": "green"
+          },
+          {
+            "at": "small",
+            "do": "pulse",
+            "ids": [
+              "get"
+            ]
+          },
+          {
+            "at": "results",
+            "do": "pulse",
+            "ids": [
+              "run",
+              "failed"
+            ]
+          },
+          {
+            "at": "loop",
+            "do": "clear"
+          },
+          {
+            "at": "loop",
+            "do": "highlight",
+            "ids": [
+              "run>failed",
+              "failed>you",
+              "you>get",
+              "get>run"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Then {rerun}rerun the same eval and compare: same {model}model, and {pass}those three now pass. {small}Small description changes can move {results}results a lot, so {loop}measure instead of guessing."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "The model wasn't the problem. The description was | Tool Descriptions",
+      "description": "Your eval fails three cases: each time the model picks search_orders where you expected get_order. Before you swap the model, read the failed cases: they show which two tools it confuses and what the prompts looked like. The usual causes are a vague description, two tools that overlap, or an unclear parameter name. So rewrite the description your server returns in tools/list: what the tool does, when to use it, when not to, and what each parameter means. Or change the tools themselves: merge two that overlap, or prefix names with their service. Then rerun the same eval and compare, because small description changes can move results a lot.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "tool descriptions",
+        "tool calling",
+        "function calling",
+        "tool selection",
+        "llm evals",
+        "agent evaluation",
+        "mcp tools",
+        "ai agents",
+        "evals"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#evals",
+        "#aiagents"
+      ]
+    }
+  }
+}
