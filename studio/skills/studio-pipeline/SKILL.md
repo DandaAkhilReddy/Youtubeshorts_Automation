@@ -56,7 +56,7 @@ Every finished video is exactly 59.000 seconds: 1770 frames at 30 fps, 1080x1920
 | Path | What it is | Who writes it |
 |---|---|---|
 | `content/curriculum.json` | The ordered topics; a topic's position is its episode number | The CEO puts a change on the week's branch of the fork, inside an approved plan; the owner merges it |
-| `content/storyboards/<topic>.json` | One storyboard per topic, all three languages | The Writer and the Designer save it here; the Judge puts the checked version on the week's branch; the owner merges it |
+| `content/storyboards/<topic>.json` | One storyboard per topic, in every language the channels publish in (`languages` in `config/channel.json`) | The Writer and the Designer save it here; the Judge puts the checked version on the week's branch; the owner merges it |
 | `content/ledger.json` | What has been published | The publishing workflows only |
 | `content/weeks/` | The weekly schedule records and `overrides.json`, once the weekly automation is in the repository | The weekly workflows; `overrides.json` comes from the CEO through the week's branch |
 | `out/<topic>/<lang>/stills/` and `preview/` | Preview frames and previews without a voice | Anyone, free |

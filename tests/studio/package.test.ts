@@ -106,6 +106,33 @@ describe('the agents instructions', () => {
   });
 });
 
+describe('the languages the Writer, the Designer and the Judge work in', () => {
+  // The channels publish in the `languages` of config/channel.json, English alone for now. A storyboard then has no Hindi or
+  // Telugu narration, and preview_frames refuses a language a storyboard lacks: a step that asks for all three fails.
+  const agents = ['writer', 'designer', 'judge'];
+  const followed = [
+    ...new Set(
+      agents.flatMap((slug) => {
+        const file = `studio/agents/${slug}/AGENTS.md`;
+        return [file, ...(readMarkdown(file).front.skills as string[]).map((skill) => `studio/skills/${skill}/SKILL.md`)];
+      }),
+    ),
+  ];
+  const capabilities = (slug: string): string => String(asMap(asMap(paperclipYaml().agents, 'agents')[slug], slug).capabilities);
+
+  it('are never all three by rule: not in their instructions, their skills or their capabilities', () => {
+    const allThree = /all three languages|English, Hindi and Telugu|`hi` and `te`/;
+    for (const file of followed) expect(read(file), file).not.toMatch(allThree);
+    for (const slug of agents) expect(capabilities(slug), slug).not.toMatch(allThree);
+  });
+
+  it('are the languages the channels publish in, in the words the agents use', () => {
+    const named = ['studio/agents/writer/AGENTS.md', 'studio/agents/designer/AGENTS.md', ...['frame-review', 'storyboard-writing', 'first-frame-and-thumbnail', 'studio-pipeline'].map((skill) => `studio/skills/${skill}/SKILL.md`)];
+    for (const file of named) expect(read(file), file).toMatch(/the channels publish in[^\n]*`languages` in `config\/channel\.json`/);
+    for (const slug of ['writer', 'judge']) expect(capabilities(slug), slug).toMatch(/in every language the channels publish in \(English alone for now\)/);
+  });
+});
+
 describe('the owner guide', () => {
   const guide = read('docs/PAPERCLIP.md');
 
