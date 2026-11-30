@@ -245,10 +245,8 @@
             "do": "send",
             "path": [
               "convo",
-              "host",
-              "llm"
-            ],
-            "label": "chat + tools"
+              "host"
+            ]
           },
           {
             "at": "tools",
@@ -256,6 +254,15 @@
             "ids": [
               "server"
             ]
+          },
+          {
+            "at": "tools",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "chat + tools"
           },
           {
             "at": "call",
@@ -461,7 +468,7 @@
             "at": "conv",
             "do": "store",
             "id": "convo",
-            "text": "at depot, Fri"
+            "text": "delayed to Fri"
           }
         ]
       },
@@ -572,7 +579,7 @@
             "at": "@start",
             "do": "store",
             "id": "convo",
-            "text": "at depot, Fri"
+            "text": "delayed to Fri"
           },
           {
             "at": "@start",
@@ -746,7 +753,7 @@
             "at": "@start",
             "do": "store",
             "id": "convo",
-            "text": "at depot, Fri"
+            "text": "delayed to Fri"
           },
           {
             "at": "adds",
@@ -902,7 +909,7 @@
             "at": "@start",
             "do": "store",
             "id": "convo",
-            "text": "at depot, Fri"
+            "text": "delayed to Fri"
           },
           {
             "at": "risky",
@@ -955,7 +962,7 @@
   "youtube": {
     "en": {
       "title": "One question, three model calls | The Agent Loop",
-      "description": "You ask your agent one question, and it calls the model three times. That is the agent loop: the host sends the model the conversation and the tool definitions, sends each tool call the model asks for to the MCP server as tools/call, adds the result to the conversation and calls the model again, until the model answers without asking for a tool. Every turn adds tokens and time, so a good host caps the turns and asks you before a risky call, such as a refund.\n\nOne concept per video, explained with an animated diagram.",
+      "description": "You ask your agent whether order 42 is late, and it calls the model three times. That is the agent loop: the host sends the model the conversation and the tool definitions, sends each tool call the model asks for to the MCP server as tools/call, adds the result to the conversation and calls the model again, until the model answers without asking for a tool. Every turn adds tokens and time, so a good host caps the turns, and before a risky call, such as a refund, it asks you first.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "ai agents",
         "agent loop",
@@ -969,8 +976,8 @@
       ],
       "hashtags": [
         "#systemdesign",
-        "#aiagents",
-        "#llm"
+        "#agentloop",
+        "#aiagents"
       ]
     }
   }
