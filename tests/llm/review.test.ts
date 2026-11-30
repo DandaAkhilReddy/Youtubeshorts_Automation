@@ -267,6 +267,37 @@ describe('reviewStoryboard', () => {
     );
   });
 
+  it('names the marker of a shared word that can move without passing another, so the markers keep the order of the English', () => {
+    const still = (path: string, advice: string): RegExp =>
+      new RegExp(
+        `^IMPROVE ${path.replace(/[[\].]/g, '\\$&')}: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `${advice.replace(/[{}]/g, '\\$&')}, keeping the markers in the order of the English \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      );
+    // The Hindi of "takeaway" says {three} and {four} on one word, and nothing new happens from there to the end of the
+    // voice. {three} cannot go later without passing {four}: it is {four} that can.
+    const shared = (text: string): Storyboard =>
+      edit((b) => {
+        b.scenes[3]!.narration.hi = text;
+      });
+    const sentences = narration('hi').split('. ');
+    const together = [sentences[0], sentences[1], sentences[2]!.replace('{three}', '{three}{four}'), sentences[3]!.replace('{four}', '')].join('. ');
+    expect(report(shared(together), ['en', 'te'])).toBe('');
+    expect(report(shared(together))).toMatch(still('scenes[3].narration.hi', 'Put {four} on a later word'));
+    // Followed, the advice brings the markers back in order and the stretch to an end; the other would break the order.
+    expect(report(shared(together.replace('{three}{four}', '{three}').replace(/\. ([^.]+)\.$/, '. {four}$1.')))).toBe('');
+    expect(report(shared(together.replace(/\{three\}\{four\}(\S+) /, '{four}$1 {three}')))).toMatch(/^ERROR scenes\[3\]\.narration\.hi: the cue markers must come in the same order as in the English narration/);
+
+    // The same at the end of a stretch, where the first of the markers is the one that can come sooner, whatever the
+    // order the steps are listed in: here "spread" lists the step of {four} before that of {three}.
+    const sooner = edit((b) => {
+      const visual = b.scenes[1]!.visual;
+      if (visual.type === 'diagram') visual.steps = [visual.steps![0]!, visual.steps![1]!, visual.steps![3]!, visual.steps![2]!];
+      b.scenes[1]!.narration.hi = [sentences[0], sentences[1], sentences[2]!.replace('{three}', ''), sentences[3]!.replace('{four}', '{three}{four}')].join('. ');
+    });
+    expect(report(sooner, ['en', 'te'])).toBe('');
+    expect(report(sooner)).toMatch(still('scenes[1].narration.hi', 'Put {three} on an earlier word'));
+  });
+
   it('names both markers of a stretch that runs into a later scene when both can move, with the scene of the other one', () => {
     // As above, and the Hindi of "failure" also puts its {one} on the last word of its sentence.
     const board = carriedIntoFailure();

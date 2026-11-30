@@ -315,6 +315,18 @@ function wordOf(clock: SceneClock, seconds: number): number {
 const ADD_A_STEP = 'Add a cue marker and a step in that stretch so every sentence shows something';
 
 /**
+ * The marker to move to end or start a still stretch at `moment`, which other markers can share a word with: the last
+ * of them in this language's narration of its scene, to put on a later word, or the first, to put on an earlier one.
+ * Moving any other would take it past one that stays, out of the order of the English.
+ */
+function markerAt(storyboard: Storyboard, language: Language, clocks: SceneClock[], moment: Moment, last: boolean): string | undefined {
+  const clock = clocks[moment.scene]!;
+  const sharing = new Set(clock.steps.flatMap((seconds, index) => (seconds !== undefined && clock.seen[index] && Math.abs(seconds - moment.seconds) < 1e-6 && clock.cues[index] !== undefined ? [clock.cues[index]!] : [])));
+  const order = parseNarration(storyboard.scenes[moment.scene]!.narration[language] ?? '').order.filter((cue) => sharing.has(cue));
+  return (last ? order[order.length - 1] : order[0]) ?? moment.cue;
+}
+
+/**
  * Where a stretch with nothing new on screen is mended, given the moments that start and end it, and
  * what to do about it.
  *
@@ -330,7 +342,8 @@ const ADD_A_STEP = 'Add a cue marker and a step in that stretch so every sentenc
  * Cues belong to their scene, so a marker can come sooner only if a word of its scene comes before it,
  * and later only if one comes after it. A stretch that runs into a later scene ends on the first marker
  * of that scene, which often sits on its first word; the marker that starts the stretch is then named
- * too, or instead.
+ * too, or instead. Where markers share a word, the one named is the one that can move without passing
+ * another.
  */
 function quietPlace(
   storyboard: Storyboard,
@@ -347,8 +360,8 @@ function quietPlace(
   if (longestStill(english.events, secondsOn(english.clocks, from), secondsOn(english.clocks, to)) > MAX_QUIET_S) return {...picture, lead};
 
   const narration = (scene: number): string => `scenes[${scene}].narration.${language}`;
-  const sooner = to.cue !== undefined && wordOf(clocks[to.scene]!, to.seconds) > 0 ? to.cue : null;
-  const later = from.cue !== undefined && wordOf(clocks[from.scene]!, from.seconds) < clocks[from.scene]!.words.length - 1 ? from.cue : null;
+  const sooner = to.cue !== undefined && wordOf(clocks[to.scene]!, to.seconds) > 0 ? markerAt(storyboard, language, clocks, to, false)! : null;
+  const later = from.cue !== undefined && wordOf(clocks[from.scene]!, from.seconds) < clocks[from.scene]!.words.length - 1 ? markerAt(storyboard, language, clocks, from, true)! : null;
   if (sooner !== null && later !== null && to.scene !== from.scene) {
     return {
       path: narration(from.scene),
