@@ -79,7 +79,7 @@ export function cardText(o: {w: number; h: number; icon: number; lines: readonly
 }
 
 /** The metrics of the face `labelSetting` sets a label in. */
-const labelFace = (fontFamily: string): FontName => (theme.labelFace && fontFamily === theme.labelFace.family ? theme.labelFace.metrics : 'latin');
+export const labelFace = (fontFamily: string): FontName => (theme.labelFace && fontFamily === theme.labelFace.family ? theme.labelFace.metrics : 'latin');
 
 /** How NodeCard sets the text of a card in a box `w` x `h` (sizes, icon, face), and where it puts it (`cardText`). */
 export function nodeCardText(o: {w: number; h: number; scale: number; label: string; sub?: string; labelMax?: number}): {fitted: Fitted; subSize: number; icon: number; setting: ReturnType<typeof labelSetting>; place: TextPlace} {

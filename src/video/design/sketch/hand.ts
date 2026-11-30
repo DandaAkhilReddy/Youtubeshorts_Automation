@@ -22,8 +22,8 @@ export const boilOf = (frame: number): number => (((Math.floor(frame / BOIL_FRAM
 
 /**
  * A stroke: its SVG path data and roughly how long it is, for drawing it in with a dash. A stroke kept in a room
- * also has `line`: points along the middle of the stroke as it is drawn, a pixel or so apart, a few where it is
- * drawn as a smooth curve (see `keptCurve`).
+ * also has `line`: points along the middle of the stroke as it is drawn, no more than a pixel apart (see
+ * `keptCurve`), so that the straight pieces between them stray from it by a few hundredths of a pixel at most.
  */
 export type Stroke = {d: string; length: number; line?: Point[]};
 
@@ -260,14 +260,76 @@ export function movedInRoom(p: Point, out: Point, push: number, room: Room, slac
   return {x: Math.min(room.w - edge, Math.max(edge, p.x + out.x * push)), y: Math.min(room.h - edge, Math.max(edge, p.y + out.y * push))};
 }
 
-/** How fast a stroke that has to make way eases out and back, in px out per px along it: no steps, as a careful hand. */
+/** How fast a stroke that has to make way eases out and back at most, in px out per px along it. */
 export const EASE = 0.35;
+/**
+ * How sharply the way a stroke is moved may bend, at most, per px along it: where it starts to ease out, where it
+ * stops, and over what it keeps clear of, the move bends no more sharply than a circle of 1 / EASE_BEND px (20 px),
+ * about as round as the corners of the box.
+ */
+export const EASE_BEND = 0.05;
+
+/**
+ * How far each point of a stroke moves out, given how far it has to (`need`, at `along` px along the stroke, in
+ * order): the least smooth curve over the needs that rises and falls by no more than `EASE` px per px and bends no
+ * more sharply than `EASE_BEND`, so that a stroke that has to make way swings round what it keeps clear of without a
+ * corner anywhere, as a careful hand's would. It is built in two steps. Every need is spread into a hill with a round
+ * top (an arc of that bend) and straight sides falling at `EASE`, and at every point the highest hill is taken: that
+ * has no sharp top, but a fold where two hills meet, or a hill meets the board. Then every fold is filled with an arc
+ * of the same bend: at every point, the least height an upward arc of that bend can pass through while it stays over
+ * the hills everywhere (a closing, in the terms of image processing). Both steps only ever raise the curve, so every
+ * point moves at least its need. Both are worked out at the points given, a pixel or so apart, not between them,
+ * so the slopes and bends between those points can come out a little over those bounds: by a twentieth and a tenth
+ * at most, over thousands of made-up stretches of a stroke.
+ */
+export function easedPush(along: readonly number[], need: readonly number[]): number[] {
+  const n = along.length;
+  // Where a hill's round top turns into its straight sides, either side of its middle, and how far down it is there.
+  const round = EASE / EASE_BEND;
+  const drop = (x: number): number => (Math.abs(x) <= round ? (EASE_BEND * x * x) / 2 : EASE * Math.abs(x) - (EASE * round) / 2);
+  const hills = new Array<number>(n).fill(0);
+  for (let j = 0; j < n; j++) {
+    const height = need[j]!;
+    if (!(height > 0)) continue;
+    // Beyond this the hill is below the board.
+    const reach = height / EASE + round / 2;
+    for (let i = j; i < n && along[i]! - along[j]! < reach; i++) hills[i] = Math.max(hills[i]!, height - drop(along[i]! - along[j]!));
+    for (let i = j - 1; i >= 0 && along[j]! - along[i]! < reach; i--) hills[i] = Math.max(hills[i]!, height - drop(along[j]! - along[i]!));
+  }
+  const top = Math.max(0, ...hills);
+  if (top <= 0) return hills;
+  // An arc of this bend rises `top` px over this many px: no point further away can change what a point gets, and a
+  // point further than that from every hill stays on the board.
+  const span = Math.sqrt((2 * top) / EASE_BEND);
+  const first = hills.findIndex((height) => height > 0);
+  const last = n - 1 - [...hills].reverse().findIndex((height) => height > 0);
+  let from = first;
+  while (from > 0 && along[first]! - along[from - 1]! <= span) from--;
+  let to = last;
+  while (to < n - 1 && along[to + 1]! - along[last]! <= span) to++;
+  /** `pick` of each point's value and its neighbours' within `span` (only those from `from` to `to`), each raised by `arc` of the distance. */
+  const sweep = (values: readonly number[], pick: (a: number, b: number) => number, arc: (distance: number) => number): number[] =>
+    values.map((value, i) => {
+      if (i < from || i > to) return value;
+      let best = value;
+      for (let j = i + 1; j <= to && along[j]! - along[i]! <= span; j++) best = pick(best, values[j]! + arc(along[j]! - along[i]!));
+      for (let j = i - 1; j >= from && along[i]! - along[j]! <= span; j--) best = pick(best, values[j]! + arc(along[i]! - along[j]!));
+      return best;
+    });
+  // The highest a downward arc over each point reaches from the hills (outside the stretch, from the board, which is
+  // lower than the point's own height)...
+  const reached = sweep(hills, Math.max, (distance) => (-EASE_BEND * distance * distance) / 2);
+  // ...then the lowest an upward arc through it can be while it stays over that, the board outside the stretch
+  // included: an arc through the nearest point of the board outside it, at its least.
+  const outside = (i: number): number => Math.min(from > 0 ? along[i]! - along[from - 1]! : Infinity, to < n - 1 ? along[to + 1]! - along[i]! : Infinity);
+  return sweep(reached, Math.min, (distance) => (EASE_BEND * distance * distance) / 2).map((value, i) => (i < from || i > to ? value : Math.min(value, (EASE_BEND * outside(i) ** 2) / 2)));
+}
 
 /**
  * The smooth curve through `points` (as `smooth` draws it), kept in `room`. It is checked every pixel or so: where the
  * stroke's ink would come within `room.clear` of a box it keeps clear of, it has to move out along `normals` (the way
- * out of the box at each point) by `pushNeeded`, and the move eases in and out along the stroke by `EASE`, so the
- * stroke swings round what it keeps clear of rather than stepping; then nothing is let out of its own box. It loses
+ * out of the box at each point) by `pushNeeded`, and the move eases in and out along the stroke (`easedPush`), so
+ * the stroke swings round what it keeps clear of without a corner; then nothing is let out of its own box. It loses
  * its waver there, as a careful hand's line would. Pieces of the curve where nothing moves are drawn exactly as
  * `smooth` draws them; a piece where something moves is drawn through its checked points.
  */
@@ -312,10 +374,8 @@ function keptCurve(points: readonly Point[], normals: readonly Point[], room: Ro
       samples.push(sampleAt(i, t, before ? before.along + Math.hypot(p.x - before.p.x, p.y - before.p.y) : 0));
     }
   });
-  // The least push every sample takes: its own need, and its neighbours' falling off by `EASE` per px between them.
-  const push = samples.map((sample) => sample.need);
-  for (let k = 1; k < samples.length; k++) push[k] = Math.max(push[k]!, push[k - 1]! - EASE * (samples[k]!.along - samples[k - 1]!.along));
-  for (let k = samples.length - 2; k >= 0; k--) push[k] = Math.max(push[k]!, push[k + 1]! - EASE * (samples[k + 1]!.along - samples[k]!.along));
+  // The push every sample takes: its own need at least, eased in and out smoothly along the stroke.
+  const push = samples.some((sample) => sample.need > 0) ? easedPush(samples.map((sample) => sample.along), samples.map((sample) => sample.need)) : samples.map(() => 0);
   const placed = samples.map((sample, k) => movedInRoom(sample.p, sample.out, push[k]!, room));
   const movedAt = placed.map((q, k) => Math.abs(q.x - samples[k]!.p.x) > 1e-9 || Math.abs(q.y - samples[k]!.p.y) > 1e-9);
 
@@ -334,8 +394,11 @@ function keptCurve(points: readonly Point[], normals: readonly Point[], room: Ro
     if (!moved) {
       const [, c1, c2, end] = curve;
       pieces.push(`C ${f(c1.x)} ${f(c1.y)}, ${f(c2.x)} ${f(c2.y)}, ${f(end.x)} ${f(end.y)}`);
-      line.push(...ownPlaced.slice(1));
-      length += polylineLength(ownPlaced);
+      // Its line: points of the curve no more than a pixel apart (the curve is no longer than its control polygon).
+      const count = Math.max(1, Math.ceil(polylineLength(curve)));
+      const along = Array.from({length: count}, (_, j) => bezierAt(curve, (j + 1) / count));
+      line.push(...along);
+      length += polylineLength([curve[0], ...along]);
       return;
     }
     // Where moving them spread two neighbours more than a pixel apart, the points between are placed too.

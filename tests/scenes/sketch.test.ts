@@ -17,7 +17,7 @@ import {design} from '../../src/video/design';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {HAND_LEAST, handSetting} from '../../src/video/design/sketch/faces';
 import {SketchGroupFrame, sketchGroupTitle} from '../../src/video/design/sketch/GroupFrame';
-import {BOIL_FRAMES, boilOf, handDash, type Stroke} from '../../src/video/design/sketch/hand';
+import {BOIL_FRAMES, EASE, EASE_BEND, boilOf, easedPush, handDash, handLoop, type Stroke} from '../../src/video/design/sketch/hand';
 import {CLEAR, FIRST_PASS, FLICK_BEND, FLICK_GAP, OUTLINE_BAND, SECOND_LIT, SECOND_PASS, SketchShell, UNDERLINE, flickStrokes, keepOut, shellStrokes, underlineAt, underlineBox, washPatch} from '../../src/video/design/sketch/Shell';
 import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design/sketch/Wire';
 import {labelLoop} from '../../src/video/design/sketch/Writing';
@@ -28,6 +28,7 @@ import {FACE_INK, INK_ROUNDING, NodeCard, labelSetting, lineInk, nodeCardText} f
 import {seedOf, unit} from '../../src/video/kit/seed';
 import {CALLOUT_CHROME, calloutFontSize, calloutMaxWidth, textWidth, type FontName} from '../../src/video/kit/text';
 import {ARROW_HEAD, GROUP_TITLE_SPACING, dataRowBox, edgeLabelBox, groupTitleBox, layoutDiagram, messageLabelBox, nodeTexts, noteBox} from '../../src/video/scenes/diagram/layout';
+import {LaneLabel, laneText} from '../../src/video/scenes/log/LaneLabel';
 import {layoutLog} from '../../src/video/scenes/log/layout';
 import {layoutRing} from '../../src/video/scenes/ring/layout';
 import {layoutSequence} from '../../src/video/scenes/sequence/layout';
@@ -200,15 +201,11 @@ describe('the sketch box', () => {
   /** How far a point is from a box: 0 on it or inside it. */
   const away = (p: Point, b: Box): number => Math.hypot(Math.max(b.cx - b.w / 2 - p.x, 0, p.x - b.cx - b.w / 2), Math.max(b.cy - b.h / 2 - p.y, 0, p.y - b.cy - b.h / 2));
 
-  /** A box as a layout makes it, the text in it as NodeCard (or LaneLabel) hands it to the shell, and a seed. */
-  type Case = {what: string; scene: string; w: number; h: number; scale: number; seed: number; text: CardShellProps['text']; label: string; sub?: string; labelMax?: number};
-
-  /** What LaneLabel hands the shell for a lane without an icon: where its label stands, and no boxes of ink. */
-  const laneText = (w: number, h: number, label: string, labelMax: number): CardShellProps['text'] => {
-    const fitted = fitCardText(label, w, undefined, {labelMax}).label;
-    const lines = fitted.lines.length * fitted.fontSize * CARD.lineHeight;
-    return {top: (h - lines) / 2, bottom: (h + lines) / 2};
-  };
+  /**
+   * A box as a layout makes it, the text in it as NodeCard (or, for the block of a lane without an icon, LaneLabel)
+   * hands it to the shell, and a seed.
+   */
+  type Case = {what: string; id: string; scene: string; lane: boolean; w: number; h: number; scale: number; seed: number; text: CardShellProps['text']; label: string; sub?: string; labelMax?: number};
 
   /** Every box the layouts make for the committed storyboards and the fixtures, with every text it shows, at the seed it is drawn with. */
   let layoutCases: Case[] | null = null;
@@ -218,8 +215,8 @@ describe('the sketch box', () => {
     const cases = new Map<string, Case>();
     const add = (file: string, scene: string, id: string, box: Box, scale: number, label: string, sub: string | undefined, labelMax: number, icon: boolean): void => {
       const what = `${id} "${label}${sub ? ` / ${sub}` : ''}" ${box.w.toFixed(0)}x${box.h.toFixed(0)}@${scale.toFixed(2)} in ${file}`;
-      const text = icon ? nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax}).place : laneText(box.w, box.h, label, labelMax);
-      cases.set(what, {what, scene, w: box.w, h: box.h, scale, seed: seedOf(id), text, label, sub, labelMax});
+      const text = icon ? nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax}).place : laneText(box.w, box.h, label, labelMax).place;
+      cases.set(what, {what, id, scene, lane: !icon, w: box.w, h: box.h, scale, seed: seedOf(id), text, label, sub, labelMax});
     };
     for (const file of files) {
       const storyboard = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8'))).storyboard;
@@ -250,15 +247,19 @@ describe('the sketch box', () => {
   const CARD_TEXTS = [{label: 'MCP'}, {label: 'Load Balancer'}, {label: 'WWWWWWWWWWWWWW'}, {label: 'gypsy jquery', sub: 'owned by host'}, {label: 'MCP', sub: 'WWWWWWWWWWWWWWWW'}, {label: 'jq', sub: 'v2'}];
   /**
    * Those boxes with those of the texts that fit them (the validator turns down a label that does not fit its box),
-   * and with what a lane without an icon hands over, each at `seeds` seeds.
+   * and as the block of a lane without an icon, with its name as large as it fits (as the log layout sets it, and
+   * makes the block tall enough for it), each at `seeds` seeds.
    */
+  const LANE_NAME = 'Follower 2';
   const sweep = (seeds: number, sizes: ReadonlyArray<readonly [number, number, number]> = SIZES): Case[] =>
     sizes.flatMap(([w, h, scale]) =>
       [
-        ...CARD_TEXTS.filter(({label, sub}) => fitCardText(label, w, sub, {height: h}).fits).map(({label, sub}) => ({label, sub, text: nodeCardText({w, h, scale, label, sub}).place})),
-        {label: 'Follower 2', sub: undefined, text: laneText(w, h, 'Follower 2', TYPE.label)},
-      ].flatMap(({label, sub, text}) =>
-        Array.from({length: seeds}, (_, k) => ({what: `${w}x${h}@${scale} "${label}${sub ? ` / ${sub}` : ''}"${text.ink ? '' : ' (no ink)'} #${k}`, scene: 'made up', w, h, scale, seed: Math.floor(unit(k + 1, 5) * 100000), text, label, sub})),
+        ...CARD_TEXTS.filter(({label, sub}) => fitCardText(label, w, sub, {height: h}).fits).map(({label, sub}) => ({label, sub, lane: false, text: nodeCardText({w, h, scale, label, sub}).place})),
+        ...[fitCardText(LANE_NAME, w).label.fontSize]
+          .filter((size) => fitCardText(LANE_NAME, w, undefined, {labelMax: size}).height + CARD.chrome <= h)
+          .map((size) => ({label: LANE_NAME, sub: undefined, lane: true, text: laneText(w, h, LANE_NAME, size).place})),
+      ].flatMap(({label, sub, lane, text}) =>
+        Array.from({length: seeds}, (_, k) => ({what: `${w}x${h}@${scale} "${label}${sub ? ` / ${sub}` : ''}"${lane ? ' (lane)' : ''} #${k}`, id: `made up ${k}`, scene: 'made up', lane, w, h, scale, seed: Math.floor(unit(k + 1, 5) * 100000), text, label, sub})),
       ),
     );
 
@@ -349,53 +350,87 @@ describe('the sketch box', () => {
     }
   });
 
+  /**
+   * How much of the length of the stroke `d` (drawn `width` px wide) is drawn clear of the strokes `others`, by a pixel
+   * or more of clean board.
+   */
+  const shareClear = (d: string, width: number, others: ReadonlyArray<{d: string; width: number}>): number => {
+    // The others' points, in cells of 8 px, so that only those near a point of the stroke are measured against it.
+    const cells = new Map<string, Array<{p: Point; reach: number}>>();
+    for (const other of others) {
+      const reach = width / 2 + other.width / 2 + 1;
+      for (const p of sampleFine(other.d, 0.5)) {
+        const key = `${Math.floor(p.x / 8)},${Math.floor(p.y / 8)}`;
+        cells.set(key, [...(cells.get(key) ?? []), {p, reach}]);
+      }
+    }
+    const clear = (p: Point): boolean => {
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+          for (const q of cells.get(`${Math.floor(p.x / 8) + i},${Math.floor(p.y / 8) + j}`) ?? []) if (Math.hypot(q.p.x - p.x, q.p.y - p.y) < q.reach) return false;
+        }
+      }
+      return true;
+    };
+    const points = sampleFine(d, 0.5);
+    const shown = points.map(clear);
+    let all = 0;
+    let apart = 0;
+    for (let i = 1; i < points.length; i++) {
+      const length = Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
+      all += length;
+      if (shown[i] && shown[i - 1]) apart += length;
+    }
+    return apart / all;
+  };
+  /** The boxes of the storyboards and fixtures by kind: a box of a diagram, an actor of a sequence, a node of a ring, the block of a log lane with an icon and without one. */
+  const kindOf = (c: Case): string => (c.lane ? 'lane' : c.scene);
+
   it('scribbles the ring of a hit in a lane of its own, inside the outline: in the box\'s own colour it still reads as a ring', () => {
     // How much of the ring's length is drawn clear of both passes, by a pixel or more of clean board, on a box that
     // is not highlighted: its second pass as thin as it is at rest.
     const apart = (c: Case, boil: number): number => {
       const {strokes, border} = drawnOver(c, boil);
-      const width = strokes[2]!.width;
-      // The passes' points, in cells of 8 px, so that only those near a point of the ring are measured against it.
-      const cells = new Map<string, Array<{p: Point; reach: number}>>();
-      strokes.slice(0, 2).forEach(({d}, index) => {
-        const reach = width / 2 + (border * (index === 0 ? FIRST_PASS.width : SECOND_PASS.width)) / 2 + 1;
-        for (const p of sampleFine(d, 0.5)) {
-          const key = `${Math.floor(p.x / 8)},${Math.floor(p.y / 8)}`;
-          cells.set(key, [...(cells.get(key) ?? []), {p, reach}]);
-        }
-      });
-      const clear = (p: Point): boolean => {
-        for (let i = -1; i <= 1; i++) {
-          for (let j = -1; j <= 1; j++) {
-            for (const q of cells.get(`${Math.floor(p.x / 8) + i},${Math.floor(p.y / 8) + j}`) ?? []) if (Math.hypot(q.p.x - p.x, q.p.y - p.y) < q.reach) return false;
-          }
-        }
-        return true;
-      };
-      const ring = sampleFine(strokes[2]!.d, 0.5);
-      const shown = ring.map(clear);
-      let all = 0;
-      let apartLength = 0;
-      for (let i = 1; i < ring.length; i++) {
-        const length = Math.hypot(ring[i]!.x - ring[i - 1]!.x, ring[i]!.y - ring[i - 1]!.y);
-        all += length;
-        if (shown[i] && shown[i - 1]) apartLength += length;
-      }
-      return apartLength / all;
+      return shareClear(strokes[2]!.d, strokes[2]!.width, [
+        {d: strokes[0]!.d, width: border * FIRST_PASS.width},
+        {d: strokes[1]!.d, width: border * SECOND_PASS.width},
+      ]);
     };
-    // Every actor of a sequence, whose ring is in its own colour: most of the loop shows on its own, all of its corners
-    // and its sides; it eases out to the outline only where the icon or the text comes within reach, as they do on
-    // "MCP Server", whose icon and two lines of label fill its card from 15 px below its top to 14 px above its bottom.
-    const actors = LAYOUT_CASES_OF().filter((c) => c.scene === 'sequence');
-    expect(actors.length).toBeGreaterThan(5);
-    // (In the look the owner chose, whose outline ran along the very edge of the box, 57 to 85% of it did on the
-    // actors of mcp-tool-call-flow, measured the same way at 6f0a81f.)
-    const least = Math.min(...actors.flatMap((c) => BOILS.map((frame) => apart(c, boilOf(frame)))));
-    expect(least).toBeGreaterThanOrEqual(0.55);
-    // Over every box of the storyboards and fixtures, more of it than in that look (56% over the boxes of the five
-    // storyboards).
-    const shares = LAYOUT_CASES_OF().flatMap((c) => BOILS.map((frame) => apart(c, boilOf(frame))));
-    expect(shares.reduce((sum, share) => sum + share, 0) / shares.length).toBeGreaterThanOrEqual(0.62);
+    const shares = new Map<string, number[]>();
+    for (const c of LAYOUT_CASES_OF()) for (const frame of BOILS) shares.set(kindOf(c), [...(shares.get(kindOf(c)) ?? []), apart(c, boilOf(frame))]);
+    // On every kind of box, at its least and on average. It eases out to the outline only where the icon or the text
+    // comes within reach of it: as they do on "MCP Server", whose icon and two lines of label fill its card from 15 px
+    // below its top to 14 px above its bottom, and on the small nodes of a crowded ring, whose icon stands 15 px below
+    // their top and whose name runs to 14 px from their sides and 14 px above their bottom. In the look the owner
+    // chose, whose outline ran along the very edge of the box (and partly past it), the least and the average were
+    // 0.25 and 0.59 on a diagram's boxes, 0.33 and 0.68 on a sequence's actors, 0.41 and 0.74 on a log's blocks and
+    // 0.48 and 0.73 on a ring's nodes, measured the same way at 6f0a81f.
+    const FLOORS: Record<string, readonly [number, number]> = {diagram: [0.2, 0.7], sequence: [0.55, 0.8], ring: [0.25, 0.65], log: [0.55, 0.8], lane: [0.75, 0.85]};
+    expect([...shares.keys()].sort()).toEqual(Object.keys(FLOORS).sort());
+    for (const [kind, [least, mean]] of Object.entries(FLOORS)) {
+      const of = shares.get(kind)!;
+      expect(of.length, kind).toBeGreaterThan(10);
+      expect(Math.min(...of), `least on the ${kind} boxes`).toBeGreaterThanOrEqual(least);
+      expect(of.reduce((sum, share) => sum + share, 0) / of.length, `average on the ${kind} boxes`).toBeGreaterThanOrEqual(mean);
+    }
+  });
+
+  it('draws its two passes parting as often as in the look the owner chose, on boxes of every size', () => {
+    // How much of the second pass's length is drawn clear of the first by a pixel or more of clean board, at rest: in
+    // the look the owner chose, 0.185 over the boxes of the storyboards and fixtures, measured the same way at 6f0a81f.
+    const shares = new Map<string, number[]>();
+    for (const c of LAYOUT_CASES_OF()) {
+      for (const frame of BOILS) {
+        const s = shellStrokes({w: c.w, h: c.h, scale: c.scale, seed: c.seed, boil: boilOf(frame), text: c.text, ring: false});
+        const share = shareClear(s.second.d, s.border * SECOND_PASS.width, [{d: s.first.d, width: s.border * FIRST_PASS.width}]);
+        // A full-size box, and a smaller one drawn with a thinner marker.
+        for (const key of ['all', c.scale >= 0.875 ? 'full' : 'smaller']) shares.set(key, [...(shares.get(key) ?? []), share]);
+      }
+    }
+    const mean = (key: string): number => shares.get(key)!.reduce((sum, share) => sum + share, 0) / shares.get(key)!.length;
+    expect(mean('all')).toBeGreaterThanOrEqual(0.16);
+    expect(mean('full')).toBeGreaterThanOrEqual(0.15);
+    expect(mean('smaller')).toBeGreaterThanOrEqual(0.15);
   });
 
   it('flicks a changed value into the box from inside both passes of its top left corner, short of its icon and text, at every size the layouts make', () => {
@@ -408,6 +443,33 @@ describe('the sketch box', () => {
         turn += ((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
       }
       return Math.abs(turn) > Math.PI;
+    };
+    /** How far `p` is from the segment `a` to `b`. */
+    const toSegment = (p: Point, a: Point, b: Point): number => {
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const t = dx || dy ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))) : 0;
+      return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+    };
+    const cross = (o: Point, a: Point, b: Point): number => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    /**
+     * The least distance between two curves, each given as points along it, exactly between the straight pieces that
+     * join them: 0 where two pieces cross, else the least distance from an end of one piece to the other piece.
+     */
+    const gapBetween = (a: readonly Point[], b: readonly Point[]): number => {
+      const xs = a.map((p) => p.x);
+      const ys = a.map((p) => p.y);
+      const [x0, x1, y0, y1] = [Math.min(...xs) - 12, Math.max(...xs) + 12, Math.min(...ys) - 12, Math.max(...ys) + 12];
+      let least = Infinity;
+      for (let j = 1; j < b.length; j++) {
+        const [q0, q1] = [b[j - 1]!, b[j]!];
+        if (Math.max(q0.x, q1.x) < x0 || Math.min(q0.x, q1.x) > x1 || Math.max(q0.y, q1.y) < y0 || Math.min(q0.y, q1.y) > y1) continue;
+        for (let i = 1; i < a.length; i++) {
+          const [p0, p1] = [a[i - 1]!, a[i]!];
+          if (cross(p0, p1, q0) * cross(p0, p1, q1) < 0 && cross(q0, q1, p0) * cross(q0, q1, p1) < 0) return 0;
+          least = Math.min(least, toSegment(p0, q0, q1), toSegment(p1, q0, q1), toSegment(q0, p0, p1), toSegment(q1, p0, p1));
+        }
+      }
+      return least;
     };
     let drawn = 0;
     let asked = 0;
@@ -422,30 +484,34 @@ describe('the sketch box', () => {
           expect(inside, `${c.what} at ${frame}`).toBeGreaterThanOrEqual(0);
           expect(clear, `${c.what} at ${frame}: ${where}`).toBeGreaterThanOrEqual(CLEAR);
           for (const flick of flicks) {
+            // Straight pieces half a pixel long stray from these curves by about a hundredth of a pixel at most.
             const ink = sampleFine(flick.d, 0.5);
             // It starts inside both loops of the outline and touches neither.
             for (const pass of passes) expect(around(pass.line!, ink[0]!), `${flick.name} of ${c.what} at ${frame}`).toBe(true);
             strokes.slice(0, 2).forEach((pass) => {
-              const points = sampleFine(pass.d, 0.5);
-              const gap = Math.min(...ink.map((p) => Math.min(...points.map((q) => Math.hypot(q.x - p.x, q.y - p.y))))) - flick.width / 2 - pass.width / 2;
+              const gap = gapBetween(ink, sampleFine(pass.d, 0.5)) - flick.width / 2 - pass.width / 2;
               expect(gap, `${flick.name} and the ${pass.name} of ${c.what} at ${frame}`).toBeGreaterThanOrEqual(FLICK_GAP);
             });
           }
         }
       }
     }
-    // Where a box's text leaves its corner free, as it nearly always does, all three are drawn.
+    // Where a box's text leaves its corner free, as it nearly always does, all three are drawn: where no ink of its
+    // icon or text is within 45 px of the corner, as far as a flick reaches and the room it keeps from them.
     expect(drawn / asked).toBeGreaterThan(0.85);
-    for (const c of LAYOUT_CASES_OF().filter((c) => c.text.ink && c.text.top > 25)) expect(drawnOver(c, 0).strokes.length, c.what).toBe(6);
+    const free = LAYOUT_CASES_OF().filter((c) => c.text.ink.every((box) => away({x: 0, y: 0}, box) > 45));
+    expect(free.length).toBeGreaterThan(100);
+    for (const c of free) expect(drawnOver(c, 0).strokes.length, c.what).toBe(6);
   });
 
-  it('is handed the boxes the ink of its icon and text reaches, where NodeCard draws them', () => {
+  it('is handed the boxes the ink of its icon and text reaches, where NodeCard and LaneLabel draw them', () => {
     let checked = 0;
+    let lanes = 0;
     for (const c of LAYOUT_CASES_OF()) {
-      if (!c.text.ink) continue;
-      // NodeCard's column, worked out again: the icon, the label's lines and the second line, 4 px apart, centred.
-      const fitted = fitCardText(c.label, c.w, c.sub, {labelMax: c.labelMax, height: c.h});
-      const icon = cardIconSize(c.h, fitted.height, c.scale);
+      // NodeCard's column, worked out again: the icon, the label's lines and the second line, 4 px apart, centred. The
+      // block of a lane without an icon centres its label alone, fitted as the log layout measured it.
+      const fitted = c.lane ? fitCardText(c.label, c.w, undefined, {labelMax: c.labelMax}) : fitCardText(c.label, c.w, c.sub, {labelMax: c.labelMax, height: c.h});
+      const icon = c.lane ? 0 : cardIconSize(c.h, fitted.height, c.scale);
       const setting = labelSetting(fitted.label.lines, fitted.label.fontSize);
       const face: FontName = theme.labelFace && setting.fontFamily === theme.labelFace.family ? theme.labelFace.metrics : 'latin';
       const line = fitted.label.fontSize * CARD.lineHeight;
@@ -472,6 +538,20 @@ describe('the sketch box', () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(100);
+    // And it is what they hand the shell: the strokes drawn round each box are the ones worked out for that text.
+    clock.frame = 0;
+    for (const c of LAYOUT_CASES_OF().filter((c, k) => c.lane || k % 9 === 0)) {
+      const common = {box: {cx: 400, cy: 600, w: c.w, h: c.h}, id: c.id, scale: c.scale, label: c.label, color: theme.colors.cyan, appear: 1, pulse: 1};
+      const html = render(
+        c.lane
+          ? React.createElement(LaneLabel, {...common, kind: null, labelMax: c.labelMax!, failed: 0, shake: 0, glow: 0, glowColor: theme.colors.green})
+          : React.createElement(NodeCard, {...common, kind: 'server', sub: c.sub, labelMax: c.labelMax}),
+      );
+      const {first, second, ring} = shellStrokes({w: c.w, h: c.h, scale: c.scale, seed: c.seed, boil: 0, text: c.text});
+      for (const stroke of [first, second, ring!]) expect(html, c.what).toContain(`d="${stroke.d}"`);
+      if (c.lane) lanes++;
+    }
+    expect(lanes).toBeGreaterThan(3);
   });
 
   it('underlines a highlighted box under its text, or not at all: never through a letter or the outline', () => {
@@ -506,7 +586,7 @@ describe('the sketch box', () => {
           expect(under.cy + under.h / 2).toBeCloseTo(y + 0.8 + width / 2, 9);
           for (const frame of BOILS) {
             clock.frame = frame;
-            const html = render(React.createElement(SketchShell, {w: box.w, h: box.h, scale: layout.scale, color: '#0B7A84', glowColor: '#1D7A33', glow: 1, pulse: 0, changed: 0, energy: 1, failed: 0, dim: 0, appear: 1, seed: seedOf(text.id), clip: undefined, text: {top: (box.h - column) / 2, bottom: below}, children: null}));
+            const html = render(React.createElement(SketchShell, {w: box.w, h: box.h, scale: layout.scale, color: '#0B7A84', glowColor: '#1D7A33', glow: 1, pulse: 0, changed: 0, energy: 1, failed: 0, dim: 0, appear: 1, seed: seedOf(text.id), clip: undefined, text: {top: (box.h - column) / 2, bottom: below, ink: nodeCardText({w: box.w, h: box.h, scale: layout.scale, label: text.label, sub: text.sub, labelMax: layout.labelSize}).place.ink}, children: null}));
             const line = pathsIn(html).find((path) => Math.abs(path.width - width) < 0.01)!;
             for (const p of sampleFine(line.d)) {
               expect(away(p, under) - width / 2, `${text.label} in ${file}`).toBeLessThanOrEqual(1e-9);
@@ -538,6 +618,91 @@ describe('the sketch box', () => {
     expect(render(element)).toBe(once);
     clock.frame = 17 + BOIL_FRAMES;
     expect(render(element)).not.toBe(once);
+  });
+});
+
+describe('a stroke of the sketch design that makes way for what it keeps clear of', () => {
+  /**
+   * How far over `EASE` and `EASE_BEND` the slopes and bends between the points a push is worked out at can come out
+   * (see `easedPush`): a twentieth and a tenth at most over 2,000 made-up stretches, and a little more room here.
+   */
+  const SLOPE_OVER = 1.08;
+  const BEND_OVER = 1.15;
+
+  it('moves each point at least as far as it has to, rising and falling no faster than EASE and bending no more sharply than EASE_BEND', () => {
+    // Needs as the room makes them along a stroke sampled a pixel or so apart, and a few px apart where nothing is
+    // near: plateaus over a line of text or an icon, steep shoulders at their ends, narrow peaks, two close together.
+    let checked = 0;
+    for (let k = 1; k <= 300; k++) {
+      const along: number[] = [];
+      for (let s = 0; s < 400; s += unit(k, 1) < 0.3 ? 3 : 0.6 + 0.8 * unit(k + along.length, 2)) along.push(s);
+      const hills = Array.from({length: 1 + Math.floor(unit(k, 3) * 3)}, (_, j) => ({at: 40 + 320 * unit(k, 10 + j), half: 1 + 60 * unit(k, 20 + j) ** 2, height: 0.5 + 11 * unit(k, 30 + j), round: 4.7 * unit(k, 40 + j)}));
+      const need = along.map((s) => Math.max(0, ...hills.map(({at, half, height, round}) => {
+        const out = Math.abs(s - at) - half;
+        return out <= 0 ? height : out < round ? height - round + Math.sqrt(round * round - out * out) : 0;
+      })));
+      const push = easedPush(along, need);
+      push.forEach((p, i) => expect(p, `sample ${i} of profile ${k}`).toBeGreaterThanOrEqual(need[i]! - 1e-9));
+      for (let i = 1; i < along.length; i++) {
+        const slope = (push[i]! - push[i - 1]!) / (along[i]! - along[i - 1]!);
+        expect(Math.abs(slope), `slope at ${along[i]} of profile ${k}`).toBeLessThanOrEqual(EASE * SLOPE_OVER);
+        if (i > 1) {
+          const before = (push[i - 1]! - push[i - 2]!) / (along[i - 1]! - along[i - 2]!);
+          // The slope changes by no more than the bend allows over the distance between the middles of the two pieces.
+          expect(Math.abs(slope - before), `bend at ${along[i - 1]} of profile ${k}`).toBeLessThanOrEqual(((EASE_BEND * (along[i]! - along[i - 2]!)) / 2) * BEND_OVER);
+        }
+      }
+      // Nothing moves where no need is within reach of it.
+      const reach = Math.max(...need) / EASE + EASE / EASE_BEND;
+      push.forEach((p, i) => {
+        if (need.every((n, j) => n <= 0 || Math.abs(along[j]! - along[i]!) > reach)) expect(p, `sample ${i} of profile ${k}`).toBe(0);
+      });
+      checked++;
+    }
+    expect(checked).toBe(300);
+  });
+
+  it('swings a straight side round a box it keeps clear of, without a corner', () => {
+    /** The largest turn of the line through these points within any 3 px of it, in radians. */
+    const sharpest = (line: readonly Point[]): number => {
+      const at: number[] = [0];
+      for (let i = 1; i < line.length; i++) at.push(at[i - 1]! + Math.hypot(line[i]!.x - line[i - 1]!.x, line[i]!.y - line[i - 1]!.y));
+      const pointAt = (s: number): Point => {
+        let i = 1;
+        while (i < line.length - 1 && at[i]! < s) i++;
+        const t = (s - at[i - 1]!) / Math.max(1e-9, at[i]! - at[i - 1]!);
+        return {x: line[i - 1]!.x + (line[i]!.x - line[i - 1]!.x) * t, y: line[i - 1]!.y + (line[i]!.y - line[i - 1]!.y) * t};
+      };
+      let most = 0;
+      for (let s = 1.5; s <= at[at.length - 1]! - 1.5; s += 0.25) {
+        const [a, b, c] = [pointAt(s - 1.5), pointAt(s), pointAt(s + 1.5)];
+        let turn = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x);
+        turn = Math.abs(((turn + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+        most = Math.max(most, turn);
+      }
+      return most;
+    };
+    // A loop with straight sides and no waver round a 300 x 200 box: its top side runs 14 px in, along y = 14.
+    const loop = (keep: Box[]): Stroke => handLoop(300, 200, {inset: 14, radius: 16, seed: 5, boil: 0, start: 0.6, overshoot: 0, drift: 0, lead: 0, bow: 0, jitter: 0, room: {w: 300, h: 200, keep, clear: CLEAR, half: 2}});
+    // Its top side, away from the corners (the spline through the corners' points curves it by a hair next to them).
+    const top = (stroke: Stroke): Point[] => stroke.line!.filter((p) => p.y < 40 && p.x > 40 && p.x < 260);
+    for (const [keep, move] of [
+      // A line of text whose ink comes up to the top side: the side has to move 7.3 px out round it.
+      [[{cx: 150, cy: 22, w: 90, h: 20}], 7.3],
+      // A narrow one, and an icon beside a line 20 px apart along the side.
+      [[{cx: 120, cy: 25, w: 6, h: 20}], 4.3],
+      [[{cx: 110, cy: 30, w: 40, h: 30}, {cx: 175, cy: 26, w: 50, h: 22}], 4.3],
+    ] as const) {
+      const kept = top(loop([...keep]));
+      // It moves out of their way as far as it has to: its ink keeps CLEAR px of clean board from them.
+      for (const p of kept) for (const box of keep) expect(Math.hypot(Math.max(0, Math.abs(p.x - box.cx) - box.w / 2), Math.max(0, Math.abs(p.y - box.cy) - box.h / 2)), `${p.x},${p.y}`).toBeGreaterThanOrEqual(2 + CLEAR);
+      expect(Math.max(...kept.map((p) => 14 - p.y))).toBeGreaterThan(move - 0.01);
+      // And bends no more sharply than EASE_BEND lets it: within 3 px, by 3 px times it at most.
+      expect(sharpest(kept)).toBeLessThanOrEqual(3 * EASE_BEND * BEND_OVER + 0.01);
+      expect(sharpest(kept)).toBeGreaterThan(EASE_BEND);
+    }
+    // A side that keeps clear of nothing stays as straight as it was.
+    expect(sharpest(top(loop([])))).toBeLessThan(0.01);
   });
 });
 
