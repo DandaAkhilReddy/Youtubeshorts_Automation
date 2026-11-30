@@ -463,8 +463,9 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
    */
   const crowded = new Map<string, {overlap: Extract<Overlap, {kind: 'label crowds'}>; causes: Set<SwellCause>}>();
   /**
-   * Stored rows that hide the head of an arrow only while their card is drawn larger, by row and arrow: the fewest
-   * rows above it when it did, and what drew the card larger whenever it did.
+   * Stored rows that hide the head of an arrow only while their card is drawn larger, by box and arrow, as a head the
+   * rows hide at rest is: the first of them as the author listed their store steps, the fewest rows above any of
+   * them when it did, and what drew the card larger whenever one did.
    */
   const lowered = new Map<string, {overlap: Extract<Overlap, {kind: 'row over head'}>; causes: Set<SwellCause>}>();
   // The store steps of each box, in the order the state stacks their rows.
@@ -537,13 +538,15 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
             return;
           }
           if (!grown || !triangles.some((head) => hidesHead(grown, head))) return;
-          const key = `${node.id} ${step} ${edge}`;
+          const key = `${node.id} ${edge}`;
           const seen = lowered.get(key) ?? {
             overlap: {kind: 'row over head', step, id: node.id, text: row.text, index, edge, atRest: false, causes: []},
             causes: new Set<SwellCause>(),
           };
           lowered.set(key, seen);
           seen.overlap.index = Math.min(seen.overlap.index, index);
+          const listed = (at: number): number => (at < 0 ? Infinity : (visual.steps[at]?.listed ?? at));
+          if (listed(step) < listed(seen.overlap.step)) Object.assign(seen.overlap, {step, text: row.text});
           for (const cause of causesOf(node)) seen.causes.add(cause);
         });
       });

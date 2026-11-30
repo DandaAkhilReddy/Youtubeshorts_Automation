@@ -868,6 +868,40 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     expect(warnings(queue(2, {at: '@40%', do: 'send', path: ['q', 'r']}))).toEqual([]);
   });
 
+  it('says once for a box and an arrow that its rows hide the head while the box swells, however many rows do it', () => {
+    // The review's probe: three jobs stored under the queue one after another, two of them shown, and a message landing
+    // after each new one. "job 18" and then "job 19" hang second under the queue while it swells: one problem, said
+    // once for the box and the arrow, as a head the rows hide at rest is, naming the first row that did it.
+    const steps: NonNullable<Extract<Visual, {type: 'diagram'}>['steps']> = [
+      {at: '@start', do: 'store', id: 'q', text: 'job 17'},
+      {at: '@10%', do: 'store', id: 'q', text: 'job 18'},
+      {at: '@30%', do: 'send', path: ['p', 'q']},
+      {at: '@50%', do: 'store', id: 'q', text: 'job 19'},
+      {at: '@70%', do: 'send', path: ['p', 'q']},
+    ];
+    const visual: Visual = {
+      type: 'diagram',
+      rows: [['p'], ['q'], ['r']],
+      nodes: [
+        {id: 'p', kind: 'server', label: 'API'},
+        {id: 'q', kind: 'server', label: 'Queue'},
+        {id: 'r', kind: 'server', label: 'Worker'},
+      ],
+      edges: [
+        {from: 'p', to: 'q'},
+        {from: 'q', to: 'r'},
+      ],
+      steps,
+    };
+    expect(warnings(visual)).toEqual([
+      'scenes[0].visual.steps[1]: the stored row "job 18" under "q" crowds the head of the arrow between "q" and "r": it hides the head while "q" is drawn a little larger, as it is for a moment when a message reaches it. Keep to 1 stored row under "q", or store them under a box in the bottom row, which no arrow enters from below.',
+    ]);
+    // Listed in another order, the first row the author listed is named, whichever came first on screen.
+    expect(warnings({...visual, steps: [steps[0]!, steps[3]!, steps[2]!, steps[1]!, steps[4]!]})).toEqual([
+      expect.stringMatching(/^scenes\[0\]\.visual\.steps\[1\]: the stored row "job 19" under "q" crowds the head of the arrow between "q" and "r": .* Keep to 1 stored row under "q"/),
+    ]);
+  });
+
   it('says when a box drawn larger reaches a message label passing it, and what to move', () => {
     // Two rows of the largest boxes; the server is told of its new tool as the request for its tools comes down.
     const pair = (...steps: NonNullable<Extract<Visual, {type: 'diagram'}>['steps']>): Visual => ({
