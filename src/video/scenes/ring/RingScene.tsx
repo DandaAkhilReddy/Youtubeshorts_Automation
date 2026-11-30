@@ -9,6 +9,7 @@ import {design} from '../../design';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, hexToRgba, theme, type Rect} from '../../theme';
+import {alikeTexts} from '../alike';
 import {noteBox} from '../diagram/layout';
 import {HUB, arcPath, layoutRing} from './layout';
 import {computeRingState} from './state';
@@ -20,6 +21,8 @@ export type RingSceneProps = {
   entranceLead?: number;
   /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
   stripBusy?: readonly StripWindow[];
+  /** The key labels set alike with this scene's: those of every scene that draws its picture (see alike.ts). Its own when left out. */
+  alike?: readonly string[];
 };
 
 const WALKER_RADIUS = 13;
@@ -31,7 +34,7 @@ const TRAIL_SPACING = 15;
 /** A note is kept this much narrower than the stage. */
 
 /** A consistent-hashing ring: nodes on the ring, keys walking clockwise to their owner. */
-export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0, stripBusy}) => {
+export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0, stripBusy, alike}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutRing(visual, stage), [visual, stage]);
   const state = computeRingState(visual, frame, {entranceLead});
@@ -51,7 +54,8 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
 
   const drawing = design();
   const Packet = drawing.Packet;
-  const keyTexts = (visual.keys ?? []).map((key) => key.label);
+  // Every key label of the picture, for a design that sets them all alike.
+  const keyTexts = useMemo(() => alike ?? alikeTexts(visual), [alike, visual]);
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>

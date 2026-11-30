@@ -8,6 +8,7 @@ import {design} from '../../design';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, hexToRgba, type Rect} from '../../theme';
+import {alikeTexts} from '../alike';
 import {noteBox} from '../diagram/layout';
 import {LaneLabel} from './LaneLabel';
 import {COMMIT_LABEL, MARKER_HALF, POINTER_LABEL, boundaryX, cellCentre, copyRun, layoutLog} from './layout';
@@ -20,6 +21,8 @@ export type LogSceneProps = {
   entranceLead?: number;
   /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
   stripBusy?: readonly StripWindow[];
+  /** The entries set alike with this scene's: those of every scene that draws its picture (see alike.ts). Its own when left out. */
+  alike?: readonly string[];
 };
 
 /** How much a lane that is down fades into the background. */
@@ -30,7 +33,7 @@ const pointerColor = (): string => COLOR_HEX.amber;
 const clampTo = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), Math.max(min, max));
 
 /** Lanes of cells that fill, copy to each other and commit. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead = 0, stripBusy}) => {
+export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead = 0, stripBusy, alike}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutLog(visual, stage), [visual, stage]);
   const state = computeLogState(visual, frame, {entranceLead});
@@ -40,8 +43,8 @@ export const LogScene: React.FC<LogSceneProps> = ({visual, stage, entranceLead =
   const tracksWidth = layout.capacity * cell.pitch - cell.gap + 2 * layout.trackPad;
   const r = layout.packetRadius;
   const type = {size: layout.entryFont, tracking: layout.entryTracking};
-  // Every entry the scene writes, for a design that sets them all alike.
-  const texts = useMemo(() => [...new Set(visual.steps.flatMap((step) => (step.do === 'append' ? [step.text] : [])))], [visual]);
+  // Every entry the picture writes, for a design that sets them all alike.
+  const texts = useMemo(() => alike ?? alikeTexts(visual), [alike, visual]);
   const drawing = design();
 
   return (
