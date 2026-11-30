@@ -267,6 +267,59 @@ describe('reviewStoryboard', () => {
     );
   });
 
+  it('names the marker of a shared word that can move without passing another, so the markers keep the order of the English', () => {
+    const still = (path: string, advice: string): RegExp =>
+      new RegExp(
+        `^IMPROVE ${path.replace(/[[\].]/g, '\\$&')}: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `${advice.replace(/[{}]/g, '\\$&')}, keeping the markers in the order of the English \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      );
+    // The Hindi of "takeaway" says {three} and {four} on one word, and nothing new happens from there to the end of the
+    // voice. {three} cannot go later without passing {four}: it is {four} that can.
+    const shared = (text: string): Storyboard =>
+      edit((b) => {
+        b.scenes[3]!.narration.hi = text;
+      });
+    const sentences = narration('hi').split('. ');
+    const together = [sentences[0], sentences[1], sentences[2]!.replace('{three}', '{three}{four}'), sentences[3]!.replace('{four}', '')].join('. ');
+    expect(report(shared(together), ['en', 'te'])).toBe('');
+    expect(report(shared(together))).toMatch(still('scenes[3].narration.hi', 'Put {four} on a later word'));
+    // Followed, the advice brings the markers back in order and the stretch to an end; the other would break the order.
+    expect(report(shared(together.replace('{three}{four}', '{three}').replace(/\. ([^.]+)\.$/, '. {four}$1.')))).toBe('');
+    expect(report(shared(together.replace(/\{three\}\{four\}(\S+) /, '{four}$1 {three}')))).toMatch(/^ERROR scenes\[3\]\.narration\.hi: the cue markers must come in the same order as in the English narration/);
+
+    // The same at the end of a stretch, where the first of the markers is the one that can come sooner, whatever the
+    // order the steps are listed in: here "spread" lists the step of {four} before that of {three}.
+    const sooner = edit((b) => {
+      const visual = b.scenes[1]!.visual;
+      if (visual.type === 'diagram') visual.steps = [visual.steps![0]!, visual.steps![1]!, visual.steps![3]!, visual.steps![2]!];
+      b.scenes[1]!.narration.hi = [sentences[0], sentences[1], sentences[2]!.replace('{three}', ''), sentences[3]!.replace('{four}', '{three}{four}')].join('. ');
+    });
+    expect(report(sooner, ['en', 'te'])).toBe('');
+    expect(report(sooner)).toMatch(still('scenes[1].narration.hi', 'Put {three} on an earlier word'));
+  });
+
+  it('asks the narration of a language to say more briefly a stretch that no marker bounds and only that language leaves still', () => {
+    // In "failure" the highlight and the second message fire at a share of the scene instead of on a word, and this
+    // Hindi says the scene in more words than the English: the stretch between them is longer in Hindi only, and no
+    // marker can move to end it. The words can be fewer, which is the Hindi writer's to do.
+    const shares = (scale: number): Storyboard =>
+      edit((b) => {
+        const visual = b.scenes[2]!.visual;
+        if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'two' ? {...step, at: '@25%'} : step.at === 'three' ? {...step, at: '@60%'} : step));
+        for (const language of all) b.scenes[2]!.narration[language] = b.scenes[2]!.narration[language]!.replace(/\{(two|three)\}/g, '');
+        b.scenes[2]!.narration.hi = narration('hi', ['one', 'two', 'three', 'four'], scale).replace(/\{(two|three)\}/g, '');
+      });
+    expect(report(shares(1.3), ['en', 'te'])).toBe('');
+    expect(report(shares(1.3))).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[2\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Say these words more briefly, nearer the \\d+ seconds the English takes over them: no cue marker that could move starts or ends this stretch \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+    // Said as briefly as the English, it is not still for too long.
+    expect(report(shares(1))).toBe('');
+  });
+
   it('names both markers of a stretch that runs into a later scene when both can move, with the scene of the other one', () => {
     // As above, and the Hindi of "failure" also puts its {one} on the last word of its sentence.
     const board = carriedIntoFailure();
