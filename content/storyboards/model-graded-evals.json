@@ -1,0 +1,822 @@
+{
+  "schemaVersion": 1,
+  "topicId": "model-graded-evals",
+  "title": "LLM as the Judge",
+  "kicker": "Evals",
+  "hook": "Correct answer. Failed anyway.",
+  "scenes": [
+    {
+      "id": "brittle",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "agent",
+            "tx",
+            "rubric"
+          ],
+          [
+            "human",
+            "code",
+            "judge"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "tx",
+            "kind": "file",
+            "label": "Transcript",
+            "sub": "order 42"
+          },
+          {
+            "id": "rubric",
+            "kind": "file",
+            "label": "Rubric",
+            "sub": "v1",
+            "hidden": true
+          },
+          {
+            "id": "human",
+            "kind": "user",
+            "label": "Human",
+            "hidden": true
+          },
+          {
+            "id": "code",
+            "kind": "worker",
+            "label": "Code Grader",
+            "sub": "exact match"
+          },
+          {
+            "id": "judge",
+            "kind": "llm",
+            "label": "LLM Judge",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "agent",
+            "to": "tx"
+          },
+          {
+            "from": "tx",
+            "to": "human"
+          },
+          {
+            "from": "tx",
+            "to": "code"
+          },
+          {
+            "from": "tx",
+            "to": "judge"
+          },
+          {
+            "from": "rubric",
+            "to": "judge"
+          }
+        ],
+        "steps": [
+          {
+            "at": "agent",
+            "do": "send",
+            "path": [
+              "agent",
+              "tx"
+            ]
+          },
+          {
+            "at": "sent",
+            "do": "set",
+            "id": "tx",
+            "sub": "went out Monday"
+          },
+          {
+            "at": "exact",
+            "do": "send",
+            "path": [
+              "tx",
+              "code"
+            ],
+            "label": "answer"
+          },
+          {
+            "at": "fail",
+            "do": "badge",
+            "id": "code",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "wanted",
+            "do": "note",
+            "text": "expected: shipped Monday",
+            "color": "red"
+          },
+          {
+            "at": "fast",
+            "do": "send",
+            "path": [
+              "tx",
+              "code"
+            ],
+            "count": 3
+          },
+          {
+            "at": "brittle",
+            "do": "highlight",
+            "ids": [
+              "code"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your {agent}agent says order forty two {sent}went out Monday. Correct, yet your {exact}exact match grader {fail}fails it: it {wanted}expected shipped Monday. Code graders are {fast}fast, cheap and repeatable, but {brittle}brittle."
+      }
+    },
+    {
+      "id": "judge",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "agent",
+            "tx",
+            "rubric"
+          ],
+          [
+            "human",
+            "code",
+            "judge"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "tx",
+            "kind": "file",
+            "label": "Transcript",
+            "sub": "went out Monday"
+          },
+          {
+            "id": "rubric",
+            "kind": "file",
+            "label": "Rubric",
+            "sub": "v1",
+            "hidden": true
+          },
+          {
+            "id": "human",
+            "kind": "user",
+            "label": "Human",
+            "hidden": true
+          },
+          {
+            "id": "code",
+            "kind": "worker",
+            "label": "Code Grader",
+            "sub": "exact match"
+          },
+          {
+            "id": "judge",
+            "kind": "llm",
+            "label": "LLM Judge",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "agent",
+            "to": "tx"
+          },
+          {
+            "from": "tx",
+            "to": "human"
+          },
+          {
+            "from": "tx",
+            "to": "code"
+          },
+          {
+            "from": "tx",
+            "to": "judge"
+          },
+          {
+            "from": "rubric",
+            "to": "judge"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "code",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "judge",
+            "do": "show",
+            "ids": [
+              "judge"
+            ]
+          },
+          {
+            "at": "tx",
+            "do": "send",
+            "path": [
+              "tx",
+              "judge"
+            ]
+          },
+          {
+            "at": "rubric",
+            "do": "show",
+            "ids": [
+              "rubric"
+            ]
+          },
+          {
+            "at": "rubric",
+            "do": "send",
+            "path": [
+              "rubric",
+              "judge"
+            ]
+          },
+          {
+            "at": "rubric",
+            "do": "note",
+            "text": "rubric: facts must come from tools",
+            "color": "slate"
+          },
+          {
+            "at": "verdict",
+            "do": "badge",
+            "id": "judge",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "match",
+            "do": "note",
+            "text": "reason: matches the tool result",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So hand a {judge}second model, an LLM judge, the {tx}transcript and a written {rubric}rubric. It returns a {verdict}verdict with a reason: pass, it {match}matches the tool result."
+      }
+    },
+    {
+      "id": "grounded",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "agent",
+            "tx",
+            "rubric"
+          ],
+          [
+            "human",
+            "code",
+            "judge"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "tx",
+            "kind": "file",
+            "label": "Transcript",
+            "sub": "went out Monday"
+          },
+          {
+            "id": "rubric",
+            "kind": "file",
+            "label": "Rubric",
+            "sub": "v1"
+          },
+          {
+            "id": "human",
+            "kind": "user",
+            "label": "Human",
+            "hidden": true
+          },
+          {
+            "id": "code",
+            "kind": "worker",
+            "label": "Code Grader",
+            "sub": "exact match"
+          },
+          {
+            "id": "judge",
+            "kind": "llm",
+            "label": "LLM Judge"
+          }
+        ],
+        "edges": [
+          {
+            "from": "agent",
+            "to": "tx"
+          },
+          {
+            "from": "tx",
+            "to": "human"
+          },
+          {
+            "from": "tx",
+            "to": "code"
+          },
+          {
+            "from": "tx",
+            "to": "judge"
+          },
+          {
+            "from": "rubric",
+            "to": "judge"
+          }
+        ],
+        "steps": [
+          {
+            "at": "open",
+            "do": "pulse",
+            "ids": [
+              "judge"
+            ]
+          },
+          {
+            "at": "run2",
+            "do": "send",
+            "path": [
+              "agent",
+              "tx"
+            ]
+          },
+          {
+            "at": "friday",
+            "do": "set",
+            "id": "tx",
+            "sub": "arrives Fri"
+          },
+          {
+            "at": "tool",
+            "do": "set",
+            "id": "code",
+            "sub": "tool call"
+          },
+          {
+            "at": "tool",
+            "do": "send",
+            "path": [
+              "tx",
+              "code"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "passes",
+            "do": "badge",
+            "id": "code",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "catch",
+            "do": "send",
+            "path": [
+              "tx",
+              "judge"
+            ]
+          },
+          {
+            "at": "catch",
+            "do": "send",
+            "path": [
+              "rubric",
+              "judge"
+            ]
+          },
+          {
+            "at": "why",
+            "do": "badge",
+            "id": "judge",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "why",
+            "do": "note",
+            "text": "reason: no tool returned Friday",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "That's how you grade {open}open-ended output. {run2}Next run, the agent also says it {friday}arrives Friday. The {tool}tool call check {passes}passes, but the {catch}judge fails it: {why}no tool returned Friday."
+      }
+    },
+    {
+      "id": "calibrate",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "agent",
+            "tx",
+            "rubric"
+          ],
+          [
+            "human",
+            "code",
+            "judge"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "tx",
+            "kind": "file",
+            "label": "Transcript",
+            "sub": "arrives Fri"
+          },
+          {
+            "id": "rubric",
+            "kind": "file",
+            "label": "Rubric",
+            "sub": "v1"
+          },
+          {
+            "id": "human",
+            "kind": "user",
+            "label": "Human",
+            "hidden": true
+          },
+          {
+            "id": "code",
+            "kind": "worker",
+            "label": "Code Grader",
+            "sub": "tool call"
+          },
+          {
+            "id": "judge",
+            "kind": "llm",
+            "label": "LLM Judge"
+          }
+        ],
+        "edges": [
+          {
+            "from": "agent",
+            "to": "tx"
+          },
+          {
+            "from": "tx",
+            "to": "human"
+          },
+          {
+            "from": "tx",
+            "to": "code"
+          },
+          {
+            "from": "tx",
+            "to": "judge"
+          },
+          {
+            "from": "rubric",
+            "to": "judge"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "code",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "judge",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "judge",
+            "do": "pulse",
+            "ids": [
+              "judge"
+            ]
+          },
+          {
+            "at": "nondet",
+            "do": "send",
+            "path": [
+              "tx",
+              "judge"
+            ]
+          },
+          {
+            "at": "wrong",
+            "do": "badge",
+            "id": "judge",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "wrong",
+            "do": "highlight",
+            "ids": [
+              "judge"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "calib",
+            "do": "show",
+            "ids": [
+              "human"
+            ]
+          },
+          {
+            "at": "calib",
+            "do": "dim",
+            "ids": [
+              "code",
+              "tx>code"
+            ]
+          },
+          {
+            "at": "humans",
+            "do": "send",
+            "path": [
+              "tx",
+              "human"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "sample",
+            "do": "badge",
+            "id": "human",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "disagree",
+            "do": "highlight",
+            "ids": [
+              "judge",
+              "human"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "fix",
+            "do": "set",
+            "id": "rubric",
+            "sub": "v2"
+          },
+          {
+            "at": "fix",
+            "do": "highlight",
+            "ids": [
+              "rubric"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fix",
+            "do": "send",
+            "path": [
+              "rubric",
+              "judge"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fix",
+            "do": "note",
+            "text": "rubric v2: no guessed dates",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "But the {judge}judge is a model too: {nondet}non-deterministic, and {wrong}sometimes wrong. {calib}Calibrate it: {humans}humans label a {sample}sample, and where they {disagree}disagree with its verdicts, {fix}tighten the rubric."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "agent",
+            "tx",
+            "rubric"
+          ],
+          [
+            "human",
+            "code",
+            "judge"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "agent",
+            "kind": "agent",
+            "label": "Agent"
+          },
+          {
+            "id": "tx",
+            "kind": "file",
+            "label": "Transcript",
+            "sub": "arrives Fri"
+          },
+          {
+            "id": "rubric",
+            "kind": "file",
+            "label": "Rubric",
+            "sub": "v2"
+          },
+          {
+            "id": "human",
+            "kind": "user",
+            "label": "Human"
+          },
+          {
+            "id": "code",
+            "kind": "worker",
+            "label": "Code Grader",
+            "sub": "tool call"
+          },
+          {
+            "id": "judge",
+            "kind": "llm",
+            "label": "LLM Judge"
+          }
+        ],
+        "edges": [
+          {
+            "from": "agent",
+            "to": "tx"
+          },
+          {
+            "from": "tx",
+            "to": "human"
+          },
+          {
+            "from": "tx",
+            "to": "code"
+          },
+          {
+            "from": "tx",
+            "to": "judge"
+          },
+          {
+            "from": "rubric",
+            "to": "judge"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "judge",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "human",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "code",
+            "do": "highlight",
+            "ids": [
+              "code"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "code",
+            "do": "send",
+            "path": [
+              "tx",
+              "code"
+            ],
+            "count": 2,
+            "color": "green"
+          },
+          {
+            "at": "judge",
+            "do": "send",
+            "path": [
+              "tx",
+              "judge"
+            ]
+          },
+          {
+            "at": "judge",
+            "do": "send",
+            "path": [
+              "rubric",
+              "judge"
+            ]
+          },
+          {
+            "at": "must",
+            "do": "badge",
+            "id": "judge",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "must",
+            "do": "highlight",
+            "ids": [
+              "judge"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "human",
+            "do": "highlight",
+            "ids": [
+              "human"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "human",
+            "do": "send",
+            "path": [
+              "tx",
+              "human"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "spot",
+            "do": "pulse",
+            "ids": [
+              "judge"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "Use {code}code graders where you can, a {judge}judge where you {must}must, and {human}humans to {spot}spot-check the judge."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Your eval failed a correct answer | LLM as the Judge",
+      "description": "Your agent says order 42 went out Monday, which is correct, yet an exact match grader fails it because it expected other words: code graders are fast, cheap and repeatable, but brittle. A model-graded eval hands a second model, an LLM judge, the transcript and a written rubric, and gets back a verdict with a reason, so it can grade open-ended output, such as whether the answer is supported by what the tools returned. The judge is non-deterministic and can be wrong, so calibrate it against a sample that humans labelled, and tighten the rubric where they disagree. Use code graders where you can, a judge where you must, and humans to spot-check the judge.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "llm as a judge",
+        "llm-as-a-judge",
+        "llm judge",
+        "model graded evals",
+        "llm evals",
+        "agent evaluation",
+        "eval rubric",
+        "ai agents",
+        "evals"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#evals",
+        "#aiagents"
+      ]
+    }
+  }
+}
