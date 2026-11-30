@@ -5,8 +5,9 @@ import {angleOn, type Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
 import {HEAD_SIZE} from '../../scenes/sequence/layout';
 import {theme} from '../../theme';
-import type {SequenceArrowProps} from '../types';
+import type {FailMarkProps, SequenceArrowProps} from '../types';
 import {boilOf, handBlob, handCurve, handDash, handRing, revealPattern} from './hand';
+import {MarkInk} from './Writing';
 
 /** How far each side of an open arrowhead opens from the line, in degrees. */
 const SPREAD = 27;
@@ -98,6 +99,24 @@ export const SketchSequenceArrow: React.FC<SequenceArrowProps> = ({message, geom
           opacity={0.85 * message.impact}
         />
       ) : null}
+    </g>
+  );
+};
+
+/**
+ * The cross where a failed message stopped: a cross written with the message's marker on a dot of clean board and
+ * circled, the ring drawn in first and the strokes after it as the message stops, like the cross a failed delivery
+ * leaves on a box. All of it inside the square the layout leaves for it at the end of the line: it does not
+ * shudder or flash out of it. It goes a little paler once a later message is sent.
+ */
+export const SketchFailMark: React.FC<FailMarkProps> = ({box, color, head, fresh, weight, seed}) => {
+  const frame = useCurrentFrame();
+  const shown = clamp01(head);
+  if (shown <= 0.02) return null;
+  const half = Math.min(box.w, box.h) / 2;
+  return (
+    <g transform={`translate(${box.cx - half}, ${box.cy - half})`} opacity={lerp(0.8, 1, fresh)}>
+      <MarkInk type="fail" half={half} shown={shown} color={color} ringWidth={Math.max(2, 2.4 * weight)} arm={0.66} ink={{share: 0.24, least: 2.6}} seed={seed} boil={boilOf(frame)} />
     </g>
   );
 };

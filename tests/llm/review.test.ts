@@ -198,6 +198,142 @@ describe('reviewStoryboard', () => {
     expect(report(early)).toMatch(/^IMPROVE scenes\[3\]\.narration\.te: in Telugu, nothing new happens on screen for about \d+ seconds, from \d+s to \d+s, while the voice says "[^"]+"\. Put \{four\} on a later word/);
   });
 
+  it('leaves a stretch that the picture leaves still in every language on the picture, naming the language', () => {
+    // The third scene keeps only its first step, so every language says the rest of it over a still picture. No marker
+    // can mend that, and the writer of the Hindi or the Telugu, who may only change words, is not asked to.
+    const quiet = edit((b) => {
+      const visual = b.scenes[2]!.visual;
+      if (visual.type === 'diagram') visual.steps = visual.steps!.filter((step) => step.at === 'one');
+      for (const language of all) b.scenes[2]!.narration[language] = b.scenes[2]!.narration[language]!.replace(/\{(two|three|four)\}/g, '');
+    });
+    const lines = report(quiet).split('\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/^IMPROVE scenes\[2\]\.visual: nothing new happens on screen for about \d+ seconds, from \d+s to \d+s, while the voice says "request moves on to the next/);
+    for (const [line, name] of [
+      [lines[1], 'Hindi'],
+      [lines[2], 'Telugu'],
+    ] as const) {
+      expect(line).toMatch(
+        new RegExp(
+          `^IMPROVE scenes\\[2\\]\\.visual: in ${name}, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+            `Add a cue marker and a step in that stretch so every sentence shows something \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+        ),
+      );
+    }
+  });
+
+  it('compares a stretch with the same stretch of the story in English, counting all that happens in it there', () => {
+    // The highlight of "spread" fires at 45% of the scene instead of on {three}. In English that falls between {two} and
+    // {four}, which are six seconds apart. This Hindi says {two} only in its third sentence and {four} on its last word, so
+    // there it falls before {two}: {one} to the highlight and {two} to {four} are still in Hindi only, and its markers mend that.
+    const board = edit((b) => {
+      const visual = b.scenes[1]!.visual;
+      if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'three' ? {...step, at: '@45%'} : step));
+      for (const language of all) b.scenes[1]!.narration[language] = b.scenes[1]!.narration[language]!.replace('{three}', '');
+      const sentences = b.scenes[1]!.narration.hi!.replace(/\{\w+\}/g, '').split('. ');
+      const last = sentences[3]!.split(' ');
+      last[last.length - 1] = `{four}${last[last.length - 1]}`;
+      b.scenes[1]!.narration.hi = [`{one}${sentences[0]}`, sentences[1], `{two}${sentences[2]}`, last.join(' ')].join('. ');
+    });
+    expect(report(board, ['en', 'te'])).toBe('');
+    const lines = report(board).split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^IMPROVE scenes\[1\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds, .* Put \{one\} on a later word/);
+    expect(lines[1]).toMatch(/^IMPROVE scenes\[1\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds, .* Put \{four\} on an earlier word/);
+  });
+
+  /**
+   * The fixture with its third scene opening as its second ended: Server 2 is highlighted at the end of "spread", and
+   * "failure" sets that again at "@start". Nothing new happens on screen between the last step of "spread" and the
+   * first of "failure", and in English that is a few seconds.
+   */
+  const carriedIntoFailure = (): Storyboard =>
+    edit((b) => {
+      const visual = b.scenes[2]!.visual;
+      if (visual.type === 'diagram') visual.steps = [{at: '@start', do: 'highlight', ids: ['s2'], color: 'green'}, ...visual.steps!];
+    });
+
+  it('asks for the marker that starts a stretch to come later when the one that ends it is the first of a later scene', () => {
+    // The Hindi of "spread" puts {four} on the second word of the sentence before its own: from there to {one}, the first
+    // word of "failure", nothing new happens for seconds longer than in English. {one} cannot come any earlier.
+    const board = carriedIntoFailure();
+    board.scenes[1]!.narration.hi = narrationWithMovedCue('hi', 'four', 'earlier');
+    expect(report(board, ['en', 'te'])).toBe('');
+    expect(report(board)).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[1\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Put \\{four\\} on a later word, keeping the markers in the order of the English \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+  });
+
+  it('names the marker of a shared word that can move without passing another, so the markers keep the order of the English', () => {
+    const still = (path: string, advice: string): RegExp =>
+      new RegExp(
+        `^IMPROVE ${path.replace(/[[\].]/g, '\\$&')}: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `${advice.replace(/[{}]/g, '\\$&')}, keeping the markers in the order of the English \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      );
+    // The Hindi of "takeaway" says {three} and {four} on one word, and nothing new happens from there to the end of the
+    // voice. {three} cannot go later without passing {four}: it is {four} that can.
+    const shared = (text: string): Storyboard =>
+      edit((b) => {
+        b.scenes[3]!.narration.hi = text;
+      });
+    const sentences = narration('hi').split('. ');
+    const together = [sentences[0], sentences[1], sentences[2]!.replace('{three}', '{three}{four}'), sentences[3]!.replace('{four}', '')].join('. ');
+    expect(report(shared(together), ['en', 'te'])).toBe('');
+    expect(report(shared(together))).toMatch(still('scenes[3].narration.hi', 'Put {four} on a later word'));
+    // Followed, the advice brings the markers back in order and the stretch to an end; the other would break the order.
+    expect(report(shared(together.replace('{three}{four}', '{three}').replace(/\. ([^.]+)\.$/, '. {four}$1.')))).toBe('');
+    expect(report(shared(together.replace(/\{three\}\{four\}(\S+) /, '{four}$1 {three}')))).toMatch(/^ERROR scenes\[3\]\.narration\.hi: the cue markers must come in the same order as in the English narration/);
+
+    // The same at the end of a stretch, where the first of the markers is the one that can come sooner, whatever the
+    // order the steps are listed in: here "spread" lists the step of {four} before that of {three}.
+    const sooner = edit((b) => {
+      const visual = b.scenes[1]!.visual;
+      if (visual.type === 'diagram') visual.steps = [visual.steps![0]!, visual.steps![1]!, visual.steps![3]!, visual.steps![2]!];
+      b.scenes[1]!.narration.hi = [sentences[0], sentences[1], sentences[2]!.replace('{three}', ''), sentences[3]!.replace('{four}', '{three}{four}')].join('. ');
+    });
+    expect(report(sooner, ['en', 'te'])).toBe('');
+    expect(report(sooner)).toMatch(still('scenes[1].narration.hi', 'Put {three} on an earlier word'));
+  });
+
+  it('asks the narration of a language to say more briefly a stretch that no marker bounds and only that language leaves still', () => {
+    // In "failure" the highlight and the second message fire at a share of the scene instead of on a word, and this
+    // Hindi says the scene in more words than the English: the stretch between them is longer in Hindi only, and no
+    // marker can move to end it. The words can be fewer, which is the Hindi writer's to do.
+    const shares = (scale: number): Storyboard =>
+      edit((b) => {
+        const visual = b.scenes[2]!.visual;
+        if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'two' ? {...step, at: '@25%'} : step.at === 'three' ? {...step, at: '@60%'} : step));
+        for (const language of all) b.scenes[2]!.narration[language] = b.scenes[2]!.narration[language]!.replace(/\{(two|three)\}/g, '');
+        b.scenes[2]!.narration.hi = narration('hi', ['one', 'two', 'three', 'four'], scale).replace(/\{(two|three)\}/g, '');
+      });
+    expect(report(shares(1.3), ['en', 'te'])).toBe('');
+    expect(report(shares(1.3))).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[2\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Say these words more briefly, nearer the \\d+ seconds the English takes over them: no cue marker that could move starts or ends this stretch \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+    // Said as briefly as the English, it is not still for too long.
+    expect(report(shares(1))).toBe('');
+  });
+
+  it('names both markers of a stretch that runs into a later scene when both can move, with the scene of the other one', () => {
+    // As above, and the Hindi of "failure" also puts its {one} on the last word of its sentence.
+    const board = carriedIntoFailure();
+    board.scenes[1]!.narration.hi = narrationWithMovedCue('hi', 'four', 'earlier');
+    board.scenes[2]!.narration.hi = narrationWithMovedCue('hi', 'one', 'later');
+    expect(report(board, ['en', 'te'])).toBe('');
+    expect(report(board)).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[1\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Put \\{four\\} on a later word, or the \\{one\\} of "failure" on an earlier word, keeping the markers in the order of the English \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+  });
+
   it('keeps a note out of the hook line and the end card on the timing of every language', () => {
     // A note fired from {two}, which the Hindi of the first scene puts on its second word: under the hook line in Hindi only.
     const early = edit((b) => {

@@ -3,12 +3,20 @@ import path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {LANGUAGES} from '../../src/core/languages';
+import type {ResolvedDiagram} from '../../src/core/resolve';
 import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
 import {loadConfig} from '../../src/pipeline/config';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
+import {LIT_HEAD, headSideReach} from '../../src/video/design/sketch/Wire';
+import {badgeBox} from '../../src/video/kit/card';
+import {angleOn, arrowHeadCorners, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
 import {HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
+import {ARROW_HEAD, layoutDiagram, noteBox} from '../../src/video/scenes/diagram/layout';
+import {HEAD_REACH, headInk, inkDistance} from '../../src/video/scenes/diagram/overlaps';
+import {computeDiagramState} from '../../src/video/scenes/diagram/state';
+import {TEMPLATES} from '../../src/video/templates';
 import {HEADER, STAGE, STAGE_WITH_CAPTIONS, applyTemplate, stageFor} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
@@ -239,6 +247,84 @@ describe('lintStoryboard: diagrams', () => {
     expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'wrong tool'.slice(0, room + 1)}]})).toHaveLength(1);
     // Nothing arrives at the top of the first row, so its badge can be long.
     expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 'agent', text: 'wrong tool'}]})).toEqual([]);
+  });
+
+  it('takes the ink of an arrowhead to reach past the sides of its triangle and round its point, never past its back', () => {
+    // Every design's heads stay within it: the whiteboard's strokes, gone over bolder while a message is on the arrow,
+    // reach their half width and their bow past the sides (Wire.tsx); the first design fills the triangle exactly.
+    for (const look of Object.values(TEMPLATES)) {
+      if (look.design === 'sketch') {
+        expect(headSideReach(look.stroke.width * LIT_HEAD), look.id).toBeLessThanOrEqual(HEAD_REACH);
+        expect(headSideReach(look.stroke.width * LIT_HEAD), look.id).toBeGreaterThan(HEAD_REACH - 0.05);
+      } else {
+        expect(look.stroke.head, look.id).toBeLessThanOrEqual(1);
+      }
+    }
+    // A head pointing down, its point at the origin and its back 16 px above it.
+    const corners = arrowHeadCorners({x: 0, y: 0}, 90, ARROW_HEAD);
+    const [tip, left] = corners;
+    const ink = headInk(corners);
+    const inked = (p: Point): boolean => inkDistance(p, p, ink) === 0;
+    // Beside a side, out to the reach; round the point, as far; behind the back, not at all, even beside a corner.
+    const length = Math.hypot(left.x - tip.x, left.y - tip.y);
+    const outward = {x: (left.y - tip.y) / length, y: -(left.x - tip.x) / length};
+    const besideSide = (out: number): Point => ({x: (tip.x + left.x) / 2 + outward.x * out, y: (tip.y + left.y) / 2 + outward.y * out});
+    expect(outward.x).toBeLessThan(0);
+    expect(inked(besideSide(HEAD_REACH - 0.1))).toBe(true);
+    expect(inked(besideSide(HEAD_REACH + 0.1))).toBe(false);
+    expect(inked({x: 0, y: HEAD_REACH - 0.1})).toBe(true);
+    expect(inked({x: 0, y: HEAD_REACH + 0.1})).toBe(false);
+    expect(inked({x: left.x - 1, y: left.y + 0.5})).toBe(true);
+    expect(inked({x: left.x, y: left.y - 0.5})).toBe(false);
+    expect(inked({x: left.x - 1, y: left.y - 0.5})).toBe(false);
+  });
+
+  it('counts a badge as over an arrowhead where it covers the ink a design draws past the triangle of the head', () => {
+    const base = fourTools(['search', 'refund', 'cancel', 'Grader']);
+    if (base.type !== 'diagram') throw new Error('expected a diagram');
+    // In a row of four, a badge of five letters keeps less than a pixel clear of the triangle of the head of the
+    // arrow into its box: it covers the outer edge of the stroke beside it.
+    const layout = layoutDiagram({...base, steps: []}, STAGE);
+    const curve = route(layout.boxes.agent!, layout.boxes.t2!, layout.routeStyle);
+    const [tip, left, right] = arrowHeadCorners(curve.p1, angleOn(curve, 1), ARROW_HEAD);
+    const pill = badgeBox('retry', layout.boxes.t2!);
+    const r = pill.h / 2;
+    const ends = [{x: pill.cx - (pill.w / 2 - r), y: pill.cy}, {x: pill.cx + (pill.w / 2 - r), y: pill.cy}] as const;
+    const clear = Math.min(...[[tip, left], [left, right], [right, tip]].map(([p, q]) => segmentDistance(ends[0], ends[1], p!, q!))) - r;
+    expect(clear).toBeGreaterThan(0);
+    expect(clear).toBeLessThan(1);
+    expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'retry'}]})).toEqual([
+      'scenes[0].visual.steps[0]: the badge "retry" on "t2" covers the head of the arrow between it and "agent". Keep it to 4 characters, or say it with the box\'s second line.',
+    ]);
+    expect(warnings({...base, steps: [{at: '@start', do: 'badge', id: 't2', text: 'next'}]})).toEqual([]);
+  });
+
+  it('counts a note as over an arrowhead by the corners of its triangle, which a note as drawn keeps clear of the ink past them', () => {
+    // Two boxes over two, and a note about the lower left one whose box ends 2.9 px short of a back corner of the head
+    // of the arrow into the box beside it: within the reach of a stroke, beside the back corner, where the strokes
+    // end short of the back and the whiteboard rounds the corner of the note's sheet. Drawn, 6 px of board stay
+    // between them, so the note is not over the head.
+    const note = (text: string): Extract<Visual, {type: 'diagram'}> => ({
+      type: 'diagram',
+      rows: [
+        ['a', 'b'],
+        ['c', 'd'],
+      ],
+      nodes: ['a', 'b', 'c', 'd'].map(server),
+      edges: [{from: 'b', to: 'd'}],
+      steps: [{at: '@50%', do: 'note', text, near: 'c'}],
+    });
+    const layout = layoutDiagram({...note('x'), steps: []}, STAGE);
+    const box = noteBox('Hot data stays here in memory', layout.boxes.c!, STAGE);
+    const curve = route(layout.boxes.b!, layout.boxes.d!, layout.routeStyle);
+    const [, left] = arrowHeadCorners(curve.p1, angleOn(curve, 1), ARROW_HEAD);
+    expect(left.x - (box.cx + box.w / 2)).toBeGreaterThan(0);
+    expect(left.x - (box.cx + box.w / 2)).toBeLessThan(HEAD_REACH);
+    expect(warnings(note('Hot data stays here in memory'))).toEqual([]);
+    // A note over a corner of the head is over it.
+    expect(warnings(note('Hot data stays right here in memory'))).toEqual([
+      'scenes[0].visual.steps[0]: the note near "c" is drawn over the head of the arrow between "b" and "d". Leave out "near", so that the note goes in the strip under the diagram. If it has to stay by a box, pick one with nothing in the space above it: no arrowhead, label, title, badge or stored row.',
+    ]);
   });
 
   it('never advises the length a badge already has, on any row the schema allows', () => {
@@ -580,8 +666,9 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     expect(warnings({...tight, steps: [badge('leader'), glow]})).toEqual([]);
     const found = warnings({...tight, steps: [badge('leader'), ping]});
     expect(found).toHaveLength(1);
+    // What is drawn over what is said first; how far the box takes the badge, and what draws it larger, explain it.
     expect(found[0]).toMatch(
-      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1" just behind its head: it covers part of it while the box is drawn a little larger, as it is for a moment when a pulse step pings it\. Keep it to (\d) characters, or say it with the box's second line\.$/,
+      /^scenes\[0\]\.visual\.steps\[0\]: the badge "leader" on "c1" crowds the arrow between it and "b1": it covers its line just behind the head while the box is drawn a little larger, as it is for a moment when a pulse step pings it\. Keep it to (\d) characters, or say it with the box's second line\.$/,
     );
     const room = Number(/Keep it to (\d) characters/.exec(found[0]!)![1]);
     expect(warnings({...tight, steps: [badge('leader'.slice(0, room)), ping]})).toEqual([]);
@@ -608,6 +695,218 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     // A fail alone draws nothing larger, and two moments are both named.
     expect(why({at: '@30%', do: 'fail', ids: ['c1']})).toEqual([]);
     expect(why({at: '@30%', do: 'pulse', ids: ['c1']}, {at: '@70%', do: 'send', path: ['b1', 'c1']})).toEqual(['when a message reaches it and when a pulse step pings it']);
+  });
+
+  it('says a crowding badge once on a board in several languages, with what draws its box larger in any of them', () => {
+    // The review's board: Hindi says "leader" right after the message is sent, so the badge is up when the message
+    // lands; English says it long after. Both ping the box later.
+    const board = story([
+      {
+        visual: {
+          type: 'diagram',
+          rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+          nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map(server),
+          edges: [
+            {from: 'b1', to: 'c1'},
+            {from: 'c1', to: 'e1'},
+            {from: 'd1', to: 'e1'},
+            {from: 'e1', to: 'f1'},
+          ],
+          steps: [
+            {at: 'go', do: 'send', path: ['b1', 'c1']},
+            {at: 'mark', do: 'badge', id: 'c1', text: 'leader'},
+            {at: 'ping', do: 'pulse', ids: ['c1']},
+          ],
+        },
+        narration: {
+          en: 'B1 {go}sends its log to C1, and a long while later, after a good many more words in this sentence, C1 is {mark}marked as the leader, and then, after a few more words, it is {ping}pinged.',
+          hi: 'B1 अपना log C1 को भेजता है {go}और {mark}C1 leader बन जाता है, फिर बहुत देर बाद, कई और शब्दों के बाद, उसे {ping}ping किया जाता है।',
+        },
+      },
+    ]);
+    const crowds = 'scenes[0].visual.steps[1]: the badge "leader" on "c1" crowds the arrow between it and "b1": it covers its line just behind the head while the box is drawn a little larger, as it is for a moment';
+    const advice = "Keep it to 4 characters, or say it with the box's second line.";
+    // Each language alone tells it its own way.
+    expect(said(board, 0, {timing: estimateTiming(board, 'en')})).toEqual([`${crowds} when a pulse step pings it. ${advice}`]);
+    expect(said(board, 0, {timing: estimateTiming(board, 'hi')})).toEqual([`${crowds} when a message reaches it and when a pulse step pings it. ${advice}`]);
+    // Together they are one problem, said once, true in both: it holds in every language, so none is named.
+    expect(said(board)).toEqual([`${crowds} when a message reaches it and when a pulse step pings it. ${advice}`]);
+  });
+
+  it('warns about a stored row that hides the head of an arrow, and says how many rows leave it', () => {
+    // The review's probe: four rows, two rows stored under the cache, and the arrow from the cache to the database.
+    const tower = (stored: number, edges: Array<{from: string; to: string; both?: boolean}>, rows = [['app'], ['cache'], ['db'], ['disk']]): Visual => ({
+      type: 'diagram',
+      rows,
+      nodes: (
+        [
+          {id: 'app', kind: 'server', label: 'App'},
+          {id: 'cache', kind: 'cache', label: 'Session Cache'},
+          {id: 'db', kind: 'database', label: 'Users DB'},
+          {id: 'disk', kind: 'storage', label: 'Disk'},
+        ] as const
+      ).filter((node) => rows.flat().includes(node.id)),
+      edges,
+      steps: ['sess:41 Mia', 'sess:42 Raj'].slice(0, stored).map((text) => ({at: '@start', do: 'store' as const, id: 'cache', text})),
+    });
+    const down = [{from: 'app', to: 'cache'}, {from: 'cache', to: 'db'}, {from: 'db', to: 'disk'}];
+    expect(warnings(tower(2, down))).toEqual([
+      'scenes[0].visual.steps[1]: the stored row "sess:42 Raj" under "cache" hides the head of the arrow between "cache" and "db". Keep to 1 stored row under "cache", or store them under a box in the bottom row, which no arrow enters from below.',
+    ]);
+    // One row leaves the head of that arrow to show, and so do two in three rows, which stand further apart.
+    expect(warnings(tower(1, down))).toEqual([]);
+    expect(warnings(tower(2, down.slice(0, 2), [['app'], ['cache'], ['db']]))).toEqual([]);
+    // An arrow that comes up into the box ends under its first row, and one that points both ways has a head there too.
+    const advice = 'Store the rows under a box in the bottom row, which no arrow enters from below.';
+    expect(warnings(tower(1, [{from: 'app', to: 'cache'}, {from: 'db', to: 'cache'}], [['app'], ['cache'], ['db']]))).toEqual([
+      `scenes[0].visual.steps[0]: the stored row "sess:41 Mia" under "cache" hides the head of the arrow between "db" and "cache". ${advice}`,
+    ]);
+    expect(warnings(tower(1, [{from: 'app', to: 'cache'}, {from: 'cache', to: 'db', both: true}], [['app'], ['cache'], ['db']]))).toEqual([
+      `scenes[0].visual.steps[0]: the stored row "sess:41 Mia" under "cache" hides the head of the arrow between "cache" and "db". ${advice}`,
+    ]);
+    // Under the bottom row nothing comes in from below, and an arrow that is never shown has no head to hide.
+    expect(warnings(tower(2, [{from: 'app', to: 'db'}, {from: 'db', to: 'cache'}], [['app'], ['db'], ['cache']]))).toEqual([]);
+    expect(warnings(tower(2, down.map((edge) => (edge.to === 'db' ? {...edge, hidden: true} : edge))))).toEqual([]);
+  });
+
+  it('warns about a stored row that hides the head of an arrow only while its box swells, and names what swells it', () => {
+    // The review's probe: three rows, two jobs stored under the queue, and a message from the API landing on it. A
+    // row is drawn with its box, so while the box swells the second row hangs lower, over the head of the arrow down.
+    const queue = (stored: number, ...steps: NonNullable<Extract<Visual, {type: 'diagram'}>['steps']>): Visual => ({
+      type: 'diagram',
+      rows: [['p'], ['q'], ['r']],
+      nodes: [
+        {id: 'p', kind: 'server', label: 'API'},
+        {id: 'q', kind: 'server', label: 'Queue'},
+        {id: 'r', kind: 'server', label: 'Worker'},
+      ],
+      edges: [
+        {from: 'p', to: 'q'},
+        {from: 'q', to: 'r'},
+      ],
+      steps: [...['job 17', 'job 18'].slice(0, stored).map((text) => ({at: '@start', do: 'store' as const, id: 'q', text})), ...steps],
+    });
+    const lands = {at: '@40%', do: 'send' as const, path: ['p', 'q']};
+    expect(warnings(queue(2, lands))).toEqual([
+      'scenes[0].visual.steps[1]: the stored row "job 18" under "q" crowds the head of the arrow between "q" and "r": it hides the head while "q" is drawn a little larger, as it is for a moment when a message reaches it. Keep to 1 stored row under "q", or store them under a box in the bottom row, which no arrow enters from below.',
+    ]);
+    // At rest the head shows, and the advice works: with one row it shows while the box swells too.
+    expect(warnings(queue(2))).toEqual([]);
+    expect(warnings(queue(1, lands))).toEqual([]);
+    // Whatever swells the box is named; a message that only leaves it swells nothing there.
+    expect(warnings(queue(2, {at: '@40%', do: 'pulse', ids: ['q']})).join('\n')).toMatch(/hides the head while "q" is drawn a little larger, as it is for a moment when a pulse step pings it\./);
+    expect(warnings(queue(2, {at: '@40%', do: 'set', id: 'q', color: 'amber'})).join('\n')).toMatch(/hides the head while "q" is drawn a little larger, as it is for a moment when a set step changes it\./);
+    expect(warnings(queue(2, {at: '@40%', do: 'send', path: ['q', 'r']}))).toEqual([]);
+  });
+
+  it('says when a box drawn larger reaches a message label passing it, and what to move', () => {
+    // Two rows of the largest boxes; the server is told of its new tool as the request for its tools comes down.
+    const pair = (...steps: NonNullable<Extract<Visual, {type: 'diagram'}>['steps']>): Visual => ({
+      type: 'diagram',
+      rows: [['c2'], ['db']],
+      nodes: [
+        {id: 'c2', kind: 'mcp', label: 'Client 2'},
+        {id: 'db', kind: 'mcp', label: 'Database', sub: 'MCP server'},
+      ],
+      edges: [{from: 'c2', to: 'db', both: true}],
+      steps: [{at: '@40%', do: 'send', path: ['c2', 'db'], label: 'tools/list'}, ...steps],
+    });
+    const crowds = 'scenes[0].visual.steps[0]: the message label "tools/list" crowds the box "db": on its way from "c2" to "db" it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment';
+    expect(warnings(pair({at: '@40%', do: 'set', id: 'db', sub: 'run_query'}))).toEqual([
+      `${crowds} when a set step changes it. Cue the set step that changes it about a second before or after this message, or send this message without a label.`,
+    ]);
+    expect(warnings(pair({at: '@40%', do: 'set', id: 'db', sub: 'run_query'}, {at: '@40%', do: 'pulse', ids: ['db']}))).toEqual([
+      `${crowds} when a pulse step pings it and when a set step changes it. Cue the pulse step that pings it or the set step that changes it about a second before or after this message, or send this message without a label.`,
+    ]);
+    // The advice works: a second later the box swells after the message has landed. A ping alone stays within a touch.
+    expect(warnings(pair({at: '@70%', do: 'set', id: 'db', sub: 'run_query'}))).toEqual([]);
+    expect(warnings(pair({at: '@40%', do: 'pulse', ids: ['db']}))).toEqual([]);
+  });
+
+  it('never blames a message for its own landing: the box it reaches swells once its label is gone', () => {
+    // The state functions: a message is drawn, label and all, until the frame it arrives; its box swells from then on.
+    const visual: ResolvedDiagram = {
+      type: 'diagram',
+      rows: [['a'], ['b'], ['c']],
+      nodes: ['a', 'b', 'c'].map(server),
+      edges: [
+        {from: 'a', to: 'b'},
+        {from: 'b', to: 'c'},
+      ],
+      steps: [{do: 'send', path: ['a', 'b', 'c'], label: 'req 1', frame: 30}],
+    };
+    // With the time a hop takes, and hurried to land before the scene ends.
+    for (const sceneFrames of [undefined, 52]) {
+      let landed = 0;
+      for (let frame = 0; frame < 120; frame++) {
+        const state = computeDiagramState(visual, frame, {sceneFrames});
+        const pulse = (id: string): number => state.nodes.find((node) => node.id === id)!.pulse;
+        for (const packet of state.packets.filter((each) => each.label)) expect(pulse(packet.to), `frame ${frame}`).toBe(0);
+        const before = computeDiagramState(visual, frame - 1, {sceneFrames}).packets.find((each) => each.to === 'c');
+        if (before && !state.packets.some((each) => each.to === 'c') && pulse('c') > 0) landed++;
+      }
+      // And it does swell, on the very frame the message is gone.
+      expect(landed, String(sceneFrames)).toBe(1);
+    }
+
+    // So the label is never crowded by the box it reaches. Leaving the box it landed on for the next hop, it is,
+    // but by no more than a touch, even next to the tallest box a storyboard can ask for: a label so wide that it
+    // takes two lines at the largest size, a second line and the largest icon.
+    const tallest = (id: string) => ({id, kind: 'server' as const, label: 'WWWWWW WWWWWWW', sub: 'replica set'});
+    const hops: Visual = {
+      type: 'diagram',
+      rows: [['a', 'c'], ['b']],
+      nodes: [tallest('a'), tallest('b'), tallest('c')],
+      edges: [
+        {from: 'a', to: 'b'},
+        {from: 'b', to: 'c'},
+      ],
+      steps: [{at: '@40%', do: 'send', path: ['a', 'b', 'c'], label: 'write 7'}],
+    };
+    if (hops.type !== 'diagram') throw new Error('expected a diagram');
+    const layout = layoutDiagram({...hops, steps: []}, STAGE);
+    expect(layout.boxes.b!.h).toBeGreaterThan(267);
+    expect(warnings(hops)).toEqual([]);
+    // What else swells that box as the message goes on is named, and the message itself is not.
+    expect(warnings({...hops, steps: [...hops.steps!, {at: '@42%', do: 'set', id: 'b', color: 'amber'}]})).toEqual([
+      'scenes[0].visual.steps[0]: the message label "write 7" crowds the box "b": on its way from "a" to "b" it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment when a set step changes it. Cue the set step that changes it about a second before or after this message, or send this message without a label.',
+    ]);
+  });
+
+  it('says a label crowding once on a board in several languages, whichever leg of its way it happens on in each', () => {
+    // The review's board: a message from a through the tall box b to c, and b is changed and pinged at {flip}. English
+    // says {flip} with {go}, so b swells as the label comes down to it; Hindi says it a word later, as the label leaves.
+    const db = (id: string, label: string) => ({id, kind: 'database' as const, label, sub: 'primary node'});
+    const board = story([
+      {
+        visual: {
+          type: 'diagram',
+          rows: [['a', 'c'], ['b']],
+          nodes: [db('a', 'Writer'), db('b', 'Relay'), db('c', 'Reader')],
+          edges: [
+            {from: 'a', to: 'b'},
+            {from: 'b', to: 'c'},
+          ],
+          steps: [
+            {at: 'go', do: 'send', path: ['a', 'b', 'c'], label: 'write 7'},
+            {at: 'flip', do: 'set', id: 'b', color: 'amber'},
+            {at: 'flip', do: 'pulse', ids: ['b']},
+          ],
+        },
+        narration: {
+          en: 'The writer {go}{flip}sends write seven through the relay to the reader, and the reader keeps it, and that is all for now.',
+          hi: 'Writer {go}भेजता {flip}है write seven relay के ज़रिए reader तक, और reader उसे रख लेता है, बस इतना ही।',
+        },
+      },
+    ]);
+    const leg = (options = {}): string[] => said(board, 0, options).map((warning) => /: (on its way from "\w" to "\w")/.exec(warning)?.[1] ?? warning);
+    // Each language alone names the leg it happens on in that language.
+    expect(leg({timing: estimateTiming(board, 'en')})).toEqual(['on its way from "a" to "b"']);
+    expect(leg({timing: estimateTiming(board, 'hi')})).toEqual(['on its way from "b" to "c"']);
+    // Together it is one problem, said once in words true of both: the first leg it happens on, and every cause.
+    expect(said(board)).toEqual([
+      'scenes[0].visual.steps[0]: the message label "write 7" crowds the box "b": on its way from "a" to "b" it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment when a pulse step pings it and when a set step changes it. Cue the pulse step that pings it or the set step that changes it about a second before or after this message, or send this message without a label.',
+    ]);
   });
 
   it('warns about a message label drawn over the tick a message before it left', () => {

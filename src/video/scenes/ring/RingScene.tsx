@@ -7,10 +7,12 @@ import {boxExit, onCircle} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {design} from '../../design';
 import {NodeCard} from '../../kit/NodeCard';
-import {COLOR_HEX, TYPE, hexToRgba, shadowColor, theme, type Rect} from '../../theme';
+import {seedOf} from '../../kit/seed';
+import {COLOR_HEX, hexToRgba, theme, type Rect} from '../../theme';
+import {alikeTexts} from '../alike';
 import {noteBox} from '../diagram/layout';
-import {arcPath, layoutRing} from './layout';
-import {computeRingState, keySwell, mixHex} from './state';
+import {HUB, arcPath, layoutRing} from './layout';
+import {computeRingState} from './state';
 
 export type RingSceneProps = {
   visual: ResolvedRing;
@@ -19,6 +21,8 @@ export type RingSceneProps = {
   entranceLead?: number;
   /** When the strip under the stage is taken by the hook or the end card; notes drawn there give way. */
   stripBusy?: readonly StripWindow[];
+  /** The key labels set alike with this scene's: those of every scene that draws its picture (see alike.ts). Its own when left out. */
+  alike?: readonly string[];
 };
 
 const WALKER_RADIUS = 13;
@@ -30,7 +34,7 @@ const TRAIL_SPACING = 15;
 /** A note is kept this much narrower than the stage. */
 
 /** A consistent-hashing ring: nodes on the ring, keys walking clockwise to their owner. */
-export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0, stripBusy}) => {
+export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0, stripBusy, alike}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutRing(visual, stage), [visual, stage]);
   const state = computeRingState(visual, frame, {entranceLead});
@@ -48,7 +52,10 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
     return d;
   }, [centre, radius]);
 
-  const Packet = design().Packet;
+  const drawing = design();
+  const Packet = drawing.Packet;
+  // Every key label of the picture, for a design that sets them all alike.
+  const keyTexts = useMemo(() => alike ?? alikeTexts(visual), [alike, visual]);
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
@@ -185,60 +192,26 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
         const energy = clamp01(key.flash + key.glow);
         const ringColor = key.glow > key.flash ? key.glowColor : key.color;
         return (
-          <div
+          <drawing.KeyLabel
             key={key.id}
-            style={{
-              position: 'absolute',
-              left: place.pill.cx + place.dropFrom.x * lift - place.pill.w / 2,
-              top: place.pill.cy + place.dropFrom.y * lift - place.pill.h / 2,
-              width: place.pill.w,
-              height: place.pill.h,
-              boxSizing: 'border-box',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 14,
-              background: mixHex(theme.chip, key.color, 0.14 + 0.1 * energy),
-              border: `2.5px solid ${hexToRgba(energy > 0.02 ? ringColor : key.color, 0.8 + 0.2 * energy)}`,
-              color: key.color,
-              fontFamily: theme.fontMono,
-              fontWeight: 700,
-              fontSize: layout.keyFontSize,
-              lineHeight: 1,
-              whiteSpace: 'nowrap',
-              boxShadow: `0 6px 18px ${shadowColor(0.5)}, 0 0 ${10 + 26 * energy}px ${hexToRgba(ringColor, (0.12 + 0.55 * energy) * theme.glow)}`,
-              opacity: clamp01(key.appear) * (1 - 0.56 * key.dim),
-              transform: `scale(${((0.6 + 0.4 * key.appear) * keySwell(key)).toFixed(4)})`,
-            }}
-          >
-            {key.label}
-          </div>
+            box={{...place.pill, cx: place.pill.cx + place.dropFrom.x * lift, cy: place.pill.cy + place.dropFrom.y * lift}}
+            text={key.label}
+            texts={keyTexts}
+            color={key.color}
+            ringColor={ringColor}
+            energy={energy}
+            flash={key.flash}
+            appear={key.appear}
+            opacity={clamp01(key.appear) * (1 - 0.56 * key.dim)}
+            fontSize={layout.keyFontSize}
+            seed={seedOf(`key ${key.id}`)}
+          />
         );
       })}
 
+      {/* The count of keys that moved, in the middle of the ring, which the layout keeps free for it. */}
       {state.tally ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: centre.x,
-            top: centre.y,
-            transform: `translate(-50%, -50%) scale(${(0.8 + 0.2 * state.tally.appear).toFixed(3)})`,
-            opacity: clamp01(state.tally.appear),
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 6,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <div style={{fontFamily: theme.fontMono, fontWeight: 700, fontSize: 62, lineHeight: 1, color: theme.textDim}}>
-            <span style={{color: state.tally.color}}>{state.tally.moved}</span>
-            <span style={{fontSize: 42}}> / {state.tally.total}</span>
-          </div>
-          <div style={{fontFamily: theme.fontLatin, fontWeight: 600, fontSize: TYPE.small + 2, lineHeight: 1.1, color: theme.textDim, letterSpacing: 0.4}}>
-            {state.tally.moved === 1 ? 'key moved' : 'keys moved'}
-          </div>
-        </div>
+        <drawing.Tally box={{cx: centre.x, cy: centre.y, ...HUB}} moved={state.tally.moved} total={state.tally.total} color={state.tally.color} appear={state.tally.appear} seed={seedOf(state.tally.key)} />
       ) : null}
 
       {state.notes.map((note) => (

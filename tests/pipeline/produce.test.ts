@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {storyboardSchema} from '../../src/core/storyboard';
-import {estimateTiming} from '../../src/core/timing';
+import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
 import {narrationFingerprint, previewTiming, type SavedTiming} from '../../src/pipeline/inspect';
+import {lintIssues} from '../../src/video/lint';
 import {unpublishableReason} from '../../src/pipeline/daily';
 import {languageFingerprint} from '../../src/pipeline/madeFrom';
 import {outputPaths} from '../../src/pipeline/paths';
@@ -339,9 +340,9 @@ describe('the layout checks with the recorded voice', () => {
   });
 
   it('says of a finding the estimate made too only what the take changes about it: the advice', async () => {
-    // The review's case: a badge over the head of the arrow into its box. In the text's own timing it pops up long
-    // after the message has landed; in the take, while the message lands and the box is drawn larger.
-    const tools = ['t1', 't2', 't3', 't4'];
+    // The review's case: a badge over the head of the arrow into its box, which a message comes into from the side.
+    // In the text's own timing it pops up long after the message has landed; in the take, while the message lands
+    // and the box is drawn larger, which takes the badge further over the arrow.
     const badged = storyboardSchema.parse({
       ...board,
       scenes: [
@@ -349,26 +350,31 @@ describe('the layout checks with the recorded voice', () => {
           id: 'cue',
           visual: {
             type: 'diagram',
-            rows: [['agent'], tools],
-            nodes: [{id: 'agent', kind: 'agent', label: 'Agent'}, ...tools.map((id) => ({id, kind: 'tool', label: 'Tool'}))],
-            edges: tools.map((id) => ({from: 'agent', to: id})),
+            rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+            nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map((id) => ({id, kind: 'server', label: id.toUpperCase()})),
+            edges: [
+              {from: 'b1', to: 'c1'},
+              {from: 'c1', to: 'e1'},
+              {from: 'd1', to: 'e1'},
+              {from: 'e1', to: 'f1'},
+            ],
             steps: [
-              {at: 'go', do: 'send', path: ['agent', 't2']},
-              {at: 'mark', do: 'badge', id: 't2', text: 'wrong tool'},
+              {at: 'go', do: 'send', path: ['b1', 'c1']},
+              {at: 'mark', do: 'badge', id: 'c1', text: 'wrong tool'},
             ],
           },
           narration: {
-            en: 'The agent {go}calls the second tool, and a good while later, after some more words here, we {mark}mark it as the wrong one.',
-            hi: 'Agent दूसरे tool को {go}call करता है, और काफ़ी देर बाद, कुछ और बातों के बाद, हम उसे {mark}wrong tool बताते हैं।',
+            en: 'B1 {go}sends its log to C1, and a good while later, after some more words here, we {mark}mark C1 as the wrong one.',
+            hi: 'B1 अपना log C1 को {go}भेजता है, और काफ़ी देर बाद, कुछ और बातों के बाद, हम C1 को {mark}wrong बताते हैं।',
           },
         },
         board.scenes[1]!,
       ],
     });
     project.writeStoryboard(badged);
-    const fact = 'the badge "wrong tool" on "t2" covers the head of the arrow between it and "agent"';
+    const fact = 'the badge "wrong tool" on "c1" covers the head of the arrow between it and "b1"';
     const estimated = loadStoryboard(TOPIC, project.config.languages).warnings.filter((warning) => warning.includes(fact));
-    expect(estimated).toEqual([`scenes[0].visual.steps[1]: ${fact}. Keep it to 5 characters, or say it with the box's second line.`]);
+    expect(estimated).toEqual([`scenes[0].visual.steps[1]: ${fact}. Keep it to 6 characters, or say it with the box's second line.`]);
 
     const {stages} = fakeStages();
     stages.narrate = async (options) => {
@@ -383,5 +389,133 @@ describe('the layout checks with the recorded voice', () => {
       ...estimated,
       `scenes[0].visual.steps[1]: ${fact}, as the estimate found too. With the recorded Hindi voice, keep it to 4 characters, or say it with the box's second line.`,
     ]);
+  });
+
+  it('has nothing to add about a crowding the estimate found when the take changes only what draws the box larger', async () => {
+    // The review's case: a badge that reaches the arrow into its box only while the box swells, as it does when the
+    // message lands and when the box is pinged. Whether the badge is up when the message lands depends on the timing.
+    const crowding = (hi: string) =>
+      storyboardSchema.parse({
+        ...board,
+        scenes: [
+          {
+            id: 'cue',
+            visual: {
+              type: 'diagram',
+              rows: [['a1', 'b1'], ['c1', 'd1'], ['e1'], ['f1']],
+              nodes: ['a1', 'b1', 'c1', 'd1', 'e1', 'f1'].map((id) => ({id, kind: 'server', label: id.toUpperCase()})),
+              edges: [
+                {from: 'b1', to: 'c1'},
+                {from: 'c1', to: 'e1'},
+                {from: 'd1', to: 'e1'},
+                {from: 'e1', to: 'f1'},
+              ],
+              steps: [
+                {at: 'go', do: 'send', path: ['b1', 'c1']},
+                {at: 'mark', do: 'badge', id: 'c1', text: 'leader'},
+                {at: 'ping', do: 'pulse', ids: ['c1']},
+              ],
+            },
+            narration: {en: 'B1 {go}sends its log to C1, {mark}the leader, and after a few more words of this sentence it is {ping}pinged.', hi},
+          },
+          board.scenes[1]!,
+        ],
+      });
+    const fact = 'the badge "leader" on "c1" crowds the arrow between it and "b1"';
+    const cases = [
+      // In the text's own timing the badge is up as the message lands; in the take it comes long after.
+      {hi: 'B1 अपना log C1 को {go}भेजता {mark}है, और C1 leader बन जाता है, फिर बहुत देर बाद, कई और शब्दों के बाद, उसे {ping}ping किया जाता है।', mark: 2.5, causes: ['when a message reaches it and when a pulse step pings it', 'when a pulse step pings it']},
+      // And the other way round.
+      {hi: 'B1 अपना log C1 को {go}भेजता है, और काफ़ी देर बाद, कई और शब्दों के बाद, C1 {mark}leader बनता है, और फिर थोड़ी देर में उसे {ping}ping किया जाता है।', mark: 0.1, causes: ['when a pulse step pings it', 'when a message reaches it and when a pulse step pings it']},
+    ];
+    for (const {hi, mark, causes} of cases) {
+      const crowded = crowding(hi);
+      project.writeStoryboard(crowded);
+      const {stages} = fakeStages();
+      stages.narrate = async (options) => {
+        fs.writeFileSync(options.outputFile, 'voice');
+        const estimate = estimateTiming(options.storyboard, options.language);
+        const [first, ...rest] = estimate.scenes;
+        const take = {...estimate, source: 'tts' as const, scenes: [{...first!, cueTimes: {...first!.cueTimes, mark: first!.cueTimes.go! + mark}}, ...rest]};
+        return {voiceFile: options.outputFile, timing: take, stats: NARRATION_STATS, warnings: []};
+      };
+      // The estimate and the take tell the crowding differently: what draws the box larger is not the same.
+      const said = (timing: VoiceTiming): string[] => lintIssues(crowded, {timing}).filter((issue) => issue.fact === fact).map((issue) => /as it is for a moment (when .*)$/.exec(issue.explanation)?.[1] ?? '');
+      const estimate = estimateTiming(crowded, 'hi');
+      const [first, ...rest] = estimate.scenes;
+      expect(said(estimate)).toEqual([causes[0]]);
+      expect(said({...estimate, source: 'tts', scenes: [{...first!, cueTimes: {...first!.cueTimes, mark: first!.cueTimes.go! + mark}}, ...rest]})).toEqual([causes[1]]);
+
+      const result = await produce('cached', stages);
+      // The run says it once, as the estimate did, and nothing about the take: the author has nothing new to do.
+      expect(result.warnings.filter((warning) => warning.includes(fact))).toHaveLength(1);
+      expect(result.warnings.join('\n')).not.toMatch(/only with the recorded|as the estimate found too/);
+    }
+  });
+
+  it('has nothing to add about a label crowding the estimate found when the take moves it to another leg of the way', async () => {
+    // The review's case: a message from a through the tall box b to c, and b is changed at {flip}. In the text's own
+    // timing b swells as the label comes down to it; in the take, a moment later, as the label leaves it for c.
+    const db = (id: string, label: string) => ({id, kind: 'database', label, sub: 'primary node'});
+    const crowding = (ping: boolean) =>
+      storyboardSchema.parse({
+        ...board,
+        scenes: [
+          {
+            id: 'cue',
+            visual: {
+              type: 'diagram',
+              rows: [['a', 'c'], ['b']],
+              nodes: [db('a', 'Writer'), db('b', 'Relay'), db('c', 'Reader')],
+              edges: [
+                {from: 'a', to: 'b'},
+                {from: 'b', to: 'c'},
+              ],
+              steps: [
+                {at: 'go', do: 'send', path: ['a', 'b', 'c'], label: 'write 7'},
+                {at: 'flip', do: 'set', id: 'b', color: 'amber'},
+                ...(ping ? [{at: 'flip', do: 'pulse', ids: ['b']}] : []),
+              ],
+            },
+            narration: {
+              en: 'The writer {go}{flip}sends write seven through the relay to the reader, and the reader keeps it, and that is all for now.',
+              hi: 'Writer {go}{flip}भेजता है write seven relay के ज़रिए reader तक, और reader उसे रख लेता है, बस इतना ही।',
+            },
+          },
+          board.scenes[1]!,
+        ],
+      });
+    const take = (storyboard: Parameters<typeof estimateTiming>[0]): VoiceTiming => {
+      const estimate = estimateTiming(storyboard, 'hi');
+      const [first, ...rest] = estimate.scenes;
+      return {...estimate, source: 'tts', scenes: [{...first!, cueTimes: {...first!.cueTimes, flip: first!.cueTimes.go! + 0.45}}, ...rest]};
+    };
+    const fact = 'the message label "write 7" crowds the box "b"';
+    const leg = (storyboard: Parameters<typeof estimateTiming>[0], timing: VoiceTiming): string[] =>
+      lintIssues(storyboard, {timing}).filter((issue) => issue.fact === fact).map((issue) => /^on its way from "\w" to "\w"/.exec(issue.explanation)?.[0] ?? '');
+    for (const ping of [false, true]) {
+      const crowded = crowding(ping);
+      project.writeStoryboard(crowded);
+      // The estimate and the take find it on different legs of the way.
+      expect(leg(crowded, estimateTiming(crowded, 'hi'))).toEqual(['on its way from "a" to "b"']);
+      expect(leg(crowded, take(crowded))).toEqual(['on its way from "b" to "c"']);
+
+      const {stages} = fakeStages();
+      stages.narrate = async (options) => {
+        fs.writeFileSync(options.outputFile, 'voice');
+        return {voiceFile: options.outputFile, timing: take(options.storyboard), stats: NARRATION_STATS, warnings: []};
+      };
+      const said = (await produce('cached', stages)).warnings.filter((warning) => warning.includes(fact));
+      // The estimate's warning, and from the take only what changes what the author can do: with a ping as well as the
+      // set, the take leaves the set alone to move.
+      expect(said).toEqual([
+        ...loadStoryboard(TOPIC, project.config.languages).warnings.filter((warning) => warning.includes(fact)),
+        ...(ping
+          ? [`scenes[0].visual.steps[0]: ${fact}, as the estimate found too. With the recorded Hindi voice, cue the set step that changes it about a second before or after this message, or send this message without a label.`]
+          : []),
+      ]);
+      expect(said).toHaveLength(ping ? 2 : 1);
+      expect(said.join('\n')).not.toMatch(/only with the recorded/);
+    }
   });
 });

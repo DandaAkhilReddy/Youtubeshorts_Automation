@@ -9,8 +9,10 @@ import {SketchHeader} from './Header';
 import {SketchHook} from './Hook';
 import {SketchIcon} from './Icon';
 import {sketchInk} from './ink';
+import {SketchCommitMarker, SketchLaneName, SketchLogCell, SketchLogMiss, SketchLogTape, SketchReadPointer} from './Log';
 import {SketchPacket} from './Packet';
-import {SketchSequenceArrow} from './SequenceArrow';
+import {SketchKeyLabel, SketchTally} from './Ring';
+import {SketchFailMark, SketchSequenceArrow} from './SequenceArrow';
 import {SketchShell} from './Shell';
 import {SketchWire} from './Wire';
 import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessageLabel, SketchNote, SketchSequenceLabel} from './Writing';
@@ -20,8 +22,10 @@ import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessage
  * draws itself in; the lines boil a little, so the board looks alive even while nothing happens. Boxes are double
  * marker loops with a highlighter wash, arrows are black marker lines that are traced over in colour while a
  * message runs along them, and the hook and the end card are sticky notes. Notes, labels, badges, stored rows and
- * ticks are written by hand too (Writing.tsx). Burned-in captions are written in ink under the diagram, with a
- * highlighter pulled across the word being said. The hand itself is in hand.ts.
+ * ticks are written by hand too (Writing.tsx), and so are the keys and the count of a hash ring (Ring.tsx), the
+ * cells, commit marker and pointers of a log (Log.tsx) and the cross of a failed message in a sequence
+ * (SequenceArrow.tsx). Burned-in captions are written in ink under the diagram, with a highlighter pulled across
+ * the word being said (Captions.tsx). The hand itself is in hand.ts.
  */
 export const sketch: Design = {
   ...classic,
@@ -47,4 +51,13 @@ export const sketch: Design = {
   Badge: SketchBadge,
   DataRows: SketchDataRows,
   Mark: SketchMark,
+  FailMark: SketchFailMark,
+  KeyLabel: SketchKeyLabel,
+  Tally: SketchTally,
+  LogTape: SketchLogTape,
+  LogCell: SketchLogCell,
+  LogMiss: SketchLogMiss,
+  CommitMarker: SketchCommitMarker,
+  ReadPointer: SketchReadPointer,
+  LaneName: SketchLaneName,
 };

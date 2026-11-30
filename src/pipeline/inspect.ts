@@ -87,9 +87,11 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
  * a little, and a badge that was clear of a passing label by a few frames may no
  * longer be.
  *
- * A finding the estimate made too is known, whatever its advice. When only the
- * advice is new (a badge that crowds an arrow may be shorter still, because its
- * box is drawn larger while the arrow is there), only the advice is reported.
+ * A finding is known when the estimate made it too: the same fact at the same
+ * place, whatever explains it and whatever its advice. Both can depend on when
+ * things happen (what draws a box larger while a badge is on it, and so how long
+ * the badge may be), so the take may tell them differently. A new explanation
+ * asks nothing new of the author and is not reported; new advice is, alone.
  */
 export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming, options: InspectOptions = {}): Issue[] {
   const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;

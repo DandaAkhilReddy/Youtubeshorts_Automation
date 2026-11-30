@@ -12,7 +12,7 @@
  */
 import type {ResolvedDiagram} from '../../../core/resolve';
 import {badgeBox, cardSwell, markShown, markSize} from '../../kit/card';
-import {angleOn, arrowHeadCorners, pointOn, reverseCurve, route, segmentDistance, type Box, type Curve, type Point} from '../../kit/geometry';
+import {angleOn, arrowHeadCorners, distanceToSegment, pointOn, reverseCurve, route, segmentDistance, type Box, type Curve, type Point} from '../../kit/geometry';
 import type {Rect} from '../../theme';
 import type {ScenePlay} from '../play';
 import {
@@ -50,7 +50,7 @@ export type Covered =
  */
 export type SwellCause = 'message' | 'ping' | 'recover' | 'set';
 /** Every cause, in the order they are named. */
-const SWELL_CAUSES: readonly SwellCause[] = ['message', 'ping', 'recover', 'set'];
+export const SWELL_CAUSES: readonly SwellCause[] = ['message', 'ping', 'recover', 'set'];
 
 /**
  * Two things that are on screen together, one drawn over the other. `step` is an
@@ -59,6 +59,18 @@ const SWELL_CAUSES: readonly SwellCause[] = ['message', 'ping', 'recover', 'set'
  */
 export type Overlap =
   | {kind: 'label'; step: number; label: string; from: string; to: string; covered: Covered}
+  /**
+   * A message label that reaches a box, or a badge, row or mark of one, only while that box (`owner`) is drawn
+   * larger: everything on a card is drawn with it. `causes` is what drew it larger whenever the label reached it,
+   * other than the label's own message; none, when only that did (landing on a box it goes on from).
+   */
+  | {kind: 'label crowds'; step: number; label: string; from: string; to: string; covered: Covered; owner: string; causes: SwellCause[]}
+  /**
+   * A row stored under a box (the `index`-th shown there, put there by `step`) over the head of an arrow: see
+   * `hidesHead`. `atRest` is false when it hides the head only while the box is drawn larger, as everything on a card
+   * is drawn with it; `causes` is then what drew it larger whenever it did.
+   */
+  | {kind: 'row over head'; step: number; id: string; text: string; index: number; edge: number; atRest: boolean; causes: SwellCause[]}
   | {kind: 'arrow behind box'; edge: number; box: string}
   | {kind: 'arrow through title'; edge: number; group: string}
   | {kind: 'arrow labels'; edge: number; other: number}
@@ -151,20 +163,83 @@ const curvesOf = (visual: Pick<ResolvedDiagram, 'edges'>, layout: DiagramLayout)
 const headAt = (curve: Curve, end: 'start' | 'finish'): [Point, Point, Point] =>
   end === 'finish' ? arrowHeadCorners(curve.p1, angleOn(curve, 1), ARROW_HEAD) : arrowHeadCorners(curve.p0, angleOn(curve, 0) + 180, ARROW_HEAD);
 
+/**
+ * How far the ink of an arrowhead reaches past the sides of the triangle the layout gives it (`headAt`), in any
+ * design, and never past its back. The whiteboard draws a head as two strokes of marker inside that triangle; gone
+ * over bolder while a message is on its arrow, their outer edges reach half that stroke's width and their bow past
+ * its sides (design/sketch/Wire.tsx, `headSideReach`: 3.9 px). The first design fills the triangle exactly.
+ * tests/scenes/lint.test.ts holds every template to it.
+ *
+ * A badge is tested against the triangle grown by this much (`headInk`). A note is tested on the triangle's corners,
+ * as before: growing the head changes what a note covers only beside a back corner of a head, where its strokes end
+ * short of the back, and where the whiteboard rounds the corner of a note's sheet by 12 px or more.
+ */
+export const HEAD_REACH = 3.9;
+
+/**
+ * All a design may ink of an arrowhead: its triangle with the two sides moved out by `HEAD_REACH` and the point
+ * rounded by as much, cut off at its back. It is the union of a convex polygon (the triangle so grown, cut at its
+ * point by the chord between the points where the moved sides touch the round) and the disc round the point.
+ */
+export type HeadInk = {polygon: Point[]; tip: Point};
+
+/** The ink of the head with these corners, point first: see `HeadInk`. */
+export function headInk([tip, left, right]: readonly [Point, Point, Point]): HeadInk {
+  // The way out of the triangle across the side from the point to `corner`: away from the other corner.
+  const out = (corner: Point, other: Point): Point => {
+    const length = Math.hypot(corner.x - tip.x, corner.y - tip.y) || 1;
+    const normal = {x: -(corner.y - tip.y) / length, y: (corner.x - tip.x) / length};
+    const away = normal.x * (other.x - tip.x) + normal.y * (other.y - tip.y) > 0 ? -1 : 1;
+    return {x: tip.x + normal.x * away * HEAD_REACH, y: tip.y + normal.y * away * HEAD_REACH};
+  };
+  // Where a side moved out meets the line of the back: further out along the back the more sharply the side meets it.
+  const outAlongBack = (corner: Point, other: Point): Point => {
+    const back = {x: corner.x - other.x, y: corner.y - other.y};
+    const side = {x: tip.x - corner.x, y: tip.y - corner.y};
+    const backLength = Math.hypot(back.x, back.y) || 1;
+    const sine = Math.abs(back.x * side.y - back.y * side.x) / (backLength * (Math.hypot(side.x, side.y) || 1));
+    const shift = HEAD_REACH / Math.max(sine, 0.05);
+    return {x: corner.x + (back.x / backLength) * shift, y: corner.y + (back.y / backLength) * shift};
+  };
+  return {polygon: [out(left, right), outAlongBack(left, right), outAlongBack(right, left), out(right, left)], tip};
+}
+
+/** Whether a point lies inside a convex polygon, or on its edge. */
+function insideConvex(p: Point, polygon: readonly Point[]): boolean {
+  let turn = 0;
+  for (const [index, a] of polygon.entries()) {
+    const b = polygon[(index + 1) % polygon.length]!;
+    const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    if (cross === 0) continue;
+    if (turn !== 0 && Math.sign(cross) !== turn) return false;
+    turn = Math.sign(cross);
+  }
+  return true;
+}
+
+/** How far the segment from `a` to `b` stays from the ink of a head: 0 when it reaches into it. */
+export function inkDistance(a: Point, b: Point, ink: HeadInk): number {
+  const {polygon, tip} = ink;
+  const fromPolygon = insideConvex(a, polygon) ? 0 : Math.min(...polygon.map((p, index) => segmentDistance(a, b, p, polygon[(index + 1) % polygon.length]!)));
+  return Math.min(fromPolygon, Math.max(0, distanceToSegment(tip, a, b) - HEAD_REACH));
+}
+
 /** Whether the label at the middle of an arrow lies on a box: by more than the few pixels a label may touch one with. */
 export const tagOverBox = (tag: Box, card: Box): boolean => overlap(tag, card, 6);
 
 /**
- * Whether the label at the middle of an arrow hides a head of that arrow: it is drawn over the head's tip, or over
- * the point half a head behind the tip, so that less than half of the head shows. A label that reaches no further
- * than the back of a head leaves its point and the front of its barbs, which still show which way the arrow goes.
+ * Whether something drawn over an arrowhead hides it: it is drawn over the head's tip, or over the point half a
+ * head behind the tip, so that less than half of the head shows. Something that reaches no further than the back
+ * of a head leaves its point and the front of its barbs, which still show which way the arrow goes.
  */
+export function hidesHead(box: Box, [tip, left, right]: readonly [Point, Point, Point]): boolean {
+  const middle = {x: (tip.x + (left.x + right.x) / 2) / 2, y: (tip.y + (left.y + right.y) / 2) / 2};
+  return inside(tip, box) || inside(middle, box);
+}
+
+/** Whether the label at the middle of an arrow hides a head of that arrow: see `hidesHead`. */
 export function labelHidesHead(tag: Box, curve: Curve, both: boolean): boolean {
-  return (both ? (['finish', 'start'] as const) : (['finish'] as const)).some((end) => {
-    const [tip, left, right] = headAt(curve, end);
-    const middle = {x: (tip.x + (left.x + right.x) / 2) / 2, y: (tip.y + (left.y + right.y) / 2) / 2};
-    return inside(tip, tag) || inside(middle, tag);
-  });
+  return (both ? (['finish', 'start'] as const) : (['finish'] as const)).some((end) => hidesHead(tag, headAt(curve, end)));
 }
 
 /** What the layout of a scene puts on top of each other, whenever it is shown. The same in every language. */
@@ -204,9 +279,10 @@ export const swollen = (box: Box, card: Box, swell: number): Box => ({
 
 /**
  * What a badge covers of an arrow, at the end of the arrow that meets the badged
- * card: its head (when it has one there), or else its line. Exact: the badge is
- * the pill it is drawn as and the head the triangle. The line counts as covered
- * once the badge reaches its middle; less than that only narrows it.
+ * card: its head (when it has one there), or else its line. The badge is the
+ * pill it is drawn as, and the head all that any design may ink of it
+ * (`headInk`). The line counts as covered once the badge reaches its middle;
+ * less than that only narrows it.
  */
 export function badgeOverArrow(badge: Box, curve: Curve, end: 'start' | 'finish', headed: boolean): 'head' | 'line' | null {
   const r = badge.h / 2;
@@ -214,10 +290,7 @@ export function badgeOverArrow(badge: Box, curve: Curve, end: 'start' | 'finish'
   const a = {x: badge.cx - (badge.w / 2 - r), y: badge.cy};
   const b = {x: badge.cx + (badge.w / 2 - r), y: badge.cy};
   const reach = (p: Point, q: Point): number => segmentDistance(a, b, p, q);
-  if (headed) {
-    const [tip, left, right] = headAt(curve, end);
-    if (Math.min(reach(tip, left), reach(left, right), reach(right, tip)) < r) return 'head';
-  }
+  if (headed && inkDistance(a, b, headInk(headAt(curve, end))) < r) return 'head';
   // The half of the line nearer the card: a badge reaches no further.
   const line = end === 'finish' ? along(curve, 0.5, 1) : along(curve, 0, 0.5);
   for (let i = 1; i < line.length; i++) if (reach(line[i - 1]!, line[i]!) < r) return 'line';
@@ -294,23 +367,24 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
   /**
    * What draws a card larger at `frame`. A changed value is a swell of its own; a ping, a message landing and a box
    * coming back up all add to one, so each is found by playing the frame again without the others: the kind that
-   * lowers the swell when it is left out is one of its causes.
+   * lowers the swell when it is left out is one of its causes. The messages of step `own` are left in: asked about
+   * the label of a message, the message itself is no cause the author could move. None found then means it is.
    */
-  const swellCauses = (node: NodeState, frame: number): SwellCause[] => {
+  const swellCauses = (node: NodeState, frame: number, own = -1): SwellCause[] => {
     const causes = new Set<SwellCause>(node.changed > 0 ? ['set'] : []);
     if (node.pulse > 0) {
-      const message = (step: Step): boolean => step.do === 'send' || step.do === 'broadcast';
+      const message = (step: Step, index: number): boolean => (step.do === 'send' || step.do === 'broadcast') && index !== own;
       const ping = (step: Step): boolean => step.do === 'pulse';
-      const pulseWithout = (left: (step: Step) => boolean): number =>
-        computeDiagramState({...visual, steps: visual.steps.filter((step) => !left(step))}, frame, options).nodes.find((other) => other.id === node.id)?.pulse ?? 0;
+      const pulseWithout = (left: (step: Step, index: number) => boolean): number =>
+        computeDiagramState({...visual, steps: visual.steps.filter((step, index) => !left(step, index))}, frame, options).nodes.find((other) => other.id === node.id)?.pulse ?? 0;
       const byMessage = pulseWithout(message) < node.pulse;
       const byPing = pulseWithout(ping) < node.pulse;
-      const recovering = pulseWithout((step) => message(step) || ping(step));
       // A message and a ping that swell the card exactly as much: either alone would do, so each is a cause.
-      const both = !byMessage && !byPing && recovering < node.pulse;
+      const both = !byMessage && !byPing && pulseWithout((step, index) => message(step, index) || ping(step)) < node.pulse;
       if (byMessage || both) causes.add('message');
       if (byPing || both) causes.add('ping');
-      if (recovering > 0) causes.add('recover');
+      // What is left without any message or ping is a box coming back up.
+      if (pulseWithout((step) => step.do === 'send' || step.do === 'broadcast' || ping(step)) > 0) causes.add('recover');
     }
     return SWELL_CAUSES.filter((cause) => causes.has(cause));
   };
@@ -325,8 +399,31 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
   });
   const last = Math.min(first + durationInFrames - 1, Math.max(first, ...over) + AFTERMATH);
 
+  /**
+   * Message labels that reach something on a card only while the card is drawn larger, by label and thing: what
+   * that thing is, and what drew the card larger whenever the label reached it then.
+   */
+  const crowded = new Map<string, {overlap: Extract<Overlap, {kind: 'label crowds'}>; causes: Set<SwellCause>}>();
+  /**
+   * Stored rows that hide the head of an arrow only while their card is drawn larger, by row and arrow: the fewest
+   * rows above it when it did, and what drew the card larger whenever it did.
+   */
+  const lowered = new Map<string, {overlap: Extract<Overlap, {kind: 'row over head'}>; causes: Set<SwellCause>}>();
+  // The store steps of each box, in the order the state stacks their rows.
+  const storeSteps = new Map<string, number[]>();
+  visual.steps.forEach((step, index) => {
+    if (step.do === 'store') storeSteps.set(step.id, [...(storeSteps.get(step.id) ?? []), index]);
+  });
+
   for (let frame = first; frame <= last; frame++) {
     const state = computeDiagramState(visual, frame, options);
+    // What draws each card larger at this frame, found when first needed: for a badge, or for the label of step `own`.
+    const causesAt = new Map<string, SwellCause[]>();
+    const causesOf = (node: NodeState, own = -1): SwellCause[] => {
+      const known = causesAt.get(`${node.id} ${own}`) ?? swellCauses(node, frame, own);
+      causesAt.set(`${node.id} ${own}`, known);
+      return known;
+    };
     const boxThere = new Set(state.nodes.filter((node) => node.appear >= THERE && layout.boxes[node.id]).map((node) => node.id));
     const arrowThere = new Set(state.edges.filter((edge) => edge.opacity * arrowHeadShown(edge.draw) >= THERE).map((edge) => edge.key));
     const tagThere = new Set(state.edges.filter((edge) => edge.opacity * edgeLabelShown(edge.draw) >= THERE).map((edge) => edge.key));
@@ -348,29 +445,61 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
       if (tagThere.has(keyOf(edge)) && arrowThere.has(keyOf(edge))) report(`label over head ${edge}`, {kind: 'arrow label over head', edge});
     }
 
-    // Everything a message label or a note could be drawn over.
-    const things: Array<{covered: Covered; box: Box}> = [];
+    /**
+     * Everything a message label or a note could be drawn over. What hangs on a card is drawn with the card, as
+     * large as the card is drawn at this frame: `grown` is where it is then, when that is larger than at rest.
+     */
+    const things: Array<{covered: Covered; box: Box; grown?: Box; owner?: NodeState}> = [];
     for (const node of state.nodes) {
       const card = layout.boxes[node.id];
       if (!card || !boxThere.has(node.id)) continue;
-      things.push({covered: {kind: 'box', id: node.id}, box: card});
-      node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS)).forEach((row, index) => {
-        if (row.appear >= THERE) things.push({covered: {kind: 'row', id: node.id, text: row.text}, box: dataRowBox(card, row.text, index)});
+      const swell = cardSwell(node);
+      const onCard = (covered: Covered, box: Box): void => {
+        things.push({covered, box, ...(swell > 1 ? {grown: swollen(box, card, swell), owner: node} : {})});
+      };
+      onCard({kind: 'box', id: node.id}, card);
+      // The rows shown under the card: the newest that fit, put there by the last of its store steps so far.
+      const rows = node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS));
+      const stored = (storeSteps.get(node.id) ?? []).filter((index) => visual.steps[index]!.frame <= frame);
+      rows.forEach((row, index) => {
+        if (row.appear < THERE) return;
+        const box = dataRowBox(card, row.text, index);
+        onCard({kind: 'row', id: node.id, text: row.text}, box);
+        // A row hangs where the arrows between its box and the row below run, so it can hide the head of one: of an
+        // arrow that comes up into its box, or of the arrow down to the box beneath when the rows are close. Every
+        // arrow down from its box starts under it, which is where rows hang; while the head shows, it still says
+        // where the arrow goes. A row is drawn with its card, so while the card swells it hangs lower and is wider,
+        // and it can hide the head of the arrow down only then: for a moment, as when a message lands on the box.
+        const step = stored[stored.length - rows.length + index] ?? -1;
+        const grown = swell > 1 ? swollen(box, card, swell) : null;
+        heads.forEach((triangles, edge) => {
+          if (!arrowThere.has(keyOf(edge))) return;
+          if (triangles.some((head) => hidesHead(box, head))) {
+            report(`row ${node.id} head ${edge}`, {kind: 'row over head', step, id: node.id, text: row.text, index, edge, atRest: true, causes: []});
+            return;
+          }
+          if (!grown || !triangles.some((head) => hidesHead(grown, head))) return;
+          const key = `${node.id} ${step} ${edge}`;
+          const seen = lowered.get(key) ?? {
+            overlap: {kind: 'row over head', step, id: node.id, text: row.text, index, edge, atRest: false, causes: []},
+            causes: new Set<SwellCause>(),
+          };
+          lowered.set(key, seen);
+          seen.overlap.index = Math.min(seen.overlap.index, index);
+          for (const cause of causesOf(node)) seen.causes.add(cause);
+        });
       });
       const at = layout.marks[node.id];
       if (node.mark && at && markShown(node.mark.strength) >= THERE) {
         const size = markSize(node.mark.strength);
-        things.push({covered: {kind: 'mark', id: node.id, type: node.mark.type}, box: {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size}});
+        onCard({kind: 'mark', id: node.id, type: node.mark.type}, {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size});
       }
       if (!node.badge || node.badge.appear < THERE) continue;
       const pill = badgeBox(node.badge.text, card);
-      things.push({covered: {kind: 'badge', id: node.id, text: node.badge.text}, box: pill});
+      onCard({kind: 'badge', id: node.id, text: node.badge.text}, pill);
 
       // The badge against the arrows of its card. It is the last badge step so far that put it there.
       const step = visual.steps.reduce((latest, candidate, index) => (candidate.do === 'badge' && candidate.id === node.id && candidate.frame <= frame ? index : latest), -1);
-      const swell = cardSwell(node);
-      // Found when first needed, for all the arrows of the card at once.
-      let causes: SwellCause[] | null = null;
       edges.forEach((edge, index) => {
         const curve = curves[index];
         if (!curve || (edge.from !== node.id && edge.to !== node.id) || !arrowThere.has(keyOf(index))) return;
@@ -384,8 +513,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
         const reached = badgeOverArrow(swollen(pill, card, swell), curve, end, headed);
         if (reached === null) return;
         seen.grown = seen.grown === 'head' ? 'head' : reached;
-        causes ??= swellCauses(node, frame);
-        for (const cause of causes) seen.causes.add(cause);
+        for (const cause of causesOf(node)) seen.causes.add(cause);
       });
     }
     for (const edge of state.edges) {
@@ -423,12 +551,35 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
     });
     for (const label of labels) {
       const cover = (covered: Covered): void => report(`label ${label.step} ${nameOf(covered)}`, {kind: 'label', step: label.step, label: label.text, from: label.from, to: label.to, covered});
-      for (const thing of things) if (overlap(label.box, thing.box)) cover(thing.covered);
+      for (const thing of things) {
+        if (overlap(label.box, thing.box)) cover(thing.covered);
+        else if (thing.grown && thing.owner && overlap(label.box, thing.grown)) {
+          // Clear of it at rest, the label meets it while its card swells: a ping, a hit, a value changing.
+          const key = `label ${label.step} ${nameOf(thing.covered)}`;
+          const seen = crowded.get(key) ?? {
+            overlap: {kind: 'label crowds', step: label.step, label: label.text, from: label.from, to: label.to, covered: thing.covered, owner: thing.owner.id, causes: []},
+            causes: new Set<SwellCause>(),
+          };
+          crowded.set(key, seen);
+          for (const cause of causesOf(thing.owner, label.step)) seen.causes.add(cause);
+        }
+      }
       // Two labels on top of each other are reported once, by the message that sets off first.
       for (const other of labels) {
         if (other.step > label.step && overlap(label.box, other.box)) cover({kind: 'message label', step: other.step, text: other.text});
       }
     }
+  }
+
+  // What a label meets while a card is drawn larger is said only of what it never meets at rest. No cause: its own message.
+  for (const [key, seen] of crowded) {
+    if (!found.has(key)) report(key, {...seen.overlap, causes: SWELL_CAUSES.filter((cause) => seen.causes.has(cause))});
+  }
+  // A head that rows hide only while their card is drawn larger is said only of a box and arrow it never is at rest.
+  // Whatever swells a card is one of the causes, so none found would be a mistake here: then name them all.
+  for (const [key, seen] of lowered) {
+    if (found.has(`row ${seen.overlap.id} head ${seen.overlap.edge}`)) continue;
+    report(`row swell ${key}`, {...seen.overlap, causes: SWELL_CAUSES.filter((cause) => seen.causes.size === 0 || seen.causes.has(cause))});
   }
 
   for (const [key, seen] of badged) {

@@ -22,19 +22,26 @@ export type SequenceSceneProps = {
 
 type MessageProps = {message: MessageState; geometry: MessageGeometry; fontSize: number; weight: number};
 
-/** The cross that ends a failed message. Drawn above the labels: in a crowded scene it reaches the edge of its own label. */
+/**
+ * The cross that ends a failed message, in the square the layout leaves for it at the end of the line
+ * (`MARK_RADIUS` by the scene's weight). Drawn above the labels: in a crowded scene it reaches the edge of its own label.
+ */
 const MessageMark: React.FC<MessageProps> = ({message, geometry, weight}) => {
-  const head = clamp01(message.head);
-  if (message.kind !== 'fail' || head <= 0.02) return null;
+  if (message.kind !== 'fail') return null;
   const tip = geometry.path.p1;
-  const {color} = message;
-  const arm = MARK_RADIUS * 0.42 * weight;
+  const size = 2 * MARK_RADIUS * weight;
+  const FailMark = design().FailMark;
   return (
-    <g transform={`translate(${(tip.x + message.shake * 6).toFixed(1)}, ${tip.y.toFixed(1)}) scale(${(0.5 + 0.5 * message.head).toFixed(3)})`} opacity={head}>
-      {message.impact > 0.02 ? <circle r={(MARK_RADIUS + 20 * message.impact) * weight} fill={hexToRgba(color, 0.28 * message.impact)} /> : null}
-      <circle r={MARK_RADIUS * weight} fill={theme.chip} stroke={color} strokeWidth={3 * weight} opacity={lerp(0.75, 1, message.fresh)} />
-      <path d={`M ${-arm} ${-arm} L ${arm} ${arm} M ${arm} ${-arm} L ${-arm} ${arm}`} fill="none" stroke={color} strokeWidth={4 * weight} strokeLinecap="round" />
-    </g>
+    <FailMark
+      box={{cx: tip.x, cy: tip.y, w: size, h: size}}
+      color={message.color}
+      head={message.head}
+      impact={message.impact}
+      shake={message.shake}
+      fresh={message.fresh}
+      weight={weight}
+      seed={seedOf(`${message.index} ${message.label} cross`)}
+    />
   );
 };
 

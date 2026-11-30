@@ -3,9 +3,10 @@ import type {NodeKind} from '../../../core/storyboard';
 import {design} from '../../design';
 import {clamp01} from '../../kit/anim';
 import type {Box} from '../../kit/geometry';
-import {NodeCard, labelSetting} from '../../kit/NodeCard';
+import {NodeCard, cardText, labelFace, labelSetting, type TextPlace} from '../../kit/NodeCard';
 import {CARD, cardSwell, fitCardText} from '../../kit/card';
 import {seedOf} from '../../kit/seed';
+import type {Fitted} from '../../kit/text';
 import {theme} from '../../theme';
 
 export type LaneLabelProps = {
@@ -28,6 +29,18 @@ export type LaneLabelProps = {
 };
 
 /**
+ * How the block of a lane without an icon, `w` x `h`, sets its name: fitted as the log layout measured it, in the
+ * look's label face, its lines centred in the block. `place` is where they stand and the boxes their ink reaches
+ * (`cardText`, as NodeCard works them out for a card): what the design's shell is handed as `text`.
+ */
+export function laneText(w: number, h: number, label: string, labelMax: number): {fitted: Fitted; setting: ReturnType<typeof labelSetting>; place: TextPlace} {
+  const fitted = fitCardText(label, w, undefined, {labelMax}).label;
+  const setting = labelSetting(fitted.lines, fitted.fontSize);
+  const place = cardText({w, h, icon: 0, lines: fitted.lines, fitted: fitted.fontSize, drawn: setting.fontSize, face: labelFace(setting.fontFamily), subSize: 0});
+  return {fitted, setting, place};
+}
+
+/**
  * The block at the left end of a lane. A lane with a kind is an ordinary
  * NodeCard, so it looks exactly like the same box in a diagram scene; a lane
  * without one gets the same panel with only its label.
@@ -45,13 +58,8 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, id, scale, kind, label
   const energy = clamp01(glow + pulse);
   const coming = drawing.entrance(appear);
   const ink = drawing.cardInk({color, failed, energy});
-  const fitted = fitCardText(label, box.w, undefined, {labelMax}).label;
-  const setting = labelSetting(fitted.lines, fitted.fontSize);
   // The label alone, centred in the block.
-  const lines = fitted.lines.length * fitted.fontSize * CARD.lineHeight;
-  // The block may sit on the very edge of the stage, so a cross cannot hang off a corner the way a badge
-  // would. The whole block is crossed out instead, corner to corner, behind the label.
-  const inset = Math.min(20, box.h * 0.2);
+  const {fitted, setting, place} = laneText(box.w, box.h, label, labelMax);
   return (
     <div
       style={{
@@ -79,7 +87,7 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, id, scale, kind, label
         appear={appear}
         clip={coming.clip}
         seed={seedOf(id ?? label)}
-        text={{top: (box.h - lines) / 2, bottom: (box.h + lines) / 2}}
+        text={place}
       >
         <div
           style={{
@@ -97,28 +105,12 @@ export const LaneLabel: React.FC<LaneLabelProps> = ({box, id, scale, kind, label
             whiteSpace: 'nowrap',
           }}
         >
-          {failed > 0.02 ? (
-            <svg
-              width={box.w}
-              height={box.h}
-              viewBox={`0 0 ${box.w} ${box.h}`}
-              style={{position: 'absolute', left: '50%', top: '50%', marginLeft: -box.w / 2, marginTop: -box.h / 2, opacity: 0.8 * failed, transform: `scale(${(0.5 + 0.5 * failed).toFixed(3)})`}}
-            >
-              <path
-                d={`M ${inset} ${inset} L ${box.w - inset} ${box.h - inset} M ${box.w - inset} ${inset} L ${inset} ${box.h - inset}`}
-                fill="none"
-                stroke={theme.fail}
-                strokeWidth={6}
-                strokeLinecap="round"
-              />
-            </svg>
-          ) : null}
-          {/* The shadow keeps the letters apart from the strokes of the cross they stand on. */}
-          <div style={{position: 'relative', textShadow: failed > 0.02 ? `0 0 4px ${theme.panel}, 0 0 8px ${theme.panel}, 0 0 12px ${theme.panel}` : undefined}}>
+          {/* A lane that is down is crossed out behind its name, as the design does it. */}
+          <drawing.LaneName w={box.w} h={box.h} failed={failed} seed={seedOf(`${id ?? label} name`)}>
             {fitted.lines.map((line, index) => (
               <div key={index}>{line}</div>
             ))}
-          </div>
+          </drawing.LaneName>
         </div>
       </drawing.CardShell>
     </div>

@@ -17,8 +17,10 @@ import type {HeaderProps} from '../chrome/Header';
 import type {HookProps} from '../chrome/Hook';
 import type {Entrance} from '../kit/entrance';
 import type {Box, Curve, Point} from '../kit/geometry';
+import type {CellState} from '../scenes/log/state';
 import type {MessageGeometry} from '../scenes/sequence/layout';
 import type {MessageState} from '../scenes/sequence/state';
+import type {Rect} from '../theme';
 
 /** A box at one moment: its size and everything a storyboard can do to it, each strength from 0 to 1. */
 export type CardState = {
@@ -45,8 +47,11 @@ export type CardState = {
 export type CardShellProps = CardState & {
   /** A clip for the body while the box is being drawn in, from the design's own `entrance`. */
   clip: string | undefined;
-  /** Where the icon, the label and the second line are, from the top of the box: a mark under the text goes below `bottom`. */
-  text: {top: number; bottom: number};
+  /**
+   * Where the icon, the label and the second line are, from the top of the box: a mark under the text goes below
+   * `bottom`. `ink` holds the boxes their ink reaches, in the box's own coordinates (see `cardText` in NodeCard).
+   */
+  text: {top: number; bottom: number; ink: readonly Box[]};
   /** The icon, the label and the second line, already sized and centred in the box. Draw them once. */
   children: React.ReactNode;
 };
@@ -169,6 +174,102 @@ export type MarkProps = {type: 'ok' | 'fail'; strength: number; box: Box; seed: 
  */
 export type CaptionsProps = {pages: CaptionPage[]; language: Language; accent: string};
 
+// What the other kinds of scene draw over their lines: the cross where a failed message of a sequence stopped, the
+// keys and the count of a hash ring, the tape, cells, commit marker and read pointers of a log. Each is handed its
+// place in px of the frame, worked out by the scene from its layout and its state, and draws inside it.
+
+/**
+ * The cross where a failed message of a sequence stopped: at the end of its line, in the square `box`
+ * (`MARK_RADIUS` by the scene's weight each way from the end). SVG.
+ */
+export type FailMarkProps = {
+  box: Box;
+  color: string;
+  /** How far in it is: 0 absent, 1 in place, a little over while it pops in a bouncy look. */
+  head: number;
+  /** 0 to 1 for the moment it lands. */
+  impact: number;
+  /** -1 to 1: the shudder of the moment it lands. */
+  shake: number;
+  /** 1 while its message is the newest; it calms down to 0 once a later one is sent. */
+  fresh: number;
+  /** How heavy the lines of this scene are (as for `SequenceArrow`). */
+  weight: number;
+  seed: number;
+};
+
+/** The label of a key on a hash ring, where it is now: its place in the layout, or above it while the key drops in. HTML. */
+export type KeyLabelProps = {
+  box: Box;
+  text: string;
+  /** Every key label of the picture, in this scene and in every scene that draws it with this one: a design sets them alike. */
+  texts: readonly string[];
+  /** Its colour now: no owner's, then its owner's. */
+  color: string;
+  /** The colour it lights up in: its highlight's, or its own while it flashes. */
+  ringColor: string;
+  /** 0 to 1: highlighted or flashing; `flash` is the flash alone, for the moment it sets off or is claimed. */
+  energy: number;
+  flash: number;
+  appear: number;
+  /** How much of it shows: it fades as it comes and goes, and while other keys move. */
+  opacity: number;
+  /** The size the layout measured it at, in the technical font. */
+  fontSize: number;
+  seed: number;
+};
+
+/** How many keys moved when a node joined or left, in the room the layout keeps free in the middle of the ring (`tallyBox`). HTML. */
+export type TallyProps = {box: Box; moved: number; total: number; color: string; appear: number; seed: number};
+
+/** The tape a lane's cells sit on, filling `rect`; the cells start `pad` px in from its edges. HTML. */
+export type LogTapeProps = {rect: Rect; pad: number; radius: number; color: string; glowColor: string; lit: number; seed: number};
+
+/** One cell of a log lane in `box`, with whatever it holds, and its position number under it. HTML. */
+export type LogCellProps = {
+  box: Box;
+  radius: number;
+  cell: CellState;
+  /** The size every entry of the scene is set at, and its letter spacing. */
+  type: {size: number; tracking: number};
+  /** Every entry the picture writes, in this scene and in every scene that draws it with this one: a design sets them alike. */
+  texts: readonly string[];
+  /** 0 to 1: an append found the lane full and was turned away here. */
+  warn: number;
+  /** The number under the cell: its size, how far below the cell it starts, and whether a reader's pointer is on it, which gives it `color`. */
+  number: {size: number; offset: number; pointed: boolean; color: string};
+  seed: number;
+};
+
+/** The cross on a cell that a copy was headed for when it found its lane down, at `strength` 0 to 1. HTML. */
+export type LogMissProps = {box: Box; radius: number; strength: number; opacity: number; seed: number};
+
+/** The commit marker: its line through every lane, filling `line`, and its label in `chip` just above it. HTML. */
+export type CommitMarkerProps = {line: Rect; chip: Rect; text: string; fontSize: number; pulse: number; appear: number; seed: number};
+
+/**
+ * A reader's pointer under a cell: a caret `caret` px tall and twice as wide whose tip touches `tip`, and its label
+ * under the caret, `chip.w` x `chip.h` and centred at `chip.cx`. HTML.
+ */
+export type ReadPointerProps = {
+  tip: Point;
+  caret: number;
+  chip: {cx: number; w: number; h: number};
+  text: string;
+  fontSize: number;
+  color: string;
+  appear: number;
+  pulse: number;
+  opacity: number;
+  seed: number;
+};
+
+/**
+ * The name on the block of a lane that has no icon, `children`, in a block w x h. A lane that is down is crossed
+ * out (`failed` 0 to 1): a design that already crosses the body of a box out (`CardShell`) need not do it again.
+ */
+export type LaneNameProps = {w: number; h: number; failed: number; seed: number; children: React.ReactNode};
+
 export type Design = {
   /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
   Defs: React.FC | null;
@@ -187,8 +288,8 @@ export type Design = {
   /** A travelling message, in every kind of scene. SVG. */
   Packet: React.FC<PacketProps>;
   /**
-   * The line and head of a message in a sequence scene, drawn as far as the message has got. The scene draws its
-   * label, the travelling dot and the cross of a failed message. SVG.
+   * The line and head of a message in a sequence scene, drawn as far as the message has got. Its label, the
+   * travelling dot and the cross of a failed message are pieces of their own. SVG.
    */
   SequenceArrow: React.FC<SequenceArrowProps>;
   /** The frame around the boxes of a group, with its title. */
@@ -209,4 +310,14 @@ export type Design = {
   Badge: React.FC<BadgeProps>;
   DataRows: React.FC<DataRowsProps>;
   Mark: React.FC<MarkProps>;
+
+  FailMark: React.FC<FailMarkProps>;
+  KeyLabel: React.FC<KeyLabelProps>;
+  Tally: React.FC<TallyProps>;
+  LogTape: React.FC<LogTapeProps>;
+  LogCell: React.FC<LogCellProps>;
+  LogMiss: React.FC<LogMissProps>;
+  CommitMarker: React.FC<CommitMarkerProps>;
+  ReadPointer: React.FC<ReadPointerProps>;
+  LaneName: React.FC<LaneNameProps>;
 };

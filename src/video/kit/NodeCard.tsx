@@ -8,9 +8,87 @@ import type {Box} from './geometry';
 import {StatusMark} from './icons';
 import {CARD, MARK, badgeBox, cardIconSize, cardSwell, fitCardText, markSize} from './card';
 import {seedOf} from './seed';
-import {canDraw, textWidth} from './text';
+import {canDraw, textWidth, type Fitted, type FontName} from './text';
 
 export {ROW_SIZE} from './card';
+
+/** Space between the icon, the label and the second line of a card. */
+const GAP = 4;
+
+/**
+ * How the letters of a face sit in a line of text, in ems of the size it is drawn at. The browser centres a face's
+ * `ascent` and `descent` in the height of a line; from the baseline, its letters reach `top` up and `bottom` down;
+ * and the first and last letters of a line reach past its ends by their overhang, which only the few listed have.
+ * Read from the bundled font files, over every character text may use; tests/scenes/sketch.test.ts reads the
+ * files again and checks every number.
+ */
+export type FaceInk = {ascent: number; descent: number; top: number; bottom: number; left: Readonly<Record<string, number>>; right: Readonly<Record<string, number>>};
+
+export const FACE_INK: Readonly<Record<FontName, FaceInk>> = {
+  shantell: {ascent: 1.02, descent: 0.32, top: 1.016, bottom: 0.269, left: {j: 0.035, ì: 0.019, î: 0.043, ï: 0.064, '‚': 0.004, '⁄': 0.121}, right: {'/': 0.04, '\\': 0.014, q: 0.077, '¿': 0.057, í: 0.017, î: 0.058, ï: 0.069, '⁄': 0.246}},
+  latin: {ascent: 0.9, descent: 0.2, top: 0.855, bottom: 0.21, left: {'/': 0.005, '\\': 0.005, j: 0.045, Ì: 0.063, Î: 0.043, Ï: 0.02, ì: 0.011, î: 0.021, ï: 0.015, '⁄': 0.175, '∕': 0.005}, right: {'&': 0.015, '/': 0.006, '\\': 0.006, Í: 0.063, Î: 0.044, Ï: 0.021, í: 0.011, î: 0.021, ï: 0.015, '⁄': 0.184, '∕': 0.006}},
+  heavy: {ascent: 0.9, descent: 0.2, top: 0.858, bottom: 0.207, left: {'/': 0.012, '\\': 0.012, j: 0.041, Ì: 0.062, Î: 0.045, Ï: 0.026, ì: 0.015, î: 0.025, ï: 0.02, '⁄': 0.188, '∕': 0.012}, right: {'&': 0.017, '/': 0.012, K: 0.003, '\\': 0.012, k: 0.004, Í: 0.063, Î: 0.047, Ï: 0.027, í: 0.014, î: 0.024, ï: 0.02, '⁄': 0.198, '∕': 0.012}},
+  mono: {ascent: 1.02, descent: 0.3, top: 1.002, bottom: 0.216, left: {'%': 0.003}, right: {'%': 0.003}},
+};
+
+/** What the browser's rounding of a line's baseline and position to the pixel, and the soft edge of its letters, add all round. */
+export const INK_ROUNDING = 1;
+
+/**
+ * The box the ink of one line of text reaches: `text` set at `size` in `face`, centred across a box `width` wide,
+ * in a line `height` tall whose top is at `top`. It is the box the line is set in (as wide as its characters, as tall
+ * as the line), grown to where its letters reach past it and by `INK_ROUNDING`.
+ */
+export function lineInk(text: string, face: FontName, size: number, width: number, top: number, height: number): Box {
+  const ink = FACE_INK[face];
+  const chars = Array.from(text);
+  const across = textWidth(text, size, face);
+  const baseline = top + height / 2 + ((ink.ascent - ink.descent) / 2) * size;
+  const x0 = (width - across) / 2 - (ink.left[chars[0] ?? ''] ?? 0) * size - INK_ROUNDING;
+  const x1 = (width + across) / 2 + (ink.right[chars[chars.length - 1] ?? ''] ?? 0) * size + INK_ROUNDING;
+  const y0 = Math.min(top, baseline - ink.top * size) - INK_ROUNDING;
+  const y1 = Math.max(top + height, baseline + ink.bottom * size) + INK_ROUNDING;
+  return {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0};
+}
+
+/** Where a card's icon, label and second line stand, and the boxes their ink reaches: what a design's shell is handed as `text`. */
+export type TextPlace = {top: number; bottom: number; ink: Box[]};
+
+/**
+ * Where NodeCard puts the icon, the label and the second line of a card `w` x `h`: in a column centred in the card,
+ * `GAP` apart. Its `ink` is the square the icon is drawn in and the ink box of each line (`lineInk`), in the card's
+ * own coordinates.
+ */
+export function cardText(o: {w: number; h: number; icon: number; lines: readonly string[]; fitted: number; drawn: number; face: FontName; sub?: string; subSize: number}): TextPlace {
+  const line = o.fitted * CARD.lineHeight;
+  const subLine = o.sub ? o.subSize * CARD.subLineHeight : 0;
+  const column = o.lines.length * line + subLine + (o.icon > 0 ? o.icon + GAP : 0) + (o.sub ? GAP : 0);
+  const top = (o.h - column) / 2;
+  const ink: Box[] = [];
+  let y = top;
+  if (o.icon > 0) {
+    ink.push({cx: o.w / 2, cy: y + o.icon / 2, w: o.icon, h: o.icon});
+    y += o.icon + GAP;
+  }
+  for (const text of o.lines) {
+    ink.push(lineInk(text, o.face, o.drawn, o.w, y, line));
+    y += line;
+  }
+  if (o.sub) ink.push(lineInk(o.sub, 'mono', o.subSize, o.w, y + GAP, subLine));
+  return {top, bottom: top + column, ink};
+}
+
+/** The metrics of the face `labelSetting` sets a label in. */
+export const labelFace = (fontFamily: string): FontName => (theme.labelFace && fontFamily === theme.labelFace.family ? theme.labelFace.metrics : 'latin');
+
+/** How NodeCard sets the text of a card in a box `w` x `h` (sizes, icon, face), and where it puts it (`cardText`). */
+export function nodeCardText(o: {w: number; h: number; scale: number; label: string; sub?: string; labelMax?: number}): {fitted: Fitted; subSize: number; icon: number; setting: ReturnType<typeof labelSetting>; place: TextPlace} {
+  const {label: fitted, subSize, height} = fitCardText(o.label, o.w, o.sub, {labelMax: o.labelMax, height: o.h});
+  const icon = cardIconSize(o.h, height, o.scale);
+  const setting = labelSetting(fitted.lines, fitted.fontSize);
+  const place = cardText({w: o.w, h: o.h, icon, lines: fitted.lines, fitted: fitted.fontSize, drawn: setting.fontSize, face: labelFace(setting.fontFamily), sub: o.sub, subSize});
+  return {fitted, subSize, icon, setting, place};
+}
 
 export type NodeCardProps = {
   box: Box;
@@ -58,9 +136,6 @@ export function labelSetting(lines: readonly string[], fontSize: number): {fontF
   return {fontFamily: face.family, fontWeight: face.weight, fontSize: fontSize * room};
 }
 
-/** Space between the icon, the label and the second line of a card. */
-const GAP = 4;
-
 /**
  * One box in a diagram: icon, label, optional second line, with every state a
  * storyboard can put it in (highlighted, dimmed, failed, badged, holding data).
@@ -99,15 +174,11 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   const down = failed > 0.5;
   const seed = seedOf(id ?? label);
   const ink = drawing.cardInk({color, failed, energy});
-  const {label: fitted, subSize, height: textHeight} = fitCardText(label, box.w, sub, {labelMax, height: box.h});
-  const iconSize = cardIconSize(box.h, textHeight, scale);
+  // The icon, the label and the second line stand in a column, centred in the box, `GAP` apart (see `cardText`).
+  const {fitted, subSize, icon: iconSize, setting, place: text} = nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax});
   const coming = drawing.entrance(appear);
   const transformScale = coming.scale * cardSwell({glow, pulse, changed});
   const faded = 1 - 0.72 * dim;
-  const setting = labelSetting(fitted.lines, fitted.fontSize);
-  // The icon, the label and the second line stand in a column, centred in the box, `GAP` apart.
-  const column = textHeight + (iconSize > 0 ? iconSize + GAP : 0) + (sub ? GAP : 0);
-  const text = {top: (box.h - column) / 2, bottom: (box.h + column) / 2};
   // What hangs off the card is drawn in the card's own coordinates, where the layout measured it.
   const left = box.cx - box.w / 2;
   const top = box.cy - box.h / 2;

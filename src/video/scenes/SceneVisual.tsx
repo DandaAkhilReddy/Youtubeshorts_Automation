@@ -28,10 +28,15 @@ export type SceneVisualProps = {
    * `CARRY_FRAMES` frames after its end, and has to be kept mounted that long.
    */
   continues?: boolean;
+  /**
+   * The entries of a log or the keys of a ring that are set alike with this scene's own: those of every scene that
+   * draws its picture (see alike.ts). The scene's own when left out.
+   */
+  alike?: readonly string[];
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike}) => {
   const frame = useCurrentFrame();
   const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues});
   const {visual: shown, early, entranceLead, sceneFrames} = useMemo(() => playScene(visual, durationInFrames, {isFirst, isLast, carried}), [visual, durationInFrames, isFirst, isLast, carried]);
@@ -47,10 +52,10 @@ export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, duration
       content = <SequenceScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} />;
       break;
     case 'ring':
-      content = <RingScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} />;
+      content = <RingScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike} />;
       break;
     case 'log':
-      content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} />;
+      content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike} />;
       break;
   }
   if (early > 0) {
