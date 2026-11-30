@@ -112,6 +112,25 @@ function tightestLabel(visual: ResolvedDiagram, layout: DiagramLayout): {id: str
     .reduce((a, b) => (a.size <= b.size ? a : b));
 }
 
+/** Whether two of these boxes are drawn over each other. */
+const crowdedBoxes = (boxes: readonly Box[]): boolean => boxes.some((box, i) => boxes.slice(i + 1).some((other) => overlap(box, other, 2)));
+
+/**
+ * The most boxes of this circle that fit on `stage` without two of them overlapping, with every smaller number
+ * fitting too: its first boxes clockwise, laid out as the scene would lay them out, with its groups. The boxes
+ * shrink in steps as a circle fills up, so a number can overlap where a larger one fits, and how many fit depends
+ * on the stage: 10 on the full one; 8 on the one left by burned-in captions, where 9 overlap and 10 do not.
+ */
+function circleRoom(visual: ResolvedDiagram, stage: Rect): number {
+  const ids = visual.rows.flat();
+  let room = 1;
+  for (let count = 2; count < ids.length; count++) {
+    if (crowdedBoxes(Object.values(layoutDiagram({layout: 'circle', rows: [ids.slice(0, count)], groups: visual.groups}, stage).boxes))) break;
+    room = count;
+  }
+  return room;
+}
+
 /** What does not fit where the layout puts it, whenever it is shown. */
 function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, path: string, add: Add): void {
   const indexOf = new Map(visual.nodes.map((node, index) => [node.id, index]));
@@ -119,14 +138,8 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect
 
   // Boxes on top of each other: only a crowded circle can do this, rows never overlap.
   const placed = visual.nodes.flatMap((node) => (layout.boxes[node.id] ? [{id: node.id, box: layout.boxes[node.id]!}] : []));
-  let crowded = false;
-  for (let i = 0; i < placed.length && !crowded; i++) {
-    for (let j = i + 1; j < placed.length && !crowded; j++) {
-      crowded = overlap(placed[i]!.box, placed[j]!.box, 2);
-    }
-  }
-  if (crowded) {
-    add('error', `${path}.rows`, `${placed.length} boxes do not fit on a circle without overlapping. Use at most 10, or lay them out in rows.`);
+  if (crowdedBoxes(placed.map(({box}) => box))) {
+    add('error', `${path}.rows`, `${placed.length} boxes do not fit on a circle without overlapping. Use at most ${circleRoom(visual, stage)}, or lay them out in rows.`);
   }
 
   // Labels and second lines, including the ones `set` steps turn them into.

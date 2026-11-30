@@ -1131,7 +1131,37 @@ describe('lintStoryboard: on the stage of a channel that burns captions in', () 
     const circle = around({type: 'diagram', layout: 'circle', rows: [ids.slice(0, 4), ids.slice(4, 8), ids.slice(8)], nodes: ids.map((id, index) => ({id, kind: 'server', label: `Node ${index + 1}`}))});
     const errorsOn = (stage: typeof STAGE): string[] => lintStoryboard(circle, {stage}).filter((issue) => issue.level === 'error').map((issue) => `${issue.path}: ${issue.message}`);
     expect(errorsOn(STAGE)).toEqual([]);
-    expect(errorsOn(STAGE_WITH_CAPTIONS)).toEqual(['scenes[0].visual.rows: 9 boxes do not fit on a circle without overlapping. Use at most 10, or lay them out in rows.']);
+    expect(errorsOn(STAGE_WITH_CAPTIONS)).toEqual(['scenes[0].visual.rows: 9 boxes do not fit on a circle without overlapping. Use at most 8, or lay them out in rows.']);
+  });
+
+  it('advises as many boxes on a circle as fit on the stage it lays the picture out on, with every smaller number fitting too', () => {
+    // The boxes shrink in steps as a circle fills up, so on the shorter stage 9 boxes overlap where 10 do not.
+    const ids = Array.from({length: 14}, (_, index) => `n${index}`);
+    const circleOf = (count: number): Storyboard =>
+      around({
+        type: 'diagram',
+        layout: 'circle',
+        rows: [0, 4, 8, 12].map((start) => ids.slice(start, Math.min(count, start + 4))).filter((row) => row.length > 0),
+        nodes: ids.slice(0, count).map((id, index) => ({id, kind: 'server', label: `Node ${index + 1}`})),
+      });
+    for (const [stage, most] of [
+      [STAGE, 10],
+      [STAGE_WITH_CAPTIONS, 8],
+    ] as const) {
+      const found = new Map<number, string | undefined>();
+      const crowded = (count: number): string | undefined => {
+        if (!found.has(count)) found.set(count, lintStoryboard(circleOf(count), {stage}).find((issue) => issue.path === 'scenes[0].visual.rows' && /do not fit on a circle/.test(issue.message))?.message);
+        return found.get(count);
+      };
+      const counts = Array.from({length: 13}, (_, index) => index + 2).filter((count) => crowded(count) !== undefined);
+      expect(counts.length, `${stage.height} px`).toBeGreaterThan(0);
+      for (const count of counts) {
+        const advised = Number(/ Use at most (\d+), or lay them out in rows\.$/.exec(crowded(count)!)?.[1]);
+        expect(advised, `${count} boxes on ${stage.height} px`).toBe(most);
+        for (let fewer = 2; fewer <= advised; fewer++) expect(crowded(fewer), `${fewer} boxes on ${stage.height} px`).toBeUndefined();
+        expect(crowded(advised + 1), `${advised + 1} boxes on ${stage.height} px`).toBeDefined();
+      }
+    }
   });
 
   it('lays out the fixed storyboards of the tests without an error on the shorter stage too', () => {
