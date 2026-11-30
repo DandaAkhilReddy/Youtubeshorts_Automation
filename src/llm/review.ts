@@ -326,6 +326,19 @@ function markerAt(storyboard: Storyboard, language: Language, clocks: SceneClock
   return (last ? order[order.length - 1] : order[0]) ?? moment.cue;
 }
 
+/** Which scene says most of what is spoken between two seconds: the one whose words take most of that time. */
+function sceneSaying(clocks: SceneClock[], from: Moment, to: Moment): number {
+  let best = from.scene;
+  let most = -1;
+  for (let scene = from.scene; scene <= to.scene; scene++) {
+    const clock = clocks[scene]!;
+    const start = clock.words[0]?.start ?? clock.voiceEnd;
+    const spoken = Math.min(clock.voiceEnd, to.seconds) - Math.max(start, from.seconds);
+    if (spoken > most) [best, most] = [scene, spoken];
+  }
+  return best;
+}
+
 /**
  * Where a stretch with nothing new on screen is mended, given the moments that start and end it, and
  * what to do about it.
@@ -343,7 +356,9 @@ function markerAt(storyboard: Storyboard, language: Language, clocks: SceneClock
  * and later only if one comes after it. A stretch that runs into a later scene ends on the first marker
  * of that scene, which often sits on its first word; the marker that starts the stretch is then named
  * too, or instead. Where markers share a word, the one named is the one that can move without passing
- * another.
+ * another. When no marker can move, because no word decides when the stretch starts or ends ("@start",
+ * "@end", a percentage, the start of a scene) or the marker is on the first or last word of its scene,
+ * the words of the stretch are what make it longer than in English, and they can be said more briefly.
  */
 function quietPlace(
   storyboard: Storyboard,
@@ -357,7 +372,9 @@ function quietPlace(
   const picture = {path: `scenes[${from.scene}].visual`, fix: ADD_A_STEP};
   if (language === 'en') return {...picture, lead: ''};
   const lead = `in ${LANGUAGE_INFO[language].name}, `;
-  if (longestStill(english.events, secondsOn(english.clocks, from), secondsOn(english.clocks, to)) > MAX_QUIET_S) return {...picture, lead};
+  const [englishFrom, englishTo] = [secondsOn(english.clocks, from), secondsOn(english.clocks, to)];
+  const englishStill = longestStill(english.events, englishFrom, englishTo);
+  if (englishStill > MAX_QUIET_S) return {...picture, lead};
 
   const narration = (scene: number): string => `scenes[${scene}].narration.${language}`;
   const sooner = to.cue !== undefined && wordOf(clocks[to.scene]!, to.seconds) > 0 ? markerAt(storyboard, language, clocks, to, false)! : null;
@@ -371,7 +388,13 @@ function quietPlace(
   }
   if (sooner !== null) return {path: narration(to.scene), lead, fix: moveMarker(sooner, true)};
   if (later !== null) return {path: narration(from.scene), lead, fix: moveMarker(later, false)};
-  return {...picture, lead};
+  // The English, which leaves the screen still for less, is the length to come nearer: in seconds, when nothing
+  // new comes between the same two moments there either.
+  const scene = sceneSaying(clocks, from, to);
+  const said = scene === from.scene && scene === to.scene ? 'these words' : `the words of "${storyboard.scenes[scene]!.id}" in this stretch`;
+  const englishTakes = Math.abs(englishTo - englishFrom);
+  const brief = englishStill < englishTakes - 0.01 ? 'as the English does' : `nearer the ${Math.max(1, Math.round(englishTakes))} seconds the English takes over them`;
+  return {path: narration(scene), lead, fix: `Say ${said} more briefly, ${brief}: no cue marker that could move starts or ends this stretch`};
 }
 
 /**

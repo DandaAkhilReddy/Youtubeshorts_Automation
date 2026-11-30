@@ -298,6 +298,28 @@ describe('reviewStoryboard', () => {
     expect(report(sooner)).toMatch(still('scenes[1].narration.hi', 'Put {three} on an earlier word'));
   });
 
+  it('asks the narration of a language to say more briefly a stretch that no marker bounds and only that language leaves still', () => {
+    // In "failure" the highlight and the second message fire at a share of the scene instead of on a word, and this
+    // Hindi says the scene in more words than the English: the stretch between them is longer in Hindi only, and no
+    // marker can move to end it. The words can be fewer, which is the Hindi writer's to do.
+    const shares = (scale: number): Storyboard =>
+      edit((b) => {
+        const visual = b.scenes[2]!.visual;
+        if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'two' ? {...step, at: '@25%'} : step.at === 'three' ? {...step, at: '@60%'} : step));
+        for (const language of all) b.scenes[2]!.narration[language] = b.scenes[2]!.narration[language]!.replace(/\{(two|three)\}/g, '');
+        b.scenes[2]!.narration.hi = narration('hi', ['one', 'two', 'three', 'four'], scale).replace(/\{(two|three)\}/g, '');
+      });
+    expect(report(shares(1.3), ['en', 'te'])).toBe('');
+    expect(report(shares(1.3))).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[2\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Say these words more briefly, nearer the \\d+ seconds the English takes over them: no cue marker that could move starts or ends this stretch \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+    // Said as briefly as the English, it is not still for too long.
+    expect(report(shares(1))).toBe('');
+  });
+
   it('names both markers of a stretch that runs into a later scene when both can move, with the scene of the other one', () => {
     // As above, and the Hindi of "failure" also puts its {one} on the last word of its sentence.
     const board = carriedIntoFailure();

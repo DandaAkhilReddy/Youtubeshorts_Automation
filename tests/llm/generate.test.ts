@@ -314,6 +314,26 @@ describe('generateStoryboard', () => {
       expect(userText(requests[2]!)).toMatch(/IMPROVE scenes\[2\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds.* Put \{three\} on an earlier word/);
     });
 
+    it('gives a narration one round to say more briefly a stretch that no marker bounds and only that language leaves still', async () => {
+      // In "failure" two steps fire at a share of the scene, not on a word, and this Hindi says the scene in more words
+      // than the English: between those two moments the screen is still for longer in Hindi only.
+      const shares = (): Storyboard => {
+        const draft = english();
+        const visual = draft.scenes[2]!.visual;
+        if (visual.type === 'diagram') visual.steps = visual.steps!.map((step) => (step.at === 'two' ? {...step, at: '@25%'} : step.at === 'three' ? {...step, at: '@60%'} : step));
+        draft.scenes[2]!.narration.en = draft.scenes[2]!.narration.en.replace(/\{(two|three)\}/g, '');
+        return draft;
+      };
+      const hindi = (scale: number) =>
+        languagePack('hi', (sceneId) => (sceneId === 'failure' ? narration('hi', ['one', 'two', 'three', 'four'], scale).replace(/\{(two|three)\}/g, '') : narration('hi')));
+      const {client, requests} = fakeClient([shares(), hindi(1.3), hindi(1)]);
+      const result = await generateStoryboard({topic, languages: ['en', 'hi'], config, client});
+
+      expect(result.attempts).toBe(3);
+      expect(result.warnings).toEqual([]);
+      expect(userText(requests[2]!)).toMatch(/IMPROVE scenes\[2\]\.narration\.hi: in Hindi, nothing new happens on screen for about \d+ seconds.* Say these words more briefly/);
+    });
+
     it('does not send a narration back for a stretch that the picture leaves still in every language', async () => {
       // The third scene keeps only its first step. The English writer, who drew the picture, is told in one polishing
       // round; the Hindi writer could only move markers, which would not help, so the Hindi is accepted as it comes.
