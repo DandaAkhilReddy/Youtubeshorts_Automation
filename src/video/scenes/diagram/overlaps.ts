@@ -279,10 +279,10 @@ export const swollen = (box: Box, card: Box, swell: number): Box => ({
 
 /**
  * What a badge covers of an arrow, at the end of the arrow that meets the badged
- * card: its head (when it has one there), or else its line. Exact: the badge is
- * the pill it is drawn as and the head all a design may ink of it (`headInk`).
- * The line counts as covered once the badge reaches its middle; less than that
- * only narrows it.
+ * card: its head (when it has one there), or else its line. The badge is the
+ * pill it is drawn as, and the head all that any design may ink of it
+ * (`headInk`). The line counts as covered once the badge reaches its middle;
+ * less than that only narrows it.
  */
 export function badgeOverArrow(badge: Box, curve: Curve, end: 'start' | 'finish', headed: boolean): 'head' | 'line' | null {
   const r = badge.h / 2;
@@ -479,11 +479,12 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
             return;
           }
           if (!grown || !triangles.some((head) => hidesHead(grown, head))) return;
-          const seen = lowered.get(`${step} ${edge}`) ?? {
+          const key = `${node.id} ${step} ${edge}`;
+          const seen = lowered.get(key) ?? {
             overlap: {kind: 'row over head', step, id: node.id, text: row.text, index, edge, atRest: false, causes: []},
             causes: new Set<SwellCause>(),
           };
-          lowered.set(`${step} ${edge}`, seen);
+          lowered.set(key, seen);
           seen.overlap.index = Math.min(seen.overlap.index, index);
           for (const cause of causesOf(node)) seen.causes.add(cause);
         });

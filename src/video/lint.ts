@@ -367,7 +367,7 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
     const listed = (step: number): number => play.visual.steps[step]?.listed ?? step;
     if (overlap.kind === 'badge over arrow') return `badge ${listed(overlap.step)} ${overlap.edge}`;
     if (overlap.kind === 'label crowds') return `label ${listed(overlap.step)} ${JSON.stringify(overlap.covered)}`;
-    if (overlap.kind === 'row over head' && !overlap.atRest) return `row ${listed(overlap.step)} ${overlap.edge}`;
+    if (overlap.kind === 'row over head' && !overlap.atRest) return `row ${overlap.id} ${listed(overlap.step)} ${overlap.edge}`;
     return null;
   };
   const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean; hop: Hop | null; index: number}>();
