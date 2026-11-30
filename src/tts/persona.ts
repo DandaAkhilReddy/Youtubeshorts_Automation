@@ -63,6 +63,12 @@ const paceSchema = z.number().min(PACE_RANGE.min).max(PACE_RANGE.max);
  */
 const cloneSchema = z.boolean();
 
+/** The settings a persona's voice may give in place of the shared ones under `voice`. */
+const OWN_SETTINGS = ['stability', 'similarityBoost', 'style', 'speed'] as const;
+
+/** Whether a persona's voice gives a setting of its own, so that its takes are recorded, and measured, apart from the default voice's. */
+const hasOwnSettings = (own: Partial<Record<(typeof OWN_SETTINGS)[number], number>>): boolean => OWN_SETTINGS.some((key) => own[key] !== undefined);
+
 /** One of the default narrator's voices, under `voice.voices`. */
 export const defaultVoiceSchema = z.strictObject({
   /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. */
@@ -77,7 +83,8 @@ export const defaultVoiceSchema = z.strictObject({
 /**
  * A persona's voice in one language. With an `id` it is a voice of its own. Without one it is the default
  * narrator's voice of that language (`voice.voices`), whatever that is now, with the settings given here: the
- * persona then follows a change of the default voice, as the shipped roast does.
+ * persona then follows a change of the default voice, as the shipped roast does. Settings of its own can make it
+ * speak at another pace than the default voice, so such a voice may carry a `pace` of its own.
  */
 export const personaVoiceSchema = z
   .strictObject({
@@ -93,7 +100,11 @@ export const personaVoiceSchema = z
     style: z.number().min(0).max(1).optional(),
     /** Speaking speed, 1.0 being the voice's own. The eleven_v3 and eleven_v4 models do not use it. */
     speed: z.number().min(SPEED_RANGE.min).max(SPEED_RANGE.max).optional(),
-    /** With an `id`: the voice's speaking rate against the language's (`npm run yts -- pace`). Without one, the default voice's pace counts. */
+    /**
+     * The voice's speaking rate against the language's, with these settings (`npm run yts -- pace`). Without an `id`
+     * only with settings of its own, which `yts pace` measures apart: otherwise it speaks as the default voice does, at
+     * the pace set there. Left out, the default voice's pace counts for a voice without an id, and 1 for one with.
+     */
     pace: paceSchema.optional(),
     /** With an `id`: true for a clone of a real person's voice. Without one, the default voice's mark counts. */
     clone: cloneSchema.optional(),
@@ -104,17 +115,18 @@ export const personaVoiceSchema = z
     }
     if (own.id !== undefined) return;
     // What describes a voice belongs to the voice: without an id it is the default one, described under voice.voices.
+    // A pace describes the voice with its settings, so one with settings of its own may have a pace of its own.
     const described: Record<'name' | 'pace' | 'clone', string> = {
       name: 'listed under its own name',
-      pace: 'and its pace is set there',
+      pace: 'and with no settings of its own it speaks at the pace set there',
       clone: 'and whether it is a clone is said there',
     };
     for (const key of ['name', 'pace', 'clone'] as const) {
-      if (own[key] === undefined) continue;
+      if (own[key] === undefined || (key === 'pace' && hasOwnSettings(own))) continue;
       ctx.addIssue({
         code: 'custom',
         path: [key],
-        message: `leave out the ${key} too, or give the voice an id: without an id this is the default narrator's voice of the language (voice.voices), ${described[key]}`,
+        message: `leave out the ${key} too, or give the voice an id${key === 'pace' ? ' or settings of its own' : ''}: without an id this is the default narrator's voice of the language (voice.voices), ${described[key]}`,
       });
     }
   });
@@ -191,7 +203,7 @@ const UNUSED_SETTINGS: ReadonlyArray<{model: RegExp; settings: ReadonlyArray<'st
   {model: /^eleven_v3(?:_|$)/, settings: ['speed'], quote: 'Speed is not available for the Eleven v3 model'},
 ];
 
-type VoiceSection = {model: string; personas?: Persona[]; rotation?: Rotation};
+type VoiceSection = {model: string; stability: number; similarityBoost: number; personas?: Persona[]; rotation?: Rotation};
 
 /**
  * What the schema of the voice section cannot say on its own: persona ids are
@@ -212,6 +224,15 @@ export function checkPersonaConfig(voice: VoiceSection, ctx: z.RefinementCtx): v
     for (const language of LANGUAGES) {
       const own = persona.voices[language];
       if (own === undefined) continue;
+      // A pace on a voice without an id is for the settings that make it speak otherwise than the default voice: ones
+      // that only repeat the shared values do not (with none at all, personaVoiceSchema says so).
+      const repeatsShared = (own.stability ?? voice.stability) === voice.stability && (own.similarityBoost ?? voice.similarityBoost) === voice.similarityBoost && own.style === undefined && own.speed === undefined;
+      if (own.id === undefined && own.pace !== undefined && hasOwnSettings(own) && repeatsShared) {
+        issue(
+          ['personas', index, 'voices', language, 'pace'],
+          `its settings are the shared ones under voice, so this is voice.voices.${language} as it is, at the pace set there: leave the pace out here, or set it on voice.voices.${language}`,
+        );
+      }
       for (const rule of UNUSED_SETTINGS) {
         if (!rule.model.test(voice.model)) continue;
         for (const setting of rule.settings) {
@@ -329,8 +350,9 @@ export function narratorFor(config: Config, personaId: string, language: Languag
   if (own === undefined) {
     throw new PersonaError(`The persona "${persona.id}" (${persona.name}) has no ${languageName(language)} voice in config/channel.json (voices.${language}).`);
   }
-  // Without an id of its own, the persona speaks with the default narrator's voice of the language, as it is now, at its pace.
-  const spoken = own.id === undefined ? voice.voices[language] : {id: own.id, name: own.name ?? '', pace: own.pace};
+  // Without an id of its own, the persona speaks with the default narrator's voice of the language, as it is now, at its
+  // pace, unless settings of its own give it a pace of its own.
+  const spoken = own.id === undefined ? {...voice.voices[language], pace: own.pace ?? voice.voices[language].pace} : {id: own.id, name: own.name ?? '', pace: own.pace};
   return {
     persona: persona.id,
     name: persona.name,

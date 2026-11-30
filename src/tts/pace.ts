@@ -117,20 +117,45 @@ export function measurePaces(cacheDir: string): MeasuredPace[] {
     .sort((a, b) => order.indexOf(a.language) - order.indexOf(b.language) || a.pace - b.pace);
 }
 
-/** Where config/channel.json uses a voice in a language, and the pace it gives it there. */
-function usesOf(config: Config, voiceId: string, language: Language): string[] {
+/** Whether takes recorded with `settings` are what config/channel.json records with `expected` now. */
+const sameSettings = (settings: TakeSettings, expected: TakeSettings): boolean =>
+  settings.stability === expected.stability && settings.similarityBoost === expected.similarityBoost && settings.style === expected.style && settings.speed === expected.speed;
+
+/**
+ * Where config/channel.json uses the voice of a group of takes in its language, with the model and the settings the
+ * takes were recorded with, and the pace it gives it there: those are the narrations the takes measure. The default
+ * voice is recorded with the shared settings under `voice`, and a persona's voice with its own where it gives them,
+ * so takes made with a persona's settings are that persona's, even on the default voice. Empty when nothing records
+ * such takes now; `elsewhere` then says whether the voice is used with other settings or another model.
+ */
+function usesOf(config: Config, found: MeasuredPace): {uses: string[]; elsewhere: boolean} {
   const {voice} = config;
-  const uses: string[] = [];
-  const own = (entry: {pace?: number}): string => (entry.pace === undefined ? 'no pace set, so 1' : `pace ${entry.pace}`);
+  const {language, voiceId} = found;
+  const shared: TakeSettings = {stability: voice.stability, similarityBoost: voice.similarityBoost};
+  const recorded = (id: string, settings: TakeSettings): boolean => id === voiceId && found.modelId === voice.model && sameSettings(found.settings, settings);
+  const own = (pace: number | undefined, otherwise = 'no pace set, so 1'): string => (pace === undefined ? otherwise : `pace ${pace}`);
   const fallback = voice.voices[language];
-  if (fallback.id === voiceId) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback)})`);
+  const uses: string[] = [];
+  let elsewhere = fallback.id === voiceId;
+  if (recorded(fallback.id, shared)) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback.pace)})`);
   for (const persona of voice.personas ?? []) {
     const entry = persona.voices[language];
     if (entry === undefined) continue;
-    if (entry.id === voiceId) uses.push(`persona "${persona.id}", voices.${language} (${own(entry)})`);
-    else if (entry.id === undefined && fallback.id === voiceId) uses.push(`persona "${persona.id}", voices.${language}, which follows voice.voices.${language}`);
+    const id = entry.id ?? fallback.id;
+    const settings: TakeSettings = {
+      stability: entry.stability ?? voice.stability,
+      similarityBoost: entry.similarityBoost ?? voice.similarityBoost,
+      ...(entry.style !== undefined ? {style: entry.style} : {}),
+      ...(entry.speed !== undefined ? {speed: entry.speed} : {}),
+    };
+    elsewhere ||= id === voiceId;
+    if (!recorded(id, settings)) continue;
+    const where = `persona "${persona.id}", voices.${language}`;
+    if (entry.id !== undefined) uses.push(`${where} (${own(entry.pace)})`);
+    else if (sameSettings(settings, shared)) uses.push(`${where}, which follows voice.voices.${language}`);
+    else uses.push(`${where}, the default voice with settings of its own (${own(entry.pace, `no pace of its own, so voice.voices.${language}'s ${fallback.pace ?? 1}`)})`);
   }
-  return uses;
+  return {uses, elsewhere};
 }
 
 const round = (value: number, digits: number): string => value.toFixed(digits);
@@ -150,11 +175,18 @@ export function describePaces(measured: readonly MeasuredPace[], config: Config,
       `${found.language}  ${found.voiceId}  ${found.modelId}, ${settings}: ${found.takes} take${found.takes === 1 ? '' : 's'}, ` +
         `${found.characters} characters in ${round(found.seconds, 1)} s of speech, ${round(found.charsPerSecond, 1)} a second against the ${info.name} rate of ${info.charsPerSecond}: pace ${round(found.pace, 2)}`,
     );
-    const uses = usesOf(config, found.voiceId, found.language);
-    lines.push(uses.length > 0 ? `    used in config/channel.json as ${uses.join('; ')}` : '    not used in config/channel.json');
+    const {uses, elsewhere} = usesOf(config, found);
+    lines.push(
+      uses.length > 0
+        ? `    used in config/channel.json as ${uses.join('; ')}`
+        : elsewhere
+          ? '    not used in config/channel.json with this model and these settings: the takes are from before they changed'
+          : '    not used in config/channel.json',
+    );
   }
   lines.push(
-    'To have scripts for a voice budgeted and estimated at its own rate, write its pace on that voice in config/channel.json, such as "pace": 0.95.',
+    'To have scripts for a voice budgeted and estimated at its own rate, write its pace where the takes are used, in config/channel.json, such as "pace": 0.95.',
+    "A persona's voice without an id takes a pace of its own when it has settings of its own; one that follows voice.voices has the pace set there.",
     'Within a few percent of 1 it changes little. One take is a rough measure; a few full narrations are a better one.',
   );
   return lines;

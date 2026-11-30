@@ -153,6 +153,46 @@ describe('measuring a voice from its takes', () => {
   });
 });
 
+describe('the takes of a persona that speaks with the default voice at settings of its own', () => {
+  // The roast follows the default English voice with a stability of its own, which makes it speak slower: its takes
+  // are measured apart from the default narrator's, and are its own, not the default voice's.
+  const roast = (en: Record<string, unknown>): Config =>
+    withVoice({personas: [{id: 'roast', name: 'The Roaster', tone: 'roast', voices: {en}}, {id: 'plain', name: 'Plain', tone: 'teacher', voices: {en: {}}}]});
+  const measured = (): ReturnType<typeof measurePaces> => {
+    const cacheDir = fs.mkdtempSync(path.join(tmp, 'persona-settings-'));
+    recordTake(cacheDir, sample(), 'en', 'voice-default-en', 1.01);
+    recordTake(cacheDir, sample(), 'en', 'voice-default-en', 0.91, ESTIMATED_PAUSE_S, {stability: 0.35});
+    // Recorded before the shared stability changed: no narration is recorded that way any more.
+    recordTake(cacheDir, sample(), 'en', 'voice-default-en', 0.97, ESTIMATED_PAUSE_S, {stability: 0.6});
+    return measurePaces(cacheDir);
+  };
+  const block = (lines: string[], stability: number): string => {
+    const at = lines.findIndex((line) => line.startsWith('en  voice-default-en ') && line.includes(`stability ${stability},`));
+    return `${lines[at]}\n${lines[at + 1]}`;
+  };
+
+  it('are said to be the persona\'s, and the default narrator\'s takes the default voice\'s, by yts pace', () => {
+    const lines = describePaces(measured(), roast({stability: 0.35}), '.cache/tts');
+    expect(block(lines, 0.5)).toMatch(/pace 1\.01\n {4}used in config\/channel\.json as voice\.voices\.en "Mark" \(no pace set, so 1\); persona "plain", voices\.en, which follows voice\.voices\.en$/);
+    expect(block(lines, 0.35)).toMatch(/pace 0\.91\n {4}used in config\/channel\.json as persona "roast", voices\.en, the default voice with settings of its own \(no pace of its own, so voice\.voices\.en's 1\)$/);
+    expect(block(lines, 0.6)).toMatch(/pace 0\.97\n {4}not used in config\/channel\.json with this model and these settings: the takes are from before they changed$/);
+    expect(lines.join('\n')).toContain("A persona's voice without an id takes a pace of its own when it has settings of its own");
+  });
+
+  it('can carry that pace and still follow the default voice, while one with the default settings has the default pace', () => {
+    const config = roast({stability: 0.35, pace: 0.91});
+    expect(narratorFor(config, 'roast', 'en')).toMatchObject({voice: {id: 'voice-default-en'}, pace: 0.91, settings: {stability: 0.35}});
+    expect(narratorFor(config, 'plain', 'en').pace).toBe(1);
+    expect(narratorFor(config, 'default', 'en').pace).toBe(1);
+    expect(block(describePaces(measured(), config, '.cache/tts'), 0.35)).toMatch(/used in config\/channel\.json as persona "roast", voices\.en, the default voice with settings of its own \(pace 0\.91\)$/);
+    // Settings that only repeat the shared ones record the default voice's own takes: its pace is set on it.
+    const repeated = configSchema.safeParse({...base, voice: {...base.voice, personas: [{id: 'roast', name: 'R', tone: 'roast', voices: {en: {stability: 0.5, pace: 0.91}}}]}});
+    expect(repeated.success ? [] : repeated.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)).toEqual([
+      expect.stringMatching(/^voice\.personas\.0\.voices\.en\.pace: its settings are the shared ones under voice, so this is voice\.voices\.en as it is/),
+    ]);
+  });
+});
+
 describe('a voice with a pace of its own', () => {
   const slowEnglish = (): Config => withVoice({voices: {...base.voice.voices, en: {id: 'voice-default-en', name: 'Mark', pace: 0.8}}});
 
