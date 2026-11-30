@@ -260,10 +260,11 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     },
     ({topicId: id, language: code, frames, template}) =>
       guarded(async () => {
-        const {loadStoryboard} = await import('../pipeline/produce');
+        const {loadStoryboard, voicedAlready} = await import('../pipeline/produce');
         const lang: Language = code ?? 'en';
         const config = loadConfig();
-        const {storyboard, warnings} = loadStoryboard(id, config.languages);
+        // As previewOf checks it: a narration with a recorded take is held to the take, which a preview is timed by.
+        const {storyboard, warnings} = loadStoryboard(id, config.languages, {voiced: voicedAlready([lang], 'silent', config)});
         if (storyboard.scenes.some((scene) => scene.narration[lang] === undefined)) {
           return failed(`The storyboard for "${id}" has no ${LANGUAGE_INFO[lang].name} narration yet, so there is nothing to time a ${LANGUAGE_INFO[lang].name} preview by. Preview a language it has, or add narration.${lang} to every scene.`);
         }
@@ -353,9 +354,10 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const config = loadConfig();
         if (voice === 'tts' && confirmSpend !== true) {
           // Looked up before anything runs: a recording that exists is reused for free, and only a new one needs the owner's word.
-          const {loadStoryboard} = await import('../pipeline/produce');
+          // Checked as produceShort checks it: a recorded narration by its take, one still to be voiced by the estimate.
+          const {loadStoryboard, voicedAlready} = await import('../pipeline/produce');
           const {narrationCost} = await import('../tts/narrate');
-          const cost = narrationCost(loadStoryboard(id, config.languages).storyboard, lang, config);
+          const cost = narrationCost(loadStoryboard(id, config.languages, {voiced: voicedAlready([lang], 'tts', config)}).storyboard, lang, config);
           if (!cost.recorded) {
             return failed(
               `Not started: the ${LANGUAGE_INFO[lang].name} narration of "${id}" has not been recorded with the current voice settings, and recording it costs about ${cost.characters} ElevenLabs credits (one per character). ` +

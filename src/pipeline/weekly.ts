@@ -30,7 +30,7 @@ import type {Config} from './config';
 import {ensureStoryboard, produceWithFit, type MakeOptions, type Writer} from './daily';
 import {currentStoryboard, matchesStoryboard, type StoryboardVersion} from './madeFrom';
 import {outputPaths, storyboardPath} from './paths';
-import {loadStoryboard, produceShort, type ProduceReport} from './produce';
+import {loadStoryboard, produceShort, voicedAlready, type ProduceReport} from './produce';
 import {loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, type ManualPost, type OwnVideo, type Topic} from './topics';
 import {openWeek, removeSlotFiles, saveWeek, scanWeek, tidyCompanions, weekFolder} from './weekStore';
 
@@ -371,6 +371,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
 
       // The storyboard: written or completed first, for every language this week still needs, so no video is made from a version about to change.
       const languagesWanted = [...new Set(candidates().map((slot) => slot.language))];
+      // Checked as produceShort will check it: a narration with a recorded take by that take, not by the estimate.
+      const voiced = voicedAlready(languagesWanted, options.voice, config);
       let written: Storyboard;
       try {
         // A narration's narrator is cast for the day its video is published (src/tts/persona.ts), as the daily run casts for
@@ -384,8 +386,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
         const unplanned = config.languages.filter((language) => planned[language] === undefined && !before.includes(language));
         const forecast = unplanned.length > 0 ? ahead(topic.id, unplanned) : {};
         const days = Object.fromEntries(LANGUAGES.map((language) => [language, planned[language] ?? forecast[language] ?? firstDay])) as Record<Language, string>;
-        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title), days);
-        const {storyboard} = loadStoryboard(topic.id, config.languages);
+        await ensureStoryboard(topic, options_, languagesWanted, deps.writer, recentTitles.filter((title) => title !== topic.title), days, voiced);
+        const {storyboard} = loadStoryboard(topic.id, config.languages, {voiced});
         written = storyboard;
         const fresh = storyboardLanguages(storyboard).filter((language) => !before.includes(language) && planned[language] === undefined);
         const names = (languages: readonly Language[]): string => languages.map((language) => LANGUAGE_INFO[language].name).join(' and ');
@@ -484,7 +486,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
 
           // The record of the run that made this file sits next to it (report.json in the same folder).
           const report = JSON.parse(fs.readFileSync(path.join(path.dirname(produced.video), path.basename(outputPaths(topic.id, slot.language).report)), 'utf8')) as ProduceReport;
-          const {storyboard} = loadStoryboard(topic.id, config.languages);
+          // The video was just made from this language's narration as it stands.
+          const {storyboard} = loadStoryboard(topic.id, config.languages, {voiced: (board, language) => language === slot.language || voiced(board, language)});
           const {buildVideoMetadata} = await import('../youtube/metadata');
           const target = config.schedule.autoApprove ? 'Approved' : 'Review';
           const made: Slot = {

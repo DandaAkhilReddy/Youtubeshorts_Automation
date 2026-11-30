@@ -182,6 +182,26 @@ describe('preview_frames', () => {
     expect(reply.json.timingNote).toMatch(/the narrator, its voice, the model or the voice settings changed after the voice take was recorded/);
   });
 
+  it('previews a narration recorded before a slower pace was written, with the timing of its take', async () => {
+    const {voice} = project.config;
+    const text = buildNarrationScript(sampleStoryboard(), 'en').text;
+    const folder = path.join(PATHS.ttsCache, takeFolderName({text, voiceId: voice.voices.en.id, modelId: voice.model, language: 'en', stability: voice.stability, similarityBoost: voice.similarityBoost, seed: voice.seed}));
+    fs.mkdirSync(folder, {recursive: true});
+    fs.writeFileSync(path.join(folder, 'take.mp3'), 'audio');
+    fs.writeFileSync(path.join(folder, 'alignment.json'), JSON.stringify({characters: [], starts: [], ends: []}));
+    project.config.voice.voices.en = {...project.config.voice.voices.en, pace: 0.8};
+    project.writeConfig(project.config);
+    const reply = await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100]});
+    expect(reply.isError).toBe(false);
+    expect(reply.json.timing).toBe('tts');
+    expect(reply.json.warnings).toContainEqual(expect.stringMatching(/^narration\.en: English narration is estimated at \d+s .*It is voiced already/));
+    // Without the take, it would be voiced anew: then it has to fit the estimate first.
+    fs.rmSync(folder, {recursive: true});
+    const unrecorded = await call('preview_frames', {topicId: TOPIC, language: 'en', frames: [100]});
+    expect(unrecorded.isError).toBe(true);
+    expect(unrecorded.text).toMatch(/English narration is estimated at \d+s at the pace of its voice \(0\.8 times the English rate\); at most \d+s fits\. Cut about/);
+  });
+
   it('does not reuse the timing of a run without a voice', async () => {
     fs.rmSync(outputPaths(TOPIC, 'en').dir, {recursive: true});
     await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'silent'}, fakeStages().stages);
@@ -236,6 +256,26 @@ describe('produce_short', () => {
     // Telugu has no recording, so it still needs the owner's word.
     expect((await call('produce_short', {topicId: TOPIC, language: 'te', voice: 'tts'})).isError).toBe(true);
     expect(producing).toHaveLength(1);
+  });
+
+  it('reuses a narration recorded before a slower pace was written, for free, as produce does', async () => {
+    recordHindiTake();
+    // The Hindi voice measured slower after its narration was recorded: the estimate of it now runs long.
+    project.config.voice.voices.hi = {...project.config.voice.voices.hi, pace: 0.8};
+    project.writeConfig(project.config);
+    const reply = await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'tts'});
+    expect(reply.isError).toBe(false);
+    expect(producing.map((options) => options.voice)).toEqual(['tts']);
+    expect(reply.json.warnings).toContainEqual(expect.stringMatching(/^narration\.hi: Hindi narration is estimated at \d+s at the pace of its voice \(0\.8 times the Hindi rate\).*It is voiced already/));
+  });
+
+  it('holds a narration not recorded yet to the estimate at the pace of its voice, before it asks for the spend', async () => {
+    project.config.voice.voices.hi = {...project.config.voice.voices.hi, pace: 0.8};
+    project.writeConfig(project.config);
+    const reply = await call('produce_short', {topicId: TOPIC, language: 'hi', voice: 'tts'});
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toMatch(/Hindi narration is estimated at \d+s at the pace of its voice \(0\.8 times the Hindi rate\); at most \d+s fits\. Cut about/);
+    expect(producing).toEqual([]);
   });
 
   it('never asks for the free modes, and says that a preview is not for upload', async () => {

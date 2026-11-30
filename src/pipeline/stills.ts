@@ -19,7 +19,7 @@ import {stageFor, type Rect} from '../video/theme';
 import {brandFor, type Config} from './config';
 import {previewTiming} from './inspect';
 import {outputPaths} from './paths';
-import {loadStoryboard} from './produce';
+import {loadStoryboard, voicedAlready} from './produce';
 
 export type PreviewOptions = {
   /** Draw in this template instead of the channel's. */
@@ -46,7 +46,8 @@ export type Preview = {
 export function previewOf(topicId: string, language: Language, config: Config, options: PreviewOptions): Preview {
   const brand = {...brandFor(config, language), ...(options.template ? {template: options.template} : {}), ...(options.captions ? {burnCaptions: true} : {})};
   const stage = stageFor(brand);
-  const {storyboard, warnings} = loadStoryboard(topicId, config.languages, {stage, pace: paceOf(config)});
+  // Nothing is voiced for a preview: a narration with a recorded take is held to that take, as a run would hold it.
+  const {storyboard, warnings} = loadStoryboard(topicId, config.languages, {stage, pace: paceOf(config), voiced: voicedAlready([language], 'silent', config)});
   const out = outputPaths(topicId, language);
   // A saved timing is the take's only while the narration would be recorded as that same take now.
   const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config), pace: narrationPace(config, storyboard, language)});

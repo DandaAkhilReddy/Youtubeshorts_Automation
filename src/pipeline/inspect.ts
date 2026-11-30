@@ -33,7 +33,8 @@ import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
  *
  * `voiced` says which narrations are voiced already, which the length estimate is not for (src/core/validate.ts).
  * Without it, those the records of their video count (`voicedNarrations`), so that no caller refuses a published
- * video's narration for a pace written after it was voiced. Producing or uploading from a take of the narration names it.
+ * video's narration for a pace written after it was voiced. Making, previewing or uploading from a take of the
+ * narration names it (`voicedAlready` in src/pipeline/produce.ts, `voicedWith`).
  */
 export type InspectOptions = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf};
 

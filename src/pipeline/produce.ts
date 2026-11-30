@@ -153,6 +153,25 @@ export function loadStoryboard(topicId: string, languages: readonly Language[], 
   };
 }
 
+/**
+ * Which narrations a run that makes `languages` with `voice` counts as voiced already, as they stand, so that the
+ * length estimate holds them to their take (src/core/validate.ts): one recorded as the take it would be recorded as
+ * now, which is reused rather than voiced again and says itself whether it fits; with "cached", each it makes, since
+ * nothing else is used (one without a take is refused before anything); and otherwise those the records of their
+ * video count (`voicedNarrations`). One that a "tts" run would voice, even again because its take is gone, has to fit
+ * the estimate before it is paid for. `produceShort` decides so, and so do the checks of a storyboard before it: the
+ * MCP tool produce_short before it asks for the spend, previews (`stills`, preview_frames), and the daily and weekly
+ * runs.
+ */
+export function voicedAlready(languages: readonly Language[], voice: ProduceOptions['voice'], config: Config): VoicedOf {
+  const records = voicedNarrations();
+  return (storyboard, language) => {
+    const made = languages.includes(language);
+    if ((made && voice === 'cached') || takeRecorded(storyboard, language, config)) return true;
+    return made && voice === 'tts' ? false : records(storyboard, language);
+  };
+}
+
 /** Whether a language's narration is recorded as the take it would be recorded as now, which is reused for free. */
 function takeRecorded(storyboard: Storyboard, language: Language, config: Config): boolean {
   // A scene without the narration has no take of it; the validator says what is missing.
@@ -207,11 +226,9 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   for (const file of [out.report, out.video, out.captions]) fs.rmSync(file, {force: true});
 
   stage('storyboard');
-  // A narration made from its recorded take is held to that take, not to the estimate (`voiced`): a pace measured
-  // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated,
-  // and so is one whose video is out but which is too long even at its language's own rate (`voicedNarrations`).
-  const records = voicedNarrations();
-  const voiced: VoicedOf = (board, other) => (other === language && narrated ? options.voice === 'cached' || takeRecorded(board, language, config) : records(board, other));
+  // A narration made from its recorded take is held to that take, not to the estimate (`voicedAlready`): a pace measured
+  // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated.
+  const voiced = voicedAlready([language], options.voice, config);
   const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
