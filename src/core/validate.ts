@@ -6,7 +6,7 @@
 import {z} from 'zod';
 import {MAX_TEMPO, MAX_VOICE_S, MIN_VOICE_S} from './constants';
 import {forbiddenMessage, forbiddenWords} from './forbidden';
-import {DRAWABLE_CHARS} from './glyphs.gen';
+import {CAPTION_RANGES, DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
 import {parseNarration} from './narration';
 import {
@@ -56,6 +56,37 @@ function checkDrawable(text: string, path: string, add: (level: Issue['level'], 
     'error',
     path,
     `"${text}" contains ${missing.map((char) => `"${char}"`).join(', ')}, which the video's fonts cannot draw. On-screen text is limited to Latin letters, digits and common punctuation: no arrows, emoji or other scripts.`,
+  );
+}
+
+const CAPTION_DRAWS = new Set(CAPTION_RANGES.flatMap(([first, last]) => Array.from({length: last - first + 1}, (_, index) => first + index)));
+/** What the browser draws as one character: a flag, or emoji joined by a zero-width joiner, is one. */
+const graphemes = new Intl.Segmenter('en', {granularity: 'grapheme'});
+
+/**
+ * What of `text` no face of burned-in captions can draw (`CAPTION_RANGES`), each as the browser draws it, once.
+ * Spaces and the joiners between letters draw nothing and are never in it.
+ */
+export function undrawnInCaptions(text: string): string[] {
+  const drawn = (char: string): boolean => /[\s\p{Cf}]/u.test(char) || CAPTION_DRAWS.has(char.codePointAt(0)!);
+  return [...new Set(Array.from(graphemes.segment(text), ({segment}) => segment).filter((cluster) => !Array.from(cluster).every(drawn)))];
+}
+
+/**
+ * Narration may only use characters that a face of burned-in captions can draw (`undrawnInCaptions`). Anything else,
+ * such as an arrow, a root or an approximation sign, a check mark, an emoji, a flag or a letter of another script,
+ * would be drawn in whatever font the rendering machine has, at a width that differs from one machine to the next, so
+ * no caption page with it could be checked to fit (nor measured once for all: on one machine Chrome set "√" at about
+ * half an em and "⟶" at more than 1.3). The voice reads such symbols unpredictably anyway, which is why the guide
+ * keeps them out of narration.
+ */
+function checkCaptionDrawable(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const missing = undrawnInCaptions(text);
+  if (missing.length === 0) return;
+  add(
+    'error',
+    path,
+    `the narration has ${missing.map((cluster) => `"${cluster}"`).join(', ')}, which no font of the captions can draw and the voice reads unpredictably. Say ${missing.length === 1 ? 'it' : 'them'} in words: narration uses Latin, Devanagari and Telugu letters and common punctuation only.`,
   );
 }
 
@@ -356,6 +387,7 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
       }
       if (parsed.text.length === 0) add('error', p, 'narration has no spoken text');
       checkWords(parsed.text, p, add);
+      checkCaptionDrawable(parsed.text, p, add);
       for (const id of used) {
         if (!(id in parsed.cues)) add('error', p, `a step fires at cue "${id}" but the narration has no {${id}} marker`);
       }

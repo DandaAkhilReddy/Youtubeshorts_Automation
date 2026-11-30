@@ -107,8 +107,28 @@ describe('validateStoryboard', () => {
     fine.title = 'Café “Load” – 50% off';
     firstDiagram(fine).nodes[0]!.sub = 'p99 ≤ 20ms'.replace('≤', '<');
     expect(errors(fine)).toEqual([]);
-    // Narration is spoken, not drawn, so it may use any script.
+    // Narration may be in Hindi and Telugu script: captions have a face for each.
     expect(errors(load())).toEqual([]);
+  });
+
+  it('rejects narration with a character no face of the captions can draw, in any language, each named as it is drawn', () => {
+    /** The errors on the first scene's narration in `language`, with `text` said after it. */
+    const said = (language: 'en' | 'hi' | 'te', text: string): string[] => {
+      const storyboard = load();
+      storyboard.scenes[0]!.narration[language] = `${storyboard.scenes[0]!.narration[language]} ${text}`;
+      return errors(storyboard).filter((error) => error.startsWith(`scenes[0].narration.${language}:`));
+    };
+    expect(said('en', 'Latency ⟶ grows like √ n, and ⟶ again.')).toEqual([
+      'scenes[0].narration.en: the narration has "⟶", "√", which no font of the captions can draw and the voice reads unpredictably. Say them in words: narration uses Latin, Devanagari and Telugu letters and common punctuation only.',
+    ]);
+    // A flag and emoji joined by a zero-width joiner are one character each, as the browser draws them.
+    expect(said('te', 'India 🇮🇳 లో 👨‍💻 developers ≈ ఎక్కువ.').join('\n')).toMatch(/the narration has "🇮🇳", "👨‍💻", "≈", which/);
+    expect(said('hi', 'Error ✓ नहीं, 中 भी नहीं।').join('\n')).toMatch(/the narration has "✓", "中", which/);
+    // Accented letters, typographic punctuation and rupees are in Anek Latin; Hindi and Telugu, with their joiners, in
+    // their own faces.
+    expect(said('en', 'Café “load” – about ₹20… or Erdős’s.')).toEqual([]);
+    expect(said('hi', 'सर्वर‌में ₹५०० का bill आया।')).toEqual([]);
+    expect(said('te', 'సర్వర్‌కి request వెళ్తుంది.')).toEqual([]);
   });
 
   it('allows at most four rows of four boxes', () => {

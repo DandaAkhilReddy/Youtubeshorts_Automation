@@ -13,7 +13,7 @@ import {LANGUAGES, type Language} from '../../src/core/languages';
 import {splitWords} from '../../src/core/narration';
 import {buildCaptionPages, captionWords, resolveStoryboard, type CaptionPage} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
-import {validateStoryboard} from '../../src/core/validate';
+import {undrawnInCaptions, validateStoryboard} from '../../src/core/validate';
 import {Captions} from '../../src/video/chrome/Captions';
 import {design} from '../../src/video/design';
 import {SketchCaptions} from '../../src/video/design/sketch/Captions';
@@ -298,16 +298,51 @@ describe('whiteboard captions: widths against how Chrome sets the words', () => 
     expect(width('ट्र')).toBeLessThan(width('ट') + width('र'));
   });
 
-  it('counts a character no caption face draws at least as wide as Chrome set one in a fallback font', () => {
+  it('counts an emoji, an arrow, a CJK character, a check mark or pi at least as wide as Chrome set it in a fallback font', () => {
     // Set in the label font's stack by a font of the machine: an emoji at 1248 thousandths of an em, an arrow or a
     // CJK character at 1000, a check mark at 884, pi at 766. Counted with the margin, none is wider than counted.
     for (const char of ['😀', '→', '中', '✓', 'π']) expect(textWidth(char, 1000, 'latin') * (1 + WIDTH_SLACK), char).toBeGreaterThanOrEqual(1248);
   });
 
+  it('counts a flag, or emoji joined by a zero-width joiner, once, as the browser draws it', () => {
+    applyTemplate('sketch');
+    // Chrome drew each of these as one glyph, 1248 thousandths of an em wide, as it drew "😀"; counted once per
+    // character, a flag came to twice that and "👨‍💻" to three times.
+    for (const glyph of ['🇮🇳', '👨‍💻', '✓️']) {
+      expect(textWidth(glyph, 1000, 'latin'), glyph).toBe(textWidth('😀', 1000, 'latin'));
+      expect(wordWidth(`है${glyph}`, 1000, wordFace(`है${glyph}`)) - wordWidth('है', 1000, wordFace('है')), glyph).toBe(textWidth('😀', 1000, 'latin'));
+    }
+    // A cluster with a letter the tables have, "W" and a combining acute, is counted at least as wide as that letter.
+    expect(textWidth('W\u0301', 1000, 'latin')).toBeGreaterThanOrEqual(textWidth('W', 1000, 'latin'));
+  });
+
+  it('keeps "⟶", "√" and every other character no caption face draws out of narration and out of the widths measured in Chrome', () => {
+    // Chrome set "⟶" at 1341 thousandths of an em and "√" at 549, each in a font of the machine. Counted at one width,
+    // as a character the tables lack is, one of them breaks the margin or the floor of the ratios above: no one width
+    // fits both, and another machine sets them otherwise.
+    const counted = textWidth('⟶', 1000, 'latin');
+    expect(textWidth('√', 1000, 'latin')).toBe(counted);
+    expect(1341 / counted > 1 + WIDTH_SLACK || 549 / counted <= 0.5).toBe(true);
+    // So validate refuses narration that has one, in any language,
+    const said = (language: Language, text: string): string[] => {
+      const storyboard = JSON.parse(fs.readFileSync(path.join(STORYBOARDS, 'load-balancing.json'), 'utf8'));
+      storyboard.scenes[0].narration[language] += ` ${text}`;
+      return validateStoryboard(storyboard).issues.filter((issue) => issue.level === 'error' && issue.path === `scenes[0].narration.${language}`).map((issue) => issue.message);
+    };
+    expect(said('en', 'Latency ⟶ grows with the square root √ of load.')).toEqual([expect.stringMatching(/^the narration has "⟶", "√", which no font of the captions can draw/)]);
+    expect(said('hi', 'Latency ≈ दो second है, 🇮🇳 के हर user को।')).toEqual([expect.stringMatching(/^the narration has "≈", "🇮🇳", which/)]);
+    // and the words measured in Chrome never have one: not from narration, where a caption writes "up⟶" and "like√"
+    // as one word each, and not from a list given by hand.
+    const faces = captionWordsByFace([{scenes: [{narration: {en: 'It goes up ⟶ like √ n.'}}]}], []);
+    expect(Object.values(faces).flatMap((face) => face.words)).toEqual(['It', 'goes', 'n']);
+    expect(() => captionWordsByFace([], ['⟶'])).toThrow('"⟶" has "⟶", which no caption face draws');
+    for (const [face, table] of Object.entries(measured)) for (const word of Object.keys(table)) expect(undrawnInCaptions(word), `${face} "${word}"`).toEqual([]);
+  });
+
   for (const face of Object.keys(measured)) {
     // The faces of the words of each language. The label font only writes a word the handwriting cannot draw, such as
-    // "₹5000", and counts a character its tables lack wider than any fallback glyph, on purpose: that face is held to
-    // the margin only.
+    // "₹5000", and counts a character its tables lack, such as "₹", wider than it is, on purpose: that face is held to
+    // the margin only. A character no caption face draws is never measured (see above).
     const main = ['devanagari', 'telugu', 'shantell'].includes(face);
     it(`never counts a word in ${face} narrower than it is, beyond the margin kept for it`, () => {
       const width = counted;

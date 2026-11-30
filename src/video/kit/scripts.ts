@@ -23,7 +23,7 @@
  * Pure: no DOM, no Node APIs.
  */
 import {SCRIPT_WIDTHS} from './metrics.gen';
-import {canDraw, textWidth, type FontName} from './text';
+import {canDraw, clusters, textWidth, type FontName} from './text';
 
 export type IndicScript = keyof typeof SCRIPT_WIDTHS;
 
@@ -89,7 +89,8 @@ const VATTU = 0.35;
 
 /**
  * Width of `word` in thousandths of an em, set in the face of `script`. Any other character is drawn by the first
- * of the `rest` faces that has it, as the browser goes down a font stack, or by the last of them.
+ * of the `rest` faces that has it, as the browser goes down a font stack, or by the last of them; a cluster of such
+ * characters that the browser draws as one, such as a flag, by the first that has all of it.
  */
 function indicUnits(word: string, script: IndicScript, rest: readonly FontName[]): number {
   const widths = WIDTHS[script];
@@ -100,13 +101,34 @@ function indicUnits(word: string, script: IndicScript, rest: readonly FontName[]
   // consonant joins the next one, so it is stepped over.
   const next = (index: number): number => (at(index + 1) === NUKTA[script] ? index + 2 : index + 1);
   const before = (index: number): number => (at(index - 1) === NUKTA[script] ? index - 2 : index - 1);
+  const other = (text: string): number => textWidth(text, 1000, rest.find((face) => canDraw(text, face)) ?? rest[rest.length - 1] ?? 'latin');
 
   let units = 0;
+  // A cluster of characters the face does not have, drawn as one: where it starts, and the indexes of its other
+  // characters, which are counted with it. The joiners between letters, which the face has, draw nothing, so the
+  // English letter before one ("server‌లో") is still counted on its own.
+  const alone = new Map<number, string>();
+  const within = new Set<number>();
+  let start = 0;
+  for (const cluster of clusters(word)) {
+    const length = Array.from(cluster).length;
+    const drawn = Array.from(cluster).filter((char) => !/\p{Cf}/u.test(char));
+    if (drawn.length > 1 && drawn.every((char) => !widths.has(char.codePointAt(0)!))) {
+      alone.set(start, cluster);
+      for (let index = start + 1; index < start + length; index++) within.add(index);
+    }
+    start += length;
+  }
   codes.forEach((code, index) => {
+    if (within.has(index)) return;
+    const cluster = alone.get(index);
+    if (cluster !== undefined) {
+      units += other(cluster);
+      return;
+    }
     const own = widths.get(code);
     if (own === undefined) {
-      const char = String.fromCodePoint(code);
-      units += textWidth(char, 1000, rest.find((face) => canDraw(char, face)) ?? rest[rest.length - 1] ?? 'latin');
+      units += other(String.fromCodePoint(code));
       return;
     }
     let width = own;
