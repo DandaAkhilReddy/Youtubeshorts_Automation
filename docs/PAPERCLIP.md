@@ -37,6 +37,8 @@ This guide says what Paperclip adds, what it does not, what actually protects yo
 | During the week | Drafts arrive on item-by-item cards: comment replies, social posts, the newsletter | Approve what you like, then post it yourself |
 | Monday 09:37 | The Analyst's report | Read it (two minutes) |
 
+With English alone (`languages` in `config/channel.json`), the week is six topics and six videos, about 5,000 credits, written and checked in English only.
+
 Three decisions a week are yours alone: approving Friday's plan and budget, merging the week and starting its production, and moving videos into Approved over the weekend. Nothing is spent and nothing is posted without them.
 
 ## The team

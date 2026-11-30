@@ -277,6 +277,23 @@ describe('the approval check against the weekly planner', () => {
     expect(check.checkWeekApproval(approvalFor(plan, hi, {perLanguage: true}), {plan, knownTopics})).toEqual([]);
   });
 
+  it('takes the six topics of Monday to Saturday, as the skill says, for an English channel alone with its Sunday kept free, and refuses a seventh', () => {
+    const english = ['en'] as const;
+    const planned = (overrides: string[]) => {
+      const result = planWeek({week: '2026-W51', schedule, languages: english, curriculum, ledger, otherWeeks: [], existing: null, overrides, now: new Date('2026-12-11T03:43:00Z')});
+      return {plan: check.weekPlanOf(result.manifest, schedule, english, result.notes), notes: result.notes};
+    };
+    const six = planned(ids.slice(7, 13));
+    expect(six.plan.topicsByLanguage).toEqual({en: [...ids.slice(7, 13), null]});
+    expect(six.plan.ownerSlots).toEqual(['2026-12-20/en']);
+    expect(check.checkWeekApproval(approvalFor(six.plan, ids.slice(7, 13)), {plan: six.plan, knownTopics})).toEqual([]);
+    // A seventh topic finds no day: the weekly job leaves it out, and the check refuses the card that names it.
+    const seven = planned(ids.slice(7, 14));
+    expect(seven.plan.topicsByLanguage).toEqual(six.plan.topicsByLanguage);
+    expect(seven.notes.join('\n')).toMatch(new RegExp(`"${ids[13]}" was asked for, but week 2026-W51 has no free day for it in en`));
+    expect(check.checkWeekApproval(approvalFor(seven.plan, ids.slice(7, 14)), {plan: seven.plan, knownTopics}).join('\n')).toMatch(/not the topics the card lists/);
+  });
+
   it('refuses an approval whose plan changed before the run: a topic published on one channel meanwhile', () => {
     const before = weekBefore();
     const plan = planOf(ids.slice(7, 14), before);
