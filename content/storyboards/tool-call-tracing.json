@@ -150,10 +150,13 @@
           },
           {
             "at": "args",
-            "do": "pulse",
-            "ids": [
-              "host>server"
-            ]
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "label": "arguments",
+            "color": "cyan"
           }
         ]
       },
@@ -442,7 +445,7 @@
         ]
       },
       "narration": {
-        "en": "A tool span keeps its {name}name, {args}arguments, {result}result or error, and how {time}long it took, and a model span keeps its {tokens}tokens. Record it in the {host}host, which every call {pass}passes through."
+        "en": "A tool span needs its {name}name, {args}arguments, {result}result or error, and how {time}long it took, and a model span, its {tokens}tokens. Record them in the {host}host, which every call {pass}passes through."
       }
     },
     {
@@ -566,13 +569,13 @@
           {
             "at": "same",
             "do": "note",
-            "text": "wrong tool, tool error, extra call",
+            "text": "wrong tool, tool error, wasted call",
             "color": "amber"
           }
         ]
       },
       "narration": {
-        "en": "Line up a {good}good run and the {bad}bad one, and {read}read along. Same spans, but in span {two}two the model asked find flights for {sat}Saturday: a bad argument, not a broken tool. A wrong tool, a {same}tool error or a wasted call shows up the same way."
+        "en": "Line up a {good}good run and the {bad}bad one, and {read}read along. Same spans, but span {two}two shows the model chose find flights for {sat}Saturday: a bad argument, not a broken tool. A wrong tool, a {same}tool error or a wasted call shows up the same way."
       }
     },
     {
@@ -709,14 +712,14 @@
         ]
       },
       "narration": {
-        "en": "{trace}That same trace is what a tool call eval {grade}grades, and the MCP spec says clients should {log}log tool usage for audit. So trace every run."
+        "en": "{trace}Those same traces are what a tool call eval {grade}grades, and the MCP spec says clients should {log}log tool usage for audit. So trace every run."
       }
     }
   ],
   "youtube": {
     "en": {
       "title": "Agent booked the wrong day. Which step broke? | Tracing Tool Calls",
-      "description": "You ask your agent for a Friday flight and it books Saturday. A trace shows which step broke: the host, which every call passes through, records one request as spans, each model call with its tokens and each tool call with its name, arguments, result or error and duration. Lined up against a good run, the bad run's second span shows the model asked find_flights for Saturday, and the same trace is what a tool call eval grades; the MCP spec also says clients should log tool usage for audit.\n\nOne concept a day, explained with animated diagrams.",
+      "description": "Your agent was asked for a Friday flight and booked Saturday, and a trace shows which step broke. The host, which every call passes through, records one request as spans: each tool call with its name, arguments, result or error and duration, and each model call with its tokens. Next to a good run, the bad run's second span shows the model chose find_flights for Saturday: a bad argument, not a broken tool. Traces like these are what a tool call eval grades, and the MCP spec says clients should log tool usage for audit.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "tracing",
         "agent tracing",
