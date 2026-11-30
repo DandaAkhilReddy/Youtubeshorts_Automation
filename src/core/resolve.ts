@@ -19,7 +19,7 @@ import type {
   SequenceVisual,
   Storyboard,
 } from './storyboard';
-import type {SceneTiming, VoiceTiming} from './timing';
+import type {SceneTiming, TimedWord, VoiceTiming} from './timing';
 
 /**
  * A step with its cue replaced by a frame number relative to the start of its scene.
@@ -159,6 +159,41 @@ const CAPTION_MAX_WORDS = 3;
 const CAPTION_MAX_CHARS = 18;
 const CAPTION_HOLD_FRAMES = 8;
 
+/** A word with no letter or digit in it, such as a full stop, an ellipsis, a dash or a question mark typed after a space. */
+const WORDLESS = /^[^\p{L}\p{N}]+$/u;
+/** Of those, the ones that open what comes after them: an opening bracket or quotation mark, a currency sign. */
+const OPENING = /^[\p{Ps}\p{Pi}\p{Sc}]+$/u;
+
+/**
+ * The words of a scene as its caption pages hold them. A word with no letter or digit in it is written onto the word
+ * before it, as if it had been typed without the space ("है ।" is shown as "है।", "goes ..." as "goes..."), or onto
+ * the word after it when it opens the scene or opens what follows ("(", "₹"). On its own it would be a page of
+ * nothing but punctuation, or a mark highlighted as if it were said. Never across a scene: a scene with nothing but
+ * such words shows no caption.
+ */
+export function captionWords(words: readonly TimedWord[]): TimedWord[] {
+  const joined: TimedWord[] = [];
+  /** Marks waiting for the word after them, in the order they came. */
+  let waiting: TimedWord[] = [];
+  for (const word of words) {
+    const previous = joined[joined.length - 1];
+    if (!WORDLESS.test(word.text)) {
+      joined.push({text: waiting.map((mark) => mark.text).join('') + word.text, start: word.start, end: word.end});
+      waiting = [];
+    } else if (previous && waiting.length === 0 && !OPENING.test(word.text)) {
+      joined[joined.length - 1] = {...previous, text: previous.text + word.text, end: Math.max(previous.end, word.end)};
+    } else {
+      waiting.push(word);
+    }
+  }
+  // Marks at the end with no word after them close the word before them.
+  const last = joined[joined.length - 1];
+  if (last && waiting.length > 0) {
+    joined[joined.length - 1] = {...last, text: last.text + waiting.map((mark) => mark.text).join(''), end: Math.max(last.end, ...waiting.map((mark) => mark.end))};
+  }
+  return joined;
+}
+
 /** Group words into short subtitle pages that never straddle two scenes. */
 export function buildCaptionPages(timing: VoiceTiming): CaptionPage[] {
   const pages: CaptionPage[] = [];
@@ -171,7 +206,7 @@ export function buildCaptionPages(timing: VoiceTiming): CaptionPage[] {
       current = [];
       chars = 0;
     };
-    for (const word of scene.words) {
+    for (const word of captionWords(scene.words)) {
       const length = Array.from(word.text).length;
       if (current.length >= CAPTION_MAX_WORDS || (current.length > 0 && chars + length > CAPTION_MAX_CHARS)) flush();
       const from = framesFromSeconds(word.start);

@@ -7,10 +7,11 @@ import path from 'node:path';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
+import {captionWordsByFace} from '../../scripts/caption-words';
 import {DEFAULT_BRAND, TEMPLATE_IDS} from '../../src/core/brand';
 import {LANGUAGES, type Language} from '../../src/core/languages';
 import {splitWords} from '../../src/core/narration';
-import {buildCaptionPages, resolveStoryboard, type CaptionPage} from '../../src/core/resolve';
+import {buildCaptionPages, captionWords, resolveStoryboard, type CaptionPage} from '../../src/core/resolve';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
 import {Captions} from '../../src/video/chrome/Captions';
@@ -64,9 +65,16 @@ const storyboardFiles = (): string[] =>
 /** Narration that does not change, in all three languages, whose every word was measured: written by a reviewer from the guide alone. */
 const MEASURED_NARRATION = path.join(ROOT, 'tests', 'llm', 'written-from-guide.json');
 
-/** Chrome's widths of words in the caption faces, in thousandths of an em (scripts/measure-caption-widths.mjs). */
-const measured = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'measured', 'caption-widths.json'), 'utf8')) as Record<'devanagari' | 'telugu' | 'shantell', Record<string, number>>;
-const measuredWidth = (word: PlacedWord): number | undefined => (word.face.metrics === 'devanagari' || word.face.metrics === 'telugu' ? measured[word.face.metrics] : measured.shantell)[word.text];
+/** Widths of words in thousandths of an em, by the name of the face's widths: devanagari, telugu, shantell, latin. */
+type Widths = Record<string, Record<string, number>>;
+/** Chrome's widths of words in the caption faces, each word in the face the whiteboard writes it in (scripts/measure-caption-widths.mjs). */
+const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'measured', 'caption-widths.json'), 'utf8')) as {faces: Record<string, string>} & Record<string, unknown>;
+const measured: Widths = Object.fromEntries(Object.keys(fixture.faces).map((face) => [face, fixture[face] as Record<string, number>]));
+/** How wide Chrome sets a word in the face it is written in, if it measured it there. */
+const measuredWidth = (word: PlacedWord, widths: Widths): number | undefined => widths[word.face.metrics]?.[word.text];
+/** The widths without these words, as if Chrome had never measured them. */
+const withoutWords = (widths: Widths, words: readonly string[]): Widths =>
+  Object.fromEntries(Object.entries(widths).map(([face, table]) => [face, Object.fromEntries(Object.entries(table).filter(([word]) => !words.includes(word)))]));
 
 /**
  * What a laid-out page takes across on screen, line by line: a word at the width Chrome sets it at. A word Chrome
@@ -74,10 +82,10 @@ const measuredWidth = (word: PlacedWord): number | undefined => (word.face.metri
  * tables' width with the margin kept for error (`WIDTH_SLACK`), to which the ratio tests below hold Chrome. With
  * `unmeasured: 'refused'` such a word is a mistake of the test: the fixed words it lays out must all be measured.
  */
-const realWidths = (layout: CaptionLayout, unmeasured: 'counted' | 'refused'): number[] =>
+const realWidths = (layout: CaptionLayout, unmeasured: 'counted' | 'refused', widths: Widths = measured): number[] =>
   layout.lines.map((line) => {
     const words = line.words.map((word) => {
-      const real = measuredWidth(word);
+      const real = measuredWidth(word, widths);
       if (real !== undefined) return (real * layout.fontSize) / 1000;
       if (unmeasured === 'refused') throw new Error(`"${word.text}" has no width measured in Chrome; run node scripts/measure-caption-widths.mjs again`);
       return word.width * (1 + WIDTH_SLACK);
@@ -98,17 +106,13 @@ function expectFits(layout: CaptionLayout, what: string): void {
 /**
  * A page of narration laid out as the whiteboard lays it out, held to everything a page may not do, with its words
  * as wide as Chrome sets them wherever it has measured them. Whatever the narration says: a word nobody measured
- * and a page too long for one large line are both allowed, since the layout shrinks or breaks such a page. So is a
- * page of nothing but the punctuation that closes a clause (a lone "..." or "।"): the board writes nothing for it.
+ * and a page too long for one large line are both allowed, since the layout shrinks or breaks such a page. A page
+ * with nothing to write is not: punctuation typed as a word of its own never makes a page (captionWords).
  */
-function expectPageFits(texts: readonly string[], what: string): CaptionLayout {
+function expectPageFits(texts: readonly string[], what: string, widths: Widths = measured): CaptionLayout {
   const layout = layoutCaptions(texts, CAPTIONS);
-  if (texts.every((text) => captionText(text) === '')) {
-    expect(layout.lines, what).toEqual([]);
-    return layout;
-  }
   expectFits(layout, what);
-  for (const real of realWidths(layout, 'counted')) expect(real + 2 * layout.reach, what).toBeLessThanOrEqual(CAPTIONS.width);
+  for (const real of realWidths(layout, 'counted', widths)) expect(real + 2 * layout.reach, what).toBeLessThanOrEqual(CAPTIONS.width);
   return layout;
 }
 
@@ -129,6 +133,72 @@ describe('captions as a piece of the design', () => {
     expect(draw(design().Captions, pages, 'en', 10)).toMatchInlineSnapshot(`"<div style="position:absolute;left:76px;top:1304px;width:840px;height:150px;display:flex;align-items:center;justify-content:center"><div style="display:flex;flex-wrap:wrap;justify-content:center;column-gap:18px;padding:10px 26px;border-radius:22px;background:rgba(6, 10, 20, 0.82);transform:scale(0.920);font-family:&quot;Anek Latin&quot;, sans-serif;font-weight:800;font-size:62px;line-height:1.25"><span style="color:#22D3EE">Every</span><span style="color:rgba(248, 250, 252, 0.55)">request</span><span style="color:rgba(248, 250, 252, 0.55)">हर</span></div></div>"`);
     expect(draw(design().Captions, pages, 'en', 25)).toMatchInlineSnapshot(`"<div style="position:absolute;left:76px;top:1304px;width:840px;height:150px;display:flex;align-items:center;justify-content:center"><div style="display:flex;flex-wrap:wrap;justify-content:center;column-gap:18px;padding:10px 26px;border-radius:22px;background:rgba(6, 10, 20, 0.82);transform:scale(0.999);font-family:&quot;Anek Latin&quot;, sans-serif;font-weight:800;font-size:62px;line-height:1.25"><span style="color:#F8FAFC">Every</span><span style="color:#22D3EE">request</span><span style="color:rgba(248, 250, 252, 0.55)">हर</span></div></div>"`);
     expect(draw(design().Captions, pages, 'hi', 40)).toMatchInlineSnapshot(`"<div style="position:absolute;left:76px;top:1304px;width:840px;height:150px;display:flex;align-items:center;justify-content:center"><div style="display:flex;flex-wrap:wrap;justify-content:center;column-gap:18px;padding:10px 26px;border-radius:22px;background:rgba(6, 10, 20, 0.82);transform:scale(1.000);font-family:&quot;Anek Devanagari&quot;, &quot;Anek Latin&quot;, sans-serif;font-weight:800;font-size:62px;line-height:1.25"><span style="color:#F8FAFC">Every</span><span style="color:#F8FAFC">request</span><span style="color:#22D3EE">हर</span></div></div>"`);
+  });
+});
+
+describe('caption pages: punctuation typed as a word of its own', () => {
+  /** A scene whose words are said 0.4 s apart from `start` on, each for 0.3 s. */
+  const scene = (texts: readonly string[], start = 1) => ({start, end: start + 0.4 * texts.length, cueTimes: {}, words: texts.map((text, index) => ({text, start: start + index * 0.4, end: start + 0.3 + index * 0.4}))});
+  const paged = (language: Language, ...scenes: Array<readonly string[]>): CaptionPage[] =>
+    buildCaptionPages({language, source: 'estimate', scenes: scenes.map((texts, index) => scene(texts, 1 + 6 * index))});
+  const textsOf = (pages: readonly CaptionPage[]): string[][] => pages.map((shown) => shown.words.map((word) => word.text));
+  const saysSomething = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
+
+  it('never makes a page of "।", "...", "—" or "?" alone, wherever in a scene it is typed after a space', () => {
+    applyTemplate('sketch');
+    const words = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+    let narrations = 0;
+    for (const mark of ['।', '...', '—', '?']) {
+      for (let at = 0; at <= words.length; at++) {
+        // The mark first, after every word and last; also after a word that ends a clause, which ends its page, and
+        // before a word too long to share a page with anything.
+        const plain = [...words.slice(0, at), mark, ...words.slice(at)];
+        const variants = [plain, plain.map((word, index) => (index === at - 1 ? `${word},` : word)), plain.map((word, index) => (index === at + 1 ? 'Kubernetes-operators' : word))];
+        for (const texts of variants) {
+          const what = texts.join(' ');
+          const pages = paged('en', texts);
+          narrations += 1;
+          for (const shown of pages) {
+            // Every word of a page says something, so the board writes every page and the first design never shows an empty chip.
+            expect(shown.words.every((word) => saysSomething(word.text)), what).toBe(true);
+            expectPageFits(shown.words.map((word) => word.text), what);
+            expect(draw(SketchCaptions, [shown], 'en', shown.from + 1), what).not.toBe('');
+          }
+          // Nothing is lost or reordered: the mark is on the word before it, or on the word after it when it opens the scene.
+          const expected = at === 0 ? [`${mark}${texts[1]}`, ...texts.slice(2)] : [...texts.slice(0, at - 1), `${texts[at - 1]}${mark}`, ...texts.slice(at + 1)];
+          expect(pages.flatMap((shown) => shown.words.map((word) => word.text)), what).toEqual(expected);
+        }
+      }
+    }
+    expect(narrations).toBe(4 * 8 * 3);
+  });
+
+  it('pages the narration reviewers found as if it had been typed without the space', () => {
+    const page = (language: Language, text: string): string[][] => textsOf(paged(language, splitWords(text).map((word) => word.text)));
+    // Before, "।" and "..." were pages of their own, with nothing to write.
+    expect(page('hi', 'हर user को error दिखता है ।')).toEqual([['हर', 'user', 'को'], ['error', 'दिखता', 'है।']]);
+    expect(page('en', 'Your app runs on one server. Then it goes ... viral.')).toEqual([['Your', 'app', 'runs'], ['on', 'one', 'server.'], ['Then', 'it', 'goes...'], ['viral.']]);
+    expect(page('te', 'Viral అయిన రోజే down అవుతుంది ?')).toEqual([['Viral', 'అయిన', 'రోజే'], ['down', 'అవుతుంది?']]);
+  });
+
+  it('keeps the time of the word a mark goes onto, and never moves a mark into another scene', () => {
+    const pages = paged('hi', ['सब', 'ठीक', 'है', '।'], ['...', 'फिर', 'crash']);
+    expect(textsOf(pages)).toEqual([['सब', 'ठीक', 'है।'], ['...फिर', 'crash']]);
+    // "है।" starts when "है" is said (1.8 s) and is marked until the full stop is over (2.5 s); "...फिर" starts with "फिर" (7.4 s).
+    expect(pages[0]!.words[2]).toEqual({text: 'है।', from: 54, to: 75});
+    expect(pages[1]!.words[0]).toEqual({text: '...फिर', from: 222, to: 231});
+  });
+
+  it('puts an opening bracket or a currency sign on the word after it, and shows no caption for a scene of marks alone', () => {
+    expect(textsOf(paged('en', ['costs', '₹', '5000', '(', 'about', '$', '60', ')', 'today']))).toEqual([['costs', '₹5000', '(about'], ['$60)', 'today']]);
+    // Marks with no word after them close the word before them, in the order they were typed.
+    expect(textsOf(paged('en', ['wait', '(', '...', ')']))).toEqual([['wait(...)']]);
+    expect(paged('en', ['...', '?'])).toEqual([]);
+    expect(textsOf(paged('en', ['...', '?'], ['next']))).toEqual([['next']]);
+    // The words it was given are left as they were.
+    const words = scene(['done', '।']).words;
+    captionWords(words);
+    expect(words.map((word) => word.text)).toEqual(['done', '।']);
   });
 });
 
@@ -190,11 +260,40 @@ describe('whiteboard captions: widths against how Chrome sets the words', () => 
     applyTemplate('sketch');
     return wordWidth(word, 1000, wordFace(word));
   };
-  for (const face of ['devanagari', 'telugu', 'shantell'] as const) {
+  it('has the widths of each word in the face the whiteboard writes it in, and only there', () => {
+    applyTemplate('sketch');
+    // A width Chrome measured in another face than the word is drawn in says nothing about it (such as "₹5000" in the
+    // handwriting, which cannot draw "₹": the board writes all of it in the label font). So does one of another weight.
+    expect(Object.keys(measured)).toEqual(expect.arrayContaining(['devanagari', 'telugu', 'shantell']));
+    for (const [face, table] of Object.entries(measured)) {
+      for (const word of Object.keys(table)) {
+        const written = wordFace(word);
+        const what = `"${word}" was measured as ${face} in ${fixture.faces[face]}; the board writes it as ${written.metrics} in ${written.family} ${written.weight}. Run node scripts/measure-caption-widths.mjs again`;
+        expect(written.metrics, what).toBe(face);
+        expect(`${written.family} ${written.weight}`, what).toBe(fixture.faces[face]);
+      }
+    }
+  });
+
+  it('measures the words of narration as caption pages hold them, each in the face the whiteboard writes it in', () => {
+    const faces = captionWordsByFace([{scenes: [{narration: {hi: 'हर {who}user को ₹5000 का error दिखता है ।', en: 'Then it goes ... viral.'}}]}], ['Throughput']);
+    expect(Object.fromEntries(Object.entries(faces).map(([face, {words}]) => [face, words]))).toEqual({
+      devanagari: ['का', 'को', 'दिखता', 'हर', 'है'],
+      shantell: ['Then', 'Throughput', 'error', 'goes', 'it', 'user', 'viral'],
+      latin: ['₹5000'],
+    });
+    expect(faces.latin).toMatchObject({family: '"Anek Latin", sans-serif', weight: 700});
+    expect(`${faces.devanagari!.family} ${faces.devanagari!.weight}`).toBe(fixture.faces.devanagari);
+  });
+
+  for (const face of Object.keys(measured)) {
+    // The faces of the words of each language. The label font only writes a word the handwriting cannot draw, such as
+    // "₹5000", and counts a character its tables lack as a wide capital, on purpose: that face is held to the margin only.
+    const main = ['devanagari', 'telugu', 'shantell'].includes(face);
     it(`never counts a word in ${face} narrower than it is, beyond the margin kept for it`, () => {
       const width = counted;
-      const words = Object.entries(measured[face]);
-      expect(words.length).toBeGreaterThan(150);
+      const words = Object.entries(measured[face]!);
+      expect(words.length).toBeGreaterThan(main ? 150 : 0);
       const ratios = words.map(([word, real]) => ({word, ratio: real / width(word)}));
       for (const {word, ratio} of ratios) {
         expect(ratio, word).toBeLessThanOrEqual(1 + WIDTH_SLACK);
@@ -203,7 +302,7 @@ describe('whiteboard captions: widths against how Chrome sets the words', () => 
       }
       // On the whole the count is close, so that pages are not made smaller than they need to be.
       const mean = ratios.reduce((sum, {ratio}) => sum + ratio, 0) / ratios.length;
-      expect(mean).toBeGreaterThan(0.93);
+      if (main) expect(mean).toBeGreaterThan(0.93);
     });
   }
 });
@@ -218,24 +317,6 @@ describe('whiteboard captions: laying out a page', () => {
     for (const shown of pages) expectPageFits(shown.page.words.map((word) => word.text), shownAs(shown));
   });
 
-  it('passes a page of clause punctuation alone with nothing written on it, as the board writes nothing for it', () => {
-    applyTemplate('sketch');
-    // A lone "..." or a Devanagari full stop ("।") after a space is a word of its own, and a page can hold nothing else: the sentence before
-    // it ended a page, or filled one. Narration like this is valid, so a storyboard with it must not fail npm test.
-    const narration: Array<[Language, string]> = [
-      ['en', 'Every user sees an error. ... Then it goes viral.'],
-      ['hi', 'हर user को error दिखता है ।'],
-    ];
-    for (const [language, text] of narration) {
-      const words = splitWords(text).map((word, index) => ({text: word.text, start: 1 + index * 0.4, end: 1.3 + index * 0.4}));
-      const pages = buildCaptionPages({language, source: 'estimate', scenes: [{start: 0, end: 20, cueTimes: {}, words}]});
-      const alone = pages.filter((shown) => shown.words.every((word) => captionText(word.text) === ''));
-      expect(alone.length, text).toBeGreaterThan(0);
-      for (const shown of pages) expectPageFits(shown.words.map((word) => word.text), `${language} "${shown.words.map((word) => word.text).join(' ')}"`);
-      for (const shown of alone) expect(draw(SketchCaptions, [shown], language, shown.from + 1)).toBe('');
-    }
-  });
-
   it('checks a page with words Chrome has not measured against the font tables, so a new storyboard needs no browser', () => {
     applyTemplate('sketch');
     const pages = [
@@ -243,15 +324,14 @@ describe('whiteboard captions: laying out a page', () => {
       ['हर', 'कुबेरनेट्स', 'cluster'],
       ['ప్రతి', 'కుబెర్నెటీస్‌లో', 'pod'],
     ];
-    for (const words of pages) {
-      const what = words.join(' ');
-      expect(words.some((word) => Object.values(measured).every((table) => table[word] === undefined)), what).toBe(true);
-      expectPageFits(words, what);
-    }
+    // As if Chrome had never measured these terms, whatever the fixture holds: measuring again once a storyboard
+    // has one of them must not change what this test finds.
+    const unmeasured = withoutWords(measured, ['Kubernetes', 'कुबेरनेट्स', 'కుబెర్నెటీస్‌లో']);
+    for (const words of pages) expectPageFits(words, words.join(' '), unmeasured);
     // Such a word is taken at what the layout counted for it, with the margin kept for error.
     const alone = layoutCaptions(['Kubernetes'], CAPTIONS);
-    expect(realWidths(alone, 'counted')[0]).toBeCloseTo(alone.lines[0]!.width, 6);
-    expect(() => realWidths(alone, 'refused')).toThrow('"Kubernetes" has no width measured in Chrome; run node scripts/measure-caption-widths.mjs again');
+    expect(realWidths(alone, 'counted', unmeasured)[0]).toBeCloseTo(alone.lines[0]!.width, 6);
+    expect(() => realWidths(alone, 'refused', unmeasured)).toThrow('"Kubernetes" has no width measured in Chrome; run node scripts/measure-caption-widths.mjs again');
   });
 
   it('writes narration whose every word was measured at full size, on one line, no wider than Chrome sets it', () => {

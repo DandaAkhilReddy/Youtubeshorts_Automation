@@ -3,7 +3,8 @@
  "faces": {
   "devanagari": "\"Anek Devanagari\", \"Shantell Sans\", \"Anek Latin\", sans-serif 600",
   "telugu": "\"Anek Telugu\", \"Shantell Sans\", \"Anek Latin\", sans-serif 600",
-  "shantell": "\"Shantell Sans\", \"Anek Latin\", sans-serif 700"
+  "shantell": "\"Shantell Sans\", \"Anek Latin\", sans-serif 700",
+  "latin": "\"Anek Latin\", sans-serif 700"
  },
  "devanagari": {
   "API-कि": 3466.6,
@@ -1297,5 +1298,10 @@
   "your": 2417,
   "yours": 2923.1,
   "z": 621.1
+ },
+ "latin": {
+  "₹1,000": 2936.6,
+  "₹20": 1622.5,
+  "₹5000": 2894.5
  }
 }
