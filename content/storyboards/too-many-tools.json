@@ -327,7 +327,7 @@
         ]
       },
       "narration": {
-        "en": "On {every}every call, your host {sends}sends the model each tool's {name}name, description and schema. {again}Next call, all eighty again. You {pay}pay for those tokens, and they {room}eat into the context window."
+        "en": "On {every}every model call, your host {sends}sends each tool's {name}name, description and schema. {again}Next call, all eighty again. You {pay}pay for those tokens, and they {room}eat into the context window."
       }
     },
     {
@@ -450,10 +450,18 @@
             "do": "send",
             "path": [
               "llm",
+              "host"
+            ],
+            "label": "create_ticket",
+            "color": "red"
+          },
+          {
+            "at": "desk",
+            "do": "send",
+            "path": [
               "host",
               "helpdesk"
             ],
-            "label": "create_ticket",
             "color": "red",
             "outcome": "fail"
           },
@@ -486,7 +494,7 @@
         ]
       },
       "narration": {
-        "en": "More tools also mean more {alike}look-alikes. {ask}Ask it to file a bug, and it may {pick}pick the helpdesk, because your {tracker}tracker and {help}helpdesk both offer {create}create ticket."
+        "en": "More tools also mean more {alike}look-alikes. {ask}Ask your agent to file a bug, and it may {pick}pick the {desk}helpdesk, because your {tracker}tracker and {help}helpdesk both offer {create}create ticket."
       }
     },
     {
@@ -794,14 +802,17 @@
             "label": "tracker tools"
           },
           {
-            "at": "fewer",
-            "do": "clear"
+            "at": "tools",
+            "do": "badge",
+            "id": "llm",
+            "text": "3 tools",
+            "color": "green"
           },
           {
             "at": "fewer",
             "do": "pulse",
             "ids": [
-              "github",
+              "llm",
               "tracker"
             ]
           },
@@ -836,14 +847,14 @@
         ]
       },
       "narration": {
-        "en": "Some hosts even {load}load only the tools a task needs. {fewer}Fewer, sharper tools, and the {same}same request {right}gets the right tool."
+        "en": "Some hosts even {load}load only the {tools}tools a task needs. {fewer}Fewer, sharper tools, and the {same}same request {right}gets the right tool."
       }
     }
   ],
   "youtube": {
     "en": {
       "title": "More MCP servers made your agent worse | Too Many Tools",
-      "description": "Unless your host loads tools on demand, every MCP server you connect adds its tools to the model's context, and every call carries each tool's name, description and input schema. More tools mean more tokens on every request and more look-alike tools, which makes a wrong pick more likely. OpenAI's function calling guide suggests aiming for fewer than 20 functions at the start of a turn, as a soft target. To get there, remove servers you don't use, merge related operations into one tool, and prefix tool names with their service; some hosts also load only the tools a task needs.\n\nOne concept per video, explained with an animated diagram.",
+      "description": "Unless your host loads tools on demand, it puts the tools of every MCP server you connect into the model's context, and every model call carries each tool's name, description and input schema. More tools mean more tokens on every call and more look-alikes, so a wrong pick gets more likely; OpenAI's function calling guide suggests fewer than 20 functions at the start of a turn, as a soft target. Remove servers you don't use, merge related operations into one tool and prefix tool names with their service; some hosts also load only the tools a task needs.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "mcp",
         "model context protocol",
