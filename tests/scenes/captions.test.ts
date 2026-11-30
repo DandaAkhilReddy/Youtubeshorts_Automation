@@ -286,9 +286,28 @@ describe('whiteboard captions: widths against how Chrome sets the words', () => 
     expect(`${faces.devanagari!.family} ${faces.devanagari!.weight}`).toBe(fixture.faces.devanagari);
   });
 
+  it('counts a consonant with no half form at its full width before a virama, and a pair stacked into one glyph as it did', () => {
+    const width = (word: string): number => indicWidth(word, 1000, 'devanagari');
+    // Chrome sets ट्स as wide as ट and स: Anek Devanagari has no half form of ट and writes the virama under it.
+    expect(width('ट्स')).toBeCloseTo(width('ट') + width('स'), 6);
+    expect(width('नोड्स')).toBeCloseTo(width('नो') + width('ड') + width('स'), 6);
+    // A consonant with a half form is narrower before a virama; a stacked pair, and ra after one, stay counted as a
+    // half form and the full second letter, wider than Chrome sets them.
+    expect(width('क्स')).toBeLessThan(width('क') + width('स'));
+    expect(width('द्ध')).toBeLessThan(width('द') + width('ध'));
+    expect(width('ट्र')).toBeLessThan(width('ट') + width('र'));
+  });
+
+  it('counts a character no caption face draws at least as wide as Chrome set one in a fallback font', () => {
+    // Set in the label font's stack by a font of the machine: an emoji at 1248 thousandths of an em, an arrow or a
+    // CJK character at 1000, a check mark at 884, pi at 766. Counted with the margin, none is wider than counted.
+    for (const char of ['😀', '→', '中', '✓', 'π']) expect(textWidth(char, 1000, 'latin') * (1 + WIDTH_SLACK), char).toBeGreaterThanOrEqual(1248);
+  });
+
   for (const face of Object.keys(measured)) {
     // The faces of the words of each language. The label font only writes a word the handwriting cannot draw, such as
-    // "₹5000", and counts a character its tables lack as a wide capital, on purpose: that face is held to the margin only.
+    // "₹5000", and counts a character its tables lack wider than any fallback glyph, on purpose: that face is held to
+    // the margin only.
     const main = ['devanagari', 'telugu', 'shantell'].includes(face);
     it(`never counts a word in ${face} narrower than it is, beyond the margin kept for it`, () => {
       const width = counted;

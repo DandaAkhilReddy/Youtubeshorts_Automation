@@ -18,10 +18,15 @@ const WIDTHS = Object.fromEntries(
 ) as Record<FontName, Map<string, number>>;
 
 /**
- * Width assumed for a character the fonts cannot draw, in thousandths of an em:
- * that of a wide capital. The validator keeps such characters off the screen.
+ * Width assumed for a character the tables do not have, in thousandths of an em.
+ * The browser sets most of them in a fallback font of the machine, at a width
+ * nobody can know here, so they are counted wider than any such glyph Chrome was
+ * measured to set: an emoji, 1248; an arrow or a CJK character, 1000; "✓", 884.
+ * One that a label font draws but not every face does, such as "₹", is counted
+ * far wider than it is. The validator keeps them all out of labels; the
+ * narration that burned-in captions write can have one.
  */
-const UNKNOWN: Record<FontName, number> = {latin: 700, heavy: 720, mono: 600, shantell: 880};
+const UNKNOWN: Record<FontName, number> = {latin: 1300, heavy: 1300, mono: 1300, shantell: 1300};
 
 /**
  * Whether a face has every character of `text`. Only a display face can lack one (the label fonts define what is

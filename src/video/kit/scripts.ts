@@ -66,6 +66,19 @@ const isConsonant = (script: IndicScript, code: number | undefined): boolean => 
 
 /** A consonant joined to the next one through a virama is drawn as a half form at about this share of its width. */
 const HALF_FORM = 0.75;
+/**
+ * Devanagari consonants Anek Devanagari has no half form for (ङ छ ट ठ ड ढ द ह, and ड़ ढ़), found by having Chrome set
+ * every consonant before a virama and every other consonant: joined to the next one through a virama, one keeps its
+ * full width and shows the virama under it, so that ट्स is as wide as ट and स. ळ and ऴ have a half form, but one
+ * wider than `HALF_FORM`. These are counted at their full width before a virama, except before ra (the stroke of
+ * rakar) and in `STACKED`.
+ */
+const NO_HALF_FORM = new Set([0x0919, 0x091b, 0x091f, 0x0920, 0x0921, 0x0922, 0x0926, 0x0939, 0x095c, 0x095d, 0x0933, 0x0934]);
+/**
+ * Pairs of those that the face stacks into one glyph, much narrower than the two side by side (ट्ट, द्ध, ह्म): they
+ * stay counted as a half form and the full second consonant, wider than they are.
+ */
+const STACKED = new Set('ङ्क ङ्ग ङ्म छ्व ट्ट ट्ठ ट्व ठ्ठ ड्ड ड्ढ ढ्ढ द्ग द्द द्ध द्न द्ब द्भ द्म द्य द्व ह्ण ह्न ह्म ह्य ह्ल ह्व'.split(' '));
 /** Ra joined below the consonant before it is a short stroke, about half as wide as ra. */
 const RAKAR = 0.5;
 /** Ra with the sign u, and with uu, is one glyph this much wider than ra, in thousandths of an em. */
@@ -102,8 +115,10 @@ function indicUnits(word: string, script: IndicScript, rest: readonly FontName[]
     if (script === 'telugu') {
       if (isConsonant(script, code) && joinsBefore) width *= VATTU;
     } else {
+      const joined = joinsAfter ? at(next(next(index)))! : 0;
+      const stacked = next(index) === index + 1 && STACKED.has(String.fromCodePoint(code, virama, joined));
       if (code === RA && joinsBefore) width *= RAKAR;
-      else if (joinsAfter) width *= code === RA ? 0 : HALF_FORM;
+      else if (joinsAfter) width *= code === RA ? 0 : NO_HALF_FORM.has(code) && joined !== RA && !stacked ? 1 : HALF_FORM;
       if (code === RA && at(index + 1) === U_SIGN) width += RU_EXTRA;
       if (code === RA && at(index + 1) === UU_SIGN) width += RUU_EXTRA;
     }
