@@ -1,0 +1,865 @@
+{
+  "schemaVersion": 1,
+  "topicId": "too-many-tools",
+  "title": "Too Many Tools",
+  "kicker": "AI Agents",
+  "hook": "5 servers. 80 tools. Wrong pick.",
+  "scenes": [
+    {
+      "id": "pile",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "github",
+            "host",
+            "slack"
+          ],
+          [
+            "docs",
+            "tracker",
+            "helpdesk"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "github",
+            "kind": "mcp",
+            "label": "GitHub"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "slack",
+            "kind": "mcp",
+            "label": "Slack"
+          },
+          {
+            "id": "docs",
+            "kind": "mcp",
+            "label": "Docs"
+          },
+          {
+            "id": "tracker",
+            "kind": "mcp",
+            "label": "Tracker"
+          },
+          {
+            "id": "helpdesk",
+            "kind": "mcp",
+            "label": "Helpdesk"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "github",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "slack",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "docs",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tracker",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "helpdesk",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "add",
+            "do": "pulse",
+            "ids": [
+              "github",
+              "slack",
+              "docs",
+              "tracker",
+              "helpdesk"
+            ]
+          },
+          {
+            "at": "worse",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "helpdesk"
+            ],
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "adds",
+            "do": "send",
+            "path": [
+              "github",
+              "host"
+            ]
+          },
+          {
+            "at": "adds",
+            "do": "send",
+            "path": [
+              "slack",
+              "host"
+            ]
+          },
+          {
+            "at": "adds",
+            "do": "send",
+            "path": [
+              "docs",
+              "host"
+            ]
+          },
+          {
+            "at": "adds",
+            "do": "send",
+            "path": [
+              "tracker",
+              "host"
+            ],
+            "label": "tools"
+          },
+          {
+            "at": "adds",
+            "do": "send",
+            "path": [
+              "helpdesk",
+              "host"
+            ]
+          },
+          {
+            "at": "ctx",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "tool defs",
+            "count": 3
+          },
+          {
+            "at": "eighty",
+            "do": "badge",
+            "id": "llm",
+            "text": "80 tools",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "You {add}added five MCP servers, and your agent got {worse}worse at picking tools. Each one {adds}adds its tools to the model's {ctx}context, say {eighty}eighty in all."
+      }
+    },
+    {
+      "id": "every",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "github",
+            "host",
+            "slack"
+          ],
+          [
+            "docs",
+            "tracker",
+            "helpdesk"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "github",
+            "kind": "mcp",
+            "label": "GitHub"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "slack",
+            "kind": "mcp",
+            "label": "Slack"
+          },
+          {
+            "id": "docs",
+            "kind": "mcp",
+            "label": "Docs"
+          },
+          {
+            "id": "tracker",
+            "kind": "mcp",
+            "label": "Tracker"
+          },
+          {
+            "id": "helpdesk",
+            "kind": "mcp",
+            "label": "Helpdesk"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "github",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "slack",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "docs",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tracker",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "helpdesk",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "llm",
+            "text": "80 tools",
+            "color": "amber"
+          },
+          {
+            "at": "every",
+            "do": "pulse",
+            "ids": [
+              "host"
+            ]
+          },
+          {
+            "at": "sends",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "tool defs",
+            "count": 3
+          },
+          {
+            "at": "name",
+            "do": "note",
+            "text": "name, description, schema"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "tool defs",
+            "count": 3
+          },
+          {
+            "at": "pay",
+            "do": "note",
+            "text": "Billed as input tokens",
+            "color": "amber"
+          },
+          {
+            "at": "room",
+            "do": "highlight",
+            "ids": [
+              "llm"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "On {every}every call, your host {sends}sends the model each tool's {name}name, description and schema. {again}Next call, all eighty again. You {pay}pay for those tokens, and they {room}eat into the context window."
+      }
+    },
+    {
+      "id": "alike",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "github",
+            "host",
+            "slack"
+          ],
+          [
+            "docs",
+            "tracker",
+            "helpdesk"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "github",
+            "kind": "mcp",
+            "label": "GitHub"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "slack",
+            "kind": "mcp",
+            "label": "Slack"
+          },
+          {
+            "id": "docs",
+            "kind": "mcp",
+            "label": "Docs"
+          },
+          {
+            "id": "tracker",
+            "kind": "mcp",
+            "label": "Tracker"
+          },
+          {
+            "id": "helpdesk",
+            "kind": "mcp",
+            "label": "Helpdesk"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "github",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "slack",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "docs",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tracker",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "helpdesk",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "llm",
+            "text": "80 tools",
+            "color": "amber"
+          },
+          {
+            "at": "alike",
+            "do": "highlight",
+            "ids": [
+              "tracker",
+              "helpdesk"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "file a bug"
+          },
+          {
+            "at": "pick",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "helpdesk"
+            ],
+            "label": "create_ticket",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "tracker",
+            "do": "set",
+            "id": "tracker",
+            "sub": "create_ticket"
+          },
+          {
+            "at": "help",
+            "do": "set",
+            "id": "helpdesk",
+            "sub": "create_ticket"
+          },
+          {
+            "at": "help",
+            "do": "highlight",
+            "ids": [
+              "helpdesk"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "create",
+            "do": "note",
+            "text": "Two create_ticket tools",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "More tools also mean more {alike}look-alikes. {ask}Ask it to file a bug, and it may {pick}pick the helpdesk, because your {tracker}tracker and {help}helpdesk both offer {create}create ticket."
+      }
+    },
+    {
+      "id": "fix",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "github",
+            "host",
+            "slack"
+          ],
+          [
+            "docs",
+            "tracker",
+            "helpdesk"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "github",
+            "kind": "mcp",
+            "label": "GitHub"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "slack",
+            "kind": "mcp",
+            "label": "Slack"
+          },
+          {
+            "id": "docs",
+            "kind": "mcp",
+            "label": "Docs"
+          },
+          {
+            "id": "tracker",
+            "kind": "mcp",
+            "label": "Tracker"
+          },
+          {
+            "id": "helpdesk",
+            "kind": "mcp",
+            "label": "Helpdesk"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "github",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "slack",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "docs",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tracker",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "helpdesk",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "llm",
+            "text": "80 tools",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "tracker",
+            "sub": "create_ticket"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "helpdesk",
+            "sub": "create_ticket"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "helpdesk"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "twenty",
+            "do": "note",
+            "text": "Soft target: under 20 tools",
+            "color": "green"
+          },
+          {
+            "at": "twenty",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "remove",
+            "do": "hide",
+            "ids": [
+              "slack",
+              "docs",
+              "helpdesk"
+            ]
+          },
+          {
+            "at": "remove",
+            "do": "badge",
+            "id": "llm",
+            "text": "40 tools",
+            "color": "amber"
+          },
+          {
+            "at": "merge",
+            "do": "pulse",
+            "ids": [
+              "github",
+              "tracker"
+            ]
+          },
+          {
+            "at": "merge",
+            "do": "badge",
+            "id": "llm",
+            "text": "12 tools",
+            "color": "green"
+          },
+          {
+            "at": "prefix",
+            "do": "highlight",
+            "ids": [
+              "tracker"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "prefix",
+            "do": "set",
+            "id": "tracker",
+            "sub": ""
+          },
+          {
+            "at": "prefix",
+            "do": "note",
+            "text": "tracker_create_ticket",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "OpenAI's guide suggests {twenty}under twenty tools at a time, as a soft target. So {remove}remove servers you don't use, {merge}merge related operations into one tool, and {prefix}prefix names with the service."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "github",
+            "host",
+            "slack"
+          ],
+          [
+            "docs",
+            "tracker",
+            "helpdesk"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "github",
+            "kind": "mcp",
+            "label": "GitHub"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "slack",
+            "kind": "mcp",
+            "label": "Slack",
+            "hidden": true
+          },
+          {
+            "id": "docs",
+            "kind": "mcp",
+            "label": "Docs",
+            "hidden": true
+          },
+          {
+            "id": "tracker",
+            "kind": "mcp",
+            "label": "Tracker"
+          },
+          {
+            "id": "helpdesk",
+            "kind": "mcp",
+            "label": "Helpdesk",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "github",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "slack",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "docs",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tracker",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "helpdesk",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "llm",
+            "text": "12 tools",
+            "color": "green"
+          },
+          {
+            "at": "load",
+            "do": "dim",
+            "ids": [
+              "github",
+              "host>github"
+            ]
+          },
+          {
+            "at": "load",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "tracker tools"
+          },
+          {
+            "at": "fewer",
+            "do": "clear"
+          },
+          {
+            "at": "fewer",
+            "do": "pulse",
+            "ids": [
+              "github",
+              "tracker"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "file a bug"
+          },
+          {
+            "at": "right",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "tracker"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "right",
+            "do": "highlight",
+            "ids": [
+              "tracker"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Some hosts even {load}load only the tools a task needs. {fewer}Fewer, sharper tools, and the {same}same request {right}gets the right tool."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "More MCP servers made your agent worse | Too Many Tools",
+      "description": "Unless your host loads tools on demand, every MCP server you connect adds its tools to the model's context, and every call carries each tool's name, description and input schema. More tools mean more tokens on every request and more look-alike tools, which makes a wrong pick more likely. OpenAI's function calling guide suggests aiming for fewer than 20 functions at the start of a turn, as a soft target. To get there, remove servers you don't use, merge related operations into one tool, and prefix tool names with their service; some hosts also load only the tools a task needs.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp tools",
+        "too many tools",
+        "tool calling",
+        "function calling",
+        "ai agents",
+        "context window",
+        "tool search"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}
