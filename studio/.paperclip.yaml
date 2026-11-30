@@ -214,7 +214,7 @@ agents:
       schemaVersion: 1
       characterVersion: cap-v1
       paletteId: orchid-peach
-    capabilities: Writes and repairs storyboards, the diagram script and the narration in English, Hindi and Telugu in the narrator the plan names, and prepares the owner's Sunday video kit.
+    capabilities: Writes and repairs storyboards, the diagram script and the narration in every language the channels publish in (English alone for now), each in the narrator the plan names, and prepares the owner's Sunday video kit.
     budgetMonthlyCents: 12000
     adapter:
       type: claude_local
@@ -310,7 +310,7 @@ agents:
       schemaVersion: 1
       characterVersion: cap-v1
       paletteId: arctic-blue
-    capabilities: Independent final check of every storyboard and every production run, in all three languages, for facts, frames, the 59-second gate, policy and confidentiality. Sends work back and puts what passes on the week's branch.
+    capabilities: Independent final check of every storyboard and every production run, in every language the channels publish in (English alone for now), for facts, frames, the 59-second gate, policy and confidentiality. Sends work back and puts what passes on the week's branch.
     budgetMonthlyCents: 11000
     adapter:
       type: claude_local

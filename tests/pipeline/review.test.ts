@@ -153,6 +153,27 @@ describe('decideSlots', () => {
     expect(approve.unchanged[0]!.why).toBe('the slot is kept free for on-camera video (schedule.reserved in config/channel.json): a video taken off its schedule there is not scheduled again while it is');
   });
 
+  it('writes README.txt for the channels the weeks are made for: with English alone, no Hindi or Telugu slot is kept free in it', async () => {
+    // English is the only channel, and Sunday is kept free in every language, as config/channel.json may have it from before.
+    config.languages = ['en'];
+    config.schedule.reserved = [{weekday: 'sunday', languages: ['en', 'hi', 'te'], note: 'on-camera video'}];
+    fs.rmSync(storageRoot(), {recursive: true, force: true});
+    makeWeek(config, [
+      {topicId: 'load-balancing', date: '2026-11-30', language: 'en', folder: 'Review'},
+      {topicId: 'caching', date: '2026-12-01', language: 'en', folder: 'Review'},
+    ]);
+    const readme = (): string => fs.readFileSync(path.join(storageRoot(), WEEK, 'README.txt'), 'utf8');
+    expect((await weekStatus({config, week: null, now: () => SATURDAY, deps: {env: {}}})).reserved.map((slot) => slot.id)).toEqual(['2026-12-06-1-en']);
+    // week approve and week skip, and the approve_slots and skip_slots tools, which decide the same way.
+    await decide('approve', ['2026-11-30-1-en']);
+    expect(readme()).toContain('KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)\nSun 6 Dec 20:30  EN  on-camera video\n');
+    expect(readme()).toContain('Sun 6 Dec 20:30  EN  (yours)  -  kept free for on-camera video');
+    expect(readme()).not.toMatch(/ (HI|TE) /);
+    await decide('skip', ['2026-12-01-1-en']);
+    expect(readme()).toContain('Tue 1 Dec 20:30  EN  Caching  -  skipped');
+    expect(readme()).not.toMatch(/ (HI|TE) /);
+  });
+
   it('refuses a video whose time has passed', async () => {
     const result = await decide('approve', ['2026-11-30-1-hi'], new Date('2026-11-30T14:00:00Z'));
     expect(result.changed).toEqual([]);

@@ -44,14 +44,22 @@ echo "gh: unexpected call: $*" >&2
 exit 2
 `;
 
-function run(github: {sync: 'ok' | 'refuse'; forkSha: string; upstreamSha: string}) {
+/**
+ * Runs the block as an agent does (pasted into its shell), or as the owner's one-time try in docs/PAPERCLIP.md does:
+ * saved as try.sh with the week "try-1" and run with sh from the owner's terminal, which must stay open when it stops.
+ */
+function run(github: {sync: 'ok' | 'refuse'; forkSha: string; upstreamSha: string}, how: 'pasted' | 'saved' = 'pasted') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-fork-'));
   made.push(dir);
   fs.mkdirSync(path.join(dir, 'bin'));
   fs.writeFileSync(path.join(dir, 'bin', 'gh'), FAKE_GH, {mode: 0o755});
   const log = path.join(dir, 'gh.log');
   fs.writeFileSync(log, '');
-  const result = spawnSync('bash', ['-c', branchSnippet()], {
+  const [first, ...rest] = branchSnippet().split('\n');
+  expect(first).toMatch(/^WEEK="/);
+  fs.writeFileSync(path.join(dir, 'try.sh'), ['WEEK="try-1"', ...rest].join('\n'));
+  const command = how === 'pasted' ? ['bash', '-c', branchSnippet()] : ['sh', '-c', 'sh try.sh; echo "the terminal is still open after status $?"'];
+  const result = spawnSync(command[0]!, command.slice(1), {
     cwd: dir,
     encoding: 'utf8',
     env: {
@@ -93,5 +101,18 @@ describe("the week's branch on the fork", () => {
     expect(behind.status).not.toBe(0);
     expect(behind.created).toBe(false);
     expect(behind.out).toMatch(/STOP: the fork's main \(old000\) is not owner\/repo's main \(c0ffee\)/);
+  });
+
+  it("stops only its own shell in the owner's one-time try, which saves it as a file and runs it with sh", () => {
+    for (const github of [{sync: 'refuse' as const, forkSha: 'old000', upstreamSha: 'c0ffee'}, {sync: 'ok' as const, forkSha: 'old000', upstreamSha: 'c0ffee'}]) {
+      const tried = run(github, 'saved');
+      expect(tried.out).toMatch(/STOP: /);
+      expect(tried.created).toBe(false);
+      expect(tried.out).toMatch(/the terminal is still open after status 1\n/);
+    }
+    const ok = run({sync: 'ok', forkSha: 'c0ffee', upstreamSha: 'c0ffee'}, 'saved');
+    expect(ok.created).toBe(true);
+    expect(ok.calls.find((call) => call.includes('git/refs'))).toMatch(/-f ref=refs\/heads\/studio\/try-1 -f sha=c0ffee/);
+    expect(ok.out).toMatch(/the terminal is still open after status 0\n/);
   });
 });

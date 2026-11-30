@@ -1,6 +1,6 @@
 ---
 name: frame-review
-description: How to review a storyboard by rendering frames in English, Hindi and Telugu, looking at every one, checking the facts and the words against the storyboard guide, and writing a pass, fix or stop verdict someone can act on without asking. Used by the Judge for the final check, by the Designer for the design pass, and by the Writer and the language reviewers to check their own work.
+description: How to review a storyboard by rendering frames in every language the channels publish in (the languages in config/channel.json, English alone for now), looking at every one, checking the facts and the words against the storyboard guide, and writing a pass, fix or stop verdict someone can act on without asking. Used by the Judge for the final check, by the Designer for the design pass, and by the Writer and the language reviewers to check their own work.
 ---
 
 # Reviewing frames and facts
@@ -18,7 +18,7 @@ Checks run by code (`validate_storyboard`) catch what can be measured: schema, r
 1. One call with no `frames`: the middle of each scene. The result also lists each scene's frame range and the frames where its steps fire.
 2. One call with frames `0` (the first frame, which the Shorts feed shows), `45` (one and a half seconds: something must already be moving), one frame just after the most important step (a `fail`, a `recover`, the message that proves the point), the first frame of the last scene, and `1740` (the end card).
 
-The Judge does this for `en`, `hi` and `te`. The Designer does it for `en`, plus the first call for `hi` and `te`. A language reviewer takes a few frames in their own language when a line's timing is in doubt.
+The Judge does this for every language the week makes the topic in, which the CEO's task names: the languages the channels publish in (`languages` in `config/channel.json`; English alone for now), or fewer for a topic whose videos on another channel wait for their time. The Designer does it for `en`, plus the first call for Hindi and Telugu when the channels publish in them. A language reviewer takes a few frames in their own language when a line's timing is in doubt.
 
 Until a voice is recorded, timing comes from text length, so a step may land a little early or late in the preview. Judge whether the right thing is on screen around the right words, not the exact frame.
 
@@ -30,7 +30,7 @@ Look at every image with the Read tool. Never pass a frame you have not looked a
 - **Diagram, not slide:** on-screen text is short English labels in plain Latin letters; no narration on screen; at most two notes in a scene, none under the diagram during the hook or the end card.
 - **True picture:** messages travel only along edges where a real message would go; a node the narration calls down has visibly failed; red means failure and green means success; the same thing keeps the same label and place from scene to scene.
 - **Pace:** something moves in the first two seconds; no long stretch where nothing changes.
-- **Same video in every language:** the boxes, labels and steps are identical in `en`, `hi` and `te`; only timing differs.
+- **Same video in every language:** the boxes, labels and steps are identical in every language you look at; only timing differs.
 - **First frame:** the topic is clear in a few words (the header title and the hook), and the picture already shows something. The first-frame-and-thumbnail skill has the full list, including the language label and the agentchains.ai mark.
 - **Captions:** when the channel burns captions in (`brand.burnCaptions` in `config/channel.json`), they are readable, in the right language, and cover nothing important.
 - **End card:** the end card text and the channel handle are there and nothing covers them.

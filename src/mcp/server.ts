@@ -23,6 +23,7 @@ import {formatIssues, storyboardJsonSchema} from '../core/validate';
 import {TEMPLATE_IDS} from '../core/brand';
 import {loadConfig} from '../pipeline/config';
 import {formatInspection, inspectStoryboard, missingLanguagesNote, storyboardStatus} from '../pipeline/inspect';
+import {waitingContext, withWaitingVideos} from '../pipeline/madeFrom';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
 import {episodeNumber, handedOver, isCovered, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic} from '../pipeline/topics';
 import {withPersonaProblems} from '../tts/persona';
@@ -194,9 +195,10 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
       guarded(async () => {
         const file = storyboardPath(id);
         if (!fs.existsSync(file)) return text(`There is no storyboard for "${id}" yet. Write one with save_storyboard.`);
-        const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const bytes = fs.readFileSync(file);
+        const raw: unknown = JSON.parse(bytes.toString('utf8'));
         const config = loadConfig();
-        return text({file: relative(file), ...inspectionResult(withPersonaProblems(inspectStoryboard(raw, config.languages), config, loadLedger())), storyboard: raw});
+        return text({file: relative(file), ...inspectionResult(withWaitingVideos(withPersonaProblems(inspectStoryboard(raw, config.languages), config, loadLedger()), waitingContext(config.schedule), bytes)), storyboard: raw});
       }),
   );
 
@@ -205,14 +207,14 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Validate a storyboard',
       description:
-        'Check a storyboard without saving it: schema, references between boxes and arrows, whether everything fits where it is drawn, cue markers present in every language, whether each narration fits in 59 seconds, words no tone allows, and whether config/channel.json has every narrator persona it names. Returns errors (must fix) and warnings, and lists the configured languages it has no narration for: such a storyboard is valid and can be previewed, but the daily job cannot make it yet.',
+        'Check a storyboard without saving it: schema, references between boxes and arrows, whether everything fits where it is drawn, cue markers present in every language, whether each narration fits in 59 seconds, words no tone allows, whether config/channel.json has every narrator persona it names, and whether a video made from an earlier version of it and still to go out (content/weeks) would be refused for it. Returns errors (must fix) and warnings, and lists the configured languages it has no narration for: such a storyboard is valid and can be previewed, but the daily job cannot make it yet.',
       inputSchema: {storyboard: z.record(z.string(), z.unknown()).describe('The complete storyboard object')},
       annotations: {readOnlyHint: true},
     },
     ({storyboard}) =>
       guarded(async () => {
         const config = loadConfig();
-        const inspection = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger());
+        const inspection = withWaitingVideos(withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger()), waitingContext(config.schedule));
         return text({...inspectionResult(inspection), summary: formatInspection(inspection)});
       }),
   );
@@ -222,14 +224,14 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Save a storyboard',
       description:
-        'Validate a storyboard and, if it has no errors, write it to content/storyboards/<topicId>.json (replacing any existing one). Nothing is saved when there are errors; fix them and call again. A storyboard without narration for every configured language is saved, so you can preview the English first, but the result says which languages are missing: until they are added the daily job cannot make this topic. Saving changes the storyboard, so a video produced before must be produced again before it can be uploaded.',
+        'Validate a storyboard and, if it has no errors, write it to content/storyboards/<topicId>.json (replacing any existing one). Nothing is saved when there are errors; fix them and call again. A storyboard without narration for every configured language is saved, so you can preview the English first, but the result says which languages are missing: until they are added the daily job cannot make this topic. Saving changes the storyboard, so a video produced before must be produced again before it can be uploaded; a change that a video of the weekly schedule made from it and still to go out no longer matches is refused, as that video would be missed.',
       inputSchema: {storyboard: z.record(z.string(), z.unknown()).describe('The complete storyboard object; its topicId decides the file name')},
       annotations: {readOnlyHint: false, destructiveHint: true, idempotentHint: true},
     },
     ({storyboard}) =>
       guarded(async () => {
         const config = loadConfig();
-        const result = withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger());
+        const result = withWaitingVideos(withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger()), waitingContext(config.schedule));
         if (!result.ok) return failed(`Not saved. Fix these and call again:\n${formatIssues(result.issues)}`);
         const file = storyboardPath(result.storyboard.topicId);
         fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -292,7 +294,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Write a storyboard with the model',
       description:
-        'Have the configured Claude model write the storyboard for a curriculum topic in every configured language, validate it and save it. Needs model credentials (see README). An agent that can write the storyboard itself should instead read get_storyboard_guide and call save_storyboard.',
+        'Have the configured Claude model write the storyboard for a curriculum topic in every configured language, validate it and save it. Needs model credentials (see README). An agent that can write the storyboard itself should instead read get_storyboard_guide and call save_storyboard. Nothing is saved that save_storyboard would refuse, such as a change that a made video of the weekly schedule still to go out no longer matches.',
       inputSchema: {
         topicId,
         overwrite: z.boolean().optional().describe('Replace an existing storyboard (default false)'),
@@ -313,8 +315,13 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         if (fs.existsSync(file) && !overwrite) return failed(`A storyboard for "${id}" already exists. Pass overwrite: true to replace it.`);
         const {generateStoryboard} = await import('../llm/generate');
         const result = await generateStoryboard({topic, languages: config.languages, config, day: publishedOn});
+        // Nothing save_storyboard refuses is written here either: above all a change that a made video still to go out no
+        // longer matches, which the publish job would refuse, so that video would be missed.
+        const bytes = Buffer.from(`${JSON.stringify(result.storyboard, null, 2)}\n`);
+        const checked = withWaitingVideos(withPersonaProblems(inspectStoryboard(result.storyboard, config.languages), config, loadLedger()), waitingContext(config.schedule), bytes);
+        if (!checked.ok) return failed(`Not saved: ${fs.existsSync(file) ? `${relative(file)} is as it was` : 'nothing was written'}. The storyboard the model wrote does not pass the checks save_storyboard makes:\n${formatIssues(checked.issues)}`);
         fs.mkdirSync(path.dirname(file), {recursive: true});
-        fs.writeFileSync(file, `${JSON.stringify(result.storyboard, null, 2)}\n`);
+        fs.writeFileSync(file, bytes);
         return text({saved: relative(file), attempts: result.attempts, narrators: result.storyboard.persona ?? {}, castFor: publishedOn, warnings: result.warnings});
       }),
   );
@@ -452,7 +459,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Week status',
       description:
-        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots, also marked keptFreeFor in videos; status and holds say what became of a video of the series planned, made, skipped or uploaded in one before it was kept free: nothing of it is posted, and an uploaded one is taken off its schedule by the publish job). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
+        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots, also marked keptFreeFor in videos; status and holds say what became of a video of the series planned, made, skipped or uploaded in one before it was kept free, and whether it went out: nothing more of it is posted, and one uploaded and still waiting for its time is taken off its schedule by the publish job). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
       inputSchema: {week},
       annotations: {readOnlyHint: true, openWorldHint: true},
     },

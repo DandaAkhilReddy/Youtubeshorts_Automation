@@ -9,7 +9,7 @@ In the Shorts feed a viewer sees the video already playing and decides in about 
 
 ## What every first frame shows
 
-Check frame `0` and frame `45` in every language with `preview_frames`, and look at them on the Read tool at their real size.
+Check frame `0` and frame `45` in every language the channels publish in (`languages` in `config/channel.json`; English alone for now) with `preview_frames`, and look at them on the Read tool at their real size.
 
 1. **The topic in a few words.** The header title (the concept name, at most 28 characters) and the hook (the stake line, at most six words, shown large for the first two and a half seconds). The hook says why the viewer should care: "1 server. 1 million users." beats "Load balancing explained". Both are English and plain Latin letters, the same in every language.
 2. **A picture already in motion.** The diagram has started drawing by frame `45`: the first boxes are there, and the viewer can see what kind of system this is.
@@ -28,7 +28,7 @@ Items 1 to 3 are in the storyboard and yours to fix in the design pass. Items 4 
 
 ## The thumbnail spec
 
-The pipeline does not make thumbnails yet. For every planned topic, write a spec the owner can use in YouTube Studio wherever YouTube lets a Short have a custom thumbnail, and that a future pipeline feature could follow. Save it as your task's `thumbnail` document:
+The pipeline does not make thumbnails yet. For every planned topic, write a spec the owner can use in YouTube Studio wherever YouTube lets a Short have a custom thumbnail, and that a future pipeline feature could follow. Save it as your task's `thumbnail` document, with a row for each language the channels publish in (the example below has all three):
 
 | Language | Background | Big words | Language label | Mark | Notes |
 |---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 ---
 name: storyboard-writing
-description: How to write or repair a storyboard for the agentchains.ai channels with the youtube-shorts MCP tools, from curriculum topic to a validated, previewed storyboard in English, Hindi and Telugu, each in its narrator's tone. Points to docs/STORYBOARD_GUIDE.md as the authority instead of repeating it. Read it before writing, repairing, designing or judging a storyboard.
+description: How to write or repair a storyboard for the agentchains.ai channels with the youtube-shorts MCP tools, from curriculum topic to a validated, previewed storyboard in every language the channels publish in (the languages in config/channel.json, English alone for now), each in its narrator's tone. Points to docs/STORYBOARD_GUIDE.md as the authority instead of repeating it. Read it before writing, repairing, designing or judging a storyboard.
 ---
 
 # Writing a storyboard
@@ -26,12 +26,12 @@ One agent edits a storyboard at a time, in the order the tasks' blockers set.
 3. **Draft.** Write the storyboard JSON yourself from the guide. `write_storyboard` can give you a first draft when the project's own writer has model credentials in your environment, but it spends tokens outside your Paperclip budget and its draft is yours to check line by line; if it fails for credentials, do not look for keys.
 4. **Validate until clean.** `validate_storyboard` with the whole object. Fix every error; read every warning. It checks the schema, the references, the cue markers in every language, the narration length against 59 seconds, label fit and overlaps, exactly as the renderer will draw them.
 5. **Save.** `save_storyboard` writes `content/storyboards/<topicId>.json`, only when there are no errors.
-6. **Look at it.** `preview_frames` for `en`, then `hi` and `te`, and look at every image (the frame-review skill lists what to look for). Without a recorded voice, timing is estimated from text length; the result says so. When a still is not enough, `produce_short` with voice `"silent"` renders the whole motion for free.
+6. **Look at it.** `preview_frames` for `en`, then for Hindi and Telugu when the channels publish in them (`languages` in `config/channel.json`; English alone for now), and look at every image (the frame-review skill lists what to look for). Without a recorded voice, timing is estimated from text length; the result says so. When a still is not enough, `produce_short` with voice `"silent"` renders the whole motion for free.
 7. **Hand over** with the note your instructions describe.
 
-## English, Hindi and Telugu
+## English first, then Hindi and Telugu
 
-Write the English first, then write Hindi and Telugu **natively** from what each scene shows, the way a developer would explain it to a colleague in that language: native script, code-mixed, technical terms in English in Latin letters, spelled exactly like the labels on screen. The facts, the order and the cue markers match the English; the sentences do not. Hindi and Telugu fit fewer characters into 59 seconds than English (the guide's section 9 has the budgets), so say the same facts in fewer words. A narration that is too long is never fixed in the mix; write it shorter.
+Write the English first. Write Hindi and Telugu only for the channels that publish in them (`languages` in `config/channel.json`; English alone for now), and then **natively** from what each scene shows, the way a developer would explain it to a colleague in that language: native script, code-mixed, technical terms in English in Latin letters, spelled exactly like the labels on screen. The facts, the order and the cue markers match the English; the sentences do not. Hindi and Telugu fit fewer characters into 59 seconds than English (the guide's section 9 has the budgets), so say the same facts in fewer words. A narration that is too long is never fixed in the mix; write it shorter.
 
 ## Narrators
 
@@ -57,4 +57,4 @@ Follow the guide's section 12 for the title, description, tags and hashtags of e
 
 ## Repairs
 
-Fix what the repair task lists, then validate, save and look at all three languages again: a change in one language can move the timing of a scene, and a change to the picture can move what is on screen when a word is spoken. Say in your hand-over note what you changed. A storyboard changed after its video was made must be made again before it can be uploaded, so a repair after the weekly production goes through the CEO.
+Fix what the repair task lists, then validate, save and look at every language the channels publish in again: a change in one language can move the timing of a scene, and a change to the picture can move what is on screen when a word is spoken. Say in your hand-over note what you changed. A storyboard changed after its video was made must be made again before it can be uploaded, so a repair after the weekly production goes through the CEO.

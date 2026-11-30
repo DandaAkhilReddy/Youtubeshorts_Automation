@@ -1,11 +1,11 @@
 ---
 name: weekly-planning
-description: How the studio plans a week of Shorts. Choosing seven topics from the curriculum, the analytics and real news, giving each a visual type and a narrator per language, keeping the owner's Sunday slot free and showing what that does to the kept channel's topics, counting the ElevenLabs credits, asking the owner for one approval whose card states the whole decision, and handing the week to the owner as one pull request, pinned to the checked commit, and one run to start. Read it when planning, when checking an approval, or before preparing production.
+description: How the studio plans a week of Shorts, on three channels or on English alone. Choosing the week's topics from the curriculum, the analytics and real news, giving each a visual type and a narrator per language, keeping the owner's Sunday slot free and showing what that does to the kept channel's topics, counting the ElevenLabs credits, asking the owner for one approval whose card states the whole decision, and handing the week to the owner as one pull request, pinned to the checked commit, and one run to start. Read it when planning, when checking an approval, or before preparing production.
 ---
 
 # Planning a week
 
-A week is seven topics, one per day from Monday to Sunday, each made as one video per language channel: English, Hindi and Telugu. On Sunday the owner records one video on camera in one language, so that slot is kept free: a full week is 20 videos made by the pipeline and one by the owner. The owner approves the topics and the voice budget together, once, on Friday. Nothing is spent until the owner has also merged the week's pull request and started the production run on GitHub.
+A week is one topic a day from Monday to Sunday, each made as one video on every channel the pipeline publishes in: the `languages` of `config/channel.json`, English alone for now, later also Hindi and Telugu, each a channel of its own. On Sunday the owner records one video on camera in one language, so that slot is kept free: a full week is then six English videos made by the pipeline and one by the owner, or, with all three channels, 20 and one. The owner approves the topics and the voice budget together, once, on Friday. Nothing is spent until the owner has also merged the week's pull request and started the production run on GitHub.
 
 ## 1. Know where the series stands
 
@@ -18,13 +18,13 @@ A week is seven topics, one per day from Monday to Sunday, each made as one vide
 
 If a report is missing, plan anyway and say what was missing.
 
-## 2. Choose the seven topics
+## 2. Choose the week's topics
 
-- **Default to curriculum order.** The curriculum is the owner's syllabus, and its order builds concepts on each other. The week's seven topics are the next seven that the channels without a kept slot have not shown, in that order. Skip ahead only with a reason you write down.
+- **Default to curriculum order.** The curriculum is the owner's syllabus, and its order builds concepts on each other. The week's topics are the next ones the channels without a kept slot have not shown, in that order: seven, one a day. When every channel keeps the Sunday free, as English alone does, there is no such channel, and the list is the next six topics that channel has not shown, one for each day from Monday to Saturday: a seventh would find no day, and the weekly job would leave it out. Skip ahead only with a reason you write down.
 - **Mix the pictures.** Use at least three of the four visual types (`diagram`, `sequence`, `ring`, `log`) across the week, where the topics allow. A week of identical-looking videos reads as mass-produced.
 - **A narrator per language per video.** Follow the owner's rotation, for the day each video goes out: `npm run yts -- personas --topic <id> --day <YYYY-MM-DD>` with the day `week plan` gives that channel. A channel that shows the topic on another day than the others (the one with the kept Sunday, for example) is cast for its own day, so run it for that day too and take that language's narrator from it. Propose a change only when the Strategist's brief asks for an experiment. Never mix narrators inside one narration.
 - **The owner's Sunday.** The owner's own slot is kept free by `schedule.reserved` in `config/channel.json` (docs/WEEKLY_REVIEW.md, "Slots kept free for your own videos"), which the owner sets; the weekly job then makes nothing there. Read it, and plan with the slot it keeps: the plan's owner slot must be exactly that day and language. If the setting is missing or names another slot, say so in the plan and ask the owner to set it before production; you cannot change the configuration.
-- **What the kept slot does to that channel, and the plan says it.** Every channel keeps curriculum order, so the channel with the kept slot falls one more topic behind the others for every slot kept free. The weekly job puts the topics that channel still lacks (that Sunday's topic, and any it lacked before) first on that channel, and then the week's listed topics in order, as far as its days go; the other channels show the listed topics day by day. So once a slot has been kept, the kept channel's week is not the other channels' week: its topics are a day or more later, and the last topics of the list wait for its next week. `npm run yts -- week plan --week <week> --topics <ids>` shows each channel's topics; the plan and the card list them per language whenever they differ (sections 4 and 5).
+- **What the kept slot does to that channel, and the plan says it.** Every channel keeps curriculum order, so the channel with the kept slot falls one more topic behind the others for every slot kept free. The weekly job puts the topics that channel still lacks (that Sunday's topic, and any it lacked before) first on that channel, and then the week's listed topics in order, as far as its days go; the other channels show the listed topics day by day. So once a slot has been kept, the kept channel's week is not the other channels' week: its topics are a day or more later, and the last topics of the list wait for its next week. `npm run yts -- week plan --week <week> --topics <ids>` shows each channel's topics; the plan and the card list them per language whenever they differ (sections 4 and 5). A channel alone falls behind nothing: its week is the list itself.
 - **The owner's own video.** It is extra, and its topic is the owner's choice. The kept channel does not need it: it shows every topic of the series anyway, later. Suggest a topic that channel has shown already, such as the week's most important concept on that channel or a question viewers asked about one, which needs nothing more; the sunday-video-kit skill prepares the topic the plan suggests. A topic that channel has not shown yet would reach it twice, the owner's video and later the series' own: if the owner chooses one, say in the plan that the owner records it once it is out (`npm run yts -- own <topic> -l <language>`, then commit `content/own-videos.json`; only the owner does this), so the series never makes it there, and that `own` names any video of the series on that topic and channel still to go out, for the owner to skip. That Sunday's topic in the other channels is such a topic: the kept channel shows it in its next week.
 - **News, when it is real and teachable.** At most two topics a week may come from what is new in system design, AI agents, MCP or evals, and only when it is a distinct concept that can be explained correctly from a specification, release notes or an engineering write-up. Link the source in the plan. No rumours, no benchmark wars, no product announcements dressed up as concepts.
 - **Distinct concepts only.** Never a near-copy of a published topic. Never anything involving the owner's employer or day job, and no claims about how a named company's systems work.
@@ -38,20 +38,22 @@ ElevenLabs charges about one credit per character of narration. For a storyboard
 npx tsx --eval "
 import fs from 'node:fs';
 import {buildNarrationScript} from './src/tts/take.ts';
+const languages = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')).languages;
 for (const id of process.argv.slice(1)) {
   const sb = JSON.parse(fs.readFileSync('content/storyboards/' + id + '.json', 'utf8'));
-  console.log(id, ['en', 'hi', 'te'].map((l) => l + ' ' + [...buildNarrationScript(sb, l).text].length).join('  '));
+  const count = (l) => (sb.scenes.every((scene) => scene.narration[l] !== undefined) ? [...buildNarrationScript(sb, l).text].length : 'none yet, count 850');
+  console.log(id, languages.map((l) => l + ' ' + count(l)).join('  '));
 }
 " TOPIC_ID TOPIC_ID
 ```
 
-For a topic without a storyboard yet, count 850 credits per language. Count only the videos the pipeline makes this week, channel by channel as `week plan` gives them: not the owner's kept slot, the kept channel's late topic in that language only, and nothing for a topic the kept channel shows in a later week. A week of 20 pipeline videos is then about 17,000 credits. Ask for the estimate plus ten percent, rounded up to the next thousand, as the budget: that covers one re-recorded narration. A narration recorded before is reused for free, so remaking a video whose words did not change costs nothing.
+It counts the languages the channels publish in. For a topic without a storyboard yet, or a language its storyboard has no narration for, count 850 credits per language. Count only the videos the pipeline makes this week, channel by channel as `week plan` gives them: not the owner's kept slot, the kept channel's late topic in that language only, and nothing for a topic the kept channel shows in a later week. A week of 20 pipeline videos is then about 17,000 credits, and one of six English videos about 5,000. Ask for the estimate plus ten percent, rounded up to the next thousand, as the budget: that covers one re-recorded narration. A narration recorded before is reused for free, so remaking a video whose words did not change costs nothing.
 
 You cannot read the ElevenLabs balance (no agent has the key). Say so in the request; the owner sees it in the ElevenLabs dashboard.
 
 ## 4. Write the plan
 
-Save it as the `plan` document on your routine's task: one row per topic the week makes, with the day each channel shows it.
+Save it as the `plan` document on your routine's task: one row per topic the week makes, with the day each channel shows it. With English alone, one column of days is enough, and a narrator for English.
 
 | Topic id | Title | Visual | Hindi, Telugu | English | Narrator en / hi / te | Storyboard | Credits |
 |---|---|---|---|---|---|---|---|
@@ -63,11 +65,12 @@ Below the table: why these topics (what the reports changed), the news sources, 
 
 ## 5. Ask for one approval
 
-The owner decides from Paperclip's approval card, often on a phone. The card shows the payload's `title`, `summary`, `recommendedAction`, `nextActionOnApproval` and `risks`; every other field appears only as raw JSON behind "See full request". So the title and the summary must state the whole decision: the week (its first day as `YYYY-MM-DD`), the seven topic ids in day order, the owner's slot as `YYYY-MM-DD/language` (or the words "no owner video"), the credit budget and, whenever the channels do not show the same topic every day, each channel's own topics. The other fields repeat the same values for the checks.
+The owner decides from Paperclip's approval card, often on a phone. The card shows the payload's `title`, `summary`, `recommendedAction`, `nextActionOnApproval` and `risks`; every other field appears only as raw JSON behind "See full request". So the title and the summary must state the whole decision: the week (its first day as `YYYY-MM-DD`), the topic ids in day order, the owner's slot as `YYYY-MM-DD/language` (or the words "no owner video"), the credit budget and, whenever the channels do not show the same topic every day, each channel's own topics. The other fields repeat the same values for the checks.
 
-- `topics`: the week's list, the seven topics in day order as the channels without a kept slot show them. This is exactly what goes into `content/weeks/overrides.json` (section 7). Never add the kept channel's late topics to it: the weekly job puts them first on that channel by itself, and listing one would give the other channels a topic the approval does not name.
+- `topics`: the week's list, the topics in day order as the channels without a kept slot show them (section 2: seven, or the six of Monday to Saturday when every channel keeps the Sunday free). This is exactly what goes into `content/weeks/overrides.json` (section 7). Never add the kept channel's late topics to it: the weekly job puts them first on that channel by itself, and listing one would give the other channels a topic the approval does not name.
 - `topicsByLanguage`: what the weekly job makes of that list, for each channel the topic of each day from Monday to Sunday, `null` where it has no video (the owner's slot). Take it from `npx tsx scripts/studio-check-approval.ts --print-plan --week <week> --topics <ids>`, which runs the weekly planner on the checkout.
 - **When the channels' topics differ on any day** (apart from the owner's slot itself), the summary lists each channel's topics in day order on a line of its own that starts with the language names and a colon, such as `Hindi, Telugu: id, id, ...` and `English: id, id, ...`; channels with the same topics share a line. Otherwise a numbered list of the days is enough.
+- **With English alone**, `languages` is `["en"]`, `topicsByLanguage` has English's row only (its six topics, then `null` on the owner's Sunday), a numbered list of the six days is enough on the card, and its title counts 6 topics and 6 videos. The check below refuses a seventh topic: that channel has no day for it.
 
 Create one Paperclip approval of type `request_board_approval`, linked to your task. In this example English runs one topic behind the other two channels, because the owner kept the Sunday before free:
 
@@ -111,10 +114,18 @@ Fix every problem it prints. Only a person on the board can decide the approval.
 While the owner decides, get the storyboards ready. For every topic the week makes on any channel (the kept channel's late topic included), as children of your routine task:
 
 1. **Writer**, when the storyboard is missing, invalid, lacks a language or needs a different narrator: the topic id, the day each channel shows it, the visual type, the narrator per language, the keywords from the SEO brief, and anything the reports suggest.
-2. **Designer**, blocked by the Writer's task when there is one: the design pass.
-3. **Judge**, blocked by the Designer's task: the final check, with the week (`2026-W50`), whose branch the storyboard goes to. The Judge brings in the Hindi and Telugu reviewers, the Researcher, Compliance and the Marketer, and puts the storyboard on the week's branch of the fork when it passes.
+2. **Designer**, blocked by the Writer's task when there is one: the design pass. Not for a topic whose videos wait on another channel (below).
+3. **Judge**, blocked by the Designer's task (by the Writer's when there is no Designer task): the final check, with the week (`2026-W50`), whose branch the storyboard goes to. The Judge brings in the Hindi and Telugu reviewers when the week makes the topic in their languages, the Researcher, Compliance and the Marketer, and puts the storyboard on the week's branch of the fork when it passes.
 
-Every topic gets a Designer and a Judge task, even when its storyboard already exists and is valid: production uses only storyboards the Judge passed.
+Every topic gets a Judge task, and a Designer task unless its videos wait on another channel, even when its storyboard already exists and is valid: production uses only storyboards the Judge passed.
+
+**A topic whose videos wait on another channel.** The kept channel's late topic is one: the other channels' videos of it were made in last week's run, and go out this weekend, after the week's pull request is merged. They were made from its storyboard as it is, and the publish job refuses a video whose storyboard changed in what that video shows (the scenes and their pictures, labels, steps and cues, the title, the kicker, the hook) or says (its own language's narration, narrator and YouTube text): such a video would be missed. So, until those videos are out:
+
+- the topic gets no Designer task: its pictures were designed and passed last week;
+- its Writer task, when it needs one, changes only the narration and YouTube text of the languages the week makes it in, such as the English narration recast for English's own day, which those videos do not say;
+- its Judge task checks the languages the week makes it in, and that nothing else changed. Say in the task which languages those are, and which videos wait.
+
+`npm run yts -- validate`, `validate_storyboard` and `save_storyboard` refuse a storyboard that a video made from it and still to go out no longer matches, and name the video. If the picture is wrong and cannot wait, say so in the plan and in the approval's `risks` instead of changing it: the owner then decides whether those videos are made again (Weekly Shorts for their week) and approved again before their time.
 
 ## 7. Hand the week to the owner
 

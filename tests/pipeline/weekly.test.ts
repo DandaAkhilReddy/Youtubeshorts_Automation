@@ -8,16 +8,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import type {Language} from '../../src/core/languages';
+import type {Storyboard} from '../../src/core/storyboard';
 import {NarrationTooLongError} from '../../src/core/timing';
+import {formatIssues} from '../../src/core/validate';
 import type {Config} from '../../src/pipeline/config';
 import type {Writer} from '../../src/pipeline/daily';
-import {currentStoryboard, matchesStoryboard} from '../../src/pipeline/madeFrom';
+import {inspectStoryboard} from '../../src/pipeline/inspect';
+import {currentStoryboard, matchesStoryboard, withWaitingVideos} from '../../src/pipeline/madeFrom';
 import {PATHS, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
 import {runPublish} from '../../src/pipeline/publisher';
 import {loadCurriculum, saveLedger, saveOwnVideos, type Curriculum} from '../../src/pipeline/topics';
 import {runWeekly, type WeeklyOptions} from '../../src/pipeline/weekly';
-import {loadManifest, manifestPath, overridesPath, saveManifest, type Slot} from '../../src/schedule/manifest';
+import {loadAllManifests, loadManifest, manifestPath, overridesPath, saveManifest, type Slot} from '../../src/schedule/manifest';
 import {planWeek} from '../../src/schedule/plan';
 import {LocalStorage} from '../../src/storage/local';
 import {castPersona, castPersonas, withPersonas, type PublishDay} from '../../src/tts/persona';
@@ -430,6 +433,110 @@ describe('runWeekly', () => {
     expect(summary.stored).toEqual([]);
     expect(runs).toEqual([]);
     expect(fs.existsSync(storyboardPath('load-balancing'))).toBe(true);
+  });
+
+  describe('a topic whose video on another channel waits for its time', () => {
+    // English keeps Sunday free, so it shows Sunday's topic (CDN) on the Monday after, a week later than Hindi. The week
+    // of that Monday is planned and its storyboards are worked on while Hindi's CDN video, made the week before, waits
+    // for Sunday in Approved: a change to what that video shows or says would have the publish job refuse it on
+    // Saturday, and it would be missed. So the checks an author runs refuse such a change while the video waits.
+    const whoAmI = async () => ({channelId: CHANNEL.id, channelTitle: CHANNEL.title});
+    const FRIDAY_W50 = new Date('2026-12-04T15:37:00Z');
+    const SATURDAY_NOON = new Date('2026-12-05T06:41:00Z');
+
+    /** Week 49 made and approved, Monday to Friday out on YouTube; Saturday's and Sunday's videos wait in Approved. */
+    async function weekMadeAndApproved(): Promise<void> {
+      project.config.languages = ['en', 'hi'];
+      project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}];
+      for (const language of ['en', 'hi', 'te'] as const) project.config.youtube.channels[language].channelId = CHANNEL.id;
+      expect((await weekly({deps: {whoAmI}})).failures).toEqual([]);
+      const w49 = loadManifest(WEEK)!;
+      expect(w49.slots.filter((slot) => slot.date === '2026-12-06').map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi cdn']);
+      fs.mkdirSync(path.join(storageRoot(), WEEK, 'Approved'), {recursive: true});
+      for (const name of inFolder('Review')) fs.renameSync(path.join(storageRoot(), WEEK, 'Review', name), path.join(storageRoot(), WEEK, 'Approved', name));
+      const out = (slot: Slot): boolean => slot.date < '2026-12-05';
+      const publication = (slot: Slot) => ({topicId: slot.topicId, language: slot.language, videoId: `v-${slot.id}`, url: `https://www.youtube.com/shorts/v-${slot.id}`, channelId: CHANNEL.id, privacyStatus: 'private', publishedAt: '2026-11-29T06:41:00.000Z'});
+      saveManifest({
+        ...w49,
+        slots: w49.slots.map((slot): Slot => {
+          if (!out(slot)) return {...slot, status: 'approved'};
+          const {videoId, url, channelId, publishedAt} = publication(slot);
+          return {...slot, status: 'public', videoId, url, channelId, uploadedAt: publishedAt, checkedAt: '2026-12-04T00:00:00.000Z'};
+        }),
+      });
+      saveLedger({published: w49.slots.filter(out).map(publication)});
+    }
+
+    /** A change to CDN's storyboard, as the Designer or the Writer of week 50 would save it. */
+    function change(edit: (storyboard: Storyboard) => void): void {
+      const storyboard = JSON.parse(fs.readFileSync(storyboardPath('cdn'), 'utf8')) as Storyboard;
+      edit(storyboard);
+      project.writeStoryboard(storyboard);
+    }
+
+    /** What validate, validate_storyboard and save_storyboard say about CDN's storyboard as it is saved now. */
+    function checked(now: Date) {
+      const bytes = fs.readFileSync(storyboardPath('cdn'));
+      return withWaitingVideos(inspectStoryboard(JSON.parse(bytes.toString('utf8')), project.config.languages), {weeks: loadAllManifests(), now, schedule: project.config.schedule}, bytes);
+    }
+
+    /** Week 50's run makes English's CDN video of Monday 7 December; on Saturday the publish job uploads what is due. */
+    async function nextWeekAndSaturday() {
+      expect((await weekly({now: () => FRIDAY_W50, days: '1', deps: {whoAmI}})).failures).toEqual([]);
+      expect(loadManifest('2026-W50')!.slots.map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi consistent-hashing', 'en cdn']);
+      const youtube = fakeYoutube();
+      return runPublish({
+        config: project.config,
+        dryRun: false,
+        log: (line) => lines.push(line),
+        now: () => SATURDAY_NOON,
+        deps: {env: YT_ENV, youtube: {client: youtube.client, sleep: youtube.deps.sleep}, verifyShort: async (file, options) => produced.stages.verifyShort(file, options)},
+      });
+    }
+
+    it('refuses a change to the pictures every language shares while that video waits, because the publish job would refuse the video', async () => {
+      await weekMadeAndApproved();
+      expect(checked(FRIDAY_W50).ok).toBe(true);
+      // The design pass of week 50 gives CDN another hook.
+      change((storyboard) => (storyboard.hook = 'One origin, a thousand cities.'));
+      const result = checked(FRIDAY_W50);
+      expect(result.ok).toBe(false);
+      expect(formatIssues(result.issues)).toMatch(
+        /ERROR made video 2026-12-06-1-hi: the Hindi video of Sun 6 Dec 19:00 \(week 2026-W49, approved\) was made from another version of this storyboard and is still to go out: the publish job would refuse it, and it would be missed\. Until it is out, change nothing every language shares/,
+      );
+      expect(formatIssues(result.issues)).toMatch(/make that video again before its time \(Weekly Shorts for 2026-W49\) and approve it again/);
+
+      // What the check stands for: saved all the same, week 50 is made from it, and on Saturday Hindi's Sunday video is refused.
+      const saturday = await nextWeekAndSaturday();
+      expect(saturday.uploaded.map((entry) => entry.slotId)).toEqual(['2026-12-05-1-hi', '2026-12-05-1-en']);
+      expect(saturday.failures.map((failure) => `${failure.slotId} ${failure.stage}`)).toEqual(['2026-12-06-1-hi verify']);
+      expect(saturday.failures[0]!.message).toMatch(/its storyboard changed after the video was made/);
+
+      // Once that video is on YouTube, the pictures may change: no made video still to go out is made from them.
+      const w49 = loadManifest(WEEK)!;
+      saveManifest({...w49, slots: w49.slots.map((slot) => (slot.id === '2026-12-06-1-hi' ? {...slot, status: 'scheduled' as const, videoId: 'v-sunday', url: 'https://www.youtube.com/shorts/v-sunday'} : slot))});
+      expect(checked(SATURDAY_NOON).ok).toBe(true);
+    });
+
+    it("lets the week change that topic's English narration, which Hindi's video does not say, and the video goes up", async () => {
+      await weekMadeAndApproved();
+      // Recast for English's own day, or tightened: only the English narration changes.
+      change((storyboard) => (storyboard.scenes[0]!.narration.en = storyboard.scenes[0]!.narration.en!.replace(/\s+\S+$/u, '.')));
+      expect(checked(FRIDAY_W50).issues.filter((issue) => issue.level === 'error')).toEqual([]);
+      const saturday = await nextWeekAndSaturday();
+      expect(saturday.failures).toEqual([]);
+      expect(saturday.uploaded.map((entry) => entry.slotId)).toEqual(['2026-12-05-1-hi', '2026-12-05-1-en', '2026-12-06-1-hi']);
+    });
+
+    it('says nothing about a video once its time has passed, or one in a slot kept free for the owner', async () => {
+      await weekMadeAndApproved();
+      change((storyboard) => (storyboard.hook = 'One origin, a thousand cities.'));
+      // After Sunday's time Hindi's video is no longer to go out from Approved: it went out, or it was missed.
+      expect(checked(new Date('2026-12-06T14:00:00Z')).ok).toBe(true);
+      // Sunday kept free in Hindi too: that video is never posted, so nothing waits for it.
+      project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en', 'hi'], note: 'on-camera video'}];
+      expect(checked(FRIDAY_W50).ok).toBe(true);
+    });
   });
 
   describe('making only what was asked for', () => {

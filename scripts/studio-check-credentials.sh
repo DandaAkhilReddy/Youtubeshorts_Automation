@@ -15,7 +15,9 @@
 #   budget and the Console workspace's spend limit;
 # - shell profiles: this account's, for the pipeline's credentials, and every readable one of
 #   another account, for those and for model keys;
-# - every other home folder this account can open at all;
+# - every other home folder this account can open at all, or enter without listing it (as chmod 711 or 751
+#   leaves it to other accounts): a file there is still read at a path that can be guessed, such as the
+#   .env of a working copy named like this repository;
 # - the places where the GitHub CLI, git and the Paperclip CLI keep logins.
 # It prints names and places only, never a value. Exit status 1 when it found something, 0 otherwise.
 #
@@ -112,7 +114,8 @@ findings="$(
     fi
   fi
 
-  # Every other account's home folder: whatever this account can read there is within every agent's reach.
+  # Every other account's home folder: whatever this account can read there is within every agent's reach. One it
+  # can enter but not list is within reach too: only the names are hidden, and a path can be guessed.
   homes_roots | while IFS= read -r root; do
     find "$root" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | while IFS= read -r home; do
       case "$home" in
@@ -122,6 +125,8 @@ findings="$(
       if [ -r "$home" ]; then
         printf 'FOUND %s: another account'"'"'s home folder, which this account can open; its owner closes it with chmod 700 ~\n' "$home"
         report_env_files "$home" 5
+      elif [ -x "$home" ]; then
+        printf 'FOUND %s: another account'"'"'s home folder, which this account can enter though not list, so it reads any file there whose path it can guess, such as a working copy'"'"'s .env; its owner closes it with chmod 700 ~\n' "$home"
       fi
       report_profiles "$home" models
     done
@@ -145,5 +150,5 @@ if [ -n "$findings" ]; then
   echo 'Stop: tell the owner what was found (the names and places above, never a value), and do nothing else in this run.'
   exit 1
 fi
-echo 'clean: no ElevenLabs, YouTube or OneDrive credential, no model key but your own, no GitHub login, no Paperclip board login and no other home folder within reach'
+echo 'clean: no ElevenLabs, YouTube or OneDrive credential, no model key but your own, no GitHub login, no Paperclip board login, and no other account'"'"'s home folder this account can open or enter'
 exit 0

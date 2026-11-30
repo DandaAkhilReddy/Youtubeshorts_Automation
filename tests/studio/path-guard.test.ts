@@ -134,6 +134,23 @@ describe('the Studio paths job of CI', () => {
     expect(job).toContain('run: git show HEAD^1:scripts/studio-check-paths.sh | sh -s -- HEAD^1 HEAD');
   });
 
+  it('fails, rather than passing with nothing checked, a pull request into a branch that has no check', () => {
+    // GitHub runs a step that names "shell: bash" as bash --noprofile --norc -eo pipefail {0}, and one that names no
+    // shell as bash -e {0}, where a pipeline's status is its last command's: an empty script given to sh passes.
+    const step = /\n {6}- name: Only plain files in the studio's paths\n {8}shell: bash\n {8}run: (.+)\n/.exec(job);
+    expect(step, 'the step runs in bash with pipefail').not.toBeNull();
+    const dir = repository();
+    git(dir, 'rm', '-q', 'scripts/studio-check-paths.sh');
+    git(dir, 'commit', '-q', '-m', 'an older branch, from before the check');
+    pullRequest(dir, (repo) => fs.symlinkSync('../../.github/workflows/weekly.yml', path.join(repo, 'content', 'storyboards', 'evil.json')));
+    const run = (...shell: string[]) => spawnSync('bash', [...shell, '-c', step![1]!], {cwd: dir, encoding: 'utf8', env: gitEnvironment(home)});
+    const asGithubRunsIt = run('--noprofile', '--norc', '-eo', 'pipefail');
+    expect(asGithubRunsIt.stderr).toMatch(/does not exist in 'HEAD\^1'/);
+    expect(asGithubRunsIt.status).not.toBe(0);
+    // The same line without pipefail, as the step ran before: green, with nothing checked.
+    expect(run('-e').status).toBe(0);
+  });
+
   it('needs no secret and no permission beyond reading the repository', () => {
     expect(workflow).not.toMatch(/secrets\./);
     expect(job).not.toMatch(/permissions:/);

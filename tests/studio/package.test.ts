@@ -106,8 +106,39 @@ describe('the agents instructions', () => {
   });
 });
 
+describe('the languages the Writer, the Designer and the Judge work in', () => {
+  // The channels publish in the `languages` of config/channel.json, English alone for now. A storyboard then has no Hindi or
+  // Telugu narration, and preview_frames refuses a language a storyboard lacks: a step that asks for all three fails.
+  const agents = ['writer', 'designer', 'judge'];
+  const followed = [
+    ...new Set(
+      agents.flatMap((slug) => {
+        const file = `studio/agents/${slug}/AGENTS.md`;
+        return [file, ...(readMarkdown(file).front.skills as string[]).map((skill) => `studio/skills/${skill}/SKILL.md`)];
+      }),
+    ),
+  ];
+  const capabilities = (slug: string): string => String(asMap(asMap(paperclipYaml().agents, 'agents')[slug], slug).capabilities);
+
+  it('are never all three by rule: not in their instructions, their skills or their capabilities', () => {
+    const allThree = /all three languages|English, Hindi and Telugu|`hi` and `te`/;
+    for (const file of followed) expect(read(file), file).not.toMatch(allThree);
+    for (const slug of agents) expect(capabilities(slug), slug).not.toMatch(allThree);
+  });
+
+  it('are the languages the channels publish in, in the words the agents use', () => {
+    const named = ['studio/agents/writer/AGENTS.md', 'studio/agents/designer/AGENTS.md', ...['frame-review', 'storyboard-writing', 'first-frame-and-thumbnail', 'studio-pipeline'].map((skill) => `studio/skills/${skill}/SKILL.md`)];
+    for (const file of named) expect(read(file), file).toMatch(/the channels publish in[^\n]*`languages` in `config\/channel\.json`/);
+    for (const slug of ['writer', 'judge']) expect(capabilities(slug), slug).toMatch(/in every language the channels publish in \(English alone for now\)/);
+  });
+});
+
 describe('the owner guide', () => {
   const guide = read('docs/PAPERCLIP.md');
+
+  it('calls the word list what it is everywhere: names that are public themselves, never a private list', () => {
+    for (const file of [...packageFiles(), 'docs/PAPERCLIP.md']) expect(read(file), file).not.toMatch(/private list|confidential words/i);
+  });
 
   it("asks for public names only in the word list every agent can reach, and says why", () => {
     const step = guide.slice(guide.indexOf('6. **The list of public names'), guide.indexOf('7. **Give the agents a model'));
@@ -132,5 +163,20 @@ describe('the owner guide', () => {
     expect(guide).toContain('`--api-base http://<the VM\'s Tailscale IP or allowed name>:3100`');
     expect(guide).toContain('npx paperclipai onboard --bind tailnet');
     expect(guide).toContain('npx paperclipai allowed-hostname <name>');
+  });
+
+  it('says that Paperclip bound to the tailnet does not start without a Tailscale address, as Paperclip refuses to', () => {
+    // Paperclip's loadConfig throws "server.bind=tailnet requires a detected Tailscale address" when it finds none.
+    expect(guide).not.toMatch(/stays on loopback/);
+    expect(guide).toMatch(/without one it does not start at all/);
+    expect(guide).toMatch(/While Tailscale is off, Paperclip does not start at all/);
+    expect(guide).toContain('npx paperclipai service start');
+  });
+
+  it("has the owner run the one-time try's stopping block as a file, so that a stop does not close the terminal", () => {
+    const step = guide.slice(guide.indexOf('**Not tried against GitHub yet.**'), guide.indexOf('## Connecting the project'));
+    expect(step).toMatch(/run it in that terminal with `sh try\.sh`/);
+    expect(step).toMatch(/Do not paste the block into the terminal/);
+    expect(step).toMatch(/If the terminal closed all the same, open a new one and do step 1 again/);
   });
 });

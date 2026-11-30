@@ -17,7 +17,7 @@ You work in a checkout of the YouTube Shorts repository. Its `CLAUDE.md` and `RE
    sh scripts/studio-check-credentials.sh
    ```
 
-   The shared rules of every agent ask for it at the start of every run. It looks at your environment, the checkout's `.env` files, every `.env`-style file it can read in your home folder and in other accounts' home folders (where the owner's own working copy would be), the shell profiles there, and the places where the GitHub CLI, git and the Paperclip CLI keep logins, and it reports every other account's home folder it can open at all. It prints names and places, never a value. A `FOUND` line means the studio could spend, publish, decide approvals or use a model key outside its budget without the owner: stop, tell the owner what it printed, and do nothing else in that run. The `NOTE` about Paperclip's secrets key is expected; it is why no token in Paperclip may be able to spend or publish. (Your own model credential is expected in your environment and is not reported there; a model key in a `.env` file or in another account's profile is not yours, and is.)
+   The shared rules of every agent ask for it at the start of every run. It looks at your environment, the checkout's `.env` files, every `.env`-style file it can read in your home folder and in other accounts' home folders (where the owner's own working copy would be), the shell profiles there, and the places where the GitHub CLI, git and the Paperclip CLI keep logins, and it reports every other account's home folder it can open at all, or enter without listing it, since a file there whose path can be guessed is still readable. It prints names and places, never a value. A `FOUND` line means the studio could spend, publish, decide approvals or use a model key outside its budget without the owner: stop, tell the owner what it printed, and do nothing else in that run. The `NOTE` about Paperclip's secrets key is expected; it is why no token in Paperclip may be able to spend or publish. (Your own model credential is expected in your environment and is not reported there; a model key in a `.env` file or in another account's profile is not yours, and is.)
 
 ## What each tool and command does
 
@@ -56,7 +56,7 @@ Every finished video is exactly 59.000 seconds: 1770 frames at 30 fps, 1080x1920
 | Path | What it is | Who writes it |
 |---|---|---|
 | `content/curriculum.json` | The ordered topics; a topic's position is its episode number | The CEO puts a change on the week's branch of the fork, inside an approved plan; the owner merges it |
-| `content/storyboards/<topic>.json` | One storyboard per topic, all three languages | The Writer and the Designer save it here; the Judge puts the checked version on the week's branch; the owner merges it |
+| `content/storyboards/<topic>.json` | One storyboard per topic, in every language the channels publish in (`languages` in `config/channel.json`) | The Writer and the Designer save it here; the Judge puts the checked version on the week's branch; the owner merges it |
 | `content/ledger.json` | What has been published | The publishing workflows only |
 | `content/weeks/` | The weekly schedule records and `overrides.json`, once the weekly automation is in the repository | The weekly workflows; `overrides.json` comes from the CEO through the week's branch |
 | `out/<topic>/<lang>/stills/` and `preview/` | Preview frames and previews without a voice | Anyone, free |

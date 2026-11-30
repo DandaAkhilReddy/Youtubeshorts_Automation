@@ -8,7 +8,7 @@ import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {isPosted, listWeeks, loadAllManifests, type Manifest, type Slot, type SlotStatus} from '../schedule/manifest';
 import {reviewWeek, selectSlots} from '../schedule/plan';
 import {reservationFor, type Schedule} from '../schedule/settings';
-import {PUBLISH_EVERY_HOURS, formatWeekStatus, ownersSlots, reconcile, slotLabel, statusText, type OwnersSlot} from '../schedule/state';
+import {PUBLISH_EVERY_HOURS, formatWeekStatus, ownersSlots, reconcile, slotLabel, statusText, weekView, type OwnersSlot} from '../schedule/state';
 import {isDate, parseWeek, todayIn} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import type {Storage} from '../storage/types';
@@ -78,10 +78,10 @@ export async function weekStatus(options: ReviewOptions): Promise<WeekStatus> {
   const age = signInAge(options.config, deps.env, now);
   if (age?.message) warnings.push(age.message);
   if (!manifest) return {week, manifest: null, text: noPlan(week), warnings, reserved: []};
-  const reserved = ownersSlots(manifest, options.config.schedule, now);
+  const reserved = ownersSlots(manifest, weekView(options.config), now);
   const waiting = manifest.slots.filter((slot) => slot.status === 'review').length;
   const text = [
-    formatWeekStatus(manifest, now, options.config.schedule),
+    formatWeekStatus(manifest, now, weekView(options.config)),
     '',
     waiting > 0
       ? `${waiting} video${waiting === 1 ? '' : 's'} wait${waiting === 1 ? 's' : ''} for a decision. Approve: npm run yts -- week approve <ids|day|language|topic|all> --week ${week}. Skip: ... week skip ... Or move the .mp4 files in ${storage?.where ?? 'storage'}/${week}.`
@@ -186,8 +186,9 @@ export async function decideSlots(options: ReviewOptions & {selectors: readonly 
   }
 
   const age = signInAge(options.config, deps.env, now);
-  // Storage only: the decision is the folders, and the publish job records it in the repository.
-  await saveWeek(manifest, storage, {now, log, readme: true, notes: age?.message ? [age.message] : [], repository: false, view: options.config.schedule});
+  // Storage only: the decision is the folders, and the publish job records it in the repository. README.txt lists the
+  // slots kept free on the channels the weeks are made for, as week status does.
+  await saveWeek(manifest, storage, {now, log, readme: true, notes: age?.message ? [age.message] : [], repository: false, view: weekView(options.config)});
   result.manifest = manifest;
   const verb = options.decision === 'approve' ? 'Approved' : 'Skipped';
   result.text = [
