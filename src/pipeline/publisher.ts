@@ -48,7 +48,7 @@ import {YoutubeError} from '../youtube/errors';
 import {shortUrl, type UploadDeps} from '../youtube/upload';
 import {SCHEDULE_CHANGE_UNITS, heldPrivateAdvice, readVisibility, setPublishTime, type ScheduleApi} from '../youtube/visibility';
 import type {Config} from './config';
-import {uploadFailureMessage} from './daily';
+import {narratedInClone, uploadFailureMessage} from './daily';
 import {storyboardPath} from './paths';
 import {sha256File} from './produce';
 import {loadLedger, saveLedger, type Ledger, type Publication} from './topics';
@@ -523,6 +523,9 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           continue;
         }
 
+        // A clone of a real person's voice needs YouTube's altered or synthetic content label, whatever the config says.
+        const clonedVoice = narratedInClone(config, slot.topicId, language, slot.clonedVoice);
+        if (clonedVoice && !config.youtube.containsSyntheticMedia) log(`[${slot.id}] narrated in a voice marked as a clone, so it goes up with YouTube's altered or synthetic content label.`);
         let result;
         try {
           const {uploadShort} = await import('../youtube/upload');
@@ -534,7 +537,8 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
               privacyStatus: 'private',
               publishAt: slot.publishAt,
               categoryId: config.youtube.categoryId,
-              containsSyntheticMedia: config.youtube.containsSyntheticMedia,
+              containsSyntheticMedia: config.youtube.containsSyntheticMedia || clonedVoice,
+              clonedVoice,
               notifySubscribers: config.youtube.notifySubscribers,
               captionsFile: fs.existsSync(captions) ? captions : null,
               playlistId: channel.playlistId,

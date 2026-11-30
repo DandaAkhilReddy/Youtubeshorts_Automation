@@ -110,6 +110,19 @@ describe('runDaily', () => {
     expect(written).toEqual([]);
   });
 
+  it("uploads a video narrated in a voice marked as a clone with YouTube's synthetic content label, whatever the config says", async () => {
+    project.config.voice.voices.hi = {...project.config.voice.voices.hi, clone: true};
+    expect(project.config.youtube.containsSyntheticMedia).toBe(false);
+    const summary = await daily();
+    expect(summary.failures).toEqual([]);
+    const labels = youtube.client.videos.insert.mock.calls.map(([params]) => [params.requestBody.snippet?.defaultLanguage, params.requestBody.status?.containsSyntheticMedia]);
+    expect(labels).toEqual([
+      ['en', false],
+      ['hi', true],
+      ['te', false],
+    ]);
+  });
+
   it('says in the log which channel each language uploads to, before and after the upload', async () => {
     await daily({languages: ['hi']});
     expect(lines).toContain(`[hi] uploads go to "${CHANNEL.title}" (${CHANNEL.id})`);

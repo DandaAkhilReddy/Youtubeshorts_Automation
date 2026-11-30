@@ -161,8 +161,19 @@ describe('uploadShort: fails closed before anything is sent', () => {
 
   it('refuses missing explicit flags', async () => {
     expect((await refused({containsSyntheticMedia: undefined})).message).toContain('containsSyntheticMedia');
+    expect((await refused({clonedVoice: undefined})).message).toContain('clonedVoice must be true or false');
     expect((await refused({notifySubscribers: undefined})).message).toContain('notifySubscribers');
     expect((await refused({categoryId: 'Education'})).message).toContain('categoryId');
+  });
+
+  it("refuses a video narrated in a cloned voice whose request leaves out YouTube's synthetic content label", async () => {
+    const error = await refused({clonedVoice: true, containsSyntheticMedia: false});
+    expect(error.message).toContain('narrated in a clone of a real person\'s voice ("clone": true in config/channel.json)');
+    expect(error.message).toContain('the request must say containsSyntheticMedia true, whatever youtube.containsSyntheticMedia says');
+    // With the label, it goes up.
+    const yt = fakeYoutube();
+    await uploadShort(request({clonedVoice: true, containsSyntheticMedia: true}), CREDENTIALS, yt.deps);
+    expect(yt.client.videos.insert.mock.calls[0]![0].requestBody.status).toMatchObject({containsSyntheticMedia: true});
   });
 
   it('refuses a schedule that would publish immediately or cannot work', async () => {

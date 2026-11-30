@@ -20,11 +20,13 @@ import {
   calendarDay,
   castPersona,
   castPersonas,
+  cloneVoiceIds,
   describePersonas,
   narratorFor,
   narratorsOfTopic,
   personaProblems,
   rotationInWords,
+  speaksInClone,
   storyboardNarrator,
   todayFor,
   topicNarrators,
@@ -95,7 +97,7 @@ describe('config: voice.personas and voice.rotation', () => {
         name: 'Default narrator',
         tone: 'teacher',
         style: '',
-        voice: {id: base.voice.voices[language].id, name: base.voice.voices[language].name},
+        voice: {id: base.voice.voices[language].id, name: base.voice.voices[language].name, clone: base.voice.voices[language].clone === true},
         pace: base.voice.voices[language].pace ?? 1,
         settings: {stability: base.voice.stability, similarityBoost: base.voice.similarityBoost},
       });
@@ -252,7 +254,7 @@ describe('narrators', () => {
       name: 'The Roaster',
       tone: 'roast',
       style: 'Deadpan and quick.',
-      voice: {id: 'voice-roast-en', name: 'Gravel'},
+      voice: {id: 'voice-roast-en', name: 'Gravel', clone: false},
       pace: 1,
       settings: {stability: 0.35, similarityBoost: base.voice.similarityBoost},
     });
@@ -362,5 +364,39 @@ describe('a persona voice without an id of its own', () => {
       expect.stringMatching(/^voice\.personas\.0\.voices\.en\.name: leave out the name too, or give the voice an id/),
     ]);
     expect(messages({personas: [{...FOLLOWING, voices: {en: {id: 'voice-roast-en'}}}]})).toEqual([expect.stringMatching(/^voice\.personas\.0\.voices\.en\.name: give the voice a name/)]);
+  });
+});
+
+describe("a voice marked as a clone of a real person's voice", () => {
+  const CLONE = {id: 'voice-clone', name: 'Owner clone'};
+
+  it('is a clone wherever its id is used once one entry marks it, and a persona voice without an id follows the default voice', () => {
+    const config = configWith({
+      voices: {...base.voice.voices, en: {...CLONE, clone: true}},
+      personas: [
+        // The mark left off these entries does not take the label off their videos: the voice is the same.
+        {id: 'own', name: 'Own voice', tone: 'teacher', voices: {en: CLONE, hi: CLONE}},
+        {id: 'roast', name: 'The Roaster', tone: 'roast', voices: {en: {}, te: {}}},
+      ],
+    });
+    expect([...cloneVoiceIds(config)]).toEqual(['voice-clone']);
+    expect(narratorFor(config, DEFAULT_PERSONA, 'en').voice.clone).toBe(true);
+    expect(narratorFor(config, 'own', 'hi').voice.clone).toBe(true);
+    expect(narratorFor(config, 'roast', 'en').voice.clone).toBe(true);
+    expect(narratorFor(config, 'roast', 'te').voice.clone).toBe(false);
+    expect(narratorFor(config, DEFAULT_PERSONA, 'hi').voice.clone).toBe(false);
+    expect(speaksInClone(config, {persona: {hi: 'own'}}, 'hi')).toBe(true);
+    expect(speaksInClone(config, {}, 'hi')).toBe(false);
+    // A narrator the config cannot voice speaks in no voice at all; that is reported on its own.
+    expect(speaksInClone(config, {persona: {hi: 'ghost'}}, 'hi')).toBe(false);
+    expect(describePersonas(config)).toContain('  en  Owner clone (voice-clone)  clone true');
+    expect(cloneVoiceIds(base).size).toBe(0);
+  });
+
+  it('is said on a voice of its own: one without an id is the default voice, marked there', () => {
+    expect(messages({personas: [{id: 'roast', name: 'The Roaster', tone: 'roast', voices: {en: {clone: true}}}]})).toEqual([
+      expect.stringMatching(/^voice\.personas\.0\.voices\.en\.clone: leave out the clone too, or give the voice an id/),
+    ]);
+    expect(messages({voices: {...base.voice.voices, en: {...CLONE, clone: 'yes'}}})[0]).toMatch(/^voice\.voices\.en\.clone:/);
   });
 });

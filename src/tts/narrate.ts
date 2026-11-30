@@ -25,6 +25,11 @@ export type NarrationResult = {
     voice: string;
     /** The persona that narrated, or "default". Reports written before there were personas have none: their narrator was the default. */
     persona?: string;
+    /**
+     * The voice is marked as a clone of a real person's voice ("clone": true in config/channel.json), so the video is
+     * uploaded with YouTube's altered or synthetic content label. Reports written before voices could be marked have none.
+     */
+    clonedVoice?: boolean;
     model: string;
     characters: number;
     /** Credits the API reported for this take. Null when the take came from the cache. */
@@ -206,6 +211,7 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
     stats: {
       voice: narrator.voice.name || narrator.voice.id,
       persona: narrator.persona,
+      clonedVoice: narrator.voice.clone,
       model: config.voice.model,
       characters,
       creditsCharged: take.creditsCharged,

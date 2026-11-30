@@ -12,7 +12,9 @@ import type {Storyboard} from '../../src/core/storyboard';
 import {createServer, type ServerDeps} from '../../src/mcp/server';
 import {PATHS, outputPaths, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
+import {publishShort} from '../../src/pipeline/daily';
 import {YoutubeError} from '../../src/youtube/errors';
+import {fakeYoutube} from '../youtube/fake';
 import {buildNarrationScript} from '../../src/tts/take';
 import {TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, takeFolderName, type ScratchProject} from '../pipeline/project';
 import {filesIn, makeWeek, weekConfig} from '../pipeline/weekFixture';
@@ -292,6 +294,21 @@ describe('upload_short', () => {
     const reply = await call('upload_short', {topicId: TOPIC, language: 'hi', confirm: true});
     expect(reply.isError).toBe(true);
     expect(reply.text).toContain('https://www.youtube.com/shorts/vid123');
+  });
+
+  it("uploads a video narrated in a voice marked as a clone with YouTube's synthetic content label, through the real uploader", async () => {
+    const youtube = fakeYoutube();
+    deps.publishShort = (options) => publishShort(options, {verifyShort: fakeStages().stages.verifyShort, env: {YT_CLIENT_ID: 'id', YT_CLIENT_SECRET: 'secret', YT_REFRESH_TOKEN_HI: 'hi'}, youtube: youtube.deps});
+    project.config.voice.voices.hi = {...project.config.voice.voices.hi, clone: true};
+    project.config.audio.music = 'none';
+    project.writeConfig(project.config);
+    project.writeStoryboard(sampleStoryboard());
+    await produceShort({topicId: TOPIC, language: 'hi', config: project.config, voice: 'cached'}, fakeStages().stages);
+    expect(project.config.youtube.containsSyntheticMedia).toBe(false);
+    const reply = await call('upload_short', {topicId: TOPIC, language: 'hi', confirm: true});
+    expect(reply.isError).toBe(false);
+    expect(youtube.state.inserted?.requestBody.status?.containsSyntheticMedia).toBe(true);
+    expect(reply.json.warnings).toContainEqual(expect.stringContaining('voice marked as a clone'));
   });
 
   it('refuses a video that no narrated run made, through the real gate', async () => {

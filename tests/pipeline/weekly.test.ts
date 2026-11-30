@@ -116,6 +116,30 @@ function weekly(overrides: Partial<WeeklyOptions> = {}, config: Config = project
 
 const madeFor = (topicId: string, language: Language): number => runs.filter((run) => run.topicId === topicId && run.language === language).length;
 
+describe('runWeekly and a cloned voice', () => {
+  it('records which videos are narrated in a cloned voice, so the publisher labels them', async () => {
+    const summary = await weekly({
+      days: '1',
+      deps: {
+        // The English narration as narrate reports a voice marked "clone": true.
+        produceShort: async (options) => {
+          const made = await produceShort(options, produced.stages);
+          return options.language === 'en' ? {...made, narration: {...made.narration!, clonedVoice: true}} : made;
+        },
+      },
+    });
+    expect(summary.failures).toEqual([]);
+    const slots = loadManifest(WEEK)!.slots;
+    expect(slots.map((slot) => [slot.language, slot.clonedVoice])).toEqual(
+      expect.arrayContaining([
+        ['en', true],
+        ['hi', false],
+        ['te', false],
+      ]),
+    );
+  });
+});
+
 describe('runWeekly', () => {
   it('plans the coming week and puts every video in Review with its captions and record', async () => {
     const summary = await weekly();

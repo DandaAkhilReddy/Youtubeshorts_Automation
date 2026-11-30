@@ -129,7 +129,7 @@ A template is one file of settings in `src/video/templates/`. Its drawing code i
 
 The rates are in `src/core/languages.ts`. A voice that speaks faster or slower than its language's rate carries its own `pace` (see [A voice's own pace](#narrator-personas)).
 
-All use the `eleven_v4` model, the only current ElevenLabs family that speaks Telugu. To change a voice, put another voice id in `config/channel.json` (`npm run yts -- voices` lists the ones in your account; any Voice Library id works on a paid plan). Your own cloned voice works too; set `youtube.containsSyntheticMedia` according to YouTube's disclosure rules if you use a clone of a real person.
+All use the `eleven_v4` model, the only current ElevenLabs family that speaks Telugu. To change a voice, put another voice id in `config/channel.json` (`npm run yts -- voices` lists the ones in your account; any Voice Library id works on a paid plan). Your own cloned voice works too: mark it `"clone": true` and every video it narrates is uploaded with YouTube's altered or synthetic content label (see [Your own voice](#your-own-voice)).
 
 Hindi and Telugu narration is conversational and code-mixed: native script, with technical terms left in English. Diagram labels are English in every language. Nothing of the narration is drawn on screen; a caption track is uploaded with each video instead.
 
@@ -194,7 +194,7 @@ A clone of your own voice in your ElevenLabs account can narrate too. `npm run y
 As the default English voice, set this under `voice.voices`:
 
 ```json
-"en": {"id": "<your clone's voice id>", "name": "Owner clone"}
+"en": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true}
 ```
 
 It then speaks every English video of the default narrator, and of every persona whose English voice has no id of its own, such as the shipped `roast`. A persona whose English voice has an id keeps that voice: to hear the clone in its videos too, put the clone's id there, or leave the id out.
@@ -207,16 +207,16 @@ Or as a persona, which the rotation picks for the videos you choose. `eleven_v4`
   "name": "Own voice",
   "tone": "teacher",
   "voices": {
-    "en": {"id": "<your clone's voice id>", "name": "Owner clone"},
-    "hi": {"id": "<your clone's voice id>", "name": "Owner clone"},
-    "te": {"id": "<your clone's voice id>", "name": "Owner clone"}
+    "en": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true},
+    "hi": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true},
+    "te": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true}
   }
 }
 ```
 
 Before either:
 
-- Set `youtube.containsSyntheticMedia` to `true` in the same change. A cloned voice of a real person needs YouTube's altered or synthetic content label (`docs/YOUTUBE_SETUP.md`), and nothing turns it on by itself.
+- Mark it `"clone": true`, as above. A cloned voice of a real person needs YouTube's altered or synthetic content label (`docs/YOUTUBE_SETUP.md`), so every video narrated in a voice marked so is uploaded with `containsSyntheticMedia` true, whatever `youtube.containsSyntheticMedia` says: `produce` records in `report.json` (`narration.clonedVoice`) and the weekly run in the week's record that the narration is in a clone, the daily job, `upload`, the MCP tool `upload_short` and the publish job set the label from that, and the uploader refuses a clone-narrated video whose request leaves it out. A voice is marked once: wherever else its id is used it counts as the clone, and a persona voice without an id has the default voice's mark. A video made before you marked the voice is labelled too, since the upload also asks whether its narrator's voice is marked now. ElevenLabs' own category for the voice (`cloned`, shown by `npm run yts -- voices`) is not read during a run, so the mark is what counts.
 - Give it its pace in each language you will use it for: once it has narrated one video in a language (about 800 credits each, with your OK), `npm run yts -- pace` measures it from that take for free.
 - Takes are kept per voice, so a video already made with another voice is voiced again, about 800 credits, the next time it is produced, and `produce --cached` refuses it until then. Videos already published are not touched.
 

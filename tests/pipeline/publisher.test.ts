@@ -114,6 +114,30 @@ describe('runPublish', () => {
     expect(manifest.slots.find((slot) => slot.id === '2026-12-01-1-en')!.status).toBe('review');
   });
 
+  it("uploads a video narrated in a cloned voice with YouTube's synthetic content label, whatever the config says", async () => {
+    makeWeek(config, [
+      {topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved', patch: {clonedVoice: true}},
+      {topicId: 'load-balancing', date: MONDAY, language: 'hi', folder: 'Approved'},
+    ]);
+    expect(config.youtube.containsSyntheticMedia).toBe(false);
+    const summary = await publish();
+    expect(summary.failures).toEqual([]);
+    expect(inserts().map((params) => [params.requestBody.snippet?.defaultLanguage, params.requestBody.status?.containsSyntheticMedia])).toEqual([
+      ['hi', false],
+      ['en', true],
+    ]);
+    expect(lines).toContain("[2026-11-30-1-en] narrated in a voice marked as a clone, so it goes up with YouTube's altered or synthetic content label.");
+  });
+
+  it('labels a video whose voice was marked as a clone after its week was made', async () => {
+    // A record from before voices could be marked: the publisher asks the config as it is now.
+    makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'te', folder: 'Approved'}]);
+    config.voice.voices.te = {...config.voice.voices.te, clone: true};
+    const summary = await publish();
+    expect(summary.failures).toEqual([]);
+    expect(inserts().map((params) => params.requestBody.status?.containsSyntheticMedia)).toEqual([true]);
+  });
+
   it('posts nothing twice: a second run uploads nothing', async () => {
     standardWeek();
     await publish();

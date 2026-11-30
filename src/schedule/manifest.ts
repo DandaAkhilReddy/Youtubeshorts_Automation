@@ -77,6 +77,12 @@ export const slotSchema = z.strictObject({
   burnCaptions: z.boolean().default(false),
   /** Made with a voice-over. A video without one is a preview and is never uploaded; a record that does not say counts as without. */
   narrated: z.boolean().default(false),
+  /**
+   * Narrated in a voice marked as a clone of a real person's voice ("clone": true in config/channel.json): uploaded
+   * with YouTube's altered or synthetic content label whatever youtube.containsSyntheticMedia says. A record that
+   * does not say was made before voices could be marked; the publisher then asks the config as it is now.
+   */
+  clonedVoice: z.boolean().optional(),
   hasCaptions: z.boolean(),
   producedAt: z.string().nullable(),
   /** How many times making it was attempted. */

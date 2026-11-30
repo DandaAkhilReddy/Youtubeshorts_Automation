@@ -39,6 +39,7 @@ export const baseRequest = (files: {video: string}): UploadRequest => ({
   privacyStatus: 'private',
   categoryId: '27',
   containsSyntheticMedia: false,
+  clonedVoice: false,
   notifySubscribers: true,
   expectedChannelId: CHANNEL.id,
 });

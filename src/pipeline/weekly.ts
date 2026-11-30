@@ -489,6 +489,8 @@ export async function runWeekly(options: WeeklyOptions): Promise<WeeklySummary> 
             burnCaptions: report.burnCaptions ?? false,
             // From the run's own result, which the compiler checks, rather than from report.json.
             narrated: produced.narration !== null && produced.narration !== undefined,
+            // A clone of a real person's voice: the publisher uploads it with YouTube's synthetic content label.
+            clonedVoice: produced.narration?.clonedVoice === true,
             hasCaptions: produced.captions !== null,
             producedAt: now.toISOString(),
             attempts: slot.attempts + 1,

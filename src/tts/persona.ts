@@ -57,6 +57,13 @@ export const PACE_RANGE = {min: 0.5, max: 1.5} as const;
 /** A voice's measured pace, written on the voice. Scripts for it are budgeted and estimated at that rate. */
 const paceSchema = z.number().min(PACE_RANGE.min).max(PACE_RANGE.max);
 
+/**
+ * A voice that is a clone of a real person's voice, such as the owner's own. Every video narrated in it is uploaded
+ * with YouTube's altered or synthetic content label, whatever `youtube.containsSyntheticMedia` says. Marked on one
+ * entry, the voice counts as a clone wherever its id is used.
+ */
+const cloneSchema = z.boolean();
+
 /** One of the default narrator's voices, under `voice.voices`. */
 export const defaultVoiceSchema = z.strictObject({
   /** ElevenLabs voice id. `npm run yts -- voices` lists the ones in your account. */
@@ -64,6 +71,8 @@ export const defaultVoiceSchema = z.strictObject({
   name: z.string(),
   /** Its speaking rate against the language's, such as 0.94 for a voice six percent slower (`npm run yts -- pace`). Without it, 1. */
   pace: paceSchema.optional(),
+  /** True for a clone of a real person's voice: its videos carry YouTube's altered or synthetic content label. */
+  clone: cloneSchema.optional(),
 });
 
 /**
@@ -87,6 +96,8 @@ export const personaVoiceSchema = z
     speed: z.number().min(SPEED_RANGE.min).max(SPEED_RANGE.max).optional(),
     /** With an `id`: the voice's speaking rate against the language's (`npm run yts -- pace`). Without one, the default voice's pace counts. */
     pace: paceSchema.optional(),
+    /** With an `id`: true for a clone of a real person's voice. Without one, the default voice's mark counts. */
+    clone: cloneSchema.optional(),
   })
   .superRefine((own, ctx) => {
     if (own.id !== undefined && own.name === undefined) {
@@ -94,8 +105,12 @@ export const personaVoiceSchema = z
     }
     if (own.id !== undefined) return;
     // What describes a voice belongs to the voice: without an id it is the default one, described under voice.voices.
-    const described: Record<'name' | 'pace', string> = {name: 'listed under its own name', pace: 'and its pace is set there'};
-    for (const key of ['name', 'pace'] as const) {
+    const described: Record<'name' | 'pace' | 'clone', string> = {
+      name: 'listed under its own name',
+      pace: 'and its pace is set there',
+      clone: 'and whether it is a clone is said there',
+    };
+    for (const key of ['name', 'pace', 'clone'] as const) {
       if (own[key] === undefined) continue;
       ctx.addIssue({
         code: 'custom',
@@ -257,7 +272,8 @@ export type Narrator = {
   tone: ToneId;
   /** The owner's note on how this narrator talks. Empty for the default narrator. */
   style: string;
-  voice: {id: string; name: string};
+  /** `clone`: the voice is marked as a clone of a real person's voice (`cloneVoiceIds`), so its videos carry YouTube's synthetic content label. */
+  voice: {id: string; name: string; clone: boolean};
   /**
    * How fast that voice speaks against the language's rate (src/core/timing.ts): what its scripts are budgeted and
    * estimated at. 1 unless config/channel.json gives the voice a measured `pace`.
@@ -277,16 +293,28 @@ export class PersonaError extends Error {
 
 const languageName = (language: Language): string => LANGUAGE_INFO[language].name;
 
+/**
+ * The ids of every voice marked as a clone of a real person's voice ("clone": true), on whichever entry of
+ * config/channel.json it is marked: the default voices and the personas' voices alike. A voice is a clone or it is
+ * not, so a mark left off one of its entries does not take the label off the videos that entry narrates.
+ */
+export function cloneVoiceIds(config: Config): Set<string> {
+  const {voice} = config;
+  const entries: Array<{id?: string; clone?: boolean}> = [...LANGUAGES.map((language) => voice.voices[language]), ...(voice.personas ?? []).flatMap((persona) => LANGUAGES.map((language) => persona.voices[language] ?? {}))];
+  return new Set(entries.filter((entry) => entry.clone === true && entry.id !== undefined).map((entry) => entry.id!));
+}
+
 /** The narrator a persona id stands for in one language. Throws PersonaError when the config cannot voice it. */
 export function narratorFor(config: Config, personaId: string, language: Language): Narrator {
   const {voice} = config;
+  const clones = cloneVoiceIds(config);
   if (personaId === DEFAULT_PERSONA) {
     return {
       persona: DEFAULT_PERSONA,
       name: 'Default narrator',
       tone: 'teacher',
       style: '',
-      voice: {id: voice.voices[language].id, name: voice.voices[language].name},
+      voice: {id: voice.voices[language].id, name: voice.voices[language].name, clone: clones.has(voice.voices[language].id)},
       pace: voice.voices[language].pace ?? 1,
       settings: {stability: voice.stability, similarityBoost: voice.similarityBoost},
     };
@@ -309,7 +337,7 @@ export function narratorFor(config: Config, personaId: string, language: Languag
     name: persona.name,
     tone: persona.tone,
     style: persona.style ?? '',
-    voice: {id: spoken.id, name: spoken.name},
+    voice: {id: spoken.id, name: spoken.name, clone: clones.has(spoken.id)},
     pace: spoken.pace ?? 1,
     settings: {
       stability: own.stability ?? voice.stability,
@@ -338,6 +366,19 @@ export function narrationPace(config: Config, storyboard: Pick<Storyboard, 'pers
 
 /** `narrationPace` for a config, in the form the validator, the layout checks and the writer's review take it. */
 export const paceOf = (config: Config): PaceOf => (storyboard, language) => narrationPace(config, storyboard, language);
+
+/**
+ * Whether the narrator a storyboard names for a language speaks, as config/channel.json has it now, in a voice
+ * marked as a clone of a real person's voice. False when the config cannot voice that narrator.
+ */
+export function speaksInClone(config: Config, storyboard: Pick<Storyboard, 'persona'>, language: Language): boolean {
+  try {
+    return narratorFor(config, personaOf(storyboard, language), language).voice.clone;
+  } catch (error) {
+    if (error instanceof PersonaError) return false;
+    throw error;
+  }
+}
 
 /**
  * The narrator of a storyboard in one language. A persona the config cannot
@@ -568,7 +609,7 @@ export function topicNarrators(
 // ---------------------------------------------------------------------------
 
 const settingsInWords = (own: PersonaVoice): string =>
-  (['stability', 'similarityBoost', 'style', 'speed', 'pace'] as const)
+  (['stability', 'similarityBoost', 'style', 'speed', 'pace', 'clone'] as const)
     .filter((key) => own[key] !== undefined)
     .map((key) => `${key} ${own[key]}`)
     .join(', ');
@@ -597,7 +638,8 @@ export function describePersonas(config: Config): string[] {
   const lines = ['"default": the default narrator, teacher tone'];
   for (const language of LANGUAGES) {
     const own = voice.voices[language];
-    lines.push(`  ${language}  ${own.name || '(unnamed)'} (${own.id})${own.pace !== undefined ? `  pace ${own.pace}` : ''}`);
+    const facts = [...(own.pace !== undefined ? [`pace ${own.pace}`] : []), ...(own.clone !== undefined ? [`clone ${own.clone}`] : [])].join(', ');
+    lines.push(`  ${language}  ${own.name || '(unnamed)'} (${own.id})${facts ? `  ${facts}` : ''}`);
   }
   for (const persona of voice.personas ?? []) {
     lines.push(`"${persona.id}": ${persona.name}, ${persona.tone} tone${persona.style ? `. ${persona.style}` : ''}`);
