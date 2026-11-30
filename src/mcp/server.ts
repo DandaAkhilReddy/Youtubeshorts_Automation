@@ -383,7 +383,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Verify a Short',
       description:
-        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now, in the template the channel uses and with burned-in captions only if the channel burns them in, is uploadable.',
+        'Check the narrated video of a topic and language: exactly 1770 frames at 30 fps, 1080x1920, every duration exactly 59.000 s, audio present to the end, loudness in range. A video that fails must not be uploaded. Also says whether upload_short would accept it: only a video produced with a voice from the storyboard as it is saved now (its pictures and that language\'s narration, narrator and YouTube text: another language\'s script may have changed), in the template the channel uses and with burned-in captions only if the channel burns them in, is uploadable.',
       inputSchema: {topicId, language},
       annotations: {readOnlyHint: true},
     },

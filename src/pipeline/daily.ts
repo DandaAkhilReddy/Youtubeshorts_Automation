@@ -25,6 +25,7 @@ import {personaOf, publishDayOf, todayFor, type PublishDay} from '../tts/persona
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
+import {currentStoryboard, matchesStoryboard} from './madeFrom';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport, type ProduceResult} from './produce';
 import {episodeNumber, isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
@@ -80,7 +81,9 @@ export type Published = {
  * A file at the right path proves nothing: it can be left over from before the
  * storyboard was corrected, or from a run that failed after writing it. Only a
  * video whose report says it was made with a voice, passed verification, and
- * came from the storyboard as it is now, is the finished video of this topic.
+ * came from the storyboard as it is now (its pictures, and this language's
+ * narration, narrator and YouTube text: another language's script may have
+ * changed since), is the finished video of this topic.
  *
  * Given the template the channel uses, a video drawn in another one is refused
  * too: it is from before the owner chose the look of the channel. So is one
@@ -103,8 +106,8 @@ export function unpublishableReason(topicId: string, language: Language, templat
   if (typeof report.storyboardSha256 !== 'string' || typeof report.videoSha256 !== 'string') {
     return `${relative(out.report)} does not record which storyboard and which file it describes`;
   }
-  const storyboard = storyboardPath(topicId);
-  if (!fs.existsSync(storyboard) || report.storyboardSha256 !== sha256File(storyboard)) {
+  // What this language's video is made from: the shared pictures and its own narration, so another language's script may change.
+  if (!matchesStoryboard(report, currentStoryboard(topicId), language)) {
     return 'the storyboard changed after the video was made, so the video no longer matches its title, description and narration';
   }
   if (report.videoSha256 !== sha256File(out.video)) return `${relative(out.video)} is not the file the last produce run wrote`;

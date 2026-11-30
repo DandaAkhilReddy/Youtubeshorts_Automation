@@ -11,15 +11,18 @@ import type {Language} from '../../src/core/languages';
 import {NarrationTooLongError} from '../../src/core/timing';
 import type {Config} from '../../src/pipeline/config';
 import type {Writer} from '../../src/pipeline/daily';
+import {currentStoryboard, matchesStoryboard} from '../../src/pipeline/madeFrom';
 import {PATHS, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
-import {loadCurriculum, saveOwnVideos, type Curriculum} from '../../src/pipeline/topics';
+import {runPublish} from '../../src/pipeline/publisher';
+import {loadCurriculum, saveLedger, saveOwnVideos, type Curriculum} from '../../src/pipeline/topics';
 import {runWeekly, type WeeklyOptions} from '../../src/pipeline/weekly';
-import {loadManifest, manifestPath, overridesPath, saveManifest} from '../../src/schedule/manifest';
+import {loadManifest, manifestPath, overridesPath, saveManifest, type Slot} from '../../src/schedule/manifest';
 import {planWeek} from '../../src/schedule/plan';
 import {LocalStorage} from '../../src/storage/local';
 import {castPersona, castPersonas, withPersonas, type PublishDay} from '../../src/tts/persona';
 import {fakeClient, storyboard as draftFromModel} from '../llm/fixtures';
+import {CHANNEL, fakeYoutube} from '../youtube/fake';
 import {fakeStages, onlyLanguages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
 
 /** Friday 27 November 2026, 21:07 in Kolkata: the weekly job's time. Week 49 starts on Monday the 30th. */
@@ -258,9 +261,9 @@ describe('runWeekly', () => {
     expect(summary.stored).toHaveLength(3);
   });
 
-  it('makes a video again when its storyboard changed after it was made, and takes back its approval', async () => {
+  it('makes a video again when what it is made from in its storyboard changed after it was made, and takes back its approval', async () => {
     await weekly({days: '1'});
-    // The owner approves English, then edits the storyboard.
+    // The owner approves English, then edits its narration.
     const review = path.join(storageRoot(), WEEK, 'Review');
     const approved = path.join(storageRoot(), WEEK, 'Approved');
     fs.mkdirSync(approved, {recursive: true});
@@ -271,11 +274,19 @@ describe('runWeekly', () => {
 
     runs = [];
     await weekly({days: '1'});
-    expect(runs.map((run) => run.language)).toEqual(['hi', 'te', 'en']);
+    // Only English: the Hindi and Telugu videos show and say what they did.
+    expect(runs.map((run) => run.language)).toEqual(['en']);
     expect(inFolder('Approved')).toEqual([]);
     expect(inFolder('Review')).toHaveLength(9);
     expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('review');
     expect(lines.join('\n')).toMatch(/making it again \(its storyboard changed since; it needs your approval again\)/);
+
+    // A change to the picture every language shows makes all three again.
+    edited.title = 'Load Balancers';
+    project.writeStoryboard(edited);
+    runs = [];
+    await weekly({days: '1'});
+    expect(runs.map((run) => run.language)).toEqual(['hi', 'te', 'en']);
   });
 
   it('keeps a made video where it is when its storyboard is changed into one that does not load, and says why', async () => {
@@ -310,16 +321,67 @@ describe('runWeekly', () => {
     expect(inFolder('Review')).toContain('2026-11-30 Mon 1 EN Load Balancing.mp4');
   });
 
-  it('makes the languages made before a script was tightened again in the same run, so none is left stale', async () => {
+  it('leaves the languages made before a script was tightened as they are, since only that language\'s narration changed', async () => {
     tooLongOnce.add('load-balancing/en');
     const summary = await weekly({days: '1'});
     expect(summary.failures).toEqual([]);
     expect(written).toEqual(['shorten load-balancing en']);
-    // Hindi and Telugu came first, then English ran long and its script was tightened: they are made again from the new storyboard.
-    expect(runs.map((run) => run.language)).toEqual(['hi', 'te', 'en', 'en', 'hi', 'te']);
-    const sha = (await import('../../src/pipeline/produce')).sha256File(storyboardPath('load-balancing'));
-    expect(loadManifest(WEEK)!.slots.every((slot) => slot.storyboardSha256 === sha && slot.status === 'review')).toBe(true);
+    // Hindi and Telugu came first, then English ran long and its script was tightened: only English is made again.
+    expect(runs.map((run) => run.language)).toEqual(['hi', 'te', 'en', 'en']);
+    const now = currentStoryboard('load-balancing')!;
+    const slots = loadManifest(WEEK)!.slots;
+    expect(slots.every((slot) => slot.status === 'review' && slot.storyboardLanguageSha256 === now.fingerprint(slot.language))).toBe(true);
+    // So all three match the storyboard as it is now, and the publish job takes them.
+    expect(slots.every((slot) => matchesStoryboard(slot, now, slot.language))).toBe(true);
     expect(inFolder('Review')).toHaveLength(9);
+    // A later run finds nothing to make again.
+    runs = [];
+    await weekly({days: '1', now: () => new Date('2026-11-28T03:37:00Z')});
+    expect(runs).toEqual([]);
+  });
+
+  it('keeps a week\'s approved videos of a topic uploadable when the next week\'s run tightens another language\'s script of it', async () => {
+    // English keeps Sunday free, so it shows Sunday's topic (CDN) on the Monday after, from the next Friday's run.
+    project.config.languages = ['en', 'hi'];
+    project.config.schedule.reserved = [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}];
+    for (const language of ['en', 'hi', 'te'] as const) project.config.youtube.channels[language].channelId = CHANNEL.id;
+    const whoAmI = async () => ({channelId: CHANNEL.id, channelTitle: CHANNEL.title});
+    expect((await weekly({deps: {whoAmI}})).failures).toEqual([]);
+    const w49 = loadManifest(WEEK)!;
+    expect(w49.slots.filter((slot) => slot.date === '2026-12-06').map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi cdn']);
+    // The owner approves the whole week; by the next Friday the publish job has put Monday to Friday out.
+    fs.mkdirSync(path.join(storageRoot(), WEEK, 'Approved'), {recursive: true});
+    for (const name of inFolder('Review')) fs.renameSync(path.join(storageRoot(), WEEK, 'Review', name), path.join(storageRoot(), WEEK, 'Approved', name));
+    const out = (slot: Slot): boolean => slot.date < '2026-12-05';
+    const publication = (slot: Slot) => ({topicId: slot.topicId, language: slot.language, videoId: `v-${slot.id}`, url: `https://www.youtube.com/shorts/v-${slot.id}`, channelId: CHANNEL.id, privacyStatus: 'private', publishedAt: '2026-11-29T06:41:00.000Z'});
+    saveManifest({
+      ...w49,
+      slots: w49.slots.map((slot): Slot => {
+        if (!out(slot)) return {...slot, status: 'approved'};
+        const {videoId, url, channelId, publishedAt} = publication(slot);
+        return {...slot, status: 'public', videoId, url, channelId, uploadedAt: publishedAt, checkedAt: '2026-12-04T00:00:00.000Z'};
+      }),
+    });
+    saveLedger({published: w49.slots.filter(out).map(publication)});
+
+    // Friday 4 December, week 50: English's Monday video is CDN, its script runs long once, and the English narration is tightened.
+    tooLongOnce.add('cdn/en');
+    const w50 = await weekly({now: () => new Date('2026-12-04T15:37:00Z'), days: '1', deps: {whoAmI}});
+    expect(w50.failures).toEqual([]);
+    expect(written).toContain('shorten cdn en');
+    expect(loadManifest('2026-W50')!.slots.map((slot) => `${slot.language} ${slot.topicId}`)).toEqual(['hi consistent-hashing', 'en cdn']);
+
+    // Saturday 5 December, 12:11 in Kolkata: Sunday's Hindi video of CDN, made in week 49 from the storyboard as it was then, goes up.
+    const youtube = fakeYoutube();
+    const run = await runPublish({
+      config: project.config,
+      dryRun: false,
+      log: (line) => lines.push(line),
+      now: () => new Date('2026-12-05T06:41:00Z'),
+      deps: {env: YT_ENV, youtube: {client: youtube.client, sleep: youtube.deps.sleep}, verifyShort: async (file, options) => produced.stages.verifyShort(file, options)},
+    });
+    expect(run.failures).toEqual([]);
+    expect(run.uploaded.map((entry) => entry.slotId)).toEqual(['2026-12-05-1-hi', '2026-12-05-1-en', '2026-12-06-1-hi']);
   });
 
   it('places the owner\'s topics first, from the command line and from content/weeks/overrides.json', async () => {

@@ -165,6 +165,17 @@ describe('runPublish', () => {
     expect(loadLedger().published[0]!.videoId).toBe('alreadyThere');
   });
 
+  it('uploads a video whose storyboard changed since only in another language\'s script', async () => {
+    makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+    // A later week tightened the Hindi narration of the same topic.
+    const edited = sampleStoryboard();
+    edited.scenes[0]!.narration.hi = `${edited.scenes[0]!.narration.hi!} `;
+    project.writeStoryboard(edited);
+    const summary = await publish();
+    expect(summary.failures).toEqual([]);
+    expect(summary.uploaded.map((entry) => entry.slotId)).toEqual(['2026-11-30-1-en']);
+  });
+
   it('puts an upload the week records back into the ledger', async () => {
     standardWeek();
     await publish();

@@ -247,7 +247,12 @@ describe('verify_short', () => {
     await produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'cached'}, fakeStages().stages);
     expect((await call('verify_short', {topicId: TOPIC, language: 'en'})).json).toMatchObject({ok: true, uploadable: true});
 
+    // Another language's script changed: the English video shows and says what it did.
     const edited = sampleStoryboard();
+    edited.scenes[0]!.narration.hi = `${edited.scenes[0]!.narration.hi!} `;
+    project.writeStoryboard(edited);
+    expect((await call('verify_short', {topicId: TOPIC, language: 'en'})).json).toMatchObject({ok: true, uploadable: true});
+
     edited.title = 'Load Balancers';
     project.writeStoryboard(edited);
     const reply = await call('verify_short', {topicId: TOPIC, language: 'en'});

@@ -20,8 +20,9 @@
  *    when the upload reached YouTube but ended in an error, so no crash or
  *    error can cause a second upload; the uploader also looks for the same
  *    title on the channel first
- *  - a file that is not byte for byte the one made, a storyboard changed since,
- *    or a video that fails verification is refused
+ *  - a file that is not byte for byte the one made, a storyboard changed since
+ *    in what that language's video shows or says, or a video that fails
+ *    verification is refused
  *  - a scheduled upload needs the channel id in config/channel.json, which the
  *    uploader compares with the token's channel
  *  - nothing is posted in a slot kept free for the owner (schedule.reserved):
@@ -49,7 +50,7 @@ import {shortUrl, type UploadDeps} from '../youtube/upload';
 import {SCHEDULE_CHANGE_UNITS, heldPrivateAdvice, readVisibility, setPublishTime, type ScheduleApi} from '../youtube/visibility';
 import type {Config} from './config';
 import {uploadFailureMessage} from './daily';
-import {storyboardPath} from './paths';
+import {currentStoryboard, matchesStoryboard} from './madeFrom';
 import {sha256File} from './produce';
 import {loadLedger, saveLedger, type Ledger, type Publication} from './topics';
 import {moveSlotFiles, openWeek, saveWeek, scanWeek, tidyCompanions, weekFolder} from './weekStore';
@@ -463,8 +464,9 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           refuse(`it was made without a voice-over (a preview), and a preview is never uploaded. Run the weekly job for ${week} again: it makes the video again with the voice, into Review for your approval.`);
           continue;
         }
-        const storyboardNow = fs.existsSync(storyboardPath(slot.topicId)) ? sha256File(storyboardPath(slot.topicId)) : null;
-        if (storyboardNow !== slot.storyboardSha256) {
+        // What this language's video is made from: the shared pictures and its own narration. Another language's script
+        // may change meanwhile, for example when a later week tightens it for a channel that shows the topic later.
+        if (!matchesStoryboard(slot, currentStoryboard(slot.topicId), slot.language)) {
           refuse(`its storyboard changed after the video was made, so the video no longer matches it. Run the weekly job for ${week} again: it makes the video again and puts it in Review for your approval.`);
           continue;
         }

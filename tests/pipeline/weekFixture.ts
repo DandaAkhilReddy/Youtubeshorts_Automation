@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {Language} from '../../src/core/languages';
 import type {Config} from '../../src/pipeline/config';
+import {currentStoryboard} from '../../src/pipeline/madeFrom';
 import {PATHS, storyboardPath} from '../../src/pipeline/paths';
 import {sha256File} from '../../src/pipeline/produce';
 import {saveManifest, slotFile, sortSlots, type Folder, type Manifest, type Slot} from '../../src/schedule/manifest';
@@ -53,6 +54,8 @@ export function makeWeek(config: Config, slots: readonly FixtureSlot[], week = W
       metadata: buildVideoMetadata(storyboard, language, {episode}),
       videoSha256: crypto.createHash('sha256').update(video).digest('hex'),
       storyboardSha256: sha256File(storyboardPath(topicId)),
+      // As the weekly run records it now: what this language's video is made from.
+      storyboardLanguageSha256: currentStoryboard(topicId)!.fingerprint(language),
       template: config.brand.template,
       narrated: true,
       hasCaptions: true,
