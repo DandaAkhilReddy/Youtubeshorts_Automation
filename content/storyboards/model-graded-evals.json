@@ -356,11 +356,37 @@
         ],
         "steps": [
           {
+            "at": "@start",
+            "do": "badge",
+            "id": "code",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "judge",
+            "text": "pass",
+            "color": "green"
+          },
+          {
             "at": "open",
             "do": "pulse",
             "ids": [
               "judge"
             ]
+          },
+          {
+            "at": "run2",
+            "do": "badge",
+            "id": "code",
+            "text": ""
+          },
+          {
+            "at": "run2",
+            "do": "badge",
+            "id": "judge",
+            "text": ""
           },
           {
             "at": "run2",
@@ -622,11 +648,27 @@
             "do": "note",
             "text": "rubric v2: no guessed dates",
             "color": "green"
+          },
+          {
+            "at": "again",
+            "do": "badge",
+            "id": "judge",
+            "text": "fail",
+            "color": "red"
+          },
+          {
+            "at": "again",
+            "do": "highlight",
+            "ids": [
+              "judge",
+              "human"
+            ],
+            "color": "green"
           }
         ]
       },
       "narration": {
-        "en": "But the {judge}judge is a model too: {nondet}non-deterministic, and {wrong}sometimes wrong. {calib}Calibrate it: {humans}humans label a {sample}sample, and where they {disagree}disagree with its verdicts, {fix}tighten the rubric."
+        "en": "The catch: the {judge}judge is a model too, {nondet}non-deterministic, and {wrong}sometimes wrong. {calib}Calibrate it: {humans}humans label a {sample}sample, and where they {disagree}disagree with the judge, {fix}tighten the rubric and {again}grade again."
       }
     },
     {
@@ -707,8 +749,8 @@
             "at": "@start",
             "do": "badge",
             "id": "judge",
-            "text": "pass",
-            "color": "green"
+            "text": "fail",
+            "color": "red"
           },
           {
             "at": "@start",
@@ -737,6 +779,14 @@
           },
           {
             "at": "judge",
+            "do": "highlight",
+            "ids": [
+              "judge"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "judge",
             "do": "send",
             "path": [
               "tx",
@@ -750,21 +800,6 @@
               "rubric",
               "judge"
             ]
-          },
-          {
-            "at": "must",
-            "do": "badge",
-            "id": "judge",
-            "text": "fail",
-            "color": "red"
-          },
-          {
-            "at": "must",
-            "do": "highlight",
-            "ids": [
-              "judge"
-            ],
-            "color": "green"
           },
           {
             "at": "human",
@@ -793,14 +828,14 @@
         ]
       },
       "narration": {
-        "en": "Use {code}code graders where you can, a {judge}judge where you {must}must, and {human}humans to {spot}spot-check the judge."
+        "en": "Use {code}code graders where you can, a {judge}judge where you must, and {human}humans to {spot}spot-check the judge."
       }
     }
   ],
   "youtube": {
     "en": {
       "title": "Your eval failed a correct answer | LLM as the Judge",
-      "description": "Your agent says order 42 went out Monday, which is correct, yet an exact match grader fails it because it expected other words: code graders are fast, cheap and repeatable, but brittle. A model-graded eval hands a second model, an LLM judge, the transcript and a written rubric, and gets back a verdict with a reason, so it can grade open-ended output, such as whether the answer is supported by what the tools returned. The judge is non-deterministic and can be wrong, so calibrate it against a sample that humans labelled, and tighten the rubric where they disagree. Use code graders where you can, a judge where you must, and humans to spot-check the judge.\n\nOne concept per video, explained with an animated diagram.",
+      "description": "An exact match grader fails your agent's correct answer: code graders are fast, cheap and repeatable, but brittle. An LLM judge reads the transcript against a written rubric and returns a verdict with a reason, so it can grade open-ended output, such as whether the answer is supported by what the tools returned. It is non-deterministic and sometimes wrong, so calibrate it against a sample that humans labelled, tighten the rubric where it disagrees, and use code graders where you can, a judge where you must, and humans to spot-check it.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "llm as a judge",
         "llm-as-a-judge",
