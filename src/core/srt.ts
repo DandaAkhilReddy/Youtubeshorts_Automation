@@ -31,8 +31,9 @@ const wordSet = (list: string): ReadonlySet<string> => new Set(list.split(/\s+/u
 /**
  * Words a phrase starts with: articles and other determiners, prepositions, conjunctions, subject pronouns and
  * auxiliaries ("the host", "on the same machine", "and add more servers", "they come back", "is called"). A cut before
- * one falls where a reader would pause; a cue that ends on one breaks the phrase it starts. "It" and "you" are not
- * among them: as often as not they end a phrase ("use it", "shows you").
+ * one falls where a reader would pause; a cue that ends on one breaks the phrase it starts. "It", "you" and "there"
+ * are not among them: as often as not they end a phrase ("use it", "shows you", "opens your browser there"). Before an
+ * auxiliary they start one too (`SUBJECTS`).
  */
 const OPENS_PHRASE: Partial<Record<Language, ReadonlySet<string>>> = {
   en: wordSet(`
@@ -42,7 +43,7 @@ const OPENS_PHRASE: Partial<Record<Language, ReadonlySet<string>>> = {
     toward towards
     and but or nor so yet because which who whom whose where when while if unless until since although though whether
     how why what
-    i we he she they there
+    i we he she they
     is are was were be been being am do does did has have had can cannot could will would shall should may might must`),
   hi: wordSet('और या कि जो तो लेकिन क्योंकि अगर जब'),
   te: wordSet('కానీ లేదా అంటే ఎందుకంటే'),
@@ -71,6 +72,26 @@ const LEANS_ON_PREVIOUS: Partial<Record<Language, ReadonlySet<string>>> = {
   te: wordSet('కి కు లో ని ను తో తోనే మీద మీదే నుంచి కోసం గా లాగా ద్వారా కూడా'),
 };
 
+/**
+ * English words that lean on an "of" after them: those that say how many ("none / of their code", "one / of the
+ * servers") and the first word of a compound preposition ("instead / of get order"). The number words lean on it too,
+ * and on whatever they count or name ("three / tools", "the July twenty twenty-six / spec"), unless a phrase starts
+ * after them ("server two / and server three"). A number may be written with hyphens ("twenty-six") or in digits.
+ */
+const LEANS_ON_OF = wordSet('none some all each one most any many few several both either neither half instead because out ahead regardless');
+const NUMBERS = wordSet(`
+  zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen
+  nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion`);
+
+/**
+ * English pronouns that start a clause as its subject when an auxiliary comes after them, and lean on it: "it / was
+ * issued", "they / can", "there / is". "It", "you" and "there" start a phrase only so (`OPENS_PHRASE`).
+ */
+const SUBJECTS = wordSet('i we he she they it you there');
+const AUXILIARIES = wordSet(`
+  is are was were be been being am do does did has have had can cannot could will would shall should may might must
+  don't doesn't didn't isn't aren't wasn't weren't won't wouldn't can't couldn't shouldn't haven't hasn't hadn't`);
+
 /** A word that ends a clause: with a comma, a semicolon or a colon, or a dash typed after it. */
 const CLAUSE_END = /[,;:–—-]$/u;
 const SENTENCE_END = /[.?!।]$/u;
@@ -78,6 +99,22 @@ const SENTENCE_END = /[.?!।]$/u;
 /** A word as the lists above hold it: in lower case, without the punctuation around it. The signs of its letters stay. */
 const bare = (text: string): string => text.toLowerCase().replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
 const listed = (lists: Partial<Record<Language, ReadonlySet<string>>>, word: TimedWord, language: Language): boolean => lists[language]?.has(bare(word.text)) ?? false;
+const isNumber = (word: TimedWord): boolean => /^\p{Nd}+$/u.test(bare(word.text)) || bare(word.text).split('-').every((part) => NUMBERS.has(part));
+
+/** Whether `before` is the subject of the auxiliary `after` (`SUBJECTS`). */
+const subjectOf = (before: TimedWord, after: TimedWord | undefined, language: Language): boolean =>
+  language === 'en' && after !== undefined && SUBJECTS.has(bare(before.text)) && AUXILIARIES.has(bare(after.text));
+
+/**
+ * Whether `before` leans on `after` without being in `LEANS_ON_NEXT`: a subject on its auxiliary (`SUBJECTS`), a
+ * quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`).
+ */
+function leansOn(before: TimedWord, after: TimedWord, language: Language): boolean {
+  if (language !== 'en' || /[\p{P}\p{S}]$/u.test(before.text)) return false;
+  if (subjectOf(before, after, language)) return true;
+  if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || isNumber(before);
+  return isNumber(before) && !listed(OPENS_PHRASE, after, language);
+}
 
 /**
  * What a sentence cut into cues costs: the lower, the more naturally it reads. A cut at the end of a clause is best,
@@ -86,22 +123,26 @@ const listed = (lists: Partial<Record<Language, ReadonlySet<string>>>, word: Tim
  * a scrap of a clause on its own: in English a cue of one or two words that starts or ends inside a clause ("spread /
  * their data.", "Every write / to a replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb
  * and its auxiliary, "भेजता है।", is a phrase of its own), or a clause cut so that one or two of its words stand apart
- * from the rest ("nothing; it replies / with a tool call"). Each cue costs a little, so that a sentence is cut into
- * one more cue than it needs only to avoid a bad cut, and so do cues of very different lengths.
+ * from the rest ("nothing; it replies / with a tool call"), one word worst of all ("a code comes / back, and"). Each
+ * cue costs a little, so that a sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues
+ * of very different lengths.
  */
 const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, uneven: 1 / 300} as const;
 
-/** What it costs to end a cue after `before` and start the next one with `after`. */
-function cutCost(before: TimedWord, after: TimedWord, language: Language): number {
+/** What it costs to end a cue after `before` and start the next one with `after`, the word before `next`. */
+function cutCost(before: TimedWord, after: TimedWord, next: TimedWord | undefined, language: Language): number {
   if (CLAUSE_END.test(before.text)) return COST.clause;
-  if (listed(OPENS_PHRASE, before, language) || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language)) return COST.broken;
-  return listed(OPENS_PHRASE, after, language) || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
+  if (listed(OPENS_PHRASE, before, language) || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || leansOn(before, after, language)) return COST.broken;
+  const opens = listed(OPENS_PHRASE, after, language) || subjectOf(after, next, language);
+  return opens || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
 }
 
 /**
  * One sentence as cues: the whole sentence when it fits in one, and otherwise cut where a reader would pause (`COST`),
- * into as few cues as it fits in or one more, whichever reads better. A cue holds at most `MAX_CUE_CHARS` characters
- * and is said within `MAX_CUE_SECONDS`, unless it is a single word longer than that.
+ * into as few cues as it fits in or up to two more, whichever reads best: a sentence whose clauses only fit a line
+ * each may need two more ("You sign in and approve, / a code comes back, / and the client trades it, / ..."). A cue
+ * holds at most `MAX_CUE_CHARS` characters and is said within `MAX_CUE_SECONDS`, unless it is a single word longer
+ * than that.
  */
 function cutSentence(units: readonly TimedWord[], language: Language): TimedWord[][] {
   const n = units.length;
@@ -123,6 +164,8 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
     // call") or at the start of the next ("on the same / machine, the CPU", "copies that survive / a crash, and").
     if (midClause && [to - 2, to - 3].some((at) => at >= from && endsClause(at))) cost += COST.stranded;
     if (midClause && [to, to + 1].some((at) => at < n - 1 && endsClause(at))) cost += COST.stranded;
+    // One word alone is the worst of those scraps ("a code comes / back, and the client").
+    if (midClause && to < n - 1 && endsClause(to)) cost += COST.stranded;
     return cost;
   };
 
@@ -134,7 +177,7 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
     from = to;
   }
   let best: {cost: number; starts: number[]} | null = null;
-  for (let count = fewest; count <= Math.min(n, fewest + 1); count++) {
+  for (let count = fewest; count <= Math.min(n, fewest + 2); count++) {
     // cost[m][to]: the least the first `to` units cost as m cues; start[m][to]: where the last of those cues starts.
     const cost = Array.from({length: count + 1}, () => new Array<number>(n + 1).fill(Infinity));
     const start = Array.from({length: count + 1}, () => new Array<number>(n + 1).fill(0));
@@ -143,7 +186,7 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
       for (let to = m; to <= n; to++) {
         for (let from = m - 1; from < to; from++) {
           if (cost[m - 1]![from] === Infinity || !fits(from, to)) continue;
-          const total = cost[m - 1]![from]! + cueCost(from, to, count) + (from > 0 ? cutCost(units[from - 1]!, units[from]!, language) : 0);
+          const total = cost[m - 1]![from]! + cueCost(from, to, count) + (from > 0 ? cutCost(units[from - 1]!, units[from]!, units[from + 1], language) : 0);
           if (total < cost[m]![to]!) {
             cost[m]![to] = total;
             start[m]![to] = from;
