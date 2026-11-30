@@ -131,6 +131,16 @@
             ]
           },
           {
+            "at": "puts",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "definitions",
+            "color": "blue"
+          },
+          {
             "at": "context",
             "do": "clear"
           },
@@ -181,7 +191,7 @@
         ]
       },
       "narration": {
-        "en": "You {ask}ask your app to refund order forty two. The model gets {three}three tools but {code}none of their code, so {how}how does it pick? It only sees what your app puts in its {context}context: each tool's name, {desc}description and {schema}input schema."
+        "en": "You {ask}ask your app to refund order forty two. The model gets {three}three tools but {code}none of their code, so {how}how does it pick? It only sees what your app {puts}puts in its {context}context: each tool's name, {desc}description and {schema}input schema."
       }
     },
     {
@@ -709,6 +719,14 @@
           },
           {
             "at": "words",
+            "do": "dim",
+            "ids": [
+              "server",
+              "host>server"
+            ]
+          },
+          {
+            "at": "words",
             "do": "send",
             "path": [
               "host",
@@ -739,7 +757,7 @@
         ]
       },
       "narration": {
-        "en": "So give each tool a {name}clear name, a description that says {when}when to use it and when not, and {params}unambiguous parameters, like {param}order id, not order. The model never {words}sees your code, only your words, so {right}choose them well."
+        "en": "So give each tool a {name}clear name, a description that says {when}when to use it and when not, and {params}unambiguous parameters, like {param}order ID, not order. The model never {words}sees your code, only your words, so {right}choose them well."
       }
     }
   ],
