@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
+import {sceneStartSeconds} from '../../src/core/resolve';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
+import {estimateTiming} from '../../src/core/timing';
 import {storyboardLanguages} from '../../src/core/validate';
 import {HOOK_MAX_WORDS, HOOK_MOTION_BY_S, MAX_QUIET_S} from '../../src/llm/guide';
 import {formatFindings, reviewStoryboard} from '../../src/llm/review';
@@ -391,6 +393,152 @@ describe('reviewStoryboard', () => {
     // Only the words of the stretch cut to the English's length, as the advice used to ask: the scene loses a third of
     // what they lose, and so does the stretch, which stays still for too long.
     expect(report(shares(1.3 - 0.3 * 0.35))).toMatch(/Say all of "failure" more briefly/);
+  });
+
+  it('asks for the length of the scene a still stretch runs from when it runs from a share of that scene to the next picture', () => {
+    // "calls" sends at 15% and at 50% of the scene, and "store" opens on a picture of its own. This Hindi says "calls" in
+    // twice the English's time: from the second send to the next picture nothing new happens for seconds longer than
+    // five, in Hindi only, and no marker starts or ends that stretch. It is half of "calls", however long that is said,
+    // and the pause before the next picture.
+    const hindi =
+      'App API को एक request भेजता है, और API उसका जवाब तुरंत देता है। फिर app एक और request भेजता है, और API फिर से जवाब देता है, बिना रुके, बिना थके, पूरे दिन, बार बार, लगातार, हर user के लिए।';
+    const crossShare = (calls: string): Storyboard =>
+      storyboardSchema.parse({
+        schemaVersion: 1,
+        topicId: 'cross-share',
+        title: 'Cross Share',
+        kicker: 'Probe',
+        youtube: {
+          en: {title: 'Cross share probe', description: 'Probe.', tags: ['probe'], hashtags: ['#probe']},
+          hi: {title: 'Cross share probe', description: 'Probe.', tags: ['probe'], hashtags: ['#probe']},
+        },
+        scenes: [
+          {
+            id: 'calls',
+            visual: {
+              type: 'diagram',
+              rows: [['p', 'q']],
+              nodes: [
+                {id: 'p', kind: 'client', label: 'App'},
+                {id: 'q', kind: 'server', label: 'API'},
+              ],
+              edges: [{from: 'p', to: 'q'}],
+              steps: [
+                {at: '@15%', do: 'send', path: ['p', 'q']},
+                {at: '@50%', do: 'send', path: ['p', 'q']},
+              ],
+            },
+            narration: {en: 'The app sends a request to the API, and the API answers it right away. Then it sends one more request.', hi: calls},
+          },
+          {
+            id: 'store',
+            visual: {
+              type: 'diagram',
+              rows: [['x'], ['y']],
+              nodes: [
+                {id: 'x', kind: 'database', label: 'DB'},
+                {id: 'y', kind: 'cache', label: 'Cache'},
+              ],
+              edges: [{from: 'x', to: 'y'}],
+              steps: [
+                {at: 'go', do: 'send', path: ['x', 'y']},
+                {at: 'back', do: 'send', path: ['x', 'y']},
+              ],
+            },
+            narration: {
+              en: 'Behind the API sits a database. It {go}copies hot rows into a cache, and the cache {back}answers the next read in a fraction of the time the database would take.',
+              hi: 'API के पीछे एक database है। वो hot rows को {go}cache में copy करता है, और अगली read का जवाब cache {back}तुरंत दे देता है, database से कहीं ज़्यादा तेज़।',
+            },
+          },
+        ],
+      });
+    const still = (board: Storyboard): string[] =>
+      formatFindings(reviewStoryboard(board, {languages: ['en', 'hi']}).findings)
+        .split('\n')
+        .filter((line) => line.includes('nothing new happens'));
+    const said = still(crossShare(hindi));
+    expect(said).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `^IMPROVE scenes\\[0\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+            `Say all of "calls" more briefly, in \\d+\\.\\d seconds or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\): ` +
+            `no cue marker starts or ends this stretch, which runs from 50% of "calls" to the start of "store" and shortens only as the whole of "calls" does \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+        ),
+      ),
+    ]);
+    // Followed to the letter, "calls" said in the seconds it names, whichever words are left out, the stretch ends.
+    const most = Number(/in (\d+\.\d) seconds or less/.exec(said[0]!)![1]);
+    const hindiSays = (board: Storyboard): {start: number; end: number; words: Array<{start: number}>} => estimateTiming(board, 'hi').scenes[0]!;
+    for (const leaveOut of [(words: string[]) => words.slice(0, -1), (words: string[]) => words.slice(1)]) {
+      let calls = hindi;
+      while (hindiSays(crossShare(calls)).end - hindiSays(crossShare(calls)).start > most) calls = `${leaveOut(calls.replace(/।$/, '').split(' ')).join(' ').replace(/[,।]$/, '')}।`;
+      expect(still(crossShare(calls))).toEqual([]);
+    }
+    // The advice it used to get, followed to the letter: every word before the stretch kept, and the words in it cut
+    // until they take the seconds the English takes over the stretch. The scene loses only what they lose, and the
+    // stretch, half of it, half of that: it stays still for too long.
+    const english = estimateTiming(crossShare(hindi), 'en');
+    const englishTakes = Math.max(1, Math.round(sceneStartSeconds(english, 1) - (english.scenes[0]!.start + english.scenes[0]!.end) / 2));
+    const half = hindiSays(crossShare(hindi));
+    const first = half.words.findIndex((word) => word.start >= (half.start + half.end) / 2 - 0.01);
+    let calls = hindi;
+    for (let says = hindiSays(crossShare(calls)); says.end - says.words[first]!.start > englishTakes; says = hindiSays(crossShare(calls))) {
+      calls = `${calls.replace(/।$/, '').split(' ').slice(0, -1).join(' ').replace(/[,।]$/, '')}।`;
+    }
+    expect(still(crossShare(calls))).toEqual([expect.stringMatching(/Say all of "calls" more briefly/)]);
+  });
+
+  it('asks the scenes a still stretch runs through across a cut to come nearer the English, with the pause between them at its longest', () => {
+    // From 75% of "spread" to 5% of "failure", which carries the picture on: still for seconds longer than five in this
+    // Hindi only, whose "spread" is long enough that the pauses between scenes are short. Saying the scenes more briefly
+    // leaves more time to share out, and the pause between them grows with it.
+    const across = (spread: string, failure: string): Storyboard =>
+      edit((b) => {
+        const before = b.scenes[1]!.visual;
+        if (before.type === 'diagram') before.steps = before.steps!.map((step) => (step.at === 'four' ? {...step, at: '@75%'} : step));
+        const after = b.scenes[2]!.visual;
+        if (after.type === 'diagram') after.steps = [{at: '@start', do: 'highlight', ids: ['s2'], color: 'green'}, ...after.steps!.map((step) => (step.at === 'one' ? {...step, at: '@5%'} : step))];
+        for (const language of all) {
+          b.scenes[1]!.narration[language] = b.scenes[1]!.narration[language]!.replace('{four}', '');
+          b.scenes[2]!.narration[language] = b.scenes[2]!.narration[language]!.replace('{one}', '');
+        }
+        b.scenes[1]!.narration.hi = spread;
+        b.scenes[2]!.narration.hi = failure;
+      });
+    const spread = narration('hi', undefined, 1.4).replace('{four}', '');
+    const failure = narration('hi').replace('{one}', '');
+    expect(report(across(spread, failure), ['en', 'te'])).toBe('');
+    const said = report(across(spread, failure));
+    expect(said).toMatch(
+      new RegExp(
+        `^IMPROVE scenes\\[1\\]\\.narration\\.hi: in Hindi, nothing new happens on screen for about \\d+ seconds, from \\d+s to \\d+s, while the voice says "[^"]+"\\. ` +
+          `Say all of "spread" more briefly, in \\d+\\.\\d seconds or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\), and all of "failure" in \\d+\\.\\d or less \\(it takes \\d+\\.\\d, the English \\d+\\.\\d\\): ` +
+          `no cue marker starts or ends this stretch, which runs from 75% of "spread" to 5% of "failure" and shortens only as the scenes it runs through do \\(at most ${MAX_QUIET_S} seconds without a step\\)$`,
+      ),
+    );
+    // Each comes nearer the English, and neither is asked to be shorter than the English is.
+    const asked = [...said.matchAll(/in (\d+\.\d) (?:seconds )?or less \(it takes (\d+\.\d), the English (\d+\.\d)\)/g)].map((match) => match.slice(1).map(Number) as [number, number, number]);
+    expect(asked).toHaveLength(2);
+    for (const [most, takes, englishTakes] of asked) {
+      expect(most).toBeLessThan(takes);
+      expect(most).toBeGreaterThanOrEqual(englishTakes - 0.1);
+    }
+    // Followed to the letter, the last words of each left out until it is said in the seconds it names, the stretch ends.
+    const saysFor = (board: Storyboard, scene: number): number => {
+      const says = estimateTiming(board, 'hi').scenes[scene]!;
+      return says.end - says.start;
+    };
+    const shorter = (text: string): string => `${text.replace(/\.$/, '').split(' ').slice(0, -1).join(' ').replace(/[,.]$/, '')}.`;
+    let [nowSpread, nowFailure] = [spread, failure];
+    while (saysFor(across(nowSpread, nowFailure), 1) > asked[0]![0]) nowSpread = shorter(nowSpread);
+    while (saysFor(across(nowSpread, nowFailure), 2) > asked[1]![0]) nowFailure = shorter(nowFailure);
+    expect(report(across(nowSpread, nowFailure))).toBe('');
+    // The pause between the two grew as the scenes came down: counted as it was, the stretch would not have ended.
+    const pause = (board: Storyboard): number => {
+      const says = estimateTiming(board, 'hi').scenes;
+      return says[2]!.start - says[1]!.end;
+    };
+    expect(pause(across(nowSpread, nowFailure))).toBeGreaterThan(pause(across(spread, failure)) + 0.25);
   });
 
   it('names both markers of a stretch that runs into a later scene when both can move, with the scene of the other one', () => {
