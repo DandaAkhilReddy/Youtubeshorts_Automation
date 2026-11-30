@@ -132,4 +132,20 @@ describe('buildSrt', () => {
     expect(srt).toMatch(/\d\d:\d\d:\d\d,\d\d\d --> \d\d:\d\d:\d\d,\d\d\d/);
     expect(srt).not.toContain('{');
   });
+
+  it('never makes a cue of punctuation alone: a mark typed after a space goes with its word', () => {
+    // Long enough to be split into cues by length, so a mark can come right after a cue was closed.
+    const words = 'Every request first hits the load balancer which spreads them out across servers and nobody waits'.split(' ');
+    for (const mark of ['।', '...', '—', '?']) {
+      for (let at = 0; at <= words.length; at++) {
+        const texts = [...words.slice(0, at), mark, ...words.slice(at)];
+        const what = texts.join(' ');
+        const cues = buildCues({language: 'en', source: 'estimate', scenes: [{start: 0, end: 20, cueTimes: {}, words: texts.map((text, index) => ({text, start: 1 + index * 0.35, end: 1.25 + index * 0.35}))}]});
+        for (const cue of cues) expect(cue.text, what).toMatch(/[\p{L}\p{N}]/u);
+        // Nothing is lost: the mark is on the word before it, or on the word after it when it opens the narration.
+        const joined = at === 0 ? `${mark}${words.join(' ')}` : [...words.slice(0, at - 1), `${words[at - 1]}${mark}`, ...words.slice(at)].join(' ');
+        expect(cues.map((cue) => cue.text).join(' '), what).toBe(joined);
+      }
+    }
+  });
 });
