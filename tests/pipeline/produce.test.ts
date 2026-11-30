@@ -381,4 +381,70 @@ describe('the layout checks with the recorded voice', () => {
       expect(result.warnings.join('\n')).not.toMatch(/only with the recorded|as the estimate found too/);
     }
   });
+
+  it('has nothing to add about a label crowding the estimate found when the take moves it to another leg of the way', async () => {
+    // The review's case: a message from a through the tall box b to c, and b is changed at {flip}. In the text's own
+    // timing b swells as the label comes down to it; in the take, a moment later, as the label leaves it for c.
+    const db = (id: string, label: string) => ({id, kind: 'database', label, sub: 'primary node'});
+    const crowding = (ping: boolean) =>
+      storyboardSchema.parse({
+        ...board,
+        scenes: [
+          {
+            id: 'cue',
+            visual: {
+              type: 'diagram',
+              rows: [['a', 'c'], ['b']],
+              nodes: [db('a', 'Writer'), db('b', 'Relay'), db('c', 'Reader')],
+              edges: [
+                {from: 'a', to: 'b'},
+                {from: 'b', to: 'c'},
+              ],
+              steps: [
+                {at: 'go', do: 'send', path: ['a', 'b', 'c'], label: 'write 7'},
+                {at: 'flip', do: 'set', id: 'b', color: 'amber'},
+                ...(ping ? [{at: 'flip', do: 'pulse', ids: ['b']}] : []),
+              ],
+            },
+            narration: {
+              en: 'The writer {go}{flip}sends write seven through the relay to the reader, and the reader keeps it, and that is all for now.',
+              hi: 'Writer {go}{flip}भेजता है write seven relay के ज़रिए reader तक, और reader उसे रख लेता है, बस इतना ही।',
+            },
+          },
+          board.scenes[1]!,
+        ],
+      });
+    const take = (storyboard: Parameters<typeof estimateTiming>[0]): VoiceTiming => {
+      const estimate = estimateTiming(storyboard, 'hi');
+      const [first, ...rest] = estimate.scenes;
+      return {...estimate, source: 'tts', scenes: [{...first!, cueTimes: {...first!.cueTimes, flip: first!.cueTimes.go! + 0.45}}, ...rest]};
+    };
+    const fact = 'the message label "write 7" crowds the box "b"';
+    const leg = (storyboard: Parameters<typeof estimateTiming>[0], timing: VoiceTiming): string[] =>
+      lintIssues(storyboard, {timing}).filter((issue) => issue.fact === fact).map((issue) => /^on its way from "\w" to "\w"/.exec(issue.explanation)?.[0] ?? '');
+    for (const ping of [false, true]) {
+      const crowded = crowding(ping);
+      project.writeStoryboard(crowded);
+      // The estimate and the take find it on different legs of the way.
+      expect(leg(crowded, estimateTiming(crowded, 'hi'))).toEqual(['on its way from "a" to "b"']);
+      expect(leg(crowded, take(crowded))).toEqual(['on its way from "b" to "c"']);
+
+      const {stages} = fakeStages();
+      stages.narrate = async (options) => {
+        fs.writeFileSync(options.outputFile, 'voice');
+        return {voiceFile: options.outputFile, timing: take(options.storyboard), stats: NARRATION_STATS, warnings: []};
+      };
+      const said = (await produce('cached', stages)).warnings.filter((warning) => warning.includes(fact));
+      // The estimate's warning, and from the take only what changes what the author can do: with a ping as well as the
+      // set, the take leaves the set alone to move.
+      expect(said).toEqual([
+        ...loadStoryboard(TOPIC, project.config.languages).warnings.filter((warning) => warning.includes(fact)),
+        ...(ping
+          ? [`scenes[0].visual.steps[0]: ${fact}, as the estimate found too. With the recorded Hindi voice, cue the set step that changes it about a second before or after this message, or send this message without a label.`]
+          : []),
+      ]);
+      expect(said).toHaveLength(ping ? 2 : 1);
+      expect(said.join('\n')).not.toMatch(/only with the recorded/);
+    }
+  });
 });

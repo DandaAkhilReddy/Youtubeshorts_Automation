@@ -697,7 +697,7 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
       edges: [{from: 'c2', to: 'db', both: true}],
       steps: [{at: '@40%', do: 'send', path: ['c2', 'db'], label: 'tools/list'}, ...steps],
     });
-    const crowds = 'scenes[0].visual.steps[0]: the message label "tools/list" crowds the box "db" on its way from "c2" to "db": it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment';
+    const crowds = 'scenes[0].visual.steps[0]: the message label "tools/list" crowds the box "db": on its way from "c2" to "db" it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment';
     expect(warnings(pair({at: '@40%', do: 'set', id: 'db', sub: 'run_query'}))).toEqual([
       `${crowds} when a set step changes it. Cue the set step that changes it about a second before or after this message, or send this message without a label.`,
     ]);
@@ -755,7 +755,43 @@ describe('lintStoryboard: what is drawn over what, as the scene is played', () =
     expect(warnings(hops)).toEqual([]);
     // What else swells that box as the message goes on is named, and the message itself is not.
     expect(warnings({...hops, steps: [...hops.steps!, {at: '@42%', do: 'set', id: 'b', color: 'amber'}]})).toEqual([
-      'scenes[0].visual.steps[0]: the message label "write 7" crowds the box "b" on its way from "a" to "b": it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment when a set step changes it. Cue the set step that changes it about a second before or after this message, or send this message without a label.',
+      'scenes[0].visual.steps[0]: the message label "write 7" crowds the box "b": on its way from "a" to "b" it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment when a set step changes it. Cue the set step that changes it about a second before or after this message, or send this message without a label.',
+    ]);
+  });
+
+  it('says a label crowding once on a board in several languages, whichever leg of its way it happens on in each', () => {
+    // The review's board: a message from a through the tall box b to c, and b is changed and pinged at {flip}. English
+    // says {flip} with {go}, so b swells as the label comes down to it; Hindi says it a word later, as the label leaves.
+    const db = (id: string, label: string) => ({id, kind: 'database' as const, label, sub: 'primary node'});
+    const board = story([
+      {
+        visual: {
+          type: 'diagram',
+          rows: [['a', 'c'], ['b']],
+          nodes: [db('a', 'Writer'), db('b', 'Relay'), db('c', 'Reader')],
+          edges: [
+            {from: 'a', to: 'b'},
+            {from: 'b', to: 'c'},
+          ],
+          steps: [
+            {at: 'go', do: 'send', path: ['a', 'b', 'c'], label: 'write 7'},
+            {at: 'flip', do: 'set', id: 'b', color: 'amber'},
+            {at: 'flip', do: 'pulse', ids: ['b']},
+          ],
+        },
+        narration: {
+          en: 'The writer {go}{flip}sends write seven through the relay to the reader, and the reader keeps it, and that is all for now.',
+          hi: 'Writer {go}भेजता {flip}है write seven relay के ज़रिए reader तक, और reader उसे रख लेता है, बस इतना ही।',
+        },
+      },
+    ]);
+    const leg = (options = {}): string[] => said(board, 0, options).map((warning) => /: (on its way from "\w" to "\w")/.exec(warning)?.[1] ?? warning);
+    // Each language alone names the leg it happens on in that language.
+    expect(leg({timing: estimateTiming(board, 'en')})).toEqual(['on its way from "a" to "b"']);
+    expect(leg({timing: estimateTiming(board, 'hi')})).toEqual(['on its way from "b" to "c"']);
+    // Together it is one problem, said once in words true of both: the first leg it happens on, and every cause.
+    expect(said(board)).toEqual([
+      'scenes[0].visual.steps[0]: the message label "write 7" crowds the box "b": on its way from "a" to "b" it is drawn over the edge of it while the box is drawn a little larger, as it is for a moment when a pulse step pings it and when a set step changes it. Cue the pulse step that pings it or the set step that changes it about a second before or after this message, or send this message without a label.',
     ]);
   });
 

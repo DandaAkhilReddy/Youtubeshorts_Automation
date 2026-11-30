@@ -343,11 +343,22 @@ const swellsWhen = (causes: readonly SwellCause[]): string => `as it is for a mo
 /** A scene played in one language, and what its replay found. */
 type Replay = {play: ScenePlay<ResolvedDiagram>; overlaps: readonly Overlap[]};
 
+/** A leg of a message's way: from one box to the next, and how far along its path that leg comes. */
+type Hop = {from: string; to: string; order: number};
+
+/** Which leg of its step's path a message label was on, `from` and `to`: a broadcast's label rides one leg only. */
+const hopOf = (play: ScenePlay<ResolvedDiagram>, step: number, from: string, to: string): Hop => {
+  const sent = play.visual.steps[step];
+  const order = sent?.do === 'send' ? sent.path.findIndex((id, index) => id === from && sent.path[index + 1] === to) : 0;
+  return {from, to, order: Math.max(0, order)};
+};
+
 /**
  * What the replays of a scene found that depends on when things happen, taken over all of them, so that every
  * language says the same of it: for a badge that reaches an arrow only while its box is drawn larger, the largest
  * the box was drawn, what drew it larger and whether that took the badge onto the head; for a label that meets
- * something on a box only then, what drew the box larger. Returns each overlap with those put in.
+ * something on a box only then, what drew the box larger and the first leg of the message's way it happened on.
+ * Returns each overlap with those put in.
  */
 function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagram>, overlap: Overlap) => Overlap {
   // Each language plays the steps in its own order: a step is known by where the author listed it.
@@ -357,18 +368,23 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
     if (overlap.kind === 'label crowds') return `label ${listed(overlap.step)} ${JSON.stringify(overlap.covered)}`;
     return null;
   };
-  const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean}>();
+  const most = new Map<string, {swell: number; causes: Set<SwellCause>; head: boolean; hop: Hop | null}>();
   for (const {play, overlaps} of replays) {
     for (const overlap of overlaps) {
       const key = keyOf(play, overlap);
       if (key === null || (overlap.kind !== 'badge over arrow' && overlap.kind !== 'label crowds')) continue;
-      const known = most.get(key) ?? {swell: 1, causes: new Set<SwellCause>(), head: false};
+      const known = most.get(key) ?? {swell: 1, causes: new Set<SwellCause>(), head: false, hop: null};
       most.set(key, known);
       if (overlap.kind === 'badge over arrow') {
         known.swell = Math.max(known.swell, overlap.swell);
         // Whether a badge covers an arrow at rest does not depend on when: only one that crowds it has causes.
         if (overlap.atRest) continue;
         known.head ||= overlap.part === 'head';
+      }
+      if (overlap.kind === 'label crowds') {
+        // A label can come by the same box on its way in and on its way out: whichever comes first in the path is named.
+        const hop = hopOf(play, overlap.step, overlap.from, overlap.to);
+        if (known.hop === null || hop.order < known.hop.order) known.hop = hop;
       }
       for (const cause of overlap.causes) known.causes.add(cause);
     }
@@ -378,7 +394,7 @@ function mergeSwells(replays: readonly Replay[]): (play: ScenePlay<ResolvedDiagr
     const known = key === null ? undefined : most.get(key);
     if (!known) return overlap;
     const causes = SWELL_CAUSES.filter((cause) => known.causes.has(cause));
-    if (overlap.kind === 'label crowds') return {...overlap, causes};
+    if (overlap.kind === 'label crowds') return {...overlap, causes, from: known.hop?.from ?? overlap.from, to: known.hop?.to ?? overlap.to};
     if (overlap.kind !== 'badge over arrow') return overlap;
     if (overlap.atRest) return {...overlap, swell: known.swell};
     return {...overlap, swell: known.swell, causes, part: overlap.part === 'end' && known.head ? 'head' : overlap.part};
@@ -425,12 +441,13 @@ function describeOverlaps(overlaps: readonly Overlap[], visual: ResolvedDiagram,
       case 'label crowds': {
         // Clear of it at rest: only the moment the card is drawn larger brings them together, so that is what to move.
         // With no cause, the message itself drew it larger, landing there on its way on: only the label can go.
+        // Which leg of its way that happens on depends on when, so it explains the crowding and is not part of it.
         const card = found.covered.kind === 'box' ? 'the box' : quote(found.owner);
         const own = found.causes.length === 0;
         findings.push({
           path: stepPath(found.step),
-          fact: `the message label ${quote(found.label)} crowds ${coveredName(found.covered)} on its way from ${quote(found.from)} to ${quote(found.to)}`,
-          explanation: `it is drawn over the edge of it while ${card} is drawn a little larger, ${own ? 'as it is for a moment when this message lands there on its way' : swellsWhen(found.causes)}`,
+          fact: `the message label ${quote(found.label)} crowds ${coveredName(found.covered)}`,
+          explanation: `on its way from ${quote(found.from)} to ${quote(found.to)} it is drawn over the edge of it while ${card} is drawn a little larger, ${own ? 'as it is for a moment after this message lands there' : swellsWhen(found.causes)}`,
           advice: own
             ? 'Send this message without a label, or say it with a note.'
             : `Cue ${listOf(found.causes.map((cause) => SWELL_STEPS[cause]), 'or')} about a second before or after this message, or send this message without a label.`,
