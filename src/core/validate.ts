@@ -308,11 +308,11 @@ export type CheckOptions = {
    */
   pace?: PaceOf;
   /**
-   * Which narrations are voiced already. The estimate is for a narration still to be voiced: once there is a take, the
-   * take says whether it fits (NarrationTooLongError when it is laid on the timeline, src/render/verify.ts on the
-   * finished file), so a voiced narration the estimate finds too long is warned about, not refused. A pace measured
-   * after it was voiced changes no take. Without it, every narration is still to be voiced. src/pipeline/inspect.ts
-   * gives the ones whose video is out (`publishedNarrations`).
+   * Which narrations are voiced already, as they stand. The estimate is for a narration still to be voiced: once there
+   * is a take, the take says whether it fits (NarrationTooLongError when it is laid on the timeline,
+   * src/render/verify.ts on the finished file), so a voiced narration the estimate finds too long is warned about, not
+   * refused. A pace measured after it was voiced changes no take. Without it, every narration is still to be voiced.
+   * src/pipeline/inspect.ts gives the ones its video's records count as voiced (`voicedNarrations`).
    */
   voiced?: VoicedOf;
 };

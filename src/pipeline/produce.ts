@@ -28,7 +28,7 @@ import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '..
 import {PersonaError, narrationPace, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
-import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, publishedNarrations, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
+import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, voicedNarrations, type InspectOptions, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
@@ -208,9 +208,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
 
   stage('storyboard');
   // A narration made from its recorded take is held to that take, not to the estimate (`voiced`): a pace measured
-  // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated.
-  const published = publishedNarrations();
-  const voiced: VoicedOf = (board, other) => (other === language && narrated ? options.voice === 'cached' || takeRecorded(board, language, config) : published(board, other));
+  // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated,
+  // and so is one whose video is out but which is too long even at its language's own rate (`voicedNarrations`).
+  const records = voicedNarrations();
+  const voiced: VoicedOf = (board, other) => (other === language && narrated ? options.voice === 'cached' || takeRecorded(board, language, config) : records(board, other));
   const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);

@@ -338,4 +338,46 @@ describe('a pace written after a narration was voiced', () => {
     // A caller that makes the narration again from nothing names it as still to be voiced.
     expect(telugu(inspectStoryboard(sampleStoryboard(), LANGUAGES, {voiced: () => false}).issues)).toEqual([expect.objectContaining({level: 'error'})]);
   });
+
+  it('still refuses a narration edited after its video went out, when it is too long even at its language\'s own rate', () => {
+    // Handed over in English, then every English scene said twice: never voiced like this, and too long at any pace,
+    // even at the English rate, which no pace is written for here.
+    fs.writeFileSync(PATHS.manualPosts, JSON.stringify({posts: [{date: '2026-11-30', topicId: TOPIC, language: 'en', episode: 1, title: 'Load Balancing explained in 59 seconds'}]}));
+    const edited = sampleStoryboard();
+    for (const scene of edited.scenes) scene.narration.en = `${scene.narration.en} ${scene.narration.en.replace(/\{[^}]*\}/gu, '')}`;
+    project.writeStoryboard(edited);
+    const english = (issues: readonly {path: string}[]) => issues.filter((issue) => issue.path === 'narration.en');
+    const inspection = inspectStoryboard(edited, LANGUAGES);
+    expect(inspection.ok).toBe(false);
+    expect(english(inspection.issues)).toEqual([expect.objectContaining({level: 'error', message: expect.stringMatching(/^English narration is estimated at \d+s; at most \d+s fits\. Cut about \d+% of the words\.$/)})]);
+    // As validate, the MCP tools, the topic listings and the daily job's choice of topic see it.
+    expect(storyboardStatus(TOPIC, LANGUAGES)).toMatchObject({valid: false, readyForDaily: false});
+    // Read by a slower voice it is refused the same way: no pace made it too long.
+    project.config.voice.voices.en = {...project.config.voice.voices.en, pace: 0.8};
+    project.writeConfig(project.config);
+    expect(english(inspectStoryboard(edited, LANGUAGES).issues)).toEqual([expect.objectContaining({level: 'error', message: expect.stringMatching(/at the pace of its voice \(0\.8 times the English rate\); at most \d+s fits\. Cut about/)})]);
+  });
+
+  it('keeps the videos handed over in the clone\'s voice validating, at its pace and at a slower one measured later', () => {
+    // The channel as it runs now: English only, in a clone measured at 0.9, and three videos handed over to be uploaded
+    // by hand. Their narrations fit at the English rate; the pace is what makes the estimate of each long.
+    const handed = ['load-balancing', 'what-is-mcp', 'mcp-host-client-server'];
+    project.config.languages = ['en'];
+    project.config.voice.voices.en = {...project.config.voice.voices.en, pace: 0.9, clone: true};
+    project.writeConfig(project.config);
+    const boards = handed.map((id) => storyboardSchema.parse(JSON.parse(fs.readFileSync(`content/storyboards/${id}.json`, 'utf8'))));
+    fs.writeFileSync(PATHS.manualPosts, JSON.stringify({posts: boards.map((board, index) => ({date: '2026-11-30', topicId: board.topicId, language: 'en', episode: index + 1, title: board.youtube.en.title}))}));
+    for (const board of boards) {
+      expect(estimateSpeechSeconds(board, 'en'), board.topicId).toBeLessThan(57 * 1.07);
+      expect(inspectStoryboard(board, ['en']).ok, board.topicId).toBe(true);
+    }
+    // Measured slower later: each is estimated too long now, and is warned about, not refused, being voiced already.
+    project.config.voice.voices.en = {...project.config.voice.voices.en, pace: 0.8};
+    project.writeConfig(project.config);
+    for (const board of boards) {
+      const inspection = inspectStoryboard(board, ['en']);
+      expect(inspection.ok, board.topicId).toBe(true);
+      expect(inspection.issues.filter((issue) => issue.path === 'narration.en'), board.topicId).toEqual([expect.objectContaining({level: 'warning', message: expect.stringContaining('It is voiced already')})]);
+    }
+  });
 });

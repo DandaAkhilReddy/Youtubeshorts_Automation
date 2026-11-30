@@ -11,9 +11,10 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
-import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
+import {estimateSpeechSeconds, estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type VoicedOf} from '../core/validate';
 import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
@@ -31,8 +32,8 @@ import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
  * timing of the layout checks go by. Without it, the channel's (`channelPace`), for the same reason.
  *
  * `voiced` says which narrations are voiced already, which the length estimate is not for (src/core/validate.ts).
- * Without it, those whose video is out (`publishedNarrations`), so that no caller refuses a published video's
- * narration for a pace written after it was voiced. Producing or uploading from a take of the narration names it.
+ * Without it, those the records of their video count (`voicedNarrations`), so that no caller refuses a published
+ * video's narration for a pace written after it was voiced. Producing or uploading from a take of the narration names it.
  */
 export type InspectOptions = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf};
 
@@ -60,12 +61,23 @@ export function publishedNarrations(): VoicedOf {
 }
 
 /**
- * The published narrations and, besides them, the one in `language`, which the caller makes or uploads from its take:
- * a video being uploaded was made from it, and a recorded take is reused rather than voiced again.
+ * The narrations voiced as they stand, as far as those records can tell: the published ones (`published`) that fit
+ * at their language's own rate. The records keep no copy of the text, so a narration edited after its video went out
+ * looks published too. What a voiced narration may be forgiven is an overrun the pace of its voice makes, a pace
+ * measured after it was voiced; one too long even at its language's own rate was not made so by any pace, is most
+ * likely such an edit, and is held to the estimate like any narration still to be voiced.
+ */
+export function voicedNarrations(published: VoicedOf = publishedNarrations()): VoicedOf {
+  return (storyboard, language) => published(storyboard, language) && estimateSpeechSeconds(storyboard, language) <= MAX_VOICE_S * MAX_TEMPO;
+}
+
+/**
+ * The narrations the records count as voiced (`voicedNarrations`) and, besides them, the one in `language`, which the
+ * caller uploads the video of: that video was made from it as it stands.
  */
 export function voicedWith(language: Language): VoicedOf {
-  const published = publishedNarrations();
-  return (storyboard, other) => other === language || published(storyboard, other);
+  const voiced = voicedNarrations();
+  return (storyboard, other) => other === language || voiced(storyboard, other);
 }
 
 export type Inspection = {
@@ -93,7 +105,7 @@ export type Inspection = {
  */
 export function inspectStoryboard(input: unknown, languages: readonly Language[], options: InspectOptions = {}): Inspection {
   const pace = options.pace ?? channelPace();
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? publishedNarrations()});
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations()});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
