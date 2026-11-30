@@ -119,6 +119,20 @@ describe('a storyboard that names a narrator the config cannot voice', () => {
     expect(validated.json.valid).toBe(true);
     expect(validated.json.summary).toMatch(/WARNING persona\.en: .*already published/);
   });
+
+  it('is invalid and not ready in the topic listings too, as get_storyboard and validate say', async () => {
+    project.writeStoryboard(narratedBy({en: 'ghost'}));
+    expect((await call('get_storyboard', {topicId: TOPIC})).json).toMatchObject({valid: false, readyForDaily: false});
+    // An agent told "ready for the daily job" would hand the daily run a topic whose English stops at the voice stage every day.
+    expect((await call('next_topic')).json).toMatchObject({id: TOPIC, hasStoryboard: true, storyboardValid: false, readyForDaily: false});
+    const listed = (await call('list_topics')).json.topics as Array<Record<string, unknown>>;
+    expect(listed.find((row) => row.id === TOPIC)).toMatchObject({hasStoryboard: true, storyboardValid: false, readyForDaily: false});
+
+    // Once the English video is out, the retired persona is only a warning there as well.
+    saveLedger({published: [{topicId: TOPIC, language: 'en', videoId: 'v1', url: 'https://youtu.be/v1', channelId: null, privacyStatus: 'private', publishedAt: '2026-11-01T12:00:00Z'}]});
+    expect((await call('next_topic')).json).toMatchObject({id: TOPIC, storyboardValid: true, readyForDaily: true});
+    expect(((await call('list_topics')).json.topics as Array<Record<string, unknown>>).find((row) => row.id === TOPIC)).toMatchObject({storyboardValid: true, readyForDaily: true});
+  });
 });
 
 describe('words no tone allows', () => {

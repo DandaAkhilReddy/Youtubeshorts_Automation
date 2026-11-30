@@ -93,6 +93,21 @@ describe('storyboardStatus', () => {
       project.remove();
     }
   });
+
+  it('agrees with validate about a narrator the config cannot voice: invalid until the language is published, then a warning only', () => {
+    const project = scratchProject();
+    try {
+      project.writeStoryboard({...sampleStoryboard(), persona: {en: 'ghost'}});
+      expect(storyboardStatus(TOPIC, ALL)).toEqual({hasStoryboard: true, valid: false, missingLanguages: [], readyForDaily: false});
+      fs.writeFileSync(
+        path.join(project.root, 'content', 'ledger.json'),
+        JSON.stringify({published: [{topicId: TOPIC, language: 'en', videoId: 'v1', url: 'https://youtu.be/v1', channelId: null, privacyStatus: 'private', publishedAt: '2026-11-01T12:00:00Z'}]}),
+      );
+      expect(storyboardStatus(TOPIC, ALL)).toEqual({hasStoryboard: true, valid: true, missingLanguages: [], readyForDaily: true});
+    } finally {
+      project.remove();
+    }
+  });
 });
 
 describe('previewTiming', () => {

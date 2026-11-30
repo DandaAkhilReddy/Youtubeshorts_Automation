@@ -15,10 +15,12 @@ import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
+import {withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {stageFor, type Rect} from '../video/theme';
 import {loadConfig} from './config';
 import {storyboardPath} from './paths';
+import {loadLedger} from './topics';
 
 /**
  * How a storyboard is checked. `stage` is the stage its video draws diagrams on. Without it, the channel's
@@ -116,12 +118,19 @@ export type StoryboardStatus = {
   readyForDaily: boolean;
 };
 
-/** The state of a topic's storyboard file, for listings. Never throws: a file that cannot be read counts as invalid. */
+/**
+ * The state of a topic's storyboard file, for listings (`yts topics`, the MCP tools list_topics and next_topic).
+ * Never throws: a file that cannot be read counts as invalid.
+ *
+ * It is the state `validate` reports: the narrators the storyboard names are checked against config/channel.json
+ * and the ledger as they are now (`withPersonaProblems`), so a storyboard whose narrator the config cannot voice
+ * is not called ready here while validate refuses it.
+ */
 export function storyboardStatus(topicId: string, languages: readonly Language[], options: InspectOptions = {}): StoryboardStatus {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) return {hasStoryboard: false, valid: null, missingLanguages: [], readyForDaily: false};
   try {
-    const inspection = inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options);
+    const inspection = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options), loadConfig(), loadLedger());
     return {hasStoryboard: true, valid: inspection.ok, missingLanguages: inspection.missingLanguages, readyForDaily: inspection.readyForDaily};
   } catch {
     return {hasStoryboard: true, valid: false, missingLanguages: [], readyForDaily: false};
