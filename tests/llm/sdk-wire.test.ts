@@ -10,6 +10,11 @@ import {createLlmClient} from '../../src/llm/client';
 import {LlmRefusalError} from '../../src/llm/errors';
 import {shortenNarration} from '../../src/llm/generate';
 import {config, generateStoryboard, languagePack, narration, narrationReply, storyboard, topic} from './fixtures';
+import {useTestChannel} from '../pipeline/project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 type Captured = {url: string; headers: Headers; body: Record<string, unknown>};
 type Canned = {text: string; stop?: string; details?: unknown};

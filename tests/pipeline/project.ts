@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {afterAll, beforeAll} from 'vitest';
 import type {Language} from '../../src/core/languages';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
@@ -48,12 +49,81 @@ export function onlyLanguages(storyboard: Storyboard, languages: readonly Langua
   });
 }
 
+const NO_CHANNEL = {channelId: null, playlistId: null, handle: null};
+
+/**
+ * The channel the tests are written for, whatever config/channel.json says today: all three languages, each with a
+ * stock voice that is not a clone and has no measured pace, the `roast` persona speaking with those voices and no
+ * rotation picking it, burned-in captions and the synthetic content label off, review mode. config/channel.json is
+ * the owner's to change (one language, their own cloned voice, a pace, a rotation, captions), and none of that may
+ * change what a test finds: a test about one of these settings sets it on its own copy, and the few tests of the
+ * committed file itself read that file.
+ */
+const TEST_CHANNEL = {
+  brand: {seriesName: 'SYSTEM DESIGN · 59s', endCard: 'One concept a day. Follow.', accent: 'cyan', burnCaptions: false, template: 'sketch', watermark: 'agentchains.ai'},
+  languages: ['en', 'hi', 'te'],
+  voice: {
+    model: 'eleven_v4',
+    stability: 0.5,
+    similarityBoost: 0.75,
+    seed: 59,
+    voices: {en: {id: 'voice-default-en', name: 'Mark'}, hi: {id: 'voice-default-hi', name: 'Bunty'}, te: {id: 'voice-default-te', name: 'Srinu'}},
+    personas: [
+      {
+        id: 'roast',
+        name: 'The Roaster',
+        tone: 'roast',
+        style: 'A tired, funny staff engineer in a code review: deadpan, quick, a little smug about having seen this outage before. A short jab wherever the picture earns one, then the proper explanation.',
+        voices: {en: {}, hi: {}, te: {}},
+      },
+    ],
+  },
+  audio: {music: 'pad', musicGainDb: -16, targetLufs: -14},
+  youtube: {
+    privacyStatus: 'private',
+    publishAfterHours: null,
+    categoryId: '27',
+    containsSyntheticMedia: false,
+    notifySubscribers: true,
+    uploadCaptions: true,
+    channels: {en: NO_CHANNEL, hi: NO_CHANNEL, te: NO_CHANNEL},
+  },
+  llm: {provider: 'anthropic', model: 'test-model', effort: 'high'},
+  mode: 'review',
+  schedule: {timezone: 'Asia/Kolkata', weekStartsOn: 'monday', perChannelPerDay: 1, publishAt: {en: '20:30', hi: '19:00', te: '19:30'}, autoApprove: false, uploadAheadHours: 36, minLeadMinutes: 20, reserved: []},
+  storage: {backend: 'onedrive', root: 'YouTube Shorts', localDir: 'out/storage', onedrive: {auth: 'delegated', tenant: 'consumers', drive: 'me'}},
+  quota: {unitsPerDay: 10000, uploadsPerDay: 100, unitsPerVideo: 460, unitsPerCheck: 1},
+};
+
+/** A fresh copy of the channel the tests are written for (TEST_CHANNEL), to change as a test needs. */
+export const testConfig = (): Config => configSchema.parse(structuredClone(TEST_CHANNEL));
+
+/**
+ * For a test file whose code reads config/channel.json itself: the checks of a storyboard take the channel's pace
+ * and stage from it when no caller names them (src/pipeline/inspect.ts), and the script writer runs them. While the
+ * file's tests run, that file, and only it, is the channel the tests are written for (`testConfig`).
+ */
+export function useTestChannel(): void {
+  let restore = (): void => {};
+  beforeAll(() => {
+    const original = PATHS.config;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-channel-'));
+    const file = path.join(dir, 'channel.json');
+    fs.writeFileSync(file, JSON.stringify(testConfig()));
+    Object.assign(PATHS, {config: file});
+    restore = () => {
+      Object.assign(PATHS, {config: original});
+      fs.rmSync(dir, {recursive: true, force: true});
+    };
+  });
+  afterAll(() => restore());
+}
+
 export type ScratchProject = {
   root: string;
   /**
-   * The committed configuration, to adjust per test, with burned-in captions and YouTube's synthetic content
-   * setting off whatever the owner chose: the tests are written for a channel without them, and a test about them
-   * turns them on itself. Also written to the project's config/channel.json.
+   * The channel the tests are written for (`testConfig`), to adjust per test, whatever config/channel.json says:
+   * a test about a setting the owner may change sets it itself. Also written to the project's config/channel.json.
    */
   config: Config;
   writeConfig(config: Config): void;
@@ -64,12 +134,7 @@ export type ScratchProject = {
 
 export function scratchProject(): ScratchProject {
   const original = {...PATHS};
-  const config = configSchema.parse(JSON.parse(fs.readFileSync(original.config, 'utf8')));
-  // brand.burnCaptions is the owner's switch: turning it on must not change what the tests of the pipeline find.
-  config.brand.burnCaptions = false;
-  // So is youtube.containsSyntheticMedia, which the channel narrated in the owner's clone has on: the tests of the
-  // clone label show that a voice marked as a clone is labelled whatever this setting says, so it starts off.
-  config.youtube.containsSyntheticMedia = false;
+  const config = testConfig();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-project-'));
   Object.assign(PATHS, projectPaths(root));
   fs.mkdirSync(PATHS.storyboards, {recursive: true});

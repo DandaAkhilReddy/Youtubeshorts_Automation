@@ -14,22 +14,23 @@ import {ESTIMATED_PAUSE_S, estimateSpeechSeconds, estimateTiming} from '../../sr
 import {checkStoryboard} from '../../src/core/validate';
 import {narrationBudget} from '../../src/llm/budget';
 import {reviewStoryboard} from '../../src/llm/review';
-import {configSchema, loadConfig, type Config} from '../../src/pipeline/config';
+import {configSchema, type Config} from '../../src/pipeline/config';
 import {inspectStoryboard} from '../../src/pipeline/inspect';
 import type {TtsRequest} from '../../src/tts/elevenlabs';
 import {describePaces, measurePaces, takeSpeech} from '../../src/tts/pace';
 import {narrationPace, narratorFor, paceOf} from '../../src/tts/persona';
 import {buildNarrationScript} from '../../src/tts/take';
 import {lintStoryboard} from '../../src/video/lint';
+import {scratchProject, testConfig} from '../pipeline/project';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-pace-'));
 afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
 
 const sample = (): Storyboard => storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
 
-/** The committed config with a voice section of the test's own: fixed voices, no personas, no rotation. */
+/** The channel the tests are written for, with a voice section of the test's own: fixed voices, no personas, no rotation. */
 const base: Config = configSchema.parse({
-  ...loadConfig(),
+  ...testConfig(),
   voice: {
     model: 'eleven_v4',
     stability: 0.5,
@@ -193,9 +194,19 @@ describe('a voice with a pace of its own', () => {
   it('is what inspectStoryboard, the layout checks and a preview estimate with, for the narrator the storyboard names', () => {
     const board = sample();
     const project = slowEnglish();
-    // The channel's pace comes from config/channel.json, as the stage does; a caller can name one for a config of its own.
+    // A caller can name the pace of a config of its own.
     expect(inspectStoryboard(board, ['en'], {pace: paceOf(project)}).ok).toBe(false);
-    expect(inspectStoryboard(board, ['en']).ok).toBe(true);
+    // Without one, the channel's pace is read from config/channel.json, as the stage is: here a scratch project's, so
+    // that the pace the owner gives a voice changes nothing in this test. A voice at its language's rate, then a slow one.
+    const scratch = scratchProject();
+    try {
+      expect(inspectStoryboard(board, ['en']).ok).toBe(true);
+      expect(reviewStoryboard(board, {languages: ['en']}).findings.filter((finding) => finding.path === 'narration.en')).toEqual([]);
+      scratch.writeConfig(project);
+      expect(inspectStoryboard(board, ['en']).ok).toBe(false);
+    } finally {
+      scratch.remove();
+    }
     const slow = estimateTiming(board, 'en', 0.8);
     const even = estimateTiming(board, 'en');
     expect(slow.scenes.at(-1)!.end).toBeGreaterThan(even.scenes.at(-1)!.end);
@@ -204,6 +215,5 @@ describe('a voice with a pace of its own', () => {
     // And the writer's review sends the same words back as too long for that voice.
     const review = reviewStoryboard(board, {languages: ['en'], pace: () => 0.8});
     expect(review.findings).toContainEqual(expect.objectContaining({severity: 'error', path: 'narration.en', message: expect.stringContaining('at the pace of its voice (0.8 times the English rate)')}));
-    expect(reviewStoryboard(board, {languages: ['en']}).findings.filter((finding) => finding.path === 'narration.en')).toEqual([]);
   });
 });

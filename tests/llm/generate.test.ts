@@ -8,6 +8,11 @@ import {LlmRefusalError, LlmRequestError, StoryboardGenerationError} from '../..
 import {MAX_REPAIR_ROUNDS, parseJsonReply, shortenNarration} from '../../src/llm/generate';
 import {storyboardGuide} from '../../src/llm/guide';
 import {HOOK, config, fakeClient, generateStoryboard, languagePack, narration, narrationReply, narrationWithMovedCue, sceneIds, storyboard, systemText, topic, userText} from './fixtures';
+import {useTestChannel} from '../pipeline/project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 afterEach(() => {
   vi.unstubAllEnvs();

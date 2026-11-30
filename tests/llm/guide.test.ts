@@ -39,6 +39,11 @@ import {layoutSequence} from '../../src/video/scenes/sequence/layout';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 import {GUIDE_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {storyboard} from './fixtures';
+import {useTestChannel} from '../pipeline/project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 const stepNames = (union: z.ZodType): string[] => {
   const json = z.toJSONSchema(union) as {oneOf?: Array<{properties: {do: {const: string}}}>; anyOf?: Array<{properties: {do: {const: string}}}>};

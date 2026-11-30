@@ -9,7 +9,11 @@ import {estimateTiming} from '../../src/core/timing';
 import type {Issue} from '../../src/core/validate';
 import {formatInspection, inspectStoryboard, missingLanguagesNote, narrationFingerprint, previewTiming, storyboardStatus, type SavedTiming, type VoiceNow} from '../../src/pipeline/inspect';
 import {lintStoryboard} from '../../src/video/lint';
-import {TOPIC, onlyLanguages, sampleStoryboard, scratchProject} from './project';
+import {TOPIC, onlyLanguages, sampleStoryboard, scratchProject, useTestChannel} from './project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 // What the layout checks find is their own business. Here they are given findings to hand over.
 vi.mock('../../src/video/lint', () => ({lintStoryboard: vi.fn((): Issue[] => [])}));

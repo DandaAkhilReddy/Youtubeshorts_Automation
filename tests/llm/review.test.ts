@@ -5,6 +5,11 @@ import {storyboardLanguages} from '../../src/core/validate';
 import {HOOK_MAX_WORDS, HOOK_MOTION_BY_S, MAX_QUIET_S} from '../../src/llm/guide';
 import {formatFindings, reviewStoryboard} from '../../src/llm/review';
 import {narration, narrationWithMovedCue, storyboard} from './fixtures';
+import {useTestChannel} from '../pipeline/project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 const all = ['en', 'hi', 'te'] as const;
 const report = (board: unknown, languages: ReadonlyArray<'en' | 'hi' | 'te'> = all, recentTitles: string[] = []): string =>

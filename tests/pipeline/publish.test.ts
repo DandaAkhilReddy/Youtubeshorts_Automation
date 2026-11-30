@@ -11,10 +11,10 @@ import {produceShort, type ProduceReport} from '../../src/pipeline/produce';
 import {loadLedger} from '../../src/pipeline/topics';
 import {YoutubeError} from '../../src/youtube/errors';
 import {CHANNEL, NEW_VIDEO_ID, fakeYoutube} from '../youtube/fake';
-import {TOPIC, fakeStages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
+import {TOPIC, fakeStages, sampleStoryboard, scratchProject, testConfig, type ScratchProject} from './project';
 
-/** The look the committed configuration gives the channel, which the videos made in beforeEach are drawn in. */
-const CHANNEL_TEMPLATE = JSON.parse(fs.readFileSync(new URL('../../config/channel.json', import.meta.url), 'utf8')).brand.template as string;
+/** The look of the channel the tests are written for, which the videos made in beforeEach are drawn in. */
+const CHANNEL_TEMPLATE = testConfig().brand.template;
 
 const ENV = {YT_CLIENT_ID: 'client-id', YT_CLIENT_SECRET: 'client-secret', YT_REFRESH_TOKEN_TE: 'refresh-token'};
 

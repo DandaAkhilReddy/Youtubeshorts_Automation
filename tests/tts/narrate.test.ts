@@ -11,15 +11,15 @@ import {afterAll, describe, expect, it} from 'vitest';
 import {writeWav} from '../../src/audio/pcm';
 import {SAMPLE_RATE, TOTAL_SAMPLES} from '../../src/core/constants';
 import {storyboardSchema} from '../../src/core/storyboard';
-import {loadConfig} from '../../src/pipeline/config';
 import type {Alignment, TtsTake} from '../../src/tts/elevenlabs';
 import {IncompleteTakeError, narrate, narrationCost, voiceTrackProblem, type VoiceService} from '../../src/tts/narrate';
 import {buildNarrationScript} from '../../src/tts/take';
-import {takeFolderName} from '../pipeline/project';
+import {takeFolderName, testConfig} from '../pipeline/project';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const sample = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
-const config = loadConfig();
+// The channel the tests are written for: the voices, model and settings the owner chooses change nothing here.
+const config = testConfig();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-narrate-'));
 afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
 

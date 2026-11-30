@@ -7,6 +7,11 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Issue} from '../../src/core/validate';
 import {lintStoryboard} from '../../src/video/lint';
 import {addNarrationLanguages, config, fakeClient, generateStoryboard, languagePack, storyboard, topic, userText} from '../llm/fixtures';
+import {useTestChannel} from './project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 // What the layout checks look for is not the subject here, only where their findings go.
 vi.mock('../../src/video/lint', () => ({lintStoryboard: vi.fn((): Issue[] => [])}));

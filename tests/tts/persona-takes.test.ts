@@ -16,17 +16,17 @@ import {writeWav} from '../../src/audio/pcm';
 import {SAMPLE_RATE} from '../../src/core/constants';
 import type {Language} from '../../src/core/languages';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
-import {configSchema, loadConfig, type Config} from '../../src/pipeline/config';
+import {configSchema, type Config} from '../../src/pipeline/config';
 import {findCachedTake, takeCacheKey, type Alignment, type TtsRequest, type TtsTake} from '../../src/tts/elevenlabs';
 import {narrate, narrationCost, type VoiceService} from '../../src/tts/narrate';
 import {PersonaError, castPersona} from '../../src/tts/persona';
 import {buildNarrationScript} from '../../src/tts/take';
-import {takeFolderName} from '../pipeline/project';
+import {takeFolderName, testConfig} from '../pipeline/project';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
-/** The committed config with a voice section of the test's own: no personas, no rotation, fixed voices and settings. */
+/** The channel the tests are written for, with a voice section of the test's own: no personas, no rotation, fixed voices and settings. */
 const base: Config = configSchema.parse({
-  ...loadConfig(),
+  ...testConfig(),
   voice: {
     model: 'eleven_v4',
     stability: 0.5,

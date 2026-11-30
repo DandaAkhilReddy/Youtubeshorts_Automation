@@ -19,6 +19,11 @@ import {reviewStoryboard} from '../../src/llm/review';
 import {EVERY_TONE, TONES, TONE_IDS} from '../../src/llm/tone';
 import {PersonaError, narratorFor, storyboardNarrator} from '../../src/tts/persona';
 import {DAY, config as baseConfig, fakeClient, languagePack, narration, narrationReply, storyboard, systemText, topic, userText} from './fixtures';
+import {useTestChannel} from '../pipeline/project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 const ROAST = {
   id: 'roast',

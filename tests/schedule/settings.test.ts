@@ -3,14 +3,17 @@
  * refused for.
  */
 import {describe, expect, it} from 'vitest';
-import {loadConfig} from '../../src/pipeline/config';
+import {configSchema, loadConfig} from '../../src/pipeline/config';
 import {comingWeek} from '../../src/schedule/plan';
 import {reservationFor, reservedCells, scheduleSchema, storageSchema} from '../../src/schedule/settings';
+import {testConfig} from '../pipeline/project';
 
 describe('schedule settings', () => {
   it('keeps no slot free unless the owner names one', () => {
     expect(scheduleSchema.parse({}).reserved).toEqual([]);
-    expect(loadConfig().schedule.reserved).toEqual([]);
+    // Nor does a whole config that names none. Not the committed one: which slots to keep free is the owner's choice.
+    const {reserved: _reserved, ...schedule} = testConfig().schedule;
+    expect(configSchema.parse({...testConfig(), schedule}).schedule.reserved).toEqual([]);
   });
 
   it('reads a slot kept free for the owner, and finds it by day, video and channel', () => {

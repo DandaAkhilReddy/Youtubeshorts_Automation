@@ -35,14 +35,23 @@ import {
   withPersonas,
   type CastInput,
 } from '../../src/tts/persona';
+import {testConfig, useTestChannel} from '../pipeline/project';
+
+// What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
+// the channel the tests are written for, not the owner's.
+useTestChannel();
 
 /** config/channel.json as committed, for the one test that checks it against the committed storyboards. */
 const shipped = loadConfig();
 
-/** The committed config without personas and rotation: what every other test builds on. */
+/**
+ * The channel the tests are written for, without personas and rotation: what every other test builds on. Not the
+ * committed config, whose voices the owner may mark as a clone or give a pace.
+ */
 const base: Config = (() => {
-  const {personas: _personas, rotation: _rotation, ...voice} = shipped.voice;
-  return {...shipped, voice};
+  const channel = testConfig();
+  const {personas: _personas, rotation: _rotation, ...voice} = channel.voice;
+  return {...channel, voice};
 })();
 
 /** A roast persona with English and Hindi voices and no Telugu one. */
