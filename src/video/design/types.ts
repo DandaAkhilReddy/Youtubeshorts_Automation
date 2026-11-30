@@ -192,7 +192,7 @@ export type FailMarkProps = {
 export type KeyLabelProps = {
   box: Box;
   text: string;
-  /** Every key label of the scene: a design sets them alike. */
+  /** Every key label of the picture, in this scene and in every scene that draws it with this one: a design sets them alike. */
   texts: readonly string[];
   /** Its colour now: no owner's, then its owner's. */
   color: string;
@@ -222,7 +222,7 @@ export type LogCellProps = {
   cell: CellState;
   /** The size every entry of the scene is set at, and its letter spacing. */
   type: {size: number; tracking: number};
-  /** Every entry the scene writes: a design sets them alike. */
+  /** Every entry the picture writes, in this scene and in every scene that draws it with this one: a design sets them alike. */
   texts: readonly string[];
   /** 0 to 1: an append found the lane full and was turned away here. */
   warn: number;

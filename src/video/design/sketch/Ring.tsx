@@ -6,9 +6,9 @@ import {canDraw, fitFontSize, textWidth} from '../../kit/text';
 import {mix} from '../../templates/surfaces';
 import {TYPE, theme} from '../../theme';
 import type {KeyLabelProps, TallyProps} from '../types';
-import {HAND_LEAST, INK_REACH, handAlike, type HandSetting} from './faces';
-import {boilOf, drawn, handDash} from './hand';
-import {Words, cornerRadius, insideLoop, loopReach, sheet, wordsReach} from './Writing';
+import {HAND_LEAST, INK_REACH, handAlike, inkReach, type HandSetting} from './faces';
+import {boilOf, drawn, handDash, type Stroke} from './hand';
+import {MIDDLE, Words, insideLoop, loopInset, loopReach, sheet, wordsReach} from './Writing';
 
 /*
  * The hash ring on the whiteboard: each key's label written in its colour and circled with the same marker, and
@@ -30,12 +30,26 @@ export const KEY_LIT = 0.6;
 const THIN_LOOP: LoopStyle = {width: 1.8, bow: 0.35, jitter: 0.3, overshoot: 14, close: 0.2};
 
 /**
+ * Where a key's words sit in its box: how far below the box's middle `Words` is handed their middle, and how far
+ * their ink can reach from the box's middle, up or down, in px. Handwriting sits on its middle line, as every
+ * written piece does. A key set as measured is centred on the ink of the technical font instead, much as the first
+ * design centres it: that face reaches far above its small letters and hardly below its baseline (`INK_REACH`), so
+ * on the handwriting's middle line it would sit high in its box and leave a loop no room above it (in a 44 px box
+ * at 26 px, 5.88 px where the thinnest loop needs 5.9).
+ */
+export function keyPlace(set: HandSetting, text: string): {shift: number; reach: number} {
+  if (set.hand) return {shift: 0, reach: wordsReach(set, [text])};
+  const ink = inkReach([text], set.metrics);
+  return {shift: ((ink.up - ink.down) / 2 - MIDDLE) * set.size, reach: ((ink.up + ink.down) / 2) * set.size};
+}
+
+/**
  * The loop for a key's label set as `set` in a box `h` tall, and how much bolder it may go while lit: laid out for
  * its boldest stroke, so that however lit, its ink stays in the box and a pixel clear of the highest and lowest
- * ink any text can have (`wordsReach`).
+ * ink any text can have where the key's words sit (`keyPlace`).
  */
 export function keyLoop(h: number, set: HandSetting, text: string): {style: LoopStyle; lit: number} | null {
-  const room = h / 2 - wordsReach(set, [text]);
+  const room = h / 2 - keyPlace(set, text).reach;
   const bold = {...KEY_LOOP, width: KEY_LOOP.width + KEY_LIT};
   if (loopReach(bold) + 1 <= room) return {style: bold, lit: KEY_LIT};
   const plain = [KEY_LOOP, THIN_LOOP].find((loop) => loopReach(loop) + 1 <= room);
@@ -43,29 +57,80 @@ export function keyLoop(h: number, set: HandSetting, text: string): {style: Loop
 }
 
 /**
+ * The roundest corners to ask of a key's loop, at most `want`, round words `across` px wide whose ink reaches
+ * `reach` px above and below the middle of a w x h box. `cornerRadius` settles for a bound that is safe in any box;
+ * this one is exact, so that a key whose words fill its box still gets a round loop. The middle of a corner drawn
+ * R round, `loopInset` in from the box's edges, has to stay `clear` px from the corner of the words' ink, as the
+ * sides stay from the words: that holds for every R up to the larger root of R - |(a + R, b + R)| = clear, (a, b)
+ * being how far the inset lies past the corner of the ink. `handLoop` may draw a corner up to 1.3 times as round
+ * as asked.
+ */
+export function keyCorner(w: number, h: number, across: number, reach: number, style: LoopStyle, want: number): number {
+  const inset = loopInset(style);
+  const clear = loopReach(style) - inset + 1;
+  const a = inset - (w - across) / 2;
+  const b = inset - (h / 2 - reach);
+  const p = a + b + clear;
+  const q = a * a + b * b - clear * clear;
+  return Math.max(0, Math.min(want, (p * p >= q ? Math.sqrt(p * p - q) - p : 0) / 1.3));
+}
+
+/**
+ * The line under a key whose letters leave a loop no room (an accented capital in the handwriting reaches too high
+ * for one): the loop's marker, gone over bolder by as much while the key is lit, and how far its middle strays
+ * from where it is drawn, its ends and its bow together.
+ */
+const KEY_LINE = {width: KEY_LOOP.width, lit: KEY_LIT, stray: 0.7};
+
+/**
+ * Where the line under a key's words runs, in px from the top of its box `h` tall: at its boldest, a pixel below
+ * the lowest ink its letters can have (`inkReach`) and its round ends inside the box, however it strays. Null when
+ * there is no room for it either.
+ */
+export function keyUnderline(h: number, set: HandSetting, text: string): number | null {
+  const baseline = h / 2 + keyPlace(set, text).shift + MIDDLE * set.size;
+  const half = (KEY_LINE.width + KEY_LINE.lit) / 2 + KEY_LINE.stray;
+  const y = baseline + inkReach([text], set.metrics).down * set.size + 1 + half;
+  return y + half <= h ? y : null;
+}
+
+/** The line under a key's words, `across` px wide in a box `w` wide, at the height `y`: a slightly bowed marker stroke, its ends inside the box. */
+function underKey(w: number, y: number, across: number, seed: number, boil: number): Stroke {
+  const half = (KEY_LINE.width + KEY_LINE.lit) / 2;
+  const wobble = (index: number): number => (unit(seed + 17 * (boil + 1), index) * 2 - 1) * (KEY_LINE.stray - 0.3);
+  const a = {x: Math.max(half, (w - across) / 2), y: y + wobble(1)};
+  const b = {x: Math.min(w - half, (w + across) / 2), y: y + wobble(2)};
+  // A bend of 0.6 bows its middle 0.3 px off the line between its ends: with their wobble, within `stray`.
+  return {d: handDash(a, b, unit(seed, 5) < 0.5 ? -0.6 : 0.6), length: Math.hypot(b.x - a.x, b.y - a.y) * 1.02};
+}
+
+/**
  * A key's label: written in the key's colour on a patch of clean board and circled with the same marker, all of
- * it inside the box the layout placed it in. A key that is lit (highlighted, or flashing as it sets off for a new
- * owner) has its loop gone over, bolder, in the colour it lights up in. Nothing glows or swells: the box stays
- * the size the layout gave it. Its words are set like the other keys of the ring.
+ * it inside the box the layout placed it in; underlined instead where its letters leave a loop no room. A key that
+ * is lit (highlighted, or flashing as it sets off for a new owner) has its loop, or its line, gone over, bolder, in
+ * the colour it lights up in. Nothing glows or swells: the box stays the size the layout gave it. Its words are set
+ * like the other keys of the ring, those of every scene that draws it.
  */
 export const SketchKeyLabel: React.FC<KeyLabelProps> = ({box, text, texts, color, ringColor, energy, appear, opacity, fontSize, seed}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const set = handAlike(text, fontSize, 'mono', 700, texts);
   const lit = clamp01(energy);
+  const place = keyPlace(set, text);
   const loop = keyLoop(box.h, set, text);
   const across = textWidth(text, set.size, set.metrics);
-  // Corners as round as a label's, or tighter where the letters come close to the ends of the box.
-  const corner = loop ? cornerRadius(box.w, box.h, across, wordsReach(set, [text]), loop.style, box.h * 0.32) : box.h * 0.32;
-  const ring = loop ? insideLoop(box.w, box.h, {...loop.style, seed, boil, radius: corner}) : null;
-  const width = loop ? loop.style.width - loop.lit * (1 - lit) : 0;
+  // Corners as round as a label's, or tighter where the letters come close to the corners of the box.
+  const corner = loop ? keyCorner(box.w, box.h, across, place.reach, loop.style, box.h * 0.32) : box.h * 0.32;
+  const under = loop ? null : keyUnderline(box.h, set, text);
+  const stroke = loop ? insideLoop(box.w, box.h, {...loop.style, seed, boil, radius: corner}) : under !== null ? underKey(box.w, under, across, seed, boil) : null;
+  const width = loop ? loop.style.width - loop.lit * (1 - lit) : KEY_LINE.width + KEY_LINE.lit * lit;
   return (
     <svg width={box.w} height={box.h} viewBox={`0 0 ${box.w} ${box.h}`} style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, opacity}}>
       <path d={sheet(box.w, box.h, seed, boil, corner + 2)} fill={theme.chip} />
-      {ring ? (
-        <path d={ring.d} fill="none" stroke={lit > 0.01 ? tone(color, ringColor, lit) : color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" {...drawn(ring, clamp01(appear * 1.3))} />
+      {stroke ? (
+        <path d={stroke.d} fill="none" stroke={lit > 0.01 ? tone(color, ringColor, lit) : color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" {...drawn(stroke, clamp01(appear * 1.3))} />
       ) : null}
-      <Words text={text} cx={box.w / 2} cy={box.h / 2} set={set} color={color} />
+      <Words text={text} cx={box.w / 2} cy={box.h / 2 + place.shift} set={set} color={color} />
     </svg>
   );
 };

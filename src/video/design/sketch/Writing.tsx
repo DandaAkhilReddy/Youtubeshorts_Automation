@@ -23,7 +23,7 @@ import {boilOf, drawn, handDash, handLoop, handPatch, handRing, type Stroke} fro
  * Where a handwritten line sits in its box: its baseline this far below the middle, in em, which centres its small
  * letters (an x-height of 0.51 em) and, with them, the capitals (0.70 em up) and the descenders (about 0.25 em down).
  */
-const MIDDLE = 0.25;
+export const MIDDLE = 0.25;
 /** How tall a handwritten line's ink is, capitals to descenders, in em; it is centred in its box. */
 export const LINE_INK = 0.95;
 
