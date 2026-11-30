@@ -1,6 +1,26 @@
 {
-  "about": "Videos handed to the owner to upload to YouTube by hand, one a day (Monday to Saturday; Sunday is the owner's own on-camera video). The daily run makes the next curriculum topic that is not listed here.",
+  "about": "Videos handed to the owner to upload to YouTube by hand: three a day, Monday to Saturday (Sunday is the owner's own on-camera video). The daily run makes the next curriculum topics that are not listed here.",
   "posts": [
-    {"date": "2026-11-30", "topicId": "load-balancing", "language": "en", "episode": 1, "title": "Load Balancing explained in 59 seconds"}
+    {
+      "date": "2026-11-30",
+      "topicId": "load-balancing",
+      "language": "en",
+      "episode": 1,
+      "title": "Load Balancing explained in 59 seconds"
+    },
+    {
+      "date": "2026-11-30",
+      "topicId": "what-is-mcp",
+      "language": "en",
+      "episode": 2,
+      "title": "3 AI apps, 3 tools, 9 integrations. MCP fixes that | What Is MCP?"
+    },
+    {
+      "date": "2026-11-30",
+      "topicId": "mcp-host-client-server",
+      "language": "en",
+      "episode": 3,
+      "title": "3 MCP servers, none can read your whole chat | Host, Client, Server"
+    }
   ]
 }
