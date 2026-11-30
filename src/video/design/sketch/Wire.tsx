@@ -13,15 +13,30 @@ const SPREAD = 25;
 const SPREAD_VARIES = 3;
 /** How much bolder than the line a head is gone over while a message is on its arrow. */
 export const LIT_HEAD = 1.5;
+/** How far a stroke of a head bows out to its side, at most, in px: the middle of the quadratic `barbs` bends by up to 1.8. */
+const BARB_BOW = 0.9;
 
 /**
- * Length of the strokes of an arrowhead drawn with a marker `width` px wide. The layout checks measure an
- * arrowhead as the first design draws it, a triangle `ARROW_HEAD` long and about 29 degrees wide at its point.
- * Every stroke ends inside it with its round cap: at the narrowest spread a stroke and its cap reach exactly as far
- * back as the triangle, and at the widest they stay inside its sides. (Where the strokes meet at the point, their
- * width reaches a little past it, as any line's would.) The look's `stroke.head` sizes sequence arrows only.
+ * How far the ink of an arrowhead drawn `width` px wide reaches past the sides of the triangle the layout checks
+ * measure (`arrowHeadCorners`): `ARROW_HEAD` long and about 29 degrees wide at its point. At the point, where its
+ * two strokes meet, it reaches half its width past them, as any line's would; and at the widest spread a stroke runs
+ * so close beside a side that, with its bow, its outer edge is up to `BARB_BOW` further out. That changes nothing
+ * the layout checks look for: whether a label covers the point of a head or the point half a head behind it, or a
+ * note one of its corners. A badge, which they count as over a head only where it meets the triangle, can cover
+ * that much of the outer edge of a stroke without being reported.
  */
-export const headLength = (width: number): number => ARROW_HEAD / Math.cos(((SPREAD - SPREAD_VARIES) * Math.PI) / 180) - width / 2;
+export const headSideReach = (width: number): number => width / 2 + BARB_BOW;
+
+/**
+ * Length of the strokes of an arrowhead whose line is drawn `width` px wide. Every stroke, its round cap included,
+ * and the bolder stroke a lit arrow's head is gone over with too, ends at or before the back of the triangle the
+ * layout checks measure: at the narrowest spread the bolder one reaches it, less the tenth of a pixel its numbers
+ * are written to. Sideways the strokes reach past the triangle by `headSideReach`. The look's `stroke.head` sizes
+ * sequence arrows only.
+ */
+export const headLength = (width: number): number =>
+  (ARROW_HEAD - (LIT_HEAD * width) / 2 - 0.1) / Math.cos(((SPREAD - SPREAD_VARIES) * Math.PI) / 180) + ((LIT_HEAD - 1) * width) / 2;
+
 /** The dashes and gaps of a looser link, in px. */
 const DASH = 15;
 const GAP = 12;

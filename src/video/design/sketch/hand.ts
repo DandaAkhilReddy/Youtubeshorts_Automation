@@ -10,7 +10,7 @@
  * put. Pure functions of their arguments; nothing here reads the clock.
  */
 import {unit} from '../../kit/seed';
-import {pointOn, type Curve, type Point} from '../../kit/geometry';
+import {pointOn, type Box, type Curve, type Point} from '../../kit/geometry';
 
 /** Frames between two redraws of every hand-drawn line. */
 export const BOIL_FRAMES = 8;
@@ -20,8 +20,12 @@ const BOIL_VARIANTS = 3;
 /** Which of the drawings of every line is shown at `frame`. Everything boils on the same beat, like redrawn frames. */
 export const boilOf = (frame: number): number => (((Math.floor(frame / BOIL_FRAMES) % BOIL_VARIANTS) + BOIL_VARIANTS) % BOIL_VARIANTS);
 
-/** A stroke: its SVG path data and roughly how long it is, for drawing it in with a dash. */
-export type Stroke = {d: string; length: number};
+/**
+ * A stroke: its SVG path data and roughly how long it is, for drawing it in with a dash. A stroke kept in a room
+ * also has `line`: points along the middle of the stroke as it is drawn, a pixel or so apart, a few where it is
+ * drawn as a smooth curve (see `keptCurve`).
+ */
+export type Stroke = {d: string; length: number; line?: Point[]};
 
 const f = (n: number): string => n.toFixed(1);
 
@@ -108,19 +112,33 @@ export type LoopOptions = {
   lead?: number;
   /** Largest bow of a side, in px. */
   bow: number;
+  /** Largest bow outwards, when sides bow either way and that is to be less than `bow`. */
+  bowOut?: number;
   /** Bow every side outwards, as a hand circling something does, instead of either way; with a negative `bow`, inwards. */
   outward?: boolean;
   /** Largest push of one point that is redrawn on every boil, in px. */
   jitter: number;
+  /**
+   * Corner radii to use instead of drawing each from `radius` (top left first, clockwise): for a stroke that has to
+   * keep its corners where another one has them.
+   */
+  radii?: readonly number[];
+  /** Where the stroke has to stay: see `Room`. Without it the stroke goes wherever its hand takes it. */
+  room?: Room;
 };
+
+/** The radius each corner of a loop drawn with these options gets: top left first, clockwise. */
+export function loopRadii(w: number, h: number, o: Pick<LoopOptions, 'inset' | 'radius' | 'seed' | 'radii'>): number[] {
+  const room = Math.max(2, Math.min(w, h) / 2 - Math.max(0, o.inset) - 1);
+  return [0, 1, 2, 3].map((c) => Math.min(room, Math.max(4, o.radii?.[c] ?? o.radius * (0.7 + 0.6 * unit(o.seed, 10 + c)))));
+}
 
 /**
  * One pass of a marker around a w x h box: a rounded rectangle whose sides bow a little, whose corners are
  * each rounded their own way, which starts somewhere near a corner and runs on past where it started.
  */
 export function handLoop(w: number, h: number, o: LoopOptions): Stroke {
-  const room = Math.max(2, Math.min(w, h) / 2 - Math.max(0, o.inset) - 1);
-  const radii = [0, 1, 2, 3].map((c) => Math.min(room, Math.max(4, o.radius * (0.7 + 0.6 * unit(o.seed, 10 + c)))));
+  const radii = loopRadii(w, h, o);
   const base = rim(o.inset, o.inset, w - 2 * o.inset, h - 2 * o.inset, radii, 44);
   const n = base.length;
   // Distance of every point from the first one, round the loop.
@@ -130,19 +148,24 @@ export function handLoop(w: number, h: number, o: LoopOptions): Stroke {
   const startAt = (((o.start % 1) + 1) % 1) * perimeter;
   const overshoot = o.overshoot * (0.85 + 0.3 * unit(o.seed + 31 * o.boil, 3));
   const endAt = startAt + perimeter + overshoot;
-  const bows = [0, 1, 2, 3].map((s) => (o.outward ? 0.4 + 0.6 * unit(o.seed, 20 + s) : signed(o.seed, 20 + s)) * o.bow);
+  const bows = [0, 1, 2, 3].map((s) => {
+    if (o.outward) return (0.4 + 0.6 * unit(o.seed, 20 + s)) * o.bow;
+    const way = signed(o.seed, 20 + s);
+    return way * (way > 0 ? (o.bowOut ?? o.bow) : o.bow);
+  });
 
-  const place = (p: RimPoint, s: number): Point => {
+  /** Where the stroke passes a rim point on this boil, and the way out of the box there. */
+  const place = (p: RimPoint, s: number): {out: Point; normal: Point} => {
     const tau = (s - startAt) / perimeter;
     const bow = p.side < 4 ? (bows[p.side] ?? 0) * Math.sin(Math.PI * p.u) : 0;
     const jitter = signed(o.seed + 977 * (o.boil + 1), p.index) * o.jitter;
     // The stroke starts a touch inside the line and leaves it outwards as it closes.
     const drift = o.drift * smoothstep(0.86, 1 + overshoot / perimeter, tau) + (o.lead ?? -0.35 * o.drift) * (1 - smoothstep(0, 0.08, tau));
     const out = bow + jitter + drift;
-    return {x: p.x + p.nx * out, y: p.y + p.ny * out};
+    return {out: {x: p.x + p.nx * out, y: p.y + p.ny * out}, normal: {x: p.nx, y: p.ny}};
   };
   /** The point at distance `s` from the first one, between the two rim points around it. */
-  const between = (s: number): Point => {
+  const between = (s: number): {out: Point; normal: Point} => {
     const lap = Math.floor(s / perimeter);
     const local = s - lap * perimeter;
     let i = 0;
@@ -152,18 +175,186 @@ export function handLoop(w: number, h: number, o: LoopOptions): Stroke {
     const t = (local - along[i]!) / Math.max(0.001, along[i + 1]! - along[i]!);
     const pa = place(a, s);
     const pb = place(b, s);
-    return {x: pa.x + (pb.x - pa.x) * t, y: pa.y + (pb.y - pa.y) * t};
+    const mix = (u: Point, v: Point): Point => ({x: u.x + (v.x - u.x) * t, y: u.y + (v.y - u.y) * t});
+    return {out: mix(pa.out, pb.out), normal: mix(pa.normal, pb.normal)};
   };
 
-  const points: Point[] = [between(startAt)];
+  const marks = [between(startAt)];
   for (let lap = 0; lap < 3; lap++) {
     for (let i = 0; i < n; i++) {
       const s = along[i]! + lap * perimeter;
-      if (s > startAt + 0.5 && s < endAt - 0.5) points.push(place(base[i]!, s));
+      if (s > startAt + 0.5 && s < endAt - 0.5) marks.push(place(base[i]!, s));
     }
   }
-  points.push(between(endAt));
+  marks.push(between(endAt));
+  const points = marks.map((m) => m.out);
+  if (o.room) return keptCurve(points, marks.map((m) => m.normal), o.room);
   return {d: smooth(points), length: polylineLength(points)};
+}
+
+/**
+ * Where a stroke drawn inside a box has to stay: inside the box (0..w x 0..h), and `clear` px away from each box in
+ * `keep` (the icon and the lines of text written in it), all of its ink, its width and its wavering included.
+ */
+export type Room = {
+  w: number;
+  h: number;
+  keep: readonly Box[];
+  clear: number;
+  /** Half the width of the stroke: the widest it is drawn at, if that changes. */
+  half: number;
+};
+
+/**
+ * How far a smooth curve through points that are each pushed up to 1 px can stray from the curve through the
+ * points as they were (see `smooth`): the weights with which it mixes its four nearest points add up to 1.25 at
+ * most. A loop wavers this many times its `jitter` off where its hand meant it to run.
+ */
+export const WAVER_REACH = 1.25;
+/** Room left for the curve between the points it is checked at, and for writing its numbers to a tenth of a pixel. */
+export const ROOM_SLACK = 0.3;
+
+/** The control points of the piece of the smooth curve through `points` (see `smooth`) from point `i` to point `i + 1`. */
+function piece(points: readonly Point[], i: number): [Point, Point, Point, Point] {
+  const n = points.length;
+  const at = (k: number): Point => points[Math.min(n - 1, Math.max(0, k))]!;
+  const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+  return [p1, {x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6}, {x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6}, p2];
+}
+
+const bezierAt = ([a, b, c, d]: readonly [Point, Point, Point, Point], t: number): Point => {
+  const u = 1 - t;
+  return {x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x, y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y};
+};
+
+/** How far `p` is from the box `b`: 0 on it or inside it. */
+const distanceToBox = (p: Point, b: Box): number =>
+  Math.hypot(Math.max(b.cx - b.w / 2 - p.x, 0, p.x - b.cx - b.w / 2), Math.max(b.cy - b.h / 2 - p.y, 0, p.y - b.cy - b.h / 2));
+
+/**
+ * How far a point where a stroke passes has to move out along `out` (the way out of the box from there) for the
+ * stroke's ink, `slack` included, to stay `room.clear` px away from every box it keeps clear of: 0 when it already is.
+ */
+export function pushNeeded(p: Point, out: Point, room: Room, slack = ROOM_SLACK): number {
+  const reach = room.half + room.clear + slack;
+  const at = (s: number): Point => ({x: p.x + out.x * s, y: p.y + out.y * s});
+  let push = 0;
+  for (const box of room.keep) {
+    if (distanceToBox(at(push), box) >= reach) continue;
+    // Out along `out` the distance only grows once it starts to: halve the step to the first point far enough.
+    let low = push;
+    let high = push + reach + box.w + box.h;
+    for (let i = 0; i < 30; i++) {
+      const mid = (low + high) / 2;
+      if (distanceToBox(at(mid), box) >= reach) high = mid;
+      else low = mid;
+    }
+    push = high;
+  }
+  return push;
+}
+
+/** A point moved `push` px out along `out`, and back inside its own box if that took it too far. */
+export function movedInRoom(p: Point, out: Point, push: number, room: Room, slack = ROOM_SLACK): Point {
+  const edge = room.half + slack;
+  return {x: Math.min(room.w - edge, Math.max(edge, p.x + out.x * push)), y: Math.min(room.h - edge, Math.max(edge, p.y + out.y * push))};
+}
+
+/** How fast a stroke that has to make way eases out and back, in px out per px along it: no steps, as a careful hand. */
+export const EASE = 0.35;
+
+/**
+ * The smooth curve through `points` (as `smooth` draws it), kept in `room`. It is checked every pixel or so: where the
+ * stroke's ink would come within `room.clear` of a box it keeps clear of, it has to move out along `normals` (the way
+ * out of the box at each point) by `pushNeeded`, and the move eases in and out along the stroke by `EASE`, so the
+ * stroke swings round what it keeps clear of rather than stepping; then nothing is let out of its own box. It loses
+ * its waver there, as a careful hand's line would. Pieces of the curve where nothing moves are drawn exactly as
+ * `smooth` draws them; a piece where something moves is drawn through its checked points.
+ */
+function keptCurve(points: readonly Point[], normals: readonly Point[], room: Room): Stroke {
+  const reach = room.half + room.clear + ROOM_SLACK;
+  const edge = room.half + ROOM_SLACK;
+  if (points.length < 2) return {d: '', length: 0};
+  type Sample = {piece: number; t: number; p: Point; out: Point; need: number; along: number};
+  const curves = points.slice(0, -1).map((_, i) => piece(points, i));
+  const outAt = (i: number, t: number): Point => {
+    const n = {x: normals[i]!.x * (1 - t) + normals[i + 1]!.x * t, y: normals[i]!.y * (1 - t) + normals[i + 1]!.y * t};
+    const norm = Math.hypot(n.x, n.y) || 1;
+    return {x: n.x / norm, y: n.y / norm};
+  };
+  // A piece of curve stays inside the box its four control points span: when that box is clear of everything and
+  // inside the room, nothing on the piece needs to move.
+  const free = curves.map((curve) => {
+    const xs = curve.map((p) => p.x);
+    const ys = curve.map((p) => p.y);
+    const hull = {cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)};
+    return (
+      hull.cx - hull.w / 2 >= edge &&
+      hull.cx + hull.w / 2 <= room.w - edge &&
+      hull.cy - hull.h / 2 >= edge &&
+      hull.cy + hull.h / 2 <= room.h - edge &&
+      room.keep.every((box) => Math.hypot(Math.max(0, Math.abs(box.cx - hull.cx) - (box.w + hull.w) / 2), Math.max(0, Math.abs(box.cy - hull.cy) - (box.h + hull.h) / 2)) >= reach)
+    );
+  });
+  const sampleAt = (i: number, t: number, along: number): Sample => {
+    const p = bezierAt(curves[i]!, t);
+    const out = outAt(i, t);
+    return {piece: i, t, p, out, need: free[i] ? 0 : pushNeeded(p, out, room), along};
+  };
+  const samples: Sample[] = [];
+  curves.forEach((curve, i) => {
+    // Every pixel where it may have to move; every few where it need not, but may ease out for its neighbours.
+    const count = Math.max(4, Math.ceil(Math.hypot(curve[3].x - curve[0].x, curve[3].y - curve[0].y) / (free[i] ? 3 : 1)));
+    for (let k = i === 0 ? 0 : 1; k <= count; k++) {
+      const t = k / count;
+      const before = samples[samples.length - 1];
+      const p = bezierAt(curve, t);
+      samples.push(sampleAt(i, t, before ? before.along + Math.hypot(p.x - before.p.x, p.y - before.p.y) : 0));
+    }
+  });
+  // The least push every sample takes: its own need, and its neighbours' falling off by `EASE` per px between them.
+  const push = samples.map((sample) => sample.need);
+  for (let k = 1; k < samples.length; k++) push[k] = Math.max(push[k]!, push[k - 1]! - EASE * (samples[k]!.along - samples[k - 1]!.along));
+  for (let k = samples.length - 2; k >= 0; k--) push[k] = Math.max(push[k]!, push[k + 1]! - EASE * (samples[k + 1]!.along - samples[k]!.along));
+  const placed = samples.map((sample, k) => movedInRoom(sample.p, sample.out, push[k]!, room));
+  const movedAt = placed.map((q, k) => Math.abs(q.x - samples[k]!.p.x) > 1e-9 || Math.abs(q.y - samples[k]!.p.y) > 1e-9);
+
+  const pieces: string[] = [];
+  const line: Point[] = [placed[0]!];
+  let length = 0;
+  let k = 0;
+  curves.forEach((curve, i) => {
+    // The samples of this piece: from the one it shares with the piece before to the one it shares with the next.
+    const from = k;
+    while (k + 1 < samples.length && samples[k + 1]!.piece === i) k++;
+    // The one it shares with the piece before is that piece's end and this one's start.
+    const own = samples.slice(from, k + 1).map((sample, j) => (j === 0 && sample.piece !== i ? {...sample, piece: i, t: 0} : sample));
+    const ownPlaced = placed.slice(from, k + 1);
+    const moved = movedAt.slice(from, k + 1).some(Boolean);
+    if (!moved) {
+      const [, c1, c2, end] = curve;
+      pieces.push(`C ${f(c1.x)} ${f(c1.y)}, ${f(c2.x)} ${f(c2.y)}, ${f(end.x)} ${f(end.y)}`);
+      line.push(...ownPlaced.slice(1));
+      length += polylineLength(ownPlaced);
+      return;
+    }
+    // Where moving them spread two neighbours more than a pixel apart, the points between are placed too.
+    const ink: Point[] = [ownPlaced[0]!];
+    const between = (a: Sample, pa: number, qa: Point, b: Sample, pb: number, qb: Point, depth: number): void => {
+      if (depth < 8 && Math.hypot(qb.x - qa.x, qb.y - qa.y) > 1) {
+        const mid = sampleAt(i, (a.t + b.t) / 2, (a.along + b.along) / 2);
+        const pm = Math.max(mid.need, (pa + pb) / 2);
+        const qm = movedInRoom(mid.p, mid.out, pm, room);
+        between(a, pa, qa, mid, pm, qm, depth + 1);
+        between(mid, pm, qm, b, pb, qb, depth + 1);
+      } else ink.push(qb);
+    };
+    for (let j = 1; j < own.length; j++) between(own[j - 1]!, push[from + j - 1]!, ownPlaced[j - 1]!, own[j]!, push[from + j]!, ownPlaced[j]!, 0);
+    pieces.push(ink.slice(1).map((p) => `L ${f(p.x)} ${f(p.y)}`).join(' '));
+    line.push(...ink.slice(1));
+    length += polylineLength(ink);
+  });
+  return {d: `M ${f(placed[0]!.x)} ${f(placed[0]!.y)} ${pieces.join(' ')}`, length, line};
 }
 
 /** A closed, filled patch inside a w x h box: the wash of a highlighter, a little off the outline. */
