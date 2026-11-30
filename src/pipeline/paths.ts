@@ -12,6 +12,8 @@ export const projectPaths = (root: string) => ({
   config: path.join(root, 'config', 'channel.json'),
   curriculum: path.join(root, 'content', 'curriculum.json'),
   ledger: path.join(root, 'content', 'ledger.json'),
+  /** Videos the owner posted on a topic themselves (such as an on-camera Sunday video): the series never makes that topic for that channel. */
+  ownVideos: path.join(root, 'content', 'own-videos.json'),
   storyboards: path.join(root, 'content', 'storyboards'),
   out: path.join(root, 'out'),
   /** Cached voice takes. Never committed; deleting it only costs credits to regenerate. */

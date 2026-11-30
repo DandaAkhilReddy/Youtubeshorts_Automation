@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import type {Config} from '../../src/pipeline/config';
-import {decideSlots, weekStatus} from '../../src/pipeline/review';
-import {saveLedger} from '../../src/pipeline/topics';
+import {decideSlots, recordOwnVideo, weekStatus} from '../../src/pipeline/review';
+import {loadOwnVideos, saveLedger} from '../../src/pipeline/topics';
 import {loadManifest} from '../../src/schedule/manifest';
 import {scratchProject, type ScratchProject} from './project';
 import {WEEK, filesIn, makeWeek, moveByHand, storageRoot, weekConfig} from './weekFixture';
@@ -163,5 +163,40 @@ describe('decideSlots', () => {
 
   it('names the videos of the week when a selector matches none', async () => {
     await expect(decide('approve', ['fri/te'])).rejects.toThrow(/"fri\/te" names no video of week 2026-W49\. Its videos: 2026-11-30-1-hi, 2026-11-30-1-en, 2026-12-01-1-hi, 2026-12-01-1-en/);
+  });
+});
+
+describe('recordOwnVideo', () => {
+  const own = (topicId: string, language: 'en' | 'hi' | 'te', extra: {url?: string | null; date?: string | null} = {}) =>
+    recordOwnVideo({config, topicId, language, url: extra.url ?? null, date: extra.date ?? null, now: SATURDAY});
+
+  it('records the owner\'s own video of a topic, and names the series\' video of it that would go out as well', () => {
+    const result = own('load-balancing', 'en', {url: 'https://youtu.be/mine'});
+    expect(loadOwnVideos()).toEqual([{topicId: 'load-balancing', language: 'en', date: '2026-11-28', url: 'https://youtu.be/mine'}]);
+    expect(result.text).toMatch(/^Recorded your own English video of "load-balancing" \(2026-11-28, https:\/\/youtu\.be\/mine\)\. The weekly and daily jobs make that topic for the other channels only\./);
+    expect(result.text).toMatch(/Commit content\/own-videos\.json/);
+    expect(result.notes).toEqual([
+      'Mon 30 Nov 20:30 EN Load Balancing [2026-11-30-1-en] is the series\' video of the same topic, still to go out (in Review). Skip it so it is not posted as well: npm run yts -- week skip 2026-11-30-1-en --week 2026-W49',
+    ]);
+    // Changes nothing in the week or in storage.
+    expect(loadManifest(WEEK)!.slots.find((slot) => slot.id === '2026-11-30-1-en')!.status).toBe('review');
+    expect(filesIn('Review')).toContain('2026-11-30 Mon 1 EN Load Balancing.mp4');
+  });
+
+  it('takes the day it is given, and names nothing when the series has no video of the topic to come there', () => {
+    expect(own('caching', 'te', {date: '2026-12-06'}).notes).toEqual([]);
+    expect(loadOwnVideos()).toEqual([{topicId: 'caching', language: 'te', date: '2026-12-06', url: null}]);
+  });
+
+  it('refuses what would not mean the owner covered the topic on that channel, and records nothing', () => {
+    own('caching', 'te');
+    expect(() => own('caching', 'te')).toThrow('Your own Telugu video of "caching" is recorded already (2026-11-28). Nothing changed.');
+    saveLedger({published: [{topicId: 'load-balancing', language: 'hi', videoId: 'v9', url: 'https://www.youtube.com/shorts/v9', channelId: 'UC_channel', privacyStatus: 'public', publishedAt: '2026-11-20T06:00:00.000Z'}]});
+    expect(() => own('load-balancing', 'hi')).toThrow(/^The series posted its own Hindi video of "load-balancing" already \(https:\/\/www\.youtube\.com\/shorts\/v9\)/);
+    expect(() => own('no-such-topic', 'en')).toThrow(/"no-such-topic" is not in content\/curriculum\.json/);
+    expect(() => own('load-balancing', 'te', {date: 'Sunday'})).toThrow('"Sunday" is not a day: give it as YYYY-MM-DD.');
+    config.languages = ['en', 'hi'];
+    expect(() => own('load-balancing', 'te')).toThrow(/^Telugu is not a language of the channels/);
+    expect(loadOwnVideos()).toEqual([{topicId: 'caching', language: 'te', date: '2026-11-28', url: null}]);
   });
 });

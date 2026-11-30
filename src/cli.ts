@@ -277,7 +277,7 @@ program
   .option('--day <YYYY-MM-DD>', 'the day the video is published (default: today in the rotation time zone)')
   .action(async (options: {topic?: string; day?: string}) => {
     const {loadConfig} = await import('./pipeline/config');
-    const {loadCurriculum, loadLedger, isPublished, episodeNumber} = await import('./pipeline/topics');
+    const {loadCurriculum, loadLedger, loadOwnVideos, isCovered, episodeNumber} = await import('./pipeline/topics');
     const {storyboardPath} = await import('./pipeline/paths');
     const {storyboardSchema} = await import('./core/storyboard');
     const {describePersonas, narratorsOfTopic, todayFor, topicNarrators, weekdayOf} = await import('./tts/persona');
@@ -314,7 +314,8 @@ program
       return;
     }
     const ledger = loadLedger();
-    const upcoming = curriculum.topics.filter((topic) => config.languages.some((language) => !isPublished(ledger, topic.id, language))).slice(0, 6);
+    const own = loadOwnVideos();
+    const upcoming = curriculum.topics.filter((topic) => config.languages.some((language) => !isCovered(ledger, own, topic.id, language))).slice(0, 6);
     if (upcoming.length === 0) return;
     console.log(`Who narrates the next topics, for videos published on ${day} (${weekdayOf(day)}):`);
     for (const topic of upcoming) console.log(`  #${episodeNumber(curriculum, topic.id)} ${topic.id}: ${narrators(topic.id)}`);
@@ -326,13 +327,14 @@ program
   .option('--next', 'show only the next topic to make')
   .action(async (options: {next?: boolean}) => {
     const {loadConfig} = await import('./pipeline/config');
-    const {isPublished, loadCurriculum, loadLedger, nextTopic} = await import('./pipeline/topics');
+    const {isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic} = await import('./pipeline/topics');
     const {missingLanguagesNote, storyboardStatus} = await import('./pipeline/inspect');
     const config = loadConfig();
     const curriculum = loadCurriculum();
     const ledger = loadLedger();
+    const own = loadOwnVideos();
     if (options.next) {
-      const topic = nextTopic(curriculum, ledger, config.languages);
+      const topic = nextTopic(curriculum, ledger, config.languages, own);
       console.log(topic ? `${topic.id}: ${topic.title} (${topic.kicker})\n${topic.summary}` : 'Every topic is published in every language.');
       if (topic) {
         const status = storyboardStatus(topic.id, config.languages);
@@ -341,8 +343,10 @@ program
       }
       return;
     }
+    const ownVideo = (topicId: string, language: Language): boolean => own.some((video) => video.topicId === topicId && video.language === language);
+    if (own.length > 0) console.log('A language in capitals is your own video of the topic (content/own-videos.json).');
     curriculum.topics.forEach((topic, index) => {
-      const published = config.languages.map((language) => (isPublished(ledger, topic.id, language) ? language : '--')).join(' ');
+      const published = config.languages.map((language) => (isPublished(ledger, topic.id, language) ? language : ownVideo(topic.id, language) ? language.toUpperCase() : '--')).join(' ');
       const status = storyboardStatus(topic.id, config.languages);
       const storyboard = status.hasStoryboard ? 'storyboard' : '          ';
       // A storyboard the daily job cannot make as it is: say what is wrong with it, on the row.
@@ -421,7 +425,7 @@ week
   .option('-l, --language <code>', 'limit to these languages; repeat or comma-separate', collectLanguages, [])
   .action(async (options: {week?: string; days?: string; topics: string[]; language: Language[]}) => {
     const {loadConfig} = await import('./pipeline/config');
-    const {loadCurriculum, loadLedger} = await import('./pipeline/topics');
+    const {loadCurriculum, loadLedger, loadOwnVideos} = await import('./pipeline/topics');
     const {loadAllManifests, loadManifest, loadOverrides} = await import('./schedule/manifest');
     const {comingWeek, parseDays, planWeek} = await import('./schedule/plan');
     const {formatWeekStatus} = await import('./schedule/state');
@@ -438,6 +442,7 @@ week
       existing: loadManifest(label),
       dates: parseDays(options.days, label, config.schedule),
       overrides: [...new Set([...options.topics, ...loadOverrides(label)])],
+      ownVideos: loadOwnVideos(),
       now,
     });
     console.log(formatWeekStatus(plan.manifest, now, config.schedule));
@@ -510,6 +515,22 @@ for (const decision of ['approve', 'skip'] as const) {
       console.log(`(Recorded next to the videos in storage. The repository's copy, content/weeks/${result.week}.json, is brought up to date by the next publish run; nothing needs committing.)`);
     });
 }
+
+program
+  .command('own')
+  .description(
+    'Record that you posted a video of your own on a topic in one language, such as your on-camera Sunday video, so the weekly and daily jobs never make that topic for that channel, also in a week without a list of topics. ' +
+      'Writes content/own-videos.json, which you commit; changes nothing on YouTube or in storage',
+  )
+  .argument('<topic>', 'topic id from content/curriculum.json')
+  .requiredOption('-l, --language <code>', 'the channel you posted it on: en, hi or te', parseLanguage)
+  .option('--video <url>', 'the address of your video, kept with the record')
+  .option('--date <YYYY-MM-DD>', "the day it went out (default: today, on the channels' clock)")
+  .action(async (topicId: string, options: {language: Language; video?: string; date?: string}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {recordOwnVideo} = await import('./pipeline/review');
+    console.log(recordOwnVideo({config: loadConfig(), topicId, language: options.language, url: options.video ?? null, date: options.date ?? null}).text);
+  });
 
 program
   .command('publish')

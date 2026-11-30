@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, onTestFinished} from 'vitest';
 import {configSchema, loadConfig} from '../../src/pipeline/config';
-import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic, saveLedger, type Curriculum, type Ledger} from '../../src/pipeline/topics';
+import {episodeNumber, isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic, saveLedger, saveOwnVideos, type Curriculum, type Ledger} from '../../src/pipeline/topics';
 
 /** A folder of this test's own, removed again when the test is over. */
 const scratchDir = (prefix: string): string => {
@@ -48,6 +48,13 @@ describe('nextTopic', () => {
     expect(nextTopic(curriculum, {published: [published('first', 'en')]}, ['en'])?.id).toBe('second');
   });
 
+  it('counts a topic the owner covered with a video of their own as done in that language', () => {
+    const own = [{topicId: 'first', language: 'en' as const, date: '2026-12-06', url: null}];
+    expect(nextTopic(curriculum, {published: []}, ['en'], own)?.id).toBe('second');
+    expect(nextTopic(curriculum, {published: [published('first', 'hi')]}, ['en', 'hi'], own)?.id).toBe('second');
+    expect(nextTopic(curriculum, {published: []}, ['en', 'hi'], own)?.id).toBe('first');
+  });
+
   it('returns null when everything is published', () => {
     const ledger: Ledger = {published: curriculum.topics.map((t) => published(t.id, 'en'))};
     expect(nextTopic(curriculum, ledger, ['en'])).toBeNull();
@@ -55,6 +62,17 @@ describe('nextTopic', () => {
 });
 
 describe('ledger and curriculum files', () => {
+  it('round-trips the owner\'s own videos, treats a missing file as none, and says what a broken one should look like', () => {
+    const file = path.join(scratchDir('yts-own-'), 'own-videos.json');
+    expect(loadOwnVideos(file)).toEqual([]);
+    const videos = [{topicId: 'first', language: 'en' as const, date: '2026-12-06', url: 'https://youtu.be/abc'}];
+    saveOwnVideos(videos, file);
+    expect(loadOwnVideos(file)).toEqual(videos);
+    fs.writeFileSync(file, JSON.stringify({videos: [{topicId: 'first', language: 'fr', date: 'Sunday'}]}));
+    expect(() => loadOwnVideos(file)).toThrow(/content\/own-videos\.json must look like/);
+  });
+
+
   it('round-trips the ledger and treats a missing file as empty', () => {
     const file = path.join(scratchDir('yts-ledger-'), 'ledger.json');
     expect(loadLedger(file)).toEqual({published: []});

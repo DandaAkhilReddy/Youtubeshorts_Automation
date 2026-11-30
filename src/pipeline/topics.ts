@@ -47,6 +47,22 @@ export type Publication = z.infer<typeof publicationSchema>;
 export const ledgerSchema = z.strictObject({published: z.array(publicationSchema)});
 export type Ledger = z.infer<typeof ledgerSchema>;
 
+/**
+ * A video the owner posted on a topic themselves, in one language: their on-camera Sunday video on the topic that
+ * channel had no day for, for example. Recorded in content/own-videos.json, apart from the ledger: nothing of the
+ * series was uploaded, so the publish job has nothing to check or change, and the workflows never write this file.
+ */
+export const ownVideoSchema = z.strictObject({
+  topicId: z.string(),
+  language: z.enum(LANGUAGES),
+  /** The day it went out, YYYY-MM-DD. */
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Where it is, when the owner said. */
+  url: z.string().nullable(),
+});
+export type OwnVideo = z.infer<typeof ownVideoSchema>;
+const ownVideosSchema = z.strictObject({videos: z.array(ownVideoSchema)});
+
 export function loadCurriculum(file: string = PATHS.curriculum): Curriculum {
   const curriculum = curriculumSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
   const seen = new Set<string>();
@@ -66,6 +82,24 @@ export function saveLedger(ledger: Ledger, file: string = PATHS.ledger): void {
   fs.writeFileSync(file, `${JSON.stringify(ledger, null, 2)}\n`);
 }
 
+/** The owner's own videos (content/own-videos.json); none when the file does not exist. */
+export function loadOwnVideos(file: string = PATHS.ownVideos): OwnVideo[] {
+  if (!fs.existsSync(file)) return [];
+  const parsed = ownVideosSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+  if (!parsed.success) {
+    throw new Error('content/own-videos.json must look like {"videos": [{"topicId": "...", "language": "en", "date": "YYYY-MM-DD", "url": null}]}. Record a video with: npm run yts -- own <topic> -l <language>');
+  }
+  return parsed.data.videos;
+}
+
+export function saveOwnVideos(videos: readonly OwnVideo[], file: string = PATHS.ownVideos): void {
+  fs.writeFileSync(file, `${JSON.stringify({videos}, null, 2)}\n`);
+}
+
+/** Whether a topic needs no video of the series in a language: the series published one there, or the owner posted their own. */
+export const isCovered = (ledger: Ledger, own: readonly OwnVideo[], topicId: string, language: Language): boolean =>
+  isPublished(ledger, topicId, language) || own.some((video) => video.topicId === topicId && video.language === language);
+
 export const isPublished = (ledger: Ledger, topicId: string, language: Language): boolean =>
   ledger.published.some((entry) => entry.topicId === topicId && entry.language === language);
 
@@ -75,7 +109,7 @@ export function episodeNumber(curriculum: Curriculum, topicId: string): number |
   return index < 0 ? null : index + 1;
 }
 
-/** The first topic that is not yet published in every one of `languages`. */
-export function nextTopic(curriculum: Curriculum, ledger: Ledger, languages: readonly Language[]): Topic | null {
-  return curriculum.topics.find((topic) => languages.some((language) => !isPublished(ledger, topic.id, language))) ?? null;
+/** The first topic that is not yet published, or covered by the owner's own video, in every one of `languages`. */
+export function nextTopic(curriculum: Curriculum, ledger: Ledger, languages: readonly Language[], own: readonly OwnVideo[] = []): Topic | null {
+  return curriculum.topics.find((topic) => languages.some((language) => !isCovered(ledger, own, topic.id, language))) ?? null;
 }

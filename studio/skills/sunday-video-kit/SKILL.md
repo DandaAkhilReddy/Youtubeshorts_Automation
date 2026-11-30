@@ -46,7 +46,8 @@ Add it at the end of the outline:
 - no personal details of anyone else on camera or on screen;
 - the claims stay within the topic's key points;
 - the video is the owner's own face and voice, so no AI disclosure is needed unless something in it is synthetic or altered;
-- the owner uploads the Sunday video themselves; it does not go through the publish workflow.
+- the owner uploads the Sunday video themselves; it does not go through the publish workflow;
+- once it is out, the owner records it on their own computer, `npm run yts -- own <topic> -l <language> --video <its address>`, and commits `content/own-videos.json`, so the pipeline never makes that topic for that channel as well.
 
 ## 6. Hand it over
 

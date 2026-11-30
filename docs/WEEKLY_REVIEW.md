@@ -57,7 +57,7 @@ The publish job runs every six hours (06:11, 12:11, 18:11 and 00:11 India time).
 
 ## Slots kept free for your own videos
 
-When you record a video yourself, for example one on camera every Sunday, keep its slot free: the weekly job then plans and makes nothing there, and the publish job never touches it. You upload your own video in YouTube Studio as usual. In `config/channel.json`:
+When you record a video yourself, for example one on camera every Sunday, keep its slot free: the weekly job then plans and makes nothing there, and the publish job never touches it. You upload your own video in YouTube Studio as usual. When it is on a topic of the series, record it afterwards (`npm run yts -- own <topic> -l <language>`, next section), so that channel never gets a video of the series on it too. In `config/channel.json`:
 
 ```json
 "schedule": {
@@ -84,7 +84,16 @@ The weekly job takes topics in the order of `content/curriculum.json`, leaving o
 
 - or, when you run **Weekly Shorts** by hand, list them in **topics**.
 
-Topics you list come first, on every channel. A channel that still lacks an earlier topic, such as the one whose Sunday you keep free, gets it only on a day your list leaves free; a list for the whole week, as the studio writes it (docs/PAPERCLIP.md), leaves none, so that channel never gets it. Make your own video on that topic in that language, or leave the list out: that channel then shows the topic on its next day, a topic behind the others.
+Topics you list come first, on every channel. A channel that still lacks an earlier topic, such as the one whose Sunday you keep free, gets it only on a day your list leaves free; a list for the whole week, as the studio writes it (docs/PAPERCLIP.md), leaves none. Two ways to handle that:
+
+- **Make your own video on that topic in that language, and record it** once it is out:
+
+  ```bash
+  npm run yts -- own mcp-transports -l en --video https://youtube.com/shorts/<id>
+  ```
+
+  then commit `content/own-videos.json` and push it. The weekly and daily jobs then never make that topic for that channel. Without the record, nothing knows about your video: the first week without a full list (a plan you rejected, a week the studio did not run, a run started by hand without topics) gives that channel every Sunday topic it skipped, yours included, as a second video of it. `own` also names any video of the series on that topic and channel that is still to go out, for you to skip.
+- **Or leave the list out**: that channel then shows the topic on its next day, a topic behind the others.
 
 A topic you list after Friday goes on a day of that week that you skipped: skip the day's videos (on the phone, or `week skip <day>`), then run **Weekly Shorts** by hand with the topic. It is made into Review like the others. When the week has no free or skipped day for it, the run says so and makes nothing for it.
 

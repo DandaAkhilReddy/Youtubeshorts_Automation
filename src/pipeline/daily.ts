@@ -27,7 +27,7 @@ import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport, type ProduceResult} from './produce';
-import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
+import {episodeNumber, isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
 
 /** How many times a script that runs long is sent back to be tightened before giving up. */
 const MAX_SHORTEN_ROUNDS = 2;
@@ -404,8 +404,9 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
   }
   const curriculum = loadCurriculum();
   const ledger = loadLedger();
+  const ownVideos = loadOwnVideos();
 
-  const topic = options.topicId ? curriculum.topics.find((t) => t.id === options.topicId) : nextTopic(curriculum, ledger, options.languages);
+  const topic = options.topicId ? curriculum.topics.find((t) => t.id === options.topicId) : nextTopic(curriculum, ledger, options.languages, ownVideos);
   if (!topic) {
     const why = options.topicId ? `"${options.topicId}" is not in content/curriculum.json` : 'every topic is already published in every language; add topics to content/curriculum.json';
     options.log(`Nothing to make: ${why}`);
@@ -418,7 +419,9 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
 
   let languages: Language[] = [];
   for (const language of options.languages) {
+    const own = ownVideos.find((video) => video.topicId === topic.id && video.language === language);
     if (options.upload && isPublished(ledger, topic.id, language)) options.log(`[${language}] already published; skipping`);
+    else if (options.upload && own) options.log(`[${language}] you posted your own video of it (${own.date}, content/own-videos.json); skipping`);
     else languages.push(language);
   }
 

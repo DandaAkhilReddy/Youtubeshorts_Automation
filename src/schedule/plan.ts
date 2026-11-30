@@ -5,7 +5,7 @@
  * shown before anything is made.
  */
 import {LANGUAGES, isLanguage, type Language} from '../core/languages';
-import {episodeNumber, isPublished, type Curriculum, type Ledger, type Topic} from '../pipeline/topics';
+import {episodeNumber, isCovered, type Curriculum, type Ledger, type OwnVideo, type Topic} from '../pipeline/topics';
 import {isPosted, publishDays, sortSlots, type Manifest, type Slot} from './manifest';
 import {dayTimes, reservationFor, type Schedule} from './settings';
 import {WEEKDAYS, WEEKDAY_SHORT, addDays, daysBetween, isDate, shortDay, todayIn, weekDates, weekLabel, weekStartOf, weekdayShort, zonedTimeToUtc, type LocalDate} from './time';
@@ -116,6 +116,8 @@ export type PlanInput = {
   dates?: readonly LocalDate[];
   /** Topic ids to place first, in this order. In a week planned already they take a day the owner skipped. */
   overrides: readonly string[];
+  /** Videos the owner posted on a topic themselves (content/own-videos.json): that topic is done in that language, as if published. */
+  ownVideos?: readonly OwnVideo[];
   now: Date;
 };
 
@@ -171,11 +173,12 @@ export function planWeek(input: PlanInput): Plan {
     }
   }
   const inThisWeek = new Set([...existing, ...replaced].map((slot) => `${slot.topicId}/${slot.language}`));
-  /** Languages this topic can still be planned in. An override may take back a topic that was skipped or missed elsewhere, never one that is posted or pending. */
+  const own = input.ownVideos ?? [];
+  /** Languages this topic can still be planned in. An override may take back a topic that was skipped or missed elsewhere, never one that is posted or pending, or that the owner covered with a video of their own. */
   const freeLanguages = (topicId: string, override: boolean): Language[] =>
     languages.filter((language) => {
       const key = `${topicId}/${language}`;
-      if (isPublished(ledger, topicId, language) || inThisWeek.has(key)) return false;
+      if (isCovered(ledger, own, topicId, language) || inThisWeek.has(key)) return false;
       const held = holders.get(key) ?? [];
       return override ? !held.some((kind) => kind === 'posted' || kind === 'pending') : held.length === 0;
     });
@@ -325,6 +328,7 @@ export type ForecastInput = {
   otherWeeks: readonly Manifest[];
   /** The topics listed for a later week (content/weeks/overrides.json). */
   overridesFor: (week: string) => readonly string[];
+  ownVideos?: readonly OwnVideo[];
   now: Date;
   /** How many weeks to plan ahead at most; FORECAST_WEEKS by default. */
   weeks?: number;
@@ -366,6 +370,7 @@ export function forecastDays(input: ForecastInput): (topicId: string, languages:
         otherWeeks: [input.manifest, ...input.otherWeeks.filter((other) => other.week !== week), ...ahead],
         existing: input.otherWeeks.find((other) => other.week === week) ?? null,
         overrides: input.overridesFor(week),
+        ownVideos: input.ownVideos,
         now: input.now,
       });
       ahead.push(plan.manifest);

@@ -13,7 +13,7 @@ import type {Config} from '../../src/pipeline/config';
 import type {Writer} from '../../src/pipeline/daily';
 import {PATHS, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceOptions} from '../../src/pipeline/produce';
-import {loadCurriculum, type Curriculum} from '../../src/pipeline/topics';
+import {loadCurriculum, saveOwnVideos, type Curriculum} from '../../src/pipeline/topics';
 import {runWeekly, type WeeklyOptions} from '../../src/pipeline/weekly';
 import {loadManifest, manifestPath, overridesPath, saveManifest} from '../../src/schedule/manifest';
 import {planWeek} from '../../src/schedule/plan';
@@ -471,6 +471,15 @@ describe('runWeekly', () => {
       expect(runs).toEqual([]);
       expect(loadManifest(WEEK)!.slots.find((slot) => slot.language === 'hi')!.status).toBe('reserved');
     });
+  });
+
+  it('never plans a topic for a channel where the owner covered it with a video of their own', async () => {
+    saveOwnVideos([{topicId: 'caching', language: 'en', date: '2026-11-22', url: null}]);
+    const summary = await weekly({languages: ['en', 'hi']});
+    expect(summary.failures).toEqual([]);
+    const topicsOf = (language: Language) => loadManifest(WEEK)!.slots.filter((slot) => slot.language === language).map((slot) => slot.topicId);
+    expect(topicsOf('en')).toEqual(['load-balancing', 'sharding', 'queues', 'replication', 'rate-limiting', 'cdn', 'consistent-hashing']);
+    expect(topicsOf('hi')).toContain('caching');
   });
 
   it('puts a topic the owner lists after Friday on a day they skipped, and makes it', async () => {

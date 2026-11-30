@@ -4,15 +4,16 @@
  * storage exactly as the owner would on a phone, so both ways of deciding mean
  * the same thing, and the publish job only ever looks at the folders.
  */
-import {isPosted, listWeeks, type Manifest, type Slot, type SlotStatus} from '../schedule/manifest';
+import {LANGUAGE_INFO, type Language} from '../core/languages';
+import {isPosted, listWeeks, loadAllManifests, type Manifest, type Slot, type SlotStatus} from '../schedule/manifest';
 import {reviewWeek, selectSlots} from '../schedule/plan';
 import {reservationFor, type Schedule} from '../schedule/settings';
 import {PUBLISH_EVERY_HOURS, formatWeekStatus, ownersSlots, reconcile, slotLabel, statusText, type OwnersSlot} from '../schedule/state';
-import {parseWeek} from '../schedule/time';
+import {isDate, parseWeek, todayIn} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import type {Storage} from '../storage/types';
 import type {Config} from './config';
-import {loadLedger} from './topics';
+import {loadCurriculum, loadLedger, loadOwnVideos, saveOwnVideos, type OwnVideo} from './topics';
 import {moveSlotFiles, openWeek, saveWeek, scanWeek} from './weekStore';
 
 export type ReviewDeps = {
@@ -195,4 +196,57 @@ export async function decideSlots(options: ReviewOptions & {selectors: readonly 
     .filter((line) => line !== '')
     .join('\n');
   return result;
+}
+
+export type OwnVideoResult = {video: OwnVideo; notes: string[]; text: string};
+
+/**
+ * Record that the owner posted a video of their own on a topic in one language,
+ * such as the on-camera Sunday video on the topic a channel had no day for: the
+ * weekly and daily jobs then never make that topic for that channel, also in a
+ * week without a list of topics (content/own-videos.json, which the owner
+ * commits). Nothing on YouTube or in storage changes. A video of the series on
+ * the same topic in that language that is still to go out is named, for the
+ * owner to skip.
+ */
+export function recordOwnVideo(input: {config: Config; topicId: string; language: Language; url: string | null; date: string | null; now?: Date}): OwnVideoResult {
+  const {config, topicId, language} = input;
+  const now = input.now ?? new Date();
+  const name = LANGUAGE_INFO[language].name;
+  if (!loadCurriculum().topics.some((topic) => topic.id === topicId)) {
+    throw new Error(`"${topicId}" is not in content/curriculum.json. npm run yts -- topics lists the topics.`);
+  }
+  if (!config.languages.includes(language)) throw new Error(`${name} is not a language of the channels (languages in config/channel.json: ${config.languages.join(', ')}).`);
+  const date = input.date ?? todayIn(config.schedule.timezone, now);
+  if (!isDate(date)) throw new Error(`"${date}" is not a day: give it as YYYY-MM-DD.`);
+  const own = loadOwnVideos();
+  const known = own.find((video) => video.topicId === topicId && video.language === language);
+  if (known) throw new Error(`Your own ${name} video of "${topicId}" is recorded already (${known.date}${known.url ? `, ${known.url}` : ''}). Nothing changed.`);
+  const posted = loadLedger().published.find((entry) => entry.topicId === topicId && entry.language === language);
+  if (posted) {
+    throw new Error(`The series posted its own ${name} video of "${topicId}" already (${posted.url}), so the schedule will not make it again anyway. If yours went out too, the channel has the topic twice: take one down in YouTube Studio. Nothing was recorded.`);
+  }
+
+  // A video of the series on the same topic and channel that is still to go out would be a second one: the owner skips it.
+  const notes: string[] = [];
+  for (const manifest of loadAllManifests()) {
+    for (const slot of manifest.slots) {
+      if (slot.topicId !== topicId || slot.language !== language || Date.parse(slot.publishAt) <= now.getTime()) continue;
+      if (slot.status === 'skipped' || slot.status === 'missed' || slot.status === 'reserved' || slot.status === 'withdrawn' || slot.status === 'removed') continue;
+      const skip = `npm run yts -- week skip ${slot.id} --week ${manifest.week}`;
+      notes.push(
+        isPosted(slot.status)
+          ? `${slotLabel(slot)} [${slot.id}] is the series' video of the same topic, on YouTube and set to go public at its time. Skip it, and the next publish run takes it off its schedule: ${skip}`
+          : `${slotLabel(slot)} [${slot.id}] is the series' video of the same topic, still to go out (${statusText(slot.status)}). Skip it so it is not posted as well: ${skip}`,
+      );
+    }
+  }
+  const video: OwnVideo = {topicId, language, date, url: input.url};
+  saveOwnVideos([...own, video]);
+  const text = [
+    `Recorded your own ${name} video of "${topicId}" (${date}${input.url ? `, ${input.url}` : ''}). The weekly and daily jobs make that topic for the other channels only.`,
+    'Commit content/own-videos.json and push it, so the workflows see it before their next run.',
+    ...notes.map((note) => `note: ${note}`),
+  ].join('\n');
+  return {video, notes, text};
 }

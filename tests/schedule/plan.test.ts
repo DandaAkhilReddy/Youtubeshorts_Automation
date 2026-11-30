@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {mergeManifests} from '../../src/schedule/manifest';
+import {mergeManifests, type Manifest} from '../../src/schedule/manifest';
 import {baseName, forecastDays, parseDays, planWeek, safeTitle, selectSlots, type PlanInput} from '../../src/schedule/plan';
 import {CURRICULUM, FRIDAY, LANGS, NEXT_WEEK, WEEK, emptyLedger, made, manifestOf, publication, schedule, slotOf} from './fixtures';
 
@@ -244,6 +244,32 @@ describe('planWeek with the owner\'s decisions', () => {
     // A later week's list is planned first, as its run would.
     const listed = forecastDays({...base, manifest: first.manifest, otherWeeks: [], overridesFor: (week) => (week === NEXT_WEEK ? ['topic-30'] : [])});
     expect(listed('topic-30', ['en', 'hi'])).toEqual({en: '2026-12-07', hi: '2026-12-07'});
+  });
+
+  it('never gives a channel a topic the owner covered there with a video of their own, also in a week without a list', () => {
+    // Two weeks with the studio's full lists leave English no day for the Sunday topics, which the owner covers on camera.
+    const sundays = schedule({reserved: [{weekday: 'sunday', languages: ['en'], note: 'on-camera video'}]});
+    const curriculum = {series: 'Test', topics: Array.from({length: 30}, (_, i) => ({...CURRICULUM.topics[0]!, id: `topic-${i + 1}`, title: `Topic ${i + 1}`}))};
+    const ids = curriculum.topics.map((topic) => topic.id);
+    const fridays = [FRIDAY, new Date('2026-12-04T15:37:00Z'), new Date('2026-12-11T15:37:00Z')];
+    const lists = [ids.slice(0, 7), ids.slice(7, 14), []];
+    const english = (ownVideos: Array<{topicId: string; language: 'en'; date: string; url: null}>) => {
+      const done: Manifest[] = [];
+      for (const [index, week] of [WEEK, NEXT_WEEK, '2026-W51'].entries()) {
+        const {manifest} = planWeek({week, schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: done, existing: null, overrides: lists[index]!, ownVideos, now: fridays[index]!});
+        done.push({...manifest, slots: manifest.slots.map((slot) => ({...slot, status: 'scheduled' as const, videoId: `v-${slot.id}`}))});
+      }
+      return done[2]!.slots.filter((slot) => slot.language === 'en').map((slot) => slot.topicId);
+    };
+    // Unrecorded, the first week without a list gives English both Sunday topics first: a second video of each.
+    expect(english([]).slice(0, 2)).toEqual(['topic-7', 'topic-14']);
+    // Recorded, English goes on where the other channels are.
+    const own = [{topicId: 'topic-7', language: 'en' as const, date: '2026-12-06', url: null}, {topicId: 'topic-14', language: 'en' as const, date: '2026-12-13', url: null}];
+    expect(english(own)).toEqual(['topic-15', 'topic-16', 'topic-17', 'topic-18', 'topic-19', 'topic-20']);
+    // Not even the owner's list brings such a topic back on that channel, and the count of topics left knows it.
+    const listed = planWeek({week: '2026-W51', schedule: sundays, languages: LANGS, curriculum, ledger: emptyLedger(), otherWeeks: [], existing: null, overrides: ['topic-7'], ownVideos: own, now: fridays[2]!});
+    expect(listed.manifest.slots.filter((slot) => slot.topicId === 'topic-7').map((slot) => slot.language)).toEqual(['hi', 'te']);
+    expect(listed.topicsLeft).toEqual({en: 22, hi: 23, te: 23});
   });
 
   it('keeps only the named video of the day free when a channel posts more than once a day', () => {

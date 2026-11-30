@@ -10,7 +10,7 @@ import {storyboardLanguages} from '../../src/core/validate';
 import {runDaily, type DailyDeps, type DailyOptions, type Writer} from '../../src/pipeline/daily';
 import {storyboardPath} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort} from '../../src/pipeline/produce';
-import {loadLedger, saveLedger} from '../../src/pipeline/topics';
+import {loadLedger, saveLedger, saveOwnVideos} from '../../src/pipeline/topics';
 import {buildVideoMetadata, checkVideoMetadata} from '../../src/youtube/metadata';
 import {CHANNEL, NEW_VIDEO_ID, fakeYoutube} from '../youtube/fake';
 import {TOPIC, fakeStages, onlyLanguages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
@@ -220,6 +220,14 @@ describe('runDaily', () => {
       expect(summary.failures).toEqual([]);
       expect(voiced()).toEqual(['narrate hi', 'narrate te']);
       expect(lines).toContain('[en] already published; skipping');
+    });
+
+    it('does not make a language the owner covered with a video of their own', async () => {
+      saveOwnVideos([{topicId: TOPIC, language: 'en', date: '2026-11-29', url: null}]);
+      const summary = await daily({env: {...CLIENT, YT_REFRESH_TOKEN_HI: 'token-hi', YT_REFRESH_TOKEN_TE: 'token-te'}});
+      expect(summary.failures).toEqual([]);
+      expect(voiced()).toEqual(['narrate hi', 'narrate te']);
+      expect(lines).toContain('[en] you posted your own video of it (2026-11-29, content/own-videos.json); skipping');
     });
 
     it('checks nothing about YouTube when the run does not upload', async () => {

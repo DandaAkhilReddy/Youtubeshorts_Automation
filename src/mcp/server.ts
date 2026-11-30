@@ -25,7 +25,7 @@ import {TEMPLATE_IDS} from '../core/brand';
 import {brandFor, loadConfig} from '../pipeline/config';
 import {formatInspection, inspectStoryboard, missingLanguagesNote, previewTiming, storyboardStatus} from '../pipeline/inspect';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
-import {episodeNumber, isPublished, loadCurriculum, loadLedger, nextTopic} from '../pipeline/topics';
+import {episodeNumber, isPublished, loadCurriculum, loadLedger, loadOwnVideos, nextTopic} from '../pipeline/topics';
 import {withPersonaProblems} from '../tts/persona';
 
 /** The stages that take a browser, minutes, credits or a YouTube account. Each is loaded when first used; tests pass stand-ins. */
@@ -87,7 +87,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
       description:
         'The curriculum in order, with which languages are already published and the state of each storyboard: whether it exists, is valid, and which configured languages it still lacks (the daily job cannot make a topic until none are missing). Use it to see what to make next.',
       inputSchema: {
-        onlyUnpublished: z.boolean().optional().describe('Leave out topics that are published in every configured language'),
+        onlyUnpublished: z.boolean().optional().describe("Leave out topics that are published, or covered by the owner's own video (ownVideo), in every configured language"),
         limit: z.number().int().min(1).max(200).optional().describe('Maximum number of topics to return (default 30)'),
       },
       annotations: {readOnlyHint: true},
@@ -97,6 +97,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const config = loadConfig();
         const curriculum = loadCurriculum();
         const ledger = loadLedger();
+        const own = loadOwnVideos();
         const rows = curriculum.topics
           .map((topic, index) => ({
             episode: index + 1,
@@ -104,8 +105,10 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
             title: topic.title,
             kicker: topic.kicker,
             published: config.languages.filter((code) => isPublished(ledger, topic.id, code)),
+            // Covered by the owner's own video there (content/own-videos.json): the series never makes it for that channel.
+            ownVideo: config.languages.filter((code) => own.some((video) => video.topicId === topic.id && video.language === code)),
           }))
-          .filter((row) => !onlyUnpublished || row.published.length < config.languages.length)
+          .filter((row) => !onlyUnpublished || row.published.length + row.ownVideo.length < config.languages.length)
           .slice(0, limit ?? 30)
           .map((row) => ({...row, ...topicStoryboard(row.id, config.languages)}));
         return text({series: curriculum.series, total: curriculum.topics.length, languages: config.languages, topics: rows});
@@ -125,7 +128,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
       guarded(async () => {
         const config = loadConfig();
         const curriculum = loadCurriculum();
-        const topic = nextTopic(curriculum, loadLedger(), config.languages);
+        const topic = nextTopic(curriculum, loadLedger(), config.languages, loadOwnVideos());
         if (!topic) return text('Every topic is published in every language. Add topics to content/curriculum.json.');
         return text({episode: episodeNumber(curriculum, topic.id), ...topicStoryboard(topic.id, config.languages), ...topic});
       }),
