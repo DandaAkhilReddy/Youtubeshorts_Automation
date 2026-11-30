@@ -14,10 +14,13 @@
  * Telugu swear words written in Latin letters; Devanagari and Telugu script have
  * a few of the strongest words each. Hindi and Telugu written in Latin letters
  * are ordinary text too (the channels' titles are), so a Latin-letter swear
- * word is only one that no everyday word of either language is spelled as.
+ * word is only one that no everyday word of either language is spelled as, or,
+ * for the few spelled like an everyday Hindi word, one in text that is not Hindi.
  *
  * Pure text matching: shared with the browser bundle, like the rest of src/core.
  */
+
+import type {Language} from './languages';
 
 /**
  * Strong English profanity and its common spellings, as whole words: "fuck" anywhere in a word ("clusterfuck"),
@@ -30,13 +33,22 @@ const ENGLISH =
 /**
  * Hindi and Telugu swear words as code-mixed text writes them in Latin letters, as whole words.
  *
- * Telugu "dengu" and "denga" with their endings, but not "denge" or "dengi", which are Hindi for "will give"
- * ("samjha denge"), nor "dengue", the fever. "pooku" or "puku" alone or after "erri", but not at the end of a longer
- * word: the Telugu dative "-ku" after a noun in "-pu" is everyday Telugu ("tappuku", to the mistake; "maarpuku", to
- * the change; "vaipuku", towards).
+ * The Telugu verb "dengu" in every form ("dengu", "denga", "dengina", "dengesta", "dengeyi", "denginchuko",
+ * "dengutha"), but not "dengue", the fever, nor the name "Deng". "pooku" or "puku" alone or after "erri", however that
+ * is spelled ("erripuku", "yerripooku", "eripuku"), but at the end of no other word: the Telugu dative "-ku" after a
+ * noun in "-pu" is everyday Telugu ("tappuku", to the mistake; "maarpuku", to the change; "vaipuku", towards), and
+ * "poku", with one "o", is "don't go".
  */
 const ROMANISED =
-  /\b(?:chutiy\w*|chootiy\w*|madarchod\w*|behe?nchod\w*|bhenchod\w*|bhosd\w*|bhosad\w*|gaandu|haramzad\w*|haramkhor\w*|lanja\w*|deng(?:a\w*|u(?!e)\w*)|(?:erri)?p(?:oo|u)ku)\b/giu;
+  /\b(?:chutiy\w*|chootiy\w*|madarchod\w*|behe?nchod\w*|bhenchod\w*|bhosd\w*|bhosad\w*|gaandu|haramzad\w*|haramkhor\w*|lanja\w*|deng(?:[aei]\w*|u(?!es?\b)\w*)|(?:y?e+r+i+)?p+(?:oo+|u+)k+u)\b/giu;
+
+/**
+ * Forms of "dengu" spelled like everyday Hindi, the future of "dena", to give: "samjha denge" (we will explain),
+ * "sikha dengi", "bata dengey". The language of the text says which word it is: they pass in Hindi text, and in text
+ * whose language is not given, which may be Hindi, and are the swear word in Telugu text ("dengey" is its imperative,
+ * as "దెంగెయ్" is in Telugu script) and in English text, where no everyday word is spelled so.
+ */
+const HINDI_TOO = /^(?:denge|dengi|dengey)$/iu;
 
 /** Characters that stand in for a letter in a masked word: a symbol for any letter, a digit for a letter it looks like. */
 const MASK = '*@#$%!0-9';
@@ -117,25 +129,35 @@ const NOT_A_NAME = String.raw`(?![-'’]|\s+(?:shows?|cars?|fiesta|world|town|mo
 const YOU = String.raw`(?:you(?:\s+(?:guys|all|people|folks|lot|two))?|y['’]all)`;
 /** "Are", with "all" or "both" after it for several viewers: "you're all idiots", "you are both clueless". */
 const ARE = String.raw`(?:['’]re|\s+are)(?:\s+(?:all|both))?`;
-/** What may come before a name, one or several, with "and" between them: "a complete and utter idiot", "such a bunch of clowns". */
-const NAME_MODIFIERS = String.raw`(?:(?:such|so|an?|total|complete|absolute|utter|real|stupid|dumb|little|big|bunch\s+of)(?:\s+and)?\s+)*`;
+/** What may come before a name: "a complete and utter idiot", "such a bunch of clowns", "a bit of an idiot". */
+const NAME_MODIFIER = String.raw`such|so|an?|total|complete|absolute|utter|real|stupid|dumb|little|big|bunch\s+of|bit\s+of`;
+/**
+ * Words that make a name or an insult said of the viewer no softer, or stronger: "you're just an idiot", "you're kind of
+ * an idiot", "you are actually stupid", "you're honestly clueless". After "you" without "are" they would be adverbs of a
+ * verb ("you really fool yourself", "you just clown around"), so a name needs "are" before them.
+ */
+const INTENSIFIER = String.raw`just|really|literally|basically|actually|honestly|truly|simply|seriously|genuinely|clearly|obviously|definitely|frankly|totally|completely|absolutely|utterly|pretty|quite|kind\s+of|sort\s+of|kinda|sorta`;
+const HAS_INTENSIFIER = new RegExp(String.raw`\b(?:${INTENSIFIER})\b`, 'iu');
+/** What may come before a name, one or several, with "and" between them. */
+const NAME_MODIFIERS = String.raw`(?:(?:${NAME_MODIFIER}|${INTENSIFIER})(?:\s+and)?\s+)*`;
 /** Words that insult whoever they are said of: "you're clueless", "you are so stupid". */
 const TRAITS = String.raw`stupid|dumb|useless|pathetic|clueless|brainless|incompetent|hopeless`;
-const TRAIT_MODIFIERS = String.raw`(?:(?:so|such|totally|completely|absolutely|utterly|really)(?:\s+and)?\s+)*`;
+/** What may come before such a word: "you are so stupid", "you're just stupid", "you're a bit clueless". */
+const TRAIT_MODIFIERS = String.raw`(?:(?:so|such|${INTENSIFIER}|a\s+(?:bit|little))(?:\s+and)?\s+)*`;
 
 /** A name said to "you": "you idiot", "you're such a clown", "you guys are idiots", "you're all fools". "You're not an idiot" is not one. */
 const CALLED = new RegExp(String.raw`\b${YOU}(?<are>${ARE})?\s+(?!not\b)(?<modifiers>${NAME_MODIFIERS})(?<name>${NAMES})\b${NOT_A_NAME}`, 'giu');
 
-/** An insult said of "you" as a statement: "you're clueless", "you are so stupid", "you're both useless". */
+/** An insult said of "you" as a statement: "you're clueless", "you are so stupid", "you're both useless", "you're just stupid". */
 const SAID_OF_YOU = new RegExp(String.raw`\b${YOU}${ARE}\s+(?!not\b)${TRAIT_MODIFIERS}(?:${TRAITS})\b`, 'giu');
 
 /**
- * The same asked as a question that ends there: "Are you stupid?", "Are you guys idiots or what?". One that goes on
- * to a subject asks where the viewer stands ("Are you clueless about caching? Start here"), and "Are you a noob?"
- * asks how new the viewer is.
+ * The same asked as a question that ends there: "Are you stupid?", "Are you guys idiots or what?", "Are you really that
+ * stupid?". One that goes on to a subject asks where the viewer stands ("Are you clueless about caching? Start here"),
+ * and "Are you a noob?" asks how new the viewer is.
  */
 const ASKED = new RegExp(
-  String.raw`\b(?:are|aren['’]?t|were|weren['’]?t)\s+${YOU}(?:\s+(?:all|both))?\s+(?!not\b)(?:(?:such|so|an?|total|complete|absolute|utter|real|totally|completely|absolutely|utterly|really|bunch\s+of)(?:\s+and)?\s+)*(?:${TRAITS}|${INSULTS})\b${NOT_A_NAME}(?=\s*(?:[?!.…]|$)|\s+or\b)`,
+  String.raw`\b(?:are|aren['’]?t|were|weren['’]?t)\s+${YOU}(?:\s+(?:all|both))?\s+(?!not\b)(?:(?:${NAME_MODIFIER}|${INTENSIFIER}|that)(?:\s+and)?\s+)*(?:${TRAITS}|${INSULTS})\b${NOT_A_NAME}(?=\s*(?:[?!.…]|$)|\s+or\b)`,
   'giu',
 );
 
@@ -145,14 +167,19 @@ const NAME_FOR_ANYONE = new RegExp(
   'giu',
 );
 
+/** A negation: "doesn't", "would not", "shouldn't", "can't", "cannot", "never". */
+const NEGATION = String.raw`(?:(?:does|did|do|would|should|could|must|need|is|are|was|were|has|have|had)\s*n['’]?t|won['’]?t|can['’]?t|(?:does|did|do|will|would|should|could|must|need|is|are|was|were|can|may|might|shall)\s+not|cannot|not|never)`;
+
 /**
  * Words right before "you" that deny what follows, so it is a reassurance: "it doesn't mean you're dumb", "I'm not
  * saying you're dumb", "nobody's saying you're stupid", "no one is calling you an idiot for asking", "it's not
- * because you're dumb", "that's not to say you're clueless", "don't let anyone tell you you're a fool".
+ * because you're dumb", "that's not to say you're clueless", "don't let anyone tell you you're a fool", and the
+ * viewer told not to feel so: "don't feel like you're stupid for asking", "you shouldn't feel like you're dumb", "don't
+ * ever think you're dumb".
  */
 const DENIED = new RegExp(
   String.raw`\b(?:${[
-    String.raw`(?:does\s*n['’]?t|does\s+not|did\s*n['’]?t|did\s+not|won['’]?t|will\s+not|would\s*n['’]?t|would\s+not|do\s*n['’]?t|do\s+not|is\s*n['’]?t|is\s+not|not|never)\s+(?:mean|means|meant|make|makes|made|say|says|said|saying|prove|proves|proved|proving|imply|implies|implying|suggest|suggests|suggesting|think|thinking|believe|believing|feel|call|calling|claim|claiming)(?:\s+that)?`,
+    String.raw`${NEGATION}(?:\s+(?:ever|even|really|for\s+(?:a|one)\s+(?:second|moment|minute)))?\s+(?:mean|means|meant|make|makes|made|say|says|said|saying|prove|proves|proved|proving|imply|implies|implying|suggest|suggests|suggesting|think|thinking|thought|believe|believing|believed|feel|feeling|felt|call|calling|called|claim|claiming|claimed)(?:\s+like|\s+that)?`,
     String.raw`(?:not|is\s*n['’]?t|was\s*n['’]?t)\s+(?:that|because|since)`,
     String.raw`not\s+to\s+(?:say|suggest|imply)(?:\s+that)?`,
     String.raw`(?:nobody|no\s+one|no-one)(?:['’]s|\s+is|\s+was|\s+(?:will|would|is\s+going\s+to)(?:\s+ever)?)?(?:\s+(?:here|really|actually|ever|seriously))?\s+(?:thinks?|thought|thinking|says?|said|saying|believes?|believing|calls?|called|calling|claims?|claiming)(?:\s+that)?`,
@@ -163,14 +190,17 @@ const DENIED = new RegExp(
 
 /**
  * Words right before "you" that make what follows the viewer's own doubt, so it is a reassurance: "you might think
- * you're clueless", "if you think you're dumb", "do you ever feel like you're hopeless", "you're worried you're
- * useless", and the same asked with "do you" left out, at the start of a sentence: "Think you're dumb?", "Worried
- * you're clueless?", "Ever thought you're hopeless at this?". Not anyone else's: "I think you're stupid", "we feel
- * you're clueless" and "I'm afraid you're hopeless" are insults.
+ * you're clueless", "you'll feel like you're clueless at first", "if you think you're dumb", "do you ever feel like
+ * you're hopeless", "you're worried you're useless", the same asked with "do you" left out, at the start of a
+ * sentence: "Think you're dumb?", "Worried you're clueless?", "Ever thought you're hopeless at this?", and a feeling
+ * anyone may have: "it's okay to feel like you're clueless", "no need to feel you're dumb", "no shame in feeling like
+ * you're hopeless". Not anyone else's: "I think you're stupid", "we feel you're clueless" and "I'm afraid you're
+ * hopeless" are insults.
  */
 const OWN_DOUBT = new RegExp(
   `(?:${[
-    String.raw`\b(?:you|y['’]all)(?:['’]d|\s+(?:might|may|could|would|should|probably|sometimes|often|still|really|also|just|ever|secretly|already|maybe))*\s+(?:think|thought|believe|believed|feel|felt|fear|feared|worry|worried|suspect|suspected|wonder|wondered|assume|assumed)(?:\s+like|\s+that)?`,
+    String.raw`\b(?:you|y['’]all)(?:['’](?:d|ll)|\s+(?:might|may|could|would|should|will|probably|sometimes|often|still|really|also|just|ever|secretly|already|maybe))*\s+(?:think|thought|believe|believed|feel|felt|fear|feared|worry|worried|suspect|suspected|wonder|wondered|assume|assumed)(?:\s+like|\s+that)?`,
+    String.raw`\b(?:(?:it|that)(?:['’]s|\s+is)(?:\s+(?:totally|perfectly|completely|quite|so|very|pretty))?\s+(?:ok|okay|fine|normal|natural|common|alright|all\s+right|easy|understandable|human)\s+to|no\s+(?:need|reason)\s+to|(?:do\s*n['’]?t|do\s+not|never)\s+(?:need|have)\s+to|no\s+shame\s+in|nothing\s+wrong\s+with)\s+(?:feel|feeling|think|thinking|believe|believing|worry|worrying)(?:\s+like|\s+that)?`,
     String.raw`\b(?:you|y['’]all)(?:['’]re|\s+are|\s+were|['’]ve\s+been|\s+have\s+been|\s+get|\s+feel)\s+(?:worried|afraid|scared|convinced|sure|certain|nervous)(?:\s+that)?`,
     String.raw`(?:^|[.!?…:;,—–(“"]\s*)(?:ever\s+)?(?:think|thinking|thought|feel|feeling|felt|believe|worried|afraid|scared|convinced|sure)(?:\s+like|\s+that)?`,
     String.raw`\b(?:stop|quit)\s+(?:thinking|believing|feeling|worrying|assuming)(?:\s+like|\s+that)?`,
@@ -192,6 +222,24 @@ const ASKED_OF_YOU = /\b(?:are|aren['’]?t|were|weren['’]?t)\s+$/iu;
 const CLAUSE_END = /^\s*(?:[.!?…,;:)"”’—–]|$)/u;
 /** The start of a clause right before a match: the start of the text, punctuation, or a conjunction. */
 const CLAUSE_START = /(?:^|[.!?…:;,—–(“"]\s*|\b(?:and|but|or|so|because)\s+)$/iu;
+/**
+ * What may follow "you fool" or "you clown" said as a name, where the verb would go on to whom it fools: the end of
+ * the clause ("You fool!"), "and", "or" or "but" ("you fool and your single server"), or "who" ("you fool who skips
+ * backups"). "Can you fool a load balancer?" and "who do you fool with a dashboard" go on.
+ */
+const NAME_ENDS = /^(?:\s*(?:[.!?…,;:)"”’—–&]|$)|\s+(?:and|or|but|nor|who|whom|whose)\b)/iu;
+/**
+ * What follows a name and never the verb: "who", or a verb whose subject it is ("only fools would", "only clowns do
+ * that", "what fools are we"), where the verb would be followed by whom it fools ("it only fools beginners").
+ */
+const NAME_FOLLOWS = /^\s+(?:who|whom|whose|(?:would|will|can|could|should|might|must|may|do|does|did|are|were)(?:n['’]?t)?|won['’]?t|can['’]?t|cannot)(?![\w'’-])/iu;
+/** "Be" right before "only", which makes what follows it a name: "it's only fools who", "it is only clowns that". */
+const BE_BEFORE = /(?:['’](?:s|re|m)|\b(?:is|are|was|were|be|been|being|am))\s+$/iu;
+/**
+ * After "what fools": a subject and "be" that end the clause, so it exclaims at the people it names ("what fools we
+ * were", "what fools these engineers are!"). "What fools most people is the word eventually" goes on after its "is".
+ */
+const EXCLAIMED = /^\s+(?:(?:we|they|i|he|she)(?:['’]\w+)?(?![\w-])|(?:[\p{L}'’-]+\s+){1,3}(?:am|are|is|was|were|be)\s*(?:[.!?…,;:)"”’—–]|$))/iu;
 
 /**
  * The text right before a match, as far back as an excuse or a clause start can reach: all of it near the start, else
@@ -214,8 +262,13 @@ const nameKind = (name: string): 'newcomer' | 'insult' => (IS_NEWCOMER.test(name
 function isCalled(match: RegExpMatchArray, text: string): boolean {
   const {are, modifiers, name} = match.groups as {are?: string; modifiers: string; name: string};
   const end = match.index! + match[0].length;
-  // "You fool!" is a name; "can you fool a load balancer?" is a verb. With "are" or a word before it, it is a name.
-  if (are === undefined && modifiers === '' && /^(?:fool|clown)$/iu.test(name) && !CLAUSE_END.test(text.slice(end))) return false;
+  if (are === undefined) {
+    // Without "are", "really" or "just" before "fool" makes it a verb: "you really fool yourself".
+    if (HAS_INTENSIFIER.test(modifiers)) return false;
+    // "You fool!" and "you fool and your single server" are a name; "can you fool a load balancer?" is a verb. With
+    // "are" or an adjective before it, it is a name.
+    if (modifiers === '' && /^(?:fool|clown)$/iu.test(name) && !NAME_ENDS.test(text.slice(end))) return false;
+  }
   return !excused(textBefore(text, match.index!), nameKind(name));
 }
 
@@ -225,14 +278,15 @@ function isNameForAnyone(match: RegExpMatchArray, text: string): boolean {
   if (article !== undefined || modifiers !== '' || !VERB_TOO.test(name)) return true;
   const before = textBefore(text, match.index!);
   const after = text.slice(match.index! + match[0].length);
-  if (CLAUSE_END.test(after)) return true;
+  if (CLAUSE_END.test(after) || NAME_FOLLOWS.test(after)) return true;
   switch (lead.toLowerCase()) {
     case 'what':
-      // "What fools!" exclaims; "what fools most people is..." is what deceives them.
-      return !/s$/iu.test(name);
+      // "What fools!" and "what fools we were" exclaim; "what fools most people is..." is what deceives them.
+      return !/s$/iu.test(name) || EXCLAIMED.test(after);
     case 'only':
-      // "Only fools rush in" starts its clause; "it only fools beginners" has a subject before it. "The only fool".
-      return /s$/iu.test(name) ? CLAUSE_START.test(before) : /\bthe\s+$/iu.test(before);
+      // "Only fools rush in" starts its clause, and "it's only fools who" follows "be"; "it only fools beginners" has a
+      // subject before it. "The only fool".
+      return /s$/iu.test(name) ? CLAUSE_START.test(before) || BE_BEFORE.test(before) : /\bthe\s+$/iu.test(before);
     default:
       return true;
   }
@@ -280,15 +334,22 @@ const TELUGU = [stem('లంజ'), stem('దెంగ(?!\\u0C4D)'), stem(`${INDI
 
 type Found = {text: string; start: number; end: number};
 
-/** The words of a text that no tone allows, as written, each once. Empty when there are none. */
-export function forbiddenWords(text: string): string[] {
+/**
+ * The words of a text that no tone allows, as written, each once. Empty when there are none.
+ *
+ * `language` is the language the text is written in, when the caller knows it (the validator does: a narration or the
+ * YouTube text of a language, or on-screen text, which is English). It decides only the few Latin-letter words that
+ * are everyday Hindi and a Telugu swear word too (HINDI_TOO).
+ */
+export function forbiddenWords(text: string, language?: Language): string[] {
   const plain: Found[] = [];
   const masked: Found[] = [];
   const collect = (pattern: RegExp, source: string, keep: (match: RegExpMatchArray) => boolean = () => true): void => {
     for (const match of source.matchAll(pattern)) if (keep(match)) plain.push({text: match[0], start: match.index, end: match.index + match[0].length});
   };
   collect(ENGLISH, text);
-  collect(ROMANISED, text);
+  const mayBeHindi = language === undefined || language === 'hi';
+  collect(ROMANISED, text, (match) => !(mayBeHindi && HINDI_TOO.test(match[0])));
   for (const match of text.matchAll(MAYBE_MASKED)) {
     const token = match[1]!;
     if (!isMaskedSwear(token)) continue;

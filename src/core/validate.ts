@@ -62,10 +62,12 @@ function checkDrawable(text: string, path: string, add: (level: Issue['level'], 
 /**
  * Profanity and insults, which no narrator's tone allows (src/core/forbidden.ts).
  * Checked here, in every narration, every piece of on-screen text and the YouTube
- * text, so the rule holds for a storyboard however it was written.
+ * text, so the rule holds for a storyboard however it was written. `language` is
+ * the language the text is in: a narration's or YouTube text's own, English for
+ * what is drawn on screen.
  */
-function checkWords(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
-  const words = forbiddenWords(text);
+function checkWords(text: string, path: string, language: Language, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const words = forbiddenWords(text, language);
   if (words.length > 0) add('error', path, forbiddenMessage(words));
 }
 
@@ -78,7 +80,7 @@ function checkVisualText(value: unknown, path: string, add: (level: Issue['level
       if (typeof child === 'string') {
         if (ON_SCREEN_FIELDS.has(key)) {
           checkDrawable(child, `${path}.${key}`, add);
-          checkWords(child, `${path}.${key}`, add);
+          checkWords(child, `${path}.${key}`, 'en', add);
         }
       } else checkVisualText(child, `${path}.${key}`, add);
     }
@@ -332,7 +334,7 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
   if (storyboard.kicker !== undefined) checkDrawable(storyboard.kicker, 'kicker', add);
   if (storyboard.hook !== undefined) checkDrawable(storyboard.hook, 'hook', add);
   for (const [field, text] of [['title', storyboard.title], ['kicker', storyboard.kicker], ['hook', storyboard.hook]] as const) {
-    if (text !== undefined) checkWords(text, field, add);
+    if (text !== undefined) checkWords(text, field, 'en', add);
   }
 
   storyboard.scenes.forEach((scene, index) => {
@@ -369,7 +371,7 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
         add('error', p, `"${fragment}" looks like a broken cue marker; markers are written {like-this}`);
       }
       if (parsed.text.length === 0) add('error', p, 'narration has no spoken text');
-      checkWords(parsed.text, p, add);
+      checkWords(parsed.text, p, language, add);
       for (const id of used) {
         if (!(id in parsed.cues)) add('error', p, `a step fires at cue "${id}" but the narration has no {${id}} marker`);
       }
@@ -398,10 +400,10 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
     const meta = storyboard.youtube[language];
     if (meta === undefined) continue;
     const p = `youtube.${language}`;
-    checkWords(meta.title, `${p}.title`, add);
-    checkWords(meta.description, `${p}.description`, add);
-    meta.tags.forEach((tag, index) => checkWords(tag, `${p}.tags[${index}]`, add));
-    meta.hashtags.forEach((hashtag, index) => checkWords(hashtag, `${p}.hashtags[${index}]`, add));
+    checkWords(meta.title, `${p}.title`, language, add);
+    checkWords(meta.description, `${p}.description`, language, add);
+    meta.tags.forEach((tag, index) => checkWords(tag, `${p}.tags[${index}]`, language, add));
+    meta.hashtags.forEach((hashtag, index) => checkWords(hashtag, `${p}.hashtags[${index}]`, language, add));
   }
 
   for (const language of languages) {

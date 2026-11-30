@@ -69,6 +69,8 @@ describe('forbiddenWords', () => {
       ["I feel like you're an idiot.", ["you're an idiot"]],
       ["I'm afraid you're clueless about caching.", ["you're clueless"]],
       ["We think you're dumb.", ["you're dumb"]],
+      ["We feel like you're clueless.", ["you're clueless"]],
+      ["They think you're dumb.", ["you're dumb"]],
       // Masked with a "$" or a digit in front, and misspelled.
       ['$#!t happens', ['$#!t']],
       ['5hit happens', ['5hit']],
@@ -79,6 +81,104 @@ describe('forbiddenWords', () => {
       ['dengutha ee server ni', ['dengutha']],
     ] as const) {
       expect(forbiddenWords(text), text).toEqual(words);
+    }
+  });
+
+  it('refuses every form of the Telugu verb in Latin letters, and "erri" before "puku" however it is spelled', () => {
+    for (const text of ['dengina', 'dengindi', 'dengichuko', 'denginchuko', 'dengesta', 'dengesthanu', 'dengeyi', 'dengadu', 'dengali', 'dengu', 'denga']) {
+      expect(forbiddenWords(text), text).toEqual([text]);
+      // The same in a Telugu title, and in a Hindi one: none of them is a Hindi word.
+      expect(forbiddenWords(`Ee design ${text} | System Design Telugu`, 'te'), text).toEqual([text]);
+      expect(forbiddenWords(`Ye design ${text} | System Design Hindi`, 'hi'), text).toEqual([text]);
+    }
+    expect(forbiddenWords('nee amma ni dengina')).toEqual(['dengina']);
+    for (const text of ['yerripuku', 'yerripooku', 'eripuku', 'erripuku', 'Yerripooku', 'eerripuku', 'errippuku']) {
+      expect(forbiddenWords(`Ee design ${text}`), text).toEqual([text]);
+    }
+    // As in Telugu script, where they always were.
+    expect(forbiddenWords('దెంగిన, దెంగెయ్, దెంగేస్తా, దెంగించుకో, యెర్రిపూకు')).toEqual(['దెంగిన', 'దెంగెయ్', 'దెంగేస్తా', 'దెంగించుకో', 'యెర్రిపూకు']);
+  });
+
+  it('decides the forms that are everyday Hindi too, "will give", by the language the text is in', () => {
+    // Hindi text, or text whose language is not given, may be Hindi: "samjha denge", "sikha dengi", "bata dengey".
+    for (const text of ['Load Balancing 59 second mein samjha denge', 'Sharding ki trick aaj sikha dengi', 'Aaj hum samjha dengey ki cache kaise kaam karta hai']) {
+      expect(forbiddenWords(text, 'hi'), text).toEqual([]);
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+    // In Telugu text they are the verb ("dengey" its imperative, "దెంగెయ్"), and English has no word spelled so.
+    for (const word of ['denge', 'dengi', 'dengey']) {
+      expect(forbiddenWords(`Ee design ni ${word}`, 'te'), word).toEqual([word]);
+      expect(forbiddenWords(`The ${word} design`, 'en'), word).toEqual([word]);
+    }
+    // The fever and the name are no form of it, in any language.
+    for (const language of [undefined, ...LANGUAGES]) expect(forbiddenWords('Dengue fever, dengue’s season, dengues, Deng Xiaoping', language), language).toEqual([]);
+  });
+
+  it('refuses a name after "be", exclaimed at people, or said to "you" before "and" or "who", while the verb passes', () => {
+    for (const [text, words] of [
+      ["It's only fools who deploy on Fridays.", ['only fools']],
+      ['It is only clowns who skip health checks.', ['only clowns']],
+      ["It's only clowns that skip health checks.", ['only clowns']],
+      ['Only clowns would ship this.', ['Only clowns']],
+      ['What fools these engineers are!', ['What fools']],
+      ['What fools we were.', ['What fools']],
+      ['What fools you are!', ['What fools']],
+      ['What clowns they are.', ['What clowns']],
+      ['You fool and your single server.', ['You fool']],
+      ['You clown and your cache.', ['You clown']],
+      ['You fool who skips backups.', ['You fool']],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      'What fools most people is the word eventually.',
+      'This only fools beginners.',
+      'It only fools you once.',
+      'Can you fool it?',
+      'Can you fool beginners with this trick?',
+      'Who do you fool with a dashboard that never goes red?',
+      'What fools them is the TTL.',
+      'What fools the cache is stale data.',
+      'You really fool yourself with that dashboard.',
+      'You just clown around with prod.',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('refuses a name or an insult said to the viewer however it is put more strongly, or seemingly more softly', () => {
+    for (const [text, words] of [
+      ["You're just an idiot.", ["You're just an idiot"]],
+      ["You're really an idiot.", ["You're really an idiot"]],
+      ["You're literally an idiot.", ["You're literally an idiot"]],
+      ["You're basically an idiot.", ["You're basically an idiot"]],
+      ["You're kind of an idiot.", ["You're kind of an idiot"]],
+      ["You're a bit of an idiot.", ["You're a bit of an idiot"]],
+      ['You guys are basically idiots.', ['You guys are basically idiots']],
+      ['You are actually stupid.', ['You are actually stupid']],
+      ["You're just stupid.", ["You're just stupid"]],
+      ["You're honestly clueless.", ["You're honestly clueless"]],
+      ["You're sort of useless.", ["You're sort of useless"]],
+      ["You're pretty clueless about caching.", ["You're pretty clueless"]],
+      ['Are you really that stupid?', ['Are you really that stupid']],
+      ['Are you just stupid?', ['Are you just stupid']],
+      ['Are you that dumb?', ['Are you that dumb']],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      "You're just in time.",
+      "You're really close.",
+      "You're actually right.",
+      "You're basically done.",
+      "You're kind of right.",
+      "You're really not stupid.",
+      "You're actually not clueless.",
+      "You're kind of a clown car.",
+      "You're just a fool's errand away from an outage.",
+      'Are you that clueless about caching? Start here.',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
     }
   });
 
@@ -190,6 +290,23 @@ describe('forbiddenWords', () => {
       'When you are a complete noob, everything looks like magic.',
       'Are you a noob? Start here.',
       'Are you clueless about caching? Start here.',
+      // The viewer told not to feel so, or that anyone may.
+      "Don't feel like you're stupid for asking.",
+      "Do not feel like you're dumb.",
+      "Don't ever feel like you're dumb here.",
+      "Never feel like you're stupid for asking a question.",
+      "You should never feel like you're stupid for asking.",
+      "You shouldn't feel like you're dumb for not knowing Raft.",
+      "You don't need to feel like you're dumb.",
+      "Don't ever think you're dumb for asking.",
+      "It's okay to feel like you're clueless.",
+      "It's normal to feel you're clueless at first.",
+      "No need to feel you're dumb about consensus.",
+      "There's no reason to think you're dumb.",
+      "No shame in feeling like you're hopeless at first.",
+      "Nothing wrong with feeling like you're hopeless at estimating.",
+      "You'll feel like you're clueless at first.",
+      "At first you'll feel like you're hopeless at this.",
       // "Fool" and "clown" as verbs.
       'What fools most people is the word eventually.',
       "Here's what fools beginners: the cache is not the database.",
@@ -251,15 +368,17 @@ describe('forbiddenWords', () => {
         'Viral hote hi app crash kyun? Load Balancing in 59 seconds | System Design Hindi',
         '3 MCP servers, ek bhi aapki poori chat nahi padh sakta | MCP in Hindi',
         'Tests pass, phir bhi galat tool call? Tool Call Evals | MCP in Hindi',
-        // "denge" and "dengi": will give.
+        // "denge", "dengi" and "dengey": will give.
         'Load Balancing 59 second mein samjha denge | System Design Hindi',
         'Sharding ki trick aaj sikha dengi | System Design Hindi',
         'Ek baar dekh lo, phir sab clear ho jayega, guarantee denge',
+        'Aaj hum samjha dengey ki cache kaise kaam karta hai',
         'Server down? Chutti cancel! Load Balancing samjho',
         'Viral होते ही app crash क्यों हो जाता है? क्योंकि वो एक ही server पर चलता है।',
         'हम आपको 59 seconds में समझा देंगे।',
       ],
-      // Telugu titles too, with the dative "-ku" after nouns in "-pu": to the mistake, the risk, the fire, the change, towards, to the call.
+      // Telugu titles too, with the dative "-ku" after nouns in "-pu": to the mistake, the risk, the fire, the change,
+      // towards, to the call, to the shape, to the guard; and "poku", don't go.
       te: [
         'Okka server enduku chaladu? Load Balancing in 59 seconds | System Design Telugu',
         '3 MCP servers, okkati kuda mee full chat chadavaledu | MCP in Telugu',
@@ -270,11 +389,21 @@ describe('forbiddenWords', () => {
         'Ee maarpuku reason enti? Cache invalidation | System Design Telugu',
         'Load balancer vaipuku requests ela veltayi?',
         'API pilupuku reply enduku late? | MCP in Telugu',
+        'Cache ki roopuku teda enti? | System Design Telugu',
+        'Ee kaapuku evaru reply istharu? | MCP in Telugu',
+        'Production ki direct ga poku! | System Design Telugu',
+        'Dengue fever lanti outage | System Design Telugu',
         'మీ app ఒక్క server మీదే run అవుతోందా? Viral అయిన రోజే down అవుతుంది.',
         'ఈ తప్పుకు కారణం ఏంటి? Server వైపుకు requests వెళ్తాయి, ఈ మార్పుకు reason ఇదే.',
       ],
     };
-    for (const language of LANGUAGES) for (const text of lines[language]) expect(forbiddenWords(text), `${language}: ${text}`).toEqual([]);
+    for (const language of LANGUAGES) {
+      for (const text of lines[language]) {
+        // As the validator checks it, in its own language, and as a text whose language is not given.
+        expect(forbiddenWords(text, language), `${language}: ${text}`).toEqual([]);
+        expect(forbiddenWords(text), `${text}`).toEqual([]);
+      }
+    }
   });
 
   it('finds nothing in any committed storyboard or in the guide examples', () => {
@@ -315,5 +444,22 @@ describe('the validator', () => {
     expect(inspection.issues.find((issue) => issue.path === 'scenes[1].narration.en')?.message).toBe(
       'remove "You absolute clown": no tone allows profanity or calling anyone a name. A roast aims at the decision, never at the person',
     );
+  });
+
+  it('reads each field in its own language: "dengey" is "will give" in the Hindi title and the swear word in the Telugu one', () => {
+    const board = sample();
+    board.youtube.hi = {...board.youtube.hi!, title: 'Load Balancing 59 second mein samjha dengey | System Design Hindi'};
+    board.youtube.te = {...board.youtube.te!, title: 'Ee design ni dengey | System Design Telugu', tags: [...board.youtube.te!.tags, 'dengi']};
+    board.scenes[0]!.narration.te = `${board.scenes[0]!.narration.te} denge.`;
+    board.youtube.en = {...board.youtube.en, tags: [...board.youtube.en.tags, 'denge']};
+    const refused = validateStoryboard(board)
+      .issues.filter((issue) => /no tone allows/.test(issue.message))
+      .map((issue) => `${issue.path}: ${issue.message.split(':')[0]}`);
+    expect(refused).toEqual([
+      'scenes[0].narration.te: remove "denge"',
+      `youtube.en.tags[${board.youtube.en.tags.length - 1}]: remove "denge"`,
+      'youtube.te.title: remove "dengey"',
+      `youtube.te.tags[${board.youtube.te.tags.length - 1}]: remove "dengi"`,
+    ]);
   });
 });
