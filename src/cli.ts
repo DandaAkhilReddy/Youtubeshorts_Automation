@@ -44,11 +44,13 @@ program
     const {formatIssues} = await import('./core/validate');
     const {loadConfig} = await import('./pipeline/config');
     const {inspectStoryboard, missingLanguagesNote} = await import('./pipeline/inspect');
+    const {waitingContext, withWaitingVideos} = await import('./pipeline/madeFrom');
     const {PATHS, storyboardPath} = await import('./pipeline/paths');
     const {loadLedger} = await import('./pipeline/topics');
     const {withPersonaProblems} = await import('./tts/persona');
     const config = loadConfig();
     const ledger = loadLedger();
+    const waiting = waitingContext(config.schedule);
     const ids = topics.length > 0 ? topics : fs.readdirSync(PATHS.storyboards).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
     let failed = 0;
     let incomplete = 0;
@@ -59,8 +61,10 @@ program
         failed++;
         continue;
       }
-      // With its narrators checked against the config: a persona it cannot voice would stop that language's voice-over.
-      const result = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), config.languages), config, ledger);
+      // With its narrators checked against the config: a persona it cannot voice would stop that language's voice-over. And
+      // against the videos made from it that are still to go out: one it no longer matches would be refused.
+      const bytes = fs.readFileSync(file);
+      const result = withWaitingVideos(withPersonaProblems(inspectStoryboard(JSON.parse(bytes.toString('utf8')), config.languages), config, ledger), waiting, bytes);
       console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
       if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
       // Not an error: an author may still be working in English. But the daily job cannot make this topic yet.

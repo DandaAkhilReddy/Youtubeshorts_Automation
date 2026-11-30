@@ -138,6 +138,33 @@ describe('save_storyboard', () => {
     expect(reply.text).toMatch(/^Not saved/);
     expect(fs.existsSync(storyboardPath(TOPIC))).toBe(false);
   });
+
+  it('saves no change that a made video still to go out no longer matches, and get_storyboard and validate_storyboard say why', async () => {
+    // The weekly schedule made a Hindi video from the storyboard as it is, approved and waiting for its time.
+    makeWeek(weekConfig(project.config, 'UC_test'), [{topicId: TOPIC, date: '2099-01-05', language: 'hi', folder: 'Approved'}], '2099-W02');
+    const saved = fs.readFileSync(storyboardPath(TOPIC), 'utf8');
+    const waiting = /made video 2099-01-05-1-hi: the Hindi video of Mon 5 Jan 19:00 \(week 2099-W02, approved\) was made from another version of this storyboard and is still to go out/;
+    // Another hook is what every language shows.
+    const hooked = {...sampleStoryboard(), hook: 'One server is never enough.'};
+    const validated = await call('validate_storyboard', {storyboard: hooked});
+    expect(validated.json.valid).toBe(false);
+    expect(validated.text).toMatch(waiting);
+    const refused = await call('save_storyboard', {storyboard: hooked});
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toMatch(/^Not saved/);
+    expect(refused.text).toMatch(waiting);
+    expect(fs.readFileSync(storyboardPath(TOPIC), 'utf8')).toBe(saved);
+    // The English narration is not what the Hindi video says, so it may change.
+    const english = sampleStoryboard();
+    english.scenes[0]!.narration.en = english.scenes[0]!.narration.en.replace(/\s+\S+$/u, '.');
+    expect((await call('save_storyboard', {storyboard: english})).isError).toBe(false);
+    expect((await call('get_storyboard', {topicId: TOPIC})).json.valid).toBe(true);
+    // A file changed by hand is reported too.
+    fs.writeFileSync(storyboardPath(TOPIC), `${JSON.stringify(hooked, null, 2)}\n`);
+    const reported = await call('get_storyboard', {topicId: TOPIC});
+    expect(reported.json.valid).toBe(false);
+    expect(reported.json.issues).toEqual([expect.objectContaining({level: 'error', path: 'made video 2099-01-05-1-hi', message: expect.stringMatching(/^the Hindi video of Mon 5 Jan 19:00 \(week 2099-W02, approved\)/)})]);
+  });
 });
 
 describe('preview_frames', () => {

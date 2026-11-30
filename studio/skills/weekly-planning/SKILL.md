@@ -111,10 +111,18 @@ Fix every problem it prints. Only a person on the board can decide the approval.
 While the owner decides, get the storyboards ready. For every topic the week makes on any channel (the kept channel's late topic included), as children of your routine task:
 
 1. **Writer**, when the storyboard is missing, invalid, lacks a language or needs a different narrator: the topic id, the day each channel shows it, the visual type, the narrator per language, the keywords from the SEO brief, and anything the reports suggest.
-2. **Designer**, blocked by the Writer's task when there is one: the design pass.
-3. **Judge**, blocked by the Designer's task: the final check, with the week (`2026-W50`), whose branch the storyboard goes to. The Judge brings in the Hindi and Telugu reviewers, the Researcher, Compliance and the Marketer, and puts the storyboard on the week's branch of the fork when it passes.
+2. **Designer**, blocked by the Writer's task when there is one: the design pass. Not for a topic whose videos wait on another channel (below).
+3. **Judge**, blocked by the Designer's task (by the Writer's when there is no Designer task): the final check, with the week (`2026-W50`), whose branch the storyboard goes to. The Judge brings in the Hindi and Telugu reviewers, the Researcher, Compliance and the Marketer, and puts the storyboard on the week's branch of the fork when it passes.
 
-Every topic gets a Designer and a Judge task, even when its storyboard already exists and is valid: production uses only storyboards the Judge passed.
+Every topic gets a Judge task, and a Designer task unless its videos wait on another channel, even when its storyboard already exists and is valid: production uses only storyboards the Judge passed.
+
+**A topic whose videos wait on another channel.** The kept channel's late topic is one: the other channels' videos of it were made in last week's run, and go out this weekend, after the week's pull request is merged. They were made from its storyboard as it is, and the publish job refuses a video whose storyboard changed in what that video shows (the scenes and their pictures, labels, steps and cues, the title, the kicker, the hook) or says (its own language's narration, narrator and YouTube text): such a video would be missed. So, until those videos are out:
+
+- the topic gets no Designer task: its pictures were designed and passed last week;
+- its Writer task, when it needs one, changes only the narration and YouTube text of the languages the week makes it in, such as the English narration recast for English's own day, which those videos do not say;
+- its Judge task checks the languages the week makes it in, and that nothing else changed. Say in the task which languages those are, and which videos wait.
+
+`npm run yts -- validate`, `validate_storyboard` and `save_storyboard` refuse a storyboard that a video made from it and still to go out no longer matches, and name the video. If the picture is wrong and cannot wait, say so in the plan and in the approval's `risks` instead of changing it: the owner then decides whether those videos are made again (Weekly Shorts for their week) and approved again before their time.
 
 ## 7. Hand the week to the owner
 
