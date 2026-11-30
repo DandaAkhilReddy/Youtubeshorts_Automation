@@ -1,6 +1,6 @@
 ---
 name: compliance-check
-description: How to check a storyboard, a draft or a month of output for the owner's employer confidentiality, YouTube's spam, inauthentic-content, misleading-metadata and harassment rules, AI and paid-promotion disclosure, claims about real companies, personal data and fake engagement, including how to search the owner's private list of confidential words without printing it. Read it before any compliance check and before anything public goes to the owner for approval.
+description: How to check a storyboard, a draft or a month of output for the owner's employer confidentiality, YouTube's spam, inauthentic-content, misleading-metadata and harassment rules, AI and paid-promotion disclosure, claims about real companies, personal data and fake engagement, including how to search for the names on the owner's list of public names without printing them. Read it before any compliance check and before anything public goes to the owner for approval.
 ---
 
 # Checking for policy and confidentiality

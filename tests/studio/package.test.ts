@@ -109,6 +109,10 @@ describe('the agents instructions', () => {
 describe('the owner guide', () => {
   const guide = read('docs/PAPERCLIP.md');
 
+  it('calls the word list what it is everywhere: names that are public themselves, never a private list', () => {
+    for (const file of [...packageFiles(), 'docs/PAPERCLIP.md']) expect(read(file), file).not.toMatch(/private list|confidential words/i);
+  });
+
   it("asks for public names only in the word list every agent can reach, and says why", () => {
     const step = guide.slice(guide.indexOf('6. **The list of public names'), guide.indexOf('7. **Give the agents a model'));
     expect(step).toMatch(/public already/);
@@ -132,5 +136,20 @@ describe('the owner guide', () => {
     expect(guide).toContain('`--api-base http://<the VM\'s Tailscale IP or allowed name>:3100`');
     expect(guide).toContain('npx paperclipai onboard --bind tailnet');
     expect(guide).toContain('npx paperclipai allowed-hostname <name>');
+  });
+
+  it('says that Paperclip bound to the tailnet does not start without a Tailscale address, as Paperclip refuses to', () => {
+    // Paperclip's loadConfig throws "server.bind=tailnet requires a detected Tailscale address" when it finds none.
+    expect(guide).not.toMatch(/stays on loopback/);
+    expect(guide).toMatch(/without one it does not start at all/);
+    expect(guide).toMatch(/While Tailscale is off, Paperclip does not start at all/);
+    expect(guide).toContain('npx paperclipai service start');
+  });
+
+  it("has the owner run the one-time try's stopping block as a file, so that a stop does not close the terminal", () => {
+    const step = guide.slice(guide.indexOf('**Not tried against GitHub yet.**'), guide.indexOf('## Connecting the project'));
+    expect(step).toMatch(/run it in that terminal with `sh try\.sh`/);
+    expect(step).toMatch(/Do not paste the block into the terminal/);
+    expect(step).toMatch(/If the terminal closed all the same, open a new one and do step 1 again/);
   });
 });

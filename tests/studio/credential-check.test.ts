@@ -40,8 +40,19 @@ function put(file: string, text: string): void {
   fs.writeFileSync(file, text);
 }
 
-/** Runs the skill's check in a fresh workspace (a copy of the scripts it needs) with a fresh home. */
-function runCheck(shell: string, setup: {env?: Record<string, string>; workspace?: Record<string, string>; home?: Record<string, string>; otherHome?: Record<string, string>} = {}) {
+/**
+ * Root reads and enters every folder whatever its mode. Without these two capabilities a folder's mode holds for it as
+ * for any account, so a test of what the check can reach behind a mode runs as root through this.
+ */
+const DROP_DAC = ['setpriv', '--bounding-set', '-dac_override,-dac_read_search', '--inh-caps', '-dac_override,-dac_read_search'];
+const asRoot = process.getuid?.() === 0;
+const canDropDac = !asRoot || spawnSync('sh', ['-c', 'command -v setpriv']).status === 0;
+
+/**
+ * Runs the skill's check in a fresh workspace (a copy of the scripts it needs) with a fresh home. `otherHomeMode` is
+ * the mode of the owner's home folder while the check runs; the folders are the test's own, so its owner bits decide.
+ */
+function runCheck(shell: string, setup: {env?: Record<string, string>; workspace?: Record<string, string>; home?: Record<string, string>; otherHome?: Record<string, string>; otherHomeMode?: number} = {}) {
   const workspace = tempDir('workspace');
   const homes = tempDir('homes');
   const home = path.join(homes, 'studio');
@@ -51,12 +62,21 @@ function runCheck(shell: string, setup: {env?: Record<string, string>; workspace
   if (fs.existsSync(script)) put(path.join(workspace, 'scripts', 'studio-check-credentials.sh'), fs.readFileSync(script, 'utf8'));
   for (const [file, text] of Object.entries(setup.workspace ?? {})) put(path.join(workspace, file), text);
   for (const [file, text] of Object.entries(setup.home ?? {})) put(path.join(home, file), text);
-  const result = spawnSync(shell, ['-c', skillCheck()], {
-    cwd: workspace,
-    env: {PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home, STUDIO_HOMES_ROOT: homes, ...setup.env},
-    encoding: 'utf8',
-  });
-  return {status: result.status, stdout: result.stdout, stderr: result.stderr};
+  const owner = path.join(homes, 'owner');
+  const command = [shell, '-c', skillCheck()];
+  const argv = setup.otherHomeMode !== undefined && asRoot ? [...DROP_DAC, ...command] : command;
+  if (setup.otherHomeMode !== undefined) fs.chmodSync(owner, setup.otherHomeMode);
+  try {
+    const result = spawnSync(argv[0]!, argv.slice(1), {
+      cwd: workspace,
+      env: {PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home, STUDIO_HOMES_ROOT: homes, ...setup.env},
+      encoding: 'utf8',
+    });
+    return {status: result.status, stdout: result.stdout, stderr: result.stderr};
+  } finally {
+    // Listed again, so that the folder can be deleted.
+    if (setup.otherHomeMode !== undefined) fs.chmodSync(owner, 0o755);
+  }
 }
 
 describe.each(shells)('the credential check in %s', (shell) => {
@@ -158,6 +178,19 @@ describe.each(shells)('the credential check in %s', (shell) => {
     expect(result.stdout).toMatch(/FOUND .*homes[^\n]*\/owner: another account's home folder, which this account can open/);
     expect(result.stdout).not.toMatch(/FOUND [^\n]*\/studio: another account/);
     expect(result.status).not.toBe(0);
+  });
+
+  it.skipIf(!canDropDac)("names another account's home folder that it can enter though not list, where a .env at a path it can guess is readable", () => {
+    // chmod 711 or 751 on the owner's home leaves every other account this: no listing, but entry. The test owns the
+    // folder, so it takes its own read bit away (0o311) to be in that place.
+    const result = runCheck(shell, {otherHome: {'Youtubeshorts_Automation/.env': `ELEVENLABS_API_KEY=${SECRET}\n`}, otherHomeMode: 0o311});
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toMatch(/FOUND .*homes[^\n]*\/owner: another account's home folder, which this account can enter though not list, so it reads any file there whose path it can guess/);
+    expect(result.stdout).not.toMatch(/^clean/m);
+    expect(result.stdout + result.stderr).not.toContain(SECRET);
+    expect(result.status).not.toBe(0);
+    // A home closed with chmod 700 is out of reach, and the check is clean.
+    expect(runCheck(shell, {otherHome: {'Youtubeshorts_Automation/.env': `ELEVENLABS_API_KEY=${SECRET}\n`}, otherHomeMode: 0o000})).toMatchObject({status: 0, stdout: expect.stringMatching(/^clean: [^\n]*no other account's home folder this account can open or enter\n$/)});
   });
 
   it("says that Paperclip's secrets key is within reach, as a note", () => {
