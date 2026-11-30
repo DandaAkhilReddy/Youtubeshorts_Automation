@@ -50,7 +50,11 @@ export function onlyLanguages(storyboard: Storyboard, languages: readonly Langua
 
 export type ScratchProject = {
   root: string;
-  /** The committed configuration, to adjust per test. Also written to the project's config/channel.json. */
+  /**
+   * The committed configuration, to adjust per test, with burned-in captions off whatever the owner chose: the
+   * tests are written for a channel without them, and a test about them turns them on itself. Also written to the
+   * project's config/channel.json.
+   */
   config: Config;
   writeConfig(config: Config): void;
   writeStoryboard(storyboard: Storyboard): void;
@@ -61,6 +65,8 @@ export type ScratchProject = {
 export function scratchProject(): ScratchProject {
   const original = {...PATHS};
   const config = configSchema.parse(JSON.parse(fs.readFileSync(original.config, 'utf8')));
+  // brand.burnCaptions is the owner's switch: turning it on must not change what the tests of the pipeline find.
+  config.brand.burnCaptions = false;
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-project-'));
   Object.assign(PATHS, projectPaths(root));
   fs.mkdirSync(PATHS.storyboards, {recursive: true});

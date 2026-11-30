@@ -7,11 +7,14 @@
 //
 // Run it again after changing a caption face, its weight, or the fonts (`npm run fonts`). It renders nothing
 // and costs nothing: one page in the headless browser the renderer uses, which reads the font files directly.
+// Which words there are, and the face each is set in, come from the code that draws them (scripts/caption-words.ts),
+// so a width is always that of a word as a caption holds it, in the face it is drawn in.
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {tsImport} from 'tsx/esm/api';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fontsDir = path.join(root, 'node_modules', '@fontsource');
@@ -19,9 +22,11 @@ const browser = process.env.YTS_BROWSER_EXECUTABLE || '/opt/pw-browsers/chromium
 if (!fs.existsSync(browser)) throw new Error(`No headless browser at ${browser}; set YTS_BROWSER_EXECUTABLE`);
 
 // Technical words and hard clusters the storyboards may not have yet: conjuncts, stacked and triple
-// conjuncts, reph, rakar, the ra-u ligatures, vattus, words joined with a zero-width non-joiner, and English terms
-// with a Hindi or Telugu ending, whose English part the handwriting draws.
+// conjuncts, reph, rakar, the ra-u ligatures, vattus, words joined with a zero-width non-joiner, English terms
+// with a Hindi or Telugu ending, whose English part the handwriting draws, and amounts in rupees, which the
+// handwriting cannot draw: the board writes those in the label font. Each is measured in the face it is written in.
 const EXTRA = {
+  latin: '₹5000 ₹20 ₹1,000',
   devanagari:
     'स्टोर प्रोसेस ट्रैफ़िक द्वारा स्थिति ज़्यादा क्लाइंट सिस्टम इस्तेमाल अच्छा बच्चे पत्र श्री क्षमता ज्ञान उद्देश्य महत्वपूर्ण प्रश्न स्पष्ट रुकता रूप करूँगा हृदय ह्रास ब्राउज़र डेटाबेस ट्रांज़ैक्शन प्रॉक्सी रिक्वेस्ट शार्डिंग रेप्लिकेशन कंसिस्टेंसी विश्वसनीय अर्थात कर्म धर्म सर्वर पूर्ण ऑर्डर ट्रिगर स्क्रीन स्ट्रीम राष्ट्र उत्पन्न सत्यापन चिह्न ब्रह्म द्ध शुद्ध विद्या उद्यम हुआ रुपये गुरु मज़बूत ज़रूरी ज़रूरत शुरू बारूद दरअसल ढूँढना ठीक ड्राइवर फ़्रेमवर्क क्यू डिस्ट्रिब्यूटेड इन्फ्रास्ट्रक्चर आर्किटेक्चर कॉन्फ़िगरेशन स्केलेबिलिटी ऑप्टिमाइज़ लेटेंसी थ्रूपुट पार्टिशन इंडेक्स कैशिंग API-कि server‌में cache-का कैसे?',
   telugu:
@@ -29,47 +34,23 @@ const EXTRA = {
   shantell: 'Throughput WebSocket p99 latency, idempotency-key OAuth2 "quoted" (parens) don\'t 1,000,000 req/s 10x MCP-server',
 };
 
-/**
- * The faces captions set words in, as the whiteboard design does (wordFace in src/video/design/sketch/captions.ts):
- * [family stack, weight]. What an Indic face does not draw, such as the English of "server‌లో", is drawn by the
- * handwriting that comes next, and what the handwriting lacks by the label font.
- */
-const FACES = {
-  devanagari: ['"Anek Devanagari", "Shantell Sans", "Anek Latin", sans-serif', 600],
-  telugu: ['"Anek Telugu", "Shantell Sans", "Anek Latin", sans-serif', 600],
-  shantell: ['"Shantell Sans", "Anek Latin", sans-serif', 700],
-};
-
-/** The face of a word, by the first Indic letter in it. */
-const faceOf = (word) => {
-  for (const char of word) {
-    const code = char.codePointAt(0);
-    if (code >= 0x0900 && code <= 0x097f) return 'devanagari';
-    if (code >= 0x0c00 && code <= 0x0c7f) return 'telugu';
-  }
-  return 'shantell';
-};
-
-// Every word of narration in the repository, written as a caption writes it: cue markers out, the punctuation
-// that ends a clause dropped.
-const words = {devanagari: new Set(), telugu: new Set(), shantell: new Set()};
+// Every word of narration in the repository, as a caption page holds it and written as the whiteboard writes it
+// (cue markers out, punctuation typed after a space joined to its word, the punctuation that ends a clause left off),
+// and the words above, each with the face the whiteboard sets it in.
 const storyboardFiles = [
   ...fs.readdirSync(path.join(root, 'content', 'storyboards')).map((name) => path.join(root, 'content', 'storyboards', name)),
   ...fs.readdirSync(path.join(root, 'tests', 'fixtures')).map((name) => path.join(root, 'tests', 'fixtures', name)),
   path.join(root, 'tests', 'llm', 'written-from-guide.json'),
 ].filter((file) => file.endsWith('.json'));
-for (const file of storyboardFiles) {
-  const storyboard = JSON.parse(fs.readFileSync(file, 'utf8'));
-  for (const scene of storyboard.scenes ?? []) {
-    for (const text of Object.values(scene.narration ?? {})) {
-      for (const raw of String(text).replace(/\{[a-z][a-z0-9_-]{0,23}\}/g, ' ').split(/\s+/u)) {
-        const word = raw.replace(/[.,;:।]+$/u, '');
-        if (word) words[faceOf(word)].add(word);
-      }
-    }
-  }
-}
-for (const [face, list] of Object.entries(EXTRA)) for (const word of list.split(/\s+/u)) if (word) words[face].add(word);
+const {captionWordsByFace} = await tsImport('./caption-words.ts', import.meta.url);
+const byFace = captionWordsByFace(
+  storyboardFiles.map((file) => JSON.parse(fs.readFileSync(file, 'utf8'))),
+  Object.values(EXTRA).flatMap((list) => list.split(/\s+/u)).filter((word) => word !== ''),
+);
+/** The faces captions set words in, as the whiteboard does: [family stack, weight], by the name of their widths. */
+const FACES = Object.fromEntries(Object.entries(byFace).map(([face, {family, weight}]) => [face, [family, weight]]));
+/** The order of the faces in the fixture: the three of most words first, as they always were. */
+const ORDER = ['devanagari', 'telugu', 'shantell', ...Object.keys(FACES).filter((face) => !['devanagari', 'telugu', 'shantell'].includes(face)).sort()].filter((face) => FACES[face]);
 
 // The same font files and ranges as src/video/fonts.gen.ts.
 const fontFace = (family, pkg, subset, weight) => {
@@ -83,7 +64,7 @@ const faces = [
   fontFace('Anek Telugu', 'anek-telugu', 'telugu', 600),
   fontFace('Shantell Sans', 'shantell-sans', 'latin', 700),
 ];
-const lists = Object.fromEntries(Object.entries(words).map(([face, set]) => [face, [...set].sort()]));
+const lists = Object.fromEntries(ORDER.map((face) => [face, byFace[face].words]));
 const page = `<!doctype html><meta charset="utf-8"><style>${faces.join('')} span{position:absolute;white-space:nowrap;font-size:100px}</style>
 <pre id="out">pending</pre><script>
 const lists = ${JSON.stringify(lists)};
@@ -124,10 +105,8 @@ try {
   const fixture = {
     about:
       'Widths in thousandths of an em of words as Chrome sets them in the faces burned-in captions use (scripts/measure-caption-widths.mjs): the narration of every storyboard and a list of technical words.',
-    faces: Object.fromEntries(Object.entries(FACES).map(([face, [family, weight]]) => [face, `${family} ${weight}`])),
-    devanagari: measured.devanagari,
-    telugu: measured.telugu,
-    shantell: measured.shantell,
+    faces: Object.fromEntries(ORDER.map((face) => [face, `${FACES[face][0]} ${FACES[face][1]}`])),
+    ...Object.fromEntries(ORDER.map((face) => [face, measured[face]])),
   };
   const out = path.join(root, 'tests', 'fixtures', 'measured', 'caption-widths.json');
   fs.mkdirSync(path.dirname(out), {recursive: true});

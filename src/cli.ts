@@ -85,22 +85,13 @@ program
   .option('--captions', 'draw them with burned-in captions, whatever the channel says')
   .action(async (topic: string, options: {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean}) => {
     const {loadConfig} = await import('./pipeline/config');
-    const {previewOf} = await import('./pipeline/stills');
+    const {stills} = await import('./pipeline/stills');
     const {renderStills} = await import('./render/render');
     const {loadCurriculumIfPresent} = await import('./pipeline/daily');
     const {episodeNumber} = await import('./pipeline/topics');
-    const config = loadConfig();
     const curriculum = loadCurriculumIfPresent();
-    // The same number `produce` writes in the circle, so a preview frame shows what the video will.
-    const {props, warnings, timing, reason, folder} = previewOf(topic, options.language, config, {template: options.template, captions: options.captions, episode: curriculum ? episodeNumber(curriculum, topic) : null});
-    for (const warning of warnings) console.log(`warning: ${warning}`);
-    for (const scene of props.scenes) {
-      const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
-      console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
-    }
-    const frames = options.frames ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
-    const files = await renderStills(props, frames, folder);
-    console.log(`Timing: ${timing.source}. ${reason}`);
+    // The same number `produce` writes in the circle, so a preview frame shows what the video will. The options go over as they are.
+    const files = await stills(topic, options, loadConfig(), curriculum ? episodeNumber(curriculum, topic) : null, {renderStills, log: (line) => console.log(line)});
     for (const file of files) console.log(path.relative(process.cwd(), file));
   });
 

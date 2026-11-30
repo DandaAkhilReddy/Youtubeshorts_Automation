@@ -191,17 +191,21 @@ describe('a template sample', () => {
   });
 
   it('can have captions burned in, whatever the channel says, and is then kept in a folder of its own', async () => {
-    expect(project.config.brand.burnCaptions).toBe(false);
-    const result = await produceShort({topicId: TOPIC, language: 'hi', config: project.config, voice: 'cached', sample: 'sketch', captions: true}, fakeStages().stages);
-    const out = outputPaths(TOPIC, 'hi', {sample: 'sketch', captions: true});
-    expect(result.video).toBe(out.video);
-    expect(path.relative(project.root, result.video)).toBe(path.join('out', TOPIC, 'hi', 'templates', 'sketch-captions', `${TOPIC}-hi.sketch-captions.mp4`));
-    const props = JSON.parse(fs.readFileSync(out.props, 'utf8')) as {brand: {template: string; burnCaptions: boolean}; captions: unknown[]};
-    expect(props.brand).toMatchObject({template: 'sketch', burnCaptions: true});
-    expect(props.captions.length).toBeGreaterThan(10);
-    expect((JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport).burnCaptions).toBe(true);
+    for (const channel of [false, true]) {
+      // The channel's own setting, written as the owner would write it.
+      project.config.brand.burnCaptions = channel;
+      project.writeConfig(project.config);
+      const result = await produceShort({topicId: TOPIC, language: 'hi', config: project.config, voice: 'cached', sample: 'sketch', captions: true}, fakeStages().stages);
+      const out = outputPaths(TOPIC, 'hi', {sample: 'sketch', captions: true});
+      expect(result.video, `channel ${channel}`).toBe(out.video);
+      expect(path.relative(project.root, result.video)).toBe(path.join('out', TOPIC, 'hi', 'templates', 'sketch-captions', `${TOPIC}-hi.sketch-captions.mp4`));
+      const props = JSON.parse(fs.readFileSync(out.props, 'utf8')) as {brand: {template: string; burnCaptions: boolean}; captions: unknown[]};
+      expect(props.brand, `channel ${channel}`).toMatchObject({template: 'sketch', burnCaptions: true});
+      expect(props.captions.length).toBeGreaterThan(10);
+      expect((JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport).burnCaptions).toBe(true);
+    }
     // The same template without captions is another sample, in its own folder.
-    expect(outputPaths(TOPIC, 'hi', {sample: 'sketch'}).dir).not.toBe(out.dir);
+    expect(outputPaths(TOPIC, 'hi', {sample: 'sketch'}).dir).not.toBe(outputPaths(TOPIC, 'hi', {sample: 'sketch', captions: true}).dir);
   });
 
   it('is the only video captions can be switched on for from the command line', async () => {

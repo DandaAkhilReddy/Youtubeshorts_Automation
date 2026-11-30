@@ -4,6 +4,7 @@
  * anything being drawn over the diagram.
  */
 import {DURATION_SECONDS} from './constants';
+import {captionWords} from './resolve';
 import type {TimedWord, VoiceTiming} from './timing';
 
 const MAX_CUE_CHARS = 42;
@@ -21,7 +22,10 @@ const stamp = (seconds: number): string => {
 
 export type SrtCue = {start: number; end: number; text: string};
 
-/** Group words into subtitle cues: a sentence at a time, split when it gets long. */
+/**
+ * Group words into subtitle cues: a sentence at a time, split when it gets long. Punctuation typed as a word of its
+ * own goes with its word, as on the burned-in pages (captionWords), so no cue is a lone "।" or "...".
+ */
 export function buildCues(timing: VoiceTiming): SrtCue[] {
   const cues: SrtCue[] = [];
   for (const scene of timing.scenes) {
@@ -31,7 +35,7 @@ export function buildCues(timing: VoiceTiming): SrtCue[] {
       cues.push({start: current[0]!.start, end: current[current.length - 1]!.end, text: current.map((w) => w.text).join(' ')});
       current = [];
     };
-    for (const word of scene.words) {
+    for (const word of captionWords(scene.words)) {
       const length = current.reduce((sum, w) => sum + Array.from(w.text).length + 1, 0);
       const tooLong = length + Array.from(word.text).length > MAX_CUE_CHARS;
       const tooSlow = current.length > 0 && word.end - current[0]!.start > MAX_CUE_SECONDS;
