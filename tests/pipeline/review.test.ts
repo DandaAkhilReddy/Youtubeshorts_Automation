@@ -123,7 +123,29 @@ describe('decideSlots', () => {
     expect(result.unchanged[0]!.why).toMatch(/^the slot is kept free for live video/);
     const status = await weekStatus({config, week: null, now: () => SATURDAY, deps: {env: {}}});
     expect(status.text).toMatch(/19:00 HI {2}Load Balancing +not posted: the slot is kept free for live video/);
-    expect(status.reserved).toEqual([{id: '2026-12-06-1-en', date: '2026-12-06', time: '20:30', language: 'en', note: 'on-camera video'}]);
+    // Both of them: the one the week has no video in, and the one whose video was made before it was kept free.
+    expect(status.reserved).toEqual([
+      {id: '2026-11-30-1-hi', date: '2026-11-30', time: '19:00', language: 'hi', note: 'live video', holds: null},
+      {id: '2026-12-06-1-en', date: '2026-12-06', time: '20:30', language: 'en', note: 'on-camera video', holds: null},
+    ]);
+  });
+
+  it('skips a video on YouTube in a slot later kept free, and refuses to put one taken off there back on the schedule', async () => {
+    saveLedger({published: [{topicId: 'load-balancing', language: 'en', videoId: 'v1', url: 'https://www.youtube.com/shorts/v1', channelId: 'UC_channel', privacyStatus: 'private', publishedAt: '2026-11-28T06:00:00.000Z'}]});
+    config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}];
+    const skip = await decide('skip', ['2026-11-30-1-en']);
+    expect(skip.changed).toEqual([expect.objectContaining({slotId: '2026-11-30-1-en', from: 'scheduled', to: 'scheduled'})]);
+    expect(skip.notes.join('\n')).toMatch(/is on YouTube already: its files are in Skipped now, and the next publish run takes it off its schedule/);
+    const status = await weekStatus({config, week: null, now: () => SATURDAY, deps: {env: {}}});
+    expect(status.reserved).toEqual([
+      expect.objectContaining({id: '2026-11-30-1-en', holds: "a video of the series was uploaded here before the slot was kept free; the next publish run takes it off YouTube's schedule"}),
+    ]);
+    // Once the publish job has taken it off, it stays off while the slot is kept free.
+    const record = JSON.parse(fs.readFileSync(path.join(storageRoot(), WEEK, 'week.json'), 'utf8')) as {slots: Array<{id: string; status: string}>};
+    fs.writeFileSync(path.join(storageRoot(), WEEK, 'week.json'), JSON.stringify({...record, slots: record.slots.map((slot) => (slot.id === '2026-11-30-1-en' ? {...slot, status: 'withdrawn'} : slot))}));
+    const approve = await decide('approve', ['2026-11-30-1-en']);
+    expect(approve.changed).toEqual([]);
+    expect(approve.unchanged[0]!.why).toBe('the slot is kept free for on-camera video (schedule.reserved in config/channel.json): a video taken off its schedule there is not scheduled again while it is');
   });
 
   it('refuses a video whose time has passed', async () => {

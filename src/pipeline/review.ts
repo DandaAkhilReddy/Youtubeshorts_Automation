@@ -7,7 +7,7 @@
 import {isPosted, listWeeks, type Manifest, type Slot, type SlotStatus} from '../schedule/manifest';
 import {reviewWeek, selectSlots} from '../schedule/plan';
 import {reservationFor, type Schedule} from '../schedule/settings';
-import {PUBLISH_EVERY_HOURS, formatWeekStatus, freeReservedCells, reconcile, slotLabel, statusText} from '../schedule/state';
+import {PUBLISH_EVERY_HOURS, formatWeekStatus, ownersSlots, reconcile, slotLabel, statusText, type OwnersSlot} from '../schedule/state';
 import {parseWeek} from '../schedule/time';
 import {openStorage, signInAge} from '../storage/index';
 import type {Storage} from '../storage/types';
@@ -48,8 +48,8 @@ export type WeekStatus = {
   manifest: Manifest | null;
   text: string;
   warnings: string[];
-  /** The slots of the week kept free for the owner's own videos that hold no video of the week. */
-  reserved: Array<{id: string; date: string; time: string; language: string; note: string}>;
+  /** The slots of the week kept free for the owner's own videos, as README.txt lists them, with what became of a video uploaded there before. */
+  reserved: OwnersSlot[];
 };
 
 /** The week as storage shows it now. Changes nothing. When storage cannot be read, the last recorded state, saying so. */
@@ -77,7 +77,7 @@ export async function weekStatus(options: ReviewOptions): Promise<WeekStatus> {
   const age = signInAge(options.config, deps.env, now);
   if (age?.message) warnings.push(age.message);
   if (!manifest) return {week, manifest: null, text: noPlan(week), warnings, reserved: []};
-  const reserved = freeReservedCells(manifest, options.config.schedule).map(({id, date, time, language, note}) => ({id, date, time, language, note}));
+  const reserved = ownersSlots(manifest, options.config.schedule, now);
   const waiting = manifest.slots.filter((slot) => slot.status === 'review').length;
   const text = [
     formatWeekStatus(manifest, now, options.config.schedule),
@@ -103,16 +103,20 @@ export type DecisionResult = {
 
 /** Why a slot cannot take this decision, or null when it can. */
 function refusal(slot: Slot, decision: Decision, now: Date, schedule: Pick<Schedule, 'minLeadMinutes' | 'reserved'>): string | null {
+  const reservation = reservationFor(schedule, slot.date, slot.index, slot.language);
   if (isPosted(slot.status)) {
     // Until its time the folder decides, also for a video on YouTube: the publish job takes it off its schedule, or puts it back.
+    // In a slot kept free for the owner it only comes off: the publish job takes such a video off whatever its folder says.
     const lead = schedule.minLeadMinutes * 60_000;
     if (slot.status === 'scheduled' && decision === 'skip' && Date.parse(slot.publishAt) > now.getTime()) return null;
+    if (slot.status === 'withdrawn' && decision === 'approve' && reservation) {
+      return `the slot is kept free for ${reservation.note} (schedule.reserved in config/channel.json): a video taken off its schedule there is not scheduled again while it is`;
+    }
     if (slot.status === 'withdrawn' && decision === 'approve' && Date.parse(slot.publishAt) - lead > now.getTime()) return null;
     if (slot.status === 'withdrawn' && decision === 'skip') return 'already taken off its schedule; it stays private on YouTube';
     if (slot.status === 'scheduled' && decision === 'approve') return `already on YouTube: ${slot.url}`;
     return `already on YouTube (${slot.url}) and its time has passed; only YouTube Studio can change it now`;
   }
-  const reservation = reservationFor(schedule, slot.date, slot.index, slot.language);
   if (reservation || slot.status === 'reserved') return `the slot is kept free for ${reservation?.note ?? 'your own video'} (schedule.reserved in config/channel.json); nothing is posted there`;
   const at = Date.parse(slot.publishAt);
   if (at <= now.getTime()) return slot.status === 'missed' ? 'its time has passed; it was not posted' : 'its time has passed';

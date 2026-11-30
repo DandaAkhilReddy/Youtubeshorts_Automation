@@ -24,7 +24,9 @@
  *    or a video that fails verification is refused
  *  - a scheduled upload needs the channel id in config/channel.json, which the
  *    uploader compares with the token's channel
- *  - slots kept free for the owner (schedule.reserved) are never touched
+ *  - nothing is posted in a slot kept free for the owner (schedule.reserved):
+ *    nothing is uploaded there, and a video uploaded before the slot was kept
+ *    free is taken off its schedule before its time
  *  - quota is counted before each upload; when it runs out the run stops and
  *    the next one carries on
  */
@@ -293,13 +295,14 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
     }
     await saveAll(false);
 
-    // The owner changed their mind after an upload: off YouTube's schedule, or back on it.
+    // The owner changed their mind after an upload: off YouTube's schedule, or back on it. A slot the owner keeps free posts nothing.
     let extraUnits = 0;
     for (const [week, manifest] of manifests) {
-      for (const {slot, change} of scheduleChanges(manifest, seenByWeek.get(week)!, now, config.schedule)) {
+      for (const {slot, change, because} of scheduleChanges(manifest, seenByWeek.get(week)!, now, config.schedule)) {
         const label = slotLabel(slot);
+        const kept = because === 'reserved' ? `the slot is kept free for ${reservationFor(config.schedule, slot.date, slot.index, slot.language)?.note ?? "the owner's own video"} (schedule.reserved)` : null;
         if (dryRun) {
-          log(`would ${change === 'withdraw' ? 'take off its schedule' : 'schedule again'} ${label} (${slot.url})`);
+          log(`would ${change === 'withdraw' ? 'take off its schedule' : 'schedule again'} ${label} (${slot.url})${kept ? `: ${kept}` : ''}`);
           continue;
         }
         const goal = change === 'withdraw' ? null : slot.publishAt;
@@ -308,11 +311,19 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           extraUnits += SCHEDULE_CHANGE_UNITS;
           if (result.tooLate) {
             update(week, {...slot, status: 'public', checkedAt: clock().toISOString()});
-            fail({slotId: slot.id, stage: 'schedule', message: `${label}: its .mp4 was moved out of Approved, but the video is public already, and moving files does not take it down. Set it to Private or delete it in YouTube Studio: ${studioUrl(slot.videoId!)}`});
+            fail({
+              slotId: slot.id,
+              stage: 'schedule',
+              message: `${label}: ${kept ?? 'its .mp4 was moved out of Approved'}, but the video is public already, and ${kept ? 'that' : 'moving files'} does not take it down. Set it to Private or delete it in YouTube Studio: ${studioUrl(slot.videoId!)}`,
+            });
           } else if (change === 'withdraw') {
             update(week, {...slot, status: 'withdrawn', lastError: null});
             summary.withdrawn.push(slot.id);
-            note(`${label}: you moved it out of Approved, so it was taken off YouTube's schedule. It stays private there and does not go public at ${localTime(slot)}. Move it back to Approved before then to have it scheduled again.`);
+            note(
+              kept
+                ? `${label}: ${kept}, so it was taken off YouTube's schedule. It stays private there and does not go public at ${localTime(slot)}. To post it after all, take the slot out of schedule.reserved and move its .mp4 to Approved before then.`
+                : `${label}: you moved it out of Approved, so it was taken off YouTube's schedule. It stays private there and does not go public at ${localTime(slot)}. Move it back to Approved before then to have it scheduled again.`,
+            );
           } else if (result.privacyStatus === 'private' && result.publishAt !== null) {
             const back: Slot = {...slot, status: 'scheduled', lastError: null};
             update(week, back);
@@ -333,7 +344,7 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
             stage: 'schedule',
             message:
               change === 'withdraw'
-                ? `${label}: you moved it out of Approved, but it could not be taken off YouTube's schedule, so it goes public at ${localTime(slot)} unless you set it to Private in YouTube Studio: ${studioUrl(slot.videoId!)}\n  ${message(error)}`
+                ? `${label}: ${kept ?? 'you moved it out of Approved'}, but it could not be taken off YouTube's schedule, so it goes public at ${localTime(slot)} unless you set it to Private in YouTube Studio: ${studioUrl(slot.videoId!)}\n  ${message(error)}`
                 : `${label}: you moved it back to Approved, but it could not be scheduled again; it stays private. Schedule it in YouTube Studio: ${studioUrl(slot.videoId!)}\n  ${message(error)}`,
           });
         }

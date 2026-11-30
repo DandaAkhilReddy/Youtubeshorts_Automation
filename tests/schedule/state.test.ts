@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {quotaSchema} from '../../src/schedule/settings';
-import {dueForCheck, dueForUpload, formatWeekStatus, quotaToday, reconcile, scheduleChanges, seenFromListing, weekReadme} from '../../src/schedule/state';
+import {dueForCheck, dueForUpload, formatWeekStatus, ownersSlots, quotaToday, reconcile, scheduleChanges, seenFromListing, weekReadme} from '../../src/schedule/state';
 import {FRIDAY, WEEK, emptyLedger, made, manifestOf, publication, schedule, slotOf} from './fixtures';
 
 /** Saturday 28 November, 12:00 in Kolkata: the owner is reviewing week 49. */
@@ -142,9 +142,36 @@ describe('a video taken out of Approved after its upload', () => {
     expect(changes({Approved: ['2026-12-01 Tue 1 EN What Is MCP.mp4']}, new Date('2026-12-01T14:45:00Z'))).toEqual([]);
   });
 
-  it('is never touched in a slot kept free for the owner', () => {
-    const reserved = schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi']}]});
-    expect(scheduleChanges(uploaded(), seenFromListing({Skipped: ['2026-11-30 Mon 1 EN Load Balancing.mp4']}), new Date('2026-11-29T12:41:00Z'), reserved)).toEqual([]);
+  it('is taken off its schedule in a slot kept free for the owner, whatever its folder, and not put back while the slot is', () => {
+    // Kept free after the videos went up: nothing is posted in such a slot, as nothing approved there is uploaded.
+    const reserved = schedule({reserved: [{weekday: 'monday', languages: ['en', 'hi']}, {weekday: 'tuesday', languages: ['en']}]});
+    const kept = (listing: Parameters<typeof seenFromListing>[0], now = new Date('2026-11-29T12:41:00Z')) =>
+      scheduleChanges(uploaded(), seenFromListing(listing), now, reserved).map(({slot, change, because}) => `${change} ${slot.id} ${because}`);
+    const both = ['withdraw 2026-11-30-1-hi reserved', 'withdraw 2026-11-30-1-en reserved'];
+    expect(kept({Posted: ['2026-11-30 Mon 1 EN Load Balancing.mp4', '2026-11-30 Mon 1 HI Load Balancing.mp4']})).toEqual(both);
+    expect(kept({Skipped: ['2026-11-30 Mon 1 EN Load Balancing.mp4'], Approved: ['2026-11-30 Mon 1 HI Load Balancing.mp4']})).toEqual(both);
+    // The video taken off before, moved back to Approved: it stays off while its slot is kept free.
+    expect(kept({Approved: ['2026-12-01 Tue 1 EN What Is MCP.mp4']})).toEqual(both);
+    // After its time the job can no longer change it.
+    expect(kept({}, new Date('2026-11-30T15:01:00Z'))).toEqual([]);
+    // Without the reservation the folders decide, as for any video.
+    expect(scheduleChanges(uploaded(), seenFromListing({Posted: ['2026-11-30 Mon 1 EN Load Balancing.mp4']}), new Date('2026-11-29T12:41:00Z'), schedule())).toEqual([]);
+  });
+
+  it('says in README.txt and week status what became of a video uploaded in a slot later kept free for the owner', () => {
+    const view = schedule({reserved: [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}, {weekday: 'tuesday', languages: ['en'], note: 'live Q&A'}]});
+    const before = new Date('2026-11-29T12:41:00Z');
+    const readme = weekReadme(uploaded(), before, [], view);
+    expect(readme).toContain(
+      'KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)\n' +
+        "Mon 30 Nov 20:30  EN  on-camera video: a video of the series was uploaded here before the slot was kept free; the next publish run takes it off YouTube's schedule\n" +
+        'Tue 1 Dec 20:30  EN  live Q&A: a video of the series was uploaded here before the slot was kept free; taken off its schedule; private on YouTube',
+    );
+    expect(ownersSlots(uploaded(), view, before).map((slot) => `${slot.id} ${slot.holds}`)).toEqual([
+      "2026-11-30-1-en a video of the series was uploaded here before the slot was kept free; the next publish run takes it off YouTube's schedule",
+      '2026-12-01-1-en a video of the series was uploaded here before the slot was kept free; taken off its schedule; private on YouTube',
+    ]);
+    expect(formatWeekStatus(uploaded(), before, view)).toMatch(/20:30 EN {2}Load Balancing +on YouTube, goes public at its time \(the slot is kept free for on-camera video: the next publish run takes it off YouTube's schedule\)/);
   });
 });
 

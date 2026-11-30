@@ -159,24 +159,30 @@ export function movedOutOfApproved(folders: readonly Folder[]): boolean {
   return folders.includes('Review') && !folders.includes('Approved') && !folders.includes('Posted');
 }
 
-export type ScheduleChange = {slot: Slot; change: 'withdraw' | 'reschedule'};
+/** A change to an uploaded video's schedule, and why: the owner moved its .mp4, or its slot is kept free for the owner. */
+export type ScheduleChange = {slot: Slot; change: 'withdraw' | 'reschedule'; because: 'folder' | 'reserved'};
 
 /**
  * Uploaded videos whose folder says otherwise before their time. The folder is
  * the owner's decision until a video goes public, also after its upload: one
  * moved to Skipped (or back to Review) is taken off YouTube's schedule, and one
  * taken off and then moved back to Approved is scheduled again.
+ *
+ * A slot kept free for the owner's own video posts nothing, as nothing approved
+ * there is uploaded: a video uploaded before its slot was kept free is taken
+ * off its schedule whatever its folder says, and is not scheduled again while
+ * the slot is kept free.
  */
 export function scheduleChanges(manifest: Manifest, seen: Seen, now: Date, schedule: Pick<Schedule, 'minLeadMinutes'> & Partial<Pick<Schedule, 'reserved'>>): ScheduleChange[] {
   const changes: ScheduleChange[] = [];
   for (const slot of manifest.slots) {
     if (slot.videoId === null) continue;
-    if (reservationFor({reserved: schedule.reserved ?? []}, slot.date, slot.index, slot.language)) continue;
+    const kept = reservationFor({reserved: schedule.reserved ?? []}, slot.date, slot.index, slot.language) !== null;
     const at = Date.parse(slot.publishAt);
     const folders = seen.get(slotFile(slot, 'mp4')) ?? [];
-    if (slot.status === 'scheduled' && at > now.getTime() && movedOutOfApproved(folders)) changes.push({slot, change: 'withdraw'});
-    if (slot.status === 'withdrawn' && at - schedule.minLeadMinutes * 60_000 > now.getTime() && folders.includes('Approved') && !folders.includes('Skipped')) {
-      changes.push({slot, change: 'reschedule'});
+    if (slot.status === 'scheduled' && at > now.getTime() && (kept || movedOutOfApproved(folders))) changes.push({slot, change: 'withdraw', because: kept ? 'reserved' : 'folder'});
+    if (!kept && slot.status === 'withdrawn' && at - schedule.minLeadMinutes * 60_000 > now.getTime() && folders.includes('Approved') && !folders.includes('Skipped')) {
+      changes.push({slot, change: 'reschedule', because: 'folder'});
     }
   }
   return changes;
@@ -250,10 +256,39 @@ export function freeReservedCells(manifest: Manifest, view: WeekView | undefined
 const reservedNote = (manifest: Manifest, view: WeekView | undefined, slot: Pick<Slot, 'date' | 'index' | 'language'>): string | null =>
   view ? (reservationFor(view, slot.date, slot.index, slot.language)?.note ?? null) : null;
 
+/** What became of a video uploaded in a slot that was kept free for the owner afterwards; null for a slot without one. */
+function uploadedBefore(slot: Slot, now: Date): string | null {
+  if (!isPosted(slot.status)) return null;
+  const what = slot.status === 'scheduled' && Date.parse(slot.publishAt) > now.getTime() ? "the next publish run takes it off YouTube's schedule" : statusText(slot.status);
+  return `a video of the series was uploaded here before the slot was kept free; ${what}`;
+}
+
 /** A slot's state in words; a slot kept free for the owner says what for. */
-function slotStatusText(manifest: Manifest, view: WeekView | undefined, slot: Slot): string {
-  const note = slot.status === 'reserved' ? reservedNote(manifest, view, slot) : null;
-  return note ? `not posted: the slot is kept free for ${note}` : statusText(slot.status);
+function slotStatusText(manifest: Manifest, view: WeekView | undefined, slot: Slot, now: Date): string {
+  const note = reservedNote(manifest, view, slot);
+  if (slot.status === 'reserved') return note ? `not posted: the slot is kept free for ${note}` : statusText(slot.status);
+  if (note && isPosted(slot.status)) {
+    const what = slot.status === 'scheduled' && Date.parse(slot.publishAt) > now.getTime() ? ": the next publish run takes it off YouTube's schedule" : '';
+    return `${statusText(slot.status)} (the slot is kept free for ${note}${what})`;
+  }
+  return statusText(slot.status);
+}
+
+/** A slot of a week kept free for the owner's own video. `holds` says what became of a video uploaded there before it was kept free. */
+export type OwnersSlot = {id: string; date: string; time: string; language: Language; note: string; holds: string | null};
+
+/**
+ * The slots of a week kept free for the owner's own videos: those the week has
+ * no video in (kept free before it was planned), and those holding a video made,
+ * skipped or even uploaded before the slot was kept free. For README.txt, `week
+ * status` and the week_status tool alike.
+ */
+export function ownersSlots(manifest: Manifest, view: WeekView | undefined, now: Date): OwnersSlot[] {
+  const free = freeReservedCells(manifest, view).map(({id, date, time, language, note}): OwnersSlot => ({id, date, time, language, note, holds: null}));
+  const held = manifest.slots
+    .filter((slot) => slot.status === 'reserved' || reservedNote(manifest, view, slot) !== null)
+    .map((slot): OwnersSlot => ({id: slot.id, date: slot.date, time: slot.time, language: slot.language, note: reservedNote(manifest, view, slot) ?? 'your own video', holds: uploadedBefore(slot, now)}));
+  return [...free, ...held].sort(byLocalTime);
 }
 
 /** Local date and time, then language: the order a week reads in. */
@@ -270,7 +305,7 @@ export function formatWeekStatus(manifest: Manifest, now: Date, view?: WeekView)
   type Row = {date: string; time: string; language: Language; text: string};
   const rows: Row[] = sortSlots(manifest.slots).map((slot) => {
     const extra = slot.url ? `  ${slot.url}` : slot.lastError && (slot.status === 'failed' || slot.status === 'approved') ? `  (${slot.lastError.split('\n')[0]})` : '';
-    return {date: slot.date, time: slot.time, language: slot.language, text: `  ${slot.time} ${slot.language.toUpperCase()}  ${slot.title.padEnd(28)} ${slotStatusText(manifest, view, slot)}${extra}   [${slot.id}]`};
+    return {date: slot.date, time: slot.time, language: slot.language, text: `  ${slot.time} ${slot.language.toUpperCase()}  ${slot.title.padEnd(28)} ${slotStatusText(manifest, view, slot, now)}${extra}   [${slot.id}]`};
   });
   for (const cell of free) {
     rows.push({date: cell.date, time: cell.time, language: cell.language, text: `  ${cell.time} ${cell.language.toUpperCase()}  ${'(yours)'.padEnd(28)} kept free for ${cell.note}; nothing is made or posted   [${cell.id}]`});
@@ -308,13 +343,10 @@ export function weekReadme(manifest: Manifest, now: Date, extra: readonly string
   const ahead = view?.uploadAheadHours ?? 36;
   const first = firstUploadTime(manifest, view);
   const rows = [
-    ...manifest.slots.map((slot) => ({...slot, text: `${shortDay(slot.date)} ${slot.time}  ${slot.language.toUpperCase()}  ${slot.title}  -  ${slotStatusText(manifest, view, slot)}`})),
+    ...manifest.slots.map((slot) => ({...slot, text: `${shortDay(slot.date)} ${slot.time}  ${slot.language.toUpperCase()}  ${slot.title}  -  ${slotStatusText(manifest, view, slot, now)}`})),
     ...free.map((cell) => ({...cell, text: `${shortDay(cell.date)} ${cell.time}  ${cell.language.toUpperCase()}  (yours)  -  kept free for ${cell.note}`})),
   ].sort(byLocalTime);
-  const owners = [
-    ...free,
-    ...manifest.slots.filter((slot) => slot.status === 'reserved').map((slot) => ({date: slot.date, time: slot.time, language: slot.language, note: reservedNote(manifest, view, slot) ?? 'your own video'})),
-  ].sort(byLocalTime);
+  const owners = ownersSlots(manifest, view, now);
   return [
     `YouTube Shorts, week ${manifest.week}`,
     `${longDay(manifest.firstDay)} to ${longDay(manifest.lastDay)}`,
@@ -333,7 +365,7 @@ export function weekReadme(manifest: Manifest, now: Date, extra: readonly string
     'also set it to Private in YouTube Studio. After its time it is public: only YouTube Studio can take it down.',
     'Approving less than a day before the time? Run "Publish approved Shorts" on GitHub (Actions tab) so it is not missed.',
     ...(owners.length > 0
-      ? ['', 'KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)', ...owners.map((cell) => `${shortDay(cell.date)} ${cell.time}  ${cell.language.toUpperCase()}  ${cell.note}`)]
+      ? ['', 'KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)', ...owners.map((cell) => `${shortDay(cell.date)} ${cell.time}  ${cell.language.toUpperCase()}  ${cell.note}${cell.holds ? `: ${cell.holds}` : ''}`)]
       : []),
     ...(extra.length > 0 ? ['', ...extra] : []),
     '',

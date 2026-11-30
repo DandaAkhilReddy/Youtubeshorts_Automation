@@ -374,6 +374,41 @@ describe('runPublish', () => {
       expect(inserts()).toHaveLength(1);
     });
 
+    it('takes a video uploaded before its slot was kept free off its schedule, also when its files stay in Posted, and keeps it off', async () => {
+      await uploadMonday();
+      // The owner keeps Monday's English slot free for a video of their own after this one went up, and moves nothing.
+      config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}];
+      const later = await publish({at: new Date('2026-11-29T12:41:00Z')});
+      expect(later.failures).toEqual([]);
+      expect(later.withdrawn).toEqual(['2026-11-30-1-en']);
+      expect(updates).toEqual([expect.objectContaining({privacyStatus: 'private'})]);
+      expect(updates[0]!.publishAt).toBeUndefined();
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('withdrawn');
+      expect(lines.join('\n')).toMatch(/the slot is kept free for on-camera video \(schedule\.reserved\), so it was taken off YouTube's schedule\. It stays private there and does not go public at 2026-11-30 20:30/);
+      expect(fs.readFileSync(path.join(storageRoot(), WEEK, 'README.txt'), 'utf8')).toContain(
+        'KEPT FREE FOR YOUR OWN VIDEOS (nothing is made or posted in these slots)\nMon 30 Nov 20:30  EN  on-camera video: a video of the series was uploaded here before the slot was kept free; taken off its schedule; private on YouTube',
+      );
+      // Back in Approved while the slot is still kept free: it stays off YouTube's schedule.
+      moveByHand(MP4, 'Posted', 'Approved');
+      const again = await publish({at: new Date('2026-11-29T18:41:00Z')});
+      expect(again.failures).toEqual([]);
+      expect(again.rescheduled).toEqual([]);
+      expect(updates).toHaveLength(1);
+      expect(loadManifest(WEEK)!.slots[0]!.status).toBe('withdrawn');
+    });
+
+    it('takes it off when the owner keeps its slot free and moves it to Skipped, as week skip promises', async () => {
+      await uploadMonday();
+      config.schedule.reserved = [{weekday: 'monday', languages: ['en'], note: 'on-camera video'}];
+      moveByHand(MP4, 'Posted', 'Skipped');
+      const later = await publish({at: new Date('2026-11-29T12:41:00Z')});
+      expect(later.failures).toEqual([]);
+      expect(later.withdrawn).toEqual(['2026-11-30-1-en']);
+      expect(updates).toHaveLength(1);
+      // The files of a slot kept free for the owner are left where they are.
+      expect(filesIn('Skipped')).toEqual([MP4]);
+    });
+
     it('takes a video off its schedule at once when it is moved out of Approved while it is uploading', async () => {
       makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
       const original = youtube.client.videos.insert.getMockImplementation()!;

@@ -446,7 +446,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Week status',
       description:
-        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
+        "A week of the schedule: every video with its day, local time, language, topic and state (not made yet, in Review waiting for the owner, approved, skipped, on YouTube and scheduled, taken off its schedule, public, missed), and the slots kept free for the owner's own videos (ownersSlots; holds says what became of a video uploaded in one before it was kept free: the publish job takes it off its schedule). Reads the owner's storage (OneDrive) to see where each video is now. Changes nothing.",
       inputSchema: {week},
       annotations: {readOnlyHint: true, openWorldHint: true},
     },
@@ -459,7 +459,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
           summary: status.text,
           warnings: status.warnings,
           videos: slotRows(status.manifest),
-          // Slots kept free for the owner's own videos (schedule.reserved): nothing is made or posted there.
+          // Slots kept free for the owner's own videos (schedule.reserved): nothing is made or posted there, and a video uploaded there before is taken off its schedule.
           ownersSlots: status.reserved,
         });
       }),
