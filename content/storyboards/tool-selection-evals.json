@@ -125,7 +125,7 @@
         ]
       },
       "narration": {
-        "en": "{ask}Ask your agent for order forty two, and it {wrong}calls search orders instead of {get}get order. A {fluke}fluke, or a pattern? One chat can't tell you, but a {score}score can."
+        "en": "{ask}Ask your agent for order forty two, and it {wrong}calls search orders instead of {get}get order. A {fluke}fluke, or a pattern? One chat can't tell you, but {score}scoring many can."
       }
     },
     {
@@ -370,7 +370,7 @@
             "color": "blue"
           },
           {
-            "at": "@8%",
+            "at": "@10%",
             "do": "send",
             "path": [
               "llm",
@@ -381,21 +381,21 @@
             "outcome": "ok"
           },
           {
-            "at": "@12%",
+            "at": "@15%",
             "do": "badge",
             "id": "score",
             "text": "1/2",
             "color": "green"
           },
           {
-            "at": "@15%",
+            "at": "@17%",
             "do": "set",
             "id": "case",
             "label": "Order #17?",
             "sub": "get_order"
           },
           {
-            "at": "@15%",
+            "at": "@17%",
             "do": "send",
             "path": [
               "case",
@@ -404,7 +404,7 @@
             "color": "blue"
           },
           {
-            "at": "@20%",
+            "at": "@22%",
             "do": "send",
             "path": [
               "llm",
@@ -415,21 +415,21 @@
             "outcome": "ok"
           },
           {
-            "at": "@24%",
+            "at": "@27%",
             "do": "badge",
             "id": "score",
             "text": "2/3",
             "color": "green"
           },
           {
-            "at": "none",
+            "at": "thanks",
             "do": "set",
             "id": "case",
             "label": "Thanks!",
             "sub": "no tool"
           },
           {
-            "at": "none",
+            "at": "thanks",
             "do": "send",
             "path": [
               "case",
@@ -438,7 +438,15 @@
             "color": "blue"
           },
           {
-            "at": "@35%",
+            "at": "res",
+            "do": "highlight",
+            "ids": [
+              "none"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "res",
             "do": "send",
             "path": [
               "llm",
@@ -449,7 +457,7 @@
             "outcome": "ok"
           },
           {
-            "at": "@40%",
+            "at": "acc",
             "do": "badge",
             "id": "score",
             "text": "3/4",
@@ -477,7 +485,7 @@
         ]
       },
       "narration": {
-        "en": "Do the {all}same for every case, including ones that need {none}no tool, like a thank you. Tool selection {acc}accuracy is correct picks divided by total cases: here, {three}three of four, or seventy five percent."
+        "en": "Do the {all}same for every case, including ones that need no tool, like a {thanks}thank you. {res}Tool selection {acc}accuracy is correct picks divided by total cases: here, {three}three of four, or seventy five percent."
       }
     },
     {
@@ -745,6 +753,18 @@
             ]
           },
           {
+            "at": "pattern",
+            "do": "send",
+            "path": [
+              "llm",
+              "score"
+            ],
+            "label": "search_orders",
+            "count": 3,
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
             "at": "desc",
             "do": "note",
             "text": "Descriptions overlap?",
@@ -767,14 +787,14 @@
         ]
       },
       "narration": {
-        "en": "Then group the misses by {pair}pair: if search orders keeps {again}turning up where get order belongs, their {desc}descriptions probably overlap, and now you know {fix}which two to fix."
+        "en": "Then group the misses by {pair}pair: if search orders keeps {again}turning up where get order belongs, that's a {pattern}pattern. Their {desc}descriptions probably overlap, so {fix}fix those two."
       }
     }
   ],
   "youtube": {
     "en": {
       "title": "Wrong tool call: fluke or pattern? | Tool Selection Accuracy",
-      "description": "Ask your agent for order 42 and it calls search_orders instead of get_order. To know whether that is a fluke or a pattern, turn prompts into test cases, each with the tool you expect, including prompts that need no tool at all. Run each one, read the tool call from the transcript, and compare the names: tool selection accuracy is correct picks divided by total cases. Every miss is a wrong tool, no tool when one was needed, or a tool when none was, and grouping the misses by pair shows which tool descriptions probably overlap.\n\nOne concept per video, explained with an animated diagram.",
+      "description": "Your agent is asked for order 42 and calls search_orders instead of get_order: fluke or pattern? Turn prompts into test cases, each with the tool you expect, including prompts that need no tool, then run each one and compare the tool it called with the one you expected: tool selection accuracy is correct picks divided by total cases. Every miss is a wrong tool, no tool when one was needed, or a tool when none was, and a pair of tools that keeps getting mixed up probably has overlapping descriptions.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "tool selection",
         "tool selection accuracy",
