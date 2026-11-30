@@ -65,11 +65,32 @@ const graphemes = new Intl.Segmenter('en', {granularity: 'grapheme'});
 
 /**
  * What of `text` no face of burned-in captions can draw (`CAPTION_RANGES`), each as the browser draws it, once.
- * Spaces and the joiners between letters draw nothing and are never in it.
+ * Spaces and the joiners between letters draw nothing and are never in it. A letter typed with a combining mark is
+ * drawn as the one character the two compose into (NFC) when the file of the face that has the letter has that
+ * character too: the Latin faces keep Latin-1 in one file, so Chrome draws "e" and a combining acute as the face's "é",
+ * but "o" and a combining double acute ("ő" is in another file), or a sign that stands for a letter (U+212B for "Å"),
+ * in a font of the machine.
  */
 export function undrawnInCaptions(text: string): string[] {
   const drawn = (char: string): boolean => /[\s\p{Cf}]/u.test(char) || CAPTION_DRAWS.has(char.codePointAt(0)!);
-  return [...new Set(Array.from(graphemes.segment(text), ({segment}) => segment).filter((cluster) => !Array.from(cluster).every(drawn)))];
+  const latin1 = (char: string): boolean => char.length === 1 && char.codePointAt(0)! < 0x100 && drawn(char);
+  const whole = (cluster: string): boolean => Array.from(cluster).every(drawn) || (latin1(cluster[0]!) && latin1(cluster.normalize('NFC')));
+  return [...new Set(Array.from(graphemes.segment(text), ({segment}) => segment).filter((cluster) => !whole(cluster)))];
+}
+
+/** Hyphens no face of the captions draws, which stand for the plain one: U+2010 and the non-breaking U+2011. */
+const HYPHENS = new Set(['\u2010', '\u2011']);
+const codePoints = (text: string): string => Array.from(text, (char) => `U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(' ');
+
+/**
+ * What to type in place of `cluster`, which no face of the captions draws, when it stands for something one does: a
+ * plain hyphen for another hyphen, and the letter a face has for one typed otherwise ("ő" for "o" and a combining
+ * double acute, "Å" for the Angstrom sign).
+ */
+function typeInstead(cluster: string): string | undefined {
+  if (HYPHENS.has(cluster)) return 'a plain hyphen, "-",';
+  const composed = cluster.normalize('NFC');
+  return composed !== cluster && undrawnInCaptions(composed).length === 0 ? `"${composed}" (${codePoints(composed)}), the same letter as the faces have it,` : undefined;
 }
 
 /**
@@ -78,10 +99,15 @@ export function undrawnInCaptions(text: string): string[] {
  * would be drawn in whatever font the rendering machine has, at a width that differs from one machine to the next, so
  * no caption page with it could be checked to fit (nor measured once for all: on one machine Chrome set "√" at about
  * half an em and "⟶" at more than 1.3). The voice reads such symbols unpredictably anyway, which is why the guide
- * keeps them out of narration.
+ * keeps them out of narration. One that stands for what a face draws is asked for as that (`typeInstead`).
  */
 function checkCaptionDrawable(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
-  const missing = undrawnInCaptions(text);
+  const undrawn = undrawnInCaptions(text);
+  for (const cluster of undrawn) {
+    const instead = typeInstead(cluster);
+    if (instead !== undefined) add('error', path, `the narration has "${cluster}" (${codePoints(cluster)}), which no font of the captions can draw: type ${instead} in its place.`);
+  }
+  const missing = undrawn.filter((cluster) => typeInstead(cluster) === undefined);
   if (missing.length === 0) return;
   add(
     'error',
