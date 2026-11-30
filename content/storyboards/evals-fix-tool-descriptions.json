@@ -321,7 +321,7 @@
         ]
       },
       "narration": {
-        "en": "They show {pair}which two tools the model confuses, and what the {prompts}prompts looked like: each asks for {one}one order by its ID."
+        "en": "They show {pair}which two tools the model confuses, and what the {prompts}prompts asked for: {one}one order by ID."
       }
     },
     {
@@ -469,7 +469,7 @@
         ]
       },
       "narration": {
-        "en": "The usual causes are a {vague}vague description, two tools that {overlap}overlap, or an {param}unclear parameter name, and here {both}both descriptions just say gets orders."
+        "en": "Common causes are a {vague}vague description, two tools that {overlap}overlap, or an {param}unclear parameter name, and here {both}both descriptions just say gets orders."
       }
     },
     {
@@ -651,22 +651,21 @@
           },
           {
             "at": "merge",
-            "do": "note",
-            "text": "Or merge them, or prefix names",
-            "color": "amber"
-          },
-          {
-            "at": "prefix",
             "do": "pulse",
             "ids": [
               "srch",
               "get"
             ]
+          },
+          {
+            "at": "prefix",
+            "do": "note",
+            "text": "files_search, web_search"
           }
         ]
       },
       "narration": {
-        "en": "So {rewrite}rewrite get order's description: what it does, {when}when to use it, {not}when not to, and what each {args}parameter means. Or change the tools: {merge}merge two that overlap, or {prefix}prefix names with their service."
+        "en": "So {rewrite}rewrite get order's description: what it does, {when}when to use it, {not}when not to, and what each {args}parameter means. Or {merge}merge two tools that overlap, and with several servers, {prefix}prefix each name with its service."
       }
     },
     {
@@ -863,7 +862,7 @@
   "youtube": {
     "en": {
       "title": "The model wasn't the problem. The description was | Tool Descriptions",
-      "description": "Your eval fails three cases: each time the model picks search_orders where you expected get_order. Before you swap the model, read the failed cases: they show which two tools it confuses and what the prompts looked like. The usual causes are a vague description, two tools that overlap, or an unclear parameter name. So rewrite the description your server returns in tools/list: what the tool does, when to use it, when not to, and what each parameter means. Or change the tools themselves: merge two that overlap, or prefix names with their service. Then rerun the same eval and compare, because small description changes can move results a lot.\n\nOne concept per video, explained with an animated diagram.",
+      "description": "Your eval fails three cases: each time the model picks search_orders where you expected get_order. Before you swap the model, read the failed cases and look for the common causes: a vague description, two tools that overlap, or an unclear parameter name. Rewrite the description your server returns in tools/list to say what the tool does, when to use it, when not to, and what each parameter means, or merge the overlapping tools, then rerun the same eval and compare: small description changes can move results a lot.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "tool descriptions",
         "tool calling",
