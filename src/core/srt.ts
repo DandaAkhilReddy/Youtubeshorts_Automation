@@ -147,6 +147,24 @@ const CLAUSE_VERBS = wordSet(`
  */
 const TAKE_A_CLAUSE = wordSet('says said thinks knows believes assumes ensures verifies confirms learns proves sees');
 const SHOWS = wordSet('show shows showed shown showing');
+/**
+ * Verbs whose person after them is the one they give, sell, send or tell something to, never the subject of a clause they
+ * take, in the forms that `verbLike` reads as verbs: "it" or "you" after one stays its object where the subject waits for
+ * its verb, also after words a clause opens with ("Plan B the vendor sold you / won't scale", "Bottom line the budget
+ * finance gave you / will run out by March").
+ */
+const GIVES = wordSet(`
+  give gives gave given sell sells sold hand hands handed send sends sent offer offers offered quote quotes quoted owe owes
+  owed lend lends lent pay pays paid grant grants granted charge charges charged bring brings brought buy buys bought cost
+  costs assign assigns assigned award awards awarded issue issues issued tell tells told`);
+/**
+ * Verbs that take a person and a clause both, so that "you" after one may be either the subject of the clause ("Upfront
+ * the vendor promised / you will get a refund") or the person promised something ("Worst case the credit Acme promised
+ * you / will never show up").
+ */
+const PROMISES = wordSet('promise promises promised guarantee guarantees guaranteed');
+/** Auxiliaries that agree with "you" and not with a subject in the third person singular: "you are", "you have". */
+const YOU_ONLY = wordSet("are were have do aren't weren't haven't don't");
 const OBJECTS = wordSet('it you them him her us me itself themselves yourself');
 
 /** Words a noun phrase starts with before its noun: articles, possessives and quantifiers ("the token", "every tool"). */
@@ -377,9 +395,13 @@ function subjectWaits(units: readonly TimedWord[], at: number): boolean {
  * decided". The verb is then the clause's own, not that of a clause about a subject that waits for its verb, as
  * `subjectWaits` reads such words. Anything else opens no such clause: a noun with no determiner ("Data the agent
  * reports", "One feature the vendor promised"), a phrase with "of" ("One of the fixes the team promised"), a verb ("Make
- * sure the fix the team promised"), or a subject that a clause is about ("Worst case the credit they promised").
+ * sure the fix the team promised"), or a subject that a clause is about ("Worst case the credit they promised"). Where
+ * the verb may take the pronoun after it for a person as well (`strict`), no numbered name opens such a clause, which
+ * may be the subject instead ("Plan B the vendor promised you / won't scale"), and the subject is a pronoun or a single
+ * noun after its determiner ("Upfront the vendor promised / you will get a refund"), not two, the second of which could
+ * be the subject of a clause about the first ("Worst case the credit finance promised you / will never show up").
  */
-function opensWithOpener(units: readonly TimedWord[], at: number): boolean {
+function opensWithOpener(units: readonly TimedWord[], at: number, strict = false): boolean {
   let start = clauseStart(units, at);
   while (start < at && (LEAD_INS.has(bare(units[start]!.text)) || SUBORDINATORS.has(bare(units[start]!.text)))) start++;
   if (bare(units[start]!.text) === 'out' && bare(units[start + 1]?.text ?? '') === 'of') start += 2;
@@ -389,10 +411,12 @@ function opensWithOpener(units: readonly TimedWord[], at: number): boolean {
   const last = units[end - 1]!;
   const named = end - start > 1 && NUMBERED_OPENERS.has(bare(units[end - 2]!.text)) && (isNumber(last) || /^\p{Lu}$/u.test(last.text));
   if (!OPENER_ENDS.has(bare(last.text)) && !named) return false;
+  if (strict && named) return false;
   if (PERSONAL.has(bare(units[end]!.text))) return end + 1 === at;
   while (end < at && DETERMINERS.has(bare(units[end]!.text))) end++;
+  const noun = end;
   while (end < at && nounWord(units[end]!) && !verbLike(units, end)) end++;
-  return end === at;
+  return end === at && (!strict || end - noun === 1);
 }
 
 /** Whether `units[at]` opens a clause of time with a noun of time: "every time", "the first time", "the moment", "by the time". */
@@ -429,7 +453,9 @@ function particleCloses(units: readonly TimedWord[], at: number): boolean {
  * the host gives it / will show up", "a tool result that contains it / can still trick the model"), unless the verb
  * takes a clause (`CLAUSE_VERBS`), or the words that seem to wait for it are words a clause opens with and its subject
  * (`opensWithOpener`: "Worst case the server decides / it will drop the call", "Worst case the agent hears / there is a
- * gap"). Anywhere else a clause starts with it: after a noun, which ends a clause before it or is described by it ("once
+ * gap"), but for a verb that gives, sells or tells something to the pronoun (`GIVES`: "Plan B the vendor sold you /
+ * won't scale") or shows something to "you", and with a stricter test of those words for "you" before an auxiliary
+ * that agrees with another subject too after one that promises (`PROMISES`). Anywhere else a clause starts with it: after a noun, which ends a clause before it or is described by it ("once
  * the model picks a tool / it can no longer", "the newest token / it has seen"), after a word that opens a clause, and
  * after a verb whose subject has it ("the judge explains / it would fail this answer").
  */
@@ -444,7 +470,8 @@ function subjectOf(units: readonly TimedWord[], at: number, language: Language):
   const verb = bare(prior.text);
   if (CLAUSE_VERBS.has(verb) && !(pronoun === 'you' && SHOWS.has(verb))) return true;
   if (!verbLike(units, at - 1) || !subjectWaits(units, at - 1)) return true;
-  return opensWithOpener(units, at - 1);
+  if (GIVES.has(verb) || (pronoun === 'you' && SHOWS.has(verb))) return false;
+  return opensWithOpener(units, at - 1, pronoun === 'you' && PROMISES.has(verb) && !YOU_ONLY.has(bare(next.text)));
 }
 
 /**

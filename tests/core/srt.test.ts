@@ -466,6 +466,28 @@ describe('the caption track: where a line ends', () => {
       ['Likewise the data the agent writes there will be read again on the next call.', ['Likewise the data the agent writes there', 'will be read again on the next call.']],
       ['Overnight the cache decides it will drop every key and start again.', ['Overnight the cache decides', 'it will drop every key and start again.']],
       ['Upfront the vendor promised you will get a refund within a week.', ['Upfront the vendor promised', 'you will get a refund within a week.']],
+      // After a verb that gives, sells, sends or tells something to someone, or shows it to "you", the pronoun stays its
+      // object, also after words a clause opens with; so does "you" after one that promises, before an auxiliary that agrees
+      // with another subject too, where those words are a numbered name, which may be the subject itself, or the subject
+      // after them is two nouns, the second the subject of a clause about the first. As the track cut them while any verb
+      // there took the pronoun after it for the subject of the clause it takes: "Plan B the vendor sold / you won't scale",
+      // "Bottom line the budget finance gave / you will run out by March", "Phase two the team promised / you might not
+      // ship", "Worst case the credit Acme promised / you will never show up".
+      ['Plan B the vendor sold you won\'t scale past a few hundred users.', ['Plan B the vendor sold you', 'won\'t scale past a few hundred users.']],
+      ['Option two the vendor quoted you will cost twice as much next year.', ['Option two the vendor quoted you', 'will cost twice as much next year.']],
+      ['Step three the agent sent you can not handle the traffic at launch.', ['Step three the agent sent you', 'can not handle the traffic at launch.']],
+      ['Plan B the docs showed you had a bug in the retry logic.', ['Plan B the docs showed you', 'had a bug in the retry logic.']],
+      ['Bottom line the budget finance gave you will run out by March.', ['Bottom line the budget finance gave you', 'will run out by March.']],
+      ['Last Friday the fix support offered you would cover the whole outage.', ['Last Friday the fix support offered you', 'would cover the whole outage.']],
+      ['Phase two the team promised you might not ship before the deadline.', ['Phase two the team promised you', 'might not ship before the deadline.']],
+      ['Worst case the credit Acme promised you will never show up.', ['Worst case the credit Acme promised you', 'will never show up.']],
+      ['Worst case the credit finance promised you will never show up.', ['Worst case the credit finance promised you', 'will never show up.']],
+      ['Fun fact the discount legal guaranteed you had a catch in the contract.', ['Fun fact the discount legal guaranteed you', 'had a catch in the contract.']],
+      // But after words that are no noun, one that promises takes "you" for the subject of its clause where the subject is a
+      // single noun, and a verb that takes no person, or warns, does wherever it stands.
+      ['Worst case the vendor promised you will get a refund within a week.', ['Worst case the vendor promised', 'you will get a refund within a week.']],
+      ['Step one the server decides you will get a refund.', ['Step one the server decides', 'you will get a refund.']],
+      ['Worst case the server warns you can skip the weather tool for now.', ['Worst case the server warns', 'you can skip the weather tool for now.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -1490,10 +1512,16 @@ describe('the caption track: known limits', () => {
     //   ("and on the next turn it calls the tool again"), so only two prepositions that share their object keep it there:
     //   better "It copies the data it gets / to and between the machines / we call the workers.";
     // - a preposition that says when before a count of how often is a particle only after the verbs of a list, so a verb
-    //   no list names loses it: better "The old worker keels over / as many as three nights a week.".
+    //   no list names loses it: better "The old worker keels over / as many as three nights a week.";
+    // - after words a clause opens with, "you" after a verb that promises is the person promised something where the
+    //   subject is two nouns, as where the second is the subject of a clause about the first ("Worst case the credit
+    //   finance promised you / will never show up"): better "Worst case the support team promised / you will get a
+    //   refund within a week." (fix7-captions-r4 cut it so, but tore "Worst case the credit Acme promised / you will
+    //   never show up").
     ['a clause whose subject a determiner opens, after a preposition a relative clause leaves (a review)', 'Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks', 'to or without a doubt the call will fail.']],
     ['two prepositions joined before a noun that a clause names (a review)', 'It copies the data it gets to and between the machines we call the workers.', ['It copies the data it gets to', 'and between the machines', 'we call the workers.']],
     ['a particle that says when before a count of how often, after a verb no list names (a probe)', 'The old worker keels over as many as three nights a week.', ['The old worker keels', 'over as many as three nights a week.']],
+    ['"you" after a verb that promises, after words a clause opens with and a subject of two nouns (a probe)', 'Worst case the support team promised you will get a refund within a week.', ['Worst case the support team promised you', 'will get a refund within a week.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
