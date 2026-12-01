@@ -456,6 +456,14 @@ describe('the caption track: where a line ends', () => {
       ['Getting the fix the team promised you can take a whole sprint.', ['Getting the fix the team promised you', 'can take a whole sprint.']],
       ['Worst case the errors it reported there were false alarms.', ['Worst case the errors it reported there', 'were false alarms.']],
       ['Last Friday data the agent reported there was wrong by a factor of ten.', ['Last Friday data the agent reported there', 'was wrong by a factor of ten.']],
+      // So do the adverbs "Somehow", "Overnight", "Likewise" and the like, before a subject that a clause is about: as the
+      // track cut them while a clause that opened with one had its subject after it whatever that was, "Somehow the tool the
+      // host gives / it will show up twice", "Overnight the token the server hands / you will expire".
+      ['Somehow the tool the host gives it will show up twice in the list.', ['Somehow the tool the host gives it', 'will show up twice in the list.']],
+      ['Overnight the token the server hands you will expire without a warning.', ['Overnight the token the server hands you', 'will expire without a warning.']],
+      ['Likewise the data the agent writes there will be read again on the next call.', ['Likewise the data the agent writes there', 'will be read again on the next call.']],
+      ['Overnight the cache decides it will drop every key and start again.', ['Overnight the cache decides', 'it will drop every key and start again.']],
+      ['Upfront the vendor promised you will get a refund within a week.', ['Upfront the vendor promised', 'you will get a refund within a week.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -805,7 +813,7 @@ describe('the caption track: where a line ends', () => {
     `sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then away first last soon long far
     still also already always never once twice more perhaps maybe instead anyway anyhow besides moreover furthermore however therefore thus hence
     nevertheless nonetheless regardless otherwise indeed elsewhere overall worse better say suppose imagine remember assume consider note picture
-    pretend let's somehow overnight sometime likewise thereafter altogether beforehand midway upfront ahead`.split(/\s+/u),
+    pretend let's`.split(/\s+/u),
   );
   /** Words that end a phrase of time, also after a determiner. */
   const TIME_ADVERBS = new Set('later ago earlier sudden'.split(' '));
@@ -898,9 +906,9 @@ describe('the caption track: where a line ends', () => {
   };
   /** Words that end the words a clause opens with that no other list names ("Worst case", "Last Friday", "Out of nowhere"). */
   const OPENER_ENDS = new Set(
-    `upstream downstream together online offline nowhere case line twist fact tip short monday tuesday wednesday thursday friday saturday sunday
-    january february march april june july august september october november december spring summer autumn fall winter quarter sprint release
-    weekend morning evening afternoon`.split(/\s+/u),
+    `somehow overnight sometime likewise thereafter altogether beforehand midway upfront ahead upstream downstream together online offline nowhere
+    case line twist fact tip short monday tuesday wednesday thursday friday saturday sunday january february march april june july august
+    september october november december spring summer autumn fall winter quarter sprint release weekend morning evening afternoon`.split(/\s+/u),
   );
   /** Nouns a number or a capital names as words a clause opens with ("Step one", "Plan B"). */
   const NUMBERED_OPENERS = new Set('step rule day phase stage part lesson tip round plan option'.split(' '));

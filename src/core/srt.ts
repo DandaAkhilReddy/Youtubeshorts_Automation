@@ -159,8 +159,7 @@ const FREE_RELATIVES = wordSet('what whatever whoever whichever');
 /**
  * Words a clause opens with that are no noun: adverbs of time, of order and of what the speaker makes of what follows,
  * and the verbs that ask a listener to picture it ("Sometimes the server decides / it will drop the call", "Say the
- * follower reports / there is a gap", "Nevertheless the agent decides / it can skip", "Somehow the server decides it
- * will drop / the call"). So are words in -ly ("Usually",
+ * follower reports / there is a gap", "Nevertheless the agent decides / it can skip"). So are words in -ly ("Usually",
  * "Finally"), but for the nouns in -ly (`NOUNS_IN_LY`), and those that end a phrase of time (`TIME_ADVERBS`: "Later").
  * A clause whose first words, with no determiner, end on one of these has its subject after them ("Right now", "Very
  * often", "Let's say"); a noun with no determiner before it is a subject as any other ("Data the agent writes there /
@@ -170,19 +169,19 @@ const NO_NOUN_OPENERS = wordSet(`
   sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then away
   first last soon long far still also already always never once twice more perhaps maybe instead anyway anyhow besides
   moreover furthermore however therefore thus hence nevertheless nonetheless regardless otherwise indeed elsewhere overall
-  worse better say suppose imagine remember assume consider note picture pretend let's
-  somehow overnight sometime likewise thereafter altogether beforehand midway upfront ahead`);
+  worse better say suppose imagine remember assume consider note picture pretend let's`);
 const NOUNS_IN_LY = wordSet('reply supply family assembly anomaly ally rally july italy');
 /**
  * Words that end the words a clause opens with that no other list names, and that are no noun its subject could be
- * (`opensWithOpener`): adverbs ("Upstream", "Together"), the nouns of set phrases ("Worst case", "Bottom line", "Plot
+ * (`opensWithOpener`): adverbs ("Somehow", "Overnight", "Upstream"), the nouns of set phrases ("Worst case", "Bottom line", "Plot
  * twist", "Fun fact", "Pro tip", "Long story short", "Out of nowhere"), and the names of days, months, seasons and other
  * times ("Last Friday", "Next quarter", "Sunday morning"). So does a number or a capital that names one of
  * `NUMBERED_OPENERS` ("Step one", "Plan B"), but not one that names a thing ("Version two the team promised you / will
  * ship").
  */
 const OPENER_ENDS = wordSet(`
-  upstream downstream together online offline nowhere case line twist fact tip short
+  somehow overnight sometime likewise thereafter altogether beforehand midway upfront ahead upstream downstream together
+  online offline nowhere case line twist fact tip short
   monday tuesday wednesday thursday friday saturday sunday january february march april june july august september
   october november december spring summer autumn fall winter quarter sprint release weekend morning evening afternoon`);
 const NUMBERED_OPENERS = wordSet('step rule day phase stage part lesson tip round plan option');
