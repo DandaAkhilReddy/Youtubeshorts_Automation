@@ -652,6 +652,22 @@ describe('the caption track: where a line ends', () => {
       ['In practice the traffic flows within and across regions without a hitch.', ['In practice the traffic flows', 'within and across regions without a hitch.']],
       ['This way it scales within and across zones without any extra work.', ['This way it scales within and across zones', 'without any extra work.']],
       ['In production the latency stays at or under ten milliseconds for most calls.', ['In production the latency stays', 'at or under ten milliseconds', 'for most calls.']],
+      // What follows shows it only up to a conjunction or a relative pronoun, and where a pronoun right after a noun is the
+      // subject, only with an object after its verb, also after an auxiliary; an adverb before a verb in -s or -ed leaves it
+      // one. As the track cut them while an auxiliary and a verb made such a clause whatever followed, "It balances the load
+      // it sees within / and across the regions it can reach", while the pairs that usually make one kept their object at
+      // the end of a relative clause whatever followed, "Pick the server the agent talks / to and through it every request is
+      // routed", and while an adverb hid the verb, or the verb was in no form of one, "The host checks every server it talks
+      // / to and at the end it still merges", "It reads the logs the agents send / to and at the end it merges".
+      ['It balances the load it sees within and across the regions it can reach.', ['It balances the load it sees', 'within and across the regions', 'it can reach.']],
+      ['It spreads the calls it gets within and across the zones we have added.', ['It spreads the calls it gets', 'within and across the zones we have added.']],
+      ['It balances the load it sees within and across the regions where the agents run their jobs.', ['It balances the load it sees', 'within and across the regions', 'where the agents run their jobs.']],
+      ['The host logs every call it routes to and from the database and the cache keeps a copy.', ['The host logs every call it routes', 'to and from the database', 'and the cache keeps a copy.']],
+      ['It balances the load it sees within and across regions, the cache keeps a copy.', ['It balances the load it sees', 'within and across regions,', 'the cache keeps a copy.']],
+      ['Pick the server the agent talks to and through it every request is routed.', ['Pick the server the agent talks to', 'and through it every request is routed.']],
+      ['Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks to', 'or without a doubt the call will fail.']],
+      ['The host checks every server it talks to and at the end it still merges all the lists.', ['The host checks every server it talks to', 'and at the end it', 'still merges all the lists.']],
+      ['It reads the logs the agents send to and at the end it merges all the lists.', ['It reads the logs the agents send to', 'and at the end it merges all the lists.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -880,7 +896,7 @@ describe('the caption track: where a line ends', () => {
    * Two prepositions that "and" or "or" join into one, of those that can be a particle, and of those that can be none where
    * the first ends a relative clause; elsewhere one that can be no particle is joined to any.
    */
-  const JOINED = new Set(['in out', 'in around', 'on off', 'over over', 'through around', 'to from', 'to through', 'with without', 'for against', 'inside outside', 'into out', 'toward away']);
+  const JOINED = new Set(['in out', 'in around', 'on off', 'over over', 'through around']);
   const TIME = new Set('time times moment minute instant day night week month year hour'.split(' '));
   const NUMBERS = new Set(
     'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion'.split(' '),
@@ -954,15 +970,14 @@ describe('the caption track: where a line ends', () => {
     let start = clauseOf(words, at, new Set([...LEADS, ...SUBORDINATORS]));
     if (low(words[start]) === 'out' && low(words[start + 1]) === 'of') start += 2;
     let end = start;
-    while (end < at && noun(words[end]) && !verb(words, end)) end++;
-    if (end === start || end >= at) return false;
+    while (end < at && noun(words[end])) end++;
+    if (end === start) return false;
     const named = end - start > 1 && NUMBERED_OPENERS.has(low(words[end - 2])) && (NUMBER.test(low(words[end - 1])) || /^\p{Lu}$/u.test(words[end - 1]!));
     if (!OPENER_ENDS.has(low(words[end - 1])) && !named) return false;
     if (PERSONAL.has(low(words[end]))) return end + 1 === at;
     while (end < at && DETERMINERS.has(low(words[end]))) end++;
-    const head = end;
     while (end < at && noun(words[end]) && !verb(words, end)) end++;
-    return end > head && end === at;
+    return end === at;
   };
   /** Whether `words[at]`, a preposition, is a particle that ends a clause a conjunction opens, the verb's before it. */
   const closesClause = (words: readonly string[], at: number): boolean => {
@@ -987,7 +1002,6 @@ describe('the caption track: where a line ends', () => {
   };
   /** Where `words[at]`, a preposition right after a verb, ends a relative clause: the index of the noun it is about, or -1. */
   const relativeHead = (words: readonly string[], at: number): number => {
-    if (!verb(words, at - 1)) return -1;
     let k = at - 2;
     if (PERSONAL.has(low(words[k]))) k--;
     else {
@@ -1016,19 +1030,26 @@ describe('the caption track: where a line ends', () => {
     for (let k = from; k < Math.min(words.length, from + 6); k++) {
       if (k > from && pause(words[k - 1])) return false;
       const text = low(words[k]);
-      const noun = words[k + 1] !== undefined && !pause(words[k]) && !pause(words[k + 1]) && !closed(words[k + 1]);
-      let v = SUBJECTS.has(text) ? k + 1 : INDEFINITES.has(text) ? (low(words[k + 1]) === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) && noun ? k + 2 : -1;
-      if (v < 0) continue;
+      if (CONJUNCTIONS.has(text) || ['which', 'who', 'whom', 'whose', 'where'].includes(text)) return false;
+      const subjectEnd = SUBJECTS.has(text) ? k + 1 : INDEFINITES.has(text) ? (low(words[k + 1]) === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) ? k + 2 : -1;
+      if (subjectEnd < 0) continue;
+      let v = subjectEnd;
       while (words[v] !== undefined && !pause(words[v - 1]) && BETWEEN.has(low(words[v]))) v++;
       if (words[v] === undefined || pause(words[v - 1])) continue;
       const auxiliary = AUXILIARIES.has(low(words[v]));
-      if (!auxiliary && !verb(words, v)) continue;
+      const form = v > subjectEnd && !closed(words[v]) && /(?<![su'])s$|ed$/u.test(low(words[v]));
+      if (!auxiliary && !verb(words, v) && !form) continue;
       let w = v + 1;
       while (words[w] !== undefined && !pause(words[w - 1]) && (AUXILIARIES.has(low(words[w])) || BETWEEN.has(low(words[w])))) w++;
       if (words[w] === undefined || pause(words[w - 1])) continue;
       const next = low(words[w]);
       const time = DETERMINERS.has(next) && TIME.has(low(words[w + 1]));
-      if ((DETERMINERS.has(next) && !time) || OBJECTS.has(next) || ((auxiliary || w > v + 1) && !closed(words[w]))) return true;
+      if ((DETERMINERS.has(next) && !time) || OBJECTS.has(next)) return true;
+      if ((!auxiliary && w === v + 1) || closed(words[w])) continue;
+      // A pronoun right after a noun with an auxiliary after it may be the subject of a clause about that noun.
+      if (!PERSONAL.has(text) || k === 0 || !noun(words[k - 1]) || closed(words[k - 1])) return true;
+      const after = low(words[w + 1]);
+      if (!pause(words[w]) && ((DETERMINERS.has(after) && !TIME.has(low(words[w + 2]))) || OBJECTS.has(after))) return true;
     }
     return false;
   };
@@ -1045,7 +1066,7 @@ describe('the caption track: where a line ends', () => {
         let k = 3;
         while (words[at + k] !== undefined && (NUMBER.test(word(k)) || DETERMINERS.has(word(k)))) k++;
         // A count of times, or "many" or "few" of a unit of time "a week" or "per day", says how often.
-        const unit = (n: number): boolean => /^(second|minute|hour|day|night|week|month|year|morning|evening|weekend)s?$/u.test(word(n));
+        const unit = (n: number): boolean => /^(seconds|minutes?|hours?|days?|nights?|weeks?|months?|year|mornings?|evenings?|weekends?)$/u.test(word(n));
         const often = word(k) === 'times' || (['many', 'few'].includes(word(1)) && unit(k) && ['a', 'an', 'per', 'every', 'each'].includes(word(k + 1)) && unit(k + 2));
         return k > 3 && !often;
       }
