@@ -307,6 +307,8 @@ const NAMED = wordSet(`
   example level page priority`);
 const MONTHS = wordSet('january february march april may june july august september october november december');
 const ARTICLES = wordSet('a an the each every any some no all both either neither another my your our their his her its');
+/** Words of order before a count, which belong with it: "the top five results", "the last three servers". */
+const ORDER_WORDS = wordSet('next last other same top past previous remaining following final');
 
 /** Whether `units[at]` is a word of a number: a number word or digits, or "point" or "oh" inside one ("two point oh", "four oh one"). */
 function numberWord(units: readonly TimedWord[], at: number): boolean {
@@ -369,16 +371,16 @@ function particle(units: readonly TimedWord[], at: number): boolean {
 /**
  * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
  * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a word of
- * a number on the next ("forty / two", "two point / oh"), a name on its number ("replica / three"), a word in lower case
- * on a name in capitals after it ("some model / APIs", "a remote / MCP server"), and a verb on the -ing form it takes
- * ("stops / working").
+ * a number on the next ("forty / two", "two point / oh"), a name or a word of order on its number ("replica / three",
+ * "the top / five results"), a word in lower case on a name in capitals after it ("some model / APIs", "a remote / MCP
+ * server"), and a verb on the -ing form it takes ("stops / working").
  */
 function leansOn(units: readonly TimedWord[], at: number, language: Language): boolean {
   const [before, after] = [units[at - 1]!, units[at]!];
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
   if (subjectOf(units, at - 1, language)) return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || numberWord(units, at - 1);
-  if (numberWord(units, at)) return numberWord(units, at - 1) || names(units, at - 1);
+  if (numberWord(units, at)) return numberWord(units, at - 1) || names(units, at - 1) || ORDER_WORDS.has(bare(before.text));
   if (numberWord(units, at - 1)) return !endsName(units, at - 1) && !listed(OPENS_PHRASE, after, language);
   const capitals = after.text.replace(/[^\p{L}\p{N}-]/gu, '');
   if (ACRONYM.test(capitals) && /^\p{Ll}/u.test(before.text) && !closed(before) && !verbLike(units, at - 1)) return true;

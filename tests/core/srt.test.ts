@@ -251,6 +251,9 @@ describe('the caption track: where a line ends', () => {
       ['The dashboard proudly shows ninety nine percent uptime for this month.', ['The dashboard proudly shows', 'ninety nine percent uptime for this month.']],
       ['The service says yes and for the next ten seconds that worker believes it is alone.', ['The service says yes', 'and for the next ten seconds', 'that worker believes it is alone.']],
       ['The leader sends every follower two entries before it hears back from them.', ['The leader sends', 'every follower two entries', 'before it hears back from them.']],
+      // A word of order keeps its count: not "the top / five results", "the last / three servers".
+      ['Your grader only looks at the top five results the search tool sends back.', ['Your grader only looks', 'at the top five results', 'the search tool sends back.']],
+      ['Our team finally retired the last three servers running the old version.', ['Our team finally retired', 'the last three servers running', 'the old version.']],
       // As the track cut them where the cut before the number cost as much as the one after it: "reached replica / three
       // never came back", "tool number / three never gets called", "for order / nine hundred never reached".
       ['Every write that reached replica three never came back to the client.', ['Every write that reached replica three', 'never came back to the client.']],
