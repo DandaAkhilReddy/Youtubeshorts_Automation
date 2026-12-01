@@ -146,6 +146,24 @@ const CLAUSE_VERBS = wordSet(`
  * ("your agent says / order forty two went out Monday"), unless an object comes first ("the agent knows it").
  */
 const TAKE_A_CLAUSE = wordSet('says said thinks knows believes assumes ensures verifies confirms learns proves sees');
+/**
+ * Verbs that take a clause as often as an object or a place, in their usual forms: after one, "it", "you" or "there"
+ * starts the clause it takes only where the subject that seems to wait for the verb is a noun in the singular with no
+ * determiner before it (`opensBare`), as the words a clause opens with may be ("Worst case the server decides / it will
+ * drop the call", "Last Friday the follower reported / there was a gap in its log"). Where a determiner opens that
+ * subject, it waits, and the pronoun is the verb's object or its place: "the way the docs explained it / was confusing",
+ * "the refund the agent promised you / will arrive", "the numbers the agent reported there / were wrong".
+ */
+const CLAUSE_OR_OBJECT_VERBS = wordSet(`
+  decide decides decided deciding reply replies replied replying report reports reported reporting
+  realize realizes realized realizing announce announces announced announcing warn warns warned warning
+  explain explains explained explaining claim claims claimed claiming agree agrees agreed agreeing
+  insist insists insisted insisting promise promises promised promising admit admits admitted admitting
+  conclude concludes concluded concluding expect expects expected expecting figure figures figured figuring
+  suspect suspects suspected suspecting predict predicts predicted predicting suggest suggests suggested suggesting
+  mention mentions mentioned mentioning argue argues argued arguing fear fears feared fearing
+  discover discovers discovered discovering guarantee guarantees guaranteed guaranteeing state states stated stating
+  estimate estimates estimated estimating worry worries worried worrying doubt doubts doubted doubting`);
 const SHOWS = wordSet('show shows showed shown showing');
 const OBJECTS = wordSet('it you them him her us me itself themselves yourself');
 
@@ -159,7 +177,8 @@ const FREE_RELATIVES = wordSet('what whatever whoever whichever');
 /**
  * Words a clause opens with that are no noun: adverbs of time, of order and of what the speaker makes of what follows,
  * and the verbs that ask a listener to picture it ("Sometimes the server decides / it will drop the call", "Say the
- * follower reports / there is a gap", "Nevertheless the agent decides / it can skip"). So are words in -ly ("Usually",
+ * follower reports / there is a gap", "Nevertheless the agent decides / it can skip", "Somehow the server decides it
+ * will drop / the call"). So are words in -ly ("Usually",
  * "Finally"), but for the nouns in -ly (`NOUNS_IN_LY`), and those that end a phrase of time (`TIME_ADVERBS`: "Later").
  * A clause whose first words, with no determiner, end on one of these has its subject after them ("Right now", "Very
  * often", "Let's say"); a noun with no determiner before it is a subject as any other ("Data the agent writes there /
@@ -169,7 +188,8 @@ const NO_NOUN_OPENERS = wordSet(`
   sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then away
   first last soon long far still also already always never once twice more perhaps maybe instead anyway anyhow besides
   moreover furthermore however therefore thus hence nevertheless nonetheless regardless otherwise indeed elsewhere overall
-  worse better say suppose imagine remember assume consider note picture pretend let's`);
+  worse better say suppose imagine remember assume consider note picture pretend let's
+  somehow overnight sometime likewise thereafter altogether beforehand midway upfront ahead`);
 const NOUNS_IN_LY = wordSet('reply supply family assembly anomaly ally rally july italy');
 /** Words that end a phrase of time, also after a determiner or alone: "a minute later", "an hour ago", "all of a sudden", "later". */
 const TIME_ADVERBS = wordSet('later ago earlier sudden');
@@ -336,6 +356,24 @@ function subjectWaits(units: readonly TimedWord[], at: number): boolean {
   }
 }
 
+/**
+ * Whether the clause `units[at]` is in opens, past its lead-ins, with a noun phrase that has no determiner and ends in
+ * the singular, which the words a clause opens with may be as much as a subject ("Worst case", "Last Friday", "Step
+ * one", "Somehow"). Few subjects are: a noun alone is more often in the plural ("answers the judge gives") or one of a
+ * mass ("data the agent writes").
+ */
+function opensBare(units: readonly TimedWord[], at: number): boolean {
+  let start = clauseStart(units, at);
+  while (start < at && (LEAD_INS.has(bare(units[start]!.text)) || SUBORDINATORS.has(bare(units[start]!.text)))) start++;
+  const first = bare(units[start]!.text);
+  if (DETERMINERS.has(first) || FREE_RELATIVES.has(first) || INDEFINITES.has(first)) return false;
+  let end = start;
+  while (end < at && nounWord(units[end]!) && (!verbLike(units, end) || RELATIVE_STARTS.has(bare(units[end + 1]!.text)))) end++;
+  if (end === start) return false;
+  const last = bare(units[end - 1]!.text);
+  return !/\p{L}s$/u.test(last) || NO_NOUN_OPENERS.has(last);
+}
+
 /** Whether `units[at]` opens a clause of time with a noun of time: "every time", "the first time", "the moment", "by the time". */
 function timeClause(units: readonly TimedWord[], at: number): boolean {
   const word = (k: number): string => bare(units[at + k]?.text ?? '');
@@ -368,9 +406,11 @@ function particleCloses(units: readonly TimedWord[], at: number): boolean {
  * word before it: after a preposition, unless that is a verb's particle (`particleCloses`), and, for "it", "you" and
  * "there", after a verb whose own subject still waits for its verb, which the auxiliary is (`subjectWaits`: "every tool
  * the host gives it / will show up", "a tool result that contains it / can still trick the model"), unless the verb
- * takes a clause (`CLAUSE_VERBS`). Anywhere else a clause starts with it: after a noun, which ends a clause before it or
- * is described by it ("once the model picks a tool / it can no longer", "the newest token / it has seen"), after a word
- * that opens a clause, and after a verb whose subject has it ("the judge explains / it would fail this answer").
+ * takes a clause (`CLAUSE_VERBS`), or takes one as often as an object after words a clause opens with that seem to wait
+ * for it (`CLAUSE_OR_OBJECT_VERBS`: "Worst case the server decides / it will drop the call"). Anywhere else a clause
+ * starts with it: after a noun, which ends a clause before it or is described by it ("once the model picks a tool / it
+ * can no longer", "the newest token / it has seen"), after a word that opens a clause, and after a verb whose subject has
+ * it ("the judge explains / it would fail this answer").
  */
 function subjectOf(units: readonly TimedWord[], at: number, language: Language): boolean {
   const [prior, word, next] = [units[at - 1], units[at]!, units[at + 1]];
@@ -382,7 +422,8 @@ function subjectOf(units: readonly TimedWord[], at: number, language: Language):
   if (pronoun !== 'it' && pronoun !== 'you' && pronoun !== 'there') return true;
   const verb = bare(prior.text);
   if (CLAUSE_VERBS.has(verb) && !(pronoun === 'you' && SHOWS.has(verb))) return true;
-  return !verbLike(units, at - 1) || !subjectWaits(units, at - 1);
+  if (!verbLike(units, at - 1) || !subjectWaits(units, at - 1)) return true;
+  return CLAUSE_OR_OBJECT_VERBS.has(verb) && opensBare(units, at - 1);
 }
 
 /**

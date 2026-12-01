@@ -400,6 +400,29 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('takes "it", "you" or "there" after "decide", "report" and the like for the subject of the clause they take after words a clause opens with', () => {
+    // As the track cut them while a noun with no determiner was a subject that waits for its verb whatever it was, also
+    // where it was words a clause opens with that no list names: "Worst case the server decides it / will drop the call",
+    // "Last Friday the follower reported there / was a gap", "Somehow the server decides it / will drop the call".
+    const cuts: Array<[string, string[]]> = [
+      ['Worst case the server decides it will drop the call and retry it later.', ['Worst case the server decides', 'it will drop the call and retry it later.']],
+      ['Last Friday the server decided it would drop every call for an hour.', ['Last Friday the server decided', 'it would drop every call for an hour.']],
+      ['Last Friday the follower reported there was a gap in its log.', ['Last Friday the follower reported', 'there was a gap in its log.']],
+      ['Somehow the server decides it will drop the call and retry it later.', ['Somehow the server decides it will drop', 'the call and retry it later.']],
+      ['Bottom line the judge decides you are wrong and fails the whole run.', ['Bottom line the judge decides', 'you are wrong and fails the whole run.']],
+      ['Step one the host announces it will move every tool to the new server.', ['Step one the host announces it will move', 'every tool to the new server.']],
+      // An adverb that is no noun, on no list before, also before a verb that takes no clause.
+      ['Somehow the agent writes there is a gap in the log after the crash.', ['Somehow the agent writes there is a gap', 'in the log after the crash.']],
+      // Where a determiner opens the subject, it waits for its verb, and the pronoun is the object or the place of the
+      // verb before it: as these verbs on the list of those that take a clause would cut them, "the numbers the agent
+      // reported / there were", "the refund the agent promised / you will arrive", "the way the docs explained / it was".
+      ['The numbers the agent reported there were all wrong by the next morning.', ['The numbers the agent reported there', 'were all wrong by the next morning.']],
+      ['The refund the agent promised you will arrive on Friday morning.', ['The refund the agent promised you', 'will arrive on Friday morning.']],
+      ['The way the docs explained it was confusing to most of the team.', ['The way the docs explained it', 'was confusing to most of the team.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('leaves "there" before an auxiliary to start a clause, but not after a verb whose subject waits for that auxiliary', () => {
     expect(lines('The data you keep there is gone the moment the process restarts.')).toEqual(['The data you keep there is gone', 'the moment the process restarts.']);
     // As the track cut them while every "there" not after a preposition was a subject: "Every byte the server writes /
@@ -710,7 +733,7 @@ describe('the caption track: where a line ends', () => {
     `sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then away first last soon long far
     still also already always never once twice more perhaps maybe instead anyway anyhow besides moreover furthermore however therefore thus hence
     nevertheless nonetheless regardless otherwise indeed elsewhere overall worse better say suppose imagine remember assume consider note picture
-    pretend let's`.split(/\s+/u),
+    pretend let's somehow overnight sometime likewise thereafter altogether beforehand midway upfront ahead`.split(/\s+/u),
   );
   /** Words that end a phrase of time, also after a determiner. */
   const TIME_ADVERBS = new Set('later ago earlier sudden'.split(' '));
@@ -798,6 +821,25 @@ describe('the caption track: where a line ends', () => {
       end++;
     }
   };
+  /** Verbs that take a clause as often as an object or a place: the clause starts after one only after a bare singular noun. */
+  const CLAUSE_OR_OBJECT = new Set(
+    `decide decides decided deciding reply replies replied replying report reports reported reporting realize realizes realized realizing announce
+    announces announced announcing warn warns warned warning explain explains explained explaining claim claims claimed claiming agree agrees agreed
+    agreeing insist insists insisted insisting promise promises promised promising admit admits admitted admitting conclude concludes concluded
+    concluding expect expects expected expecting figure figures figured figuring suspect suspects suspected suspecting predict predicts predicted
+    predicting suggest suggests suggested suggesting mention mentions mentioned mentioning argue argues argued arguing fear fears feared fearing
+    discover discovers discovered discovering guarantee guarantees guaranteed guaranteeing state states stated stating estimate estimates estimated
+    estimating worry worries worried worrying doubt doubts doubted doubting`.split(/\s+/u),
+  );
+  /** Whether the clause `words[at]` is in opens with a noun phrase that has no determiner and ends in the singular ("Worst case"). */
+  const opensBare = (words: readonly string[], at: number): boolean => {
+    const start = clauseOf(words, at, new Set([...LEADS, ...SUBORDINATORS]));
+    const first = low(words[start]);
+    if (DETERMINERS.has(first) || FREE_RELATIVES.has(first) || INDEFINITES.has(first)) return false;
+    let end = start;
+    while (end < at && noun(words[end]) && (!verb(words, end) || RELATIVE.has(low(words[end + 1])))) end++;
+    return end > start && (!/\p{L}s$/u.test(low(words[end - 1])) || NO_NOUN.has(low(words[end - 1])));
+  };
   /** Whether `words[at]`, a preposition, is a particle that ends a clause a conjunction opens, the verb's before it. */
   const closesClause = (words: readonly string[], at: number): boolean => {
     if (!PARTICLES.has(low(words[at]))) return false;
@@ -816,7 +858,8 @@ describe('the caption track: where a line ends', () => {
     if (PREPOSITIONS.has(low(prior))) return closesClause(words, at - 1);
     if (!['it', 'you', 'there'].includes(word)) return true;
     if (CLAUSE_VERBS.has(low(prior)) && !(word === 'you' && /^show/u.test(low(prior)))) return true;
-    return !verb(words, at - 1) || !waits(words, at - 1);
+    if (!verb(words, at - 1) || !waits(words, at - 1)) return true;
+    return CLAUSE_OR_OBJECT.has(low(prior)) && opensBare(words, at - 1);
   };
   /**
    * Whether "as", "so" or "yet" at `words[at]` and a word of quantity after it start an amount of what follows, a
