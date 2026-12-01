@@ -727,6 +727,9 @@ describe('the caption track: where a line ends', () => {
       ['It copies the data it gets to and from the regions we keep the backups in.', ['It copies the data it gets', 'to and from the regions', 'we keep the backups in.']],
       ['It balances the load it sees within and across the zones the team runs its jobs in.', ['It balances the load it sees', 'within and across the zones', 'the team runs its jobs in.']],
       ['It balances the load it sees within and across the zones the team keeps its data in every day.', ['It balances the load it sees', 'within and across the zones', 'the team keeps its data in every day.']],
+      ['It balances the load it sees within and across the zones the team has worked in.', ['It balances the load it sees', 'within and across the zones', 'the team has worked in.']],
+      ['It balances the load it sees within and across the zones it has kept its backups in.', ['It balances the load it sees', 'within and across the zones', 'it has kept its backups in.']],
+      ['It balances the load it sees within and across the zones the team is in today.', ['It balances the load it sees', 'within and across the zones', 'the team is in today.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -1397,7 +1400,9 @@ describe('the caption track: known limits', () => {
     //   auxiliary is not read as one: better "Check the tool it was built with / and from then on keep it in the loop.";
     //   one whose verb has a particle at the end is read as one about the noun before it, as one that ends on a preposition
     //   is: better "Pick the server the agent talks to / and at the end it logs the user in." (fix7-captions-r4 cut it so,
-    //   but tore "It copies the data it gets to / and from the regions / we keep the backups in");
+    //   but tore "It copies the data it gets to / and from the regions / we keep the backups in"); and one whose verb is a
+    //   form of "be" before a preposition is read as one that ends on it ("the zones the team is in today"): better "Pick
+    //   the server the agent talks to / and at the end the team is in the office.";
     // - "at least" after "over" is the object of "over", as a limit of a count is: better "The replica falls over / at least
     //   three nights a week / when the disk is nearly full.";
     // - a subject that a clause is about is cut before that clause, where the object pronoun after its verb could start the
@@ -1415,6 +1420,7 @@ describe('the caption track: known limits', () => {
     ['a preposition a relative clause leaves, before a long phrase (a probe)', 'The host checks every server it talks to and at the very end of the long day it merges the lists.', ['The host checks every server it talks', 'to and at the very end', 'of the long day it merges the lists.']],
     ['a relative clause with an auxiliary (a review)', 'Check the tool it was built with and from then on keep it in the loop.', ['Check the tool it was built', 'with and from then on keep it in the loop.']],
     ['a preposition a relative clause leaves, before a clause that ends on its particle (a probe)', 'Pick the server the agent talks to and at the end it logs the user in.', ['Pick the server the agent talks', 'to and at the end it logs the user in.']],
+    ['a preposition a relative clause leaves, before a clause whose verb is a form of "be" and a phrase (a probe)', 'Pick the server the agent talks to and at the end the team is in the office.', ['Pick the server the agent talks', 'to and at the end the team', 'is in the office.']],
     ['"at least" after "over" (a review)', 'The replica falls over at least three nights a week when the disk is nearly full.', ['The replica falls', 'over at least three nights a week', 'when the disk is nearly full.']],
     ['a subject cut before the clause about it (a review)', 'Worst case the credit they promised you will never show up.', ['Worst case the credit', 'they promised you will never show up.']],
   ];
