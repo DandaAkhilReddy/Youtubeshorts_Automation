@@ -1,0 +1,994 @@
+{
+  "schemaVersion": 1,
+  "topicId": "stateless-services",
+  "title": "Stateless Services",
+  "kicker": "Scalability",
+  "hook": "Logged in. Next click: logged out.",
+  "scenes": [
+    {
+      "id": "memory",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "login",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s1"
+            ],
+            "label": "log in"
+          },
+          {
+            "at": "mem",
+            "do": "set",
+            "id": "s1",
+            "sub": "your session"
+          },
+          {
+            "at": "mem",
+            "do": "set",
+            "id": "you",
+            "sub": "logged in",
+            "color": "green"
+          },
+          {
+            "at": "next",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s2"
+            ],
+            "label": "next click"
+          },
+          {
+            "at": "never",
+            "do": "set",
+            "id": "s2",
+            "sub": "no session"
+          },
+          {
+            "at": "never",
+            "do": "send",
+            "path": [
+              "s2",
+              "lb",
+              "you"
+            ],
+            "label": "log in again",
+            "color": "red"
+          },
+          {
+            "at": "out",
+            "do": "set",
+            "id": "you",
+            "sub": "logged out",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "You {login}log in, and server one keeps {mem}your session in memory. Your next click {next}goes to server two, which {never}has no idea who you are, so you're {out}logged out."
+      }
+    },
+    {
+      "id": "sticky",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s1",
+            "sub": "your session"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s2",
+            "sub": "no session"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "you",
+            "sub": "logged out",
+            "color": "red"
+          },
+          {
+            "at": "sticky",
+            "do": "highlight",
+            "ids": [
+              "lb"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "cookie",
+            "do": "send",
+            "path": [
+              "lb",
+              "you"
+            ],
+            "label": "cookie: S1",
+            "color": "amber"
+          },
+          {
+            "at": "pin",
+            "do": "badge",
+            "id": "lb",
+            "text": "sticky",
+            "color": "amber"
+          },
+          {
+            "at": "pin",
+            "do": "highlight",
+            "ids": [
+              "you>lb",
+              "lb>s1"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "pin",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s1"
+            ],
+            "count": 3,
+            "outcome": "ok"
+          },
+          {
+            "at": "@88%",
+            "do": "set",
+            "id": "you",
+            "sub": "logged in",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The quick fix is {sticky}sticky sessions: a {cookie}load balancer cookie {pin}pins your clicks to server one."
+      }
+    },
+    {
+      "id": "stuck",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s1",
+            "sub": "your session"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s2",
+            "sub": "no session"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "you",
+            "sub": "logged in",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "lb",
+            "text": "sticky",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "lb",
+              "you>lb",
+              "lb>s1"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "busy",
+            "do": "send",
+            "path": [
+              "lb",
+              "s1"
+            ],
+            "count": 5,
+            "color": "blue"
+          },
+          {
+            "at": "busy",
+            "do": "badge",
+            "id": "s1",
+            "text": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "idle",
+            "do": "badge",
+            "id": "s2",
+            "text": "idle"
+          },
+          {
+            "at": "crash",
+            "do": "clear"
+          },
+          {
+            "at": "crash",
+            "do": "fail",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "crash",
+            "do": "badge",
+            "id": "s1",
+            "text": ""
+          },
+          {
+            "at": "crash",
+            "do": "badge",
+            "id": "s2",
+            "text": ""
+          },
+          {
+            "at": "gone",
+            "do": "set",
+            "id": "s1",
+            "sub": "sessions lost"
+          },
+          {
+            "at": "gone",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s2"
+            ],
+            "outcome": "fail"
+          },
+          {
+            "at": "out",
+            "do": "set",
+            "id": "you",
+            "sub": "logged out",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "But pinned users can {busy}pile onto server one while server two {idle}sits idle. If server one {crash}crashes, its sessions {gone}die with it, and you're {out}logged out again."
+      }
+    },
+    {
+      "id": "store",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s3",
+            "s2"
+          ],
+          [
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "New Server",
+            "sub": "stateless",
+            "hidden": true
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "store",
+            "kind": "cache",
+            "label": "Session Store",
+            "sub": "Redis",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "s1",
+            "to": "store",
+            "both": true
+          },
+          {
+            "from": "s3",
+            "to": "store",
+            "both": true
+          },
+          {
+            "from": "s2",
+            "to": "store",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "stateless",
+            "do": "set",
+            "id": "s1",
+            "sub": "stateless"
+          },
+          {
+            "at": "stateless",
+            "do": "set",
+            "id": "s2",
+            "sub": "stateless"
+          },
+          {
+            "at": "remember",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s1"
+            ],
+            "label": "log in"
+          },
+          {
+            "at": "shared",
+            "do": "show",
+            "ids": [
+              "store"
+            ]
+          },
+          {
+            "at": "shared",
+            "do": "send",
+            "path": [
+              "s1",
+              "store"
+            ],
+            "label": "session"
+          },
+          {
+            "at": "redis",
+            "do": "store",
+            "id": "store",
+            "text": "your session"
+          },
+          {
+            "at": "redis",
+            "do": "set",
+            "id": "you",
+            "sub": "logged in",
+            "color": "green"
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "s2",
+              "store",
+              "s2"
+            ],
+            "label": "read",
+            "outcome": "ok"
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "s1",
+              "store",
+              "s1"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "up",
+            "do": "pulse",
+            "ids": [
+              "store"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "The real fix is a {stateless}stateless service: no server {remember}remembers you between requests. Your session lives in a {shared}shared store like {redis}Redis, which {any}any server can read, as long as the {up}store stays up."
+      }
+    },
+    {
+      "id": "token",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s3",
+            "s2"
+          ],
+          [
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "New Server",
+            "sub": "stateless",
+            "hidden": true
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "store",
+            "kind": "cache",
+            "label": "Session Store",
+            "sub": "Redis"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "s1",
+            "to": "store",
+            "both": true
+          },
+          {
+            "from": "s3",
+            "to": "store",
+            "both": true
+          },
+          {
+            "from": "s2",
+            "to": "store",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s1",
+            "sub": "stateless"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s2",
+            "sub": "stateless"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "store",
+            "text": "your session"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "you",
+            "sub": "logged in",
+            "color": "green"
+          },
+          {
+            "at": "token",
+            "do": "dim",
+            "ids": [
+              "store",
+              "s1>store",
+              "s2>store"
+            ]
+          },
+          {
+            "at": "token",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s2"
+            ],
+            "label": "signed token",
+            "outcome": "ok"
+          },
+          {
+            "at": "check",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s1"
+            ],
+            "label": "edited token",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "read",
+            "do": "note",
+            "text": "Readable unless encrypted",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Or it rides in a {token}signed token you send each time. Any {check}edit breaks the signature, but you can {read}read it unless it's encrypted."
+      }
+    },
+    {
+      "id": "payoff",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s3",
+            "s2"
+          ],
+          [
+            "store"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "New Server",
+            "sub": "stateless",
+            "hidden": true
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          },
+          {
+            "id": "store",
+            "kind": "cache",
+            "label": "Session Store",
+            "sub": "Redis"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "s1",
+            "to": "store",
+            "both": true
+          },
+          {
+            "from": "s3",
+            "to": "store",
+            "both": true
+          },
+          {
+            "from": "s2",
+            "to": "store",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s1",
+            "sub": "stateless"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "s2",
+            "sub": "stateless"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "store",
+            "text": "your session"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "you",
+            "sub": "logged in",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "store",
+              "s1>store",
+              "s2>store"
+            ]
+          },
+          {
+            "at": "swap",
+            "do": "clear"
+          },
+          {
+            "at": "swap",
+            "do": "highlight",
+            "ids": [
+              "s1",
+              "s2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "add",
+            "do": "show",
+            "ids": [
+              "s3"
+            ]
+          },
+          {
+            "at": "add",
+            "do": "highlight",
+            "ids": [
+              "s3"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "add",
+            "do": "send",
+            "path": [
+              "you",
+              "lb",
+              "s3",
+              "store",
+              "s3"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "remove",
+            "do": "hide",
+            "ids": [
+              "s2"
+            ]
+          },
+          {
+            "at": "restart",
+            "do": "fail",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "stay",
+            "do": "recover",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "stay",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now servers are {swap}interchangeable: {add}add one, {remove}remove one, {restart}restart one, and you {stay}stay logged in."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Logged in on one server, logged out on the next | Stateless Services",
+      "description": "You log in and server one keeps your session in memory, so when your next click goes to server two, which has no idea who you are, you're logged out. Sticky sessions pin your clicks to server one with a load balancer cookie, but pinned users can pile onto one server while another sits idle, and if that server crashes, its sessions die with it. The real fix is a stateless service: no server remembers you between requests, and your session lives either in a shared store like Redis, which any server can read as long as the store stays up, or in a signed token you send each time (any edit breaks its signature, but you can read it unless it is encrypted), so you can add, remove or restart servers and stay logged in.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "stateless services",
+        "stateless architecture",
+        "sticky sessions",
+        "session affinity",
+        "session management",
+        "redis",
+        "load balancing",
+        "scalability",
+        "system design",
+        "backend"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#scalability",
+        "#backend"
+      ]
+    }
+  }
+}

@@ -1,0 +1,635 @@
+{
+  "schemaVersion": 1,
+  "topicId": "evals-in-ci",
+  "title": "Evals in CI",
+  "kicker": "Evals",
+  "hook": "One edit. Green CI. Wrong tool.",
+  "scenes": [
+    {
+      "id": "ships",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "pr"
+          ],
+          [
+            "ci",
+            "suite"
+          ],
+          [
+            "prod"
+          ],
+          [
+            "get",
+            "srch",
+            "find"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "pr",
+            "kind": "file",
+            "label": "Pull Request"
+          },
+          {
+            "id": "ci",
+            "kind": "worker",
+            "label": "CI",
+            "sub": "unit tests",
+            "color": "blue"
+          },
+          {
+            "id": "suite",
+            "kind": "file",
+            "label": "Eval Suite",
+            "sub": "regression",
+            "hidden": true
+          },
+          {
+            "id": "prod",
+            "kind": "agent",
+            "label": "Production",
+            "sub": "your agent"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order"
+          },
+          {
+            "id": "srch",
+            "kind": "tool",
+            "label": "search_orders"
+          },
+          {
+            "id": "find",
+            "kind": "tool",
+            "label": "find_order",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "pr",
+            "to": "ci"
+          },
+          {
+            "from": "suite",
+            "to": "ci"
+          },
+          {
+            "from": "ci",
+            "to": "prod",
+            "label": "deploy"
+          },
+          {
+            "from": "prod",
+            "to": "get"
+          },
+          {
+            "from": "prod",
+            "to": "srch"
+          },
+          {
+            "from": "prod",
+            "to": "find"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "MCP Tools",
+            "members": [
+              "get",
+              "srch",
+              "find"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "edit",
+            "do": "set",
+            "id": "pr",
+            "sub": "desc edit"
+          },
+          {
+            "at": "green",
+            "do": "send",
+            "path": [
+              "pr",
+              "ci"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "ships",
+            "do": "badge",
+            "id": "ci",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "ships",
+            "do": "send",
+            "path": [
+              "ci",
+              "prod"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "picks",
+            "do": "send",
+            "path": [
+              "prod",
+              "srch"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "get",
+            "do": "badge",
+            "id": "srch",
+            "text": "wrong",
+            "color": "red"
+          },
+          {
+            "at": "get",
+            "do": "highlight",
+            "ids": [
+              "get"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "newtool",
+            "do": "show",
+            "ids": [
+              "find"
+            ]
+          },
+          {
+            "at": "newtool",
+            "do": "badge",
+            "id": "find",
+            "text": "new",
+            "color": "amber"
+          },
+          {
+            "at": "upgrade",
+            "do": "set",
+            "id": "prod",
+            "sub": "new model"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A teammate {edit}edits one tool description. CI {green}passes, it {ships}ships, and your agent quietly {picks}calls search orders instead of {get}get order. A {newtool}new tool or a {upgrade}model upgrade can do the same."
+      }
+    },
+    {
+      "id": "suite",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "pr"
+          ],
+          [
+            "ci",
+            "suite"
+          ],
+          [
+            "prod"
+          ],
+          [
+            "get",
+            "srch",
+            "find"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "pr",
+            "kind": "file",
+            "label": "Pull Request"
+          },
+          {
+            "id": "ci",
+            "kind": "worker",
+            "label": "CI",
+            "sub": "unit tests",
+            "color": "blue"
+          },
+          {
+            "id": "suite",
+            "kind": "file",
+            "label": "Eval Suite",
+            "sub": "regression",
+            "hidden": true
+          },
+          {
+            "id": "prod",
+            "kind": "agent",
+            "label": "Production",
+            "sub": "your agent"
+          },
+          {
+            "id": "get",
+            "kind": "tool",
+            "label": "get_order"
+          },
+          {
+            "id": "srch",
+            "kind": "tool",
+            "label": "search_orders"
+          },
+          {
+            "id": "find",
+            "kind": "tool",
+            "label": "find_order",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "pr",
+            "to": "ci"
+          },
+          {
+            "from": "suite",
+            "to": "ci"
+          },
+          {
+            "from": "ci",
+            "to": "prod",
+            "label": "deploy"
+          },
+          {
+            "from": "prod",
+            "to": "get"
+          },
+          {
+            "from": "prod",
+            "to": "srch"
+          },
+          {
+            "from": "prod",
+            "to": "find"
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "MCP Tools",
+            "members": [
+              "get",
+              "srch",
+              "find"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "suite",
+            "do": "show",
+            "ids": [
+              "suite"
+            ]
+          },
+          {
+            "at": "pass",
+            "do": "badge",
+            "id": "suite",
+            "text": "pass",
+            "color": "green"
+          },
+          {
+            "at": "near",
+            "do": "set",
+            "id": "suite",
+            "sub": "near 100%"
+          },
+          {
+            "at": "run",
+            "do": "send",
+            "path": [
+              "suite",
+              "ci"
+            ]
+          },
+          {
+            "at": "every",
+            "do": "set",
+            "id": "ci",
+            "sub": "tests + evals"
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "pr",
+              "ci"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "upgrades",
+            "do": "send",
+            "path": [
+              "pr",
+              "ci"
+            ],
+            "label": "new model",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So keep a {suite}regression suite: test cases that already {pass}pass. Its pass rate should stay {near}near one hundred percent. {run}Run it in CI on {every}every change, {upgrades}model upgrades included."
+      }
+    },
+    {
+      "id": "cheap",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "ci",
+            "kind": "worker",
+            "label": "CI",
+            "color": "blue"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "prod",
+            "kind": "agent",
+            "label": "Production"
+          }
+        ],
+        "messages": [
+          {
+            "at": "cli",
+            "from": "ci",
+            "to": "ci",
+            "label": "run Inspector CLI"
+          },
+          {
+            "at": "list",
+            "from": "ci",
+            "to": "server",
+            "label": "tools/list"
+          },
+          {
+            "at": "tools",
+            "from": "server",
+            "to": "ci",
+            "label": "tools + schemas",
+            "kind": "reply"
+          },
+          {
+            "at": "call",
+            "from": "ci",
+            "to": "server",
+            "label": "tools/call"
+          },
+          {
+            "at": "ok",
+            "from": "server",
+            "to": "ci",
+            "label": "result: ok",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "First, a cheap gate: the {cli}MCP Inspector CLI {list}lists your server's {tools}tools and {call}calls one, with no model at all. {ok}This edit passes."
+      }
+    },
+    {
+      "id": "model",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "ci",
+            "kind": "worker",
+            "label": "CI",
+            "color": "blue"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "prod",
+            "kind": "agent",
+            "label": "Production"
+          }
+        ],
+        "messages": [
+          {
+            "at": "cases",
+            "from": "ci",
+            "to": "llm",
+            "label": "50 cases x 3 runs"
+          },
+          {
+            "at": "calls",
+            "from": "llm",
+            "to": "ci",
+            "label": "tool calls",
+            "kind": "reply"
+          },
+          {
+            "at": "rate",
+            "from": "ci",
+            "to": "ci",
+            "label": "pass rate 92%"
+          },
+          {
+            "at": "blocked",
+            "from": "ci",
+            "to": "prod",
+            "label": "deploy",
+            "kind": "fail"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Then the model gate: since output varies, CI {cases}runs each case several times, grades the {calls}tool calls, and gates on the {rate}pass rate. Ninety two percent? {blocked}Blocked, before any user sees it."
+      }
+    },
+    {
+      "id": "grow",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "pr"
+          ],
+          [
+            "insp",
+            "evals"
+          ],
+          [
+            "prod"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "pr",
+            "kind": "file",
+            "label": "Pull Request"
+          },
+          {
+            "id": "insp",
+            "kind": "gateway",
+            "label": "Inspector CLI",
+            "sub": "no model",
+            "color": "blue"
+          },
+          {
+            "id": "evals",
+            "kind": "file",
+            "label": "Eval Suite",
+            "sub": "50 cases"
+          },
+          {
+            "id": "prod",
+            "kind": "agent",
+            "label": "Production",
+            "sub": "your agent"
+          }
+        ],
+        "edges": [
+          {
+            "from": "pr",
+            "to": "insp"
+          },
+          {
+            "from": "insp",
+            "to": "evals"
+          },
+          {
+            "from": "evals",
+            "to": "prod",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "ci",
+            "label": "CI",
+            "members": [
+              "insp",
+              "evals"
+            ],
+            "color": "blue"
+          }
+        ],
+        "steps": [
+          {
+            "at": "slips",
+            "do": "send",
+            "path": [
+              "pr",
+              "insp",
+              "evals",
+              "prod"
+            ],
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "turn",
+            "do": "send",
+            "path": [
+              "prod",
+              "evals"
+            ],
+            "label": "new case",
+            "color": "amber"
+          },
+          {
+            "at": "case",
+            "do": "set",
+            "id": "evals",
+            "sub": "51 cases"
+          },
+          {
+            "at": "change",
+            "do": "send",
+            "path": [
+              "pr",
+              "insp",
+              "evals"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "grows",
+            "do": "highlight",
+            "ids": [
+              "evals",
+              "evals>prod"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "grows",
+            "do": "pulse",
+            "ids": [
+              "evals"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "And when a bug {slips}slips through anyway, {turn}turn it into a new {case}test case. Every {change}change runs the suite, and every bug {grows}grows it."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "One tool description edit got past CI | Evals in CI",
+      "description": "A teammate edits one tool description, CI passes, and in production the agent quietly calls search_orders instead of get_order; a new tool or a model upgrade can do the same. Keep a regression suite of test cases that already pass, with a pass rate near 100 percent, and run it in CI on every change, model upgrades included: first a cheap gate with no model, where the MCP Inspector CLI lists your server's tools and calls one, then the model gate, which runs each case several times because output varies, grades the tool calls and blocks the deploy when the pass rate drops. When a bug slips through anyway, turn it into a new test case.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "evals in ci",
+        "llm evals",
+        "regression testing",
+        "continuous integration",
+        "ci cd",
+        "mcp inspector",
+        "tool calling",
+        "agent evaluation",
+        "ai agents",
+        "evals"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#evals",
+        "#aiagents"
+      ]
+    }
+  }
+}
