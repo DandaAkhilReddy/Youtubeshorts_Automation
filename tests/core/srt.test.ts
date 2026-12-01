@@ -1284,6 +1284,89 @@ describe('the caption track: where a line ends', () => {
     return PARTICLES.has(word) && verb(words, at - 1);
   };
 
+  it('decides by each word of the lists of the fifth repair and each condition of its rules', () => {
+    // Without any one of them the track would cut these as it did before the repair: the pair torn from the object it
+    // shares ("counts for / and against the changes"), the preposition a relative clause leaves torn from its verb ("talks /
+    // to and by the time"), a particle from its verb ("will log / in as many as"), "you" from the verb that gives it
+    // something ("Plan B the vendor sold / you will cost").
+    const pairKept = (sentence: string, pair: string): void => {
+      const cut = lines(sentence);
+      expect(cut.some((line) => line.startsWith(`${pair} `)), cut.join(' / ')).toBe(true);
+    };
+    const keptBefore = (sentence: string, preposition: string): void => {
+      const cut = lines(sentence);
+      expect(cut.some((line) => line.startsWith(`${preposition} `)), cut.join(' / ')).toBe(false);
+    };
+    // Each word of WHEN_NOUNS, TIME_MODIFIERS and DEGREE_ENDS, and a number, "all" and a mark after a phrase of how much.
+    for (const phrase of [
+      'every morning', 'every evening', 'every afternoon', 'every weekend', 'every second', 'most moments', 'most hours', 'most days', 'most nights',
+      'most weeks', 'most months', 'most years', 'most seconds', 'most minutes', 'most mornings', 'most evenings', 'most afternoons', 'most weekends',
+      'every few minutes', 'every single day', 'every other week', 'the whole time', 'the whole three days', 'every two hours', 'all the time', 'all day',
+      'the most', 'the least', 'a lot', 'a bit', 'a little', 'a while', 'the most, then it stops',
+    ]) {
+      pairKept(`It sorts the votes it counts for and against the changes we merge ${phrase}.`, 'for and against');
+    }
+    pairKept('It sorts the votes it counts for and against the changes we merge the most', 'for and against');
+    pairKept('It sorts the votes it counts for and against the changes we can merge every morning.', 'for and against');
+    // A clause of time, one that "that" opens, one whose subject is a noun alone before an auxiliary or one a determiner
+    // opens, and the subject of a clause a conjunction opens.
+    for (const clause of ['each time it runs a job', 'that can reach the cache', 'users can see', 'the team has made']) {
+      pairKept(`It sorts the votes it counts for and against the changes ${clause}.`, 'for and against');
+    }
+    pairKept('When the vote it counts for and against the change fills the cache, the job fails.', 'for and against');
+    // Each pair of SHARED_PAIRS before a clause that names its object.
+    for (const pair of ['to and from', 'from and to', 'with and without', 'inside and outside', 'into and out of', 'within and across', 'to and between', 'into and through']) {
+      pairKept(`It copies the data it gets ${pair} the machines we call the workers.`, pair);
+    }
+    // But the preposition a relative clause leaves stays at its end where a clause of time comes right after the second
+    // one, a noun alone before an auxiliary is the subject of a clause with an object, "that" follows no noun, or a free
+    // relative is the second one's object.
+    keptBefore('The host checks every server it talks to and by the time it ends it has merged all the lists.', 'to');
+    keptBefore('Pick the server the agent talks to and at the end users can merge all the lists.', 'to');
+    keptBefore('Find the team you report to and without them that list misses every update.', 'to');
+    keptBefore('The host checks every server it reads from or to whoever is on call it merges all the lists.', 'from');
+    // Each verb of WHEN_PREPOSITIONS keeps its particle before a count of how often, in each form of it that reads as a
+    // verb, and the prepositions that are never one there keep the count.
+    const particles: Array<[string, string]> = [
+      ['on', 'log logs logged turn turns turned switch switches switched come comes came go goes went kick kicks kicked sign signs signed power powers powered'],
+      ['over', 'fall falls fell fail fails failed roll rolls rolled tip tips tipped blow blows blew turn turns turned hand hands handed take takes took flip flips flipped switch switches switched cut cuts'],
+      ['in', 'log logs logged sign signs signed check checks checked kick kicks kicked come comes came plug plugs plugged opt opts opted drop drops dropped cut cuts phase phases phased give gives gave break breaks broke fill fills filled join joins joined step steps stepped move moves moved settle settles settled lock locks locked tune tunes tuned dial dials dialed zoom zooms zoomed turn turns turned hand hands handed set sets ease eases eased'],
+    ];
+    const past = ['came', 'went', 'fell', 'blew', 'took', 'gave', 'broke'];
+    for (const [preposition, verbs] of particles) {
+      for (const verb of verbs.split(' ')) {
+        const sentence = past.includes(verb)
+          ? `Every user on the team says it ${verb} ${preposition} as many as three nights a week from the same old laptop.`
+          : /(s|ed)$/u.test(verb)
+            ? `Every user on the team ${verb} ${preposition} as many as three nights a week from the same old laptop.`
+            : `Every user on the team will ${verb} ${preposition} as many as three nights a week from the same old laptop.`;
+        const cut = lines(sentence);
+        expect(cut.some((line, i) => line.endsWith(` ${verb}`) && (cut[i + 1]?.startsWith(`${preposition} `) ?? false)), cut.join(' / ')).toBe(false);
+      }
+    }
+    for (const preposition of ['across', 'through', 'around', 'along']) {
+      const cut = lines(`The job runs ${preposition} as many as three nights a week.`);
+      expect(cut.some((line) => line.startsWith(`${preposition} as many`)), cut.join(' / ')).toBe(true);
+    }
+    // Each word of GIVES, SHOWS and PROMISES keeps "you" after a numbered name, each of YOU_ONLY leaves it the subject of
+    // the clause, and "it" stays the subject after a verb that promises.
+    const gives = `give gives gave given sell sells sold hand hands handed send sends sent offer offers offered quote quotes quoted owe owes owed lend lends
+      lent pay pays paid grant grants granted charge charges charged bring brings brought buy buys bought cost costs assign assigns assigned award awards
+      awarded issue issues issued tell tells told show shows showed shown promise promises promised guarantee guarantees guaranteed`;
+    const irregular = ['gave', 'given', 'sold', 'sent', 'lent', 'paid', 'brought', 'bought', 'told', 'shown'];
+    for (const verb of gives.split(/\s+/u)) {
+      const subject = /(s|ed)$/u.test(verb) || irregular.includes(verb) ? 'the vendor' : 'they';
+      const cut = lines(`Plan B ${subject} ${verb} you will cost twice as much next year.`);
+      expect(cut.some((line) => line.endsWith(` ${verb} you`)), cut.join(' / ')).toBe(true);
+    }
+    for (const auxiliary of ['are', 'were', 'have', 'do', "aren't", "weren't", "haven't", "don't"]) {
+      const cut = lines(`Worst case the credit finance promised you ${auxiliary} wrong about the refund for the outage.`);
+      expect(cut.some((line) => line.startsWith(`you ${auxiliary} `)), cut.join(' / ')).toBe(true);
+    }
+    expect(lines('Phase two the team promised it would ship before the deadline.')).toEqual(['Phase two the team promised', 'it would ship before the deadline.']);
+    expect(lines('Phase two they promised you might slip past the deadline.')).toEqual(['Phase two they promised you', 'might slip past the deadline.']);
+  });
+
   it.each(storyboards().filter(([, storyboard]) => storyboard.scenes.every((scene) => scene.narration.en !== undefined)))(
     'reads %s in English line by line as it was written, every line ending where a phrase does',
     (_name, storyboard) => {
@@ -1538,12 +1621,23 @@ describe('the caption track: known limits', () => {
     //   never show up");
     // - a pronoun right after a noun leans on its verb, so that where a pair after that verb has a particle first, which
     //   ends its phrase, and no line holds the verb with the pair, the pair is cut instead: better "The gateway tracks the
-    //   requests it forwards / through and within the services / behind the gateway all day long.".
+    //   requests it forwards / through and within the services / behind the gateway all day long.";
+    // - a noun alone is the subject of a clause only before an auxiliary, so after a preposition a relative clause leaves
+    //   its clause is not seen: better "The host checks every server it talks to / and at the end users merged all the
+    //   lists.";
+    // - an indefinite pronoun is no subject that leans on its auxiliary: better "It copies the data it reads / with and
+    //   without the replicas / everyone can read.";
+    // - a cut inside a comparison costs more than a line, so a long sentence with one may be cut into fewer lines that
+    //   break other phrases: better "The new cache / on every node serves stale reads for / as long as its followers keep
+    //   answering / when the cluster is under heavy load / and the disks are full." (fix7-captions-r2 cut it so).
     ['a clause whose subject a determiner opens, after a preposition a relative clause leaves (a review)', 'Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks', 'to or without a doubt the call will fail.']],
     ['two prepositions joined before a noun that a clause names (a review)', 'It sorts the votes it counts for and against the changes we call the fixes.', ['It sorts the votes it counts for', 'and against the changes we call the fixes.']],
     ['a particle that says when before a count of how often, after a verb no list names (a probe)', 'The old worker keels over as many as three nights a week.', ['The old worker keels', 'over as many as three nights a week.']],
     ['"you" after a verb that promises, after words a clause opens with and a subject of two nouns (a probe)', 'Worst case the support team promised you will get a refund within a week.', ['Worst case the support team promised you', 'will get a refund within a week.']],
     ['a pair with a particle first, after a pronoun that leans on its verb (a review\'s family)', 'The gateway tracks the requests it forwards through and within the services behind the gateway all day long.', ['The gateway tracks', 'the requests it forwards through', 'and within the services', 'behind the gateway all day long.']],
+    ['a noun alone as the subject of a clause with no auxiliary, after a preposition a relative clause leaves (a probe)', 'The host checks every server it talks to and at the end users merged all the lists.', ['The host checks every server it talks', 'to and at the end users', 'merged all the lists.']],
+    ['an indefinite pronoun cut from its auxiliary (a probe)', 'It copies the data it reads with and without the replicas everyone can read.', ['It copies the data it reads', 'with and without the replicas everyone', 'can read.']],
+    ['a long sentence with a comparison cut into fewer lines (a review)', 'The new cache on every node serves stale reads for as long as its followers keep answering when the cluster is under heavy load and the disks are full.', ['The new cache on every node serves stale', 'reads for as long as its followers keep', 'answering when the cluster is under heavy', 'load and the disks are full.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);

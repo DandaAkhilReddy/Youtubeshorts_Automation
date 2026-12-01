@@ -455,9 +455,10 @@ function particleCloses(units: readonly TimedWord[], at: number): boolean {
  * (`opensWithOpener`: "Worst case the server decides / it will drop the call", "Worst case the agent hears / there is a
  * gap"), but for a verb that gives, sells or tells something to the pronoun (`GIVES`: "Plan B the vendor sold you /
  * won't scale") or shows something to "you", and with a stricter test of those words for "you" before an auxiliary
- * that agrees with another subject too after one that promises (`PROMISES`). Anywhere else a clause starts with it: after a noun, which ends a clause before it or is described by it ("once
- * the model picks a tool / it can no longer", "the newest token / it has seen"), after a word that opens a clause, and
- * after a verb whose subject has it ("the judge explains / it would fail this answer").
+ * that agrees with another subject too after one that promises (`PROMISES`). Anywhere else a clause starts with it:
+ * after a noun, which ends a clause before it or is described by it ("once the model picks a tool / it can no longer",
+ * "the newest token / it has seen"), after a word that opens a clause, and after a verb whose subject has it ("the judge
+ * explains / it would fail this answer").
  */
 function subjectOf(units: readonly TimedWord[], at: number, language: Language): boolean {
   const [prior, word, next] = [units[at - 1], units[at]!, units[at + 1]];
@@ -470,7 +471,7 @@ function subjectOf(units: readonly TimedWord[], at: number, language: Language):
   const verb = bare(prior.text);
   if (CLAUSE_VERBS.has(verb) && !(pronoun === 'you' && SHOWS.has(verb))) return true;
   if (!verbLike(units, at - 1) || !subjectWaits(units, at - 1)) return true;
-  if (GIVES.has(verb) || (pronoun === 'you' && SHOWS.has(verb))) return false;
+  if (GIVES.has(verb) || SHOWS.has(verb)) return false;
   return opensWithOpener(units, at - 1, pronoun === 'you' && PROMISES.has(verb) && !YOU_ONLY.has(bare(next.text)));
 }
 
@@ -659,9 +660,9 @@ function adverbialAt(units: readonly TimedWord[], w: number): boolean {
   if (!DETERMINERS.has(word(0))) return false;
   let k = 1;
   if (word(0) === 'all' && DETERMINERS.has(word(1))) k = 2;
-  while (units[w + k] !== undefined && !PUNCTUATED.test(units[w + k - 1]!.text) && (TIME_MODIFIERS.has(word(k)) || isNumber(units[w + k]!))) k++;
-  if (!PUNCTUATED.test(units[w + k - 1]!.text) && WHEN_NOUNS.has(word(k))) return true;
-  if (k !== 1 || !DEGREE_ENDS.has(word(1))) return false;
+  while (units[w + k] !== undefined && (TIME_MODIFIERS.has(word(k)) || isNumber(units[w + k]!))) k++;
+  if (WHEN_NOUNS.has(word(k))) return true;
+  if (!DEGREE_ENDS.has(word(1))) return false;
   const after = units[w + 2];
   return after === undefined || PUNCTUATED.test(units[w + 1]!.text) || (word(2) !== 'of' && closed(after));
 }
@@ -707,7 +708,7 @@ function clauseAfter(units: readonly TimedWord[], from: number, shared = false):
     const bareSubject = k > from && nounWord(units[k]!) && !closed(units[k]!) && nounWord(units[k - 1]!) && !closed(units[k - 1]!) && AUXILIARIES.has(bare(units[k + 1]?.text ?? ''));
     const subjectEnd = SUBJECTS.has(text) || bareSubject ? k + 1 : INDEFINITES.has(text) ? (bare(units[k + 1]?.text ?? '') === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) ? k + 2 : -1;
     if (subjectEnd < 0) continue;
-    if (shared && k > from && nounWord(units[k - 1]!) && !closed(units[k - 1]!)) continue;
+    if (shared && nounWord(units[k - 1]!) && !closed(units[k - 1]!)) continue;
     let v = subjectEnd;
     while (units[v] !== undefined && !PUNCTUATED.test(units[v - 1]!.text) && BETWEEN.has(bare(units[v]!.text))) v++;
     const verb = units[v];
@@ -787,7 +788,7 @@ function particle(units: readonly TimedWord[], at: number): boolean {
       if (noun < 0) return false;
       if (adverb || following === preposition) return true;
       const object = bare(units[at + 3]?.text ?? '');
-      const shared = SHARED_PAIRS.has(`${preposition} ${following}`) && !FREE_RELATIVES.has(object) && object !== 'wherever' && object !== 'whenever';
+      const shared = SHARED_PAIRS.has(`${preposition} ${following}`) && !FREE_RELATIVES.has(object);
       return !opensClause(units, noun, at) && clauseAfter(units, at + 3, shared);
     }
     if (!DEGREE.has(following) || (text !== 'as' && text !== 'so' && text !== 'yet')) return true;
@@ -830,7 +831,7 @@ function leansOn(units: readonly TimedWord[], at: number, language: Language): b
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
   if (subjectOf(units, at - 1, language)) return true;
   const noun = units[at - 2];
-  if (PERSONAL.has(bare(before.text)) && noun !== undefined && !PUNCTUATED.test(noun.text) && !closed(noun) && !verbLike(units, at - 2) && !AUXILIARIES.has(bare(after.text)) && verbLike(units, at)) return true;
+  if (PERSONAL.has(bare(before.text)) && noun !== undefined && !PUNCTUATED.test(noun.text) && !closed(noun) && !verbLike(units, at - 2) && verbLike(units, at)) return true;
   if (bare(before.text) === 'too') return !listed(OPENS_PHRASE, after, language);
   if (bare(after.text) === 'as' && COMPARED.has(bare(before.text)) && bare(units[at - 2]?.text ?? '') === 'as') return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || numberWord(units, at - 1);
