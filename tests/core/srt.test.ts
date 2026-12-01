@@ -1113,6 +1113,48 @@ describe('the caption track: known limits', () => {
     ['joined prepositions at the end of a relative clause (a probe)', 'Every server the agent talks to or through gets a copy of the request.', ['Every server the agent talks', 'to or through gets a copy of the request.']],
     ['"away from" cut in two (a probe)', 'The balancer moves traffic toward and away from each server as load changes.', ['The balancer moves traffic toward and away', 'from each server as load changes.']],
     ['an auxiliary with its verb left out, and a particle after an object (a probe)', 'The leader keeps the lease on as long as it can before a follower takes over.', ['The leader keeps the lease on as long', 'as it can before a follower takes over.']],
+    // From the fix7 review's second round (problems 1, 4 and 5) and the probes of its repair, in shapes that no narration
+    // of the channel has:
+    // - words a clause opens with that a determiner opens ("Every morning", "Either way", "Most days") are read as a
+    //   subject that waits for its verb, also before a verb that takes a clause: better "Every morning the server decides
+    //   / it will drop the call". A determiner opens such a subject as often ("the numbers the agent reported there /
+    //   were wrong"), and taking a phrase of time for words a clause opens with after one tears it ("The days the agent
+    //   spends / there will be logged");
+    // - the verbs that take a clause as often as an object are a list, and a verb on no list takes the pronoun after it
+    //   for its object after words no list names: better "Worst case the agent hears / there is a gap" (fix7-captions:
+    //   "hears there is a gap / in its log");
+    // - a subject with a relative clause after words that are no noun is not judged at all: better "Sometimes the tool the
+    //   host gives it / will show up twice". Judging it past those words, as the review suggested, mends these (450 in the
+    //   review's family, 18 left) but cuts "Finally the tool result the server / sends it can still trick the model.",
+    //   where "...sends it" would run to 43 characters;
+    // - "behind" after its verb takes an amount as a measure ("falls behind / as much as two seconds"), also where it is a
+    //   place: better "The database sits / behind as many as five proxies" (the merge cut it so);
+    // - where "for as long" does not fit a line, a comparison is still cut after its first "as": better "The host keeps the
+    //   session open / for as long as its followers / keep answering." ("its followers keep" reads as one noun phrase);
+    // - a cut before an auxiliary costs what one before any phrase does, and a pronoun leans on no verb but an auxiliary,
+    //   so a comparison's clause may lose its verb to the next line: better "The server stays up / for as long as its lease
+    //   is valid / and then steps down.", "The worker keeps its lease / as long as it sends a heartbeat / every second."
+    //   (fix7-captions: "for as long / as its lease is valid", "as long / as it sends");
+    // - a count of how often is cut before what it counts per, as any phrase an article opens: better "The old worker goes
+    //   down / as many as three nights a week / when the disk fills.";
+    // - two prepositions that "and" joins are a particle and a new phrase where the first can be a particle and the pair is
+    //   on no list: better "The data flowed / over and under the old proxy". More pairs of particles would tear a particle
+    //   from its verb where a phrase follows ("logs in / and on the next call"), as the review found for "over and under";
+    // - after a verb of `CLAUSE_VERBS` a pronoun before an auxiliary starts the clause the verb takes, even where it is the
+    //   verb's place or object: better "The numbers the agent found there / were all wrong";
+    // - a noun of time makes a clause of time ("each time the host reconnects / it has to list"), also where the pronoun
+    //   after its verb is that verb's object: better "The day the docs explained it / was confusing".
+    ['words a clause opens with that a determiner opens (problem 1)', 'Every morning the server decides it will drop the call and retry it later.', ['Every morning the server decides it', 'will drop the call and retry it later.']],
+    ['a verb that takes a clause on no list after words no list names (problem 1)', 'Worst case the agent hears there is a gap in its log after the crash.', ['Worst case the agent hears there', 'is a gap in its log after the crash.']],
+    ['a subject with a relative clause after words that are no noun (problem 5)', 'Sometimes the tool the host gives it will show up twice in the context.', ['Sometimes the tool the host gives', 'it will show up twice in the context.']],
+    ['"behind" as a place before an amount (problem 5)', 'The database sits behind as many as five proxies before a request reaches it.', ['The database sits behind', 'as many as five proxies', 'before a request reaches it.']],
+    ['a comparison cut after its first "as" where "for as long" does not fit (problem 4)', 'The host keeps the session open for as long as its followers keep answering.', ['The host keeps the session open for as', 'long as its followers keep answering.']],
+    ["a comparison's clause cut before its auxiliary (problem 4)", 'The server stays up for as long as its lease is valid and then steps down.', ['The server stays up', 'for as long as its lease', 'is valid and then steps down.']],
+    ["a comparison's pronoun cut from its verb (problem 4)", 'The worker keeps its lease as long as it sends a heartbeat every second.', ['The worker keeps its lease as long as it', 'sends a heartbeat every second.']],
+    ['a count of how often cut before what it counts per (a probe)', 'The old worker goes down as many as three nights a week when the disk fills.', ['The old worker goes down', 'as many as three nights', 'a week when the disk fills.']],
+    ['two prepositions joined into one, the first a particle (a probe)', 'The data flowed over and under the old proxy before the model saw it.', ['The data flowed over', 'and under the old proxy', 'before the model saw it.']],
+    ['a place after a verb that takes a clause, in a relative clause (a probe)', 'The numbers the agent found there were all wrong by the next morning.', ['The numbers the agent found', 'there were all wrong by the next morning.']],
+    ["a verb's object after a noun of time (a probe)", 'The day the docs explained it was confusing to most of the team.', ['The day the docs explained', 'it was confusing to most of the team.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
