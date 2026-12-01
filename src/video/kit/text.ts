@@ -18,10 +18,22 @@ const WIDTHS = Object.fromEntries(
 ) as Record<FontName, Map<string, number>>;
 
 /**
- * Width assumed for a character the fonts cannot draw, in thousandths of an em:
- * that of a wide capital. The validator keeps such characters off the screen.
+ * Width assumed for a character the tables do not have, in thousandths of an em.
+ * The tables hold what every label font draws, so a character Anek Latin draws
+ * besides, such as "₹" or "ő", which narration may have, is counted wider than it
+ * is. Any other is drawn in a fallback font of the machine, at a width nobody can
+ * know here: on one machine Chrome set an emoji, a flag and emoji joined by a
+ * zero-width joiner at 1248, "⟶" at 1341, an arrow or a CJK character at 1000,
+ * "✓" at 884 and "√" at 549. No one width is right for all of them, so the
+ * validator keeps them out of labels and out of narration (undrawnInCaptions in
+ * src/core/validate.ts): this width counts one only in text never validated.
+ * A cluster the browser draws as one glyph, such as a flag, is counted once.
  */
-const UNKNOWN: Record<FontName, number> = {latin: 700, heavy: 720, mono: 600, shantell: 880};
+const UNKNOWN: Record<FontName, number> = {latin: 1300, heavy: 1300, mono: 1300, shantell: 1300};
+
+const graphemes = new Intl.Segmenter('en', {granularity: 'grapheme'});
+/** The grapheme clusters of `text`: what the browser draws as one character, such as a flag or "é" typed as two. */
+export const clusters = (text: string): string[] => Array.from(graphemes.segment(text), ({segment}) => segment);
 
 /**
  * Whether a face has every character of `text`. Only a display face can lack one (the label fonts define what is
@@ -37,9 +49,30 @@ export function textWidth(text: string, fontSize: number, font: FontName = 'lati
   let units = 0;
   for (const char of text) {
     const width = widths.get(char);
-    units += width === undefined || width < 0 ? UNKNOWN[font] : width;
+    if (width === undefined || width < 0) return (unknownUnits(text, font) * fontSize) / 1000;
+    units += width;
   }
   return (units * fontSize) / 1000;
+}
+
+/**
+ * Width in thousandths of an em of a text with a character the tables lack: each cluster with such a character is
+ * counted once (`UNKNOWN`), or as wide as the characters of it that the tables have, when that is wider.
+ */
+function unknownUnits(text: string, font: FontName): number {
+  const widths = WIDTHS[font];
+  let units = 0;
+  for (const cluster of clusters(text)) {
+    let known = 0;
+    let whole = true;
+    for (const char of cluster) {
+      const width = widths.get(char);
+      if (width === undefined || width < 0) whole = false;
+      else known += width;
+    }
+    units += whole ? known : Math.max(UNKNOWN[font], known);
+  }
+  return units;
 }
 
 /** Largest font size, capped at `max`, at which `text` fits `width` on one line. */

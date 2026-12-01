@@ -37,9 +37,10 @@ const toDb = (meanSquare: number): number => (meanSquare <= 0 ? -Infinity : 10 *
 
 /**
  * The quiet stretches of a take between two times, earliest first. Empty only
- * when the range is shorter than one 20 ms window.
+ * when the range is shorter than one 20 ms window. A window is quiet under
+ * `quietDb` when it is given, and otherwise under a level found from the range.
  */
-export function quietRuns(samples: Float32Array, from: number, to: number): QuietRun[] {
+export function quietRuns(samples: Float32Array, from: number, to: number, quietDb?: number): QuietRun[] {
   const first = Math.max(0, Math.round(from * SAMPLE_RATE));
   const last = Math.min(samples.length, Math.round(to * SAMPLE_RATE));
   const levels: number[] = [];
@@ -51,7 +52,7 @@ export function quietRuns(samples: Float32Array, from: number, to: number): Quie
   if (levels.length === 0) return [];
 
   const floor = Math.min(...levels);
-  const threshold = Math.max(floor * 10 ** (ABOVE_FLOOR_DB / 10), 10 ** (QUIET_DB / 10));
+  const threshold = quietDb !== undefined ? 10 ** (quietDb / 10) : Math.max(floor * 10 ** (ABOVE_FLOOR_DB / 10), 10 ** (QUIET_DB / 10));
   const runs: QuietRun[] = [];
   for (let index = 0; index < levels.length; index++) {
     if (levels[index]! > threshold) continue;
@@ -93,4 +94,25 @@ export function findCuts(samples: Float32Array, segments: readonly TakeSegment[]
   const tail = quietRuns(samples, lastWord, tailEnd).find((run) => run.peakDb <= SILENT_DB);
   cuts.push(tail ? Math.min(tail.end, tail.start + KEEP_AFTER_S) : tailEnd);
   return cuts;
+}
+
+/** A voice is not heard while its level stays this far under the median level of its speech: a breath, or the fading tail of a word, is that quiet. */
+const UNHEARD_DB = 25;
+
+/**
+ * The pauses of a voice track: the stretches in which no voice is heard, earliest first, in seconds from its start.
+ * A breath before a word belongs to the pause, so that a pause ends as the word after it is heard. The level of the
+ * speech is the median of the track's 20 ms windows louder than `QUIET_DB`.
+ */
+export function voicePauses(samples: Float32Array): QuietRun[] {
+  const end = samples.length / SAMPLE_RATE;
+  const loud: number[] = [];
+  for (let at = 0; at + WINDOW <= samples.length; at += WINDOW) {
+    let sum = 0;
+    for (let i = at; i < at + WINDOW; i++) sum += samples[i]! * samples[i]!;
+    if (sum / WINDOW > 10 ** (QUIET_DB / 10)) loud.push(sum / WINDOW);
+  }
+  if (loud.length === 0) return quietRuns(samples, 0, end);
+  loud.sort((a, b) => a - b);
+  return quietRuns(samples, 0, end, toDb(loud[Math.floor(loud.length / 2)]!) - UNHEARD_DB);
 }

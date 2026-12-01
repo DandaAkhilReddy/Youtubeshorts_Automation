@@ -133,19 +133,35 @@ describe('buildSrt', () => {
     expect(srt).not.toContain('{');
   });
 
-  it('never makes a cue of punctuation alone: a mark typed after a space goes with its word', () => {
+  /** The cues of one scene whose words are said 0.35 s apart, each for 0.25 s. */
+  const cuesOf = (texts: readonly string[]) =>
+    buildCues({language: 'en', source: 'tts', scenes: [{start: 1, end: 1 + 0.35 * texts.length, cueTimes: {}, words: texts.map((text, index) => ({text, start: 1 + index * 0.35, end: 1.25 + index * 0.35}))}]});
+
+  it('never makes a cue of punctuation alone: a mark typed after a space stays with its word, and keeps its space', () => {
     // Long enough to be split into cues by length, so a mark can come right after a cue was closed.
     const words = 'Every request first hits the load balancer which spreads them out across servers and nobody waits'.split(' ');
-    for (const mark of ['।', '...', '—', '?']) {
+    for (const mark of ['।', '...', '—', '?', '&', '+']) {
       for (let at = 0; at <= words.length; at++) {
         const texts = [...words.slice(0, at), mark, ...words.slice(at)];
         const what = texts.join(' ');
-        const cues = buildCues({language: 'en', source: 'estimate', scenes: [{start: 0, end: 20, cueTimes: {}, words: texts.map((text, index) => ({text, start: 1 + index * 0.35, end: 1.25 + index * 0.35}))}]});
+        const cues = cuesOf(texts);
         for (const cue of cues) expect(cue.text, what).toMatch(/[\p{L}\p{N}]/u);
-        // Nothing is lost: the mark is on the word before it, or on the word after it when it opens the narration.
-        const joined = at === 0 ? `${mark}${words.join(' ')}` : [...words.slice(0, at - 1), `${words[at - 1]}${mark}`, ...words.slice(at)].join(' ');
-        expect(cues.map((cue) => cue.text).join(' '), what).toBe(joined);
+        // Nothing is lost, moved or glued: the cues read as the narration was typed.
+        expect(cues.map((cue) => cue.text).join(' '), what).toBe(what);
       }
     }
+  });
+
+  it('writes a spaced dash or symbol as it was typed, not onto the word before it', () => {
+    const track = (text: string): string[] => cuesOf(text.split(' ')).map((cue) => cue.text);
+    expect(track('It works — until the day it does not.')).toEqual(['It works — until the day it does not.']);
+    expect(track('The cache is fast - but it can lie.')).toEqual(['The cache is fast - but it can lie.']);
+    expect(track('Reads & writes go to the leader.')).toEqual(['Reads & writes go to the leader.']);
+    expect(track('Latency + jitter = pain.')).toEqual(['Latency + jitter = pain.']);
+    expect(track('Read / write ratio matters.')).toEqual(['Read / write ratio matters.']);
+    expect(track('It costs $ 60 ( about ₹ 5000 ) a month.')).toEqual(['It costs $ 60 ( about ₹ 5000 ) a month.']);
+    // A mark that would have been a cue by itself is in the cue of the word before it, still spaced as typed.
+    expect(track('Every user sees an error. ... Then it comes back.')).toEqual(['Every user sees an error. ...', 'Then it comes back.']);
+    expect(track('हर user को error दिखता है । फिर ?')).toEqual(['हर user को error दिखता है ।', 'फिर ?']);
   });
 });

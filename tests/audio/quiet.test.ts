@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {rmsDb} from '../../src/audio/pcm';
-import {findCuts, quietRuns} from '../../src/audio/quiet';
+import {findCuts, quietRuns, voicePauses} from '../../src/audio/quiet';
 import {SAMPLE_RATE} from '../../src/core/constants';
 
 const at = (seconds: number): number => Math.round(seconds * SAMPLE_RATE);
@@ -113,5 +113,36 @@ describe('findCuts', () => {
     const cuts = findCuts(samples, segments, 3);
     expect(cuts[1]).toBeCloseTo(1.505, 5);
     expect(cuts[0]).toBe(0);
+  });
+});
+
+describe('voicePauses', () => {
+  /** Speech, a pause with a breath in it (noise about 45 dB under the speech), and speech that starts softly. */
+  function breathAndSoftStart(): Float32Array {
+    const samples = take(3, [[0, 1], [1.7, 3]]);
+    let state = 7;
+    for (let i = at(1.3); i < at(1.5); i++) {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      samples[i] = 0.003 * (state / 0x80000000 - 1);
+    }
+    // A soft consonant 22 dB under the speech, before the word gets loud.
+    for (let i = at(1.6); i < at(1.7); i++) samples[i] = 0.032 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+    return samples;
+  }
+
+  it('counts a breath as part of the pause, which ends as the next word is heard', () => {
+    const pauses = voicePauses(breathAndSoftStart());
+    const between = pauses.filter((pause) => pause.end > 1 && pause.start < 1.7);
+    expect(between).toHaveLength(1);
+    expect(between[0]!.start).toBeCloseTo(1, 1);
+    // Within a 20 ms window of the soft start at 1.6 s.
+    expect(between[0]!.end).toBeGreaterThan(1.585);
+    expect(between[0]!.end).toBeLessThan(1.615);
+    // Measured against silence alone, the breath would end the pause 0.3 s before the word.
+    expect(quietRuns(breathAndSoftStart(), 0.8, 1.8)[0]!.end).toBeLessThan(1.32);
+  });
+
+  it('is the whole track when nobody speaks in it', () => {
+    expect(voicePauses(take(2, []))).toEqual([{start: 0, end: 2, peakDb: -Infinity}]);
   });
 });
