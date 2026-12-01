@@ -1354,6 +1354,46 @@ describe('the caption track: known limits', () => {
     ['two prepositions joined into one, the first a particle (a probe)', 'The data flowed over and under the old proxy before the model saw it.', ['The data flowed over', 'and under the old proxy', 'before the model saw it.']],
     ['a place after a verb that takes a clause, in a relative clause (a probe)', 'The numbers the agent found there were all wrong by the next morning.', ['The numbers the agent found', 'there were all wrong by the next morning.']],
     ["a verb's object after a noun of time (a probe)", 'The day the docs explained it was confusing to most of the team.', ['The day the docs explained', 'it was confusing to most of the team.']],
+    // From the two reviews of the third round (problems 4 to 7, low) and the probes of the fourth, in shapes that no
+    // narration of the channel has:
+    // - words a clause opens with in the plural are read as a subject that waits for its verb, as a word in -s takes the
+    //   place of a noun: better "Weekends the server decides / it will drop the call", "Monday mornings the server decides
+    //   / it will drop the call";
+    // - "above" and "below" are on no list of prepositions, so the phrase they open is cut as words of no list are: better
+    //   "The host sends every request / above and below the old proxy", "In production the latency stays / at or below ten
+    //   milliseconds / for most calls";
+    // - a pronoun leans on an auxiliary after it as its subject, but on no other verb (above), also after a preposition a
+    //   relative clause leaves: better "The host checks every server it talks to / and with that list / it merges all the
+    //   lists." (fix7-captions-r2: "it talks / to and with that list / it merges");
+    // - of cuts that cost the same, the more even lines win: better "This is the server we connect to / and for most teams
+    //   / it is the only one they need." (fix7-captions-r2: "we connect / to and for most teams");
+    // - a comparison is cut after the preposition it is the object of where "for as long" does not fit a line: better "The
+    //   worker keeps calling the tool / for as long as its followers / keep answering.";
+    // - a preposition a relative clause leaves keeps the object after the next one where no clause with an object follows
+    //   that one's phrase within a few words: a verb with none ends the sentence, a verb in its base form starts it, or the
+    //   phrase is long: better "Pick the server the agent talks to / and against all odds it still answers.", "Open the page
+    //   the agent links to / and on that page / look for the hidden instructions.", "The host checks every server it talks
+    //   to / and at the very end of the long day / it merges the lists." (fix7-captions-r3 cut them so, but tore "It
+    //   balances the load it sees within / and across the regions it can reach"), and a relative clause whose verb has an
+    //   auxiliary is not read as one: better "Check the tool it was built with / and from then on keep it in the loop.";
+    // - "at least" after "over" is the object of "over", as a limit of a count is: better "The replica falls over / at least
+    //   three nights a week / when the disk is nearly full.";
+    // - a subject that a clause is about is cut before that clause, where the object pronoun after its verb could start the
+    //   next: better "Worst case the credit they promised you / will never show up." (fix7-captions-r3: "they promised / you
+    //   will never show up").
+    ['words a clause opens with in the plural (a review)', 'Weekends the server decides it will drop the call and retry it later.', ['Weekends the server decides it', 'will drop the call and retry it later.']],
+    ['words a clause opens with that end in the plural (a review)', 'Monday mornings the server decides it will drop the call and retry it later.', ['Monday mornings the server decides it', 'will drop the call and retry it later.']],
+    ['"above" and "below" on no list (a review)', 'The host sends every request above and below the old proxy before the model ever sees it.', ['The host sends every request above', 'and below the old proxy', 'before the model ever sees it.']],
+    ['"at or below" (a review)', 'In production the latency stays at or below ten milliseconds for most calls.', ['In production the latency stays at', 'or below ten milliseconds for most calls.']],
+    ['a pronoun cut from its verb after a preposition a relative clause leaves (a review)', 'The host checks every server it talks to and with that list it merges all the lists.', ['The host checks every server it talks to', 'and with that list it', 'merges all the lists.']],
+    ['the more even of two cuts that cost the same (a review)', 'This is the server we connect to and for most teams it is the only one they need.', ['This is the server', 'we connect to and for most teams', 'it is the only one they need.']],
+    ['a comparison cut after its preposition (a review)', 'The worker keeps calling the tool for as long as its followers keep answering.', ['The worker keeps calling the tool for', 'as long as its followers keep answering.']],
+    ['a preposition a relative clause leaves, before a clause whose verb has no object (a review)', 'Pick the server the agent talks to and against all odds it still answers.', ['Pick the server the agent talks', 'to and against all odds it still answers.']],
+    ['a preposition a relative clause leaves, before a verb in its base form (a probe)', 'Open the page the agent links to and on that page look for the hidden instructions.', ['Open the page the agent links', 'to and on that page look', 'for the hidden instructions.']],
+    ['a preposition a relative clause leaves, before a long phrase (a probe)', 'The host checks every server it talks to and at the very end of the long day it merges the lists.', ['The host checks every server it talks', 'to and at the very end', 'of the long day it merges the lists.']],
+    ['a relative clause with an auxiliary (a review)', 'Check the tool it was built with and from then on keep it in the loop.', ['Check the tool it was built', 'with and from then on keep it in the loop.']],
+    ['"at least" after "over" (a review)', 'The replica falls over at least three nights a week when the disk is nearly full.', ['The replica falls', 'over at least three nights a week', 'when the disk is nearly full.']],
+    ['a subject cut before the clause about it (a review)', 'Worst case the credit they promised you will never show up.', ['Worst case the credit', 'they promised you will never show up.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
