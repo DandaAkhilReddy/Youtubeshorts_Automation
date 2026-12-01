@@ -157,10 +157,19 @@ const DETERMINERS = wordSet('a an the this that these those my your his her its 
  */
 const FREE_RELATIVES = wordSet('what whatever whoever whichever');
 /**
- * Adverbs in -s, which are no plural noun: a sentence that opens with one has its subject after it ("Sometimes the
- * server decides / it will drop the call").
+ * Words a clause opens with that are no noun: adverbs of time, of order and of what the speaker makes of what follows,
+ * and the verbs that ask a listener to picture it ("Later the server replies / it cannot find the order", "Say the
+ * follower reports / there is a gap", "Nevertheless the agent decides / it can skip"). So are words in -ly ("Usually",
+ * "Finally"), but for the nouns in -ly (`NOUNS_IN_LY`). A clause that opens with these words alone has its subject
+ * after them; a noun with no determiner before it is a subject as any other ("Data the agent writes there / will be read
+ * again").
  */
-const ADVERBS_IN_S = wordSet('sometimes always perhaps besides afterwards nowadays towards backwards forwards upwards downwards outwards indoors outdoors overseas');
+const NO_NOUN_OPENERS = wordSet(`
+  later sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then
+  right first last soon far still also already always never once twice perhaps maybe instead anyway anyhow besides
+  moreover furthermore however therefore thus hence nevertheless nonetheless regardless otherwise indeed elsewhere overall
+  worse better say suppose imagine remember assume consider note picture pretend let's`);
+const NOUNS_IN_LY = wordSet('reply supply family assembly anomaly ally rally july italy');
 /**
  * Pronouns that wait for their verb like a noun when a relative clause follows them ("anything the agent writes there /
  * will be read again"), and are a clause's plain subject otherwise ("if anything in the pipeline fails / it will retry").
@@ -259,6 +268,11 @@ function verbLike(units: readonly TimedWord[], at: number): boolean {
 
 /** Whether `word` may be a word of a noun or of the adjectives before it: a word of no closed list, a number, or "first", "only". */
 const nounWord = (word: TimedWord): boolean => !PUNCTUATED.test(word.text) && (isNumber(word) || LEANS_ON_NEXT.en!.has(bare(word.text)) || !closed(word));
+/** Whether `word` is one of the words a clause opens with that are no noun (`NO_NOUN_OPENERS`), or an adverb in -ly. */
+const noNoun = (word: TimedWord): boolean => {
+  const text = bare(word.text);
+  return NO_NOUN_OPENERS.has(text) || (/\p{L}{2}ly$/u.test(text) && !NOUNS_IN_LY.has(text));
+};
 
 /**
  * Whether `units[from]` starts a relative clause whose verb `units[to]` is, or a particle of that verb: a relative
@@ -280,10 +294,11 @@ function relativeClause(units: readonly TimedWord[], from: number, to: number): 
  * "of" or "and" make the noun ("the tool results the server sends", "answers the judge gives", "the name of the tool the
  * host gives", "none of the tools the host gives", "every tool and every prompt the host gives"). A clause that a
  * conjunction opens has its subject after it ("if the tool the host gives it / can fail"); a noun of time opens a clause
- * of time instead ("each time the host reconnects / it has to list every tool again"). A noun with no determiner before
- * it is a subject only in the plural or as a number ("answers the judge gives", "two tools the host gives"): a first word
- * that is no noun ("Later", "Finally", "Say", "Sometimes") has the subject after it ("Later the server replies / it
- * cannot find the order", not "replies it / cannot").
+ * of time instead ("each time the host reconnects / it has to list every tool again"). A noun needs no determiner before
+ * it ("answers the judge gives", "two tools the host gives", "data the agent writes"), but words that are no noun do not
+ * make one (`NO_NOUN_OPENERS`): a clause that opens with them alone has its subject after them ("Later the server
+ * replies / it cannot find the order", "Right now the server decides / it will drop the call", not "replies it /
+ * cannot").
  */
 function subjectWaits(units: readonly TimedWord[], at: number): boolean {
   let start = clauseStart(units, at);
@@ -304,8 +319,7 @@ function subjectWaits(units: readonly TimedWord[], at: number): boolean {
     // noun too. A noun of time makes the clause one of time ("the first time the host connects / it has to list").
     while (end < at && nounWord(units[end]!) && (!verbLike(units, end) || RELATIVE_STARTS.has(bare(units[end + 1]!.text)))) end++;
     if (end === head || end >= at || TIME_NOUNS.has(bare(units[end - 1]!.text))) return false;
-    const last = bare(units[end - 1]!.text);
-    if (head === start && !isNumber(units[start]!) && !(/\p{L}s$/u.test(last) && !ADVERBS_IN_S.has(last))) return false;
+    if (head === start && units.slice(start, end).every(noNoun)) return false;
     if (!JOINS_NOUNS.has(bare(units[end]!.text))) return relativeClause(units, end, at);
     end++;
   }

@@ -257,6 +257,14 @@ describe('the caption track: where a line ends', () => {
       ['Tool results the host gives it will be read as if they were instructions.', ['Tool results the host gives it', 'will be read as if they were instructions.']],
       ['Old tokens the server hands you will be rejected by every other server.', ['Old tokens the server hands you', 'will be rejected by every other server.']],
       ['Bad arguments the model sends it can crash a handler that trusts them.', ['Bad arguments the model sends it', 'can crash a handler that trusts them.']],
+      // In the singular too: as the track cut them while only a plural or a number made a noun alone a subject, "Data
+      // the agent writes / there will be read again", "Output the tool returns / there is untrusted input". "That" before
+      // the noun is no lead-in to a clause there ("That traffic the agent writes / there will be read").
+      ['Data the agent writes there will be read again on the next call.', ['Data the agent writes there', 'will be read again on the next call.']],
+      ['Traffic the balancer sends there will hit the healthy servers only.', ['Traffic the balancer sends there', 'will hit the healthy servers only.']],
+      ['Output the tool returns there is untrusted input for the model.', ['Output the tool returns there', 'is untrusted input for the model.']],
+      ['Money the agent spends there is real money from your own account.', ['Money the agent spends there', 'is real money from your own account.']],
+      ['That traffic the agent writes there will be read again on the next call.', ['That traffic the agent writes there', 'will be read again on the next call.']],
       // Before "were", and with the verb after an auxiliary.
       ['The tool results the server sent it were all wrapped in a single text block.', ['The tool results the server sent it', 'were all wrapped in a single text block.']],
       ['The access tokens the server gave you were only good for one hour each.', ['The access tokens the server gave you', 'were only good for one hour each.']],
@@ -338,10 +346,12 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
-  it('reads a first word that is no noun, such as "Later" or "Say", as no subject that waits for its verb', () => {
+  it('reads words a clause opens with that are no noun, such as "Later", "Say" or "Right now", as no subject that waits for its verb', () => {
     // As the track cut them while a noun with no determiner made a subject wait whatever it was: "Later the server replies
-    // it / cannot find the order", "Say the follower reports there / is a gap". Only a plural or a number makes such a
-    // subject ("Answers the judge gives you / will sometimes be wrong", "Two tools the host gives it / will look", above).
+    // it / cannot find the order", "Say the follower reports there / is a gap", and while only a plural or a number made
+    // one, so that an opener in -s or in no list did: "Nevertheless the agent decides it / can skip", "Regardless the host
+    // decides it / will show you". A noun alone is a subject in the singular too ("Data the agent writes there / will be
+    // read again", above), but not words that are no noun, also two of them ("Right now", "Let's say").
     const cuts: Array<[string, string[]]> = [
       ['Later the server replies it cannot find the order you asked about.', ['Later the server replies it cannot find', 'the order you asked about.']],
       ['Finally the host decides it can show you the answer from the tool.', ['Finally the host decides it can show you', 'the answer from the tool.']],
@@ -349,6 +359,11 @@ describe('the caption track: where a line ends', () => {
       ['Sometimes the server decides it will drop the call and retry later.', ['Sometimes the server decides', 'it will drop the call and retry later.']],
       ['Say the model decides it can skip the weather tool and just guess the answer.', ['Say the model decides', 'it can skip the weather tool', 'and just guess the answer.']],
       ['Say the follower reports there is a gap in its log after the crash.', ['Say the follower reports there is a gap', 'in its log after the crash.']],
+      ['Nevertheless the agent decides it can skip the weather tool and just guess.', ['Nevertheless the agent decides it can skip', 'the weather tool and just guess.']],
+      ['Regardless the host decides it will show you the answer from the tool.', ['Regardless the host decides', 'it will show you the answer from the tool.']],
+      ['Right now the server decides it will drop the call and retry later.', ['Right now the server decides', 'it will drop the call and retry later.']],
+      ["Let's say the follower reports there is a gap in its log after the crash.", ["Let's say the follower reports", 'there is a gap in its log after the crash.']],
+      ['Elsewhere the host decides it can show you the answer from the tool.', ['Elsewhere the host decides', 'it can show you the answer from the tool.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -586,7 +601,15 @@ describe('the caption track: where a line ends', () => {
   const INDEFINITES = new Set('anything everything something nothing anyone everyone someone anybody everybody somebody nobody'.split(' '));
   const QUANTITIES = new Set('none some all each one most any many few several both either neither half'.split(' '));
   const PERSONAL = new Set('i we you they he she it'.split(' '));
-  const ADVERBS_IN_S = new Set('sometimes always perhaps besides afterwards nowadays towards backwards forwards upwards downwards outwards indoors outdoors overseas'.split(' '));
+  /** Words a clause opens with that are no noun, and words in -ly but for the nouns in -ly. */
+  const NO_NOUN = new Set(
+    `later sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then right first last soon far
+    still also already always never once twice perhaps maybe instead anyway anyhow besides moreover furthermore however therefore thus hence
+    nevertheless nonetheless regardless otherwise indeed elsewhere overall worse better say suppose imagine remember assume consider note picture
+    pretend let's`.split(/\s+/u),
+  );
+  const NOUNS_IN_LY = new Set('reply supply family assembly anomaly ally rally july italy'.split(' '));
+  const noNoun = (word: string | undefined): boolean => NO_NOUN.has(low(word)) || (/\p{L}{2}ly$/u.test(low(word)) && !NOUNS_IN_LY.has(low(word)));
   /** Words a relative clause starts with: a determiner or a pronoun as its subject, or a relative pronoun. */
   const RELATIVE = new Set([...DETERMINERS, ...'which who whom whose i we you they he she it'.split(' ')]);
   /** Auxiliaries whose next word is a verb ("will send", "has given"). */
@@ -661,9 +684,8 @@ describe('the caption track: where a line ends', () => {
       const head = end;
       while (end < at && noun(words[end]) && (!verb(words, end) || RELATIVE.has(low(words[end + 1])))) end++;
       if (end === head || end >= at || TIME.has(low(words[end - 1]))) return false;
-      // A noun with no determiner is a subject only in the plural or as a number: not "Later", "Say", "Sometimes".
-      const last = low(words[end - 1]);
-      if (head === start && !NUMBER.test(low(words[start])) && !(/\p{L}s$/u.test(last) && !ADVERBS_IN_S.has(last))) return false;
+      // A noun needs no determiner to be a subject, but words that are no noun make none: not "Later", "Say", "Right now".
+      if (head === start && words.slice(start, end).every(noNoun)) return false;
       if (!['of', 'and', 'or'].includes(low(words[end]))) return relative(words, end, at);
       end++;
     }
