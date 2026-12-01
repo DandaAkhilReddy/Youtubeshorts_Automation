@@ -22,13 +22,14 @@ const browser = process.env.YTS_BROWSER_EXECUTABLE || '/opt/pw-browsers/chromium
 if (!fs.existsSync(browser)) throw new Error(`No headless browser at ${browser}; set YTS_BROWSER_EXECUTABLE`);
 
 // Technical words and hard clusters the storyboards may not have yet: conjuncts, stacked and triple
-// conjuncts, reph, rakar, the ra-u ligatures, vattus, words joined with a zero-width non-joiner, English terms
-// with a Hindi or Telugu ending, whose English part the handwriting draws, and amounts in rupees, which the
-// handwriting cannot draw: the board writes those in the label font. Each is measured in the face it is written in.
+// conjuncts, reph, rakar, the ra-u ligatures, vattus, consonants with no half form before a virama (the "ड्स" and
+// "ट्स" of English plurals), words joined with a zero-width non-joiner, English terms with a Hindi or Telugu
+// ending, whose English part the handwriting draws, and amounts in rupees, which the handwriting cannot draw: the
+// board writes those in the label font. Each is measured in the face it is written in.
 const EXTRA = {
   latin: '₹5000 ₹20 ₹1,000',
   devanagari:
-    'स्टोर प्रोसेस ट्रैफ़िक द्वारा स्थिति ज़्यादा क्लाइंट सिस्टम इस्तेमाल अच्छा बच्चे पत्र श्री क्षमता ज्ञान उद्देश्य महत्वपूर्ण प्रश्न स्पष्ट रुकता रूप करूँगा हृदय ह्रास ब्राउज़र डेटाबेस ट्रांज़ैक्शन प्रॉक्सी रिक्वेस्ट शार्डिंग रेप्लिकेशन कंसिस्टेंसी विश्वसनीय अर्थात कर्म धर्म सर्वर पूर्ण ऑर्डर ट्रिगर स्क्रीन स्ट्रीम राष्ट्र उत्पन्न सत्यापन चिह्न ब्रह्म द्ध शुद्ध विद्या उद्यम हुआ रुपये गुरु मज़बूत ज़रूरी ज़रूरत शुरू बारूद दरअसल ढूँढना ठीक ड्राइवर फ़्रेमवर्क क्यू डिस्ट्रिब्यूटेड इन्फ्रास्ट्रक्चर आर्किटेक्चर कॉन्फ़िगरेशन स्केलेबिलिटी ऑप्टिमाइज़ लेटेंसी थ्रूपुट पार्टिशन इंडेक्स कैशिंग API-कि server‌में cache-का कैसे?',
+    'स्टोर प्रोसेस ट्रैफ़िक द्वारा स्थिति ज़्यादा क्लाइंट सिस्टम इस्तेमाल अच्छा बच्चे पत्र श्री क्षमता ज्ञान उद्देश्य महत्वपूर्ण प्रश्न स्पष्ट रुकता रूप करूँगा हृदय ह्रास ब्राउज़र डेटाबेस ट्रांज़ैक्शन प्रॉक्सी रिक्वेस्ट शार्डिंग रेप्लिकेशन कंसिस्टेंसी विश्वसनीय अर्थात कर्म धर्म सर्वर पूर्ण ऑर्डर ट्रिगर स्क्रीन स्ट्रीम राष्ट्र उत्पन्न सत्यापन चिह्न ब्रह्म द्ध शुद्ध विद्या उद्यम हुआ रुपये गुरु मज़बूत ज़रूरी ज़रूरत शुरू बारूद दरअसल ढूँढना ठीक ड्राइवर फ़्रेमवर्क क्यू डिस्ट्रिब्यूटेड इन्फ्रास्ट्रक्चर आर्किटेक्चर कॉन्फ़िगरेशन स्केलेबिलिटी ऑप्टिमाइज़ लेटेंसी थ्रूपुट पार्टिशन इंडेक्स कैशिंग कुबेरनेट्स नोड्स पोर्ट्स कोड्स टिकट्स अपडेट्स API-कि server‌में cache-का कैसे?',
   telugu:
     'ప్రతి స్టోర్ ట్రాఫిక్ క్లయింట్ సిస్టమ్ ద్వారా స్థితి క్షణం జ్ఞానం ముఖ్యమైన ప్రశ్న స్పష్టంగా రిక్వెస్ట్ డేటాబేస్ ట్రాన్సాక్షన్ ప్రాక్సీ శార్డింగ్ రెప్లికేషన్ కన్సిస్టెన్సీ అర్థం కార్యక్రమం సర్వర్ ఉన్నాయి చెప్పాలంటే వస్తుంది అవుతుంది ఎక్కువ తక్కువ మళ్ళీ ఇద్దరు మొత్తం సమస్య వ్యవస్థ శ్రీ స్త్రీ రిక్వెస్ట్‌లు సర్వర్‌కి కాష్‌లో డిస్ట్రిబ్యూటెడ్ ఇన్‌ఫ్రాస్ట్రక్చర్ ఆర్కిటెక్చర్ కాన్ఫిగరేషన్ లేటెన్సీ త్రూపుట్ పార్టిషన్ ఇండెక్స్ కాషింగ్ క్యూ గుర్తుంచుకోండి అర్ధం నిర్ణయం ప్రయత్నం విశ్వసనీయ స్క్రీన్ స్ట్రీమ్ రాష్ట్రం దృష్టి కృష్ణ హృదయం ఋషి న్యూస్ మ్యాప్ బ్యాంక్ డ్రైవర్ ఫ్రేమ్‌వర్క్ API-కి server‌లో request‌లు cache‌లో',
   shantell: 'Throughput WebSocket p99 latency, idempotency-key OAuth2 "quoted" (parens) don\'t 1,000,000 req/s 10x MCP-server',

@@ -4,9 +4,14 @@
  * as a caption page holds it (captionWords in src/core/resolve.ts), without the punctuation the board leaves off,
  * set in the face the board sets it in (wordFace in src/video/design/sketch/captions.ts): a word the handwriting
  * cannot draw whole, such as "₹5000", is measured in the label font, as it is drawn.
+ *
+ * A word with a character no caption face draws, such as "⟶" or "√", is not measured: the machine draws it in a font
+ * of its own, at a width that differs from one machine to the next, and validate refuses such narration
+ * (undrawnInCaptions in src/core/validate.ts).
  */
 import {parseNarration, splitWords} from '../src/core/narration';
 import {captionWords} from '../src/core/resolve';
+import {undrawnInCaptions} from '../src/core/validate';
 import {captionText, wordFace} from '../src/video/design/sketch/captions';
 import {applyTemplate} from '../src/video/theme';
 
@@ -34,11 +39,15 @@ export function captionWordsByFace(storyboards: readonly StoryboardLike[], extra
         const words = splitWords(parseNarration(String(narration)).text).map((word) => ({text: word.text, start: 0, end: 0}));
         for (const word of captionWords(words)) {
           const written = captionText(word.text);
-          if (written) add(written);
+          if (written && undrawnInCaptions(written).length === 0) add(written);
         }
       }
     }
   }
-  for (const word of extra) add(word);
+  for (const word of extra) {
+    const undrawn = undrawnInCaptions(word);
+    if (undrawn.length > 0) throw new Error(`"${word}" has ${undrawn.map((cluster) => `"${cluster}"`).join(', ')}, which no caption face draws: its width is that of a font of the machine`);
+    add(word);
+  }
   return Object.fromEntries([...faces].map(([metrics, face]) => [metrics, {family: face.family, weight: face.weight, words: [...face.words].sort()}]));
 }

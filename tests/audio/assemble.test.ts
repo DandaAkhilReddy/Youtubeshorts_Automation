@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, onTestFinished} from 'vitest';
 import {assembleVoice} from '../../src/audio/assemble';
-import {lastAudibleSample, rmsDb, writeWav} from '../../src/audio/pcm';
+import {lastAudibleSample, readWavMono, rmsDb, writeWav} from '../../src/audio/pcm';
 import {seedFromText, synthPad} from '../../src/audio/synth';
 import {SAMPLE_RATE, TOTAL_SAMPLES, VOICE_LEAD_IN_S} from '../../src/core/constants';
 import {planTimeline} from '../../src/core/timing';
@@ -87,6 +87,25 @@ describe('writeWav', () => {
     expect(bytes.readUInt16LE(22)).toBe(2);
     expect(bytes.readUInt32LE(24)).toBe(SAMPLE_RATE);
     expect(bytes.length).toBe(44 + 0.5 * SAMPLE_RATE * 2 * 2);
+  });
+});
+
+describe('readWavMono', () => {
+  it('reads back what writeWav wrote, its channels mixed down to one, and nothing else', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-wav-'));
+    onTestFinished(() => fs.rmSync(dir, {recursive: true, force: true}));
+    const file = (name: string): string => path.join(dir, name);
+    writeWav(file('mono.wav'), [tone(0.5, 0.5)]);
+    const mono = readWavMono(file('mono.wav'))!;
+    expect(mono).toHaveLength(0.5 * SAMPLE_RATE);
+    expect(mono[1234]).toBeCloseTo(tone(0.5, 0.5)[1234]!, 4);
+    writeWav(file('stereo.wav'), [tone(0.5, 0.5), new Float32Array(0.5 * SAMPLE_RATE)]);
+    expect(readWavMono(file('stereo.wav'))![1234]).toBeCloseTo(tone(0.5, 0.25)[1234]!, 4);
+    // Not a WAV, or one at another rate than the pipeline's.
+    fs.writeFileSync(file('voice'), 'voice');
+    expect(readWavMono(file('voice'))).toBeNull();
+    writeWav(file('44k.wav'), [tone(0.5)], 44_100);
+    expect(readWavMono(file('44k.wav'))).toBeNull();
   });
 });
 

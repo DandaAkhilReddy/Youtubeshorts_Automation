@@ -107,8 +107,55 @@ describe('validateStoryboard', () => {
     fine.title = 'Café “Load” – 50% off';
     firstDiagram(fine).nodes[0]!.sub = 'p99 ≤ 20ms'.replace('≤', '<');
     expect(errors(fine)).toEqual([]);
-    // Narration is spoken, not drawn, so it may use any script.
+    // Narration may be in Hindi and Telugu script: captions have a face for each.
     expect(errors(load())).toEqual([]);
+  });
+
+  it('rejects narration with a character no face of the captions can draw, in any language, each named as it is drawn', () => {
+    /** The errors on the first scene's narration in `language`, with `text` said after it. */
+    const said = (language: 'en' | 'hi' | 'te', text: string): string[] => {
+      const storyboard = load();
+      storyboard.scenes[0]!.narration[language] = `${storyboard.scenes[0]!.narration[language]} ${text}`;
+      return errors(storyboard).filter((error) => error.startsWith(`scenes[0].narration.${language}:`));
+    };
+    expect(said('en', 'Latency ⟶ grows like √ n, and ⟶ again.')).toEqual([
+      'scenes[0].narration.en: the narration has "⟶", "√", which no font of the captions can draw and the voice reads unpredictably. Say them in words: narration uses Latin, Devanagari and Telugu letters and common punctuation only.',
+    ]);
+    // A flag and emoji joined by a zero-width joiner are one character each, as the browser draws them.
+    expect(said('te', 'India 🇮🇳 లో 👨‍💻 developers ≈ ఎక్కువ.').join('\n')).toMatch(/the narration has "🇮🇳", "👨‍💻", "≈", which/);
+    expect(said('hi', 'Error ✓ नहीं, 中 भी नहीं।').join('\n')).toMatch(/the narration has "✓", "中", which/);
+    // Accented letters, typographic punctuation and rupees are in Anek Latin; Hindi and Telugu, with their joiners, in
+    // their own faces.
+    expect(said('en', 'Café “load” – about ₹20… or Erdős’s.')).toEqual([]);
+    expect(said('hi', 'सर्वर‌में ₹५०० का bill आया।')).toEqual([]);
+    expect(said('te', 'సర్వర్‌కి request వెళ్తుంది.')).toEqual([]);
+  });
+
+  it('takes a letter typed with a combining mark for the letter where a caption face draws it so, and says what to type for one that stands for what a face draws', () => {
+    /** The errors on the first scene's narration in `language`, with `text` said after it. */
+    const said = (language: 'en' | 'hi' | 'te', text: string): string[] => {
+      const storyboard = load();
+      storyboard.scenes[0]!.narration[language] = `${storyboard.scenes[0]!.narration[language]} ${text}`;
+      return errors(storyboard).filter((error) => error.startsWith(`scenes[0].narration.${language}:`)).map((error) => error.slice(error.indexOf(': ') + 2));
+    };
+    // Chrome draws "e" and a combining acute in the caption faces as their "\u00e9", as wide (measured in Chrome), and
+    // so every letter of Latin-1, which the faces keep in the file of the plain letters.
+    expect(said('en', 'A cafe\u0301 for Sen\u0303or Ruiz, nai\u0308ve but sure.')).toEqual([]);
+    expect(said('hi', 'cafe\u0301 \u092e\u0947\u0902 \u0915\u093c\u0949\u092b\u093c\u0940\u0964')).toEqual([]);
+    // "\u0151" is in another file of Anek Latin than "o", and the Angstrom sign in none: Chrome draws them in a font of
+    // the machine. The writer is told what to type, as for a hyphen the faces do not have.
+    expect(said('en', 'Erdo\u030bs said so, in \u212b.')).toEqual([
+      'the narration has "o\u030b" (U+006F U+030B), which no font of the captions can draw: type "\u0151" (U+0151), the same letter as the faces have it, in its place.',
+      'the narration has "\u212b" (U+212B), which no font of the captions can draw: type "\u00c5" (U+00C5), the same letter as the faces have it, in its place.',
+    ]);
+    expect(said('en', 'A real\u2011time feed, and a real\u2010time one.')).toEqual([
+      'the narration has "\u2011" (U+2011), which no font of the captions can draw: type a plain hyphen, "-", in its place.',
+      'the narration has "\u2010" (U+2010), which no font of the captions can draw: type a plain hyphen, "-", in its place.',
+    ]);
+    expect(said('en', 'A real\u2011time feed \u27f6 fast.')).toEqual([
+      'the narration has "\u2011" (U+2011), which no font of the captions can draw: type a plain hyphen, "-", in its place.',
+      'the narration has "\u27f6", which no font of the captions can draw and the voice reads unpredictably. Say it in words: narration uses Latin, Devanagari and Telugu letters and common punctuation only.',
+    ]);
   });
 
   it('allows at most four rows of four boxes', () => {

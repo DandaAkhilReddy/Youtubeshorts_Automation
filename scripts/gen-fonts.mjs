@@ -43,6 +43,14 @@ const SCRIPTS = [
   ['devanagari', 'anek-devanagari', 'devanagari', 600, 'Anek Devanagari 600: Hindi words of burned-in captions'],
   ['telugu', 'anek-telugu', 'telugu', 600, 'Anek Telugu 600: Telugu words of burned-in captions'],
 ];
+// Faces burned-in captions write narration in, each in the subsets it is loaded for: [package, subsets, weight].
+// Anek Latin writes whatever the handwriting cannot draw (src/video/design/sketch/captions.ts), so a character it
+// lacks is drawn by a font of the machine in every design. The other weights of these faces draw the same characters.
+const CAPTION_FACES = [
+  ['anek-latin', ['latin', 'latin-ext'], 700],
+  ['anek-devanagari', ['devanagari'], 600],
+  ['anek-telugu', ['telugu'], 600],
+];
 // Every face on-screen English text can be set in. A character has to exist in all of them to be allowed.
 const LATIN_FACES = [
   ['anek-latin', 500],
@@ -254,6 +262,26 @@ console.log(
   `Wrote src/video/kit/metrics.gen.ts with the widths of ${drawable.length} characters in ${MEASURED.length} label fonts and ${DISPLAY.length} display faces, and of ${SCRIPTS.length} caption scripts`,
 );
 
+// What the caption faces draw, in the ranges they are loaded for, as runs of code points. Control characters are left
+// out: narration has none.
+const captionCodes = [
+  ...new Set(
+    CAPTION_FACES.flatMap(([pkg, subsets, weight]) => {
+      const ranges = JSON.parse(fs.readFileSync(path.join(fontsDir, pkg, 'unicode.json'), 'utf8'));
+      return subsets.flatMap((subset) => [...readAdvances(path.join(fontsDir, pkg, 'files', `${pkg}-${subset}-${weight}-normal.woff`)).keys()].filter((code) => inRange(code, ranges[subset])));
+    }),
+  ),
+]
+  .filter((code) => !/\p{Cc}/u.test(String.fromCodePoint(code)))
+  .sort((a, b) => a - b);
+const captionRuns = [];
+for (const code of captionCodes) {
+  const last = captionRuns[captionRuns.length - 1];
+  if (last && code === last[1] + 1) last[1] = code;
+  else captionRuns.push([code, code]);
+}
+const hex = (code) => `0x${code.toString(16).padStart(4, '0')}`;
+
 fs.writeFileSync(
   path.join(root, 'src', 'core', 'glyphs.gen.ts'),
   `${HEADER}
@@ -265,6 +293,16 @@ fs.writeFileSync(
  * box, and the same storyboard would look different from one machine to the next.
  */
 export const DRAWABLE_CHARS = ${JSON.stringify(chars)};
+
+/**
+ * Every character a face of burned-in captions can draw, as runs of code points
+ * [first, last]: Anek Latin, which writes whatever the handwriting cannot, and
+ * Anek Devanagari and Anek Telugu, in the ranges they are loaded for. Narration
+ * is limited to these and to spaces: any other character would be drawn in a
+ * font of the rendering machine, at a width that differs from one machine to the
+ * next, so no caption could be checked to fit.
+ */
+export const CAPTION_RANGES: ReadonlyArray<readonly [number, number]> = [${captionRuns.map(([from, to]) => `[${hex(from)}, ${hex(to)}]`).join(', ')}];
 `,
 );
-console.log(`Wrote src/core/glyphs.gen.ts with ${drawable.length} drawable characters`);
+console.log(`Wrote src/core/glyphs.gen.ts with ${drawable.length} drawable characters, and the ${captionCodes.length} characters captions can draw`);

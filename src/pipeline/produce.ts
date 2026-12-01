@@ -11,7 +11,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
-import {writeWav} from '../audio/pcm';
+import {readWavMono, writeWav} from '../audio/pcm';
+import {voicePauses} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
 import {TOTAL_SAMPLES} from '../core/constants';
 import type {TemplateId} from '../core/brand';
@@ -250,7 +251,9 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
 
   let captions: string | null = null;
   if (timing.source === 'tts') {
-    fs.writeFileSync(out.captions, buildSrt(timing));
+    // A line of the caption track comes up as its voice comes back after a pause, which the voice track knows better than the alignment.
+    const voice = readWavMono(out.voice);
+    fs.writeFileSync(out.captions, buildSrt(timing, voice === null ? [] : voicePauses(voice)));
     captions = out.captions;
   }
 
