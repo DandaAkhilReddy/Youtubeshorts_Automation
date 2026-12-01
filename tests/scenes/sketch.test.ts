@@ -415,7 +415,7 @@ describe('the sketch box', () => {
     // On every kind of box, at its least and on average. It eases out to the outline only where the ink of the icon or
     // of the text comes within reach of it: never down the sides, which a card's text leaves to it (see the next test),
     // and at the top and the bottom where the column of icon and text fills the card, as the icon and a second line do
-    // when they come to 16 px of its top and 14 px of its bottom, and on the small nodes of a crowded ring. In
+    // when they come to 14 px of its top and 14 px of its bottom, and on the small nodes of a crowded ring. In
     // the look the owner chose, whose outline ran along the very edge of the box (and partly past it), the least and
     // the average were 0.25 and 0.59 on a diagram's boxes, 0.33 and 0.68 on a sequence's actors, 0.41 and 0.74 on a
     // log's blocks and 0.48 and 0.73 on a ring's nodes (0.52 and 0.71 on the small ones), measured the same way at
