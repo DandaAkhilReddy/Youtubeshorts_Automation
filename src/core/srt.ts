@@ -173,10 +173,10 @@ const NO_NOUN_OPENERS = wordSet(`
 const NOUNS_IN_LY = wordSet('reply supply family assembly anomaly ally rally july italy');
 /**
  * Words that end the words a clause opens with that no other list names, and that are no noun its subject could be
- * (`opensWithOpener`): adverbs ("Somehow", "Overnight", "Upstream"), the nouns of set phrases ("Worst case", "Bottom line", "Plot
- * twist", "Fun fact", "Pro tip", "Long story short", "Out of nowhere"), and the names of days, months, seasons and other
- * times ("Last Friday", "Next quarter", "Sunday morning"). So does a number or a capital that names one of
- * `NUMBERED_OPENERS` ("Step one", "Plan B"), but not one that names a thing ("Version two the team promised you / will
+ * (`opensWithOpener`): adverbs ("Somehow", "Overnight", "Upstream"), the nouns of set phrases ("Worst case", "Bottom
+ * line", "Plot twist", "Fun fact", "Pro tip", "Long story short", "Out of nowhere"), and the names of days, months,
+ * seasons and other times ("Last Friday", "Next quarter", "Sunday morning"). So does a number or a capital that names one
+ * of `NUMBERED_OPENERS` ("Step one", "Plan B"), but not one that names a thing ("Version two the team promised you / will
  * ship").
  */
 const OPENER_ENDS = wordSet(`
@@ -240,8 +240,9 @@ const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from'
 /**
  * Two prepositions that "and" or "or" join into one: of those that can be a verb's particle, only these ("in and out of
  * the conversation", "in and around the same three tools", "over and over"); of those that can be no particle, these also
- * where the first ends a relative clause ("every server the agent talks to or through", `endsRelativeClause`). Elsewhere
- * one that can be no particle is joined to any other ("to and from the database", "with or without a token").
+ * where the first ends a relative clause ("every server the agent talks to or through", `relativeHead`). Elsewhere one
+ * that can be no particle is joined to any other ("to and from the database", "with or without a token"), also at the end
+ * of a relative clause unless what follows shows that it is not (`particle`).
  */
 const JOINED_PREPOSITIONS = new Set(['in out', 'in around', 'on off', 'over over', 'through around', 'to from', 'to through', 'with without', 'for against', 'inside outside', 'into out', 'toward away']);
 /**
@@ -360,13 +361,13 @@ function subjectWaits(units: readonly TimedWord[], at: number): boolean {
 }
 
 /**
- * Whether the clause whose verb `units[at]` is opens, past its lead-ins, with words a clause opens with that end on one of
- * `OPENER_ENDS` ("Worst case", "Last Friday", "Out of nowhere", "Step one"), and its subject, a personal pronoun or a noun
- * phrase that no clause is about, runs from there to the verb: "Worst case the server decides", "Last Friday we decided".
- * The verb is then the clause's own, not that of a clause about a subject that waits for its verb, as `subjectWaits` reads
- * such words. Anything else opens no such clause: a noun with no determiner ("Data the agent reports", "One feature the
- * vendor promised"), a phrase with "of" ("One of the fixes the team promised"), a verb ("Make sure the fix the team
- * promised"), or a subject that a clause is about ("Worst case the credit they promised").
+ * Whether the clause whose verb `units[at]` is opens, past its lead-ins, with words a clause opens with that end on one
+ * of `OPENER_ENDS` ("Worst case", "Last Friday", "Out of nowhere", "Step one"), and its subject, a personal pronoun or a
+ * noun phrase that no clause is about, runs from there to the verb: "Worst case the server decides", "Last Friday we
+ * decided". The verb is then the clause's own, not that of a clause about a subject that waits for its verb, as
+ * `subjectWaits` reads such words. Anything else opens no such clause: a noun with no determiner ("Data the agent
+ * reports", "One feature the vendor promised"), a phrase with "of" ("One of the fixes the team promised"), a verb ("Make
+ * sure the fix the team promised"), or a subject that a clause is about ("Worst case the credit they promised").
  */
 function opensWithOpener(units: readonly TimedWord[], at: number): boolean {
   let start = clauseStart(units, at);
@@ -544,21 +545,70 @@ function amount(units: readonly TimedWord[], at: number): boolean {
 }
 
 /**
- * Whether `units[at]`, a preposition right after a verb, ends a relative clause, its object the noun the clause is about:
- * the verb's subject, a personal pronoun or a noun that a determiner opens, comes right after a noun ("every server / it
- * talks to", "the tool / the model asked for"), not at the start of a clause ("the data flowed to").
+ * Where `units[at]`, a preposition right after a verb, may end a relative clause, its object the noun the clause is
+ * about: the index of that noun, or -1. The verb's subject, a personal pronoun or a noun that a determiner opens, comes
+ * right after a noun ("every server / it talks to", "the tool / the model asked for"), not at the start of a clause ("the
+ * data flowed to").
  */
-function endsRelativeClause(units: readonly TimedWord[], at: number): boolean {
-  if (!verbLike(units, at - 1)) return false;
+function relativeHead(units: readonly TimedWord[], at: number): number {
+  if (!verbLike(units, at - 1)) return -1;
   let k = at - 2;
   if (k >= 0 && PERSONAL.has(bare(units[k]!.text))) k--;
   else {
     while (k >= 0 && nounWord(units[k]!) && !DETERMINERS.has(bare(units[k]!.text))) k--;
-    if (k < 0 || !DETERMINERS.has(bare(units[k]!.text))) return false;
+    if (k < 0 || !DETERMINERS.has(bare(units[k]!.text))) return -1;
     k--;
   }
   const noun = units[k];
-  return noun !== undefined && !PUNCTUATED.test(noun.text) && !closed(noun) && !verbLike(units, k);
+  return noun !== undefined && !PUNCTUATED.test(noun.text) && !closed(noun) && !verbLike(units, k) ? k : -1;
+}
+
+/**
+ * Whether the noun `units[noun]`, with the words and the determiner before it, opens the clause `units[at]` is in, past
+ * its lead-ins: the clause's subject, which a relative clause about it leaves waiting for its verb ("The tool the team
+ * built / for and with its users ships"), or words that only seemed to be a noun with such a clause ("Every night it
+ * copies / to and between the regions", "In practice the traffic flows / within and across regions").
+ */
+function opensClause(units: readonly TimedWord[], noun: number, at: number): boolean {
+  let k = noun;
+  while (k > 0 && nounWord(units[k - 1]!) && !DETERMINERS.has(bare(units[k - 1]!.text))) k--;
+  if (k > 0 && DETERMINERS.has(bare(units[k - 1]!.text))) k--;
+  let start = clauseStart(units, at);
+  while (start < at && LEAD_INS.has(bare(units[start]!.text))) start++;
+  return k <= start;
+}
+
+/** Words that may stand between a subject or an auxiliary and its verb: "it still merges", "you will never see". */
+const BETWEEN = wordSet('not never still also only just even already always often');
+
+/**
+ * Whether a clause starts within a few words from `units[from]`, before any punctuation: a subject, a pronoun or a noun a
+ * determiner opens, and its verb with an object after it, or an auxiliary and a verb ("and at the end / it merges all the
+ * lists", "and by the end / you will see the duplicate", "and with that one tool / the agent can finish the task", "and
+ * without it / nothing else will work"). A clause about the noun before it has no object after its verb, or a time ("the
+ * regions we run in", "the regions it serves every day").
+ */
+function clauseAfter(units: readonly TimedWord[], from: number): boolean {
+  for (let k = from; k < Math.min(units.length, from + 6); k++) {
+    if (k > from && PUNCTUATED.test(units[k - 1]!.text)) return false;
+    const [text, after] = [bare(units[k]!.text), units[k + 1]];
+    const noun = after !== undefined && !PUNCTUATED.test(units[k]!.text) && !PUNCTUATED.test(after.text) && !closed(after);
+    let v = SUBJECTS.has(text) ? k + 1 : INDEFINITES.has(text) ? (bare(after?.text ?? '') === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) && noun ? k + 2 : -1;
+    if (v < 0) continue;
+    while (units[v] !== undefined && !PUNCTUATED.test(units[v - 1]!.text) && BETWEEN.has(bare(units[v]!.text))) v++;
+    const verb = units[v];
+    if (verb === undefined || PUNCTUATED.test(units[v - 1]!.text)) continue;
+    const auxiliary = AUXILIARIES.has(bare(verb.text));
+    if (!auxiliary && !verbLike(units, v)) continue;
+    let w = v + 1;
+    while (units[w] !== undefined && !PUNCTUATED.test(units[w - 1]!.text) && (AUXILIARIES.has(bare(units[w]!.text)) || BETWEEN.has(bare(units[w]!.text)))) w++;
+    const object = units[w];
+    if (object === undefined || PUNCTUATED.test(units[w - 1]!.text)) continue;
+    const word = bare(object.text);
+    const time = DETERMINERS.has(word) && TIME_NOUNS.has(bare(units[w + 1]?.text ?? ''));
+    if ((DETERMINERS.has(word) && !time) || OBJECTS.has(word) || ((auxiliary || w > v + 1) && !closed(object))) return true;
+  }
+  return false;
 }
 
 /**
@@ -569,14 +619,17 @@ function endsRelativeClause(units: readonly TimedWord[], at: number): boolean {
  * it may end on one, unless that adverb comes next.
  *
  * Its object does follow where the two prepositions make one ("along with every request", "in between the two calls"),
- * where "and" or "or" joins it to another preposition into one: where it can be no verb's particle, unless it ends a
- * relative clause, whose object is the noun before it ("to and from the database", "with and without a cache", but "the
- * team you report to / or to whoever is on call"), and in the pairs of `JOINED_PREPOSITIONS` ("in and out of the
- * conversation", "over and over", "every server the agent talks to or through"), not before what "from" opens as an
- * adverb ("from then on"), where an amount of what follows comes first (`amount`: "across as many as five
- * servers", "with so many tools", "for yet another password"), where "as", "so" or "yet" says how much or how long and
- * it is no particle of a verb right before it (not "holds on / as long as", "falls behind / so much that"), and where the
- * adverb is its object or qualifies it: only a preposition that can be a verb's particle takes one ("logs in now", not
+ * where "and" or "or" joins it to another preposition into one: where it can be no verb's particle ("to and from the
+ * database", "with and without a cache", "The tool the team built / for and with its users"), unless it ends a relative
+ * clause, whose object is the noun before it, and what follows shows that it does: what "from" opens as an adverb ("the
+ * team the agent reports to / and from then on"), the same preposition again ("the team you report to / or to whoever
+ * is on call"), or, where the clause is about no subject that waits for its verb, a clause after the second one's phrase
+ * ("the host checks every server it talks to / and at the end it merges"); and in the pairs of `JOINED_PREPOSITIONS`
+ * ("in and out of the conversation", "over and over", "every server the agent talks to or through"), not before what
+ * "from" opens as an adverb ("from then on"); where an amount of what follows comes first (`amount`: "across as many as
+ * five servers", "with so many tools", "for yet another password"), where "as", "so" or "yet" says how much or how long
+ * and it is no particle of a verb right before it (not "holds on / as long as", "falls behind / so much that"), and where
+ * the adverb is its object or qualifies it: only a preposition that can be a verb's particle takes one ("logs in now", not
  * "from now on"), or one right after a verb whose object it has lost ("the server the agent talks to now / has to sign
  * in"), and "too" not before what it qualifies ("to too many servers").
  */
@@ -595,7 +648,10 @@ function particle(units: readonly TimedWord[], at: number): boolean {
     if ((text === 'and' || text === 'or') && (PREPOSITIONS.has(following) || PARTICLES.has(following))) {
       const adverb = following === 'from' && [2, 3].some((n) => FROM_PHRASES.has(units.slice(at + 3, at + 3 + n).map((unit) => bare(unit.text)).join(' ')));
       if (JOINED_PREPOSITIONS.has(`${preposition} ${following}`) && !adverb) return false;
-      return PARTICLES.has(preposition) || endsRelativeClause(units, at);
+      if (PARTICLES.has(preposition)) return true;
+      const noun = relativeHead(units, at);
+      if (noun < 0) return false;
+      return adverb || following === preposition || (!opensClause(units, noun, at) && clauseAfter(units, at + 3));
     }
     if (!DEGREE.has(following) || (text !== 'as' && text !== 'so' && text !== 'yet')) return true;
     // "Behind" after its verb takes an amount as a measure: "falls behind / as much as two seconds".

@@ -625,6 +625,25 @@ describe('the caption track: where a line ends', () => {
       ['The data flowed under and over the old proxy before the model saw it.', ['The data flowed', 'under and over the old proxy', 'before the model saw it.']],
       // A verb whose subject comes after another verb ends no relative clause.
       ['The agent says it writes into and through the cache every night.', ['The agent says it writes', 'into and through the cache every night.']],
+      // A clause after the second preposition's phrase whose subject is "nothing else".
+      ['Find the team you report to and without it nothing else will work.', ['Find the team you report to', 'and without it nothing else will work.']],
+      // Where nothing after them shows it, the two share the object after them at the end of a relative clause too: about
+      // the clause's subject, which waits for its verb; about the object of a verb, where no clause follows the second
+      // one's phrase; and where a noun of time or words a clause opens with only seem to be a noun with a relative clause.
+      // As the track cut them while a preposition that can be no particle had no object at the end of any relative clause
+      // before "and" or "or" and another: "The tool the team built for / and with its users ships", "It balances the load it
+      // sees within / and across regions", "Every night it copies to / and between", "In practice the traffic flows within
+      // / and across regions", "In production the latency stays at / or under ten milliseconds".
+      ['The tool the team built for and with its users ships on Friday morning.', ['The tool the team built', 'for and with its users ships', 'on Friday morning.']],
+      ['The traffic the proxy routes to and between the regions is logged by the host.', ['The traffic the proxy routes', 'to and between the regions', 'is logged by the host.']],
+      ['The requests the gateway sends to or via the proxy are all signed.', ['The requests the gateway sends', 'to or via the proxy are all signed.']],
+      ['It balances the load it sees within and across regions every single day.', ['It balances the load it sees', 'within and across regions', 'every single day.']],
+      ['It balances the load it sees within and across the regions it serves every day.', ['It balances the load it sees', 'within and across the regions', 'it serves every day.']],
+      ['These are the tools we build with and for the people who use them every day.', ['These are the tools we build', 'with and for the people', 'who use them every day.']],
+      ['Every night it copies to and between the two regions of the cluster.', ['Every night it copies', 'to and between the two regions', 'of the cluster.']],
+      ['In practice the traffic flows within and across regions without a hitch.', ['In practice the traffic flows', 'within and across regions without a hitch.']],
+      ['This way it scales within and across zones without any extra work.', ['This way it scales within and across zones', 'without any extra work.']],
+      ['In production the latency stays at or under ten milliseconds for most calls.', ['In production the latency stays', 'at or under ten milliseconds', 'for most calls.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -958,17 +977,52 @@ describe('the caption track: where a line ends', () => {
     if (!verb(words, at - 1) || !waits(words, at - 1)) return true;
     return opensWithOpener(words, at - 1);
   };
-  /** Whether `words[at]`, a preposition right after a verb, ends a relative clause: the verb's subject comes right after a noun. */
-  const endsRelative = (words: readonly string[], at: number): boolean => {
-    if (!verb(words, at - 1)) return false;
+  /** Where `words[at]`, a preposition right after a verb, ends a relative clause: the index of the noun it is about, or -1. */
+  const relativeHead = (words: readonly string[], at: number): number => {
+    if (!verb(words, at - 1)) return -1;
     let k = at - 2;
     if (PERSONAL.has(low(words[k]))) k--;
     else {
       while (k >= 0 && noun(words[k]) && !DETERMINERS.has(low(words[k]))) k--;
-      if (k < 0 || !DETERMINERS.has(low(words[k]))) return false;
+      if (k < 0 || !DETERMINERS.has(low(words[k]))) return -1;
       k--;
     }
-    return k >= 0 && !pause(words[k]) && !CLOSED.has(low(words[k])) && !NUMBER.test(low(words[k])) && !verb(words, k);
+    return k >= 0 && !pause(words[k]) && !CLOSED.has(low(words[k])) && !NUMBER.test(low(words[k])) && !verb(words, k) ? k : -1;
+  };
+  /** Whether the noun `words[head]`, with the words and the determiner before it, opens the clause `words[at]` is in. */
+  const opensClause = (words: readonly string[], head: number, at: number): boolean => {
+    let k = head;
+    while (k > 0 && noun(words[k - 1]) && !DETERMINERS.has(low(words[k - 1]))) k--;
+    if (k > 0 && DETERMINERS.has(low(words[k - 1]))) k--;
+    return k <= clauseOf(words, at, LEADS);
+  };
+  const OBJECTS = new Set('it you them him her us me itself themselves yourself'.split(' '));
+  const BETWEEN = new Set('not never still also only just even already always often'.split(' '));
+  /**
+   * Whether a clause starts within a few words from `words[from]`, before any punctuation: a subject, then its verb with an
+   * object after it, or an auxiliary and a verb ("and at the end / it merges all the lists"), not a clause about the noun
+   * before it ("the regions it serves every day").
+   */
+  const clauseAfter = (words: readonly string[], from: number): boolean => {
+    const closed = (word: string | undefined): boolean => CLOSED.has(low(word)) || NUMBER.test(low(word));
+    for (let k = from; k < Math.min(words.length, from + 6); k++) {
+      if (k > from && pause(words[k - 1])) return false;
+      const text = low(words[k]);
+      const noun = words[k + 1] !== undefined && !pause(words[k]) && !pause(words[k + 1]) && !closed(words[k + 1]);
+      let v = SUBJECTS.has(text) ? k + 1 : INDEFINITES.has(text) ? (low(words[k + 1]) === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) && noun ? k + 2 : -1;
+      if (v < 0) continue;
+      while (words[v] !== undefined && !pause(words[v - 1]) && BETWEEN.has(low(words[v]))) v++;
+      if (words[v] === undefined || pause(words[v - 1])) continue;
+      const auxiliary = AUXILIARIES.has(low(words[v]));
+      if (!auxiliary && !verb(words, v)) continue;
+      let w = v + 1;
+      while (words[w] !== undefined && !pause(words[w - 1]) && (AUXILIARIES.has(low(words[w])) || BETWEEN.has(low(words[w])))) w++;
+      if (words[w] === undefined || pause(words[w - 1])) continue;
+      const next = low(words[w]);
+      const time = DETERMINERS.has(next) && TIME.has(low(words[w + 1]));
+      if ((DETERMINERS.has(next) && !time) || OBJECTS.has(next) || ((auxiliary || w > v + 1) && !closed(words[w]))) return true;
+    }
+    return false;
   };
   /**
    * Whether "as", "so" or "yet" at `words[at]` and a word of quantity after it start an amount of what follows, a
@@ -1004,12 +1058,16 @@ describe('the caption track: where a line ends', () => {
       return !'of about around over under near at'.split(' ').includes(next) && !'of from until till since except'.split(' ').includes(word) && !['along with', 'in between', 'across from', 'about to'].includes(`${word} ${next}`);
     }
     if (!'and but or nor so yet as because while unless though although'.split(' ').includes(next)) return subject(words, at + 1);
-    // Joined to another preposition: one that can be no particle where it ends no relative clause ("to and from"), and the
-    // pairs of JOINED, but not before what "from" opens as an adverb ("from then on").
+    // Joined to another preposition: one that can be no particle, unless it ends a relative clause and what follows shows
+    // it ("from then on", the same preposition again, a clause after the second one's phrase), and the pairs of JOINED,
+    // but not before what "from" opens as an adverb ("from then on").
     if (['and', 'or'].includes(next) && (PREPOSITIONS.has(then) || PARTICLES.has(then))) {
       const adverb = then === 'from' && [2, 3].some((n) => ['now on', 'then on', 'there on', 'here on', 'that point on', 'time to time', 'day one'].includes(words.slice(at + 3, at + 3 + n).map(low).join(' ')));
       if (JOINED.has(`${word} ${then}`) && !adverb) return false;
-      return PARTICLES.has(word) || endsRelative(words, at);
+      if (PARTICLES.has(word)) return true;
+      const head = relativeHead(words, at);
+      if (head < 0) return false;
+      return adverb || then === word || (!opensClause(words, head, at) && clauseAfter(words, at + 3));
     }
     if (!'much many few little long more less far another'.split(' ').includes(then) || !['as', 'so', 'yet'].includes(next)) return true;
     // "Behind" takes an amount as a measure ("falls behind / as much as two seconds").
