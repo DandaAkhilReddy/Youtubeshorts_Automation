@@ -241,11 +241,14 @@ const BEFORE_A_PREPOSITION = wordSet('of from until till since except');
 /** Two prepositions that make one: "along with every request", "in between the two calls", "about to step down". */
 const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from', 'about to']);
 /**
- * Two prepositions that "and" or "or" join into one, of those that can be a verb's particle: "in and out of the
- * conversation", "in and around the same three tools", "over and over". One that can be no particle is joined to any
- * other ("to and from the database", "with or without a token").
+ * Two prepositions that "and" or "or" join into one: of those that can be a verb's particle, only these ("in and out of
+ * the conversation", "in and around the same three tools", "over and over"); of those that can be no particle, these also
+ * where the first ends a relative clause ("every server the agent talks to or through", `endsRelativeClause`). Elsewhere
+ * one that can be no particle is joined to any other ("to and from the database", "with or without a token").
  */
-const JOINED_PREPOSITIONS = new Set(['in out', 'in around', 'on off', 'over over', 'through around']);
+const JOINED_PREPOSITIONS = new Set(['in out', 'in around', 'on off', 'over over', 'through around', 'to from', 'to through', 'with without', 'for against', 'inside outside', 'into out', 'toward away']);
+/** What "from" opens as an adverb, which is no object of a preposition before it: "the team you report to / and from then on". */
+const FROM_PHRASES = new Set(['now on', 'then on', 'time to time']);
 /**
  * Prepositions that belong to the object of one before them, or to it: those that also say how many or how much ("a
  * limit of about forty tools", "in at least three sentences"), and "of" ("inside of the container").
@@ -532,6 +535,24 @@ function amount(units: readonly TimedWord[], at: number): boolean {
 }
 
 /**
+ * Whether `units[at]`, a preposition right after a verb, ends a relative clause, its object the noun the clause is about:
+ * the verb's subject, a personal pronoun or a noun that a determiner opens, comes right after a noun ("every server / it
+ * talks to", "the tool / the model asked for"), not at the start of a clause ("the data flowed to").
+ */
+function endsRelativeClause(units: readonly TimedWord[], at: number): boolean {
+  if (!verbLike(units, at - 1)) return false;
+  let k = at - 2;
+  if (k >= 0 && PERSONAL.has(bare(units[k]!.text))) k--;
+  else {
+    while (k >= 0 && nounWord(units[k]!) && !DETERMINERS.has(bare(units[k]!.text))) k--;
+    if (k < 0 || !DETERMINERS.has(bare(units[k]!.text))) return false;
+    k--;
+  }
+  const noun = units[k];
+  return noun !== undefined && !PUNCTUATED.test(noun.text) && !closed(noun) && !verbLike(units, k);
+}
+
+/**
  * Whether `units[at]`, a preposition, is the particle of the verb before it instead: no object follows it, because a
  * conjunction or another preposition comes next ("the host passes the result along / as if it were", "the order the user
  * asked about / in message one", "walk on / to the next one"), the pronoun that starts the sentence's own clause does
@@ -539,9 +560,11 @@ function amount(units: readonly TimedWord[], at: number): boolean {
  * it may end on one, unless that adverb comes next.
  *
  * Its object does follow where the two prepositions make one ("along with every request", "in between the two calls"),
- * where "and" or "or" joins it to another preposition into one: always where it can be no verb's particle ("to and from
- * the database", "with and without a cache", "for or against"), and in the pairs of `JOINED_PREPOSITIONS` ("in and out
- * of the conversation", "over and over"), where an amount of what follows comes first (`amount`: "across as many as five
+ * where "and" or "or" joins it to another preposition into one: where it can be no verb's particle, unless it ends a
+ * relative clause, whose object is the noun before it ("to and from the database", "with and without a cache", but "the
+ * team you report to / or to whoever is on call"), and in the pairs of `JOINED_PREPOSITIONS` ("in and out of the
+ * conversation", "over and over", "every server the agent talks to or through"), not before what "from" opens as an
+ * adverb ("from then on"), where an amount of what follows comes first (`amount`: "across as many as five
  * servers", "with so many tools", "for yet another password"), where "as", "so" or "yet" says how much or how long and
  * it is no particle of a verb right before it (not "holds on / as long as", "falls behind / so much that"), and where the
  * adverb is its object or qualifies it: only a preposition that can be a verb's particle takes one ("logs in now", not
@@ -561,7 +584,9 @@ function particle(units: readonly TimedWord[], at: number): boolean {
   }
   if (AFTER_PARTICLE.has(text)) {
     if ((text === 'and' || text === 'or') && (PREPOSITIONS.has(following) || PARTICLES.has(following))) {
-      return PARTICLES.has(preposition) && !JOINED_PREPOSITIONS.has(`${preposition} ${following}`);
+      const adverb = following === 'from' && [2, 3].some((n) => FROM_PHRASES.has(units.slice(at + 3, at + 3 + n).map((unit) => bare(unit.text)).join(' ')));
+      if (JOINED_PREPOSITIONS.has(`${preposition} ${following}`) && !adverb) return false;
+      return PARTICLES.has(preposition) || endsRelativeClause(units, at);
     }
     if (!DEGREE.has(following) || (text !== 'as' && text !== 'so' && text !== 'yet')) return true;
     // "Behind" after its verb takes an amount as a measure: "falls behind / as much as two seconds".

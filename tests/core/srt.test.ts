@@ -547,6 +547,26 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('ends a line on a preposition that a relative clause leaves at its end, before "and" or "or" and another preposition', () => {
+    // As the track cut them while a preposition that can be no particle kept its object across "and" or "or" and any
+    // preposition after them: "The host checks every server it talks / to and at the end", "the team you report / to or
+    // to whoever is on call", "Pick the tool the model asked / for and with that one tool", "the host connects to and by
+    // the end", "Every queue the worker listens / to and from time to time", "the agent reports / to and from then on".
+    const cuts: Array<[string, string[]]> = [
+      ['The host checks every server it talks to and at the end it merges all the lists.', ['The host checks every server it talks to', 'and at the end it merges all the lists.']],
+      ['Send the logs to the team you report to or to whoever is on call that week.', ['Send the logs to the team you report to', 'or to whoever is on call that week.']],
+      ['List every server the host connects to and by the end you will see the duplicate.', ['List every server the host connects to', 'and by the end you will see the duplicate.']],
+      ['Pick the tool the model asked for and with that one tool the agent can finish the task.', ['Pick the tool the model asked for', 'and with that one tool', 'the agent can finish the task.']],
+      // Nor is what "from" opens as an adverb the object of "to and from".
+      ['Every queue the worker listens to and from time to time a message gets lost there.', ['Every queue the worker listens to', 'and from time to time', 'a message gets lost there.']],
+      ['The team the agent reports to and from then on gets every alert first.', ['The team the agent reports to', 'and from then on gets every alert first.']],
+      // Two prepositions joined into one keep their object after a verb too, where they end no relative clause.
+      ['The data flowed to and from the database without a single error.', ['The data flowed to and from the database', 'without a single error.']],
+      ['The data flowed under and over the old proxy before the model saw it.', ['The data flowed', 'under and over the old proxy', 'before the model saw it.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps a comparison whole between its two "as"', () => {
     // As the track cut them while a cut before the second "as" cost what one where any phrase begins does: "The cache
     // responds in as little / as one millisecond", "The leader steps down in as long / as a minute", "as soon / as the
@@ -762,8 +782,11 @@ describe('the caption track: where a line ends', () => {
   const CONJUNCTIONS = new Set(['and', 'but', 'or', 'nor', 'so', 'yet', ...SUBORDINATORS]);
   const LEADS = new Set('and but or nor so yet then now also still just even only soon that whether'.split(' '));
   const PARTICLES = new Set('in on over through behind along around across off up down out back away'.split(' '));
-  /** Two prepositions that "and" or "or" join into one, of those that can be a particle; one that can be none is joined to any. */
-  const JOINED = new Set(['in out', 'in around', 'on off', 'over over', 'through around']);
+  /**
+   * Two prepositions that "and" or "or" join into one, of those that can be a particle, and of those that can be none where
+   * the first ends a relative clause; elsewhere one that can be no particle is joined to any.
+   */
+  const JOINED = new Set(['in out', 'in around', 'on off', 'over over', 'through around', 'to from', 'to through', 'with without', 'for against', 'inside outside', 'into out', 'toward away']);
   const TIME = new Set('time times moment minute instant day night week month year hour'.split(' '));
   const NUMBERS = new Set(
     'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion'.split(' '),
@@ -861,6 +884,18 @@ describe('the caption track: where a line ends', () => {
     if (!verb(words, at - 1) || !waits(words, at - 1)) return true;
     return CLAUSE_OR_OBJECT.has(low(prior)) && opensBare(words, at - 1);
   };
+  /** Whether `words[at]`, a preposition right after a verb, ends a relative clause: the verb's subject comes right after a noun. */
+  const endsRelative = (words: readonly string[], at: number): boolean => {
+    if (!verb(words, at - 1)) return false;
+    let k = at - 2;
+    if (PERSONAL.has(low(words[k]))) k--;
+    else {
+      while (k >= 0 && noun(words[k]) && !DETERMINERS.has(low(words[k]))) k--;
+      if (k < 0 || !DETERMINERS.has(low(words[k]))) return false;
+      k--;
+    }
+    return k >= 0 && !pause(words[k]) && !CLOSED.has(low(words[k])) && !NUMBER.test(low(words[k])) && !verb(words, k);
+  };
   /**
    * Whether "as", "so" or "yet" at `words[at]` and a word of quantity after it start an amount of what follows, a
    * preposition's object: "as many as five servers", "as many servers as", "so many tools", "yet another password".
@@ -893,8 +928,13 @@ describe('the caption track: where a line ends', () => {
       return !'of about around over under near at'.split(' ').includes(next) && !'of from until till since except'.split(' ').includes(word) && !['along with', 'in between', 'across from', 'about to'].includes(`${word} ${next}`);
     }
     if (!'and but or nor so yet as because while unless though although'.split(' ').includes(next)) return subject(words, at + 1);
-    // Joined to another preposition: always one that can be no particle ("to and from"), and the pairs of JOINED.
-    if (['and', 'or'].includes(next) && (PREPOSITIONS.has(then) || PARTICLES.has(then))) return PARTICLES.has(word) && !JOINED.has(`${word} ${then}`);
+    // Joined to another preposition: one that can be no particle where it ends no relative clause ("to and from"), and the
+    // pairs of JOINED, but not before what "from" opens as an adverb ("from then on").
+    if (['and', 'or'].includes(next) && (PREPOSITIONS.has(then) || PARTICLES.has(then))) {
+      const adverb = then === 'from' && [2, 3].some((n) => ['now on', 'then on', 'time to time'].includes(words.slice(at + 3, at + 3 + n).map(low).join(' ')));
+      if (JOINED.has(`${word} ${then}`) && !adverb) return false;
+      return PARTICLES.has(word) || endsRelative(words, at);
+    }
     if (!'much many few little long more less far another'.split(' ').includes(then) || !['as', 'so', 'yet'].includes(next)) return true;
     // "Behind" takes an amount as a measure ("falls behind / as much as two seconds").
     if (word !== 'behind' && amount(words, at + 1)) return false;
