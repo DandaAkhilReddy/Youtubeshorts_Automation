@@ -613,6 +613,13 @@ describe('the caption track: where a line ends', () => {
       // Nor is what "from" opens as an adverb the object of "to and from".
       ['Every queue the worker listens to and from time to time a message gets lost there.', ['Every queue the worker listens to', 'and from time to time', 'a message gets lost there.']],
       ['The team the agent reports to and from then on gets every alert first.', ['The team the agent reports to', 'and from then on gets every alert first.']],
+      // As the track cut them while only "from now on", "from then on" and "from time to time" were such adverbs: "Pick the
+      // server the agent talks / to and from that point / on use only that one", "Find the team you report / to and from day
+      // one".
+      ['Pick the server the agent talks to and from that point on use only that one.', ['Pick the server the agent talks to', 'and from that point on use only that one.']],
+      ['Find the team you report to and from day one keep them in the loop.', ['Find the team you report to', 'and from day one keep them in the loop.']],
+      ['Name the queue it writes to and from there on trust nothing else.', ['Name the queue it writes to', 'and from there on trust nothing else.']],
+      ['List the tools it reads from and from here on use only those.', ['List the tools it reads from', 'and from here on use only those.']],
       // Two prepositions joined into one keep their object after a verb too, where they end no relative clause.
       ['The data flowed to and from the database without a single error.', ['The data flowed to and from the database', 'without a single error.']],
       ['The data flowed under and over the old proxy before the model saw it.', ['The data flowed', 'under and over the old proxy', 'before the model saw it.']],
@@ -1000,7 +1007,7 @@ describe('the caption track: where a line ends', () => {
     // Joined to another preposition: one that can be no particle where it ends no relative clause ("to and from"), and the
     // pairs of JOINED, but not before what "from" opens as an adverb ("from then on").
     if (['and', 'or'].includes(next) && (PREPOSITIONS.has(then) || PARTICLES.has(then))) {
-      const adverb = then === 'from' && [2, 3].some((n) => ['now on', 'then on', 'time to time'].includes(words.slice(at + 3, at + 3 + n).map(low).join(' ')));
+      const adverb = then === 'from' && [2, 3].some((n) => ['now on', 'then on', 'there on', 'here on', 'that point on', 'time to time', 'day one'].includes(words.slice(at + 3, at + 3 + n).map(low).join(' ')));
       if (JOINED.has(`${word} ${then}`) && !adverb) return false;
       return PARTICLES.has(word) || endsRelative(words, at);
     }

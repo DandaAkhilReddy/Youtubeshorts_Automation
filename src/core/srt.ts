@@ -244,8 +244,11 @@ const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from'
  * one that can be no particle is joined to any other ("to and from the database", "with or without a token").
  */
 const JOINED_PREPOSITIONS = new Set(['in out', 'in around', 'on off', 'over over', 'through around', 'to from', 'to through', 'with without', 'for against', 'inside outside', 'into out', 'toward away']);
-/** What "from" opens as an adverb, which is no object of a preposition before it: "the team you report to / and from then on". */
-const FROM_PHRASES = new Set(['now on', 'then on', 'time to time']);
+/**
+ * What "from" opens as an adverb, which is no object of a preposition before it: "the team you report to / and from then
+ * on", "the server the agent talks to / and from that point on", "the team you report to / and from day one".
+ */
+const FROM_PHRASES = new Set(['now on', 'then on', 'there on', 'here on', 'that point on', 'time to time', 'day one']);
 /**
  * Prepositions that belong to the object of one before them, or to it: those that also say how many or how much ("a
  * limit of about forty tools", "in at least three sentences"), and "of" ("inside of the container").
