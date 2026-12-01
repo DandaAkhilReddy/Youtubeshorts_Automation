@@ -21,6 +21,27 @@
       "language": "en",
       "episode": 3,
       "title": "3 MCP servers, none can read your whole chat | Host, Client, Server"
+    },
+    {
+      "date": "2026-12-01",
+      "topicId": "mcp-tool-call-flow",
+      "language": "en",
+      "episode": 4,
+      "title": "Your LLM never calls the MCP server | How a Tool Call Flows"
+    },
+    {
+      "date": "2026-12-01",
+      "topicId": "mcp-json-rpc",
+      "language": "en",
+      "episode": 5,
+      "title": "Two results came back. Which is which? | MCP Speaks JSON-RPC"
+    },
+    {
+      "date": "2026-12-01",
+      "topicId": "mcp-tools-list",
+      "language": "en",
+      "episode": 6,
+      "title": "Nobody hard-coded your AI app's MCP tools | Tool Discovery"
     }
   ]
 }
