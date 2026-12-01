@@ -43,13 +43,14 @@ program
   .action(async (topics: string[]) => {
     const {formatIssues} = await import('./core/validate');
     const {loadConfig} = await import('./pipeline/config');
-    const {inspectStoryboard, missingLanguagesNote} = await import('./pipeline/inspect');
+    const {inspectStoryboard, missingLanguagesNote, publishedNarrations, voicedNarrations} = await import('./pipeline/inspect');
     const {waitingContext, withWaitingVideos} = await import('./pipeline/madeFrom');
     const {PATHS, storyboardPath} = await import('./pipeline/paths');
-    const {loadLedger} = await import('./pipeline/topics');
     const {withPersonaProblems} = await import('./tts/persona');
     const config = loadConfig();
-    const ledger = loadLedger();
+    // A narration whose video is out (published or handed over) was voiced: its take, not a pace written since, says it
+    // fits, unless it is too long even at its language's rate, as one edited since may be (voicedNarrations).
+    const published = publishedNarrations();
     const waiting = waitingContext(config.schedule);
     const ids = topics.length > 0 ? topics : fs.readdirSync(PATHS.storyboards).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
     let failed = 0;
@@ -64,7 +65,8 @@ program
       // With its narrators checked against the config: a persona it cannot voice would stop that language's voice-over. And
       // against the videos made from it that are still to go out: one it no longer matches would be refused.
       const bytes = fs.readFileSync(file);
-      const result = withWaitingVideos(withPersonaProblems(inspectStoryboard(JSON.parse(bytes.toString('utf8')), config.languages), config, ledger), waiting, bytes);
+      const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), config.languages, {voiced: voicedNarrations(published)});
+      const result = withWaitingVideos(withPersonaProblems(inspection, config, published), waiting, bytes);
       console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
       if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
       // Not an error: an author may still be working in English. But the daily job cannot make this topic yet.

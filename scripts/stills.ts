@@ -18,8 +18,9 @@ import {TEMPLATE_IDS} from '../src/core/brand';
 import {isLanguage} from '../src/core/languages';
 import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming} from '../src/core/timing';
-import {formatIssues, validateStoryboard} from '../src/core/validate';
+import {formatIssues} from '../src/core/validate';
 import {brandFor, loadConfig} from '../src/pipeline/config';
+import {checkPreviewFile} from '../src/pipeline/stills';
 import {renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
 import {narrationPace, paceOf} from '../src/tts/persona';
@@ -44,8 +45,9 @@ if (!isLanguage(language)) {
 }
 
 const config = loadConfig();
-// Estimated at the pace of each narrator's voice, as validate and the previews estimate it.
-const result = validateStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), {pace: paceOf(config)});
+// Estimated at the pace of each narrator's voice, as validate and the previews estimate it, and a narration with a
+// recorded take held to that take, as the previews hold it: nothing is voiced here.
+const result = checkPreviewFile(JSON.parse(fs.readFileSync(file, 'utf8')), language, config);
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
 const channel = brandFor(config, language);

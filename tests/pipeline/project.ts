@@ -101,18 +101,20 @@ export const testConfig = (): Config => configSchema.parse(structuredClone(TEST_
 /**
  * For a test file whose code reads config/channel.json itself: the checks of a storyboard take the channel's pace
  * and stage from it when no caller names them (src/pipeline/inspect.ts), and the script writer runs them. While the
- * file's tests run, that file, and only it, is the channel the tests are written for (`testConfig`).
+ * file's tests run, that file, and only it, is the channel the tests are written for (`testConfig`). Nothing is
+ * published on it either: the same checks count a narration whose video is out as voiced (`publishedNarrations`), and
+ * content/ledger.json and content/manual-posts.json grow with every video the owner posts.
  */
 export function useTestChannel(): void {
   let restore = (): void => {};
   beforeAll(() => {
-    const original = PATHS.config;
+    const original = {config: PATHS.config, ledger: PATHS.ledger, manualPosts: PATHS.manualPosts};
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-channel-'));
     const file = path.join(dir, 'channel.json');
     fs.writeFileSync(file, JSON.stringify(testConfig()));
-    Object.assign(PATHS, {config: file});
+    Object.assign(PATHS, {config: file, ledger: path.join(dir, 'ledger.json'), manualPosts: path.join(dir, 'manual-posts.json')});
     restore = () => {
-      Object.assign(PATHS, {config: original});
+      Object.assign(PATHS, original);
       fs.rmSync(dir, {recursive: true, force: true});
     };
   });

@@ -22,7 +22,7 @@ import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {formatIssues, storyboardJsonSchema} from '../core/validate';
 import {TEMPLATE_IDS} from '../core/brand';
 import {loadConfig} from '../pipeline/config';
-import {formatInspection, inspectStoryboard, missingLanguagesNote, storyboardStatus} from '../pipeline/inspect';
+import {formatInspection, inspectStoryboard, missingLanguagesNote, publishedNarrations, storyboardStatus} from '../pipeline/inspect';
 import {waitingContext, withWaitingVideos} from '../pipeline/madeFrom';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
 import {episodeNumber, handedOver, isCovered, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic} from '../pipeline/topics';
@@ -198,7 +198,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const bytes = fs.readFileSync(file);
         const raw: unknown = JSON.parse(bytes.toString('utf8'));
         const config = loadConfig();
-        return text({file: relative(file), ...inspectionResult(withWaitingVideos(withPersonaProblems(inspectStoryboard(raw, config.languages), config, loadLedger()), waitingContext(config.schedule), bytes)), storyboard: raw});
+        return text({file: relative(file), ...inspectionResult(withWaitingVideos(withPersonaProblems(inspectStoryboard(raw, config.languages), config, publishedNarrations()), waitingContext(config.schedule), bytes)), storyboard: raw});
       }),
   );
 
@@ -214,7 +214,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     ({storyboard}) =>
       guarded(async () => {
         const config = loadConfig();
-        const inspection = withWaitingVideos(withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger()), waitingContext(config.schedule));
+        const inspection = withWaitingVideos(withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, publishedNarrations()), waitingContext(config.schedule));
         return text({...inspectionResult(inspection), summary: formatInspection(inspection)});
       }),
   );
@@ -231,7 +231,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     ({storyboard}) =>
       guarded(async () => {
         const config = loadConfig();
-        const result = withWaitingVideos(withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, loadLedger()), waitingContext(config.schedule));
+        const result = withWaitingVideos(withPersonaProblems(inspectStoryboard(storyboard, config.languages), config, publishedNarrations()), waitingContext(config.schedule));
         if (!result.ok) return failed(`Not saved. Fix these and call again:\n${formatIssues(result.issues)}`);
         const file = storyboardPath(result.storyboard.topicId);
         fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -262,10 +262,11 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     },
     ({topicId: id, language: code, frames, template}) =>
       guarded(async () => {
-        const {loadStoryboard} = await import('../pipeline/produce');
+        const {loadStoryboard, voicedAlready} = await import('../pipeline/produce');
         const lang: Language = code ?? 'en';
         const config = loadConfig();
-        const {storyboard, warnings} = loadStoryboard(id, config.languages);
+        // As previewOf checks it: a narration with a recorded take is held to the take, which a preview is timed by.
+        const {storyboard, warnings} = loadStoryboard(id, config.languages, {voiced: voicedAlready([lang], 'silent', config)});
         if (storyboard.scenes.some((scene) => scene.narration[lang] === undefined)) {
           return failed(`The storyboard for "${id}" has no ${LANGUAGE_INFO[lang].name} narration yet, so there is nothing to time a ${LANGUAGE_INFO[lang].name} preview by. Preview a language it has, or add narration.${lang} to every scene.`);
         }
@@ -318,7 +319,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         // Nothing save_storyboard refuses is written here either: above all a change that a made video still to go out no
         // longer matches, which the publish job would refuse, so that video would be missed.
         const bytes = Buffer.from(`${JSON.stringify(result.storyboard, null, 2)}\n`);
-        const checked = withWaitingVideos(withPersonaProblems(inspectStoryboard(result.storyboard, config.languages), config, loadLedger()), waitingContext(config.schedule), bytes);
+        const checked = withWaitingVideos(withPersonaProblems(inspectStoryboard(result.storyboard, config.languages), config, publishedNarrations()), waitingContext(config.schedule), bytes);
         if (!checked.ok) return failed(`Not saved: ${fs.existsSync(file) ? `${relative(file)} is as it was` : 'nothing was written'}. The storyboard the model wrote does not pass the checks save_storyboard makes:\n${formatIssues(checked.issues)}`);
         fs.mkdirSync(path.dirname(file), {recursive: true});
         fs.writeFileSync(file, bytes);
@@ -360,9 +361,10 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const config = loadConfig();
         if (voice === 'tts' && confirmSpend !== true) {
           // Looked up before anything runs: a recording that exists is reused for free, and only a new one needs the owner's word.
-          const {loadStoryboard} = await import('../pipeline/produce');
+          // Checked as produceShort checks it: a recorded narration by its take, one still to be voiced by the estimate.
+          const {loadStoryboard, voicedAlready} = await import('../pipeline/produce');
           const {narrationCost} = await import('../tts/narrate');
-          const cost = narrationCost(loadStoryboard(id, config.languages).storyboard, lang, config);
+          const cost = narrationCost(loadStoryboard(id, config.languages, {voiced: voicedAlready([lang], 'tts', config)}).storyboard, lang, config);
           if (!cost.recorded) {
             return failed(
               `Not started: the ${LANGUAGE_INFO[lang].name} narration of "${id}" has not been recorded with the current voice settings, and recording it costs about ${cost.characters} ElevenLabs credits (one per character). ` +

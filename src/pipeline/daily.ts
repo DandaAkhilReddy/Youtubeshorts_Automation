@@ -19,15 +19,16 @@ import {IDEAL_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
 import {NarrationTooLongError} from '../core/timing';
-import {storyboardLanguages} from '../core/validate';
+import {storyboardLanguages, type VoicedOf} from '../core/validate';
 import {verifyShort, formatReport} from '../render/verify';
 import {personaOf, publishDayOf, speaksInClone, todayFor, type PublishDay} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
 import type {UploadDeps} from '../youtube/upload';
 import type {Config} from './config';
 import {currentStoryboard, matchesStoryboard} from './madeFrom';
+import {voicedWith} from './inspect';
 import {PATHS, outputPaths, storyboardPath} from './paths';
-import {loadStoryboard, produceShort, sha256File, type ProduceReport, type ProduceResult} from './produce';
+import {loadStoryboard, produceShort, sha256File, voicedAlready, type ProduceReport, type ProduceResult} from './produce';
 import {episodeNumber, handedOver, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic, saveLedger, type Curriculum, type Publication, type Topic} from './topics';
 
 /** How many times a script that runs long is sent back to be tightened before giving up. */
@@ -177,7 +178,8 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   const {uploadShort} = await import('../youtube/upload');
 
   const curriculum = loadCurriculumIfPresent();
-  const {storyboard} = loadStoryboard(topicId, config.languages);
+  // The video was made from this language's narration as it stands (checked above): its take, not an estimate, says it fits.
+  const {storyboard} = loadStoryboard(topicId, config.languages, {voiced: voicedWith(language)});
   const channel = config.youtube.channels[language];
   const schedule = privacyStatus === 'private' && config.youtube.publishAfterHours !== null;
   const clonedVoice = narratedInClone(config, topicId, language, recordedClone(topicId, language));
@@ -354,8 +356,19 @@ function castForLine(day: PublishDay, languages: readonly Language[]): string {
  * never be finished by a later run, and the series would stop at this topic.
  * `day` is the day its videos are published, YYYY-MM-DD, for every language or
  * per language: the narrator of each language written is cast for its day.
+ * `voiced` is what the run counts as voiced already (`voicedAlready` in
+ * src/pipeline/produce.ts), so the storyboard is checked here as produce will
+ * check it: a narration with a recorded take by that take, not by the estimate.
  */
-export async function ensureStoryboard(topic: Topic, options: MakeOptions, languages: readonly Language[], writer: DailyDeps['writer'], recentTitles: string[], day: PublishDay): Promise<void> {
+export async function ensureStoryboard(
+  topic: Topic,
+  options: MakeOptions,
+  languages: readonly Language[],
+  writer: DailyDeps['writer'],
+  recentTitles: string[],
+  day: PublishDay,
+  voiced?: VoicedOf,
+): Promise<void> {
   const {config} = options;
   if (!fs.existsSync(storyboardPath(topic.id))) {
     if (!options.writeStoryboard) {
@@ -374,7 +387,7 @@ export async function ensureStoryboard(topic: Topic, options: MakeOptions, langu
     for (const warning of warnings) options.log(`  note: ${warning}`);
   }
 
-  const {storyboard, missingLanguages} = loadStoryboard(topic.id, config.languages);
+  const {storyboard, missingLanguages} = loadStoryboard(topic.id, config.languages, voiced ? {voiced} : {});
   const present = storyboardLanguages(storyboard);
   const needed = languages.filter((language) => !present.includes(language));
   if (needed.length === 0) {
@@ -414,7 +427,8 @@ export async function produceWithFit(
       if (!(error instanceof NarrationTooLongError) || !options.writeStoryboard || round >= MAX_SHORTEN_ROUNDS) throw error;
       options.log(`[${language}] narration ran ${error.speechSeconds.toFixed(1)} s; asking for a shorter script (round ${round + 1})`);
       const {shortenNarration} = await deps.writer();
-      const {storyboard} = loadStoryboard(topic.id, options.config.languages);
+      // The take of this narration ran long, so it is voiced: it is shortened from what it is, whatever the estimate says.
+      const {storyboard} = loadStoryboard(topic.id, options.config.languages, {voiced: voicedWith(language)});
       saveStoryboard(await shortenNarration({storyboard, language, actualSeconds: error.speechSeconds, targetSeconds: IDEAL_VOICE_S, config: options.config}));
     }
   }
@@ -491,10 +505,12 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
   }
   if (languages.length === 0) return done();
 
+  // Checked as produceShort will check it: a narration with a recorded take by that take, not by the estimate.
+  const voiced = voicedAlready(languages, 'tts', config);
   try {
     const recentTitles = ledger.published.slice(-30).map((entry) => curriculum.topics.find((t) => t.id === entry.topicId)?.title).filter((title): title is string => title !== undefined);
     // A daily run's videos go out today, on the channels' clock, so that is the day their narrators are cast for.
-    await ensureStoryboard(topic, options, languages, deps.writer, [...new Set(recentTitles)], todayFor(config));
+    await ensureStoryboard(topic, options, languages, deps.writer, [...new Set(recentTitles)], todayFor(config), voiced);
   } catch (error) {
     fail(null, 'storyboard', message(error));
     return summary;
@@ -503,7 +519,7 @@ export async function runDaily(options: DailyOptions): Promise<DailySummary> {
   if (options.upload) {
     // The storyboard's title, description and tags are part of the upload too, and can be checked now that it exists.
     const {buildVideoMetadata, checkVideoMetadata} = await import('../youtube/metadata');
-    const {storyboard} = loadStoryboard(topic.id, config.languages);
+    const {storyboard} = loadStoryboard(topic.id, config.languages, {voiced});
     languages = languages.filter((language) => {
       let problems: string[];
       try {
