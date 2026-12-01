@@ -167,6 +167,9 @@ describe('the caption track: where a line ends', () => {
       'a long list of every tool on the server,',
       'and a token for each.',
     ]);
+    // Five words at most (MAX_ASIDE_WORDS): "a list of the tools," stays with its noun, "a list of all the tools," does not.
+    expect(lines('Then the reply, a list of the tools, comes back.')).toEqual(['Then the reply, a list of the tools,', 'comes back.']);
+    expect(lines('Then the reply, a list of all the tools, comes back.')).toEqual(['Then the reply,', 'a list of all the tools, comes back.']);
   });
 
   it('leaves no line up too briefly to read while its sentence goes on', () => {
