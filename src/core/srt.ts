@@ -11,6 +11,10 @@ import type {TimedWord, VoiceTiming} from './timing';
 const MAX_CUE_CHARS = 42;
 const MAX_CUE_SECONDS = 4.5;
 const MIN_CUE_SECONDS = 0.7;
+/** How long a cue may stay up after its last word, through the pause after it, until the next one comes up. */
+const HOLD_SECONDS = 0.5;
+/** A blank between two cues shorter than this flickers rather than reads as a pause. */
+const MIN_BLANK_SECONDS = 0.25;
 
 const stamp = (seconds: number): string => {
   const ms = Math.max(0, Math.round(seconds * 1000));
@@ -674,9 +678,10 @@ function heardFrom(first: TimedWord, after: number, pauses: readonly Pause[]): n
  *
  * A cue comes up when its first word is said: by the alignment, or, given the `pauses` of the voice track, when the
  * voice comes back after the pause before it, for a cue that starts a scene or follows the end of a clause or a
- * sentence (`heardFrom`); one that starts inside running speech keeps the alignment's time. It goes when its last
- * word has been said, and not before it has been up for `MIN_CUE_SECONDS`, unless the next cue comes up sooner: two
- * cues are never up at once.
+ * sentence (`heardFrom`); one that starts inside running speech keeps the alignment's time. It stays up through the
+ * pause after its last word, for up to `HOLD_SECONDS` and at least `MIN_CUE_SECONDS` in all, and until the next cue
+ * comes up when less than `MIN_BLANK_SECONDS` would be left between them: the next one takes its place with no blank
+ * flash between them, and two cues are never up at once.
  */
 export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = []): SrtCue[] {
   /** The cues as units of words, with whether each starts where the narration pauses. */
@@ -713,11 +718,12 @@ export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = []): S
     const start = atPause ? heardFrom(units[0]!, after, joined) : units[0]!.start;
     cues.push({start, end: units[units.length - 1]!.end, text: units.map((unit) => unit.text).join(' ')});
   });
-  // Keep cues readable and never overlapping.
+  // Keep cues readable, up through the pause after them, and never overlapping.
   for (let i = 0; i < cues.length; i++) {
     const cue = cues[i]!;
     const limit = i + 1 < cues.length ? cues[i + 1]!.start : DURATION_SECONDS;
-    cue.end = Math.min(Math.max(cue.end, cue.start + MIN_CUE_SECONDS), Math.max(limit, cue.start + 0.05));
+    const held = Math.max(cue.end + HOLD_SECONDS, cue.start + MIN_CUE_SECONDS);
+    cue.end = Math.min(limit - held < MIN_BLANK_SECONDS ? limit : held, Math.max(limit, cue.start + 0.05));
   }
   return cues;
 }

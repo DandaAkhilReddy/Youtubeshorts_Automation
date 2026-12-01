@@ -770,6 +770,30 @@ describe('the caption track: when a line is up', () => {
     expect(cues[1]!.start).toBe(on.start);
   });
 
+  it('holds a line through the pause after it until the next comes up, for up to half a second', () => {
+    // As the track timed them in episodes 6 and 5: "Add a server," went 265 ms before the next line came up, leaving
+    // the screen blank, and "Which is which?" went as its last word ended, 1.1 s before the next line.
+    const [first, second] = twoSentences(3.1);
+    expect(second!.start).toBe(3.1);
+    expect(first!.end).toBe(3.1);
+    const said = (texts: string[], from: number) => texts.map((text, index) => ({text, start: from + index * 0.2, end: from + index * 0.2 + 0.16}));
+    const timing: VoiceTiming = {
+      language: 'en',
+      source: 'tts',
+      scenes: [{start: 1, end: 3.56, cueTimes: {}, words: [...said(['Which', 'is', 'which?'], 1), ...said(['MCP', 'speaks', 'JSON-RPC.'], 3)]}],
+    };
+    const [question, answer] = buildCues(timing);
+    // Its last word ends at 1.56 s: the line stays up until 2.06 s, and the next comes up at 3 s.
+    expect(question!.end).toBeCloseTo(2.06, 9);
+    expect(answer!.start).toBe(3);
+    // A blank of a tenth of a second would only flicker (episode 4, after a pause just over half a second): the line
+    // stays up until the next comes up.
+    const flicker: VoiceTiming = {...timing, scenes: [{...timing.scenes[0]!, words: [...said(['Which', 'is', 'which?'], 1), ...said(['MCP', 'speaks', 'JSON-RPC.'], 2.16)]}]};
+    const [before, after] = buildCues(flicker);
+    expect(after!.start).toBe(2.16);
+    expect(before!.end).toBe(2.16);
+  });
+
   it('never has two lines up at once, nor a line before the one before it is', () => {
     for (const voiceBack of [2.3, 2.6, 2.95, 3.1]) {
       const cues = twoSentences(voiceBack);
