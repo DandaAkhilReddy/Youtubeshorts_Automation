@@ -37,16 +37,17 @@ const ENGLISH =
  * The Telugu verb "dengu" in every form ("dengu", "denga", "dengina", "dengesta", "dengeyi", "denginchuko",
  * "dengutha"), but not "dengue", the fever, nor the name "Deng". "pooku" or "puku" alone or after "erri", however that
  * is spelled ("erripuku", "yerripooku", "eripuku"), and "pooku", with its long vowel, after anything ("pichipooku",
- * "neepooku"), as "పూకు" counts in Telugu script; but "-puku", with a short one, at the end of no other word: the
- * Telugu dative "-ku" after a noun in "-pu" is everyday Telugu ("tappuku", to the mistake; "maarpuku", to the change;
- * "vaipuku", towards), and "poku", with one "o", is "don't go". The same with "lo", "ki" or "loki" after it, as "పూకులో"
- * is ("pukulo"). The Latin spellings of the words the scripts below list: "lanjodaka" (లంజొడకా), "neeyamma" or "nee
- * yamma" (నీయమ్మ, not "nee amma", your mother), "harami" (हरामी), "bhadwa" (भड़वा), "bhosri", and the common spellings of
- * "behenchod" ("bahenchod", "benchod", "behen chod", but not "ban chodo", leave the ban) and "madarchod" ("maderchod",
- * "madharchod", "madar chod"), none of them an everyday word or name ("Ranchod" is not one).
+ * "neepooku"), as "పూకు" counts in Telugu script, except in "shampooku" (to the shampoo); but "-puku", with a short one,
+ * at the end of no other word: the Telugu dative "-ku" after a noun in "-pu" is everyday Telugu ("tappuku", to the
+ * mistake; "maarpuku", to the change; "vaipuku", towards), and "poku", with one "o", is "don't go". The same with "lo",
+ * "ki" or "loki" after it, as "పూకులో" is ("pukulo"). The Latin spellings of the words the scripts below list:
+ * "lanjodaka" (లంజొడకా), "neeyamma" or "nee yamma" (నీయమ్మ, not "nee amma", your mother), "harami" (हरामी), "bhadwa"
+ * (भड़वा, not the place Bhadwar), "bhosri", and the common spellings of "behenchod" ("bahenchod", "benchod", "behen
+ * chod", "ben chod", but not "ban chodo", leave the ban) and "madarchod" ("maderchod", "madharchod", "madar chod"), none
+ * of them an everyday word or name ("Ranchod" is not one).
  */
 const ROMANISED =
-  /\b(?:chutiy\w*|chootiy\w*|maa?dh?[ae]r\s?chod\w*|b(?:e|a)?h?(?:e|a)?nchod\w*|b[ae]?h[ae]?n\s+chod\w*|bhosd\w*|bhosad\w*|bhosr\w*|gaandu|haraa?mi\w*|haraa?mzaa?d\w*|haramkhor\w*|bhadw\w*|lanj[aeo]\w*|nee?\s?y(?:amm|abb)a\w*|deng(?:[aei]\w*|u(?!es?\b)\w*)|(?:y?e+r+i+)?p+(?:oo+|u+)k+u(?:lo|ki|loki)?|\w*p(?:oo+|uu+)k+u(?:lo|ki|loki)?)\b/giu;
+  /\b(?:chutiy\w*|chootiy\w*|maa?dh?[ae]r\s?chod\w*|b(?:e|a)?h?(?:e|a)?nchod\w*|b(?:[ae]?h[ae]?|e)n\s+chod\w*|bhosd\w*|bhosad\w*|bhosr\w*|gaandu|haraa?mi\w*|haraa?mzaa?d\w*|haramkhor\w*|bhadw(?!ar\b)\w*|lanj[aeo]\w*|nee?\s?y(?:amm|abb)a\w*|deng(?:[aei]\w*|u(?!es?\b)\w*)|(?:y?e+r+i+)?p+(?:oo+|u+)k+u(?:lo|ki|loki)?|(?!shampoo)\w*p(?:oo+|uu+)k+u(?:lo|ki|loki)?)\b/giu;
 
 /**
  * Forms of "dengu" spelled like everyday Hindi, the future of "dena", to give: "samjha denge" (we will explain),
@@ -64,9 +65,10 @@ const HINDI_TOO_UNSAID = /^(?:denge|dengi|dengey)$/iu;
 
 /**
  * Profanity spelled out letter by letter, with the same mark between every two letters: "f-u-c-k", "s.h.i.t",
- * "f u c k". The letters together must make one of the words above, so "s-h-a-r-d" and "A-B-C" are left alone.
+ * "f u c k", "f - u - c - k", "W.T.F.". The letters together must make one of the words above, so "s-h-a-r-d", "A-B-C"
+ * and "U.S.A." are left alone.
  */
-const SPELLED = /(?<![\p{L}\p{N}])\p{L}([-.*_ ])\p{L}(?:\1\p{L}){2,}(?![\p{L}\p{N}])/gu;
+const SPELLED = /(?<![\p{L}\p{N}])\p{L}(\s?[-.*_]\s?|\s)\p{L}(?:\1\p{L})+(?![\p{L}\p{N}])/gu;
 const ENGLISH_WORD = new RegExp(`^(?:${ENGLISH.source})$`, 'iu');
 
 /**
@@ -147,8 +149,8 @@ const IS_NEWCOMER = new RegExp(`^(?:${NEWCOMER})$`, 'iu');
 const VERB_TOO = /^(?:fools?|clowns?)$/iu;
 /** Not a name for a person: "clown car", "a clown move", "a fool's errand", "idiot-proof", "fool proof", "a noob mistake". */
 const NOT_A_NAME = String.raw`(?![-'’]|\s+(?:shows?|cars?|fiesta|world|town|moves?|energy|college|school|shoes|errand|mistakes?|errors?|traps?|questions?|proof)\b)`;
-/** "You", and "you" said to several viewers at once: "you guys", "you people", "y'all", "you developers", "you both", "you and your team", "you yourself". */
-const YOU = String.raw`(?:you(?:\s+(?:guys|all|people|folks|lot|two|both|kids|yourself|yourselves|developers|engineers|devs|programmers|coders))?|y['’]all|you\s+and\s+your\s+[\p{L}'’-]+)`;
+/** "You", and "you" said to several viewers at once: "you guys", "you people", "y'all", "you developers", "you both", "you and your (whole) team", "you yourself". */
+const YOU = String.raw`(?:you(?:\s+(?:guys|all|people|folks|lot|two|both|kids|yourself|yourselves|developers|engineers|devs|programmers|coders))?|y['’]all|you\s+and\s+your\s+(?:whole\s+|entire\s+)?[\p{L}'’-]+)`;
 /**
  * What may come before a name: "a complete and utter idiot", "such a bunch of clowns", "a bit of an idiot", "the
  * biggest idiot on the team", "just another idiot", "nothing but an idiot". The loser of a vote is no name ("you were the
@@ -279,9 +281,9 @@ const LOOKS_STATE = new RegExp(String.raw`^${YOU}\s+(?:look|sound|seem)\s+${TRAI
 /** An insult offered as the answer: "What are you, stupid?", "What are you, a clown?". */
 const WHAT_ARE_YOU = new RegExp(String.raw`\bwhat\s+are\s+${YOU},?\s+(?!not\b)(?:${NAME_MODIFIERS}(?:${INSULTS})\b${NOT_A_NAME}|${TRAIT_MODIFIERS}(?:${TRAITS})\b)`, 'giu');
 
-/** Said of each of the viewers: "every one of you is an idiot", "all of you are clueless". */
+/** Said of each of the viewers: "every one of you is an idiot", "every single one of you is an idiot", "all of you are clueless". */
 const EACH_OF_YOU = new RegExp(
-  String.raw`\b(?:every|each|all|any|some|most|half|many)\s+(?:one\s+)?of\s+(?:you|y['’]all)(?:\s+(?:guys|people|folks))?\s+(?:is|are|was|were)\s+(?!not\b)(?:${NAME_MODIFIERS}(?<name>${NAMES})\b${NOT_A_NAME}|${TRAIT_MODIFIERS}(?:${TRAITS})\b)`,
+  String.raw`\b(?:every(?:\s+single)?|each|all|any|some|most|half|many)\s+(?:one\s+)?of\s+(?:you|y['’]all)(?:\s+(?:guys|people|folks))?\s+(?:is|are|was|were)\s+(?!not\b)(?:${NAME_MODIFIERS}(?<name>${NAMES})\b${NOT_A_NAME}|${TRAIT_MODIFIERS}(?:${TRAITS})\b)`,
   'giu',
 );
 
@@ -289,10 +291,11 @@ const EACH_OF_YOU = new RegExp(
 const ONE_OF_THOSE = new RegExp(String.raw`\b${YOU}${ARE}\s+one\s+of\s+(?:those|these|the|them)\s+(?:${NEWCOMER})\b${NOT_A_NAME}`, 'giu');
 
 /**
- * A name for people like the viewer: "idiots like you skip backups", "fools like you never learn". It reads the name
- * alone, not the words before it, so that a long run of such words is not read again from each of them.
+ * A name for people like the viewer: "idiots like you skip backups", "fools like you never learn", "idiots like
+ * yourself". It reads the name alone, not the words before it, so that a long run of such words is not read again from
+ * each of them.
  */
-const LIKE_YOU = new RegExp(String.raw`\b(?:${INSULTS})\s+like\s+(?:you|y['’]all)\b(?!['’])`, 'giu');
+const LIKE_YOU = new RegExp(String.raw`\b(?:${INSULTS})\s+like\s+(?:you(?:rself|rselves)?|y['’]all)\b(?!['’])`, 'giu');
 
 /** "Your" or "ur" written for "you're" before a name or an insult: "your an idiot", "ur an idiot", "your so stupid." */
 const YOUR_A = new RegExp(
@@ -300,8 +303,8 @@ const YOUR_A = new RegExp(
   'giu',
 );
 
-/** Words that turn to the viewers before a name: "hey", "listen", "wake up", "hello", "hi", "alright", "welcome back", "dear", "nice try". */
-const ADDRESS = String.raw`hey|oh|listen|look|okay|ok|well|wake\s+up|come\s+on|hello|hi|alright|all\s+right|welcome(?:\s+back)?|dear|(?:good\s+)?morning|nice\s+try|good\s+luck`;
+/** Words that turn to the viewers before a name: "hey", "listen", "wake up", "hello", "hi", "alright", "welcome back", "dear", "nice try", "shut up", "get lost", "bye". */
+const ADDRESS = String.raw`hey|oh|listen|look|okay|ok|well|wake\s+up|come\s+on|hello|hi|alright|all\s+right|welcome(?:\s+back)?|dear|(?:good\s+)?morning|nice\s+try|good\s+luck|shut\s+up|get\s+lost|(?:good)?bye`;
 /**
  * An insulting name said to the viewers on its own, between clause breaks: "Wake up, idiots.", "Hey idiot, check your
  * backups", "Listen, fool.", "Hello idiots, today we learn caching." ("Welcome, noobs" is friendly.) "Loser" alone is
@@ -333,14 +336,19 @@ const BE_SO = String.raw`(?:be(?:\s+like)?|act(?:\s+like)?|look\s+like|sound\s+l
  * dumb about payloads, smart about routing"). Only an order or advice (SUBJECT_BEFORE, ORDER_START, ORDER_GOES_ON,
  * ORDER_LED: "you need to stop being stupid", "let's stop being idiots"): "don't be afraid to ask", "stop being clever
  * with timeouts", "you'll never be clueless about caching again" and "alerts should be actionable and never be useless
- * noise" are none.
+ * noise" are none. Stopping being an insulting name is no state of a thing, so it is an order wherever it stands ("can
+ * you stop being an idiot?", "maybe stop being an idiot", "we need to stop being idiots"); a "loser" may be the side
+ * that lost a vote.
  */
 const TOLD = new RegExp(
-  String.raw`\b(?:(?<dont>${DONT}${EVER}?\s+${BE_SO})|(?<order>never${EVER}?\s+${BE_SO}|(?:stop|quit)\s+(?:being|acting(?:\s+like)?)|try\s+not\s+to\s+${BE_SO})|(?<positive>be|stay|remain|(?:keep|continue)\s+(?:being|acting(?:\s+like)?)))\s+(?!not\b)(?:(?:(?:${NAME_MODIFIER}|${INTENSIFIER}|that|this|the(?=\s+losers?\b))(?:\s+and|,)?\s+)*(?:(?:${INSULTS})\b${NOT_A_NAME}|(?<newcomer>${NEWCOMER})\b${NOT_A_NAME}${STANDS_END})|${TRAIT_MODIFIERS}(?:(?<trait>${INSULTING_TRAITS})\b|(?:${STATES})\b${STANDS_END}))`,
+  String.raw`\b(?:(?<dont>${DONT}${EVER}?\s+${BE_SO})|(?<order>never${EVER}?\s+${BE_SO}|(?:stop|quit)\s+(?:being|acting(?:\s+like)?)|try\s+not\s+(?:to\s+${BE_SO}|being|acting(?:\s+like)?))|(?<positive>be|stay|remain|(?:keep|continue)\s+(?:being|acting(?:\s+like)?)))\s+(?!not\b)(?:(?:(?:${NAME_MODIFIER}|${INTENSIFIER}|that|this|the(?=\s+losers?\b))(?:\s+and|,)?\s+)*(?:(?<insult>${INSULTS})\b${NOT_A_NAME}|(?<newcomer>${NEWCOMER})\b${NOT_A_NAME}${STANDS_END})|${TRAIT_MODIFIERS}(?:(?<trait>${INSULTING_TRAITS})\b|(?:${STATES})\b${STANDS_END}))`,
   'giu',
 );
-/** Where a bare "be", "stay" or "remain" before an insulting word ends its order: "stay stupid", but not "be stupid simple". */
-const ENDS_HERE = new RegExp(`^${STANDS_END}`, 'iu');
+/** Where a bare "be", "stay" or "remain" before an insulting word ends its order: "stay stupid", "stay stupid forever", but not "be stupid simple". */
+const ENDS_HERE = new RegExp(`^(?:\\s+(?:forever|always))?${STANDS_END}`, 'iu');
+/** "Stop being" or "quit being", which makes an insulting name an order wherever it stands, and "loser", which it does not. */
+const STOP_BEING = /^(?:stop|quit)\b/iu;
+const LOSER = /^losers?$/iu;
 /**
  * Where "never be", "stop being", "try not to be", "keep being" or a bare "be" starts an order: the start of a sentence,
  * with words that lead into one after it ("so", "please", "okay", "and", "remember", "go ahead,"), or a word or two and
@@ -375,6 +383,13 @@ const ORDER_LED = /\b(?:you(?:\s+(?:really|just|seriously|honestly|simply|all|gu
  * idiot").
  */
 const SUBJECT_BEFORE = /\b(?:i|we|they|he|she|it|people|who|that|which)\s+$/iu;
+/**
+ * "You" right before "don't": an order in disguise only with "be" ("make sure you don't be an idiot"). "You don't look
+ * like a fool", "you don't sound like an idiot" and "you don't act like a fool" say how the viewer comes across ("with
+ * backups, you don't look like a fool when the disk dies").
+ */
+const YOU_BEFORE = /\byou\s+$/iu;
+const DONT_BE = /\bbe(?:\s+like)?$/iu;
 
 /**
  * A name for whoever would do something, which takes in the viewer who would: "only an idiot would", "what an idiot",
@@ -404,8 +419,11 @@ const CANNOT = String.raw`(?:can['’]?t|cannot|can\s+not|could\s*n['’]?t|coul
  * but the logs can", "I don't really mean you're clueless, you're worse".
  */
 const PERSON = String.raw`i|we|they|he|she|people|someone|somebody|anyone|anybody|everyone|everybody|who`;
-/** Words that leave what a thing does not mean denied: "that doesn't really mean", "it doesn't necessarily make", "it can't possibly mean". */
-const THING_ADVERB = String.raw`really|necessarily|automatically|possibly|ever|always|actually|by\s+itself|on\s+its\s+own`;
+/**
+ * Words that leave what a thing does not mean denied: "that doesn't really mean", "it doesn't necessarily make", "it
+ * can't possibly mean", "it doesn't even mean". (A person's "I don't even think" denies nothing: PERSON.)
+ */
+const THING_ADVERB = String.raw`really|even|necessarily|automatically|possibly|ever|always|actually|by\s+itself|on\s+its\s+own`;
 
 /**
  * Words right before "you" that deny what follows, so it is a reassurance: "it doesn't mean you're dumb", "that can't
@@ -454,12 +472,13 @@ const ASKS_WHO_WOULD_NOT_LATER = new RegExp(String.raw`,\s*${WHO_WOULD_NOT}`, 'i
 /**
  * A challenge to find someone, or a statement that there is nobody, followed by "who" and its own denial, which says
  * everyone would: "name one person who wouldn't call you a clown", "show me someone who doesn't think you're an idiot",
- * "there's nobody who wouldn't call you an idiot", "there isn't a person alive who wouldn't call you a clown". ("A good
- * mentor is someone who doesn't think you're dumb for asking" and "find a mentor who doesn't think you're dumb" are
- * reassurances.)
+ * "show me a person who doesn't think you're an idiot", "there's nobody who wouldn't call you an idiot", "there isn't a
+ * person alive who wouldn't call you a clown". ("A good mentor is someone who doesn't think you're dumb for asking",
+ * "find a mentor who doesn't think you're dumb" and "find me a mentor who doesn't think you're dumb" are reassurances:
+ * after "a", only a person, a soul or a human is anyone at all.)
  */
 const NOBODY_WHO_NOT = new RegExp(
-  String.raw`(?:^|[.!?…:;—–(“"]\s*)(?:(?:and|so|but|then|honestly|seriously|okay|ok|look|come\s+on|go\s+on)[,—–]?\s+)?(?:(?:(?:show|find|give|get|tell)\s+me|name)\s+(?:just\s+)?(?:one|a\s+single|any|anyone|anybody|someone|somebody|an?)\b|there(?:['’]s|\s+is|\s+was|\s+will\s+be)\s+(?:nobody|no|not)\b|there\s+(?:is|was)\s*n['’]?t\b)[^.!?…]*?\bwho(?:['’](?:d|ll))?\s+(?:${NEGATION})\s+(?:ever\s+)?[\p{L}'’]+(?:\s+like|\s+that)?\s+$`,
+  String.raw`(?:^|[.!?…:;—–(“"]\s*)(?:(?:and|so|but|then|honestly|seriously|okay|ok|look|come\s+on|go\s+on)[,—–]?\s+)?(?:(?:(?:show|find|give|get|tell)\s+me|name)\s+(?:just\s+)?(?:one|a\s+single|any|anyone|anybody|someone|somebody|an?\s+(?:person|soul|human))\b|there(?:['’]s|\s+is|\s+was|\s+will\s+be)\s+(?:nobody|no|not)\b|there\s+(?:is|was)\s*n['’]?t\b)[^.!?…]*?\bwho(?:['’](?:d|ll))?\s+(?:${NEGATION})\s+(?:ever\s+)?[\p{L}'’]+(?:\s+like|\s+that)?\s+$`,
   'iu',
 );
 const asksWhoWouldNot = (before: string, after: string): boolean =>
@@ -471,13 +490,18 @@ const asksWhoWouldNot = (before: string, after: string): boolean =>
  * idiot, but your architecture would.", "I won't call you an idiot; the postmortem will.", "I'm not saying you're an
  * idiot, I'm proving it", or in the next sentence: "I don't think you're clueless. You're worse.", "I won't say you're
  * stupid. Your load balancer will.", "Nobody's saying you're stupid. Your architecture is saying it.", "Nobody's
- * calling you an idiot. Yet." ("Nobody thinks you're dumb for asking. Everyone does." and "It's not that you're dumb;
- * the docs are." take nothing back.)
+ * calling you an idiot. Yet.", and by someone else or the viewer: "I won't call you an idiot. Everyone else will.",
+ * "most people wouldn't call you a clown. I would.", "I'm not saying you're an idiot, but everyone else is.", "I'm not
+ * saying you're dumb. You just are." ("Nobody thinks you're dumb for asking. Everyone does.", "It's not that you're
+ * dumb; the docs are." and "it doesn't mean you're dumb. You're new." take nothing back.)
  */
 const TAKEN_BACK = new RegExp(
   `^[^.!?…]*?(?:${[
     String.raw`[,;:—–]\s*but\s+(?:you(?:['’]re|\s+are)|(?:[\p{L}'’]+\s+){1,4}(?:would|will|does|did|can|could|might|may|do))(?:\s+(?:too|though))?\s*(?:[.!?…]|$)`,
     String.raw`[.!?…]+\s*but\s+you(?:['’]re|\s+are)(?:\s+(?:too|though))?\s*(?:[.!?…]|$)`,
+    String.raw`[.!?…,;:—–]+\s*(?:but,?\s+)?you(?:\s+(?:just|simply|really|totally|absolutely|definitely|clearly|obviously))?(?:['’]re|\s+are)(?:,?\s+(?:too|though|tho|honestly|frankly))?\s*(?:[.!?…]|$)`,
+    String.raw`[.!?…;:—–]\s*(?:everyone|everybody|someone|somebody|others|people|they|i|we)(?:\s+else)?\s+(?:will|would)(?:\s+(?:too|though))?\s*(?:[.!?…]|$)`,
+    String.raw`[.!?…,;:—–]+\s*but\s+(?:everyone|everybody|someone|somebody|others|people|they)(?:\s+else)?\s+(?:is|are|does|do|will|would)(?:\s+(?:saying|thinking|calling\s+you)\s+(?:it|so|that|one))?\s*(?:[.!?…]|$)`,
     String.raw`[.!?…,;:—–]\s*you(?:['’]re|\s+are)\s+(?:(?:even|much|way|far)\s+)?worse\b`,
     String.raw`[.!?…;:—–]\s*(?:your|the|my|this|that)\s+(?:[\p{L}'’]+\s+){0,3}(?:would|will|does|did|can|could|do)(?:\s+(?:too|though))?\s*(?:[.!?…]|$)`,
     String.raw`[.!?…,;:—–]\s*(?:your|the|my|this|that|these|those)\s+(?:[\p{L}'’-]+\s+){0,3}(?:is|are|was|were)\s+(?:saying|calling\s+you)\s+(?:it|so|that|one)\s*(?:[.!?…]|$)`,
@@ -594,11 +618,13 @@ const BE_BEFORE = /(?:['’](?:s|re|m)|\b(?:is|are|was|were|be|been|being|am))\s
  * After "what fools": a subject and "be" that end the clause or go on to "to" or "for", so it exclaims at the people it
  * names ("what fools we were", "what fools these engineers are!", "what fools you are to skip backups", "what fools
  * you've been!", "what fools you are, honestly, to skip backups", "what fools you all were... honestly."). The people
- * are several, so "be" is plural: "what fools most people is... the cache", "what fools them is, of course, the TTL",
- * "what fools you is the cache", "what fools most people are... the edge cases", "what fools most people are, of
- * course, the timeouts" and "what fools them are the timeouts" say what deceives them. An "I" in "I/O" is no subject.
+ * are several, so "be" is plural, unless a group of them is named ("what fools this team is!", "what fools your team
+ * is"): "what fools most people is... the cache", "what fools them is, of course, the TTL", "what fools you is the
+ * cache", "what fools the team is the stale cache", "what fools most people are... the edge cases", "what fools most
+ * people are, of course, the timeouts" and "what fools them are the timeouts" say what deceives them. An "I" in "I/O"
+ * is no subject.
  */
-const EXCLAIMED = /^\s+(?:(?:we|they|i|he|she)(?:['’]\w+)?(?![\w/-])|(?!(?:them|us|me|him|her)\b)(?:[\p{L}'’-]+\s+){1,3}(?:am|are|was|were|be|been)(?:\s*(?:[!?;:)"”’—–]|,(?!\s+[^,.!?…]{1,40},\s+\S)|\.(?!\.)|(?:\.{2,}|…)\s*["”’)]?\s*$|$)|\s+(?:to|for)\b|,\s+[^,.!?…]{1,40},\s+(?:to|for)\b|\s*(?:,|\.{2,}|…)\s*(?:honestly|seriously|really|truly|frankly|clearly|obviously|indeed|literally)\s*(?:[.!?…]|$)))/iu;
+const EXCLAIMED = /^\s+(?:(?:we|they|i|he|she)(?:['’]\w+)?(?![\w/-])|(?:(?!(?:them|us|me|him|her)\b)(?:[\p{L}'’-]+\s+){1,3}(?:am|are|was|were|be|been)|(?:this|that|your|our|my|the)\s+(?:team|crowd|bunch|lot|group|squad|gang|company)\s+(?:is|was))(?:\s*(?:[!?;:)"”’—–]|,(?!\s+[^,.!?…]{1,40},\s+\S)|\.(?!\.)|(?:\.{2,}|…)\s*["”’)]?\s*$|$)|\s+(?:to|for)\b|,\s+[^,.!?…]{1,40},\s+(?:to|for)\b|\s*(?:,|\.{2,}|…)\s*(?:honestly|seriously|really|truly|frankly|clearly|obviously|indeed|literally)\s*(?:[.!?…]|$)))/iu;
 
 /**
  * The text right before a match, as far back as an excuse or a clause start can reach: all of it near the start, else
@@ -655,8 +681,9 @@ function isNameForAnyone(match: RegExpMatchArray, text: string): boolean {
     if (article !== undefined || modifiers !== '') return true;
     // "One of them fools the health check", "one of those fools you into thinking", "it kind of fools the check".
     if (VERB_TOO.test(name)) return !OBJECT_FOLLOWS.test(after);
-    // "One of the losers retries the election" is a candidate that lost, unless what follows makes it a name.
-    if (/^losers$/iu.test(name) && /\b(?:the|them)$/iu.test(lead)) return CLAUSE_END.test(after) || NAME_FOLLOWS.test(after);
+    // "One of the losers retries the election" and "one of those losers becomes the next candidate" are candidates that
+    // lost, unless what follows makes it a name.
+    if (/^losers$/iu.test(name) && /\b(?:the|them|those|these)$/iu.test(lead)) return CLAUSE_END.test(after) || NAME_FOLLOWS.test(after);
     return true;
   }
   if (article !== undefined || modifiers !== '' || !VERB_TOO.test(name)) return true;
@@ -722,8 +749,11 @@ const TELUGU = [stem('లంజ'), stem('దెంగ(?!\\u0C4D)'), stem(`${INDI
 const YOU_INDIC = String.raw`आप|तुम|तू|aap|tum|tu|నువ్వు|నువ్|మీరు|nuvvu|nuvu|meeru`;
 /** "You" in Telugu, which says what someone is with no "are" ("nuvvu chala stupid", "మీరు అందరూ idiots"). */
 const YOU_TELUGU = String.raw`నువ్వు|నువ్|మీరు|nuvvu|nuvu|meeru`;
-/** Words that may stand between it and the name: "एक", "ek", "ఒక", "oka", "bilkul", "ekdum", "pakka", "chala", "bahut", "log", "sab", "andaru". */
-const BETWEEN_INDIC = String.raw`एक|ek|ఒక|oka|बिल्कुल|बिलकुल|bilkul|एकदम|ekdum|पक्का|pakka|పక్కా|చాలా|chala|बहुत|bahut|लोग|log|सब|sab|सारे|saare|sare|पूरे|poore|నిజంగా|nijanga|అందరూ|andaru|andaruu`;
+/**
+ * Words that may stand between it and the name: "एक", "ek", "ఒక", "oka", "bilkul", "ekdum", "pakka", "chala", "bahut",
+ * "log", "sab", "andaru", and "toh" (as for you), "bhi" (too), "bade" or "pedda" (big), "sach mein" (really).
+ */
+const BETWEEN_INDIC = String.raw`एक|ek|ఒక|oka|बिल्कुल|बिलकुल|bilkul|एकदम|ekdum|पक्का|pakka|పక్కా|చాలా|chala|बहुत|bahut|लोग|log|सब|sab|सारे|saare|sare|पूरे|poore|నిజంగా|nijanga|nijamga|అందరూ|andaru|andaruu|तो|toh|to|भी|bhi|${nukta('बडे')}|${nukta('बडा')}|bade|bada|పెద్ద|pedda|सच\s+में|sach\s+mein|sach\s+me`;
 /**
  * "Are" after the name, which makes what came before a statement: Hindi "हो", "है", "हैं", Telugu "వి", "వు", "రు", in
  * either script. Not "ho" before "sakte" (may be), "jaoge" (will become), "jaate" (become) or "gaye the" (had become),
@@ -742,6 +772,15 @@ const NAMES_INDIC = String.raw`be[wv]a?[kq](?:oo|u)f|${nukta('बेवकूफ
  */
 const SAID_IN_INDIC = new RegExp(
   String.raw`(?<![\p{L}\p{M}])(?:(?:${YOU_INDIC})\s+(?:(?:${BETWEEN_INDIC})\s+)*${NAME_MODIFIERS}(?:(?<name>${NAMES}|${NAMES_INDIC})|${TRAIT_MODIFIERS}(?:${TRAITS}))\s+(?:${COPULA_INDIC})(?![\p{L}\p{M}])|(?:${YOU_TELUGU})\s+(?:(?:${BETWEEN_INDIC})\s+)*${NAME_MODIFIERS}(?:(?<teName>${NAMES}|${NAMES_INDIC})|${TRAIT_MODIFIERS}(?:${TRAITS}))(?:\s+(?:ra|raa|రా|e|ఏ)(?![\p{L}\p{M}]))?(?=\s*(?:[.!?…,;:)"”’—–]|$)))`,
+  'giu',
+);
+/**
+ * A name or an insult the viewer is told not to be, in Hindi: "idiot mat bano", "bewakoof mat bano", "stupid मत बनो".
+ * ("Noob mat bano" and "clueless mat bano" are left to the tone rules, as "never be clueless about caching again" is
+ * no insult in English.)
+ */
+const TOLD_IN_INDIC = new RegExp(
+  String.raw`(?<![\p{L}\p{M}])(?:${INSULTS}|${NAMES_INDIC}|${INSULTING_TRAITS})\s+(?:mat|मत)\s+(?:bano|banna|baniye|banein|बनो|बनना|बनिए|बनें)(?![\p{L}\p{M}])`,
   'giu',
 );
 /** A Hindi condition or question before it: "agar", "jab", "yadi", "kya", in either script. */
@@ -798,12 +837,14 @@ export function forbiddenWords(text: string, language?: Language): string[] {
   collect(YOUR_A, text, (match) => !excusedHere(text, match, saidBy(match)));
   collect(VOCATIVE, text);
   collect(TOLD, text, (match) => {
-    const {dont, positive, newcomer, trait} = match.groups as {dont?: string; positive?: string; newcomer?: string; trait?: string};
+    const {dont, order, positive, newcomer, trait, insult} = match.groups as {dont?: string; order?: string; positive?: string; newcomer?: string; trait?: string; insult?: string};
     if (positive !== undefined && newcomer !== undefined) return false;
     // "Be dumb about payloads, smart about routing", "be stupid simple": a bare "be" or "stay" may say how a design is.
     if (trait !== undefined && positive !== undefined && /^(?:be|stay|remain)$/iu.test(positive) && !ENDS_HERE.test(text.slice(match.index! + match[0].length))) return false;
     const before = textBefore(text, match.index!);
-    return dont !== undefined ? !SUBJECT_BEFORE.test(before) : ORDER_START.test(before) || ORDER_GOES_ON.test(before) || ORDER_LED.test(before);
+    if (dont !== undefined) return !SUBJECT_BEFORE.test(before) && !(YOU_BEFORE.test(before) && !DONT_BE.test(dont));
+    if (order !== undefined && insult !== undefined && STOP_BEING.test(order) && !LOSER.test(insult)) return true;
+    return ORDER_START.test(before) || ORDER_GOES_ON.test(before) || ORDER_LED.test(before);
   });
   collect(NAME_FOR_ANYONE, text, (match) => isNameForAnyone(match, text));
   collect(WHOEVER, text);
@@ -820,6 +861,7 @@ export function forbiddenWords(text: string, language?: Language): string[] {
     if (said === 'newcomer' && (ASKED_INDIC.test(before) || ASKED_INDIC_AFTER.test(after))) continue;
     if (!excusedHere(composed, match, said)) plain.push({text: match[0], start: -1, end: -1});
   }
+  for (const match of composed.matchAll(TOLD_IN_INDIC)) plain.push({text: match[0], start: -1, end: -1});
   // A finding inside a longer one is reported as the longer one only: "motherf*cker", not "motherf" too, and "You are
   // such an idiot", not "such an idiot" too.
   const all = [...plain, ...masked];
