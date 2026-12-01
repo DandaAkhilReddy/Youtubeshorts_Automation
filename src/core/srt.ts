@@ -526,6 +526,34 @@ const CATENATIVES = wordSet(`
   stop stops stopped stopping keep keeps kept keeping start starts started starting begin begins began begun finish finishes
   finished avoid avoids avoided quit quits resume resumes resumed continue continues continued`);
 
+/** Whether `units[at]` starts a count of how often that units of time make: "as many as five days a week", "as few as two nights per month". */
+function countOfTime(units: readonly TimedWord[], at: number): boolean {
+  const word = (k: number): string => bare(units[at + k]?.text ?? '');
+  if (word(0) !== 'as' || (word(1) !== 'many' && word(1) !== 'few') || word(2) !== 'as') return false;
+  let k = 3;
+  while (units[at + k] !== undefined && (isNumber(units[at + k]!) || DETERMINERS.has(word(k)))) k++;
+  return k > 3 && UNITS_OF_TIME.has(word(k)) && PER.has(word(k + 1)) && UNITS_OF_TIME.has(word(k + 2));
+}
+
+/**
+ * Prepositions that say when, also before a count of how often ("fails / on as many as three nights a week", "runs / over
+ * as many as three weekends a month"), each with the verbs that take it as their particle there instead, in the forms
+ * that `verbLike` reads as verbs ("falls over / as many as three nights a week", "they log in", "logged on").
+ */
+const WHEN_PREPOSITIONS = new Map<string, ReadonlySet<string>>([
+  ['on', wordSet('log logs logged turn turns turned switch switches switched come comes came go goes went kick kicks kicked sign signs signed power powers powered')],
+  ['over', wordSet('fall falls fell fail fails failed roll rolls rolled tip tips tipped blow blows blew turn turns turned hand hands handed take takes took flip flips flipped switch switches switched cut cuts')],
+  ['in', wordSet(`
+    log logs logged sign signs signed check checks checked kick kicks kicked come comes came plug plugs plugged opt opts opted
+    drop drops dropped cut cuts phase phases phased give gives gave break breaks broke fill fills filled join joins joined
+    step steps stepped move moves moved settle settles settled lock locks locked tune tunes tuned dial dials dialed zoom zooms
+    zoomed turn turns turned hand hands handed set sets ease eases eased`)],
+  ['across', new Set()],
+  ['through', new Set()],
+  ['around', new Set()],
+  ['along', new Set()],
+]);
+
 /**
  * Whether `units[at]`, "as", "so" or "yet", starts an amount of what follows with the word of quantity after it, which
  * is the object of a preposition before them: "as many as five servers", "as little as one millisecond", "as many
@@ -545,9 +573,7 @@ function amount(units: readonly TimedWord[], at: number): boolean {
     if (word(2) === 'as') {
       let k = 3;
       while (units[at + k] !== undefined && (isNumber(units[at + k]!) || DETERMINERS.has(word(k)))) k++;
-      const count = word(1) === 'many' || word(1) === 'few';
-      const often = word(k) === 'times' || (count && UNITS_OF_TIME.has(word(k)) && PER.has(word(k + 1)) && UNITS_OF_TIME.has(word(k + 2)));
-      return k > 3 && !often;
+      return k > 3 && word(k) !== 'times' && !countOfTime(units, at);
     }
     return noun(2) && (word(3) === 'as' || (noun(3) && word(4) === 'as'));
   }
@@ -707,7 +733,9 @@ function clauseAfter(units: readonly TimedWord[], from: number, shared = false):
  * team it reads from / or to whoever is on call it merges"); and in the pairs of `JOINED_PREPOSITIONS`
  * ("in and out of the conversation", "over and over"), not before what "from" opens as an adverb ("from then on"); where an amount of what follows comes first (`amount`: "across as many as
  * five servers", "with so many tools", "for yet another password"), where "as", "so" or "yet" says how much or how long
- * and it is no particle of a verb right before it (not "holds on / as long as", "falls behind / so much that"), and where
+ * and it is no particle of a verb right before it (not "holds on / as long as", "falls behind / so much that"), nor one
+ * that says when before a count of how often, unless its verb takes it as its particle (`WHEN_PREPOSITIONS`: "fails / on
+ * as many as three nights a week", but "falls over / as many as three nights a week"), and where
  * the adverb is its object or qualifies it: only a preposition that can be a verb's particle takes one ("logs in now", not
  * "from now on"), or one right after a verb whose object it has lost ("the server the agent talks to now / has to sign
  * in"), and "too" not before what it qualifies ("to too many servers").
@@ -740,6 +768,8 @@ function particle(units: readonly TimedWord[], at: number): boolean {
     if (preposition !== 'behind' && amount(units, at + 1)) return false;
     // "Passes the result along / as more servers join"; "holds on / as long as its lease is valid", "falls behind / so much".
     if (text === 'as' && bare(units[at + 3]?.text ?? '') !== 'as') return true;
+    const when = WHEN_PREPOSITIONS.get(preposition);
+    if (when !== undefined && countOfTime(units, at + 1) && !when.has(bare(units[at - 1]?.text ?? ''))) return false;
     return PARTICLES.has(preposition) && verbLike(units, at - 1);
   }
   return subjectOf(units, at + 1, 'en');

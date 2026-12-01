@@ -587,6 +587,25 @@ describe('the caption track: where a line ends', () => {
     }
   });
 
+  it('keeps a preposition that says when with a count of how often after it, unless its verb takes it as its particle', () => {
+    // As the track cut them while every preposition that can be a particle was one before a count of how often: "The backup
+    // job fails on / as many as three nights a week", "The migration runs over / as many as three weekends a month".
+    const cuts: Array<[string, string[]]> = [
+      ['The backup job fails on as many as three nights a week.', ['The backup job fails', 'on as many as three nights a week.']],
+      ['The migration runs over as many as three weekends a month.', ['The migration runs', 'over as many as three weekends a month.']],
+      ['The load spreads across as many as five days a week.', ['The load spreads', 'across as many as five days a week.']],
+      ['The job runs through as many as three nights a week.', ['The job runs', 'through as many as three nights a week.']],
+      ['The rollout peaks in as many as two evenings per month.', ['The rollout peaks', 'in as many as two evenings per month.']],
+      ['The test suite runs around as many as four nights a week.', ['The test suite runs', 'around as many as four nights a week.']],
+      ['The cache warms along as many as two mornings a week.', ['The cache warms', 'along as many as two mornings a week.']],
+      // A verb that takes it as its particle there keeps it.
+      ['The primary fails over as many as three nights a week.', ['The primary fails over', 'as many as three nights a week.']],
+      ['Every user on the team logs in as many as five days a week.', ['Every user on the team logs in', 'as many as five days a week.']],
+      ['Every user on the team logs on as many as five days a week.', ['Every user on the team logs on', 'as many as five days a week.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps a preposition with its object where a word that could end a particle comes between them', () => {
     // As the track cut them when every preposition before a conjunction, another preposition or one of the adverbs a verb
     // takes was a particle: "every request to / and from the database", "the access token along / with every request", "a
@@ -1469,9 +1488,12 @@ describe('the caption track: known limits', () => {
     //   (fix7-captions-r4 cut it so, but tore "It copies the data it gets to / and from the zones the team has used");
     // - a clause that names the noun before it ("we call the workers") has an object, as one whose verb calls a tool has
     //   ("and on the next turn it calls the tool again"), so only two prepositions that share their object keep it there:
-    //   better "It copies the data it gets / to and between the machines / we call the workers.".
+    //   better "It copies the data it gets / to and between the machines / we call the workers.";
+    // - a preposition that says when before a count of how often is a particle only after the verbs of a list, so a verb
+    //   no list names loses it: better "The old worker keels over / as many as three nights a week.".
     ['a clause whose subject a determiner opens, after a preposition a relative clause leaves (a review)', 'Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks', 'to or without a doubt the call will fail.']],
     ['two prepositions joined before a noun that a clause names (a review)', 'It copies the data it gets to and between the machines we call the workers.', ['It copies the data it gets to', 'and between the machines', 'we call the workers.']],
+    ['a particle that says when before a count of how often, after a verb no list names (a probe)', 'The old worker keels over as many as three nights a week.', ['The old worker keels', 'over as many as three nights a week.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
