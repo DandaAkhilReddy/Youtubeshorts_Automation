@@ -1416,7 +1416,7 @@ describe('the caption track: where a line ends', () => {
  * What the cutter still does less well than a person would: each sentence as it is cut now, with the lines that would
  * read better and why the rules do not reach them. A change to the cutter that moves one of them fails here; read the new
  * lines, and move the sentence to the tests above when they read better. An episode is where the channel narrates the
- * sentence; cut here at a word every 0.3 s, each reads as the corpus of the 24 narrations cuts it (the voiced take of
+ * sentence; cut here at a word every 0.3 s, each reads as the corpus of the 36 narrations cuts it (the voiced take of
  * episodes 1 to 6, the estimate at the English voice's pace for the others). The rest come from the reviews of the
  * cutter: the generated probes of the fix6 review, the probes of the fix7 review and those of the fix7 repairs.
  */
@@ -1642,6 +1642,74 @@ describe('the caption track: known limits', () => {
     ['a noun alone as the subject of a clause with no auxiliary, after a preposition a relative clause leaves (a probe)', 'The host checks every server it talks to and at the end users merged all the lists.', ['The host checks every server it talks', 'to and at the end users', 'merged all the lists.']],
     ['an indefinite pronoun cut from its auxiliary (a probe)', 'It copies the data it reads with and without the replicas everyone can read.', ['It copies the data it reads', 'with and without the replicas everyone', 'can read.']],
     ['a long sentence with a comparison cut into fewer lines (a review)', 'The new cache on every node serves stale reads for as long as its followers keep answering when the cluster is under heavy load and the disks are full.', ['The new cache on every node serves stale', 'reads for as long as its followers keep', 'answering when the cluster is under heavy', 'load and the disks are full.']],
+    // From the two reviews of the fifth round. The cutter was landed as five rounds had reviewed it, with no new rule,
+    // list or cost, and mending any of these takes one: for the first four the review measured the change that mends
+    // them, which waits for a round of review to take it in. In shapes that no narration of the channel has:
+    // - after a numbered name ("Plan B", "Option two") or words a clause opens with, "you" or "there" after a verb that
+    //   neither gives, shows nor promises (`GIVES`, `SHOWS`, `PROMISES`) is read as the subject of a clause the verb
+    //   takes, and is cut from it: better "Plan B the vendor built you / will cost twice as much next year.", "Worst
+    //   case the plan Acme built you / will never show up.", "Plan B the team deployed there / had a bug in the retry
+    //   logic." (fix7-captions-r2 cut them so). Reading the words a clause opens with strictly after every verb that
+    //   takes no clause mends most of them, and cuts more sentences like "Step one the server bets you / will" (better
+    //   "bets / you will");
+    // - two prepositions after a relative clause, before a noun that a clause names, keep their object only where the
+    //   pair is in `SHARED_PAIRS`, as "for and against" above does not: better "The proxy sends the traffic it gets / to
+    //   and through the gateways / we call the edge.", "It builds the tools it ships / by and for the teams we call the
+    //   owners." (fix7-captions-r2 cut them so). Sixteen more pairs mend most, and tear "talks / to and within a week" in
+    //   more sentences; "by and for", "for and with" and "with and for" need a rule about what follows the second
+    //   preposition ("by the end", "with that list", "for most teams"), not a list;
+    // - a plural noun that a verb list of `WHEN_PREPOSITIONS` names ("logs", "cuts", "checks"), as the object of the verb
+    //   before it, still takes "on", "over" or "in" for its particle before a count of how often: better "The nightly job
+    //   rotates logs / on as many as three nights a week." ("logs on" reads as the phrasal verb; fix7-captions-r2 cut
+    //   them so). Taking a listed word right after a verb for that verb's object mends them;
+    // - a pronoun right after a verb in its base form, which the cutter cannot tell from a noun, leans on the next word
+    //   as on its verb ("the headroom you / kept"), also where that word is the verb's second object or its complement:
+    //   better "and give it / room every time", "buy you / time every time", "and make it / simple until"
+    //   (fix7-captions-r4 and r2 cut them so). Leaning only on a word in a verb's own form, as all of 13468f8's are
+    //   ("kept", "serves", "reported"), mends them;
+    // - a clause that ends on a phrase of how much ("it helps a lot") or that "that" and a noun open, after a preposition
+    //   a relative clause leaves and a phrase, is no clause of the sentence's own to the cutter, nor is one after "from
+    //   the start", which "to and from" are read to share, the trades c755762 made: better "The host checks every server
+    //   it talks to / and in the end it helps a lot.", "Pick the server the agent talks to / and in the end that server
+    //   drops the call.", "Name the team you report to / and from the start / the agent logs every call."
+    //   (fix7-captions-r4 cut them so);
+    // - after words a clause opens with, "you" after "shows", or after a word of `GIVES` that is a noun ("the open
+    //   issues"), is read as an object where it is the subject of the auxiliary after it: better "Worst case the
+    //   dashboard shows / you will need a bigger cluster.", "Worst case the open issues / you will see are blocking the
+    //   release." (fix7-captions-r4 cut them so, fix7-captions-r2 as now);
+    // - a long sentence with a comparison, cut into fewer lines as above, may break its noun phrases ("blocks new /
+    //   writes", "heavy / load"): fix7-captions-r2 cut "The new cache / on every node blocks new writes for as / long as its
+    //   followers keep answering / when the cluster is under heavy load / and the disks are full.".
+    // And in the narration of the channel, cut so at every pace from 0.75 to 1.15:
+    // - a spoken domain name is three words to the cutter: "dot" leans on neither of its words, as "point" does inside a
+    //   number ("two point oh"), so a cut inside the name costs less than one after the preposition before it: better
+    //   "which point to / example dot com's authoritative server." (d914f61 cut "which point / to example dot com's
+    //   authoritative server.", but ended the two lines before it on "but" and "point");
+    // - "up" is on no list of prepositions, so "up to" before a number or a noun phrase is no preposition of two words, as
+    //   "about to" is (`COMPOUND_PREPOSITIONS`), and a cut before "to" costs what one before any phrase does: better "The
+    //   resolver caches it / for up to three hundred seconds / and hands the IP to your laptop.", "Your browser checks the
+    //   chain / up to a trusted root, the name and dates, / and the signature." (d914f61 cut both worse: "for up to three
+    //   / hundred seconds", "up to a / trusted root", "and the / signature.").
+    ['"you" after a numbered name and a verb no list names (a review)', 'Plan B the vendor built you will cost twice as much next year.', ['Plan B the vendor built', 'you will cost twice as much next year.']],
+    ['"you" after words a clause opens with and a verb no list names (a review)', 'Worst case the plan Acme built you will never show up.', ['Worst case the plan Acme built', 'you will never show up.']],
+    ['"there" as a place after a numbered name and a verb (a review)', 'Plan B the team deployed there had a bug in the retry logic.', ['Plan B the team deployed', 'there had a bug in the retry logic.']],
+    ['"to and through" before a noun that a clause names (a review)', 'The proxy sends the traffic it gets to and through the gateways we call the edge.', ['The proxy sends the traffic it gets to', 'and through the gateways we call the edge.']],
+    ['"by and for" before a noun that a clause names (a review)', 'It builds the tools it ships by and for the teams we call the owners.', ['It builds the tools it ships by', 'and for the teams we call the owners.']],
+    ['"on" after a noun of its verb list, before a count of how often (a review)', 'The nightly job rotates logs on as many as three nights a week.', ['The nightly job rotates logs on', 'as many as three nights a week.']],
+    ['"over" after a noun of its verb list, before a count of how often (a review)', 'The nightly job makes cuts over as many as three nights a week.', ['The nightly job makes cuts over', 'as many as three nights a week.']],
+    ['"in" after a noun of its verb list, before a count of how often (a review)', 'The nightly job runs checks in as many as three nights a week.', ['The nightly job runs checks in', 'as many as three nights a week.']],
+    ['"it" after a verb in its base form, before its second object (a review)', 'Batch the writes to the log and give it room every time the agent calls a tool.', ['Batch the writes to the log and give', 'it room every time the agent calls a tool.']],
+    ['"you" after a verb in its base form, before its second object (a review)', 'Small retries with a short backoff buy you time every time the agent calls a tool.', ['Small retries with a short backoff buy', 'you time every time', 'the agent calls a tool.']],
+    ['"it" after a verb in its base form, before its complement (a review)', 'Start with one small server and make it simple until the next release goes out.', ['Start with one small server and make', 'it simple until the next release goes out.']],
+    ['a clause that ends on a phrase of how much, after a preposition a relative clause leaves (a review)', 'The host checks every server it talks to and in the end it helps a lot.', ['The host checks every server it talks', 'to and in the end it helps a lot.']],
+    ['a clause that "that" and a noun open, after a preposition a relative clause leaves (a review)', 'Pick the server the agent talks to and in the end that server drops the call.', ['Pick the server the agent talks', 'to and in the end', 'that server drops the call.']],
+    ['"from the start" after a preposition a relative clause leaves (a review)', 'Name the team you report to and from the start the agent logs every call.', ['Name the team you report', 'to and from the start', 'the agent logs every call.']],
+    ['"you" after "shows", after words a clause opens with (a review)', 'Worst case the dashboard shows you will need a bigger cluster.', ['Worst case the dashboard shows you', 'will need a bigger cluster.']],
+    ['"you" after a word of GIVES that is a noun, after words a clause opens with (a review)', 'Worst case the open issues you will see are blocking the release.', ['Worst case the open issues you', 'will see are blocking the release.']],
+    ['a long sentence with a comparison cut into fewer lines that break its noun phrases (a review)', 'The new cache on every node blocks new writes for as long as its followers keep answering when the cluster is under heavy load and the disks are full.', ['The new cache on every node blocks new', 'writes for as long as its followers keep', 'answering when the cluster is under heavy', 'load and the disks are full.']],
+    ['a spoken domain name cut at its "dot" (episode 30)', "The root doesn't know the address, but points to the dot com servers, which point to example dot com's authoritative server.", ["The root doesn't know the address,", 'but points to the dot com servers,', 'which point to example dot', "com's authoritative server."]],
+    ['"up to" cut before its number (episode 30)', 'The resolver caches it for up to three hundred seconds and hands the IP to your laptop.', ['The resolver caches it for up', 'to three hundred seconds', 'and hands the IP to your laptop.']],
+    ['"up to" cut before its noun phrase (episode 32)', 'Your browser checks the chain up to a trusted root, the name and dates, and the signature.', ['Your browser checks the chain up', 'to a trusted root, the name and dates,', 'and the signature.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
