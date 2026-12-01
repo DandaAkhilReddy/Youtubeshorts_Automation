@@ -584,6 +584,112 @@ describe('reviewStoryboard', () => {
     expect(pause(across(nowSpread, nowFailure))).toBeGreaterThan(pause(across(spread, failure)) + 0.25);
   });
 
+  it('asks a narration long enough that its pauses are short for lengths that still end its still stretches once the pauses grow', () => {
+    // This Hindi is so long that the timeline lays out short pauses between its scenes. Two of its stretches with nothing
+    // new on screen are bounded by no marker that can move: from the last send of "calls", at 50% of it, to the picture
+    // of "fill", which is half of "calls" and the hold before that picture; and from the picture of "tail" to its first
+    // send, at 40% of it, which is the pause before its first word and 40% of the scene. Saying a scene more briefly
+    // leaves more spare time to share out between scenes, and both pauses grow, up to the longest the timeline lays out
+    // (0.35 s and 0.6 s): counted as they are now, the lengths asked for would leave each stretch still for too long.
+    const POOL = {
+      en: 'the request moves on to the next server and waits there while the others keep working on theirs'.split(' '),
+      hi: 'request अगले server पर जाती है और वहाँ थोड़ी देर रुकती है जबकि बाक़ी अपना काम करते रहते हैं'.split(' '),
+    };
+    const END = {en: '.', hi: '।'} as const;
+    /** At least `chars` characters of narration, the pool's words over and over, with markers on the words given. */
+    const words = (language: 'en' | 'hi', chars: number, markers: Record<number, string> = {}): string => {
+      const said: string[] = [];
+      for (let size = 0; size < chars || said.length === 0; size += Array.from(said[said.length - 1]!).length + 1) said.push(POOL[language][said.length % POOL[language].length]!);
+      for (const [at, cue] of Object.entries(markers)) said[Number(at)] = `{${cue}}${said[Number(at)]}`;
+      return `${said.join(' ')}${END[language]}`;
+    };
+    /** Narration that only adds length: its markers, `count` of them, spread over it, each with a send. */
+    const busy = (language: 'en' | 'hi', prefix: string, count: number): {text: string; cues: string[]} => {
+      const length = words(language, 125).split(' ').length;
+      const markers = Object.fromEntries(Array.from({length: count}, (_, k) => [Math.floor((k * length) / count), `${prefix}${k + 1}`]));
+      return {text: words(language, 125, markers), cues: Object.values(markers)};
+    };
+    const two = {type: 'diagram', rows: [['p', 'q']], nodes: [{id: 'p', kind: 'client', label: 'App'}, {id: 'q', kind: 'server', label: 'API'}], edges: [{from: 'p', to: 'q'}]};
+    const stacked = {type: 'diagram', rows: [['x'], ['y']], nodes: [{id: 'x', kind: 'database', label: 'DB'}, {id: 'y', kind: 'cache', label: 'Cache'}], edges: [{from: 'x', to: 'y'}]};
+    const three = {
+      type: 'diagram',
+      rows: [['u', 'v', 'w']],
+      nodes: [{id: 'u', kind: 'user', label: 'User'}, {id: 'v', kind: 'loadbalancer', label: 'LB'}, {id: 'w', kind: 'server', label: 'Server'}],
+      edges: [{from: 'u', to: 'v'}, {from: 'v', to: 'w'}],
+    };
+    const sends = (at: readonly string[], path: string[]) => at.map((cue) => ({at: cue, do: 'send', path}));
+    const [fill, fill2] = [busy('en', 'f', 4), busy('en', 'g', 4)];
+    const hindi = {
+      calls:
+        'App API को एक request भेजता है, और API उसका जवाब तुरंत देता है। फिर app एक और request भेजता है, और API फिर से जवाब देता है, बिना रुके, बिना थके, पूरे दिन, बार बार, लगातार, हर user के लिए।',
+      fill: busy('hi', 'f', 4).text,
+      fill2: busy('hi', 'g', 4).text,
+      tail: words('hi', 240, {26: 't1', 32: 't2'}),
+      store: words('hi', 120, {0: 's1', 8: 's2'}),
+    };
+    type Said = typeof hindi;
+    const long = (hi: Said): Storyboard =>
+      storyboardSchema.parse({
+        schemaVersion: 1,
+        topicId: 'long-pause',
+        title: 'Long Pause',
+        kicker: 'Probe',
+        hook: 'One probe. Short pauses.',
+        youtube: {
+          en: {title: 'Long pause probe', description: 'Probe.', tags: ['probe'], hashtags: ['#probe']},
+          hi: {title: 'Long pause probe', description: 'Probe.', tags: ['probe'], hashtags: ['#probe']},
+        },
+        scenes: [
+          {
+            id: 'calls',
+            visual: {...two, steps: sends(['@5%', '@15%', '@30%', '@50%'], ['p', 'q'])},
+            narration: {en: 'The app sends a request to the API, and the API answers it right away. Then it sends one more request.', hi: hi.calls},
+          },
+          {id: 'fill', visual: {...stacked, steps: sends(fill.cues, ['x', 'y'])}, narration: {en: fill.text, hi: hi.fill}},
+          {id: 'fill2', visual: {...two, steps: sends(fill2.cues, ['p', 'q'])}, narration: {en: fill2.text, hi: hi.fill2}},
+          {id: 'tail', visual: {...three, steps: sends(['@40%', 't1', 't2'], ['u', 'v', 'w'])}, narration: {en: words('en', 150, {13: 't1', 19: 't2'}), hi: hi.tail}},
+          {id: 'store', visual: {...stacked, steps: sends(['s1', 's2'], ['x', 'y'])}, narration: {en: words('en', 120, {0: 's1', 8: 's2'}), hi: hi.store}},
+        ],
+      });
+    /** What the review asks of the Hindi of a scene to end a still stretch: say all of it in at most this many seconds. */
+    const asked = (hi: Said): Record<string, number> =>
+      Object.fromEntries(
+        formatFindings(reviewStoryboard(long(hi), {languages: ['en', 'hi']}).findings)
+          .split('\n')
+          .filter((line) => line.includes('in Hindi, nothing new happens'))
+          .flatMap((line) => [...line.matchAll(/Say all of "(\w+)" more briefly, in (\d+\.\d) seconds or less/g)].map((match) => [match[1]!, Number(match[2])])),
+      );
+    const timing = (hi: Said) => estimateTiming(long(hi), 'hi');
+    const saidIn = (hi: Said, scene: keyof Said): number => {
+      const says = timing(hi).scenes[Object.keys(hindi).indexOf(scene)]!;
+      return says.end - says.start;
+    };
+    const before = asked(hindi);
+    expect(Object.keys(before).sort()).toEqual(['calls', 'tail']);
+    // As said now: the hold before the picture of "fill" and the pause from the picture of "tail" to its first word are short.
+    const hold = (hi: Said): number => sceneStartSeconds(timing(hi), 1) - timing(hi).scenes[0]!.end;
+    const preRoll = (hi: Said): number => timing(hi).scenes[3]!.start - sceneStartSeconds(timing(hi), 3);
+    expect(hold(hindi)).toBeLessThan(0.3);
+    expect(preRoll(hindi)).toBeLessThan(0.3);
+
+    for (const scene of ['calls', 'tail'] as const) {
+      const most = before[scene]!;
+      expect(most).toBeLessThan(saidIn(hindi, scene));
+      // Followed to the letter: the last words of the scene left out (never one with a marker) until it is said in the
+      // seconds named, then the shortest of words put back while it still is, so that it is said in as nearly those
+      // seconds as words allow. The stretch ends, every pause grown as long as the timeline lays it out.
+      const sentence = (said: readonly string[]): string => `${said.join(' ').replace(/[,।]+$/, '')}।`;
+      const kept = hindi[scene].split(' ');
+      const say = (said: readonly string[]): number => saidIn({...hindi, [scene]: sentence(said)}, scene);
+      while (say(kept) > most) kept.splice(kept.findLastIndex((word) => !word.includes('{')), 1);
+      while (say([...kept, 'न']) <= most) kept.push('न');
+      const followed = {...hindi, [scene]: sentence(kept)};
+      expect(saidIn(followed, scene), scene).toBeGreaterThan(most - 0.2);
+      expect(asked(followed)[scene], scene).toBeUndefined();
+      expect(scene === 'calls' ? hold(followed) : preRoll(followed), scene).toBeGreaterThan(scene === 'calls' ? 0.34 : 0.59);
+    }
+  });
+
   it('names both markers of a stretch that runs into a later scene when both can move, with the scene of the other one', () => {
     // As above, and the Hindi of "failure" also puts its {one} on the last word of its sentence.
     const board = carriedIntoFailure();
