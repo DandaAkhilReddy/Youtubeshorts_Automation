@@ -43,7 +43,7 @@
           {
             "id": "schema",
             "kind": "gateway",
-            "label": "Schema Check",
+            "label": "Schema Fit",
             "sub": "level 1",
             "color": "cyan",
             "hidden": true
@@ -168,7 +168,7 @@
           {
             "id": "schema",
             "kind": "gateway",
-            "label": "Schema Check",
+            "label": "Schema Fit",
             "sub": "level 1",
             "color": "cyan",
             "hidden": true
@@ -307,7 +307,7 @@
           {
             "id": "schema",
             "kind": "gateway",
-            "label": "Schema Check",
+            "label": "Schema Fit",
             "sub": "level 1",
             "color": "cyan"
           },
@@ -436,7 +436,7 @@
           {
             "id": "schema",
             "kind": "gateway",
-            "label": "Schema Check",
+            "label": "Schema Fit",
             "sub": "level 1",
             "color": "cyan"
           },

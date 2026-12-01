@@ -10,7 +10,7 @@ import {validateStoryboard, type Issue} from '../../src/core/validate';
 import {loadConfig} from '../../src/pipeline/config';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design/sketch/Wire';
-import {badgeBox} from '../../src/video/kit/card';
+import {badgeBox, fitCardText} from '../../src/video/kit/card';
 import {angleOn, arrowHeadCorners, distanceToSegment, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
 import {unit} from '../../src/video/kit/seed';
 import {HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
@@ -94,6 +94,55 @@ describe('lintStoryboard: diagrams', () => {
   it('warns when one long label drags every label of the scene down', () => {
     const found = warnings(fourTools(['search', 'Orchestrator', 'refund', 'Grader']));
     expect(found.join('\n')).toMatch(/every label in this scene is drawn at \d+ px because "Orchestrator" has so little room/);
+  });
+
+  it('warns when a label takes two lines beside one that a card could break as well and does not', () => {
+    // Episode 21's row of checks: at the size the scene shares, "Schema Check" is too long for a line of its box and is
+    // broken alone, while "Value Check" beside it, which could be broken the same way, stays whole.
+    const checks = (label: string): Visual => ({
+      type: 'diagram',
+      rows: [['task', 'llm'], ['name'], ['schema', 'value']],
+      nodes: [
+        {id: 'task', kind: 'file', label: 'Eval Task', sub: 'refund 42, $30'},
+        {id: 'llm', kind: 'llm', label: 'LLM'},
+        {id: 'name', kind: 'gateway', label: 'Name Check'},
+        {id: 'schema', kind: 'gateway', label, sub: 'level 1'},
+        {id: 'value', kind: 'gateway', label: 'Value Check', sub: 'level 2'},
+      ],
+      edges: [
+        {from: 'task', to: 'llm'},
+        {from: 'llm', to: 'name'},
+        {from: 'name', to: 'schema'},
+        {from: 'schema', to: 'value'},
+      ],
+    });
+    expect(warnings(checks('Schema Check'))).toEqual([
+      'scenes[0].visual.nodes[3]: "Schema Check" takes two lines while "Value Check" next to it takes one. Shorten it to about 10 characters so it fits on one line too.',
+    ]);
+    // A label of the length it advises keeps every label of the scene on one line.
+    expect(lint(checks('Schema Fit'))).toEqual([]);
+  });
+
+  it('says nothing of a label broken alone in its row, or beside labels a card cannot break', () => {
+    const balancer = (rows: string[][]): Extract<Visual, {type: 'diagram'}> => ({
+      type: 'diagram',
+      rows,
+      nodes: [
+        {id: 'users', kind: 'user', label: 'Users'},
+        {id: 'api', kind: 'service', label: 'Orders API'},
+        {id: 'lb', kind: 'loadbalancer', label: 'Load Balancer'},
+        {id: 's1', kind: 'server', label: 'Server 1'},
+        {id: 's2', kind: 'server', label: 'Server 2'},
+      ],
+    });
+    // "Orders API" stays whole in the row above; "Server 1" is never broken, since it would leave "1" alone on a line.
+    for (const rows of [[['users', 'api'], ['lb'], ['s1', 's2']], [['users', 'api'], ['lb', 's1', 's2']]]) {
+      const visual = balancer(rows);
+      const layout = layoutDiagram({...visual, steps: []}, STAGE);
+      const box = layout.boxes.lb!;
+      expect(fitCardText('Load Balancer', box.w, undefined, {labelMax: layout.labelSize, height: box.h}).label.lines, rows.join(' / ')).toEqual(['Load', 'Balancer']);
+      expect(lint(visual), rows.join(' / ')).toEqual([]);
+    }
   });
 
   it('reports boxes that overlap on a crowded circle', () => {
@@ -1392,6 +1441,26 @@ describe('lintStoryboard: sequences, rings and logs', () => {
     });
     expect(warnings(ring(22)).join('\n')).toMatch(/nodes\[1\]: two ring nodes are only 12 degrees apart/);
     expect(lint(ring(110))).toEqual([]);
+  });
+
+  it('warns when a lane name takes two lines beside one that a card could break as well and does not', () => {
+    // The review fixture's first scene: "Search index" is too long for a line of its block even at the smallest size.
+    const log = (third: string): Visual => ({
+      type: 'log',
+      lanes: [
+        {id: 'store', kind: 'database', label: 'Orders store'},
+        {id: 'proj', kind: 'service', label: 'projection-a'},
+        {id: 'search', kind: 'cache', label: third},
+        {id: 'audit', label: 'audit-log-eu'},
+      ],
+      capacity: 8,
+      steps: [{at: '@start', do: 'append', lane: 'store', text: 'x=1'}],
+    });
+    const breaks = (visual: Visual): string[] => warnings(visual).filter((warning) => warning.includes('takes two lines'));
+    expect(breaks(log('Search index'))).toEqual([
+      expect.stringMatching(/^scenes\[0\]\.visual\.lanes\[2\]: "Search index" takes two lines while "Orders store" next to it takes one\. Shorten it to about \d+ characters so it fits on one line too\.$/),
+    ]);
+    expect(breaks(log('Search'))).toEqual([]);
   });
 
   it('warns when a long log leaves its entries too small', () => {

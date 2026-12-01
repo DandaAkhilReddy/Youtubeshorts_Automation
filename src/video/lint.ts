@@ -21,7 +21,7 @@ import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type Resolved
 import type {SequenceVisual, Storyboard} from '../core/storyboard';
 import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
-import {BADGE, CARD, badgeBox, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
+import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
@@ -105,6 +105,32 @@ function checkCard(what: string, label: string, sub: string | undefined, box: Bo
   }
 }
 
+/** A card the way it is drawn: its texts, its box, whether it is fitted to the height of its box as NodeCard fits it, and where it is reported. */
+type DrawnCard = {id: string; label: string; sub?: string; box: Box; tall: boolean; path: string};
+
+/**
+ * Labels drawn next to each other that break differently: one set on two lines while another, which a card could
+ * break the same way, stays on one. Cards drawn together share one size so that similar labels break alike
+ * (`sharedLabelSize`), but a label a little too long for the line the others fit on is broken alone, and its box
+ * then stands apart from theirs: its label a line taller, its icon smaller. Said once for each such label, with the
+ * length that keeps it on one line at that size.
+ */
+function checkBreaks(cards: readonly DrawnCard[], labelMax: number, add: Add): void {
+  const set = cards.map((card) => ({card, text: fitCardText(card.label, card.box.w, card.sub, {labelMax, height: card.tall ? card.box.h : undefined}).label}));
+  const said = new Set<string>();
+  for (const {card, text} of set) {
+    if (text.lines.length < 2 || said.has(card.label)) continue;
+    const whole = [...new Set(set.filter((other) => other.card.id !== card.id && other.text.lines.length === 1 && canBreak(other.card.label)).map((other) => other.card.label))];
+    if (whole.length === 0) continue;
+    said.add(card.label);
+    add(
+      'warning',
+      card.path,
+      `${quote(card.label)} takes two lines while ${listOf(whole.map(quote))} next to it ${whole.length === 1 ? 'takes' : 'take'} one. Shorten it to about ${plural(roomFor(card.label, card.box.w - CARD.inset, text.fontSize, 'latin'), 'character')} so it fits on one line too.`,
+    );
+  }
+}
+
 /** The label of a scene that has the least room, which is the one that sets the size of all of them. */
 function tightestLabel(visual: ResolvedDiagram, layout: DiagramLayout): {id: string; label: string} {
   return nodeTexts(visual)
@@ -151,6 +177,11 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect
     if (!box || seen.has(key)) continue;
     seen.add(key);
     checkCard('label', label, sub, box, layout.labelSize, add, where(id));
+  }
+  // Labels side by side that break differently: row by row, and on a circle all of them.
+  for (const row of visual.layout === 'circle' ? [visual.rows.flat()] : visual.rows) {
+    const cards = nodeTexts(visual).filter(({id}) => row.includes(id) && layout.boxes[id]);
+    checkBreaks(cards.map(({id, label, sub}) => ({id, label, sub, box: layout.boxes[id]!, tall: true, path: where(id)})), layout.labelSize, add);
   }
   if (layout.labelSize < COMFORTABLE_LABEL) {
     const tightest = tightestLabel(visual, layout);
@@ -604,6 +635,11 @@ function lintSequence(raw: SequenceVisual, visual: ResolvedSequence, stage: Rect
       add('warning', `${path}.actors[${index}]`, `${quote(actor.label)} is a lock, which is drawn in red, so its messages look like failures. Give it a "color".`);
     }
   }
+  checkBreaks(
+    visual.actors.flatMap((actor, index) => (layout.boxes[actor.id] ? [{id: actor.id, label: actor.label, box: layout.boxes[actor.id]!, tall: true, path: `${path}.actors[${index}]`}] : [])),
+    layout.labelSize,
+    add,
+  );
   if (layout.labelSize < COMFORTABLE_LABEL) {
     add('warning', `${path}.actors`, `actor labels are drawn at ${Math.round(layout.labelSize)} px to fit ${visual.actors.length} of them side by side. Shorter labels can be larger.`);
   }
@@ -628,6 +664,11 @@ function lintRing(visual: ResolvedRing, stage: Rect, path: string, add: Add): vo
     const box = layout.nodes[node.id];
     if (box) checkCard('node label', node.label, undefined, box, layout.labelSize, add, `${path}.nodes[${index}]`);
   }
+  checkBreaks(
+    visual.nodes.flatMap((node, index) => (layout.nodes[node.id] ? [{id: node.id, label: node.label, box: layout.nodes[node.id]!, tall: true, path: `${path}.nodes[${index}]`}] : [])),
+    layout.labelSize,
+    add,
+  );
   // Nodes that hash close together are drawn eased apart, which stretches the ring around them.
   const positions = visual.nodes.map((node, index) => ({index, pos: node.pos})).sort((a, b) => a.pos - b.pos);
   for (let i = 0; i < positions.length && positions.length > 1; i++) {
@@ -645,6 +686,12 @@ function lintLog(visual: ResolvedLog, stage: Rect, path: string, add: Add): void
     const box = layout.cards[index];
     if (box) checkCard('lane label', lane.label, undefined, box, layout.labelSize, add, `${path}.lanes[${index}]`);
   }
+  // A lane with a kind is drawn by NodeCard, fitted to its block's height; one without by LaneLabel, which is not.
+  checkBreaks(
+    visual.lanes.flatMap((lane, index) => (layout.cards[index] ? [{id: lane.id, label: lane.label, box: layout.cards[index]!, tall: lane.kind !== undefined, path: `${path}.lanes[${index}]`}] : [])),
+    layout.labelSize,
+    add,
+  );
   if (layout.entryFont < TYPE.small) {
     add(
       'warning',

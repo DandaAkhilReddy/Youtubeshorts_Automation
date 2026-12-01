@@ -71,6 +71,9 @@ function halves(label: string): [string, string] | null {
   return split < 0 ? null : [label.slice(0, split), label.slice(split + 1)];
 }
 
+/** Whether a card can set this label on two lines: it has a space worth breaking it at. */
+export const canBreak = (label: string): boolean => halves(label) !== null;
+
 type LabelRoom = {
   /** Largest size at which the label fits on one line, and no smaller than the smallest readable size. */
   oneLine: number;
