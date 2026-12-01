@@ -195,6 +195,8 @@ const IRREGULAR_VERBS = wordSet('gave given sent told kept held found made broug
 
 /** A word that ends a clause: with a comma, a semicolon or a colon, or a dash typed after it. */
 const CLAUSE_END = /[,;:–—-]$/u;
+/** A word that ends a statement inside a sentence, more firmly than a comma: with a colon or a semicolon after it. */
+const ENDS_STATEMENT = /[:;]$/u;
 const SENTENCE_END = /[.?!।]$/u;
 /** A word with punctuation or a sign typed after it ("server two,", "AI:"). */
 const PUNCTUATED = /[\p{P}\p{S}]$/u;
@@ -480,10 +482,13 @@ function leansOn(units: readonly TimedWord[], at: number, language: Language): b
  * English a cue of one or two words that starts or ends inside a clause ("spread / their data.", "Every write / to a
  * replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb and its auxiliary, "भेजता है।", is
  * a phrase of its own), or a clause cut so that one or two of its words stand apart from the rest ("nothing; it
- * replies / with a tool call"), one word worst of all ("a code comes / back, and"). Each cue costs a little, so that a
- * sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues of very different lengths.
+ * replies / with a tool call"), one word worst of all ("a code comes / back, and"). A colon or a semicolon ends a
+ * statement more firmly than a comma, so a cue that runs on past one for only one or two words of what it brings costs a
+ * little more ("in the same order: strict, / good for regression tests", "Which step broke: the model, / the tool, or its
+ * arguments?"). Each cue costs a little, so that a sentence is cut into more cues than it needs only to avoid a bad cut,
+ * and so do cues of very different lengths.
  */
-const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, uneven: 1 / 300} as const;
+const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, runOn: 1, uneven: 1 / 300} as const;
 
 /** What it costs to end a cue before `units[at]`. */
 function cutCost(units: readonly TimedWord[], at: number, language: Language): number {
@@ -527,6 +532,11 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
     if (midClause && [to, to + 1].some((at) => at < n - 1 && endsClause(at))) cost += COST.stranded;
     // One word alone is the worst of those scraps ("a code comes / back, and the client").
     if (midClause && to < n - 1 && endsClause(to)) cost += COST.stranded;
+    // A cue that runs on past a colon or a semicolon for one or two words of what it brings ("or an SSE stream:
+    // progress, / then the result").
+    let colon = -1;
+    for (let at = from; at < to - 1; at++) if (ENDS_STATEMENT.test(units[at]!.text)) colon = at;
+    if (colon >= 0 && to < n && to - 1 - colon <= 2) cost += COST.runOn;
     return cost;
   };
 

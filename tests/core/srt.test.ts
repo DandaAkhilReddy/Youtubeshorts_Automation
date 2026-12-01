@@ -76,6 +76,22 @@ describe('the caption track: where a line ends', () => {
     expect(lines('A lookup is always the same clockwise walk, so any client finds any key.')).toEqual(['A lookup', 'is always the same clockwise walk,', 'so any client finds any key.']);
   });
 
+  it('ends a line at a colon or a semicolon rather than one or two words after it', () => {
+    // As the track cut them (episodes 11, 22, 18 and 20): "or an SSE stream: progress, / then the result", "in the
+    // same order: strict, / good for regression tests.", "Which step broke: the model, / the tool, or its arguments?",
+    // "So make it a test case: the prompt, / plus the tool you expect.".
+    const cuts: Array<[string, string[]]> = [
+      ['The reply is plain JSON, or an SSE stream: progress, then the result, all for that request.', ['The reply is plain JSON, or an SSE stream:', 'progress, then the result,', 'all for that request.']],
+      ['Exact match wants the same calls in the same order: strict, good for regression tests.', ['Exact match wants the same calls', 'in the same order:', 'strict, good for regression tests.']],
+      ['Which step broke: the model, the tool, or its arguments?', ['Which step broke:', 'the model, the tool, or its arguments?']],
+      ['So make it a test case: the prompt, plus the tool you expect.', ['So make it a test case:', 'the prompt, plus the tool you expect.']],
+      // More words of what the colon brings may share its line, rather than leave one or two on a line of their own.
+      ['It writes a tool call: that name, plus arguments shaped by the schema, and your app makes the call.', ['It writes a tool call: that name,', 'plus arguments shaped by the schema,', 'and your app makes the call.']],
+      ['The catch: a new client works, but an old one still sends initialize.', ['The catch: a new client works,', 'but an old one still sends initialize.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps a quantity with its "of" and with what it counts, and "instead" with its "of"', () => {
     // As the track cut them: "but none / of their code," (episode 15, how-model-picks-tool), "The July twenty
     // twenty-six / spec drops all three." (mcp-initialize-handshake) and "search orders instead / of get order."
