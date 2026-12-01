@@ -387,7 +387,9 @@ describe('the caption track: where a line ends', () => {
       ['Much later the server decides it will drop the call and retry it.', ['Much later the server decides', 'it will drop the call and retry it.']],
       ['Very often the server decides it will drop the call and retry it.', ['Very often the server decides', 'it will drop the call and retry it.']],
       ['Earlier the server decided it would drop the call and retry it.', ['Earlier the server decided', 'it would drop the call and retry it.']],
+      ['Right away the client decides it will drop the call and retry it.', ['Right away the client decides', 'it will drop the call and retry it.']],
       ['A minute later the server decides it will drop the call and retry it.', ['A minute later the server decides', 'it will drop the call and retry it.']],
+      ['An hour ago the server decided it would drop the call and retry it.', ['An hour ago the server decided', 'it would drop the call and retry it.']],
       ['All of a sudden the server decides it will drop the call and retry it.', ['All of a sudden the server decides', 'it will drop the call and retry it.']],
       // The last word decides: "Say data" ends on a noun. A determiner makes a noun of any word ("Every note"), and so
       // does a noun in -ly ("Assembly", code the compiler writes) despite its ending.
@@ -454,6 +456,11 @@ describe('the caption track: where a line ends', () => {
       ['The host passes every result along as more servers join the session.', ['The host passes every result along', 'as more servers join the session.']],
       ['The host passes the result along as soon as the server replies.', ['The host passes the result along', 'as soon as the server replies.']],
       ['The replica falls behind yet many reads still go to it.', ['The replica falls behind', 'yet many reads still go to it.']],
+      // The same after a particle other than "behind", which takes any amount as a measure (below).
+      ['The client holds on so much that the server starts to drop its calls.', ['The client holds on', 'so much that the server starts', 'to drop its calls.']],
+      ['The client holds on so more requests time out than before.', ['The client holds on', 'so more requests time out than before.']],
+      ['The client on the old laptop holds on so much, requests start to time out.', ['The client on the old laptop holds on', 'so much, requests start to time out.']],
+      ['The client hangs on yet many reads still go to it.', ['The client hangs on', 'yet many reads still go to it.']],
       // A count of times says how often, and "behind" takes an amount as a measure: as the track cut them while any number
       // after "as many as" was the particle's object, "Every user on the team logs / in as many as five times", "The
       // replica falls / behind as much as two seconds".
@@ -700,10 +707,10 @@ describe('the caption track: where a line ends', () => {
   const PERSONAL = new Set('i we you they he she it'.split(' '));
   /** Words a clause opens with that are no noun, and words in -ly but for the nouns in -ly. */
   const NO_NOUN = new Set(
-    `later earlier sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then right away ago
-    first last soon long far still also already always never once twice more perhaps maybe instead anyway anyhow besides moreover furthermore however
-    therefore thus hence nevertheless nonetheless regardless otherwise indeed elsewhere overall worse better say suppose imagine remember assume
-    consider note picture pretend let's`.split(/\s+/u),
+    `sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then away first last soon long far
+    still also already always never once twice more perhaps maybe instead anyway anyhow besides moreover furthermore however therefore thus hence
+    nevertheless nonetheless regardless otherwise indeed elsewhere overall worse better say suppose imagine remember assume consider note picture
+    pretend let's`.split(/\s+/u),
   );
   /** Words that end a phrase of time, also after a determiner. */
   const TIME_ADVERBS = new Set('later ago earlier sudden'.split(' '));

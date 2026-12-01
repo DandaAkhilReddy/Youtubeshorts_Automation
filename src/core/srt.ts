@@ -158,20 +158,20 @@ const DETERMINERS = wordSet('a an the this that these those my your his her its 
 const FREE_RELATIVES = wordSet('what whatever whoever whichever');
 /**
  * Words a clause opens with that are no noun: adverbs of time, of order and of what the speaker makes of what follows,
- * and the verbs that ask a listener to picture it ("Later the server replies / it cannot find the order", "Say the
+ * and the verbs that ask a listener to picture it ("Sometimes the server decides / it will drop the call", "Say the
  * follower reports / there is a gap", "Nevertheless the agent decides / it can skip"). So are words in -ly ("Usually",
- * "Finally"), but for the nouns in -ly (`NOUNS_IN_LY`). A clause whose first words, with no determiner, end on one of
- * these has its subject after them ("Right now", "Much later", "Very often", "Let's say"); a noun with no determiner
- * before it is a subject as any other ("Data the agent writes there / will be read again", "Say data the agent writes
- * there / will be read").
+ * "Finally"), but for the nouns in -ly (`NOUNS_IN_LY`), and those that end a phrase of time (`TIME_ADVERBS`: "Later").
+ * A clause whose first words, with no determiner, end on one of these has its subject after them ("Right now", "Very
+ * often", "Let's say"); a noun with no determiner before it is a subject as any other ("Data the agent writes there /
+ * will be read again", "Say data the agent writes there / will be read").
  */
 const NO_NOUN_OPENERS = wordSet(`
-  later earlier sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here
-  now then right away ago first last soon long far still also already always never once twice more perhaps maybe instead
-  anyway anyhow besides moreover furthermore however therefore thus hence nevertheless nonetheless regardless otherwise
-  indeed elsewhere overall worse better say suppose imagine remember assume consider note picture pretend let's`);
+  sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then away
+  first last soon long far still also already always never once twice more perhaps maybe instead anyway anyhow besides
+  moreover furthermore however therefore thus hence nevertheless nonetheless regardless otherwise indeed elsewhere overall
+  worse better say suppose imagine remember assume consider note picture pretend let's`);
 const NOUNS_IN_LY = wordSet('reply supply family assembly anomaly ally rally july italy');
-/** Words that end a phrase of time, also after a determiner: "a minute later", "an hour ago", "all of a sudden". */
+/** Words that end a phrase of time, also after a determiner or alone: "a minute later", "an hour ago", "all of a sudden", "later". */
 const TIME_ADVERBS = wordSet('later ago earlier sudden');
 /**
  * Pronouns that wait for their verb like a noun when a relative clause follows them ("anything the agent writes there /
@@ -306,9 +306,9 @@ function relativeClause(units: readonly TimedWord[], from: number, to: number): 
  * of time instead ("each time the host reconnects / it has to list every tool again"), and so does a phrase that ends in
  * "later" or "ago" (`TIME_ADVERBS`: "a minute later the server decides / it will drop the call"). A noun needs no
  * determiner before it ("answers the judge gives", "two tools the host gives", "data the agent writes"), but words that
- * are no noun do not make one (`NO_NOUN_OPENERS`): a clause that opens with them has its subject after them ("Later the
- * server replies / it cannot find the order", "Much later the server decides / it will drop the call", not "replies it /
- * cannot").
+ * are no noun do not make one (`NO_NOUN_OPENERS`): a clause that opens with them has its subject after them ("Sometimes
+ * the server decides / it will drop the call", "Very often the server decides / it will drop the call", not "decides it
+ * / will drop").
  */
 function subjectWaits(units: readonly TimedWord[], at: number): boolean {
   let start = clauseStart(units, at);
