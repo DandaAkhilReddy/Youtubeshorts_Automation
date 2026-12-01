@@ -2,6 +2,9 @@
  * A real caption track (SubRip) built from the voice timing. It is uploaded to
  * YouTube as the video's subtitles, so viewers can switch captions on without
  * anything being drawn over the diagram.
+ *
+ * What the cutter still does less well than a person would is listed, sentence
+ * by sentence with the reason, in the known limits of tests/core/srt.test.ts.
  */
 import {DURATION_SECONDS} from './constants';
 import type {Language} from './languages';

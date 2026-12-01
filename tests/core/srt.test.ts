@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
-import {LANGUAGES} from '../../src/core/languages';
+import {LANGUAGES, type Language} from '../../src/core/languages';
 import {parseNarration} from '../../src/core/narration';
 import {buildCues, type Pause} from '../../src/core/srt';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
@@ -746,6 +746,113 @@ describe('the caption track: where a line ends', () => {
       expect(cues.map((cue) => cue.text).join(' '), language).toBe(storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!).text).join(' '));
       for (const cue of cues) if (cue.text.includes(' ')) expect(Array.from(cue.text).length, `${language} "${cue.text}"`).toBeLessThanOrEqual(42);
     }
+  });
+});
+
+/**
+ * What the cutter still does less well than a person would: each sentence as it is cut now, with the lines that would
+ * read better and why the rules do not reach them. A change to the cutter that moves one of them fails here; read the new
+ * lines, and move the sentence to the tests above when they read better. An episode is where the channel narrates the
+ * sentence; cut here at a word every 0.3 s, each reads as the corpus of the 24 narrations cuts it (the voiced take of
+ * episodes 1 to 6, the estimate at the English voice's pace for the others). The rest come from the reviews of the
+ * cutter: the generated probes of the fix6 review and the probes of the fix7 repairs.
+ */
+describe('the caption track: known limits', () => {
+  const limits: Array<[what: string, sentence: string, now: string[], language?: Language]> = [
+    // 42 characters leave no better cut: "and the model / can't reliably tell data from instructions." (43), "and every app
+    // that speaks MCP, called a host," (45), "and an id, a string or integer, never null." (43), "when the host launches
+    // your server locally," (43), "the server may send progress notifications," (44; the reviewer's hand-made track
+    // for episode 5 reads "While a slow tool runs, / the server may send / progress notifications,").
+    ['a modal and its adverb cut from their verb (episode 17)', "The host adds that result to the model's context, beside your request, and the model can't reliably tell data from instructions.", ['The host adds that result', "to the model's context,", 'beside your request,', "and the model can't reliably", 'tell data from instructions.']],
+    ['an apposition cut from its noun (episode 2)', 'Wrap GitHub once as an MCP server, and every app that speaks MCP, called a host, can use it.', ['Wrap GitHub once as an MCP server,', 'and every app that speaks MCP,', 'called a host, can use it.']],
+    ['"an id" cut from what it is (episode 5)', 'MCP speaks JSON-RPC two point oh: each request has a method, like tools call, and an id, a string or integer, never null.', ['MCP speaks JSON-RPC two point oh:', 'each request has a method,', 'like tools call, and an id,', 'a string or integer, never null.']],
+    ['a subject left at the end of a line after a comma (episode 5)', 'While a slow tool runs, the server may send progress notifications, with a method but no id.', ['While a slow tool runs, the server', 'may send progress notifications,', 'with a method but no id.']],
+    ['a verb cut from its object at 42 characters (episode 8)', "Last, pick a transport: standard IO when the host launches your server locally, Streamable HTTP when it's remote.", ['Last, pick a transport:', 'standard IO when the host launches', 'your server locally,', "Streamable HTTP when it's remote."]],
+    // A verb cut from its object or from the clause it takes where a cut before the verb would read better ("Your LLM
+    // asks / to book a flight", "so the model / fixes the date", "so one stray print there / gives the host a line",
+    // "Server discover / lists its versions"): a cut before a word that starts a phrase costs the same after a verb as
+    // anywhere, and a cut before a verb as much as one between any two words, since a verb in its base form looks like a
+    // noun. A higher cost for a cut between a verb in -s or -ed and a determiner moved other lines for the worse
+    // ("On every model call, / your host sends each tool's name, / description and schema.").
+    ['a verb cut from its first object (episode 6)', 'Each MCP client sends its own server a tools list request, and back come definitions: a name, an input schema, and usually a description.', ['Each MCP client sends', 'its own server a tools list request,', 'and back come definitions:', 'a name, an input schema,', 'and usually a description.']],
+    ['a verb cut from its object (episode 9)', 'Your LLM asks to book a flight for yesterday.', ['Your LLM asks to book', 'a flight for yesterday.']],
+    ['a verb cut from its object (episode 9, again)', 'The host hands the model its text block, which says why, so the model fixes the date and tries again.', ['The host hands the model its text block,', 'which says why, so the model fixes', 'the date and tries again.']],
+    ['a verb cut from its objects (episode 11)', "But standard out is for MCP messages only, so one stray print there gives the host a line it can't parse.", ['But standard out is for MCP messages only,', 'so one stray print there gives', "the host a line it can't parse."]],
+    ['a verb cut from its object (episode 11, again)', 'With standard IO, the host launches the server as a subprocess, writes each message as one line to standard in, and reads replies from standard out.', ['With standard IO, the host launches', 'the server as a subprocess,', 'writes each message', 'as one line to standard in,', 'and reads replies from standard out.']],
+    ['a verb cut from its object (episode 11, a third time)', 'A standard IO server usually serves just the host that launched it; an HTTP server, many at once.', ['A standard IO server usually serves', 'just the host that launched it;', 'an HTTP server, many at once.']],
+    ['a verb cut from its object, which reads as a noun phrase first (episode 12)', 'Server discover lists its versions and capabilities, so the client picks a version.', ['Server discover lists', 'its versions and capabilities,', 'so the client picks a version.']],
+    ['a verb cut from where it puts its object (episode 15)', "It only sees what your app puts in its context: each tool's name, description and input schema.", ['It only sees what your app puts', "in its context: each tool's name,", 'description and input schema.']],
+    ['a verb cut from its object, and a subject from its auxiliary (episode 17)', 'Tool names and descriptions reach the model too, so a hostile server can hide instructions there.', ['Tool names and descriptions reach', 'the model too, so a hostile server', 'can hide instructions there.']],
+    ['the subject of a clause cut from its verb (episode 18)', 'Those same traces are what a tool call eval grades, and the MCP spec says clients should log tool usage for audit.', ['Those same traces', 'are what a tool call eval grades,', 'and the MCP spec says clients', 'should log tool usage for audit.']],
+    ['the subject of an indirect question cut from its verb (episode 22)', 'Precision asks how many of its calls were needed: three of three.', ['Precision asks how many of its calls', 'were needed: three of three.']],
+    ['an object cut from the clause about it (episode 24)', 'They show which two tools the model confuses, and what the prompts asked for: one order by ID.', ['They show which two tools', 'the model confuses,', 'and what the prompts asked for:', 'one order by ID.']],
+    // Every comma ends a clause, also one in a list, before a contrast or after a lead-in: better "and that server offers
+    // / tools, resources and prompts.", "and make your schema clear: / user ID, not user, / and the date format spelled
+    // out.", "from the environment, / but over HTTP, MCP has optional OAuth.", "They're user-controlled: / you pick one,
+    // say, with a slash command.", "If it only says gets data, / and you ask what to wear, / the model may guess.".
+    ['a list cut at one of its commas (episode 3)', 'It talks to exactly one server, and that server offers tools, resources and prompts.', ['It talks to exactly one server,', 'and that server offers tools,', 'resources and prompts.']],
+    ['a contrast cut at its comma (episode 21)', 'Check both levels, and make your schema clear: user ID, not user, and the date format spelled out.', ['Check both levels,', 'and make your schema clear: user ID,', 'not user, and the date format spelled out.']],
+    ['a lead-in cut from its clause (episode 13)', 'A standard IO server just reads keys from the environment, but over HTTP, MCP has optional OAuth.', ['A standard IO server just reads keys', 'from the environment, but over HTTP,', 'MCP has optional OAuth.']],
+    ['a clause pulled onto the line of the colon before it (episode 10)', "They're user-controlled: you pick one, say, with a slash command.", ["They're user-controlled: you pick one,", 'say, with a slash command.']],
+    ['a clause that fits a line cut in two (episode 7)', 'If it only says gets data, and you ask what to wear, the model may guess.', ['If it only says gets data, and you ask', 'what to wear, the model may guess.']],
+    // "And" joins words the way it joins clauses for the cutter: better "One idea gives you / both scale and high
+    // availability,", "and the server checks / the version and client capabilities in it,", "a description that says /
+    // when to use it and when not,".
+    ['a pair cut at its "and" (episode 1)', 'One idea gives you both scale and high availability, and that is why a load balancer sits in front of almost every large system.', ['One idea gives you both scale', 'and high availability,', 'and that is why a load balancer sits', 'in front of almost every large system.']],
+    ['a pair of clauses cut at its "and" (episode 15)', 'So give each tool a clear name, a description that says when to use it and when not, and unambiguous parameters, like order ID, not order.', ['So give each tool a clear name,', 'a description that says when to use it', 'and when not, and unambiguous parameters,', 'like order ID, not order.']],
+    ['an object cut at its "and" (episode 12)', 'Each request carries a meta field, and the server checks the version and client capabilities in it, then answers, so servers can be stateless.', ['Each request carries a meta field,', 'and the server checks the version', 'and client capabilities in it,', 'then answers, so servers can be stateless.']],
+    // A phrase cut from the phrase it belongs to: better "OpenAI's guide suggests / under twenty tools at a time, / as a
+    // soft target.", "and show sensitive calls in full / and ask you first.", "Start small: twenty to fifty tasks /
+    // drawn from real failures." ("drawn" is in no verb form the cutter knows); "and each model call / and tool call in
+    // it is a span." would split the subject ("and each model call and tool call in it is a span." is 50 characters), so
+    // the predicate stands alone.
+    ['"at a time" cut from what it qualifies (episode 16)', "OpenAI's guide suggests under twenty tools at a time, as a soft target.", ["OpenAI's guide suggests under twenty tools", 'at a time, as a soft target.']],
+    ['"in full" cut from its verb (episode 17)', 'Defend in the host: validate tool results, give each server least privilege, and show sensitive calls in full and ask you first.', ['Defend in the host: validate tool results,', 'give each server least privilege,', 'and show sensitive calls', 'in full and ask you first.']],
+    ['a participle cut from its phrase (episode 19)', 'Start small: twenty to fifty tasks drawn from real failures.', ['Start small: twenty to fifty tasks drawn', 'from real failures.']],
+    ['a predicate alone on a short line (episode 18)', 'A trace covers one request, and each model call and tool call in it is a span.', ['A trace covers one request,', 'and each model call and tool call in it', 'is a span.']],
+    ['a relative clause cut from its "whatever" (a fixture)', 'Whatever has been synced to disk survives a crash.', ['Whatever has been synced', 'to disk survives a crash.']],
+    // A line may still run on past a colon into the next clause where the line more it takes would cost more: better
+    // "The answer surprised us: / the slow part was the cache / and not the model.".
+    ['a line run on past a colon (a probe)', 'The answer surprised us: the slow part was the cache and not the model.', ['The answer surprised us: the slow part', 'was the cache and not the model.']],
+    // From the fix6 review's open findings 3, 4 and 6 (low), and what remains of findings 2 and 5, in shapes that no
+    // narration of the channel has:
+    // - a numbered name after an article and an adjective is read as a count, as in "the slow follower two more seconds":
+    //   better "The crashed replica three / never acknowledged";
+    // - "token" is not among the nouns a number names, a capital "A" is taken for the article, and a number leans on
+    //   "and", "to", "in" or "or" before another even where it ends a name: better "Worker A gets token thirty three /
+    //   and two seconds later";
+    // - names() still tests !verbLike for the word before a numbered noun, which never decides: past an article that
+    //   word is no verb anyway;
+    // - a clause of time whose verb is no auxiliary, two modifiers before a noun of time, and a preposition left at the
+    //   end of a relative clause before "often" are cut inside: better "The last time the cache restarted / it took",
+    //   "Every single time the agent calls the tool / it has to wait", "The whole time the leader was down / it kept",
+    //   "to choose from / often picks", "The very first time the client signs in / it has to approve";
+    // - a preposition left at the end of a relative clause before "too" is still read as one with an object: better
+    //   "Each replica the leader writes to too / needs its own token";
+    // - in Hindi and Telugu, a converb (-कर, -ి) is cut from its object after a postposition: better "Host उसे
+    //   conversation में जोड़कर / LLM को फिर से call करता है।".
+    ['a numbered name read as a count after an adjective (finding 3)', 'The crashed replica three never acknowledged the last entry it was sent.', ['The crashed replica', 'three never acknowledged', 'the last entry it was sent.']],
+    ['a numbered name cut before a range word (finding 4)', 'Worker A gets token thirty three and two seconds later its runtime freezes.', ['Worker A gets token', 'thirty three and two seconds later', 'its runtime freezes.']],
+    ['a clause of time whose verb is no auxiliary (finding 6)', 'The last time the cache restarted it took ten minutes to warm up again.', ['The last time the cache restarted it', 'took ten minutes to warm up again.']],
+    ['a clause of time with two modifiers before its noun (finding 6)', 'Every single time the agent calls the tool it has to wait a full second.', ['Every single time the agent calls', 'the tool it has to wait a full second.']],
+    ['a clause of time cut before its verb (finding 6)', 'The whole time the leader was down it kept the old lease in memory.', ['The whole time the leader', 'was down it kept the old lease in memory.']],
+    ['a clause of time with "very first" (finding 6)', 'The very first time the client signs in it has to approve the scopes.', ['The very first time the client signs in it', 'has to approve the scopes.']],
+    ['a stranded preposition before "often" (finding 6)', 'An agent with so many tools to choose from often picks the wrong one.', ['An agent with so many tools to choose', 'from often picks the wrong one.']],
+    ['a stranded preposition before "too" (finding 2)', 'Each replica the leader writes to too needs its own token before it can answer.', ['Each replica the leader writes', 'to too needs its own token', 'before it can answer.']],
+    ['a Hindi converb cut from its object (finding 6, episode 4)', 'Host उसे conversation में जोड़कर LLM को फिर से call करता है।', ['Host उसे conversation में', 'जोड़कर LLM को फिर से call करता है।'], 'hi'],
+    ['a Telugu converb cut from its object (finding 6, episode 4)', 'Host దాన్ని conversation లో కలిపి LLM ని మళ్లీ call చేస్తుంది.', ['Host దాన్ని conversation లో', 'కలిపి LLM ని మళ్లీ call చేస్తుంది.'], 'te'],
+  ];
+  it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
+    expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
+  });
+
+  it('leaves a line up for 0.7 to 0.8 s where the estimate gives no pause, which a real take usually does', () => {
+    // At the estimate's pace for the English voice, "Next run," (episode 23) is up 0.70 s and "No result," (episode 9)
+    // 0.77 s: long enough by MIN_CUE_SECONDS, short by the 0.8 s a reader would like. A take's pause after the comma
+    // lengthens them.
+    const at = (text: string): string[] => buildCues(spoken(text, 0.35)).map((cue) => cue.text);
+    expect(at('Next run, the agent also says it arrives Friday.')).toEqual(['Next run,', 'the agent also says it arrives Friday.']);
+    expect(at('No result, just a JSON-RPC error with a code.')).toEqual(['No result,', 'just a JSON-RPC error with a code.']);
   });
 });
 
