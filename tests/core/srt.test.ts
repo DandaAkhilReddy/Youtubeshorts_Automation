@@ -338,6 +338,21 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('reads a first word that is no noun, such as "Later" or "Say", as no subject that waits for its verb', () => {
+    // As the track cut them while a noun with no determiner made a subject wait whatever it was: "Later the server replies
+    // it / cannot find the order", "Say the follower reports there / is a gap". Only a plural or a number makes such a
+    // subject ("Answers the judge gives you / will sometimes be wrong", "Two tools the host gives it / will look", above).
+    const cuts: Array<[string, string[]]> = [
+      ['Later the server replies it cannot find the order you asked about.', ['Later the server replies it cannot find', 'the order you asked about.']],
+      ['Finally the host decides it can show you the answer from the tool.', ['Finally the host decides it can show you', 'the answer from the tool.']],
+      ['Usually the agent realizes it has called the wrong tool too late.', ['Usually the agent realizes', 'it has called the wrong tool too late.']],
+      ['Sometimes the server decides it will drop the call and retry later.', ['Sometimes the server decides', 'it will drop the call and retry later.']],
+      ['Say the model decides it can skip the weather tool and just guess the answer.', ['Say the model decides', 'it can skip the weather tool', 'and just guess the answer.']],
+      ['Say the follower reports there is a gap in its log after the crash.', ['Say the follower reports there is a gap', 'in its log after the crash.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('leaves "there" before an auxiliary to start a clause, but not after a verb whose subject waits for that auxiliary', () => {
     expect(lines('The data you keep there is gone the moment the process restarts.')).toEqual(['The data you keep there is gone', 'the moment the process restarts.']);
     // As the track cut them while every "there" not after a preposition was a subject: "Every byte the server writes /
@@ -551,6 +566,7 @@ describe('the caption track: where a line ends', () => {
   const INDEFINITES = new Set('anything everything something nothing anyone everyone someone anybody everybody somebody nobody'.split(' '));
   const QUANTITIES = new Set('none some all each one most any many few several both either neither half'.split(' '));
   const PERSONAL = new Set('i we you they he she it'.split(' '));
+  const ADVERBS_IN_S = new Set('sometimes always perhaps besides afterwards nowadays towards backwards forwards upwards downwards outwards indoors outdoors overseas'.split(' '));
   /** Words a relative clause starts with: a determiner or a pronoun as its subject, or a relative pronoun. */
   const RELATIVE = new Set([...DETERMINERS, ...'which who whom whose i we you they he she it'.split(' ')]);
   /** Auxiliaries whose next word is a verb ("will send", "has given"). */
@@ -623,6 +639,9 @@ describe('the caption track: where a line ends', () => {
       const head = end;
       while (end < at && noun(words[end]) && (!verb(words, end) || RELATIVE.has(low(words[end + 1])))) end++;
       if (end === head || end >= at || TIME.has(low(words[end - 1]))) return false;
+      // A noun with no determiner is a subject only in the plural or as a number: not "Later", "Say", "Sometimes".
+      const last = low(words[end - 1]);
+      if (head === start && !NUMBER.test(low(words[start])) && !(/\p{L}s$/u.test(last) && !ADVERBS_IN_S.has(last))) return false;
       if (!['of', 'and', 'or'].includes(low(words[end]))) return relative(words, end, at);
       end++;
     }
