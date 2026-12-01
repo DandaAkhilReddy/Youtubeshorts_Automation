@@ -1,14 +1,17 @@
 /**
  * What `stills` and the MCP tool preview_frames draw a preview frame from (src/pipeline/stills.ts): the look asked
  * for, kept apart from the channel's own frames, and the timing of the take the narration would be recorded as now.
+ * And how scripts/stills.ts checks the storyboard file it draws, as the previews check a topic's.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import type {RenderProps} from '../../src/core/resolve';
-import {outputPaths} from '../../src/pipeline/paths';
+import {outputPaths, PATHS} from '../../src/pipeline/paths';
 import {produceShort} from '../../src/pipeline/produce';
-import {previewOf, stills, type StillsRequest} from '../../src/pipeline/stills';
-import {TOPIC, fakeStages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
+import {checkPreviewFile, previewOf, stills, type StillsRequest} from '../../src/pipeline/stills';
+import {buildNarrationScript} from '../../src/tts/take';
+import {TOPIC, fakeStages, sampleStoryboard, scratchProject, takeFolderName, type ScratchProject} from './project';
 
 let project: ScratchProject;
 
@@ -89,5 +92,41 @@ describe('the stills command', () => {
     expect(paper.frames).toEqual([0, 300]);
     expect(paper.folder).toBe(outputPaths(TOPIC, 'en', {sample: 'paper', captions: false}).stills);
     expect(paper.files).toEqual([0, 300].map((frame) => path.join(paper.folder, `frame-${frame}.png`)));
+  });
+});
+
+describe('scripts/stills.ts and a narration recorded before its voice was measured slower', () => {
+  /** Leave the English narration's take in the cache, as an earlier paid run would have. */
+  function recordEnglish(): void {
+    const {voice} = project.config;
+    const text = buildNarrationScript(sampleStoryboard(), 'en').text;
+    const folder = path.join(PATHS.ttsCache, takeFolderName({text, voiceId: voice.voices.en.id, modelId: voice.model, language: 'en', stability: voice.stability, similarityBoost: voice.similarityBoost, seed: voice.seed}));
+    fs.mkdirSync(folder, {recursive: true});
+    fs.writeFileSync(path.join(folder, 'take.mp3'), 'audio');
+    fs.writeFileSync(path.join(folder, 'alignment.json'), JSON.stringify({characters: [], starts: [], ends: []}));
+  }
+  /** A pace measured after that take: too slow for the narration as the estimate sees it. */
+  const slowEnglish = (): void => {
+    project.config.voice.voices.en = {...project.config.voice.voices.en, pace: 0.8};
+    project.writeConfig(project.config);
+  };
+
+  it('draws it, held to its take as the previews hold it, and only warns about the estimate', () => {
+    recordEnglish();
+    slowEnglish();
+    const result = checkPreviewFile(sampleStoryboard(), 'en', project.config);
+    expect(result.issues.filter((issue) => issue.level === 'error')).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(result.issues).toContainEqual(expect.objectContaining({level: 'warning', path: 'narration.en', message: expect.stringMatching(/It is voiced already, and its take, not this estimate, says whether it fits/)}));
+    // As the stills command and preview_frames preview the same topic.
+    expect(previewOf(TOPIC, 'en', project.config, {episode: 1}).warnings).toContainEqual(expect.stringMatching(/^narration\.en: .*It is voiced already/));
+  });
+
+  it('still holds a narration that has no take to the estimate', () => {
+    slowEnglish();
+    const result = checkPreviewFile(sampleStoryboard(), 'en', project.config);
+    expect(result.ok).toBe(false);
+    expect(result.issues).toContainEqual(expect.objectContaining({level: 'error', path: 'narration.en', message: expect.stringMatching(/at the pace of its voice \(0\.8 times the English rate\); at most \d+s fits\. Cut about \d+% of the words\./)}));
+    expect(() => previewOf(TOPIC, 'en', project.config, {episode: 1})).toThrow(/Cut about \d+% of the words/);
   });
 });

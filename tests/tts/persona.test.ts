@@ -13,7 +13,8 @@ import {afterAll, describe, expect, it} from 'vitest';
 import {LANGUAGES} from '../../src/core/languages';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {configSchema, loadConfig, type Config} from '../../src/pipeline/config';
-import {inspectStoryboard} from '../../src/pipeline/inspect';
+import {inspectStoryboard, publishedNarrations, storyboardStatus} from '../../src/pipeline/inspect';
+import {PATHS} from '../../src/pipeline/paths';
 import {
   DEFAULT_PERSONA,
   PersonaError,
@@ -35,7 +36,7 @@ import {
   withPersonas,
   type CastInput,
 } from '../../src/tts/persona';
-import {testConfig, useTestChannel} from '../pipeline/project';
+import {TOPIC, scratchProject, testConfig, useTestChannel} from '../pipeline/project';
 
 // What this file's code checks a storyboard with reads config/channel.json for the channel's pace and stage:
 // the channel the tests are written for, not the owner's.
@@ -87,7 +88,7 @@ describe('config: voice.personas and voice.rotation', () => {
   it('loads the committed config, which can voice every narrator the committed storyboards name', () => {
     // Whatever personas and rotation the owner has chosen: the config parses (it did, above) and validate would pass.
     for (const file of fs.readdirSync('content/storyboards').filter((name) => name.endsWith('.json'))) {
-      const inspection = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(path.join('content/storyboards', file), 'utf8')), shipped.languages), shipped, {published: []});
+      const inspection = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(path.join('content/storyboards', file), 'utf8')), shipped.languages), shipped, () => false);
       expect(inspection.issues.filter((issue) => issue.path.startsWith('persona')), file).toEqual([]);
     }
     for (const language of LANGUAGES) expect(narratorFor(shipped, DEFAULT_PERSONA, language).voice.id).toBe(shipped.voice.voices[language].id);
@@ -308,15 +309,31 @@ describe('narrators', () => {
     const board = {...sample(), persona: {en: 'ghost'}};
     const inspection = inspectStoryboard(board, LANGUAGES);
     expect(inspection.ok).toBe(true);
-    const refused = withPersonaProblems(inspection, config, {published: []});
+    const refused = withPersonaProblems(inspection, config, () => false);
     expect(refused).toMatchObject({ok: false, storyboard: null, readyForDaily: false});
     expect(refused.issues).toContainEqual(expect.objectContaining({level: 'error', path: 'persona.en'}));
     // Once the English video is out, retiring the persona only leaves a warning.
-    const published = withPersonaProblems(inspection, config, {published: [{topicId: board.topicId, language: 'en', videoId: 'v', url: 'u', channelId: null, privacyStatus: 'private', publishedAt: '2026-11-01T12:00:00Z'}]});
+    const published = withPersonaProblems(inspection, config, (storyboard, language) => storyboard.topicId === board.topicId && language === 'en');
     expect(published.ok).toBe(true);
     expect(published.issues).toContainEqual(expect.objectContaining({level: 'warning', path: 'persona.en'}));
     // A storyboard every narrator of which the config has comes back as it was.
-    expect(withPersonaProblems(inspectStoryboard({...sample(), persona: {en: 'roast'}}, LANGUAGES), config, {published: []}).ok).toBe(true);
+    expect(withPersonaProblems(inspectStoryboard({...sample(), persona: {en: 'roast'}}, LANGUAGES), config, () => false).ok).toBe(true);
+  });
+
+  it('counts a video handed over to be uploaded by hand as out, as one in the ledger, in validate and the listings', () => {
+    const project = scratchProject();
+    try {
+      const board = {...sample(), persona: {en: 'ghost'}};
+      project.writeStoryboard(board);
+      expect(storyboardStatus(TOPIC, LANGUAGES).valid).toBe(false);
+      fs.writeFileSync(PATHS.manualPosts, JSON.stringify({posts: [{date: '2026-11-30', topicId: TOPIC, language: 'en', episode: 1, title: 'Load Balancing explained in 59 seconds'}]}));
+      expect(storyboardStatus(TOPIC, LANGUAGES).valid).toBe(true);
+      const inspection = withPersonaProblems(inspectStoryboard(board, LANGUAGES), project.config, publishedNarrations());
+      expect(inspection.ok).toBe(true);
+      expect(inspection.issues).toContainEqual(expect.objectContaining({level: 'warning', path: 'persona.en', message: expect.stringContaining('The English video is already published')}));
+    } finally {
+      project.remove();
+    }
   });
 
   it('tells someone writing a storyboard by hand who narrates, in which tone, and the persona field to write', () => {

@@ -62,10 +62,12 @@ function checkDrawable(text: string, path: string, add: (level: Issue['level'], 
 /**
  * Profanity and insults, which no narrator's tone allows (src/core/forbidden.ts).
  * Checked here, in every narration, every piece of on-screen text and the YouTube
- * text, so the rule holds for a storyboard however it was written.
+ * text, so the rule holds for a storyboard however it was written. `language` is
+ * the language the text is in: a narration's or YouTube text's own, English for
+ * what is drawn on screen.
  */
-function checkWords(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
-  const words = forbiddenWords(text);
+function checkWords(text: string, path: string, language: Language, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const words = forbiddenWords(text, language);
   if (words.length > 0) add('error', path, forbiddenMessage(words));
 }
 
@@ -78,7 +80,7 @@ function checkVisualText(value: unknown, path: string, add: (level: Issue['level
       if (typeof child === 'string') {
         if (ON_SCREEN_FIELDS.has(key)) {
           checkDrawable(child, `${path}.${key}`, add);
-          checkWords(child, `${path}.${key}`, add);
+          checkWords(child, `${path}.${key}`, 'en', add);
         }
       } else checkVisualText(child, `${path}.${key}`, add);
     }
@@ -292,6 +294,12 @@ export function sceneCueRefs(scene: Scene): Array<{at: string; path: string}> {
   return steps.map((s, i) => ({at: s.at, path: `visual.${key}[${i}]`}));
 }
 
+/**
+ * Whether a storyboard's narration in a language, as it stands, has been voiced: its video is out, or it is being made
+ * or uploaded from a recorded take of it.
+ */
+export type VoicedOf = (storyboard: Storyboard, language: Language) => boolean;
+
 /** How a storyboard is checked. */
 export type CheckOptions = {
   /**
@@ -299,6 +307,14 @@ export type CheckOptions = {
    * it every voice speaks at its language's rate. src/pipeline/inspect.ts gives the channel's (`channelPace`).
    */
   pace?: PaceOf;
+  /**
+   * Which narrations are voiced already, as they stand. The estimate is for a narration still to be voiced: once there
+   * is a take, the take says whether it fits (NarrationTooLongError when it is laid on the timeline,
+   * src/render/verify.ts on the finished file), so a voiced narration the estimate finds too long is warned about, not
+   * refused. A pace measured after it was voiced changes no take. Without it, every narration is still to be voiced.
+   * src/pipeline/inspect.ts gives the ones its video's records count as voiced (`voicedNarrations`).
+   */
+  voiced?: VoicedOf;
 };
 
 /** Semantic checks on a storyboard that already matches the schema. */
@@ -318,7 +334,7 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
   if (storyboard.kicker !== undefined) checkDrawable(storyboard.kicker, 'kicker', add);
   if (storyboard.hook !== undefined) checkDrawable(storyboard.hook, 'hook', add);
   for (const [field, text] of [['title', storyboard.title], ['kicker', storyboard.kicker], ['hook', storyboard.hook]] as const) {
-    if (text !== undefined) checkWords(text, field, add);
+    if (text !== undefined) checkWords(text, field, 'en', add);
   }
 
   storyboard.scenes.forEach((scene, index) => {
@@ -355,7 +371,7 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
         add('error', p, `"${fragment}" looks like a broken cue marker; markers are written {like-this}`);
       }
       if (parsed.text.length === 0) add('error', p, 'narration has no spoken text');
-      checkWords(parsed.text, p, add);
+      checkWords(parsed.text, p, language, add);
       for (const id of used) {
         if (!(id in parsed.cues)) add('error', p, `a step fires at cue "${id}" but the narration has no {${id}} marker`);
       }
@@ -384,10 +400,10 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
     const meta = storyboard.youtube[language];
     if (meta === undefined) continue;
     const p = `youtube.${language}`;
-    checkWords(meta.title, `${p}.title`, add);
-    checkWords(meta.description, `${p}.description`, add);
-    meta.tags.forEach((tag, index) => checkWords(tag, `${p}.tags[${index}]`, add));
-    meta.hashtags.forEach((hashtag, index) => checkWords(hashtag, `${p}.hashtags[${index}]`, add));
+    checkWords(meta.title, `${p}.title`, language, add);
+    checkWords(meta.description, `${p}.description`, language, add);
+    meta.tags.forEach((tag, index) => checkWords(tag, `${p}.tags[${index}]`, language, add));
+    meta.hashtags.forEach((hashtag, index) => checkWords(hashtag, `${p}.hashtags[${index}]`, language, add));
   }
 
   for (const language of languages) {
@@ -401,7 +417,10 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
     // A voice measured faster or slower than the language's rate is estimated at its own pace, and the author is told so.
     const at = pace === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate)`;
     if (seconds > MAX_VOICE_S * MAX_TEMPO) {
-      add('error', p, `${name} narration is estimated at ${seconds.toFixed(0)}s${at}; at most ${MAX_VOICE_S.toFixed(0)}s fits. Cut about ${Math.ceil((1 - MAX_VOICE_S / seconds) * 100)}% of the words.`);
+      const estimate = `${name} narration is estimated at ${seconds.toFixed(0)}s${at}; at most ${MAX_VOICE_S.toFixed(0)}s fits.`;
+      if (options.voiced?.(storyboard, language)) {
+        add('warning', p, `${estimate} It is voiced already, and its take, not this estimate, says whether it fits: this matters only if it is voiced again.`);
+      } else add('error', p, `${estimate} Cut about ${Math.ceil((1 - MAX_VOICE_S / seconds) * 100)}% of the words.`);
     } else if (seconds > MAX_VOICE_S) {
       add('warning', p, `${name} narration is estimated at ${seconds.toFixed(0)}s${at}, slightly over the ${MAX_VOICE_S.toFixed(0)}s budget; the take may need speeding up.`);
     } else if (seconds < MIN_VOICE_S) {

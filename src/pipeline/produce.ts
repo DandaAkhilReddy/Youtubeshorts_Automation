@@ -20,15 +20,15 @@ import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
 import type {Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
-import {formatIssues} from '../core/validate';
+import {formatIssues, type VoicedOf} from '../core/validate';
 import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
-import {narrate, narrationTakeKey, type NarrationResult} from '../tts/narrate';
-import {narrationPace, paceOf} from '../tts/persona';
+import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '../tts/narrate';
+import {PersonaError, narrationPace, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
-import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, type InspectOptions, type SavedTiming} from './inspect';
+import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, voicedNarrations, type InspectOptions, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths, storyboardPath} from './paths';
 
@@ -153,6 +153,38 @@ export function loadStoryboard(topicId: string, languages: readonly Language[], 
   };
 }
 
+/**
+ * Which narrations a run that makes `languages` with `voice` counts as voiced already, as they stand, so that the
+ * length estimate holds them to their take (src/core/validate.ts): one recorded as the take it would be recorded as
+ * now, which is reused rather than voiced again and says itself whether it fits; with "cached", each it makes, since
+ * nothing else is used (one without a take is refused before anything); and otherwise those the records of their
+ * video count (`voicedNarrations`). One that a "tts" run would voice, even again because its take is gone, has to fit
+ * the estimate before it is paid for. `produceShort` decides so, and so do the checks of a storyboard before it: the
+ * MCP tool produce_short before it asks for the spend, previews (`stills`, preview_frames), and the daily and weekly
+ * runs.
+ */
+export function voicedAlready(languages: readonly Language[], voice: ProduceOptions['voice'], config: Config): VoicedOf {
+  const records = voicedNarrations();
+  return (storyboard, language) => {
+    const made = languages.includes(language);
+    if ((made && voice === 'cached') || takeRecorded(storyboard, language, config)) return true;
+    return made && voice === 'tts' ? false : records(storyboard, language);
+  };
+}
+
+/** Whether a language's narration is recorded as the take it would be recorded as now, which is reused for free. */
+function takeRecorded(storyboard: Storyboard, language: Language, config: Config): boolean {
+  // A scene without the narration has no take of it; the validator says what is missing.
+  if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) return false;
+  try {
+    return narrationCost(storyboard, language, config).recorded;
+  } catch (error) {
+    // A narrator the config cannot voice has no take; narrate says so before anything is paid for.
+    if (error instanceof PersonaError) return false;
+    throw error;
+  }
+}
+
 /** The built-in background bed for a topic: its own key and chord order, generated once and reused. */
 function padFile(topicId: string): string {
   const file = path.join(PATHS.audioCache, `pad-${topicId}.wav`);
@@ -194,7 +226,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   for (const file of [out.report, out.video, out.captions]) fs.rmSync(file, {force: true});
 
   stage('storyboard');
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config)});
+  // A narration made from its recorded take is held to that take, not to the estimate (`voicedAlready`): a pace measured
+  // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated.
+  const voiced = voicedAlready([language], options.voice, config);
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }

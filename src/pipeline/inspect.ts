@@ -11,16 +11,17 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {Storyboard} from '../core/storyboard';
-import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
-import {formatIssues, storyboardLanguages, validateStoryboard, type Issue} from '../core/validate';
+import {estimateSpeechSeconds, estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
+import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type VoicedOf} from '../core/validate';
 import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {stageFor, type Rect} from '../video/theme';
 import {loadConfig} from './config';
 import {storyboardPath} from './paths';
-import {loadLedger} from './topics';
+import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
 
 /**
  * How a storyboard is checked. `stage` is the stage its video draws diagrams on. Without it, the channel's
@@ -29,8 +30,13 @@ import {loadLedger} from './topics';
  *
  * `pace` is the pace of the voice that reads each language (src/core/timing.ts), which the length estimate and the
  * timing of the layout checks go by. Without it, the channel's (`channelPace`), for the same reason.
+ *
+ * `voiced` says which narrations are voiced already, which the length estimate is not for (src/core/validate.ts).
+ * Without it, those the records of their video count (`voicedNarrations`), so that no caller refuses a published
+ * video's narration for a pace written after it was voiced. Making, previewing or uploading from a take of the
+ * narration names it (`voicedAlready` in src/pipeline/produce.ts, `voicedWith`).
  */
-export type InspectOptions = {stage?: Rect; pace?: PaceOf};
+export type InspectOptions = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
@@ -43,6 +49,37 @@ export const channelStage = (): Rect => stageFor(loadConfig().brand);
  * narrator the storyboard names (`paceOf` in src/tts/persona.ts), 1 for a voice without a measured pace.
  */
 export const channelPace = (): PaceOf => paceOf(loadConfig());
+
+/**
+ * The narrations whose video is out, as the committed records have it now: uploaded through the API
+ * (content/ledger.json) or handed over to be uploaded by hand (content/manual-posts.json). Each was voiced to make
+ * that video, and is voiced again only if the video is made again.
+ */
+export function publishedNarrations(): VoicedOf {
+  const ledger = loadLedger();
+  const posts = loadManualPosts();
+  return (storyboard, language) => isPublished(ledger, storyboard.topicId, language) || handedOver(posts, storyboard.topicId, language) !== undefined;
+}
+
+/**
+ * The narrations voiced as they stand, as far as those records can tell: the published ones (`published`) that fit
+ * at their language's own rate. The records keep no copy of the text, so a narration edited after its video went out
+ * looks published too. What a voiced narration may be forgiven is an overrun the pace of its voice makes, a pace
+ * measured after it was voiced; one too long even at its language's own rate was not made so by any pace, is most
+ * likely such an edit, and is held to the estimate like any narration still to be voiced.
+ */
+export function voicedNarrations(published: VoicedOf = publishedNarrations()): VoicedOf {
+  return (storyboard, language) => published(storyboard, language) && estimateSpeechSeconds(storyboard, language) <= MAX_VOICE_S * MAX_TEMPO;
+}
+
+/**
+ * The narrations the records count as voiced (`voicedNarrations`) and, besides them, the one in `language`, which the
+ * caller uploads the video of: that video was made from it as it stands.
+ */
+export function voicedWith(language: Language): VoicedOf {
+  const voiced = voicedNarrations();
+  return (storyboard, other) => other === language || voiced(storyboard, other);
+}
 
 export type Inspection = {
   /** The validator's findings followed by the layout's, errors and warnings alike. */
@@ -69,7 +106,7 @@ export type Inspection = {
  */
 export function inspectStoryboard(input: unknown, languages: readonly Language[], options: InspectOptions = {}): Inspection {
   const pace = options.pace ?? channelPace();
-  const validated = validateStoryboard(input, {pace});
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations()});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
@@ -137,14 +174,14 @@ export type StoryboardStatus = {
  * Never throws: a file that cannot be read counts as invalid.
  *
  * It is the state `validate` reports: the narrators the storyboard names are checked against config/channel.json
- * and the ledger as they are now (`withPersonaProblems`), so a storyboard whose narrator the config cannot voice
- * is not called ready here while validate refuses it.
+ * and the published videos as they are now (`withPersonaProblems`), so a storyboard whose narrator the config cannot
+ * voice is not called ready here while validate refuses it.
  */
 export function storyboardStatus(topicId: string, languages: readonly Language[], options: InspectOptions = {}): StoryboardStatus {
   const file = storyboardPath(topicId);
   if (!fs.existsSync(file)) return {hasStoryboard: false, valid: null, missingLanguages: [], readyForDaily: false};
   try {
-    const inspection = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options), loadConfig(), loadLedger());
+    const inspection = withPersonaProblems(inspectStoryboard(JSON.parse(fs.readFileSync(file, 'utf8')), languages, options), loadConfig(), publishedNarrations());
     return {hasStoryboard: true, valid: inspection.ok, missingLanguages: inspection.missingLanguages, readyForDaily: inspection.readyForDaily};
   } catch {
     return {hasStoryboard: true, valid: false, missingLanguages: [], readyForDaily: false};
