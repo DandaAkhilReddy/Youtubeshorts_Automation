@@ -414,6 +414,16 @@ describe('the caption track: where a line ends', () => {
       ['The very first client of the day signs in and for the next hour it calls any tool.', ['The very first client of the day signs in', 'and for the next hour it calls any tool.']],
       ['The leader of the cluster holds on as long as its lease is still valid.', ['The leader of the cluster holds on', 'as long as its lease is still valid.']],
       ['The replica falls behind so much that the leader stops waiting for it.', ['The replica falls behind', 'so much that the leader', 'stops waiting for it.']],
+      // "So many times" says how often and is no amount the particle has for its object (not "checks / in so many
+      // times"), and neither is "as much as it can", "so more" ("so that more"), "so much," before a comma or "yet many"
+      // ("but many"); "as more servers join" and "as soon as" open a clause.
+      ['The client checks in so many times every hour before the leader finally gives up on it.', ['The client checks in', 'so many times every hour', 'before the leader finally gives up on it.']],
+      ['The slow replica holds on as much as it can, then it gives up.', ['The slow replica holds on', 'as much as it can, then it gives up.']],
+      ['The worker falls behind so more requests time out than before.', ['The worker falls behind', 'so more requests time out than before.']],
+      ['The client on the old laptop falls behind so much, requests start to time out.', ['The client on the old laptop falls behind', 'so much, requests start to time out.']],
+      ['The host passes every result along as more servers join the session.', ['The host passes every result along', 'as more servers join the session.']],
+      ['The host passes the result along as soon as the server replies.', ['The host passes the result along', 'as soon as the server replies.']],
+      ['The replica falls behind yet many reads still go to it.', ['The replica falls behind', 'yet many reads still go to it.']],
       ['The tool the model asked for now has to sign in again before the very first call.', ['The tool the model asked for now', 'has to sign in again', 'before the very first call.']],
       ['Every server the agent talks to now has to sign in again before the first call.', ['Every server the agent talks to now', 'has to sign in again', 'before the first call.']],
       ['The client keeps the old token around and in about an hour it expires for good.', ['The client keeps the old token around', 'and in about an hour it expires for good.']],
@@ -438,9 +448,30 @@ describe('the caption track: where a line ends', () => {
       ['The host keeps a short log in between the two calls to the model.', ['The host keeps a short log', 'in between the two calls to the model.']],
       ['Each client waits for a delay of between two and five seconds before it retries.', ['Each client waits for a delay', 'of between two and five seconds', 'before it retries.']],
       ['The worker whose lease is about to expire asks for a new token right away.', ['The worker whose lease is about to expire', 'asks for a new token right away.']],
+      // As the track cut them while only the pairs of a list kept their object across "and" or "or": "The server behaves
+      // the same with / and without a cache", "every request to / or from the proxy", "The agent loops through / and
+      // around". A preposition that can be no particle keeps it across any other, one that can across those it pairs with.
+      ['The server behaves the same with and without a cache, so measure before you add one.', ['The server behaves the same', 'with and without a cache,', 'so measure before you add one.']],
+      ['The host sends every request to or from the proxy, before the model ever sees it.', ['The host sends every request', 'to or from the proxy,', 'before the model ever sees it.']],
+      ['The agent loops through and around the same three tools until it times out.', ['The agent loops', 'through and around the same three tools', 'until it times out.']],
+      ['The agent wanders in and around the same three tools until it runs out of budget.', ['The agent wanders', 'in and around the same three tools', 'until it runs out of budget.']],
+      ['The model drifts in and out of the conversation as the context window fills up.', ['The model drifts', 'in and out of the conversation', 'as the context window fills up.']],
+      ['The feature flag flips on and off for every user who opens the settings page.', ['The feature flag flips', 'on and off for every user', 'who opens the settings page.']],
       // "As", "so" or "yet" saying how much.
       ['A good cache answers most reads in as little as one millisecond.', ['A good cache answers most reads', 'in as little as one millisecond.']],
       ['The agent asks the user for yet another password before it continues.', ['The agent asks the user', 'for yet another password', 'before it continues.']],
+      // An amount of what follows after a verb's particle, which has it for its object: as the track cut them while a
+      // particle right after its verb kept none, "The data spreads across / as many as five servers", "spreads across /
+      // as many servers as it can", "spreads through / so many servers", "passes through / yet another proxy".
+      ['The data spreads across as many as five servers before it reaches the database.', ['The data spreads', 'across as many as five servers', 'before it reaches the database.']],
+      ['The balancer spreads every request across as many servers as it can.', ['The balancer spreads every request', 'across as many servers as it can.']],
+      ['The router spreads the calls across as many cache servers as it can find.', ['The router spreads the calls', 'across as many cache servers', 'as it can find.']],
+      ['The request passes through as much as a gigabyte before it is done.', ['The request passes', 'through as much as a gigabyte', 'before it is done.']],
+      ['The request spreads through so many servers before it reaches the database.', ['The request spreads', 'through so many servers', 'before it reaches the database.']],
+      ['The request passes through yet another proxy before it reaches the server.', ['The request passes', 'through yet another proxy', 'before it reaches the server.']],
+      ['The request passes through yet more proxies before it reaches the server.', ['The request passes', 'through yet more proxies', 'before it reaches the server.']],
+      // A preposition that can be no particle keeps "as long as" for its object: not "waits for / as long as".
+      ['Every replica in the cluster waits for as long as the server keeps answering.', ['Every replica in the cluster waits', 'for as long as the server keeps answering.']],
       // An adverb that is the preposition's object, or qualifies it.
       ['The leader keeps a copy of every entry from now on in its own log.', ['The leader keeps a copy of every entry', 'from now on in its own log.']],
       ['Your agent gets worse when you connect it to too many servers at once.', ['Your agent gets worse when you connect it', 'to too many servers at once.']],
@@ -633,8 +664,8 @@ describe('the caption track: where a line ends', () => {
   const CONJUNCTIONS = new Set(['and', 'but', 'or', 'nor', 'so', 'yet', ...SUBORDINATORS]);
   const LEADS = new Set('and but or nor so yet then now also still just even only soon that whether'.split(' '));
   const PARTICLES = new Set('in on over through behind along around across off up down out back away'.split(' '));
-  /** Prepositions joined into one by "and" or "or". */
-  const JOINED = new Set(['to and from', 'from and to', 'with or without', 'over and over', 'in and out', 'on and off', 'inside and outside', 'for and against', 'into and out']);
+  /** Two prepositions that "and" or "or" join into one, of those that can be a particle; one that can be none is joined to any. */
+  const JOINED = new Set(['in out', 'in around', 'on off', 'over over', 'through around']);
   const TIME = new Set('time times moment minute instant day night week month year hour'.split(' '));
   const NUMBERS = new Set(
     'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion'.split(' '),
@@ -711,9 +742,25 @@ describe('the caption track: where a line ends', () => {
     return !verb(words, at - 1) || !waits(words, at - 1);
   };
   /**
+   * Whether "as", "so" or "yet" at `words[at]` and a word of quantity after it start an amount of what follows, a
+   * preposition's object: "as many as five servers", "as many servers as", "so many tools", "yet another password".
+   */
+  const amount = (words: readonly string[], at: number): boolean => {
+    const word = (k: number): string => low(words[at + k]);
+    const noun = (k: number): boolean => words[at + k] !== undefined && !CLOSED.has(word(k)) && !NUMBER.test(word(k)) && !TIME.has(word(k));
+    if (pause(words[at + 1])) return false;
+    if (word(0) === 'as' && ['many', 'much', 'few', 'little'].includes(word(1))) {
+      if (word(2) === 'as') return words[at + 3] !== undefined && (NUMBER.test(word(3)) || DETERMINERS.has(word(3)));
+      return noun(2) && (word(3) === 'as' || (noun(3) && word(4) === 'as'));
+    }
+    if (word(0) === 'so') return ['many', 'much', 'few', 'little'].includes(word(1)) && noun(2);
+    return word(0) === 'yet' && ['another', 'more'].includes(word(1)) && noun(2);
+  };
+  /**
    * Whether `words[at]`, a preposition, has no object after it, so that it is its verb's particle: another preposition
    * follows it, unless the two make one or its object can be that one's phrase, or a conjunction does, unless it joins it
-   * to another into one, or makes a comparison or says how much with the word after it where it is no verb's particle.
+   * to another preposition into one, an amount of what follows comes after it, or it makes a comparison or says how much
+   * with the word after it where it is no verb's particle.
    */
   const particle = (words: readonly string[], at: number): boolean => {
     const [word, next, then] = [low(words[at]), low(words[at + 1]), low(words[at + 2])];
@@ -722,12 +769,13 @@ describe('the caption track: where a line ends', () => {
       return !'of about around over under near at'.split(' ').includes(next) && !'of from until till since except'.split(' ').includes(word) && !['along with', 'in between', 'across from', 'about to'].includes(`${word} ${next}`);
     }
     if (!'and but or nor so yet as because while unless though although'.split(' ').includes(next)) return subject(words, at + 1);
-    const degree = 'much many few little long more less far another'.split(' ').includes(then);
-    if (['and', 'or', 'nor'].includes(next) && JOINED.has(`${word} ${next} ${then}`)) return false;
+    // Joined to another preposition: always one that can be no particle ("to and from"), and the pairs of JOINED.
+    if (['and', 'or'].includes(next) && (PREPOSITIONS.has(then) || PARTICLES.has(then))) return PARTICLES.has(word) && !JOINED.has(`${word} ${then}`);
+    if (!'much many few little long more less far another'.split(' ').includes(then) || !['as', 'so', 'yet'].includes(next)) return true;
+    if (amount(words, at + 1)) return false;
     // A verb's particle stays one before "as long as" or "so much": "holds on / as long as", "falls behind / so much".
-    const ofVerb = PARTICLES.has(word) && verb(words, at - 1);
-    if (next === 'as' && degree && low(words[at + 3]) === 'as') return ofVerb;
-    return ofVerb || !(['so', 'yet'].includes(next) && degree);
+    if (next === 'as' && low(words[at + 3]) !== 'as') return true;
+    return PARTICLES.has(word) && verb(words, at - 1);
   };
 
   it.each(storyboards().filter(([, storyboard]) => storyboard.scenes.every((scene) => scene.narration.en !== undefined)))(

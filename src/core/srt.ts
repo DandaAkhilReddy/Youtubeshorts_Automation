@@ -211,12 +211,18 @@ const AFTER_PARTICLE = wordSet('and but or nor so yet as because while unless th
  * as one millisecond", "with so many tools", "for yet another password".
  */
 const DEGREE = wordSet('much many few little long more less far another');
+/** Words of quantity that "as" or "so" before them make an amount of what follows: "as many as five servers", "so much memory". */
+const AMOUNTS = wordSet('many much few little');
 /** Prepositions whose object can be another preposition's phrase: "attacks from / within the network", "a delay of / between two and five seconds". */
 const BEFORE_A_PREPOSITION = wordSet('of from until till since except');
 /** Two prepositions that make one: "along with every request", "in between the two calls", "about to step down". */
 const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from', 'about to']);
-/** Prepositions joined into one by "and" or "or": "to and from the database", "with or without a token". */
-const JOINED_PREPOSITIONS = new Set(['to and from', 'from and to', 'with or without', 'over and over', 'in and out', 'on and off', 'inside and outside', 'for and against', 'into and out']);
+/**
+ * Two prepositions that "and" or "or" join into one, of those that can be a verb's particle: "in and out of the
+ * conversation", "in and around the same three tools", "over and over". One that can be no particle is joined to any
+ * other ("to and from the database", "with or without a token").
+ */
+const JOINED_PREPOSITIONS = new Set(['in out', 'in around', 'on off', 'over over', 'through around']);
 /**
  * Prepositions that belong to the object of one before them, or to it: those that also say how many or how much ("a
  * limit of about forty tools", "in at least three sentences"), and "of" ("inside of the container").
@@ -453,6 +459,26 @@ const CATENATIVES = wordSet(`
   finished avoid avoids avoided quit quits resume resumes resumed continue continues continued`);
 
 /**
+ * Whether `units[at]`, "as", "so" or "yet", starts an amount of what follows with the word of quantity after it, which
+ * is the object of a preposition before them: "as many as five servers", "as little as one millisecond", "as many
+ * servers as", "so many tools", "so much memory", "yet another password". "As long as its lease is valid", "as much as it
+ * can", "so much that" and "so many times" say how long or how much of what a verb does instead.
+ */
+function amount(units: readonly TimedWord[], at: number): boolean {
+  const word = (k: number): string => bare(units[at + k]?.text ?? '');
+  const noun = (k: number): boolean => units[at + k] !== undefined && !closed(units[at + k]!) && !TIME_NOUNS.has(word(k));
+  // A comma after the word of quantity ends what it says: "falls behind so much, / requests start to time out".
+  if (PUNCTUATED.test(units[at + 1]?.text ?? '')) return false;
+  if (word(0) === 'as' && AMOUNTS.has(word(1))) {
+    // "As many as five", "as much as a gigabyte"; "as many servers as", "as many cache servers as".
+    if (word(2) === 'as') return units[at + 3] !== undefined && (isNumber(units[at + 3]!) || DETERMINERS.has(word(3)));
+    return noun(2) && (word(3) === 'as' || (noun(3) && word(4) === 'as'));
+  }
+  if (word(0) === 'so') return AMOUNTS.has(word(1)) && noun(2);
+  return word(0) === 'yet' && (word(1) === 'another' || word(1) === 'more') && noun(2);
+}
+
+/**
  * Whether `units[at]`, a preposition, is the particle of the verb before it instead: no object follows it, because a
  * conjunction or another preposition comes next ("the host passes the result along / as if it were", "the order the user
  * asked about / in message one", "walk on / to the next one"), the pronoun that starts the sentence's own clause does
@@ -460,13 +486,14 @@ const CATENATIVES = wordSet(`
  * it may end on one, unless that adverb comes next.
  *
  * Its object does follow where the two prepositions make one ("along with every request", "in between the two calls"),
- * where the conjunction joins it to another into one (`JOINED_PREPOSITIONS`: "to and from the database", "with or
- * without a token", "over and over"), where "as", "so" or "yet" says how much of its object ("in as little as one
- * millisecond", "with so many tools", "for yet another password") and it is no particle of a verb right before it (not
- * "holds on / as long as", "falls behind / so much that"), and where the adverb is its object or qualifies it: only a
- * preposition that can be a verb's particle takes one ("logs in now", not "from now on"), or one right after a verb
- * whose object it has lost ("the server the agent talks to now / has to sign in"), and "too" not before what it
- * qualifies ("to too many servers").
+ * where "and" or "or" joins it to another preposition into one: always where it can be no verb's particle ("to and from
+ * the database", "with and without a cache", "for or against"), and in the pairs of `JOINED_PREPOSITIONS` ("in and out
+ * of the conversation", "over and over"), where an amount of what follows comes first (`amount`: "across as many as five
+ * servers", "with so many tools", "for yet another password"), where "as", "so" or "yet" says how much or how long and
+ * it is no particle of a verb right before it (not "holds on / as long as", "falls behind / so much that"), and where the
+ * adverb is its object or qualifies it: only a preposition that can be a verb's particle takes one ("logs in now", not
+ * "from now on"), or one right after a verb whose object it has lost ("the server the agent talks to now / has to sign
+ * in"), and "too" not before what it qualifies ("to too many servers").
  */
 function particle(units: readonly TimedWord[], at: number): boolean {
   const word = units[at];
@@ -480,10 +507,14 @@ function particle(units: readonly TimedWord[], at: number): boolean {
     return verbs && (text !== 'too' || PUNCTUATED.test(next.text) || then === undefined || listed(OPENS_PHRASE, then, 'en'));
   }
   if (AFTER_PARTICLE.has(text)) {
-    if ((text === 'and' || text === 'or' || text === 'nor') && JOINED_PREPOSITIONS.has(`${preposition} ${text} ${following}`)) return false;
-    const ofVerb = PARTICLES.has(preposition) && verbLike(units, at - 1);
-    if (text === 'as' && DEGREE.has(following) && bare(units[at + 3]?.text ?? '') === 'as') return ofVerb;
-    return ofVerb || !((text === 'so' || text === 'yet') && DEGREE.has(following));
+    if ((text === 'and' || text === 'or') && (PREPOSITIONS.has(following) || PARTICLES.has(following))) {
+      return PARTICLES.has(preposition) && !JOINED_PREPOSITIONS.has(`${preposition} ${following}`);
+    }
+    if (!DEGREE.has(following) || (text !== 'as' && text !== 'so' && text !== 'yet')) return true;
+    if (amount(units, at + 1)) return false;
+    // "Passes the result along / as more servers join"; "holds on / as long as its lease is valid", "falls behind / so much".
+    if (text === 'as' && bare(units[at + 3]?.text ?? '') !== 'as') return true;
+    return PARTICLES.has(preposition) && verbLike(units, at - 1);
   }
   return subjectOf(units, at + 1, 'en');
 }
