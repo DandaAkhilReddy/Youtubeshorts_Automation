@@ -468,7 +468,8 @@ const CATENATIVES = wordSet(`
  * Whether `units[at]`, "as", "so" or "yet", starts an amount of what follows with the word of quantity after it, which
  * is the object of a preposition before them: "as many as five servers", "as little as one millisecond", "as many
  * servers as", "so many tools", "so much memory", "yet another password". "As long as its lease is valid", "as much as it
- * can", "so much that" and "so many times" say how long or how much of what a verb does instead.
+ * can", "so much that", "so many times" and "as many as five times" say how long, how much or how often a verb does
+ * what it does instead.
  */
 function amount(units: readonly TimedWord[], at: number): boolean {
   const word = (k: number): string => bare(units[at + k]?.text ?? '');
@@ -476,8 +477,13 @@ function amount(units: readonly TimedWord[], at: number): boolean {
   // A comma after the word of quantity ends what it says: "falls behind so much, / requests start to time out".
   if (PUNCTUATED.test(units[at + 1]?.text ?? '')) return false;
   if (word(0) === 'as' && AMOUNTS.has(word(1))) {
-    // "As many as five", "as much as a gigabyte"; "as many servers as", "as many cache servers as".
-    if (word(2) === 'as') return units[at + 3] !== undefined && (isNumber(units[at + 3]!) || DETERMINERS.has(word(3)));
+    // "As many as five", "as much as a gigabyte", but not "as many as five times"; "as many servers as", "as many cache
+    // servers as".
+    if (word(2) === 'as') {
+      let k = 3;
+      while (units[at + k] !== undefined && (isNumber(units[at + k]!) || DETERMINERS.has(word(k)))) k++;
+      return k > 3 && word(k) !== 'times';
+    }
     return noun(2) && (word(3) === 'as' || (noun(3) && word(4) === 'as'));
   }
   if (word(0) === 'so') return AMOUNTS.has(word(1)) && noun(2);
@@ -517,7 +523,8 @@ function particle(units: readonly TimedWord[], at: number): boolean {
       return PARTICLES.has(preposition) && !JOINED_PREPOSITIONS.has(`${preposition} ${following}`);
     }
     if (!DEGREE.has(following) || (text !== 'as' && text !== 'so' && text !== 'yet')) return true;
-    if (amount(units, at + 1)) return false;
+    // "Behind" after its verb takes an amount as a measure: "falls behind / as much as two seconds".
+    if (preposition !== 'behind' && amount(units, at + 1)) return false;
     // "Passes the result along / as more servers join"; "holds on / as long as its lease is valid", "falls behind / so much".
     if (text === 'as' && bare(units[at + 3]?.text ?? '') !== 'as') return true;
     return PARTICLES.has(preposition) && verbLike(units, at - 1);

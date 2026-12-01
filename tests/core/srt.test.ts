@@ -454,6 +454,12 @@ describe('the caption track: where a line ends', () => {
       ['The host passes every result along as more servers join the session.', ['The host passes every result along', 'as more servers join the session.']],
       ['The host passes the result along as soon as the server replies.', ['The host passes the result along', 'as soon as the server replies.']],
       ['The replica falls behind yet many reads still go to it.', ['The replica falls behind', 'yet many reads still go to it.']],
+      // A count of times says how often, and "behind" takes an amount as a measure: as the track cut them while any number
+      // after "as many as" was the particle's object, "Every user on the team logs / in as many as five times", "The
+      // replica falls / behind as much as two seconds".
+      ['Every user on the team logs in as many as five times a day from the same laptop.', ['Every user on the team logs in', 'as many as five times', 'a day from the same laptop.']],
+      ['The replica falls behind as much as two seconds when the network is slow.', ['The replica falls behind', 'as much as two seconds', 'when the network is slow.']],
+      ['The replica falls behind as many as five entries before it catches up again.', ['The replica falls behind', 'as many as five entries', 'before it catches up again.']],
       ['The tool the model asked for now has to sign in again before the very first call.', ['The tool the model asked for now', 'has to sign in again', 'before the very first call.']],
       ['Every server the agent talks to now has to sign in again before the first call.', ['Every server the agent talks to now', 'has to sign in again', 'before the first call.']],
       ['The client keeps the old token around and in about an hour it expires for good.', ['The client keeps the old token around', 'and in about an hour it expires for good.']],
@@ -814,7 +820,11 @@ describe('the caption track: where a line ends', () => {
     const noun = (k: number): boolean => words[at + k] !== undefined && !CLOSED.has(word(k)) && !NUMBER.test(word(k)) && !TIME.has(word(k));
     if (pause(words[at + 1])) return false;
     if (word(0) === 'as' && ['many', 'much', 'few', 'little'].includes(word(1))) {
-      if (word(2) === 'as') return words[at + 3] !== undefined && (NUMBER.test(word(3)) || DETERMINERS.has(word(3)));
+      if (word(2) === 'as') {
+        let k = 3;
+        while (words[at + k] !== undefined && (NUMBER.test(word(k)) || DETERMINERS.has(word(k)))) k++;
+        return k > 3 && word(k) !== 'times';
+      }
       return noun(2) && (word(3) === 'as' || (noun(3) && word(4) === 'as'));
     }
     if (word(0) === 'so') return ['many', 'much', 'few', 'little'].includes(word(1)) && noun(2);
@@ -836,7 +846,8 @@ describe('the caption track: where a line ends', () => {
     // Joined to another preposition: always one that can be no particle ("to and from"), and the pairs of JOINED.
     if (['and', 'or'].includes(next) && (PREPOSITIONS.has(then) || PARTICLES.has(then))) return PARTICLES.has(word) && !JOINED.has(`${word} ${then}`);
     if (!'much many few little long more less far another'.split(' ').includes(then) || !['as', 'so', 'yet'].includes(next)) return true;
-    if (amount(words, at + 1)) return false;
+    // "Behind" takes an amount as a measure ("falls behind / as much as two seconds").
+    if (word !== 'behind' && amount(words, at + 1)) return false;
     // A verb's particle stays one before "as long as" or "so much": "holds on / as long as", "falls behind / so much".
     if (next === 'as' && low(words[at + 3]) !== 'as') return true;
     return PARTICLES.has(word) && verb(words, at - 1);
@@ -980,10 +991,9 @@ describe('the caption track: known limits', () => {
     // - a preposition left at the end of a relative clause after a verb's particle is read as one with an object before
     //   "again", as before "too" above: better "The worker the scheduler signs up for again / has to send its token
     //   first.";
-    // - an amount after a verb's particle is read as the particle's object, as in "spreads / across as many as five
-    //   servers", also where the verb takes it as a measure, and so is one after "so" that stands for "so that" with no
-    //   comma before it: better "The replica falls behind / as many as five entries", "The replica falls behind / so many
-    //   reads go stale";
+    // - "so" that stands for "so that", with no comma before it, is read as saying how much of what a verb's particle has
+    //   for its object, as in "spreads / through so many servers" ("behind" excepted, which takes an amount as a
+    //   measure): better "The old leader holds on / so many requests pile up / behind it in the queue.";
     // - two prepositions joined by "or" are read as having one object, as in "to or from the proxy", also where they end
     //   a relative clause: better "Every server the agent talks to or through / gets a copy of the request.";
     // - "away from" is two words to the cutter, and a cut between them costs what one before any preposition does: better
@@ -993,8 +1003,7 @@ describe('the caption track: known limits', () => {
     //   as long as it can / before a follower takes over.".
     ['a pronoun cut from a verb that is no auxiliary (problem 5)', 'The agent works with so many tools that it keeps picking the wrong one for the task.', ['The agent works with so many tools that it', 'keeps picking the wrong one for the task.']],
     ['a stranded preposition before "again" after a particle (problem 5)', 'The worker the scheduler signs up for again has to send its token first.', ['The worker the scheduler signs up', 'for again has to send its token first.']],
-    ['an amount a particle takes as a measure (a probe)', 'The replica falls behind as many as five entries before it catches up again.', ['The replica falls', 'behind as many as five entries', 'before it catches up again.']],
-    ['"so" for "so that" read as an amount (a probe)', 'The replica falls behind so many reads go stale before it catches up.', ['The replica falls', 'behind so many reads go stale', 'before it catches up.']],
+    ['"so" for "so that" read as an amount (a probe)', 'The old leader holds on so many requests pile up behind it in the queue.', ['The old leader holds', 'on so many requests pile up', 'behind it in the queue.']],
     ['joined prepositions at the end of a relative clause (a probe)', 'Every server the agent talks to or through gets a copy of the request.', ['Every server the agent talks', 'to or through gets a copy of the request.']],
     ['"away from" cut in two (a probe)', 'The balancer moves traffic toward and away from each server as load changes.', ['The balancer moves traffic toward and away', 'from each server as load changes.']],
     ['an auxiliary with its verb left out, and a particle after an object (a probe)', 'The leader keeps the lease on as long as it can before a follower takes over.', ['The leader keeps the lease on as long', 'as it can before a follower takes over.']],
