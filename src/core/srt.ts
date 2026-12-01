@@ -703,7 +703,9 @@ function clauseAfter(units: readonly TimedWord[], from: number, shared = false):
     if (k > from && PUNCTUATED.test(units[k - 1]!.text)) return false;
     const text = bare(units[k]!.text);
     if (CONJUNCTIONS.has(text) || RELATIVE_WORDS.has(text)) return false;
-    if (k > from && (timeClause(units, k) || (text === 'that' && nounWord(units[k - 1]!) && !closed(units[k - 1]!)))) return false;
+    // A phrase of time that a preposition has for its object is no clause of time: "and at the end of the day / it merges".
+    const ofTime = timeClause(units, k) && !PREPOSITIONS.has(bare(units[k - 1]?.text ?? ''));
+    if (k > from && (ofTime || (text === 'that' && nounWord(units[k - 1]!) && !closed(units[k - 1]!)))) return false;
     // A noun with no determiner right after another and before an auxiliary is its subject: "the nodes / users can see".
     const bareSubject = k > from && nounWord(units[k]!) && !closed(units[k]!) && nounWord(units[k - 1]!) && !closed(units[k - 1]!) && AUXILIARIES.has(bare(units[k + 1]?.text ?? ''));
     const subjectEnd = SUBJECTS.has(text) || bareSubject ? k + 1 : INDEFINITES.has(text) ? (bare(units[k + 1]?.text ?? '') === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) ? k + 2 : -1;

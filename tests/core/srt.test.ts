@@ -830,6 +830,9 @@ describe('the caption track: where a line ends', () => {
       ['The host checks every server it talks to and at the end it serves the most traffic.', ['The host checks every server it talks to', 'and at the end it serves the most traffic.']],
       ['The host checks every server it talks to and in the end it merges a lot of lists.', ['The host checks every server it talks to', 'and in the end it merges a lot of lists.']],
       ['List the users it works with and without it nothing else will work.', ['List the users it works with', 'and without it nothing else will work.']],
+      // A phrase of time that a preposition has for its object opens no clause of time: as the track cut it while any did,
+      // "Pick the tool the model asked / for and by the end of the week".
+      ['Pick the tool the model asked for and by the end of the week you will see the duplicate.', ['Pick the tool the model asked for', 'and by the end of the week', 'you will see the duplicate.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -1322,6 +1325,7 @@ describe('the caption track: where a line ends', () => {
     // one, a noun alone before an auxiliary is the subject of a clause with an object, "that" follows no noun, or a free
     // relative is the second one's object.
     keptBefore('The host checks every server it talks to and by the time it ends it has merged all the lists.', 'to');
+    keptBefore('The host checks every server it talks to and at the end of the day it merges all the lists.', 'to');
     keptBefore('Pick the server the agent talks to and at the end users can merge all the lists.', 'to');
     keptBefore('Find the team you report to and without them that list misses every update.', 'to');
     keptBefore('The host checks every server it reads from or to whoever is on call it merges all the lists.', 'from');
