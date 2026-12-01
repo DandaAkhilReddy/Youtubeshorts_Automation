@@ -88,6 +88,8 @@ describe('the caption track: where a line ends', () => {
       // More words of what the colon brings may share its line, rather than leave one or two on a line of their own.
       ['It writes a tool call: that name, plus arguments shaped by the schema, and your app makes the call.', ['It writes a tool call: that name,', 'plus arguments shaped by the schema,', 'and your app makes the call.']],
       ['The catch: a new client works, but an old one still sends initialize.', ['The catch: a new client works,', 'but an old one still sends initialize.']],
+      // A semicolon as a colon: not "It stays simple; one host, / one client per server,".
+      ['It stays simple; one host, one client per server, and every server on its own.', ['It stays simple;', 'one host, one client per server,', 'and every server on its own.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -140,6 +142,12 @@ describe('the caption track: where a line ends', () => {
       'So the gateway sends the rejected request',
       'up to the next server in the chain.',
     ]);
+    // A word in quotes or brackets is a word of the phrase: not 'reads the "fast" / cache'.
+    expect(lines('Every host in the cluster reads the "fast" cache before it answers the user.')).toEqual([
+      'Every host in the cluster reads',
+      'the "fast" cache',
+      'before it answers the user.',
+    ]);
   });
 
   it('keeps a phrase set off by commas with the noun before it', () => {
@@ -147,9 +155,18 @@ describe('the caption track: where a line ends', () => {
     // a risky call, / like a refund, it asks you first.".
     expect(lines('This time the content, a list of blocks, says booked.')).toEqual(['This time the content, a list of blocks,', 'says booked.']);
     expect(lines('And before a risky call, like a refund, it asks you first.')).toEqual(['And before a risky call, like a refund,', 'it asks you first.']);
-    // A clause after a comma is no such phrase, also where its verb carries the comma.
+    // A clause after a comma is no such phrase, also where its verb carries the comma or is a form of "be", and "that"
+    // opens none ("that said,").
     expect(lines('The token expired, the host retried it, so nobody noticed.')).toEqual(['The token expired,', 'the host retried it, so nobody noticed.']);
     expect(lines('The token expired, the host retried, so nobody noticed.')).toEqual(['The token expired,', 'the host retried, so nobody noticed.']);
+    expect(lines('The leader stepped down, the disk is slow, and nobody noticed.')).toEqual(['The leader stepped down,', 'the disk is slow, and nobody noticed.']);
+    expect(lines('The model picks the right tool, that said, the arguments are often wrong.')).toEqual(['The model picks the right tool,', 'that said, the arguments are often wrong.']);
+    // Nor is a phrase of more than five words, as in a list: not "We keep a client, a long list / of every tool".
+    expect(lines('We keep a client, a long list of every tool on the server, and a token for each.')).toEqual([
+      'We keep a client,',
+      'a long list of every tool on the server,',
+      'and a token for each.',
+    ]);
   });
 
   it('leaves no line up too briefly to read while its sentence goes on', () => {
@@ -604,12 +621,25 @@ describe('the caption track: where a line ends', () => {
     const hindi = (text: string): string[] => buildCues({...spoken(text), language: 'hi'}).map((cue) => cue.text);
     for (const line of hindi('Balancer हर server को health checks भेजता रहता है।')) expect(line.split(' ')[0]).not.toBe('को');
     expect(hindi('Balancer हर server को health checks भेजता रहता है।')).toEqual(['Balancer हर server को', 'health checks भेजता रहता है।']);
+    // Episode 2: a line said in under 0.7 s costs more only in English. In every language that cost would cut "GitHub को
+    // एक बार MCP / server में wrap कीजिए,", tearing "MCP server" apart, rather than leave "GitHub को" on a line of its own.
+    expect(hindi('GitHub को एक बार MCP server में wrap कीजिए, तो MCP समझने वाला हर app उसे use कर पाएगा।')).toEqual([
+      'GitHub को',
+      'एक बार MCP server में wrap कीजिए,',
+      'तो MCP समझने वाला हर app उसे use कर पाएगा।',
+    ]);
   });
 
   it('cuts a Telugu sentence after a postposition written apart, not before it', () => {
     // load-balancing, as the track cut it: "అందుకే దాదాపు ప్రతి పెద్ద system / ముందు load balancer ఉంటుంది.".
     const telugu = (text: string): string[] => buildCues({...spoken(text), language: 'te'}).map((cue) => cue.text);
     expect(telugu('అందుకే దాదాపు ప్రతి పెద్ద system ముందు load balancer ఉంటుంది.')).toEqual(['అందుకే దాదాపు ప్రతి పెద్ద system ముందు', 'load balancer ఉంటుంది.']);
+    // Episode 2, as in Hindi: not "GitHub ని ఒక్కసారి MCP / server గా wrap చేస్తే,".
+    expect(telugu('GitHub ని ఒక్కసారి MCP server గా wrap చేస్తే, MCP మాట్లాడే ప్రతి app వాడగలదు.')).toEqual([
+      'GitHub ని',
+      'ఒక్కసారి MCP server గా wrap చేస్తే,',
+      'MCP మాట్లాడే ప్రతి app వాడగలదు.',
+    ]);
   });
 
   /** Words a line of English must not end on when its sentence goes on: the phrase they open is cut in two. */
@@ -901,15 +931,13 @@ describe('the caption track: known limits', () => {
     // A line may still run on past a colon into the next clause where the line more it takes would cost more: better
     // "The answer surprised us: / the slow part was the cache / and not the model.".
     ['a line run on past a colon (a probe)', 'The answer surprised us: the slow part was the cache and not the model.', ['The answer surprised us: the slow part', 'was the cache and not the model.']],
-    // From the fix6 review's open findings 3, 4 and 6 (low), and what remains of findings 2 and 5, in shapes that no
-    // narration of the channel has:
+    // From the fix6 review's open findings 3, 4 and 6 (low), and what remains of finding 2, in shapes that no narration
+    // of the channel has:
     // - a numbered name after an article and an adjective is read as a count, as in "the slow follower two more seconds":
     //   better "The crashed replica three / never acknowledged";
     // - "token" is not among the nouns a number names, a capital "A" is taken for the article, and a number leans on
     //   "and", "to", "in" or "or" before another even where it ends a name: better "Worker A gets token thirty three /
     //   and two seconds later";
-    // - names() still tests !verbLike for the word before a numbered noun, which never decides: past an article that
-    //   word is no verb anyway;
     // - a clause of time whose verb is no auxiliary, two modifiers before a noun of time, and a preposition left at the
     //   end of a relative clause before "often" are cut inside: better "The last time the cache restarted / it took",
     //   "Every single time the agent calls the tool / it has to wait", "The whole time the leader was down / it kept",
@@ -1029,6 +1057,18 @@ describe('the caption track: when a line is up', () => {
     const [before, after] = buildCues(flicker);
     expect(after!.start).toBe(2.16);
     expect(before!.end).toBe(2.16);
+  });
+
+  it('keeps a line said in a flash up for 0.7 s at least, where the pause after it leaves room', () => {
+    // "Yes." is said in a tenth of a second: half a second after its word would leave it up for 0.6 s.
+    const timing: VoiceTiming = {
+      language: 'en',
+      source: 'tts',
+      scenes: [{start: 1, end: 3.6, cueTimes: {}, words: [{text: 'Yes.', start: 1, end: 1.1}, {text: 'It', start: 3, end: 3.2}, {text: 'works.', start: 3.25, end: 3.6}]}],
+    };
+    const [yes, next] = buildCues(timing);
+    expect(yes!.end).toBeCloseTo(1.7, 9);
+    expect(next!.start).toBe(3);
   });
 
   it('never has two lines up at once, nor a line before the one before it is', () => {

@@ -433,9 +433,10 @@ function names(units: readonly TimedWord[], at: number): boolean {
   const capitals = /^\p{Lu}\p{Lu}/u.test(word.text) || (/^\p{Lu}/u.test(word.text) && (at > 0 || MONTHS.has(text)));
   if (!NAMED.has(text) && !capitals) return false;
   // The word before it, or the one before that past an adjective or a noun ("the wrong tool"). Not further: a verb in no
-  // form of `verbLike` would take the subject's article for the noun's ("the server saw / version four point one").
+  // form of `verbLike` would take the subject's article for the noun's ("the server saw / version four point one"). The
+  // word before the noun needs no test for a verb: were the one before it an article, `verbLike` would take it for none.
   const prior = units[at - 1];
-  const adjective = prior !== undefined && nounWord(prior) && !closed(prior) && !verbLike(units, at - 1);
+  const adjective = prior !== undefined && nounWord(prior) && !closed(prior);
   const article = units[adjective ? at - 2 : at - 1];
   return article === undefined || PUNCTUATED.test(article.text) || !ARTICLES.has(bare(article.text));
 }
@@ -574,10 +575,12 @@ function insideNounPhrase(units: readonly TimedWord[], at: number): boolean {
   const after = units[at]!;
   const text = bare(after.text);
   if (closed(after) || verbLike(units, at) || AFTER_A_NOUN.has(text) || /\p{L}ly$/u.test(text)) return false;
+  // A word with a mark after it may be one of them: a quote or a bracket does not end the phrase ("the "fast" / cache"),
+  // and a cut after a comma costs nothing anyway.
   for (let k = at - 1; k >= 0; k--) {
     const word = units[k]!;
-    if (PUNCTUATED.test(word.text)) return false;
-    if (DETERMINERS.has(bare(word.text))) return k < at - 1;
+    // Right before the cut, the determiner breaks the phrase it opens as it is (`OPENS_PHRASE`, `LEANS_ON_NEXT`).
+    if (DETERMINERS.has(bare(word.text))) return true;
     if (closed(word) || verbLike(units, k)) return false;
   }
   return false;
