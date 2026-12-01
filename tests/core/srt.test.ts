@@ -92,6 +92,30 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('starts a line with an adverb or a negation that starts what it qualifies', () => {
+    // As the track cut them (episodes 8, 16 and 24): "Arguments that break / your schema never reach your handler:",
+    // whose second line reads as a sentence of its own, "Some hosts even load only the tools / a task needs.", "or an
+    // unclear parameter name, and here / both descriptions just say gets orders.". Nor does a line run on past the colon
+    // into the next clause ("never reach your handler: the SDK returns / an error result,").
+    const cuts: Array<[string, string[]]> = [
+      ['Arguments that break your schema never reach your handler: the SDK returns an error result, so the model can retry.', [
+        'Arguments that break your schema',
+        'never reach your handler:',
+        'the SDK returns an error result,',
+        'so the model can retry.',
+      ]],
+      ['Some hosts even load only the tools a task needs.', ['Some hosts even load', 'only the tools a task needs.']],
+      ['Common causes are a vague description, two tools that overlap, or an unclear parameter name, and here both descriptions just say gets orders.', [
+        'Common causes are a vague description,',
+        'two tools that overlap,',
+        'or an unclear parameter name,',
+        'and here both descriptions',
+        'just say gets orders.',
+      ]],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps a quantity with its "of" and with what it counts, and "instead" with its "of"', () => {
     // As the track cut them: "but none / of their code," (episode 15, how-model-picks-tool), "The July twenty
     // twenty-six / spec drops all three." (mcp-initialize-handshake) and "search orders instead / of get order."

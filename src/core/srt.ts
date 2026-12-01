@@ -50,9 +50,10 @@ const OPENS_PHRASE: Partial<Record<Language, ReadonlySet<string>>> = {
 };
 
 /**
- * Words that belong with the word after them without starting a phrase, so that a cue does not end on one either:
- * quantities and the adverbs and negations that come before what they qualify ("two more / entries", "can never /
- * overwrite", "the first / request"), and the Hindi genitive ("का / एक client").
+ * Words that belong with the word after them, so that a cue does not end on one either: quantities and the adverbs and
+ * negations that come before what they qualify ("two more / entries", "can never / overwrite", "the first / request"),
+ * and the Hindi genitive ("का / एक client"). A quantity starts no phrase of its own; some of the adverbs do
+ * (`QUALIFIERS`).
  */
 const LEANS_ON_NEXT: Partial<Record<Language, ReadonlySet<string>>> = {
   en: wordSet(`
@@ -61,6 +62,14 @@ const LEANS_ON_NEXT: Partial<Record<Language, ReadonlySet<string>>> = {
     don't doesn't didn't isn't aren't wasn't weren't won't wouldn't can't couldn't shouldn't haven't hasn't hadn't`),
   hi: wordSet('का की के'),
 };
+
+/**
+ * Adverbs and negations of `LEANS_ON_NEXT` that start the phrase of what they qualify, a verb or a noun, so that a cut
+ * before one falls where a phrase begins, unless a word that leans on it comes before ("can / never"): "Arguments that
+ * break your schema / never reach your handler", "Some hosts even load / only the tools a task needs", "and here both
+ * descriptions / just say gets orders".
+ */
+const QUALIFIERS = wordSet('not never always often still just only also even already');
 
 /**
  * Words that belong with the word before them, so that a cue does not start with one: Hindi postpositions and
@@ -483,10 +492,11 @@ function leansOn(units: readonly TimedWord[], at: number, language: Language): b
  * replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb and its auxiliary, "भेजता है।", is
  * a phrase of its own), or a clause cut so that one or two of its words stand apart from the rest ("nothing; it
  * replies / with a tool call"), one word worst of all ("a code comes / back, and"). A colon or a semicolon ends a
- * statement more firmly than a comma, so a cue that runs on past one for only one or two words of what it brings costs a
- * little more ("in the same order: strict, / good for regression tests", "Which step broke: the model, / the tool, or its
- * arguments?"). Each cue costs a little, so that a sentence is cut into more cues than it needs only to avoid a bad cut,
- * and so do cues of very different lengths.
+ * statement more firmly than a comma, so a cue that runs on past one into the middle of a clause, or for only one or two
+ * words of what it brings, costs a little more ("never reach your handler: the SDK returns / an error result", "in the
+ * same order: strict, / good for regression tests", "Which step broke: the model, / the tool, or its arguments?"). Each
+ * cue costs a little, so that a sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues of
+ * very different lengths.
  */
 const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, runOn: 1, uneven: 1 / 300} as const;
 
@@ -499,7 +509,7 @@ function cutCost(units: readonly TimedWord[], at: number, language: Language): n
   const opener = listed(OPENS_PHRASE, before, language) && !particleBefore;
   if (opener || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || (language === 'en' && particle(units, at)) || leansOn(units, at, language)) return COST.broken;
   const clause = language === 'en' && TAKE_A_CLAUSE.has(bare(before.text)) && !OBJECTS.has(bare(after.text));
-  const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(units, at, language);
+  const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(units, at, language) || (language === 'en' && QUALIFIERS.has(bare(after.text)));
   return opens || particleBefore || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
 }
 
@@ -532,11 +542,12 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
     if (midClause && [to, to + 1].some((at) => at < n - 1 && endsClause(at))) cost += COST.stranded;
     // One word alone is the worst of those scraps ("a code comes / back, and the client").
     if (midClause && to < n - 1 && endsClause(to)) cost += COST.stranded;
-    // A cue that runs on past a colon or a semicolon for one or two words of what it brings ("or an SSE stream:
-    // progress, / then the result").
+    // A cue that runs on past a colon or a semicolon into the middle of a clause ("never reach your handler: the SDK
+    // returns / an error result"), or for one or two words of what it brings ("or an SSE stream: progress, / then the
+    // result").
     let colon = -1;
     for (let at = from; at < to - 1; at++) if (ENDS_STATEMENT.test(units[at]!.text)) colon = at;
-    if (colon >= 0 && to < n && to - 1 - colon <= 2) cost += COST.runOn;
+    if (colon >= 0 && (midClause || (to < n && to - 1 - colon <= 2))) cost += COST.runOn;
     return cost;
   };
 
