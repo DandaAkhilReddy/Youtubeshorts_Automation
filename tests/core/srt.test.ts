@@ -1418,7 +1418,9 @@ describe('the caption track: where a line ends', () => {
  * lines, and move the sentence to the tests above when they read better. An episode is where the channel narrates the
  * sentence; cut here at a word every 0.3 s, each reads as the corpus of the 36 narrations cuts it (the voiced take of
  * episodes 1 to 6, the estimate at the English voice's pace for the others). The rest come from the reviews of the
- * cutter: the generated probes of the fix6 review, the probes of the fix7 review and those of the fix7 repairs.
+ * cutter: the generated probes of the fix6 review, the probes of the fix7 review and those of the fix7 repairs. A branch
+ * of those repairs named below stands for its last commit: fix7-captions for 128a2fb, fix7-captions-r2 for 12710c6,
+ * fix7-captions-r3 for 2a1e332 and fix7-captions-r4 for d76402a.
  */
 describe('the caption track: known limits', () => {
   const limits: Array<[what: string, sentence: string, now: string[], language?: Language]> = [
@@ -1689,7 +1691,12 @@ describe('the caption track: known limits', () => {
     //   "about to" is (`COMPOUND_PREPOSITIONS`), and a cut before "to" costs what one before any phrase does: better "The
     //   resolver caches it / for up to three hundred seconds / and hands the IP to your laptop.", "Your browser checks the
     //   chain / up to a trusted root, the name and dates, / and the signature." (d914f61 cut both worse: "for up to three
-    //   / hundred seconds", "up to a / trusted root", "and the / signature.").
+    //   / hundred seconds", "up to a / trusted root", "and the / signature.");
+    // - "it's", a pronoun and its verb in one word, is on no list of the cutter, so a line ends on it for what a cut
+    //   between any two words costs, while a cut at the comma before it leaves 45 characters ("and it's nearly as good as
+    //   least connections.") that take a third line and a second cut, inside a phrase ("as good / as"): better "Random
+    //   pairs break up the herd, / and it's nearly as good / as least connections." (fix7-captions cut it so, d914f61 as
+    //   now).
     ['"you" after a numbered name and a verb no list names (a review)', 'Plan B the vendor built you will cost twice as much next year.', ['Plan B the vendor built', 'you will cost twice as much next year.']],
     ['"you" after words a clause opens with and a verb no list names (a review)', 'Worst case the plan Acme built you will never show up.', ['Worst case the plan Acme built', 'you will never show up.']],
     ['"there" as a place after a numbered name and a verb (a review)', 'Plan B the team deployed there had a bug in the retry logic.', ['Plan B the team deployed', 'there had a bug in the retry logic.']],
@@ -1710,18 +1717,32 @@ describe('the caption track: known limits', () => {
     ['a spoken domain name cut at its "dot" (episode 30)', "The root doesn't know the address, but points to the dot com servers, which point to example dot com's authoritative server.", ["The root doesn't know the address,", 'but points to the dot com servers,', 'which point to example dot', "com's authoritative server."]],
     ['"up to" cut before its number (episode 30)', 'The resolver caches it for up to three hundred seconds and hands the IP to your laptop.', ['The resolver caches it for up', 'to three hundred seconds', 'and hands the IP to your laptop.']],
     ['"up to" cut before its noun phrase (episode 32)', 'Your browser checks the chain up to a trusted root, the name and dates, and the signature.', ['Your browser checks the chain up', 'to a trusted root, the name and dates,', 'and the signature.']],
+    ['a pronoun and its verb in one word left at the end of a line, after a comma (episode 27)', "Random pairs break up the herd, and it's nearly as good as least connections.", ["Random pairs break up the herd, and it's", 'nearly as good as least connections.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
   });
 
   it('leaves a line up for 0.7 to 0.8 s where the estimate gives no pause, which a real take usually does', () => {
-    // At the estimate's pace for the English voice, "Next run," (episode 23) is up 0.70 s and "No result," (episode 9)
-    // 0.77 s: long enough by MIN_CUE_SECONDS, short by the 0.8 s a reader would like. A take's pause after the comma
-    // lengthens them.
+    // At the estimate's pace for the English voice, "Next run," (episode 23) and "Over TCP," (episode 35) are up 0.70 s
+    // and "No result," (episode 9) 0.77 s: long enough by MIN_CUE_SECONDS, short by the 0.8 s a reader would like. A
+    // take's pause after the comma lengthens them.
     const at = (text: string): string[] => buildCues(spoken(text, 0.35)).map((cue) => cue.text);
     expect(at('Next run, the agent also says it arrives Friday.')).toEqual(['Next run,', 'the agent also says it arrives Friday.']);
     expect(at('No result, just a JSON-RPC error with a code.')).toEqual(['No result,', 'just a JSON-RPC error with a code.']);
+    expect(at("Over TCP, TLS usually waits for TCP's handshake.")).toEqual(['Over TCP,', "TLS usually waits for TCP's handshake."]);
+  });
+
+  it('leaves the last line of a sentence up under 0.7 s where the estimate starts the next sentence right after it', () => {
+    // "is lost." (episode 31) is up 0.63 s at the English voice's pace, 0.67 s at 0.75 and 0.50 s at 1.15: the estimate
+    // leaves less than 0.1 s after "lost." before the next sentence, and a line stays up only until the next one comes
+    // up. A take's pause after the full stop should lengthen it: no line of the voiced episodes 1 to 6 is up under 0.8 s.
+    // The two words fit no other line ("bytes one hundred one to two hundred, is lost." has 46 characters), and a cut
+    // inside the range of bytes reads worse (d914f61: "Say your request, bytes one hundred one to / two hundred, is
+    // lost.").
+    const cues = buildCues(spoken("Say your request, bytes one hundred one to two hundred, is lost. The client's timer runs out without an ACK, so it resends them."));
+    expect(cues.map((cue) => cue.text)).toEqual(['Say your request,', 'bytes one hundred one to two hundred,', 'is lost.', "The client's timer runs out", 'without an ACK, so it resends them.']);
+    expect(cues[2]!.end - cues[2]!.start).toBeCloseTo(0.6);
   });
 });
 
