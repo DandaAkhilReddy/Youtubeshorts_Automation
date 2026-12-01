@@ -152,6 +152,18 @@ describe('the caption track: where a line ends', () => {
     expect(lines('The token expired, the host retried, so nobody noticed.')).toEqual(['The token expired,', 'the host retried, so nobody noticed.']);
   });
 
+  it('leaves no line up too briefly to read while its sentence goes on', () => {
+    // As the track cut it (episode 20, tool-selection-evals, at the estimate's pace): "Run it," was up for 0.56 s. Two
+    // words said in 0.6 s:
+    expect(lines('Run it, read the tool call from the transcript, and compare the two names.')).toEqual(['Run it, read the tool call', 'from the transcript,', 'and compare the two names.']);
+    expect(lines('No result, just a JSON-RPC error with a code.')).toEqual(['No result, just a JSON-RPC error', 'with a code.']);
+    expect(lines('Next run, the agent also says it arrives Friday.')).toEqual(['Next run, the agent also says', 'it arrives Friday.']);
+    // Said slowly enough to be read, they are lines of their own.
+    const slowly = (text: string): string[] => buildCues(spoken(text, 0.4)).map((cue) => cue.text);
+    expect(slowly('Run it, read the tool call from the transcript, and compare the two names.')).toEqual(['Run it,', 'read the tool call from the transcript,', 'and compare the two names.']);
+    expect(slowly('No result, just a JSON-RPC error with a code.')).toEqual(['No result,', 'just a JSON-RPC error with a code.']);
+  });
+
   it('keeps a quantity with its "of" and with what it counts, and "instead" with its "of"', () => {
     // As the track cut them: "but none / of their code," (episode 15, how-model-picks-tool), "The July twenty
     // twenty-six / spec drops all three." (mcp-initialize-handshake) and "search orders instead / of get order."

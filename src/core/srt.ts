@@ -544,11 +544,12 @@ function opensAside(units: readonly TimedWord[], at: number): boolean {
  * replies / with a tool call"), one word worst of all ("a code comes / back, and"). A colon or a semicolon ends a
  * statement more firmly than a comma, so a cue that runs on past one into the middle of a clause, or for only one or two
  * words of what it brings, costs a little more ("never reach your handler: the SDK returns / an error result", "in the
- * same order: strict, / good for regression tests", "Which step broke: the model, / the tool, or its arguments?"). Each
- * cue costs a little, so that a sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues of
- * very different lengths.
+ * same order: strict, / good for regression tests", "Which step broke: the model, / the tool, or its arguments?"). So
+ * does a cue said so quickly that it is gone before it can be read ("Run it, / read the tool call"). Each cue costs a
+ * little, so that a sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues of very
+ * different lengths.
  */
-const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, runOn: 1, uneven: 1 / 300} as const;
+const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, runOn: 1, short: 4, uneven: 1 / 300} as const;
 
 /** What it costs to end a cue before `units[at]`. */
 function cutCost(units: readonly TimedWord[], at: number, language: Language): number {
@@ -601,6 +602,9 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
     let colon = -1;
     for (let at = from; at < to - 1; at++) if (ENDS_STATEMENT.test(units[at]!.text)) colon = at;
     if (colon >= 0 && (midClause || (to < n && to - 1 - colon <= 2))) cost += COST.runOn;
+    // An English cue up for less than MIN_CUE_SECONDS before the next one of its sentence comes up flashes past ("Run
+    // it, / read the tool call"). The voice's pauses lengthen a cue that ends a clause, so this is mostly the estimate's.
+    if (language === 'en' && to < n && units[to]!.start - units[from]!.start < MIN_CUE_SECONDS) cost += COST.short;
     return cost;
   };
 
