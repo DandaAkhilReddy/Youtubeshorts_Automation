@@ -203,6 +203,8 @@ const DEGREE = wordSet('much many few little long more less far another');
 const BEFORE_A_PREPOSITION = wordSet('of from until till since except');
 /** Two prepositions that make one: "along with every request", "in between the two calls", "about to step down". */
 const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from', 'about to']);
+/** Prepositions joined into one by "and" or "or": "to and from the database", "with or without a token". */
+const JOINED_PREPOSITIONS = new Set(['to and from', 'from and to', 'with or without', 'over and over', 'in and out', 'on and off', 'inside and outside', 'for and against', 'into and out']);
 /**
  * Prepositions that belong to the object of one before them, or to it: those that also say how many or how much ("a
  * limit of about forty tools", "in at least three sentences"), and "of" ("inside of the container").
@@ -441,11 +443,13 @@ const CATENATIVES = wordSet(`
  * it may end on one, unless that adverb comes next.
  *
  * Its object does follow where the two prepositions make one ("along with every request", "in between the two calls"),
- * where the conjunction joins it to another preposition ("to and from the database", "with or without a token", "over
- * and over"), where "as", "so" or "yet" says how much of its object ("in as little as one millisecond", "with so many
- * tools", "for yet another password"), and where the adverb is its object or qualifies it: only a preposition that can
- * be a verb's particle takes one ("logs in now", not "from now on"), and "too" not before what it qualifies ("to too
- * many servers").
+ * where the conjunction joins it to another into one (`JOINED_PREPOSITIONS`: "to and from the database", "with or
+ * without a token", "over and over"), where "as", "so" or "yet" says how much of its object ("in as little as one
+ * millisecond", "with so many tools", "for yet another password") and it is no particle of a verb right before it (not
+ * "holds on / as long as", "falls behind / so much that"), and where the adverb is its object or qualifies it: only a
+ * preposition that can be a verb's particle takes one ("logs in now", not "from now on"), or one right after a verb
+ * whose object it has lost ("the server the agent talks to now / has to sign in"), and "too" not before what it
+ * qualifies ("to too many servers").
  */
 function particle(units: readonly TimedWord[], at: number): boolean {
   const word = units[at];
@@ -454,11 +458,15 @@ function particle(units: readonly TimedWord[], at: number): boolean {
   if (next === undefined) return false;
   const [preposition, text, following] = [bare(word.text), bare(next.text), bare(then?.text ?? '')];
   if (PREPOSITIONS.has(text)) return !OF_QUANTITY.has(text) && !BEFORE_A_PREPOSITION.has(preposition) && !COMPOUND_PREPOSITIONS.has(`${preposition} ${text}`);
-  if (PARTICLE_ADVERBS.has(text)) return PARTICLES.has(preposition) && (text !== 'too' || PUNCTUATED.test(next.text) || then === undefined || listed(OPENS_PHRASE, then, 'en'));
+  if (PARTICLE_ADVERBS.has(text)) {
+    const verbs = PARTICLES.has(preposition) || (verbLike(units, at - 1) && !(text === 'now' && following === 'on'));
+    return verbs && (text !== 'too' || PUNCTUATED.test(next.text) || then === undefined || listed(OPENS_PHRASE, then, 'en'));
+  }
   if (AFTER_PARTICLE.has(text)) {
-    if ((text === 'and' || text === 'or' || text === 'nor') && PREPOSITIONS.has(following)) return false;
-    if (text === 'as' && DEGREE.has(following) && bare(units[at + 3]?.text ?? '') === 'as') return false;
-    return !((text === 'so' || text === 'yet') && DEGREE.has(following));
+    if ((text === 'and' || text === 'or' || text === 'nor') && JOINED_PREPOSITIONS.has(`${preposition} ${text} ${following}`)) return false;
+    const ofVerb = PARTICLES.has(preposition) && verbLike(units, at - 1);
+    if (text === 'as' && DEGREE.has(following) && bare(units[at + 3]?.text ?? '') === 'as') return ofVerb;
+    return ofVerb || !((text === 'so' || text === 'yet') && DEGREE.has(following));
   }
   return subjectOf(units, at + 1, 'en');
 }

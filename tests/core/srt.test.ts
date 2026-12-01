@@ -389,6 +389,25 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('keeps a verb with its particle before "and" and a preposition, "as long as", "so much", or an adverb it takes', () => {
+    // As the track cut them while any preposition before "and" and another preposition, "as long as" or "so much" had an
+    // object, and only a preposition that can be a particle took an adverb: "The very first client / of the day signs in
+    // and for the next / hour", "The leader of the cluster holds / on as long as", "The replica falls / behind so much",
+    // "The tool the model asked / for now has to", "Every server the agent talks / to now has to", "the old token / around
+    // and in about an hour".
+    const cuts: Array<[string, string[]]> = [
+      ['The very first client of the day signs in and for the next hour it calls any tool.', ['The very first client of the day signs in', 'and for the next hour it calls any tool.']],
+      ['The leader of the cluster holds on as long as its lease is still valid.', ['The leader of the cluster holds on', 'as long as its lease is still valid.']],
+      ['The replica falls behind so much that the leader stops waiting for it.', ['The replica falls behind', 'so much that the leader', 'stops waiting for it.']],
+      ['The tool the model asked for now has to sign in again before the very first call.', ['The tool the model asked for now', 'has to sign in again', 'before the very first call.']],
+      ['Every server the agent talks to now has to sign in again before the first call.', ['Every server the agent talks to now', 'has to sign in again', 'before the first call.']],
+      ['The client keeps the old token around and in about an hour it expires for good.', ['The client keeps the old token around', 'and in about an hour it expires for good.']],
+      // "From now on" stays whole after a verb: not "the client sends from now / on carries".
+      ['Every request the client sends from now on carries the new access token in its header.', ['Every request the client sends', 'from now on carries', 'the new access token in its header.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps a preposition with its object where a word that could end a particle comes between them', () => {
     // As the track cut them when every preposition before a conjunction, another preposition or one of the adverbs a verb
     // takes was a particle: "every request to / and from the database", "the access token along / with every request", "a
@@ -590,6 +609,8 @@ describe('the caption track: where a line ends', () => {
   const CONJUNCTIONS = new Set(['and', 'but', 'or', 'nor', 'so', 'yet', ...SUBORDINATORS]);
   const LEADS = new Set('and but or nor so yet then now also still just even only soon that whether'.split(' '));
   const PARTICLES = new Set('in on over through behind along around across off up down out back away'.split(' '));
+  /** Prepositions joined into one by "and" or "or". */
+  const JOINED = new Set(['to and from', 'from and to', 'with or without', 'over and over', 'in and out', 'on and off', 'inside and outside', 'for and against', 'into and out']);
   const TIME = new Set('time times moment minute instant day night week month year hour'.split(' '));
   const NUMBERS = new Set(
     'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion'.split(' '),
@@ -669,7 +690,7 @@ describe('the caption track: where a line ends', () => {
   /**
    * Whether `words[at]`, a preposition, has no object after it, so that it is its verb's particle: another preposition
    * follows it, unless the two make one or its object can be that one's phrase, or a conjunction does, unless it joins it
-   * to another preposition or makes a comparison or says how much with the word after it.
+   * to another into one, or makes a comparison or says how much with the word after it where it is no verb's particle.
    */
   const particle = (words: readonly string[], at: number): boolean => {
     const [word, next, then] = [low(words[at]), low(words[at + 1]), low(words[at + 2])];
@@ -679,9 +700,11 @@ describe('the caption track: where a line ends', () => {
     }
     if (!'and but or nor so yet as because while unless though although'.split(' ').includes(next)) return subject(words, at + 1);
     const degree = 'much many few little long more less far another'.split(' ').includes(then);
-    if (['and', 'or', 'nor'].includes(next) && PREPOSITIONS.has(then)) return false;
-    if (next === 'as' && degree && low(words[at + 3]) === 'as') return false;
-    return !(['so', 'yet'].includes(next) && degree);
+    if (['and', 'or', 'nor'].includes(next) && JOINED.has(`${word} ${next} ${then}`)) return false;
+    // A verb's particle stays one before "as long as" or "so much": "holds on / as long as", "falls behind / so much".
+    const ofVerb = PARTICLES.has(word) && verb(words, at - 1);
+    if (next === 'as' && degree && low(words[at + 3]) === 'as') return ofVerb;
+    return ofVerb || !(['so', 'yet'].includes(next) && degree);
   };
 
   it.each(storyboards().filter(([, storyboard]) => storyboard.scenes.every((scene) => scene.narration.en !== undefined)))(
