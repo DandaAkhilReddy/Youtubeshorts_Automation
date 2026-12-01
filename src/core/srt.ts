@@ -78,9 +78,11 @@ const LEANS_ON_PREVIOUS: Partial<Record<Language, ReadonlySet<string>>> = {
  * too, on each other ("forty / two", "two point / oh") and on whatever the number counts or names ("three / tools", "the
  * July twenty twenty-six / spec"), unless a phrase starts after it ("server two / and server three") or it ends a name
  * (`endsName`). A number may be written with hyphens ("twenty-six") or in digits, and with "point" or "oh" between two of
- * its words ("version four point one", "JSON-RPC two point oh", "a four oh one").
+ * its words ("version four point one", "JSON-RPC two point oh", "a four oh one"). Two numbers that make a range lean on
+ * the word between them ("twenty / to fifty tasks", "three / or four sentences", "one / in ten calls").
  */
-const LEANS_ON_OF = wordSet('none some all each one most any many few several both either neither half instead because out ahead regardless');
+const QUANTITIES = wordSet('none some all each one most any many few several both either neither half');
+const LEANS_ON_OF = new Set([...QUANTITIES, ...wordSet('instead because out ahead regardless')]);
 const NUMBERS = wordSet(`
   zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen
   nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion`);
@@ -134,16 +136,29 @@ const OBJECTS = wordSet('it you them him her us me itself themselves yourself');
 /** Words a noun phrase starts with before its noun: articles, possessives and quantifiers ("the token", "every tool"). */
 const DETERMINERS = wordSet('a an the this that these those my your his her its our their every each some any no another all both either neither many most few several such');
 /**
- * Words that stand for a noun phrase whose own verb comes only after a clause about it: "whatever the model sends it / is
- * checked", "whoever holds the token and replays it / can act as you".
+ * Words that stand for a noun phrase and a clause about it, so that their own verb comes only after the clause:
+ * "whatever the model sends it / is checked", "whoever holds the token and replays it / can act as you".
  */
-const FREE_RELATIVES = wordSet('what whatever whoever whichever anything everything something nothing anyone everyone someone anybody everybody somebody nobody');
+const FREE_RELATIVES = wordSet('what whatever whoever whichever');
+/**
+ * Pronouns that wait for their verb like a noun when a relative clause follows them ("anything the agent writes there /
+ * will be read again"), and are a clause's plain subject otherwise ("if anything in the pipeline fails / it will retry").
+ */
+const INDEFINITES = wordSet('anything everything something nothing anyone everyone someone anybody everybody somebody nobody');
 /**
  * Words a relative clause starts with right after its noun, so that the noun waits for its verb until the clause is over:
  * a determiner or a pronoun as the clause's subject, or a relative pronoun ("every tool / the host gives it", "the tools
  * / we give it", "a tool result / that contains it").
  */
 const RELATIVE_STARTS = new Set([...DETERMINERS, ...wordSet('which who whom whose i we you they he she it')]);
+/** Words that join a noun phrase to more of it: "the name of the tool", "every tool and every prompt". */
+const JOINS_NOUNS = wordSet('of and or');
+/** Conjunctions, which a relative clause before its verb never holds: "the judge reads the answer and decides it / is wrong" has none. */
+const CONJUNCTIONS = wordSet('and but or nor so yet if when once before after unless until till while since although though because whenever wherever as');
+/** Auxiliaries whose next word is a verb ("the server will send", "the host has given"), unlike a form of "be" ("is slow"). */
+const BEFORE_A_VERB = wordSet(`
+  do does did has have had can cannot could will would shall should may might must
+  don't doesn't didn't won't wouldn't can't couldn't shouldn't haven't hasn't hadn't`);
 /** Pronouns before a verb as its subject ("the tools we give it", "the server it trusts"). */
 const PERSONAL = wordSet('i we you they he she it');
 /** Nouns of time that make a noun phrase with a clause after it a time, not a subject: "every time it restarts / it has to load". */
@@ -161,8 +176,15 @@ const PARTICLES = wordSet('in on over through behind along around across off up 
 const PARTICLE_ADVERBS = wordSet('again too anyway instead now');
 /** Conjunctions that can follow a verb's particle: "the host passes the result along / as if it were text the user typed". */
 const AFTER_PARTICLE = wordSet('and but or nor so yet as because while unless though although');
-/** Prepositions whose object can be another preposition's phrase: "attacks from / within the network". */
-const BEFORE_A_PREPOSITION = wordSet('from until till since except');
+/**
+ * Words of quantity or degree that "as", "so" or "yet" before them make a comparison or say how much of: "in as little
+ * as one millisecond", "with so many tools", "for yet another password".
+ */
+const DEGREE = wordSet('much many few little long more less far another');
+/** Prepositions whose object can be another preposition's phrase: "attacks from / within the network", "a delay of / between two and five seconds". */
+const BEFORE_A_PREPOSITION = wordSet('of from until till since except');
+/** Two prepositions that make one: "along with every request", "in between the two calls", "about to step down". */
+const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from', 'about to']);
 /**
  * Prepositions that belong to the object of one before them, or to it: those that also say how many or how much ("a
  * limit of about forty tools", "in at least three sentences"), and "of" ("inside of the container").
@@ -191,9 +213,10 @@ const clauseStart = (units: readonly TimedWord[], at: number): number => {
 };
 
 /**
- * Whether `units[at]` reads as a verb: after a pronoun as its subject ("we give", "it trusts"), or in a verb's form
- * ("gives", "contains", "returned", "sent"), but not right after a determiner or a number, where it is a noun ("the
- * requests", "every entry", "three replicas"). A word of the closed lists is none.
+ * Whether `units[at]` reads as a verb: after a pronoun as its subject ("we give", "it trusts") or an auxiliary other than
+ * a form of "be" ("will send", "has given"), or in a verb's form ("gives", "contains", "returned", "sent"), but not right
+ * after a determiner or a number, where it is a noun ("the requests", "every entry", "three replicas"). A word of the
+ * closed lists is none.
  */
 function verbLike(units: readonly TimedWord[], at: number): boolean {
   const word = units[at];
@@ -201,7 +224,7 @@ function verbLike(units: readonly TimedWord[], at: number): boolean {
   const prior = units[at - 1];
   if (prior !== undefined && !PUNCTUATED.test(prior.text)) {
     const before = bare(prior.text);
-    if (PERSONAL.has(before)) return true;
+    if (PERSONAL.has(before) || BEFORE_A_VERB.has(before)) return true;
     // "That" before a verb's form is a relative pronoun ("a tool result that contains it").
     if ((DETERMINERS.has(before) && before !== 'that') || LEANS_ON_NEXT.en!.has(before) || isNumber(prior)) return false;
   }
@@ -209,33 +232,62 @@ function verbLike(units: readonly TimedWord[], at: number): boolean {
   return IRREGULAR_VERBS.has(text) || /(?<![su'])s$|ed$/u.test(text);
 }
 
+/** Whether `word` may be a word of a noun or of the adjectives before it: a word of no closed list, a number, or "first", "only". */
+const nounWord = (word: TimedWord): boolean => !PUNCTUATED.test(word.text) && (isNumber(word) || LEANS_ON_NEXT.en!.has(bare(word.text)) || !closed(word));
+
 /**
- * Whether the clause `units[at]` is in has a subject that still waits for its own verb there: a free relative
- * ("whatever the model sends") or a noun with a relative clause after it ("every tool the host gives", "a tool result
- * that contains", "the tools we give", "the first tool the host gives"). A clause that a conjunction opens has its
- * subject after it ("if the tool the host gives it / can fail"); a noun of time opens a clause of time instead ("each
- * time the host reconnects / it has to list every tool again").
+ * Whether `units[from]` starts a relative clause whose verb `units[to]` is, or a particle of that verb: a relative
+ * pronoun, or a determiner or a pronoun as the clause's subject ("a tool result / that contains", "every tool / the host
+ * gives", "the tools / we give", "the queue / that builds up"). No conjunction comes between them: "the judge reads /
+ * the answer and decides it / is wrong" has no relative clause in it.
+ */
+function relativeClause(units: readonly TimedWord[], from: number, to: number): boolean {
+  if (from >= to || !RELATIVE_STARTS.has(bare(units[from]!.text))) return false;
+  for (let at = from + 1; at < to; at++) if (CONJUNCTIONS.has(bare(units[at]!.text))) return false;
+  return true;
+}
+
+/**
+ * Whether the clause `units[at]` is in has a subject that still waits for its own verb there, which `units[at]` is the
+ * verb of a relative clause about (`relativeClause`): a free relative ("whatever the model sends"), an indefinite
+ * pronoun or a noun with a relative clause after it ("anything the agent writes", "every tool the host gives", "a tool
+ * result that contains", "the tools we give", "the first tool the host gives"), also where words in -s or a phrase with
+ * "of" or "and" make the noun ("the tool results the server sends", "answers the judge gives", "the name of the tool the
+ * host gives", "none of the tools the host gives", "every tool and every prompt the host gives"). A clause that a
+ * conjunction opens has its subject after it ("if the tool the host gives it / can fail"); a noun of time opens a clause
+ * of time instead ("each time the host reconnects / it has to list every tool again").
  */
 function subjectWaits(units: readonly TimedWord[], at: number): boolean {
   let start = clauseStart(units, at);
   while (start < at && (LEAD_INS.has(bare(units[start]!.text)) || SUBORDINATORS.has(bare(units[start]!.text)))) start++;
   const first = bare(units[start]!.text);
   if (FREE_RELATIVES.has(first)) return start < at;
-  if (!DETERMINERS.has(first) && !isNumber(units[start]!)) return false;
-  let head = start + 1;
-  while (head < at && (DETERMINERS.has(bare(units[head]!.text)) || isNumber(units[head]!))) head++;
-  if (TIME_NOUNS.has(bare(units[head]!.text))) return false;
-  // The words of the noun and the adjectives before it ("the first tool"), then the relative clause right after them.
-  let end = head;
-  const nounWord = (word: TimedWord): boolean => !PUNCTUATED.test(word.text) && (isNumber(word) || LEANS_ON_NEXT.en!.has(bare(word.text)) || !closed(word));
-  while (end < at && nounWord(units[end]!) && !verbLike(units, end)) end++;
-  return end > head && end < at && RELATIVE_STARTS.has(bare(units[end]!.text));
+  if (INDEFINITES.has(first)) {
+    let end = start + 1;
+    while (end < at && bare(units[end]!.text) === 'else') end++;
+    return relativeClause(units, end, at);
+  }
+  // "Each of the tools", "most of the servers".
+  let end = QUANTITIES.has(first) && bare(units[start + 1]?.text ?? '') === 'of' ? start + 2 : start;
+  for (;;) {
+    while (end < at && DETERMINERS.has(bare(units[end]!.text))) end++;
+    const head = end;
+    // The noun and the words before it ("the first tool", "two tools"). A word in -s right before a relative clause is a
+    // noun too. A noun of time makes the clause one of time ("the first time the host connects / it has to list").
+    while (end < at && nounWord(units[end]!) && (!verbLike(units, end) || RELATIVE_STARTS.has(bare(units[end + 1]!.text)))) end++;
+    if (end === head || end >= at || TIME_NOUNS.has(bare(units[end - 1]!.text))) return false;
+    if (!JOINS_NOUNS.has(bare(units[end]!.text))) return relativeClause(units, end, at);
+    end++;
+  }
 }
 
-/** Whether `units[at]` opens a clause of time with a noun of time: "every time", "the moment", "by the time". */
-const timeClause = (units: readonly TimedWord[], at: number): boolean =>
-  (DETERMINERS.has(bare(units[at]?.text ?? '')) && TIME_NOUNS.has(bare(units[at + 1]?.text ?? ''))) ||
-  (bare(units[at]?.text ?? '') === 'by' && bare(units[at + 1]?.text ?? '') === 'the' && TIME_NOUNS.has(bare(units[at + 2]?.text ?? '')));
+/** Whether `units[at]` opens a clause of time with a noun of time: "every time", "the first time", "the moment", "by the time". */
+function timeClause(units: readonly TimedWord[], at: number): boolean {
+  const word = (k: number): string => bare(units[at + k]?.text ?? '');
+  if (word(0) === 'by') return word(1) === 'the' && TIME_NOUNS.has(word(2));
+  const modifier = units[at + 1] !== undefined && nounWord(units[at + 1]!) && TIME_NOUNS.has(word(2));
+  return DETERMINERS.has(word(0)) && (TIME_NOUNS.has(word(1)) || modifier);
+}
 
 /**
  * Whether `units[at]`, a preposition before a pronoun, is the particle of a verb instead, one that ends a clause a
@@ -296,8 +348,9 @@ function endsSubject(units: readonly TimedWord[], at: number, language: Language
 /**
  * Nouns that a number after them names: "replica three", "order forty two", "version four point one". So does a word in
  * capitals ("HTTP two"), and a month or another name written with a capital inside a sentence a date or what it names
- * ("March twenty twenty five", "Python three"). After an article the number counts what comes next instead: "give each
- * worker three retries", "the model one more chance", "the July twenty twenty-six spec".
+ * ("March twenty twenty five", "Python three"). Where an article starts the noun's phrase the number counts what comes
+ * next instead: "give each worker three retries", "the model one more chance", "the July twenty twenty-six spec", "the
+ * wrong tool five times", "the slow follower two more seconds".
  */
 const NAMED = wordSet(`
   replica server node shard follower leader order item ticket user customer step phase stage round turn episode tool
@@ -329,7 +382,11 @@ function names(units: readonly TimedWord[], at: number): boolean {
   const text = bare(word.text);
   const capitals = /^\p{Lu}\p{Lu}/u.test(word.text) || (/^\p{Lu}/u.test(word.text) && (at > 0 || MONTHS.has(text)));
   if (!NAMED.has(text) && !capitals) return false;
-  const article = units[at - 1];
+  // The word before it, or the one before that past an adjective or a noun ("the wrong tool"). Not further: a verb in no
+  // form of `verbLike` would take the subject's article for the noun's ("the server saw / version four point one").
+  const prior = units[at - 1];
+  const adjective = prior !== undefined && nounWord(prior) && !closed(prior) && !verbLike(units, at - 1);
+  const article = units[adjective ? at - 2 : at - 1];
   return article === undefined || PUNCTUATED.test(article.text) || !ARTICLES.has(bare(article.text));
 }
 
@@ -357,34 +414,62 @@ const CATENATIVES = wordSet(`
  * asked about / in message one", "walk on / to the next one"), the pronoun that starts the sentence's own clause does
  * (`particleCloses`), or the adverb its verb takes ("sign in again"). A cue does not start with one ("sign / in again");
  * it may end on one, unless that adverb comes next.
+ *
+ * Its object does follow where the two prepositions make one ("along with every request", "in between the two calls"),
+ * where the conjunction joins it to another preposition ("to and from the database", "with or without a token", "over
+ * and over"), where "as", "so" or "yet" says how much of its object ("in as little as one millisecond", "with so many
+ * tools", "for yet another password"), and where the adverb is its object or qualifies it: only a preposition that can
+ * be a verb's particle takes one ("logs in now", not "from now on"), and "too" not before what it qualifies ("to too
+ * many servers").
  */
 function particle(units: readonly TimedWord[], at: number): boolean {
   const word = units[at];
   if (word === undefined || !PREPOSITIONS.has(bare(word.text))) return false;
-  const next = units[at + 1];
+  const [next, then] = [units[at + 1], units[at + 2]];
   if (next === undefined) return false;
-  const text = bare(next.text);
-  if (PREPOSITIONS.has(text)) return !OF_QUANTITY.has(text) && !BEFORE_A_PREPOSITION.has(bare(word.text));
-  return AFTER_PARTICLE.has(text) || PARTICLE_ADVERBS.has(text) || subjectOf(units, at + 1, 'en');
+  const [preposition, text, following] = [bare(word.text), bare(next.text), bare(then?.text ?? '')];
+  if (PREPOSITIONS.has(text)) return !OF_QUANTITY.has(text) && !BEFORE_A_PREPOSITION.has(preposition) && !COMPOUND_PREPOSITIONS.has(`${preposition} ${text}`);
+  if (PARTICLE_ADVERBS.has(text)) return PARTICLES.has(preposition) && (text !== 'too' || PUNCTUATED.test(next.text) || then === undefined || listed(OPENS_PHRASE, then, 'en'));
+  if (AFTER_PARTICLE.has(text)) {
+    if ((text === 'and' || text === 'or' || text === 'nor') && PREPOSITIONS.has(following)) return false;
+    if (text === 'as' && DEGREE.has(following) && bare(units[at + 3]?.text ?? '') === 'as') return false;
+    return !((text === 'so' || text === 'yet') && DEGREE.has(following));
+  }
+  return subjectOf(units, at + 1, 'en');
 }
+
+/**
+ * Words between two numbers that make them a range: "twenty to fifty", "between two and five", "one in ten", and "or"
+ * before a number of one word ("three or four"); before more ("three of four or seventy five percent") it may start
+ * another way of saying the same.
+ */
+const RANGES = wordSet('to or and in');
 
 /**
  * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
  * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a word of
- * a number on the next ("forty / two", "two point / oh"), a name or a word of order on its number ("replica / three",
- * "the top / five results"), a word in lower case on a name in capitals after it ("some model / APIs", "a remote / MCP
- * server"), and a verb on the -ing form it takes ("stops / working").
+ * a number on the next ("forty / two", "two point / oh") and a number on the word that makes it a range with another
+ * ("twenty / to fifty"), a name or a word of order on its number ("replica / three", "the top / five results"), a word in
+ * lower case on a name in capitals after it ("some model / APIs", "a remote / MCP server"), a verb on the -ing form it
+ * takes ("stops / working"), and "too" on what it qualifies ("for too / long", "too / many times"), unless that opens a
+ * phrase: "the model too / and lets it try again" says "as well".
  */
 function leansOn(units: readonly TimedWord[], at: number, language: Language): boolean {
   const [before, after] = [units[at - 1]!, units[at]!];
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
   if (subjectOf(units, at - 1, language)) return true;
+  if (bare(before.text) === 'too') return !listed(OPENS_PHRASE, after, language);
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || numberWord(units, at - 1);
   if (numberWord(units, at)) return numberWord(units, at - 1) || names(units, at - 1) || ORDER_WORDS.has(bare(before.text));
-  if (numberWord(units, at - 1)) return !endsName(units, at - 1) && !listed(OPENS_PHRASE, after, language);
+  if (numberWord(units, at - 1)) {
+    const then = units[at + 1];
+    const range = RANGES.has(bare(after.text)) && then !== undefined && isNumber(then) && (bare(after.text) !== 'or' || !numberWord(units, at + 2));
+    if (range) return true;
+    return !endsName(units, at - 1) && !listed(OPENS_PHRASE, after, language);
+  }
   const capitals = after.text.replace(/[^\p{L}\p{N}-]/gu, '');
   if (ACRONYM.test(capitals) && /^\p{Ll}/u.test(before.text) && !closed(before) && !verbLike(units, at - 1)) return true;
-  return CATENATIVES.has(bare(before.text)) && /\p{L}{3}ing$/u.test(bare(after.text)) && !closed(after) && !FREE_RELATIVES.has(bare(after.text));
+  return CATENATIVES.has(bare(before.text)) && /\p{L}{3}ing$/u.test(bare(after.text)) && !closed(after) && !INDEFINITES.has(bare(after.text));
 }
 
 /**
