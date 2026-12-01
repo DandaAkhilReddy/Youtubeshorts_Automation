@@ -159,10 +159,14 @@ describe('the caption track: where a line ends', () => {
     expect(lines('The request we sent to replica three timed out after five whole seconds.')).toEqual(['The request we sent to replica three', 'timed out after five whole seconds.']);
     expect(lines('A client that still speaks version one gets an error back from the server.')).toEqual(['A client that still speaks version one', 'gets an error back from the server.']);
     expect(lines('The leader sees that follower one never acknowledged the last entry.')).toEqual(['The leader sees that follower one', 'never acknowledged the last entry.']);
-    // A number of more words still leans on what it counts or names, and its words stay together: not "order forty /
-    // two went out".
+    // The words of a number of more stay together: not "for item thirty / three through".
+    expect(lines('We traced the request for item thirty three through all four services today.')).toEqual(['We traced the request', 'for item thirty three', 'through all four services today.']);
     expect(lines('Your agent says order forty two went out Monday, but it never shipped.')).toEqual(['Your agent says', 'order forty two went out Monday,', 'but it never shipped.']);
-    expect(lines('The refund tool for order forty two returned an error the model never saw.').join(' / ')).not.toContain('forty / two');
+    // Tens and a unit are one number as much as a number of one word, and end a name as it does: not "The ticket for
+    // order / forty two never reached". The two numbers of a year are not one, and lean on what they name, as above.
+    expect(lines('The ticket for order forty two never reached the support queue that day.')).toEqual(['The ticket for order forty two', 'never reached the support queue that day.']);
+    expect(lines('The refund tool for order forty two returned an error the model never saw.')).toEqual(['The refund tool for order forty two', 'returned an error the model never saw.']);
+    expect(lines('The July twenty twenty six spec drops all three of those old fields.')).toEqual(['The July twenty twenty six spec', 'drops all three of those old fields.']);
   });
 
   it('keeps a sentence that fits on one line whole, and starts every sentence on a line of its own', () => {

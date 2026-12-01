@@ -167,25 +167,34 @@ function endsSubject(prior: TimedWord | undefined, word: TimedWord, next: TimedW
   return disagrees.has(auxiliary) || prepositionBefore(prior);
 }
 
-/**
- * Whether a number of one word after `prior` ends a name ("replica three / timed out", "version one / gets an error")
- * rather than count or name what comes after it: `prior` is a word it names, not one that opens a phrase or leans on
- * the next, a number or punctuation ("a ten / second lease", "the first three / tools", "twenty twenty-six / spec").
- */
-const endsName = (prior: TimedWord | undefined, language: Language): boolean =>
-  prior !== undefined && !PUNCTUATED.test(prior.text) && !isNumber(prior) && !listed(OPENS_PHRASE, prior, language) && !listed(LEANS_ON_NEXT, prior, language);
+const TENS = wordSet('twenty thirty forty fifty sixty seventy eighty ninety');
+const UNITS = wordSet('one two three four five six seven eight nine');
 
 /**
- * Whether `before`, after `prior`, leans on `after` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
+ * Whether the number that `units[at]` ends ends a name ("replica three / timed out", "order forty two / never reached")
+ * rather than count or name what comes after it: a number of one word, or of tens and a unit, right after a word it
+ * names, not one that opens a phrase or leans on the next, a number or punctuation ("a ten / second lease", "the first
+ * three / tools", "the July twenty twenty-six / spec", whose two numbers make a year).
+ */
+function endsName(units: readonly TimedWord[], at: number, language: Language): boolean {
+  const tens = units[at - 1];
+  const pair = tens !== undefined && !PUNCTUATED.test(tens.text) && TENS.has(bare(tens.text)) && UNITS.has(bare(units[at]!.text));
+  const named = units[pair ? at - 2 : at - 1];
+  return named !== undefined && !PUNCTUATED.test(named.text) && !isNumber(named) && !listed(OPENS_PHRASE, named, language) && !listed(LEANS_ON_NEXT, named, language);
+}
+
+/**
+ * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
  * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a
  * number on the rest of the number ("forty / two").
  */
-function leansOn(prior: TimedWord | undefined, before: TimedWord, after: TimedWord, language: Language): boolean {
+function leansOn(units: readonly TimedWord[], at: number, language: Language): boolean {
+  const [prior, before, after] = [units[at - 2], units[at - 1]!, units[at]!];
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
   if (subjectOf(prior, before, after, language)) return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || isNumber(before);
   if (!isNumber(before)) return false;
-  return isNumber(after) || (!endsName(prior, language) && !listed(OPENS_PHRASE, after, language));
+  return isNumber(after) || (!endsName(units, at - 1, language) && !listed(OPENS_PHRASE, after, language));
 }
 
 /**
@@ -205,7 +214,7 @@ const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragm
 function cutCost(units: readonly TimedWord[], at: number, language: Language): number {
   const [prior, before, after, next] = [units[at - 2], units[at - 1]!, units[at]!, units[at + 1]];
   if (CLAUSE_END.test(before.text) || endsSubject(prior, before, after, language)) return COST.clause;
-  if (listed(OPENS_PHRASE, before, language) || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || leansOn(prior, before, after, language)) return COST.broken;
+  if (listed(OPENS_PHRASE, before, language) || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || leansOn(units, at, language)) return COST.broken;
   const clause = language === 'en' && TAKE_A_CLAUSE.has(bare(before.text)) && !OBJECTS.has(bare(after.text));
   const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(before, after, next, language);
   return opens || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
