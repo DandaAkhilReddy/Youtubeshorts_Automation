@@ -1,0 +1,825 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-tools-list",
+  "title": "tools/list: Tool Discovery",
+  "kicker": "MCP",
+  "hook": "Who told your app its tools?",
+  "scenes": [
+    {
+      "id": "discover",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "t1",
+            "t2",
+            "t3"
+          ],
+          [
+            "host"
+          ],
+          [
+            "files",
+            "web"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "t1",
+            "kind": "tool",
+            "label": "search",
+            "sub": "from Files",
+            "color": "blue",
+            "hidden": true
+          },
+          {
+            "id": "t2",
+            "kind": "tool",
+            "label": "search",
+            "sub": "from Web",
+            "color": "blue",
+            "hidden": true
+          },
+          {
+            "id": "t3",
+            "kind": "tool",
+            "label": "web_fetch",
+            "sub": "from Web",
+            "color": "blue",
+            "hidden": true
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "MCP server"
+          },
+          {
+            "id": "web",
+            "kind": "mcp",
+            "label": "Web",
+            "sub": "MCP server",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "t1",
+            "to": "llm"
+          },
+          {
+            "from": "t2",
+            "to": "llm"
+          },
+          {
+            "from": "t3",
+            "to": "llm"
+          },
+          {
+            "from": "host",
+            "to": "t1"
+          },
+          {
+            "from": "host",
+            "to": "t2"
+          },
+          {
+            "from": "host",
+            "to": "t3"
+          },
+          {
+            "from": "host",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "web",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "registry",
+            "label": "Registry",
+            "members": [
+              "t1",
+              "t2",
+              "t3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "add",
+            "do": "show",
+            "ids": [
+              "web"
+            ]
+          },
+          {
+            "at": "tools",
+            "do": "pulse",
+            "ids": [
+              "llm",
+              "host"
+            ]
+          },
+          {
+            "at": "hard",
+            "do": "highlight",
+            "ids": [
+              "registry"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "ask",
+            "do": "clear"
+          },
+          {
+            "at": "ask",
+            "do": "pulse",
+            "ids": [
+              "host"
+            ]
+          },
+          {
+            "at": "list",
+            "do": "broadcast",
+            "from": "host",
+            "to": [
+              "files",
+              "web"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "defs",
+            "do": "send",
+            "path": [
+              "files",
+              "host"
+            ],
+            "label": "tools"
+          },
+          {
+            "at": "defs",
+            "do": "send",
+            "path": [
+              "web",
+              "host"
+            ]
+          },
+          {
+            "at": "schema",
+            "do": "note",
+            "text": "name, inputSchema, description"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Add a {add}server, and your AI app can use its {tools}tools, yet nobody {hard}hard-coded them. Each MCP client {ask}sends its own server a {list}tools list request, and back come {defs}definitions: a name, an input {schema}schema, and usually a description."
+      }
+    },
+    {
+      "id": "pages",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "mcp",
+            "label": "MCP Client",
+            "color": "pink"
+          },
+          {
+            "id": "web",
+            "kind": "mcp",
+            "label": "Web Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "call",
+            "from": "client",
+            "to": "web",
+            "label": "tools/list"
+          },
+          {
+            "at": "page",
+            "from": "web",
+            "to": "client",
+            "label": "page 1 + nextCursor",
+            "kind": "reply"
+          },
+          {
+            "at": "again",
+            "from": "client",
+            "to": "web",
+            "label": "tools/list + cursor"
+          },
+          {
+            "at": "done",
+            "from": "web",
+            "to": "client",
+            "label": "last page, no cursor",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Long lists can {call}come in pages: the {page}first page carries a next cursor, so the client {again}calls again with it until a page comes back {done}without one."
+      }
+    },
+    {
+      "id": "merge",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "t1",
+            "t2",
+            "t3"
+          ],
+          [
+            "host"
+          ],
+          [
+            "files",
+            "web"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "t1",
+            "kind": "tool",
+            "label": "search",
+            "sub": "from Files",
+            "color": "blue",
+            "hidden": true
+          },
+          {
+            "id": "t2",
+            "kind": "tool",
+            "label": "search",
+            "sub": "from Web",
+            "color": "blue",
+            "hidden": true
+          },
+          {
+            "id": "t3",
+            "kind": "tool",
+            "label": "web_fetch",
+            "sub": "from Web",
+            "color": "blue",
+            "hidden": true
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "MCP server"
+          },
+          {
+            "id": "web",
+            "kind": "mcp",
+            "label": "Web",
+            "sub": "MCP server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "t1",
+            "to": "llm"
+          },
+          {
+            "from": "t2",
+            "to": "llm"
+          },
+          {
+            "from": "t3",
+            "to": "llm"
+          },
+          {
+            "from": "host",
+            "to": "t1"
+          },
+          {
+            "from": "host",
+            "to": "t2"
+          },
+          {
+            "from": "host",
+            "to": "t3"
+          },
+          {
+            "from": "host",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "web",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "registry",
+            "label": "Registry",
+            "members": [
+              "t1",
+              "t2",
+              "t3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "merge",
+            "do": "broadcast",
+            "from": "host",
+            "to": [
+              "t1",
+              "t2"
+            ]
+          },
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "registry"
+            ]
+          },
+          {
+            "at": "inside",
+            "do": "pulse",
+            "ids": [
+              "files",
+              "web"
+            ]
+          },
+          {
+            "at": "both",
+            "do": "highlight",
+            "ids": [
+              "t1",
+              "t2"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "both",
+            "do": "note",
+            "text": "Same name, two servers",
+            "color": "amber"
+          },
+          {
+            "at": "prefix",
+            "do": "clear"
+          },
+          {
+            "at": "prefix",
+            "do": "set",
+            "id": "t1",
+            "label": "files_search"
+          },
+          {
+            "at": "prefix",
+            "do": "set",
+            "id": "t2",
+            "label": "web_search"
+          },
+          {
+            "at": "prefix",
+            "do": "highlight",
+            "ids": [
+              "t1",
+              "t2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "t1",
+              "llm"
+            ],
+            "label": "tools"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "t2",
+              "llm"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "The host {merge}merges every list into {one}one registry. But names are only unique {inside}per server, and {both}both servers have a search tool. So the host {prefix}adds a server prefix, and {model}hands the model one list."
+      }
+    },
+    {
+      "id": "changed",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "t1",
+            "t2",
+            "t3"
+          ],
+          [
+            "host"
+          ],
+          [
+            "files",
+            "web"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "t1",
+            "kind": "tool",
+            "label": "files_search",
+            "sub": "from Files",
+            "color": "blue"
+          },
+          {
+            "id": "t2",
+            "kind": "tool",
+            "label": "web_search",
+            "sub": "from Web",
+            "color": "blue"
+          },
+          {
+            "id": "t3",
+            "kind": "tool",
+            "label": "web_fetch",
+            "sub": "from Web",
+            "color": "blue",
+            "hidden": true
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "MCP server"
+          },
+          {
+            "id": "web",
+            "kind": "mcp",
+            "label": "Web",
+            "sub": "MCP server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "t1",
+            "to": "llm"
+          },
+          {
+            "from": "t2",
+            "to": "llm"
+          },
+          {
+            "from": "t3",
+            "to": "llm"
+          },
+          {
+            "from": "host",
+            "to": "t1"
+          },
+          {
+            "from": "host",
+            "to": "t2"
+          },
+          {
+            "from": "host",
+            "to": "t3"
+          },
+          {
+            "from": "host",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "web",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "registry",
+            "label": "Registry",
+            "members": [
+              "t1",
+              "t2",
+              "t3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "t1",
+              "t2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "host",
+            "sub": "subscribed"
+          },
+          {
+            "at": "adds",
+            "do": "set",
+            "id": "web",
+            "sub": "new: fetch"
+          },
+          {
+            "at": "sub",
+            "do": "pulse",
+            "ids": [
+              "host"
+            ]
+          },
+          {
+            "at": "notify",
+            "do": "send",
+            "path": [
+              "web",
+              "host"
+            ],
+            "label": "list_changed",
+            "color": "amber"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "host",
+              "web"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "pick",
+            "do": "send",
+            "path": [
+              "web",
+              "host",
+              "t3"
+            ],
+            "label": "fetch"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Later, the Web server {adds}adds a tool. {sub}Subscribed clients can get a {notify}list changed notification, then {again}list again to {pick}pick it up."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm"
+          ],
+          [
+            "t1",
+            "t2",
+            "t3"
+          ],
+          [
+            "host"
+          ],
+          [
+            "files",
+            "web"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "t1",
+            "kind": "tool",
+            "label": "files_search",
+            "sub": "from Files",
+            "color": "blue"
+          },
+          {
+            "id": "t2",
+            "kind": "tool",
+            "label": "web_search",
+            "sub": "from Web",
+            "color": "blue"
+          },
+          {
+            "id": "t3",
+            "kind": "tool",
+            "label": "web_fetch",
+            "sub": "from Web",
+            "color": "blue"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "subscribed"
+          },
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "MCP server"
+          },
+          {
+            "id": "web",
+            "kind": "mcp",
+            "label": "Web",
+            "sub": "MCP server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "t1",
+            "to": "llm"
+          },
+          {
+            "from": "t2",
+            "to": "llm"
+          },
+          {
+            "from": "t3",
+            "to": "llm"
+          },
+          {
+            "from": "host",
+            "to": "t1"
+          },
+          {
+            "from": "host",
+            "to": "t2"
+          },
+          {
+            "from": "host",
+            "to": "t3"
+          },
+          {
+            "from": "host",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "web",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "registry",
+            "label": "Registry",
+            "members": [
+              "t1",
+              "t2",
+              "t3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "list",
+            "do": "broadcast",
+            "from": "host",
+            "to": [
+              "files",
+              "web"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "cursor",
+            "do": "send",
+            "path": [
+              "host",
+              "web"
+            ],
+            "label": "cursor"
+          },
+          {
+            "at": "prefix",
+            "do": "highlight",
+            "ids": [
+              "t1",
+              "t2",
+              "t3"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "told",
+            "do": "send",
+            "path": [
+              "web",
+              "host"
+            ],
+            "label": "list_changed",
+            "color": "amber"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "host",
+              "web"
+            ],
+            "label": "tools/list"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So never hard-code tools: {list}list every server, {cursor}follow the cursor, {prefix}prefix the names, and {told}when told, {again}list again."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Nobody hard-coded your AI app's MCP tools | Tool Discovery",
+      "description": "Add an MCP server and your AI app can use its tools, yet none of them are hard-coded. Each MCP client sends its server a tools/list request and gets back tool definitions (a name, an input schema and usually a description), calling again with the cursor from nextCursor until a page comes back without one. The host merges every list into one registry, adds a server prefix so two tools named search stay apart, and lists again when a subscribed client gets notifications/tools/list_changed.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "tools/list",
+        "mcp tools",
+        "tool discovery",
+        "mcp server",
+        "mcp client",
+        "ai agents",
+        "tool calling"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

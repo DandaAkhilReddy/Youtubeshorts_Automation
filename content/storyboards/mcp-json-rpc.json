@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-json-rpc",
+  "title": "MCP Speaks JSON-RPC",
+  "kicker": "MCP",
+  "hook": "Two results. Which is which?",
+  "scenes": [
+    {
+      "id": "puzzle",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "c1",
+            "from": "client",
+            "to": "server",
+            "label": "tools/call"
+          },
+          {
+            "at": "c2",
+            "from": "client",
+            "to": "server",
+            "label": "tools/call"
+          },
+          {
+            "at": "r2",
+            "from": "server",
+            "to": "client",
+            "label": "result",
+            "kind": "reply"
+          },
+          {
+            "at": "r1",
+            "from": "server",
+            "to": "client",
+            "label": "result",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your client {c1}calls one tool on an MCP server, then {c2}another, and two {r2}results {r1}come back. Which is which?"
+      }
+    },
+    {
+      "id": "ids",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "c1",
+            "from": "client",
+            "to": "server",
+            "label": "id 1 tools/call"
+          },
+          {
+            "at": "c2",
+            "from": "client",
+            "to": "server",
+            "label": "id 2 tools/call"
+          },
+          {
+            "at": "r2",
+            "from": "server",
+            "to": "client",
+            "label": "id 2 result",
+            "kind": "reply"
+          },
+          {
+            "at": "r1",
+            "from": "server",
+            "to": "client",
+            "label": "id 1 result",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "MCP speaks JSON-RPC two point oh: each {c1}request has a method, like tools call, and an {c2}id, a string or integer, never null. The {r2}response repeats that id, so the client can {r1}match them up."
+      }
+    },
+    {
+      "id": "error",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "c3",
+            "from": "client",
+            "to": "server",
+            "label": "id 3 tools/call"
+          },
+          {
+            "at": "r3",
+            "from": "server",
+            "to": "client",
+            "label": "id 3 result",
+            "kind": "reply"
+          },
+          {
+            "at": "c4",
+            "from": "client",
+            "to": "server",
+            "label": "id 4 tools/lsit"
+          },
+          {
+            "at": "r4",
+            "from": "server",
+            "to": "client",
+            "label": "id 4 error -32601",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A response holds a result or an error, never both. A {c3}good call gets a {r3}result, and a {c4}typo in the method gets an {r4}error, with a code and a message: method not found."
+      }
+    },
+    {
+      "id": "notify",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "c5",
+            "from": "client",
+            "to": "server",
+            "label": "id 5 tools/call"
+          },
+          {
+            "at": "n1",
+            "from": "server",
+            "to": "client",
+            "label": "progress (no id)",
+            "kind": "async"
+          },
+          {
+            "at": "n2",
+            "from": "server",
+            "to": "client",
+            "label": "progress (no id)",
+            "kind": "async"
+          },
+          {
+            "at": "r5",
+            "from": "server",
+            "to": "client",
+            "label": "id 5 result",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "While a {c5}slow tool runs, the server may send {n1}progress notifications, with a method but {n2}no id. No id, no answer. Then the {r5}result, with id five."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "client",
+            "kind": "client",
+            "label": "MCP Client"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "req",
+            "from": "client",
+            "to": "server",
+            "label": "request: id, method"
+          },
+          {
+            "at": "note",
+            "from": "server",
+            "to": "client",
+            "label": "notification: no id",
+            "kind": "async"
+          },
+          {
+            "at": "res",
+            "from": "server",
+            "to": "client",
+            "label": "response: same id",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "In the current spec, only the client sends {req}requests, either side sends {note}notifications, and only the server sends {res}responses. That's every MCP message, on any transport."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Two results came back. Which is which? | MCP Speaks JSON-RPC",
+      "description": "Your client calls two tools on an MCP server and two results come back: the JSON-RPC id is how it tells them apart. Every request carries an id and a method, the response repeats that id with a result or an error (never both), and a notification has no id and never gets an answer. In the current MCP spec (2026-07-28), only the client sends requests, only the server sends responses, and notifications can go either way, over stdio or HTTP alike.\n\nOne concept a day, explained with animated diagrams.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "json-rpc",
+        "json rpc",
+        "jsonrpc 2.0",
+        "mcp protocol",
+        "mcp server",
+        "mcp client",
+        "ai agents",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

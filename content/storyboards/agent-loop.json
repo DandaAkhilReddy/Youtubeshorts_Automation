@@ -1,0 +1,984 @@
+{
+  "schemaVersion": 1,
+  "topicId": "agent-loop",
+  "title": "The Agent Loop",
+  "kicker": "AI Agents",
+  "hook": "One question. Three model calls.",
+  "scenes": [
+    {
+      "id": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "convo",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "convo",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "convo",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "get_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "track_parcel"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "refund_order"
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "user",
+              "host"
+            ],
+            "label": "Is #42 late?",
+            "color": "blue"
+          },
+          {
+            "at": "calls",
+            "do": "store",
+            "id": "convo",
+            "text": "Is #42 late?"
+          },
+          {
+            "at": "calls",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "count": 3
+          },
+          {
+            "at": "calls",
+            "do": "set",
+            "id": "llm",
+            "sub": "called 3 times"
+          },
+          {
+            "at": "loop",
+            "do": "send",
+            "path": [
+              "host",
+              "llm",
+              "host",
+              "server",
+              "host"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "You {ask}ask your agent one question, and it {calls}calls the model three times. Not a bug: {loop}an agent is a loop."
+      }
+    },
+    {
+      "id": "turn1",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "convo",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "convo",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "convo",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "get_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "track_parcel"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "refund_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "Is #42 late?"
+          },
+          {
+            "at": "one",
+            "do": "badge",
+            "id": "host",
+            "text": "turn 1"
+          },
+          {
+            "at": "chat",
+            "do": "send",
+            "path": [
+              "convo",
+              "host"
+            ]
+          },
+          {
+            "at": "tools",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "tools",
+            "do": "send",
+            "path": [
+              "host",
+              "llm"
+            ],
+            "label": "chat + tools"
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "get_order",
+            "color": "violet"
+          },
+          {
+            "at": "run",
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "label": "tools/call"
+          },
+          {
+            "at": "add",
+            "do": "send",
+            "path": [
+              "server",
+              "host",
+              "convo"
+            ],
+            "label": "result",
+            "color": "green"
+          },
+          {
+            "at": "res",
+            "do": "store",
+            "id": "convo",
+            "text": "parcel P7"
+          }
+        ]
+      },
+      "narration": {
+        "en": "On turn {one}one, the host sends the model the {chat}conversation and the {tools}tool definitions. The model {call}asks for the get order tool, so the host {run}sends tools call to the MCP server and {add}appends the {res}result."
+      }
+    },
+    {
+      "id": "turn2",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "convo",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "convo",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "convo",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "get_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "track_parcel"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "refund_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "Is #42 late?"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "parcel P7"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "host",
+            "text": "turn 1"
+          },
+          {
+            "at": "again",
+            "do": "badge",
+            "id": "host",
+            "text": "turn 2"
+          },
+          {
+            "at": "all",
+            "do": "send",
+            "path": [
+              "convo",
+              "host",
+              "llm"
+            ],
+            "label": "chat + tools"
+          },
+          {
+            "at": "read",
+            "do": "pulse",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "track",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "track_parcel",
+            "color": "violet"
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "host",
+              "server"
+            ],
+            "label": "tools/call"
+          },
+          {
+            "at": "add",
+            "do": "send",
+            "path": [
+              "server",
+              "host",
+              "convo"
+            ],
+            "label": "result",
+            "color": "green"
+          },
+          {
+            "at": "conv",
+            "do": "store",
+            "id": "convo",
+            "text": "delayed to Fri"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Then it {again}calls the model again with {all}everything so far. The model {read}reads the parcel number and {track}asks to track it: another {call}tools call, {add}another {conv}result."
+      }
+    },
+    {
+      "id": "answer",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "convo",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "convo",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "convo",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "get_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "track_parcel"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "refund_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "Is #42 late?"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "parcel P7"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "delayed to Fri"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "host",
+            "text": "turn 2"
+          },
+          {
+            "at": "three",
+            "do": "badge",
+            "id": "host",
+            "text": "turn 3"
+          },
+          {
+            "at": "three",
+            "do": "send",
+            "path": [
+              "convo",
+              "host",
+              "llm"
+            ],
+            "label": "chat + tools"
+          },
+          {
+            "at": "answer",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "answer",
+            "color": "green"
+          },
+          {
+            "at": "ends",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "ends",
+            "do": "set",
+            "id": "host",
+            "sub": "loop done"
+          },
+          {
+            "at": "shows",
+            "do": "badge",
+            "id": "host",
+            "text": ""
+          },
+          {
+            "at": "shows",
+            "do": "send",
+            "path": [
+              "host",
+              "user"
+            ],
+            "label": "Late: due Fri",
+            "color": "green",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "On turn {three}three, the model {answer}answers without asking for a tool, which {ends}ends the loop, and {shows}you get your answer."
+      }
+    },
+    {
+      "id": "limits",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "convo",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "convo",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "convo",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "get_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "track_parcel"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "refund_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "Is #42 late?"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "parcel P7"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "delayed to Fri"
+          },
+          {
+            "at": "adds",
+            "do": "highlight",
+            "ids": [
+              "convo"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "adds",
+            "do": "set",
+            "id": "convo",
+            "sub": "grows per turn"
+          },
+          {
+            "at": "keep",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "server"
+            ],
+            "count": 3,
+            "color": "violet"
+          },
+          {
+            "at": "keep",
+            "do": "badge",
+            "id": "host",
+            "text": "turn 9",
+            "color": "amber"
+          },
+          {
+            "at": "cap",
+            "do": "badge",
+            "id": "host",
+            "text": "stop",
+            "color": "red"
+          },
+          {
+            "at": "cap",
+            "do": "set",
+            "id": "host",
+            "sub": "max turns"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Each turn {adds}adds tokens and time, and a model can {keep}keep asking for tools, so a good host {cap}caps the turns."
+      }
+    },
+    {
+      "id": "approve",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "llm",
+            "convo",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "convo",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Shop"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "convo",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "get_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "track_parcel"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "server",
+            "text": "refund_order"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "Is #42 late?"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "parcel P7"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "convo",
+            "text": "delayed to Fri"
+          },
+          {
+            "at": "risky",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "refund_order",
+            "color": "amber"
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "host",
+              "user"
+            ],
+            "label": "approve?",
+            "color": "amber"
+          },
+          {
+            "at": "model",
+            "do": "highlight",
+            "ids": [
+              "llm"
+            ]
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ]
+          },
+          {
+            "at": "you",
+            "do": "highlight",
+            "ids": [
+              "user"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "And before a {risky}risky call, like a refund, it {ask}asks you first. The {model}model decides, the {host}host loops, and {you}you set the limits."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "One question, three model calls | The Agent Loop",
+      "description": "You ask your agent whether order 42 is late, and it calls the model three times. That is the agent loop: the host sends the model the conversation and the tool definitions, sends each tool call the model asks for to the MCP server as tools/call, adds the result to the conversation and calls the model again, until the model answers without asking for a tool. Every turn adds tokens and time, so a good host caps the turns, and before a risky call, such as a refund, it asks you first.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "ai agents",
+        "agent loop",
+        "agentic loop",
+        "llm agents",
+        "tool calling",
+        "function calling",
+        "mcp",
+        "model context protocol",
+        "human in the loop"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#agentloop",
+        "#aiagents"
+      ]
+    }
+  }
+}

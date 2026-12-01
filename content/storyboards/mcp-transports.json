@@ -1,0 +1,623 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-transports",
+  "title": "stdio vs Streamable HTTP",
+  "kicker": "MCP",
+  "hook": "Same call. Two different pipes.",
+  "scenes": [
+    {
+      "id": "same",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "local",
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Local Server",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Remote Server",
+            "sub": "behind a URL"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "local",
+            "label": "stdio"
+          },
+          {
+            "from": "host",
+            "to": "remote",
+            "label": "HTTP"
+          }
+        ],
+        "steps": [
+          {
+            "at": "call",
+            "do": "broadcast",
+            "from": "host",
+            "to": [
+              "local",
+              "remote"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "local",
+            "do": "pulse",
+            "ids": [
+              "local"
+            ]
+          },
+          {
+            "at": "remote",
+            "do": "pulse",
+            "ids": [
+              "remote"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "note",
+            "text": "Same JSON-RPC message"
+          },
+          {
+            "at": "same",
+            "do": "broadcast",
+            "from": "host",
+            "to": [
+              "local",
+              "remote"
+            ],
+            "color": "violet",
+            "outcome": "ok"
+          },
+          {
+            "at": "pipe",
+            "do": "highlight",
+            "ids": [
+              "host>local",
+              "host>remote"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Same {call}tools call, two pipes: to a {local}local server and a {remote}remote one. The {same}JSON-RPC message is identical; only the pipe, the {pipe}transport, changes."
+      }
+    },
+    {
+      "id": "stdio",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "stdin",
+            "stderr",
+            "stdout"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "stdin",
+            "kind": "queue",
+            "label": "stdin",
+            "color": "slate"
+          },
+          {
+            "id": "stdout",
+            "kind": "queue",
+            "label": "stdout",
+            "color": "slate"
+          },
+          {
+            "id": "stderr",
+            "kind": "queue",
+            "label": "stderr",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "Local Server",
+            "sub": "subprocess",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "stdin"
+          },
+          {
+            "from": "stdin",
+            "to": "server"
+          },
+          {
+            "from": "server",
+            "to": "stdout"
+          },
+          {
+            "from": "stdout",
+            "to": "host"
+          },
+          {
+            "from": "server",
+            "to": "stderr"
+          }
+        ],
+        "groups": [
+          {
+            "id": "laptop",
+            "label": "Your laptop",
+            "members": [
+              "host",
+              "stdin",
+              "stdout",
+              "stderr",
+              "server"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "stdio",
+            "do": "pulse",
+            "ids": [
+              "stdin",
+              "stdout"
+            ]
+          },
+          {
+            "at": "spawn",
+            "do": "show",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "send",
+            "path": [
+              "host",
+              "stdin",
+              "server"
+            ],
+            "label": "tools/call"
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "One message per line"
+          },
+          {
+            "at": "out",
+            "do": "send",
+            "path": [
+              "server",
+              "stdout",
+              "host"
+            ],
+            "label": "result",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "With {stdio}standard IO, the host {spawn}launches the server as a subprocess, {in}writes each message as one line to standard in, and {out}reads replies from standard out."
+      }
+    },
+    {
+      "id": "stdout",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "stdin",
+            "stderr",
+            "stdout"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "stdin",
+            "kind": "queue",
+            "label": "stdin",
+            "color": "slate"
+          },
+          {
+            "id": "stdout",
+            "kind": "queue",
+            "label": "stdout",
+            "color": "slate"
+          },
+          {
+            "id": "stderr",
+            "kind": "queue",
+            "label": "stderr",
+            "color": "slate",
+            "hidden": true
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "Local Server",
+            "sub": "subprocess"
+          }
+        ],
+        "edges": [
+          {
+            "from": "host",
+            "to": "stdin"
+          },
+          {
+            "from": "stdin",
+            "to": "server"
+          },
+          {
+            "from": "server",
+            "to": "stdout"
+          },
+          {
+            "from": "stdout",
+            "to": "host"
+          },
+          {
+            "from": "server",
+            "to": "stderr"
+          }
+        ],
+        "groups": [
+          {
+            "id": "laptop",
+            "label": "Your laptop",
+            "members": [
+              "host",
+              "stdin",
+              "stdout",
+              "stderr",
+              "server"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "only",
+            "do": "highlight",
+            "ids": [
+              "stdout",
+              "server>stdout",
+              "stdout>host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "print",
+            "do": "send",
+            "path": [
+              "server",
+              "stdout",
+              "host"
+            ],
+            "label": "log line",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "bad",
+            "do": "note",
+            "text": "Not a valid MCP message",
+            "color": "red"
+          },
+          {
+            "at": "err",
+            "do": "clear"
+          },
+          {
+            "at": "err",
+            "do": "show",
+            "ids": [
+              "stderr"
+            ]
+          },
+          {
+            "at": "err",
+            "do": "send",
+            "path": [
+              "server",
+              "stderr"
+            ],
+            "label": "log line",
+            "color": "green",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "But standard out is {only}for MCP messages only, so one stray {print}print there gives the host a line it {bad}can't parse. Log to {err}standard error instead."
+      }
+    },
+    {
+      "id": "http",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "post",
+            "from": "host",
+            "to": "server",
+            "label": "POST /mcp"
+          },
+          {
+            "at": "json",
+            "from": "server",
+            "to": "host",
+            "label": "JSON: result",
+            "kind": "reply"
+          },
+          {
+            "at": "or",
+            "from": "host",
+            "to": "server",
+            "label": "POST /mcp"
+          },
+          {
+            "at": "upd",
+            "from": "server",
+            "to": "host",
+            "label": "SSE: progress",
+            "kind": "reply"
+          },
+          {
+            "at": "then",
+            "from": "server",
+            "to": "host",
+            "label": "SSE: progress",
+            "kind": "reply"
+          },
+          {
+            "at": "res",
+            "from": "server",
+            "to": "host",
+            "label": "SSE: result",
+            "kind": "reply"
+          }
+        ]
+      },
+      "narration": {
+        "en": "With Streamable HTTP, the host {post}POSTs each message to one endpoint, like slash MCP. The {json}reply is plain JSON, {or}or an SSE stream: {upd}progress, {then}then the {res}result, all for that request."
+      }
+    },
+    {
+      "id": "many",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "h1",
+            "h2",
+            "h3"
+          ],
+          [
+            "local",
+            "remote"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "h1",
+            "kind": "agent",
+            "label": "Host A"
+          },
+          {
+            "id": "h2",
+            "kind": "agent",
+            "label": "Host B",
+            "hidden": true
+          },
+          {
+            "id": "h3",
+            "kind": "agent",
+            "label": "Host C",
+            "hidden": true
+          },
+          {
+            "id": "local",
+            "kind": "mcp",
+            "label": "Local Server"
+          },
+          {
+            "id": "remote",
+            "kind": "mcp",
+            "label": "Remote Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "h1",
+            "to": "local"
+          },
+          {
+            "from": "h1",
+            "to": "remote"
+          },
+          {
+            "from": "h2",
+            "to": "remote"
+          },
+          {
+            "from": "h3",
+            "to": "remote"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "local",
+            "text": "stdio"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "remote",
+            "text": "HTTP"
+          },
+          {
+            "at": "one",
+            "do": "send",
+            "path": [
+              "h1",
+              "local",
+              "h1"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "one",
+            "do": "highlight",
+            "ids": [
+              "h1",
+              "h1>local",
+              "local"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "many",
+            "do": "send",
+            "path": [
+              "h1",
+              "remote",
+              "h1"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "many",
+            "do": "send",
+            "path": [
+              "h2",
+              "remote",
+              "h2"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "many",
+            "do": "send",
+            "path": [
+              "h3",
+              "remote",
+              "h3"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "rule",
+            "do": "clear"
+          },
+          {
+            "at": "rule",
+            "do": "highlight",
+            "ids": [
+              "local"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "shared",
+            "do": "highlight",
+            "ids": [
+              "remote"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A standard IO server usually serves just the {one}host that launched it; an HTTP server, {many}many at once. Local and personal, {rule}standard IO; remote and shared, {shared}Streamable HTTP."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "One stray print can break a stdio server | stdio vs Streamable HTTP",
+      "description": "MCP has two standard transports, and the JSON-RPC messages are the same on both. With stdio, the host launches your server as a subprocess and they exchange one message per line over stdin and stdout, so one stray print to stdout can break the server: logs belong on stderr. With Streamable HTTP, the host sends each message as its own POST to one endpoint, the reply is plain JSON or an SSE (server-sent events) stream for that request, and one server can serve many hosts at once.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp transports",
+        "stdio",
+        "streamable http",
+        "server-sent events",
+        "mcp server",
+        "json-rpc",
+        "ai agents",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

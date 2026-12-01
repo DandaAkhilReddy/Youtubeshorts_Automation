@@ -783,8 +783,11 @@ describe('reviewStoryboard', () => {
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) {
       const raw: unknown = JSON.parse(fs.readFileSync(new URL(name, folder), 'utf8'));
+      // Every storyboard is reviewed in every language it has. English is the channel's language and comes first; Hindi
+      // and Telugu are written once their channels start, so a storyboard may have English alone.
       const languages = storyboardLanguages(storyboardSchema.parse(raw));
-      expect(languages, name).toEqual(['en', 'hi', 'te']);
+      expect(languages[0], name).toBe('en');
+      expect(['en', 'hi', 'te'].filter((language) => languages.includes(language as 'en')), name).toEqual(languages);
       const said = formatFindings(reviewStoryboard(raw, {languages}).findings)
         .split('\n')
         .filter((line) => line !== '');
