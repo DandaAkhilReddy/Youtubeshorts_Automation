@@ -587,12 +587,25 @@ const BETWEEN = wordSet('not never still also only just even already always ofte
 const RELATIVE_WORDS = wordSet('which who whom whose where');
 
 /**
+ * Whether the clause that goes on from `units[from]` ends on a preposition with no object after it, or only a time: the
+ * end of a clause about a noun before it ("the regions / we keep the backups in", "the zones / the team keeps its data in
+ * every day").
+ */
+function endsOnPreposition(units: readonly TimedWord[], from: number): boolean {
+  let end = from;
+  while (end + 1 < units.length && !PUNCTUATED.test(units[end]!.text) && !CONJUNCTIONS.has(bare(units[end + 1]!.text))) end++;
+  const time = end - 2 >= from && DETERMINERS.has(bare(units[end - 1]!.text)) && TIME_NOUNS.has(bare(units[end]!.text));
+  return PREPOSITIONS.has(bare(units[time ? end - 2 : end]!.text));
+}
+
+/**
  * Whether a clause starts within a few words from `units[from]`, before any punctuation, conjunction or relative pronoun:
  * a subject, a pronoun or a noun a determiner opens, then its verb with an object after it, or an auxiliary and a verb
  * ("and at the end / it merges all the lists", "and by the end / you will see the duplicate", "and with that one tool /
  * the agent can finish the task", "or without a doubt / the call will fail", "and without it / nothing else will work").
  * A clause about the noun before it has no object after its verb, or a time: "across the regions it serves every day",
- * and after a pronoun, also where an auxiliary comes first: "across the regions it can reach".
+ * and after a pronoun, also where an auxiliary comes first: "across the regions it can reach"; or it ends on a preposition
+ * (`endsOnPreposition`): "to and from the regions / we keep the backups in".
  */
 function clauseAfter(units: readonly TimedWord[], from: number): boolean {
   for (let k = from; k < Math.min(units.length, from + 6); k++) {
@@ -615,13 +628,19 @@ function clauseAfter(units: readonly TimedWord[], from: number): boolean {
     if (object === undefined || PUNCTUATED.test(units[w - 1]!.text)) continue;
     const word = bare(object.text);
     const time = DETERMINERS.has(word) && TIME_NOUNS.has(bare(units[w + 1]?.text ?? ''));
-    if ((DETERMINERS.has(word) && !time) || OBJECTS.has(word)) return true;
+    if ((DETERMINERS.has(word) && !time) || OBJECTS.has(word)) {
+      if (endsOnPreposition(units, w)) continue;
+      return true;
+    }
     if ((!auxiliary && w === v + 1) || closed(object)) continue;
     // A pronoun right after a noun with an auxiliary after it is as often the subject of a clause about that noun, whose
     // verb has no object: "across the regions it can reach", but "and by the end / you will see the duplicate".
-    if (!PERSONAL.has(text) || k === 0 || !nounWord(units[k - 1]!) || closed(units[k - 1]!)) return true;
+    if (!PERSONAL.has(text) || k === 0 || !nounWord(units[k - 1]!) || closed(units[k - 1]!)) {
+      if (endsOnPreposition(units, w)) continue;
+      return true;
+    }
     const next = bare(units[w + 1]?.text ?? '');
-    if (!PUNCTUATED.test(object.text) && ((DETERMINERS.has(next) && !TIME_NOUNS.has(bare(units[w + 2]?.text ?? ''))) || OBJECTS.has(next))) return true;
+    if (!PUNCTUATED.test(object.text) && ((DETERMINERS.has(next) && !TIME_NOUNS.has(bare(units[w + 2]?.text ?? ''))) || OBJECTS.has(next)) && !endsOnPreposition(units, w)) return true;
   }
   return false;
 }

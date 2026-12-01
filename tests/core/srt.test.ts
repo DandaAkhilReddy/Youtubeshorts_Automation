@@ -721,6 +721,12 @@ describe('the caption track: where a line ends', () => {
       ['Find the team you report to and without them it can fail.', ['Find the team you report to', 'and without them it can fail.']],
       ['The host checks every server it talks to and at the end it merges them into one list.', ['The host checks every server it talks to', 'and at the end it merges them', 'into one list.']],
       ['Pick the tool the model asked for and by the end it will have merged all the lists.', ['Pick the tool the model asked for', 'and by the end', 'it will have merged all the lists.']],
+      // Nor one that ends on a preposition, the end of a clause about the noun before it, as at the end of the sentence's
+      // own relative clause: as the track cut them while a verb and its object made one, "It copies the data it gets to /
+      // and from the regions / we keep the backups in".
+      ['It copies the data it gets to and from the regions we keep the backups in.', ['It copies the data it gets', 'to and from the regions', 'we keep the backups in.']],
+      ['It balances the load it sees within and across the zones the team runs its jobs in.', ['It balances the load it sees', 'within and across the zones', 'the team runs its jobs in.']],
+      ['It balances the load it sees within and across the zones the team keeps its data in every day.', ['It balances the load it sees', 'within and across the zones', 'the team keeps its data in every day.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -1080,6 +1086,13 @@ describe('the caption track: where a line ends', () => {
    * object after it, or an auxiliary and a verb ("and at the end / it merges all the lists"), not a clause about the noun
    * before it ("the regions it serves every day").
    */
+  /** Whether the clause that goes on from `words[from]` ends on a preposition with no object, or only a time, after it. */
+  const endsOnPreposition = (words: readonly string[], from: number): boolean => {
+    let end = from;
+    while (end + 1 < words.length && !pause(words[end]) && !CONJUNCTIONS.has(low(words[end + 1]))) end++;
+    const time = end - 2 >= from && DETERMINERS.has(low(words[end - 1])) && TIME.has(low(words[end]));
+    return PREPOSITIONS.has(low(words[time ? end - 2 : end]));
+  };
   const clauseAfter = (words: readonly string[], from: number): boolean => {
     const closed = (word: string | undefined): boolean => CLOSED.has(low(word)) || NUMBER.test(low(word));
     for (let k = from; k < Math.min(words.length, from + 6); k++) {
@@ -1099,12 +1112,18 @@ describe('the caption track: where a line ends', () => {
       if (words[w] === undefined || pause(words[w - 1])) continue;
       const next = low(words[w]);
       const time = DETERMINERS.has(next) && TIME.has(low(words[w + 1]));
-      if ((DETERMINERS.has(next) && !time) || OBJECTS.has(next)) return true;
+      if ((DETERMINERS.has(next) && !time) || OBJECTS.has(next)) {
+        if (endsOnPreposition(words, w)) continue;
+        return true;
+      }
       if ((!auxiliary && w === v + 1) || closed(words[w])) continue;
       // A pronoun right after a noun with an auxiliary after it may be the subject of a clause about that noun.
-      if (!PERSONAL.has(text) || k === 0 || !noun(words[k - 1]) || closed(words[k - 1])) return true;
+      if (!PERSONAL.has(text) || k === 0 || !noun(words[k - 1]) || closed(words[k - 1])) {
+        if (endsOnPreposition(words, w)) continue;
+        return true;
+      }
       const after = low(words[w + 1]);
-      if (!pause(words[w]) && ((DETERMINERS.has(after) && !TIME.has(low(words[w + 2]))) || OBJECTS.has(after))) return true;
+      if (!pause(words[w]) && ((DETERMINERS.has(after) && !TIME.has(low(words[w + 2]))) || OBJECTS.has(after)) && !endsOnPreposition(words, w)) return true;
     }
     return false;
   };
@@ -1376,6 +1395,9 @@ describe('the caption track: known limits', () => {
     //   to / and at the very end of the long day / it merges the lists." (fix7-captions-r3 cut them so, but tore "It
     //   balances the load it sees within / and across the regions it can reach"), and a relative clause whose verb has an
     //   auxiliary is not read as one: better "Check the tool it was built with / and from then on keep it in the loop.";
+    //   one whose verb has a particle at the end is read as one about the noun before it, as one that ends on a preposition
+    //   is: better "Pick the server the agent talks to / and at the end it logs the user in." (fix7-captions-r4 cut it so,
+    //   but tore "It copies the data it gets to / and from the regions / we keep the backups in");
     // - "at least" after "over" is the object of "over", as a limit of a count is: better "The replica falls over / at least
     //   three nights a week / when the disk is nearly full.";
     // - a subject that a clause is about is cut before that clause, where the object pronoun after its verb could start the
@@ -1392,6 +1414,7 @@ describe('the caption track: known limits', () => {
     ['a preposition a relative clause leaves, before a verb in its base form (a probe)', 'Open the page the agent links to and on that page look for the hidden instructions.', ['Open the page the agent links', 'to and on that page look', 'for the hidden instructions.']],
     ['a preposition a relative clause leaves, before a long phrase (a probe)', 'The host checks every server it talks to and at the very end of the long day it merges the lists.', ['The host checks every server it talks', 'to and at the very end', 'of the long day it merges the lists.']],
     ['a relative clause with an auxiliary (a review)', 'Check the tool it was built with and from then on keep it in the loop.', ['Check the tool it was built', 'with and from then on keep it in the loop.']],
+    ['a preposition a relative clause leaves, before a clause that ends on its particle (a probe)', 'Pick the server the agent talks to and at the end it logs the user in.', ['Pick the server the agent talks', 'to and at the end it logs the user in.']],
     ['"at least" after "over" (a review)', 'The replica falls over at least three nights a week when the disk is nearly full.', ['The replica falls', 'over at least three nights a week', 'when the disk is nearly full.']],
     ['a subject cut before the clause about it (a review)', 'Worst case the credit they promised you will never show up.', ['Worst case the credit', 'they promised you will never show up.']],
   ];
