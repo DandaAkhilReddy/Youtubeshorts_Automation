@@ -94,7 +94,7 @@
             "at": "sent",
             "do": "set",
             "id": "tx",
-            "sub": "went out Mon"
+            "sub": "out Monday"
           },
           {
             "at": "exact",
@@ -167,7 +167,7 @@
             "id": "tx",
             "kind": "file",
             "label": "Transcript",
-            "sub": "went out Mon"
+            "sub": "out Monday"
           },
           {
             "id": "rubric",
@@ -306,7 +306,7 @@
             "id": "tx",
             "kind": "file",
             "label": "Transcript",
-            "sub": "went out Mon"
+            "sub": "out Monday"
           },
           {
             "id": "rubric",

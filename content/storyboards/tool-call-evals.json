@@ -722,7 +722,7 @@
             "at": "fix",
             "do": "set",
             "id": "refund",
-            "sub": "description 2"
+            "sub": "desc v2"
           },
           {
             "at": "again",

@@ -836,7 +836,7 @@
             "at": "bad",
             "do": "set",
             "id": "fetch",
-            "sub": "hostile MCP",
+            "sub": "rogue server",
             "color": "red"
           },
           {
