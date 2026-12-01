@@ -1334,3 +1334,72 @@ describe('the validator', () => {
     ]);
   });
 });
+
+describe("README's account of the guard", () => {
+  // The paragraph README gives the roast's rules and the guard, and what it says of every example it quotes there.
+  const paragraph = fs
+    .readFileSync('README.md', 'utf8')
+    .split('\n')
+    .find((line) => line.startsWith('**What the roast may and may not do.**'));
+  /** Refused: names and insults in the wordings the guard knows, and the insults it knows in a reassurance's words. */
+  const REFUSED = [
+    'you guys are idiots',
+    "you're just an idiot",
+    "don't be an idiot",
+    'can you stop being an idiot?',
+    'only an idiot would',
+    "it's only fools who",
+    "if you're an idiot",
+    "unless you're stupid, you'd use a queue",
+    "I feel you're an idiot",
+    "I can't believe you're so stupid",
+    "who wouldn't call you a clown?",
+    "name one person who wouldn't call you a clown",
+    "think you're clueless? You are",
+    "I'm not saying you're dumb. You just are",
+  ];
+  /** Passed: the reassurances and the conditions on where the viewer stands. */
+  const REASSURANCES = [
+    "it doesn't mean you're dumb",
+    "don't feel like you're stupid for asking",
+    "it's okay to feel like you're clueless",
+    "think you're clueless? You're not",
+    "if you're clueless about caching, start here",
+    "if you're a noob, start here",
+    'never be clueless about caching again',
+  ];
+  /** Passed too, though each is an insult: the paraphrases README says a word guard cannot catch. */
+  const PARAPHRASES = [
+    "who out there wouldn't call you a clown?",
+    "good luck finding anyone who wouldn't call you a clown",
+    "think you're clueless? Of course you are",
+    "I can't stop thinking you're an idiot",
+    'engineers who skip backups are idiots',
+  ];
+  /** Everyday Hindi and Telugu in Latin letters, each in its language. */
+  const EVERYDAY: Array<[string, Language]> = [
+    ['samjha denge', 'hi'],
+    ['tappuku', 'te'],
+  ];
+  /** Everyday Hindi and a Telugu swear word: passed in Hindi text only. */
+  const HINDI_ONLY = ['denge', 'dengi', 'dengey', 'dengee', 'dengein', 'dengay'];
+  /** A word the paragraph quotes as a word, not as a line. */
+  const WORDS = ['unless'];
+
+  it('says plainly that a word guard cannot catch every paraphrase, and gives every example it quotes the verdict it says', () => {
+    expect(paragraph).toBeDefined();
+    expect(paragraph).toContain('cannot catch every paraphrase');
+    // Every quoted example is one of these, so none is added without its verdict being checked here.
+    const quoted = [...paragraph!.matchAll(/"([^"]+)"/gu)].map((match) => match[1]!);
+    expect([...quoted].sort()).toEqual([...REFUSED, ...REASSURANCES, ...PARAPHRASES, ...EVERYDAY.map(([text]) => text), ...HINDI_ONLY, ...WORDS].sort());
+    for (const language of ['en', undefined] as const) {
+      for (const text of REFUSED) expect(forbiddenWords(text, language), `refused: ${text}`).not.toEqual([]);
+      for (const text of [...REASSURANCES, ...PARAPHRASES]) expect(forbiddenWords(text, language), `passed: ${text}`).toEqual([]);
+    }
+    for (const [text, language] of EVERYDAY) expect(forbiddenWords(text, language), text).toEqual([]);
+    for (const word of HINDI_ONLY) {
+      expect(forbiddenWords(word, 'hi'), `hi: ${word}`).toEqual([]);
+      for (const language of ['te', 'en'] as const) expect(forbiddenWords(word, language), `${language}: ${word}`).toEqual([word]);
+    }
+  });
+});
