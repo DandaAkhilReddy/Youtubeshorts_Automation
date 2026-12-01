@@ -74,10 +74,11 @@ const LEANS_ON_PREVIOUS: Partial<Record<Language, ReadonlySet<string>>> = {
 
 /**
  * English words that lean on an "of" after them: those that say how many ("none / of their code", "one / of the
- * servers") and the first word of a compound preposition ("instead / of get order"). The number words lean on it too,
- * and on whatever they count or name ("three / tools", "the July twenty twenty-six / spec"), unless a phrase starts
- * after them ("server two / and server three") or they end a name (`endsName`). A number may be written with hyphens
- * ("twenty-six") or in digits.
+ * servers") and the first word of a compound preposition ("instead / of get order"). The words of a number lean on it
+ * too, on each other ("forty / two", "two point / oh") and on whatever the number counts or names ("three / tools", "the
+ * July twenty twenty-six / spec"), unless a phrase starts after it ("server two / and server three") or it ends a name
+ * (`endsName`). A number may be written with hyphens ("twenty-six") or in digits, and with "point" or "oh" between two of
+ * its words ("version four point one", "JSON-RPC two point oh", "a four oh one").
  */
 const LEANS_ON_OF = wordSet('none some all each one most any many few several both either neither half instead because out ahead regardless');
 const NUMBERS = wordSet(`
@@ -292,20 +293,53 @@ function endsSubject(units: readonly TimedWord[], at: number, language: Language
   return prior !== undefined && !PUNCTUATED.test(prior.text) && PREPOSITIONS.has(bare(prior.text)) && !particleCloses(units, at - 1);
 }
 
-const TENS = wordSet('twenty thirty forty fifty sixty seventy eighty ninety');
-const UNITS = wordSet('one two three four five six seven eight nine');
+/**
+ * Nouns that a number after them names: "replica three", "order forty two", "version four point one". So does a word in
+ * capitals ("HTTP two"), and a month or another name written with a capital inside a sentence a date or what it names
+ * ("March twenty twenty five", "Python three"). After an article the number counts what comes next instead: "give each
+ * worker three retries", "the model one more chance", "the July twenty twenty-six spec".
+ */
+const NAMED = wordSet(`
+  replica server node shard follower leader order item ticket user customer step phase stage round turn episode tool
+  region zone port room chapter part tier case task trial day week month line row column slot worker client agent model
+  request attempt option rule error code status version team group cluster partition entry term epoch message event job
+  thread instance container pod machine disk lane topic number account invoice floor gate bucket session window tab
+  example level page priority`);
+const MONTHS = wordSet('january february march april may june july august september october november december');
+const ARTICLES = wordSet('a an the each every any some no all both either neither another my your our their his her its');
+
+/** Whether `units[at]` is a word of a number: a number word or digits, or "point" or "oh" inside one ("two point oh", "four oh one"). */
+function numberWord(units: readonly TimedWord[], at: number): boolean {
+  const word = units[at];
+  if (word === undefined) return false;
+  if (isNumber(word)) return true;
+  const [prior, next] = [units[at - 1], units[at + 1]];
+  const text = bare(word.text);
+  if ((text !== 'point' && text !== 'oh') || prior === undefined || PUNCTUATED.test(prior.text)) return false;
+  if (text === 'oh' && bare(prior.text) === 'point') return numberWord(units, at - 1);
+  return isNumber(prior) && !PUNCTUATED.test(word.text) && next !== undefined && (isNumber(next) || (text === 'point' && bare(next.text) === 'oh'));
+}
+
+/** Whether `units[at]` names what a number after it is (`NAMED`). */
+function names(units: readonly TimedWord[], at: number): boolean {
+  const word = units[at];
+  if (word === undefined || PUNCTUATED.test(word.text)) return false;
+  const text = bare(word.text);
+  const capitals = /^\p{Lu}\p{Lu}/u.test(word.text) || (/^\p{Lu}/u.test(word.text) && (at > 0 || MONTHS.has(text)));
+  if (!NAMED.has(text) && !capitals) return false;
+  const article = units[at - 1];
+  return article === undefined || PUNCTUATED.test(article.text) || !ARTICLES.has(bare(article.text));
+}
 
 /**
- * Whether the number that `units[at]` ends ends a name ("replica three / timed out", "order forty two / never reached")
- * rather than count or name what comes after it: a number of one word, or of tens and a unit, right after a word it
- * names, not one that opens a phrase or leans on the next, a number or punctuation ("a ten / second lease", "the first
- * three / tools", "the July twenty twenty-six / spec", whose two numbers make a year).
+ * Whether the number that `units[at]` ends ends a name (`names`), so that it does not count or name what comes after
+ * it: "replica three / timed out", "order forty two / never reached", "the spec from March twenty twenty five / drops
+ * batching".
  */
-function endsName(units: readonly TimedWord[], at: number, language: Language): boolean {
-  const tens = units[at - 1];
-  const pair = tens !== undefined && !PUNCTUATED.test(tens.text) && TENS.has(bare(tens.text)) && UNITS.has(bare(units[at]!.text));
-  const named = units[pair ? at - 2 : at - 1];
-  return named !== undefined && !PUNCTUATED.test(named.text) && !isNumber(named) && !listed(OPENS_PHRASE, named, language) && !listed(LEANS_ON_NEXT, named, language);
+function endsName(units: readonly TimedWord[], at: number): boolean {
+  let first = at;
+  while (first > 0 && !PUNCTUATED.test(units[first - 1]!.text) && numberWord(units, first - 1)) first--;
+  return names(units, first - 1);
 }
 
 /**
@@ -327,16 +361,16 @@ function particle(units: readonly TimedWord[], at: number): boolean {
 
 /**
  * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
- * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a
- * number on the rest of the number ("forty / two").
+ * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a word of
+ * a number on the next ("forty / two", "two point / oh"), and a name on its number ("replica / three").
  */
 function leansOn(units: readonly TimedWord[], at: number, language: Language): boolean {
   const [before, after] = [units[at - 1]!, units[at]!];
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
   if (subjectOf(units, at - 1, language)) return true;
-  if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || isNumber(before);
-  if (!isNumber(before)) return false;
-  return isNumber(after) || (!endsName(units, at - 1, language) && !listed(OPENS_PHRASE, after, language));
+  if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || numberWord(units, at - 1);
+  if (numberWord(units, at)) return numberWord(units, at - 1) || names(units, at - 1);
+  return numberWord(units, at - 1) && !endsName(units, at - 1) && !listed(OPENS_PHRASE, after, language);
 }
 
 /**

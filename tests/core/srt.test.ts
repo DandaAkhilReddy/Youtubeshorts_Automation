@@ -241,6 +241,30 @@ describe('the caption track: where a line ends', () => {
     expect(lines('The July twenty twenty six spec drops all three of those old fields.')).toEqual(['The July twenty twenty six spec', 'drops all three of those old fields.']);
   });
 
+  it('lets a number end only a name, keeps a name with its number, and keeps "point" and a date inside a number', () => {
+    const cuts: Array<[string, string[]]> = [
+      // As the track cut them when a number after any word ended a name: "runs twelve / replicas", "called twelve /
+      // tools", "shows ninety nine / percent uptime", "for the next ten / seconds", "every follower two / entries". A number
+      // ends a name only after a noun numbers name, without an article before it.
+      ['Their cluster quietly runs twelve replicas spread across every continent.', ['Their cluster quietly runs twelve replicas', 'spread across every continent.']],
+      ['Yesterday our agent called twelve tools nobody had ever tested properly.', ['Yesterday our agent called twelve tools', 'nobody had ever tested properly.']],
+      ['The dashboard proudly shows ninety nine percent uptime for this month.', ['The dashboard proudly shows', 'ninety nine percent uptime for this month.']],
+      ['The service says yes and for the next ten seconds that worker believes it is alone.', ['The service says yes', 'and for the next ten seconds', 'that worker believes it is alone.']],
+      ['The leader sends every follower two entries before it hears back from them.', ['The leader sends', 'every follower two entries', 'before it hears back from them.']],
+      // As the track cut them where the cut before the number cost as much as the one after it: "reached replica / three
+      // never came back", "tool number / three never gets called", "for order / nine hundred never reached".
+      ['Every write that reached replica three never came back to the client.', ['Every write that reached replica three', 'never came back to the client.']],
+      ['The trace shows that tool number three never gets called by the model.', ['The trace shows that tool number three', 'never gets called by the model.']],
+      ['The refund for order nine hundred never reached the customer at all.', ['The refund for order nine hundred', 'never reached the customer at all.']],
+      // "Point" and "oh" inside a number, and a date's year: not "version four point / one calls", "JSON-RPC two / point
+      // oh", "The spec from March / twenty twenty five drops".
+      ['The model behind version four point one calls several tools in parallel.', ['The model behind version four point one', 'calls several tools in parallel.']],
+      ['Every message follows JSON-RPC two point oh and names the method it calls.', ['Every message follows', 'JSON-RPC two point oh', 'and names the method it calls.']],
+      ['The spec from March twenty twenty five drops batching from the protocol.', ['The spec from March twenty twenty five', 'drops batching from the protocol.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps a sentence that fits on one line whole, and starts every sentence on a line of its own', () => {
     expect(lines('Remember: one host, one client per server.')).toEqual(['Remember: one host, one client per server.']);
     expect(lines('Your LLM has never called an MCP server. Not once. It only writes text.')).toEqual([
