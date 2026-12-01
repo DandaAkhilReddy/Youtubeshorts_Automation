@@ -586,6 +586,11 @@ describe('the caption track: where a line ends', () => {
       ['Treat the tool result as data as soon as it arrives from the server.', ['Treat the tool result as data', 'as soon as it arrives from the server.']],
       // Nor is a word of degree with no "as" before it: "is fast / as long as".
       ['Every request to the cache is fast as long as the data still fits in memory.', ['Every request to the cache is fast', 'as long as the data still fits in memory.']],
+      // Where every cut of a sentence breaks a phrase, a comparison is cut before its second "as", not after its first or
+      // after the preposition before it: as the track cut them while the three cost the same, "The old leader stays in
+      // charge for as / long as its followers keep answering".
+      ['The old leader stays in charge for as long as its followers keep answering.', ['The old leader stays in charge for as long', 'as its followers keep answering.']],
+      ['Every client keeps its token for as long as its followers keep answering.', ['Every client keeps its token for as long', 'as its followers keep answering.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });

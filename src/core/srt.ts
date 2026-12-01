@@ -699,7 +699,8 @@ function opensAside(units: readonly TimedWord[], at: number): boolean {
  * ends, as at a comma that opens a phrase set off by commas, which belongs with the noun before it (`opensAside`); then
  * one between two other words; a cue that ends on a word leaning on the next one, or starts with one leaning on the one
  * before, breaks a phrase in two, and so does one that ends inside a noun phrase before its noun is over
- * (`insideNounPhrase`: "your exact / match grader"). A lone word reads badly, and so does a scrap of a clause on its
+ * (`insideNounPhrase`: "your exact / match grader"); of those, one inside a comparison before its second "as" breaks the
+ * most (`opensComparison`: "for as / long as"). A lone word reads badly, and so does a scrap of a clause on its
  * own: in English a cue of one or two words that starts or ends inside a clause ("spread / their data.", "Every write /
  * to a replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb and its auxiliary, "भेजता
  * है।", is a phrase of its own), or a clause cut so that one or two of its words stand apart from the rest ("nothing; it
@@ -711,7 +712,19 @@ function opensAside(units: readonly TimedWord[], at: number): boolean {
  * little, so that a sentence is cut into more cues than it needs only to avoid a bad cut, and so do cues of very
  * different lengths.
  */
-const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragment: 4, stranded: 4, runOn: 1, short: 4, uneven: 1 / 300} as const;
+const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, comparison: 13, lone: 6, fragment: 4, stranded: 4, runOn: 1, short: 4, uneven: 1 / 300} as const;
+
+/**
+ * Whether a cue that ends before `units[at]` leaves the first "as" of a comparison at its end, or the preposition the
+ * comparison is the object of: "for as / long as its followers", "for / as long as its followers". Of the cuts that
+ * break a phrase, these break the most: one before the second "as" leaves a clause to start the next cue ("for as long /
+ * as its followers keep answering").
+ */
+function opensComparison(units: readonly TimedWord[], at: number): boolean {
+  const word = (k: number): string => bare(units[at + k]?.text ?? '');
+  if (word(-1) === 'as') return COMPARED.has(word(0)) && word(1) === 'as';
+  return PREPOSITIONS.has(word(-1)) && word(0) === 'as' && COMPARED.has(word(1)) && word(2) === 'as';
+}
 
 /** What it costs to end a cue before `units[at]`. */
 function cutCost(units: readonly TimedWord[], at: number, language: Language): number {
@@ -723,7 +736,9 @@ function cutCost(units: readonly TimedWord[], at: number, language: Language): n
   const particleBefore = language === 'en' && particle(units, at - 1) && !PARTICLE_ADVERBS.has(bare(after.text));
   const opener = listed(OPENS_PHRASE, before, language) && !particleBefore;
   const breaks = language === 'en' && (particle(units, at) || insideNounPhrase(units, at));
-  if (opener || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || breaks || leansOn(units, at, language)) return COST.broken;
+  if (opener || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || breaks || leansOn(units, at, language)) {
+    return language === 'en' && opensComparison(units, at) ? COST.comparison : COST.broken;
+  }
   const clause = language === 'en' && TAKE_A_CLAUSE.has(bare(before.text)) && !OBJECTS.has(bare(after.text));
   const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(units, at, language) || (language === 'en' && QUALIFIERS.has(bare(after.text)));
   return opens || particleBefore || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
