@@ -38,6 +38,7 @@ import {textWidth} from '../../src/video/kit/text';
 import {lintStoryboard} from '../../src/video/lint';
 import {NEAR_ENOUGH, samePicture} from '../../src/video/scenes/carry';
 import {layoutDiagram} from '../../src/video/scenes/diagram/layout';
+import {layoutRing} from '../../src/video/scenes/ring/layout';
 import {layoutSequence} from '../../src/video/scenes/sequence/layout';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 import {GUIDE_DOC_PATH} from '../../src/llm/write-guide-doc';
@@ -215,6 +216,17 @@ describe('storyboardGuide', () => {
     // At the smallest size a second line is set at, in the room a card leaves its text.
     const fits = (n: number): number => Math.floor((narrowest(n) - CARD.inset) / textWidth('x', CARD.subMin, 'mono'));
     expect(guide).toContain(`about ${fits(4)} characters fit when four boxes share the row and about ${Math.min(fits(1), fits(2), fits(3))} otherwise`);
+  });
+
+  it('says which rings have the smallest boxes, as the layout makes them', () => {
+    // The width of a node's box on a ring of 2 to 8 nodes, on the full stage and the one captions leave.
+    const widths = [2, 3, 4, 5, 6, 7, 8].map((count) => ({
+      count,
+      w: Math.max(...[STAGE, STAGE_WITH_CAPTIONS].map((stage) => layoutRing({nodes: Array.from({length: count}, (_, i) => ({id: `n${i}`, label: 'N', pos: (i * 360) / count}))}, stage).nodes.n0!.w)),
+    }));
+    const least = Math.min(...widths.map(({w}) => w));
+    expect(widths.filter(({w}) => w === least).map(({count}) => count)).toEqual([7, 8]);
+    expect(guide).toContain('so prefer short names on a ring of seven or eight nodes');
   });
 
   it('quotes limits read from the schema rather than typed in', () => {

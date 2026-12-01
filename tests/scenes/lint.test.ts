@@ -1443,6 +1443,24 @@ describe('lintStoryboard: sequences, rings and logs', () => {
     expect(lint(ring(110))).toEqual([]);
   });
 
+  it('warns when a crowded ring, or a log of long names, leaves its labels small', () => {
+    const ring = (labels: readonly string[]): Visual => ({type: 'ring', nodes: labels.map((label, index) => ({id: `n${index}`, label, pos: index * 45}))});
+    expect(warnings(ring(['shard-01', 'shard-02', 'Cache-EU', 'shard-04', 'shard-05', 'shard-06', 'shard-07', 'shard-08']))).toEqual([
+      expect.stringMatching(/^scenes\[0\]\.visual\.nodes: node labels are drawn at 2\d px to fit 8 boxes around the ring\. Shorter labels can be larger\.$/),
+    ]);
+    expect(lint(ring(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']))).toEqual([]);
+    const log = (labels: readonly string[]): Visual => ({
+      type: 'log',
+      lanes: labels.map((label, index) => ({id: `l${index}`, kind: 'queue' as const, label})),
+      capacity: 6,
+      steps: [{at: '@start', do: 'append', lane: 'l0', text: 'x=1'}],
+    });
+    expect(warnings(log(['orders-eu-p0', 'Partition 01', 'Replica us-2', 'Follower two']))).toEqual([
+      expect.stringMatching(/^scenes\[0\]\.visual\.lanes: lane labels are drawn at 2\d px to fit their blocks, which leave the cells their room\. Shorter labels can be larger\.$/),
+    ]);
+    expect(lint(log(['Leader', 'Follower 1', 'Follower 2', 'Follower 3']))).toEqual([]);
+  });
+
   it('warns when a lane name takes two lines beside one that a card could break as well and does not', () => {
     // The review fixture's first scene: "Search index" is too long for a line of its block even at the smallest size.
     const log = (third: string): Visual => ({

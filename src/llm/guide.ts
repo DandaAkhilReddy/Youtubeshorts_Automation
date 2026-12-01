@@ -612,7 +612,7 @@ Positions are degrees clockwise from the top of the ring, 0 to 359. A key belong
 
 ${stepTable(ringStepSchema, RING_STEPS)}
 
-Node ids and key ids are unique within the scene, and a key may not reuse a node's id. At least one node must be visible from the start, and no two nodes may share a position. Keep nodes at least 40 degrees apart and keys at least 15 degrees from each other and from any node, so the labels do not collide. Choose positions so that the point is visible: when a node joins, a few keys should move and most should stay.
+Node ids and key ids are unique within the scene, and a key may not reuse a node's id. At least one node must be visible from the start, and no two nodes may share a position. Keep nodes at least 40 degrees apart and keys at least 15 degrees from each other and from any node, so the labels do not collide. The node boxes shrink as the ring fills up and all their labels are drawn at one size, the size of the one with the least room, so prefer short names on a ring of seven or eight nodes. Choose positions so that the point is visible: when a node joins, a few keys should move and most should stay.
 
 ## 8. \`log\`: append-only logs side by side
 
@@ -627,7 +627,7 @@ Each lane is a row of numbered cells that fills from the left.
 
 ${stepTable(logStepSchema, LOG_STEPS)}
 
-Entry text is tiny: "x=1", "A", "42". With a capacity of 7 or 8 the cells are narrow, so keep every entry to 3 or 4 characters there. Put the leader in the top lane. Positions in \`commit\` and \`read\` count from 1 and cannot go past the capacity, and a lane holds no more entries than the capacity.
+Entry text is tiny: "x=1", "A", "42". With a capacity of 7 or 8 the cells are narrow, so keep every entry to 3 or 4 characters there. Put the leader in the top lane. All the lane labels are drawn at one size, and a block grows with its name only as far as the cells leave it room, so a long name makes every lane label small. Positions in \`commit\` and \`read\` count from 1 and cannot go past the capacity, and a lane holds no more entries than the capacity.
 
 Every lane starts empty, in every scene. To open a scene on logs that already hold entries, add the \`append\`, \`replicate\` and \`commit\` steps that build them with \`"at": "@start"\`; steps that share a moment run in the order they are listed, except \`fail\` and \`recover\`, which hold for their whole moment: the copies a \`replicate\` sends to a lane that fails at the same moment are lost, whichever of the two is listed first. To show a follower lagging, replicate to the other lanes and leave it out. To show one missing writes, \`fail\` it before the \`replicate\`. To open on a follower that holds entries and is down, \`append\` them to it directly and \`fail\` it.
 

@@ -669,6 +669,10 @@ function lintRing(visual: ResolvedRing, stage: Rect, path: string, add: Add): vo
     layout.labelSize,
     add,
   );
+  // The boxes shrink as the ring fills up, and every name is drawn at the size of the one with the least room.
+  if (layout.labelSize < COMFORTABLE_LABEL) {
+    add('warning', `${path}.nodes`, `node labels are drawn at ${Math.round(layout.labelSize)} px to fit ${visual.nodes.length} boxes around the ring. Shorter labels can be larger.`);
+  }
   // Nodes that hash close together are drawn eased apart, which stretches the ring around them.
   const positions = visual.nodes.map((node, index) => ({index, pos: node.pos})).sort((a, b) => a.pos - b.pos);
   for (let i = 0; i < positions.length && positions.length > 1; i++) {
@@ -692,6 +696,10 @@ function lintLog(visual: ResolvedLog, stage: Rect, path: string, add: Add): void
     layout.labelSize,
     add,
   );
+  // A block grows with its name up to a width that leaves the cells their room; past it the name is drawn smaller.
+  if (layout.labelSize < COMFORTABLE_LABEL) {
+    add('warning', `${path}.lanes`, `lane labels are drawn at ${Math.round(layout.labelSize)} px to fit their blocks, which leave the cells their room. Shorter labels can be larger.`);
+  }
   if (layout.entryFont < TYPE.small) {
     add(
       'warning',
