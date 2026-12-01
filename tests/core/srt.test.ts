@@ -730,6 +730,8 @@ describe('the caption track: where a line ends', () => {
       ['It balances the load it sees within and across the zones the team has worked in.', ['It balances the load it sees', 'within and across the zones', 'the team has worked in.']],
       ['It balances the load it sees within and across the zones it has kept its backups in.', ['It balances the load it sees', 'within and across the zones', 'it has kept its backups in.']],
       ['It balances the load it sees within and across the zones the team is in today.', ['It balances the load it sees', 'within and across the zones', 'the team is in today.']],
+      // Such a clause ends at a conjunction, whatever follows it: "the zones / we keep it in / and nowhere else".
+      ['It copies the data it gets to and from the zones we keep it in and nowhere else.', ['It copies the data it gets', 'to and from the zones', 'we keep it in and nowhere else.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
