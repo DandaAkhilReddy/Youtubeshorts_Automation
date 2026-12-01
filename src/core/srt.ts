@@ -483,11 +483,35 @@ function leansOn(units: readonly TimedWord[], at: number, language: Language): b
   return CATENATIVES.has(bare(before.text)) && /\p{L}{3}ing$/u.test(bare(after.text)) && !closed(after) && !INDEFINITES.has(bare(after.text));
 }
 
+/** Words that can follow a noun without being part of it: "your server / locally", "the call / back", "the host / again". */
+const AFTER_A_NOUN = new Set([...PARTICLES, ...PARTICLE_ADVERBS, ...wordSet('here then once twice later today together')]);
+
+/**
+ * Whether `units[at - 1]` and `units[at]` are two words of a noun phrase that a determiner opens: "your exact / match
+ * grader", "on the same / machine,", "a tool / execution error", "each tool's / name". Between the determiner and the
+ * cut stand only words of no closed list that are not in a verb's form, and the word after the cut is one too, and no
+ * adverb that a noun can end before ("your server / locally", "the call / back"). A verb's form after the cut ends the
+ * noun phrase instead ("the host / creates").
+ */
+function insideNounPhrase(units: readonly TimedWord[], at: number): boolean {
+  const after = units[at]!;
+  const text = bare(after.text);
+  if (closed(after) || verbLike(units, at) || AFTER_A_NOUN.has(text) || /\p{L}ly$/u.test(text)) return false;
+  for (let k = at - 1; k >= 0; k--) {
+    const word = units[k]!;
+    if (PUNCTUATED.test(word.text)) return false;
+    if (DETERMINERS.has(bare(word.text))) return k < at - 1;
+    if (closed(word) || verbLike(units, k)) return false;
+  }
+  return false;
+}
+
 /**
  * What a sentence cut into cues costs: the lower, the more naturally it reads. A cut at the end of a clause is best,
  * and so is one where an object ends the subject of what follows (`endsSubject`); then one where a phrase begins or
  * ends, then one between two other words; a cue that ends on a word leaning on the next one, or starts with one leaning
- * on the one before, breaks a phrase in two. A lone word reads badly, and so does a scrap of a clause on its own: in
+ * on the one before, breaks a phrase in two, and so does one that ends inside a noun phrase before its noun is over
+ * (`insideNounPhrase`: "your exact / match grader"). A lone word reads badly, and so does a scrap of a clause on its own: in
  * English a cue of one or two words that starts or ends inside a clause ("spread / their data.", "Every write / to a
  * replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb and its auxiliary, "भेजता है।", is
  * a phrase of its own), or a clause cut so that one or two of its words stand apart from the rest ("nothing; it
@@ -507,7 +531,8 @@ function cutCost(units: readonly TimedWord[], at: number, language: Language): n
   // A verb's particle ends its phrase instead of opening one (`particle`).
   const particleBefore = language === 'en' && particle(units, at - 1) && !PARTICLE_ADVERBS.has(bare(after.text));
   const opener = listed(OPENS_PHRASE, before, language) && !particleBefore;
-  if (opener || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || (language === 'en' && particle(units, at)) || leansOn(units, at, language)) return COST.broken;
+  const breaks = language === 'en' && (particle(units, at) || insideNounPhrase(units, at));
+  if (opener || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || breaks || leansOn(units, at, language)) return COST.broken;
   const clause = language === 'en' && TAKE_A_CLAUSE.has(bare(before.text)) && !OBJECTS.has(bare(after.text));
   const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(units, at, language) || (language === 'en' && QUALIFIERS.has(bare(after.text)));
   return opens || particleBefore || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;

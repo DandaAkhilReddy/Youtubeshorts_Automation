@@ -116,6 +116,32 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('keeps the words of a noun phrase that a determiner opens together up to its noun', () => {
+    // As the track cut it (episode 23, model-graded-evals): "Correct, yet your exact / match grader fails it:".
+    expect(lines('Correct, yet your exact match grader fails it: it expected shipped Monday.')).toEqual(['Correct, yet your exact match grader', 'fails it: it expected shipped Monday.']);
+    expect(lines('Your old cache server reads the same stale entry back for every client it serves.')).toEqual([
+      'Your old cache server reads',
+      'the same stale entry back',
+      'for every client it serves.',
+    ]);
+    // An adverb in -ly or another word a noun can end before is no word of its phrase: not "until the busy worker
+    // finally / picks them up.", "the new description finally / replaces it", "sends / the rejected request up / to".
+    expect(lines('Requests pile up in the queue until the busy worker finally picks them up.')).toEqual([
+      'Requests pile up in the queue',
+      'until the busy worker',
+      'finally picks them up.',
+    ]);
+    expect(lines('The model keeps calling the old tool until the new description finally replaces it.')).toEqual([
+      'The model keeps calling the old tool',
+      'until the new description',
+      'finally replaces it.',
+    ]);
+    expect(lines('So the gateway sends the rejected request up to the next server in the chain.')).toEqual([
+      'So the gateway sends the rejected request',
+      'up to the next server in the chain.',
+    ]);
+  });
+
   it('keeps a quantity with its "of" and with what it counts, and "instead" with its "of"', () => {
     // As the track cut them: "but none / of their code," (episode 15, how-model-picks-tool), "The July twenty
     // twenty-six / spec drops all three." (mcp-initialize-handshake) and "search orders instead / of get order."
