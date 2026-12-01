@@ -577,16 +577,16 @@
             "color": "green"
           },
           {
-            "at": "@start",
-            "do": "set",
-            "id": "host",
-            "sub": "subscribed"
-          },
-          {
             "at": "adds",
             "do": "set",
             "id": "web",
             "sub": "new: fetch"
+          },
+          {
+            "at": "sub",
+            "do": "set",
+            "id": "host",
+            "sub": "subscribed"
           },
           {
             "at": "sub",

@@ -329,8 +329,7 @@
             "do": "send",
             "path": [
               "llm",
-              "host",
-              "server"
+              "host"
             ],
             "label": "tool call",
             "color": "violet"
@@ -349,7 +348,7 @@
           {
             "at": "convo",
             "do": "note",
-            "text": "Server only sees tools/call",
+            "text": "Server never sees the chat",
             "color": "amber"
           },
           {

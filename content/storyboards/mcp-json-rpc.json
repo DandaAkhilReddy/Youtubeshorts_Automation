@@ -226,6 +226,13 @@
             "label": "request: id, method"
           },
           {
+            "at": "cn",
+            "from": "client",
+            "to": "server",
+            "label": "notification: no id",
+            "kind": "async"
+          },
+          {
             "at": "note",
             "from": "server",
             "to": "client",
@@ -242,14 +249,14 @@
         ]
       },
       "narration": {
-        "en": "In the current spec, only the client sends {req}requests, either side sends {note}notifications, and only the server sends {res}responses. That's every MCP message, on any transport."
+        "en": "In the current spec, only the client sends {req}requests, {cn}either side sends {note}notifications, and only the server sends {res}responses. That's every MCP message, on any transport."
       }
     }
   ],
   "youtube": {
     "en": {
       "title": "Two results came back. Which is which? | MCP Speaks JSON-RPC",
-      "description": "Your client calls two tools on an MCP server and two results come back: the JSON-RPC id is how it tells them apart. Every request carries an id and a method, the response repeats that id with a result or an error (never both), and a notification has no id and never gets an answer. In the current MCP spec (2026-07-28), only the client sends requests, only the server sends responses, and notifications can go either way, over stdio or HTTP alike.\n\nOne concept a day, explained with animated diagrams.",
+      "description": "Your client calls two tools on an MCP server and two results come back: the JSON-RPC id is how it tells them apart. Every request carries an id and a method, the response repeats that id with a result or an error (never both), and a notification has no id and never gets an answer. In the current MCP spec (2026-07-28), only the client sends requests, only the server sends responses, and notifications can go either way.\n\nOne concept a day, explained with animated diagrams.",
       "tags": [
         "mcp",
         "model context protocol",
