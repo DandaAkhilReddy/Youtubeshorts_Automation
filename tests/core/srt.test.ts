@@ -363,12 +363,15 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
-  it('reads words a clause opens with that are no noun, such as "Later", "Say" or "Right now", as no subject that waits for its verb', () => {
+  it('reads words a clause opens with that are no noun, such as "Later", "Say" or "Much later", as no subject that waits for its verb', () => {
     // As the track cut them while a noun with no determiner made a subject wait whatever it was: "Later the server replies
     // it / cannot find the order", "Say the follower reports there / is a gap", and while only a plural or a number made
     // one, so that an opener in -s or in no list did: "Nevertheless the agent decides it / can skip", "Regardless the host
     // decides it / will show you". A noun alone is a subject in the singular too ("Data the agent writes there / will be
-    // read again", above), but not words that are no noun, also two of them ("Right now", "Let's say").
+    // read again", above), but not words that end on one that is no noun ("Right now", "Let's say", "Much later", "Very
+    // often"), nor a phrase of time that ends in "later" or "ago", also after a determiner ("A minute later"): as the
+    // track cut them while a noun of time alone made one, "A minute later the server decides it / will drop the call",
+    // and while every word had to be no noun, "Much later the server decides it / will drop the call".
     const cuts: Array<[string, string[]]> = [
       ['Later the server replies it cannot find the order you asked about.', ['Later the server replies it cannot find', 'the order you asked about.']],
       ['Finally the host decides it can show you the answer from the tool.', ['Finally the host decides it can show you', 'the answer from the tool.']],
@@ -381,6 +384,16 @@ describe('the caption track: where a line ends', () => {
       ['Right now the server decides it will drop the call and retry later.', ['Right now the server decides', 'it will drop the call and retry later.']],
       ["Let's say the follower reports there is a gap in its log after the crash.", ["Let's say the follower reports", 'there is a gap in its log after the crash.']],
       ['Elsewhere the host decides it can show you the answer from the tool.', ['Elsewhere the host decides', 'it can show you the answer from the tool.']],
+      ['Much later the server decides it will drop the call and retry it.', ['Much later the server decides', 'it will drop the call and retry it.']],
+      ['Very often the server decides it will drop the call and retry it.', ['Very often the server decides', 'it will drop the call and retry it.']],
+      ['Earlier the server decided it would drop the call and retry it.', ['Earlier the server decided', 'it would drop the call and retry it.']],
+      ['A minute later the server decides it will drop the call and retry it.', ['A minute later the server decides', 'it will drop the call and retry it.']],
+      ['All of a sudden the server decides it will drop the call and retry it.', ['All of a sudden the server decides', 'it will drop the call and retry it.']],
+      // The last word decides: "Say data" ends on a noun. A determiner makes a noun of any word ("Every note"), and so
+      // does a noun in -ly ("Assembly", code the compiler writes) despite its ending.
+      ['Say data the agent writes there will be read again on the next call.', ['Say data the agent writes there', 'will be read again on the next call.']],
+      ['Every note the agent writes there will be read again on the next call.', ['Every note the agent writes there', 'will be read again on the next call.']],
+      ['Assembly the compiler emits there will run on the bare metal.', ['Assembly the compiler emits there', 'will run on the bare metal.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -681,11 +694,13 @@ describe('the caption track: where a line ends', () => {
   const PERSONAL = new Set('i we you they he she it'.split(' '));
   /** Words a clause opens with that are no noun, and words in -ly but for the nouns in -ly. */
   const NO_NOUN = new Set(
-    `later sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then right first last soon far
-    still also already always never once twice perhaps maybe instead anyway anyhow besides moreover furthermore however therefore thus hence
-    nevertheless nonetheless regardless otherwise indeed elsewhere overall worse better say suppose imagine remember assume consider note picture
-    pretend let's`.split(/\s+/u),
+    `later earlier sometimes often again yesterday today tomorrow tonight afterwards afterward meanwhile nowadays next here now then right away ago
+    first last soon long far still also already always never once twice more perhaps maybe instead anyway anyhow besides moreover furthermore however
+    therefore thus hence nevertheless nonetheless regardless otherwise indeed elsewhere overall worse better say suppose imagine remember assume
+    consider note picture pretend let's`.split(/\s+/u),
   );
+  /** Words that end a phrase of time, also after a determiner. */
+  const TIME_ADVERBS = new Set('later ago earlier sudden'.split(' '));
   const NOUNS_IN_LY = new Set('reply supply family assembly anomaly ally rally july italy'.split(' '));
   const noNoun = (word: string | undefined): boolean => NO_NOUN.has(low(word)) || (/\p{L}{2}ly$/u.test(low(word)) && !NOUNS_IN_LY.has(low(word)));
   /** Words a relative clause starts with: a determiner or a pronoun as its subject, or a relative pronoun. */
@@ -761,9 +776,11 @@ describe('the caption track: where a line ends', () => {
       while (end < at && DETERMINERS.has(low(words[end]))) end++;
       const head = end;
       while (end < at && noun(words[end]) && (!verb(words, end) || RELATIVE.has(low(words[end + 1])))) end++;
-      if (end === head || end >= at || TIME.has(low(words[end - 1]))) return false;
-      // A noun needs no determiner to be a subject, but words that are no noun make none: not "Later", "Say", "Right now".
-      if (head === start && words.slice(start, end).every(noNoun)) return false;
+      if (end === head || end >= at) return false;
+      // A phrase of time is none, and a noun needs no determiner to be one, but words that end on one that is no noun make
+      // none: not "A minute later", "Later", "Say", "Much later".
+      const last = low(words[end - 1]);
+      if (TIME.has(last) || TIME_ADVERBS.has(last) || (head === start && noNoun(words[end - 1]))) return false;
       if (!['of', 'and', 'or'].includes(low(words[end]))) return relative(words, end, at);
       end++;
     }
@@ -963,11 +980,12 @@ describe('the caption track: known limits', () => {
     // - a preposition left at the end of a relative clause after a verb's particle is read as one with an object before
     //   "again", as before "too" above: better "The worker the scheduler signs up for again / has to send its token
     //   first.";
-    // - a phrase of time that ends in "later" or "ago" is read as a subject that waits for the verb of a relative clause,
-    //   since only a noun of time at its end makes it a time: better "A minute later the server decides / it will drop
-    //   the call";
     // - an amount after a verb's particle is read as the particle's object, as in "spreads / across as many as five
-    //   servers", also where the verb takes it as a measure: better "The replica falls behind / as many as five entries";
+    //   servers", also where the verb takes it as a measure, and so is one after "so" that stands for "so that" with no
+    //   comma before it: better "The replica falls behind / as many as five entries", "The replica falls behind / so many
+    //   reads go stale";
+    // - two prepositions joined by "or" are read as having one object, as in "to or from the proxy", also where they end
+    //   a relative clause: better "Every server the agent talks to or through / gets a copy of the request.";
     // - "away from" is two words to the cutter, and a cut between them costs what one before any preposition does: better
     //   "The balancer moves traffic / toward and away from each server / as load changes.";
     // - an auxiliary that ends a clause with its verb left out ("as long as it can") is read as one that opens a phrase,
@@ -975,8 +993,9 @@ describe('the caption track: known limits', () => {
     //   as long as it can / before a follower takes over.".
     ['a pronoun cut from a verb that is no auxiliary (problem 5)', 'The agent works with so many tools that it keeps picking the wrong one for the task.', ['The agent works with so many tools that it', 'keeps picking the wrong one for the task.']],
     ['a stranded preposition before "again" after a particle (problem 5)', 'The worker the scheduler signs up for again has to send its token first.', ['The worker the scheduler signs up', 'for again has to send its token first.']],
-    ['a phrase of time that ends in "later" (a probe)', 'A minute later the server decides it will drop the call and retry it.', ['A minute later the server decides it', 'will drop the call and retry it.']],
     ['an amount a particle takes as a measure (a probe)', 'The replica falls behind as many as five entries before it catches up again.', ['The replica falls', 'behind as many as five entries', 'before it catches up again.']],
+    ['"so" for "so that" read as an amount (a probe)', 'The replica falls behind so many reads go stale before it catches up.', ['The replica falls', 'behind so many reads go stale', 'before it catches up.']],
+    ['joined prepositions at the end of a relative clause (a probe)', 'Every server the agent talks to or through gets a copy of the request.', ['Every server the agent talks', 'to or through gets a copy of the request.']],
     ['"away from" cut in two (a probe)', 'The balancer moves traffic toward and away from each server as load changes.', ['The balancer moves traffic toward and away', 'from each server as load changes.']],
     ['an auxiliary with its verb left out, and a particle after an object (a probe)', 'The leader keeps the lease on as long as it can before a follower takes over.', ['The leader keeps the lease on as long', 'as it can before a follower takes over.']],
   ];
