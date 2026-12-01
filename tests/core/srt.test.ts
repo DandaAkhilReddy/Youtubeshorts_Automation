@@ -872,7 +872,7 @@ describe('the caption track: where a line ends', () => {
  * lines, and move the sentence to the tests above when they read better. An episode is where the channel narrates the
  * sentence; cut here at a word every 0.3 s, each reads as the corpus of the 24 narrations cuts it (the voiced take of
  * episodes 1 to 6, the estimate at the English voice's pace for the others). The rest come from the reviews of the
- * cutter: the generated probes of the fix6 review and the probes of the fix7 repairs.
+ * cutter: the generated probes of the fix6 review, the probes of the fix7 review and those of the fix7 repairs.
  */
 describe('the caption track: known limits', () => {
   const limits: Array<[what: string, sentence: string, now: string[], language?: Language]> = [
@@ -956,6 +956,29 @@ describe('the caption track: known limits', () => {
     ['a stranded preposition before "too" (finding 2)', 'Each replica the leader writes to too needs its own token before it can answer.', ['Each replica the leader writes', 'to too needs its own token', 'before it can answer.']],
     ['a Hindi converb cut from its object (finding 6, episode 4)', 'Host उसे conversation में जोड़कर LLM को फिर से call करता है।', ['Host उसे conversation में', 'जोड़कर LLM को फिर से call करता है।'], 'hi'],
     ['a Telugu converb cut from its object (finding 6, episode 4)', 'Host దాన్ని conversation లో కలిపి LLM ని మళ్లీ call చేస్తుంది.', ['Host దాన్ని conversation లో', 'కలిపి LLM ని మళ్లీ call చేస్తుంది.'], 'te'],
+    // From the fix7 review's problem 5 (low) and the probes of its repair, in shapes that no narration of the channel
+    // has:
+    // - a pronoun leans on an auxiliary after it as its subject, but on no other verb: better "The agent works with so
+    //   many tools / that it keeps picking the wrong one / for the task.";
+    // - a preposition left at the end of a relative clause after a verb's particle is read as one with an object before
+    //   "again", as before "too" above: better "The worker the scheduler signs up for again / has to send its token
+    //   first.";
+    // - a phrase of time that ends in "later" or "ago" is read as a subject that waits for the verb of a relative clause,
+    //   since only a noun of time at its end makes it a time: better "A minute later the server decides / it will drop
+    //   the call";
+    // - an amount after a verb's particle is read as the particle's object, as in "spreads / across as many as five
+    //   servers", also where the verb takes it as a measure: better "The replica falls behind / as many as five entries";
+    // - "away from" is two words to the cutter, and a cut between them costs what one before any preposition does: better
+    //   "The balancer moves traffic / toward and away from each server / as load changes.";
+    // - an auxiliary that ends a clause with its verb left out ("as long as it can") is read as one that opens a phrase,
+    //   and a particle after its verb's object as a preposition with an object: better "The leader keeps the lease on /
+    //   as long as it can / before a follower takes over.".
+    ['a pronoun cut from a verb that is no auxiliary (problem 5)', 'The agent works with so many tools that it keeps picking the wrong one for the task.', ['The agent works with so many tools that it', 'keeps picking the wrong one for the task.']],
+    ['a stranded preposition before "again" after a particle (problem 5)', 'The worker the scheduler signs up for again has to send its token first.', ['The worker the scheduler signs up', 'for again has to send its token first.']],
+    ['a phrase of time that ends in "later" (a probe)', 'A minute later the server decides it will drop the call and retry it.', ['A minute later the server decides it', 'will drop the call and retry it.']],
+    ['an amount a particle takes as a measure (a probe)', 'The replica falls behind as many as five entries before it catches up again.', ['The replica falls', 'behind as many as five entries', 'before it catches up again.']],
+    ['"away from" cut in two (a probe)', 'The balancer moves traffic toward and away from each server as load changes.', ['The balancer moves traffic toward and away', 'from each server as load changes.']],
+    ['an auxiliary with its verb left out, and a particle after an object (a probe)', 'The leader keeps the lease on as long as it can before a follower takes over.', ['The leader keeps the lease on as long', 'as it can before a follower takes over.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
