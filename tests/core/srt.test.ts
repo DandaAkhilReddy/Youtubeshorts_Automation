@@ -819,6 +819,12 @@ describe('the caption track: where a line ends', () => {
       ['It copies the data it gets into and out of the machines we call the workers.', ['It copies the data it gets', 'into and out of the machines', 'we call the workers.']],
       ['It copies the data it reads with and without the replicas the team can read.', ['It copies the data it reads', 'with and without the replicas', 'the team can read.']],
       ['It moves the files it needs inside and outside the regions the team can reach.', ['It moves the files it needs', 'inside and outside the regions', 'the team can reach.']],
+      // So do "within and across", "to and between" and "into and through": as the track cut them while those pairs needed a
+      // clause that was not about their object, "It copies the data it gets to / and between the machines / we call the
+      // workers".
+      ['It copies the data it gets to and between the machines we call the workers.', ['It copies the data it gets', 'to and between the machines', 'we call the workers.']],
+      ['It copies the data it gets within and across the machines we call the workers.', ['It copies the data it gets', 'within and across the machines', 'we call the workers.']],
+      ['It copies the data it gets into and through the machines we call the workers.', ['It copies the data it gets', 'into and through the machines', 'we call the workers.']],
       // But a phrase of how much is an object where a noun or "of" follows it, and after two prepositions that share their
       // object a clause that no noun before it can be about still shows that the first ends the relative clause.
       ['The host checks every server it talks to and at the end it serves the most traffic.', ['The host checks every server it talks to', 'and at the end it serves the most traffic.']],
@@ -1522,7 +1528,7 @@ describe('the caption track: known limits', () => {
     //   (fix7-captions-r4 cut it so, but tore "It copies the data it gets to / and from the zones the team has used");
     // - a clause that names the noun before it ("we call the workers") has an object, as one whose verb calls a tool has
     //   ("and on the next turn it calls the tool again"), so only two prepositions that share their object keep it there:
-    //   better "It copies the data it gets / to and between the machines / we call the workers.";
+    //   better "It sorts the votes it counts / for and against the changes / we call the fixes.";
     // - a preposition that says when before a count of how often is a particle only after the verbs of a list, so a verb
     //   no list names loses it: better "The old worker keels over / as many as three nights a week.";
     // - after words a clause opens with, "you" after a verb that promises is the person promised something where the
@@ -1534,7 +1540,7 @@ describe('the caption track: known limits', () => {
     //   ends its phrase, and no line holds the verb with the pair, the pair is cut instead: better "The gateway tracks the
     //   requests it forwards / through and within the services / behind the gateway all day long.".
     ['a clause whose subject a determiner opens, after a preposition a relative clause leaves (a review)', 'Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks', 'to or without a doubt the call will fail.']],
-    ['two prepositions joined before a noun that a clause names (a review)', 'It copies the data it gets to and between the machines we call the workers.', ['It copies the data it gets to', 'and between the machines', 'we call the workers.']],
+    ['two prepositions joined before a noun that a clause names (a review)', 'It sorts the votes it counts for and against the changes we call the fixes.', ['It sorts the votes it counts for', 'and against the changes we call the fixes.']],
     ['a particle that says when before a count of how often, after a verb no list names (a probe)', 'The old worker keels over as many as three nights a week.', ['The old worker keels', 'over as many as three nights a week.']],
     ['"you" after a verb that promises, after words a clause opens with and a subject of two nouns (a probe)', 'Worst case the support team promised you will get a refund within a week.', ['Worst case the support team promised you', 'will get a refund within a week.']],
     ['a pair with a particle first, after a pronoun that leans on its verb (a review\'s family)', 'The gateway tracks the requests it forwards through and within the services behind the gateway all day long.', ['The gateway tracks', 'the requests it forwards through', 'and within the services', 'behind the gateway all day long.']],

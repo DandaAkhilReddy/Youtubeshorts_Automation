@@ -267,12 +267,12 @@ const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from'
  */
 const JOINED_PREPOSITIONS = new Set(['in out', 'in around', 'on off', 'over over', 'through around']);
 /**
- * Two prepositions of opposite sense that share the object after them, also at the end of a relative clause, unless a
- * clause that no noun before it can be about follows the second one's phrase (`clauseAfter`): "the data it reads / to and
- * from the machines / we call the workers", "inside and outside the regions / the team can reach", but "the users it
- * works with / and without it nothing else will work".
+ * Two prepositions of opposite or neighbouring senses that share the object after them, also at the end of a relative
+ * clause, unless a clause that no noun before it can be about follows the second one's phrase (`clauseAfter`): "the data
+ * it reads / to and from the machines / we call the workers", "within and across the regions / the team can reach", but
+ * "the users it works with / and without it nothing else will work".
  */
-const SHARED_PAIRS = new Set(['to from', 'from to', 'with without', 'inside outside', 'into out']);
+const SHARED_PAIRS = new Set(['to from', 'from to', 'with without', 'inside outside', 'into out', 'within across', 'to between', 'into through']);
 /**
  * What "from" opens as an adverb, which is no object of a preposition before it: "the team you report to / and from then
  * on", "the server the agent talks to / and from that point on", "the team you report to / and from day one".
