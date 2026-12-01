@@ -207,6 +207,21 @@ describe('the caption track: where a line ends', () => {
     expect(lines('So for every write the leader takes there is one entry in the log.')).toEqual(['So for every write the leader takes', 'there is one entry in the log.']);
   });
 
+  it('keeps a pronoun right after a noun with its verb, as the subject of a clause about the noun', () => {
+    // As the track cut them while a pronoun leaned on an auxiliary after it and on no other verb: "Meanwhile, the headroom
+    // you / kept absorbs the spike." (episode 29), "to and from the regions it / serves most of the time", "and on the
+    // next call it / merges all the lists", "Long story short the errors it / reported there were false alarms".
+    const cuts: Array<[string, string[]]> = [
+      ['Meanwhile, the headroom you kept absorbs the spike.', ['Meanwhile, the headroom you kept', 'absorbs the spike.']],
+      ['It copies the data it gets to and from the regions it serves most of the time.', ['It copies the data it gets', 'to and from the regions', 'it serves most of the time.']],
+      ['The host checks every server it talks to and on the next call it merges all the lists.', ['The host checks every server it talks to', 'and on the next call', 'it merges all the lists.']],
+      ['The host checks every server it talks to and with that list it merges all the lists.', ['The host checks every server it talks to', 'and with that list', 'it merges all the lists.']],
+      ['Long story short the errors it reported there were false alarms.', ['Long story short the errors', 'it reported there were false alarms.']],
+      ['The gateway tracks the requests it forwards within and across the regions it can reach.', ['The gateway tracks the requests', 'it forwards within and across the regions', 'it can reach.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps "it" or "you" with the words before it where it is their object, and cuts before the auxiliary after it', () => {
     // As the track cut them when it took every "it" or "you" before an auxiliary for its subject: "The token the server
     // hands / you is only good for that one server.", "The cache in front / of it was the first thing", "Every tool the
@@ -1396,8 +1411,9 @@ describe('the caption track: known limits', () => {
     ['a Telugu converb cut from its object (finding 6, episode 4)', 'Host దాన్ని conversation లో కలిపి LLM ని మళ్లీ call చేస్తుంది.', ['Host దాన్ని conversation లో', 'కలిపి LLM ని మళ్లీ call చేస్తుంది.'], 'te'],
     // From the fix7 review's problem 5 (low) and the probes of its repair, in shapes that no narration of the channel
     // has:
-    // - a pronoun leans on an auxiliary after it as its subject, but on no other verb: better "The agent works with so
-    //   many tools / that it keeps picking the wrong one / for the task.";
+    // - a pronoun leans on an auxiliary after it as its subject, but on no other verb unless it comes right after a noun
+    //   ("the headroom you kept"): better "The agent works with so many tools / that it keeps picking the wrong one /
+    //   for the task.";
     // - a preposition left at the end of a relative clause after a verb's particle is read as one with an object before
     //   "again", as before "too" above: better "The worker the scheduler signs up for again / has to send its token
     //   first.";
@@ -1463,9 +1479,6 @@ describe('the caption track: known limits', () => {
     // - "above" and "below" are on no list of prepositions, so the phrase they open is cut as words of no list are: better
     //   "The host sends every request / above and below the old proxy", "In production the latency stays / at or below ten
     //   milliseconds / for most calls";
-    // - a pronoun leans on an auxiliary after it as its subject, but on no other verb (above), also after a preposition a
-    //   relative clause leaves: better "The host checks every server it talks to / and with that list / it merges all the
-    //   lists." (fix7-captions-r2: "it talks / to and with that list / it merges");
     // - of cuts that cost the same, the more even lines win: better "This is the server we connect to / and for most teams
     //   / it is the only one they need." (fix7-captions-r2: "we connect / to and for most teams");
     // - a comparison is cut after the preposition it is the object of where "for as long" does not fit a line: better "The
@@ -1491,7 +1504,6 @@ describe('the caption track: known limits', () => {
     ['words a clause opens with that end in the plural (a review)', 'Monday mornings the server decides it will drop the call and retry it later.', ['Monday mornings the server decides it', 'will drop the call and retry it later.']],
     ['"above" and "below" on no list (a review)', 'The host sends every request above and below the old proxy before the model ever sees it.', ['The host sends every request above', 'and below the old proxy', 'before the model ever sees it.']],
     ['"at or below" (a review)', 'In production the latency stays at or below ten milliseconds for most calls.', ['In production the latency stays at', 'or below ten milliseconds for most calls.']],
-    ['a pronoun cut from its verb after a preposition a relative clause leaves (a review)', 'The host checks every server it talks to and with that list it merges all the lists.', ['The host checks every server it talks to', 'and with that list it', 'merges all the lists.']],
     ['the more even of two cuts that cost the same (a review)', 'This is the server we connect to and for most teams it is the only one they need.', ['This is the server', 'we connect to and for most teams', 'it is the only one they need.']],
     ['a comparison cut after its preposition (a review)', 'The worker keeps calling the tool for as long as its followers keep answering.', ['The worker keeps calling the tool for', 'as long as its followers keep answering.']],
     ['a preposition a relative clause leaves, before a clause whose verb has no object (a review)', 'Pick the server the agent talks to and against all odds it still answers.', ['Pick the server the agent talks', 'to and against all odds it still answers.']],
@@ -1517,11 +1529,15 @@ describe('the caption track: known limits', () => {
     //   subject is two nouns, as where the second is the subject of a clause about the first ("Worst case the credit
     //   finance promised you / will never show up"): better "Worst case the support team promised / you will get a
     //   refund within a week." (fix7-captions-r4 cut it so, but tore "Worst case the credit Acme promised / you will
-    //   never show up").
+    //   never show up");
+    // - a pronoun right after a noun leans on its verb, so that where a pair after that verb has a particle first, which
+    //   ends its phrase, and no line holds the verb with the pair, the pair is cut instead: better "The gateway tracks the
+    //   requests it forwards / through and within the services / behind the gateway all day long.".
     ['a clause whose subject a determiner opens, after a preposition a relative clause leaves (a review)', 'Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks', 'to or without a doubt the call will fail.']],
     ['two prepositions joined before a noun that a clause names (a review)', 'It copies the data it gets to and between the machines we call the workers.', ['It copies the data it gets to', 'and between the machines', 'we call the workers.']],
     ['a particle that says when before a count of how often, after a verb no list names (a probe)', 'The old worker keels over as many as three nights a week.', ['The old worker keels', 'over as many as three nights a week.']],
     ['"you" after a verb that promises, after words a clause opens with and a subject of two nouns (a probe)', 'Worst case the support team promised you will get a refund within a week.', ['Worst case the support team promised you', 'will get a refund within a week.']],
+    ['a pair with a particle first, after a pronoun that leans on its verb (a review\'s family)', 'The gateway tracks the requests it forwards through and within the services behind the gateway all day long.', ['The gateway tracks', 'the requests it forwards through', 'and within the services', 'behind the gateway all day long.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);

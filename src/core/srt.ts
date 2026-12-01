@@ -816,7 +816,8 @@ const COMPARED = new Set([...DEGREE, ...wordSet('soon well often early late fast
 
 /**
  * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
- * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a word of
+ * (`SUBJECTS`), and a pronoun right after a noun, the subject of a clause about it, on its verb ("the headroom you /
+ * kept", "the regions it / serves"), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a word of
  * a number on the next ("forty / two", "two point / oh") and a number on the word that makes it a range with another
  * ("twenty / to fifty"), a name or a word of order on its number ("replica / three", "the top / five results"), a word in
  * lower case on a name in capitals after it ("some model / APIs", "a remote / MCP server"), a verb on the -ing form it
@@ -828,6 +829,8 @@ function leansOn(units: readonly TimedWord[], at: number, language: Language): b
   const [before, after] = [units[at - 1]!, units[at]!];
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
   if (subjectOf(units, at - 1, language)) return true;
+  const noun = units[at - 2];
+  if (PERSONAL.has(bare(before.text)) && noun !== undefined && !PUNCTUATED.test(noun.text) && !closed(noun) && !verbLike(units, at - 2) && !AUXILIARIES.has(bare(after.text)) && verbLike(units, at)) return true;
   if (bare(before.text) === 'too') return !listed(OPENS_PHRASE, after, language);
   if (bare(after.text) === 'as' && COMPARED.has(bare(before.text)) && bare(units[at - 2]?.text ?? '') === 'as') return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || numberWord(units, at - 1);
