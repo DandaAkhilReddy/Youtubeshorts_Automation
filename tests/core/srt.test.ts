@@ -420,6 +420,8 @@ describe('the caption track: where a line ends', () => {
       ['Sunday morning the server decides it will drop the call and retry it later.', ['Sunday morning the server decides', 'it will drop the call and retry it later.']],
       ['Out of nowhere the server decides it will drop the call and retry later.', ['Out of nowhere the server decides', 'it will drop the call and retry later.']],
       ['Last Friday we decided it would drop every call for an hour.', ['Last Friday we decided it would drop', 'every call for an hour.']],
+      // A subject that is only a determiner is one too.
+      ['Worst case that decides it will drop every call to the server and retry it later.', ['Worst case that decides', 'it will drop every call', 'to the server and retry it later.']],
       // An adverb that is no noun, on no list before, and any verb.
       ['Somehow the agent writes there is a gap in the log after the crash.', ['Somehow the agent writes there is a gap', 'in the log after the crash.']],
       ['Worst case the agent hears there is a gap in its log after the crash.', ['Worst case the agent hears there is a gap', 'in its log after the crash.']],
@@ -466,6 +468,26 @@ describe('the caption track: where a line ends', () => {
       ['Upfront the vendor promised you will get a refund within a week.', ['Upfront the vendor promised', 'you will get a refund within a week.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
+  it('reads every word of its lists that ends the words a clause opens with as such, also after a lead-in', () => {
+    // Each word of OPENER_ENDS and of NUMBERED_OPENERS, as the track would cut the sentence without it: "Last Monday the
+    // server decides it / will drop the call", "And worst case the server decides it / will drop the call".
+    const openers = [
+      'Somehow', 'Overnight', 'Sometime', 'Likewise', 'Thereafter', 'Altogether', 'Beforehand', 'Midway', 'Upfront', 'Ahead', 'Upstream',
+      'Downstream', 'Together', 'Online', 'Offline', 'Out of nowhere', 'Worst case', 'Bottom line', 'Plot twist', 'Fun fact', 'Pro tip',
+      'Long story short', 'Last Monday', 'Next Tuesday', 'Last Wednesday', 'Next Thursday', 'Last Friday', 'Next Saturday', 'Last Sunday',
+      'Last January', 'Last February', 'Next March', 'Last April', 'Next June', 'Last July', 'Next August', 'Last September', 'Next October',
+      'Last November', 'Next December', 'Last spring', 'Last summer', 'Last autumn', 'Last fall', 'Next winter', 'Next quarter', 'Last sprint',
+      'Last release', 'Last weekend', 'Sunday morning', 'Friday evening', 'Monday afternoon', 'Step one', 'Rule two', 'Day one', 'Phase two',
+      'Stage three', 'Part two', 'Lesson one', 'Tip one', 'Round two', 'Plan B', 'Option C', 'And worst case', 'But last Friday',
+    ];
+    for (const opener of openers) {
+      for (const sentence of [`${opener} the server decides it will drop the call and retry it later.`, `${opener} the model decides it has to sign in again before the call.`]) {
+        const cut = lines(sentence);
+        expect(cut.some((line, i) => line.endsWith(' it') && /^(will|has) /u.test(cut[i + 1] ?? '')), cut.join(' / ')).toBe(false);
+      }
+    }
   });
 
   it('leaves "there" before an auxiliary to start a clause, but not after a verb whose subject waits for that auxiliary', () => {
@@ -537,6 +559,8 @@ describe('the caption track: where a line ends', () => {
       // "Every user on the team logs / in as many as five days a week", "The replica falls / over as many as three nights".
       ['Every user on the team logs in as many as five days a week from the same laptop.', ['Every user on the team logs in', 'as many as five days a week', 'from the same laptop.']],
       ['The replica falls over as many as three nights a week when the disk fills.', ['The replica falls over', 'as many as three nights', 'a week when the disk fills.']],
+      ['Every user on the team logs in as few as two days a week from the same laptop.', ['Every user on the team logs in', 'as few as two days a week', 'from the same laptop.']],
+      ['Every user on the team logs in as many as two hours every day from the same laptop.', ['Every user on the team logs in', 'as many as two hours every day', 'from the same laptop.']],
       ['The replica falls behind as much as two seconds when the network is slow.', ['The replica falls behind', 'as much as two seconds', 'when the network is slow.']],
       ['The replica falls behind as many as five entries before it catches up again.', ['The replica falls behind', 'as many as five entries', 'before it catches up again.']],
       ['The tool the model asked for now has to sign in again before the very first call.', ['The tool the model asked for now', 'has to sign in again', 'before the very first call.']],
@@ -546,6 +570,21 @@ describe('the caption track: where a line ends', () => {
       ['Every request the client sends from now on carries the new access token in its header.', ['Every request the client sends', 'from now on carries', 'the new access token in its header.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
+  it('says how often with a count of any unit of time that "a", "an", "per", "every" or "each" and another unit follow', () => {
+    // Each word of UNITS_OF_TIME and of PER, as the track would cut the sentence without it: "Every user on the team logs /
+    // in as many as three nights per week".
+    const counts = [
+      'thirty seconds a minute', 'ten minutes each hour', 'one minute an hour', 'two hours every day', 'one hour a night', 'five days a week',
+      'one day per week', 'three nights per week', 'one night a month', 'two weeks a month', 'one week a year', 'three months a year',
+      'one month a year', 'two mornings a week', 'one morning a weekend', 'two evenings a week', 'one evening a week', 'two weekends a month',
+      'one weekend a month', 'two hours a morning', 'two hours an evening',
+    ];
+    for (const count of counts) {
+      const cut = lines(`Every user on the team logs in as many as ${count} from the same laptop.`);
+      expect(cut.some((line, i) => line.endsWith(' logs') && cut[i + 1]?.startsWith('in ')), `${count}: ${cut.join(' / ')}`).toBe(false);
+    }
   });
 
   it('keeps a preposition with its object where a word that could end a particle comes between them', () => {
@@ -628,6 +667,8 @@ describe('the caption track: where a line ends', () => {
       ['Find the team you report to and from day one keep them in the loop.', ['Find the team you report to', 'and from day one keep them in the loop.']],
       ['Name the queue it writes to and from there on trust nothing else.', ['Name the queue it writes to', 'and from there on trust nothing else.']],
       ['List the tools it reads from and from here on use only those.', ['List the tools it reads from', 'and from here on use only those.']],
+      ['Find the team you report to and from here on keep them in the loop.', ['Find the team you report to', 'and from here on keep them in the loop.']],
+      ['The team the agent reports to and from now on gets every alert first.', ['The team the agent reports to', 'and from now on gets every alert first.']],
       // Two prepositions joined into one keep their object after a verb too, where they end no relative clause.
       ['The data flowed to and from the database without a single error.', ['The data flowed to and from the database', 'without a single error.']],
       ['The data flowed under and over the old proxy before the model saw it.', ['The data flowed', 'under and over the old proxy', 'before the model saw it.']],
@@ -643,6 +684,8 @@ describe('the caption track: where a line ends', () => {
       // sees within / and across regions", "Every night it copies to / and between", "In practice the traffic flows within
       // / and across regions", "In production the latency stays at / or under ten milliseconds".
       ['The tool the team built for and with its users ships on Friday morning.', ['The tool the team built', 'for and with its users ships', 'on Friday morning.']],
+      ['The new tool the team built for and with its users is ready on Friday.', ['The new tool the team built', 'for and with its users is ready on Friday.']],
+      ['And the data the agent copies to and within the cluster is encrypted at rest.', ['And the data the agent copies', 'to and within the cluster', 'is encrypted at rest.']],
       ['The traffic the proxy routes to and between the regions is logged by the host.', ['The traffic the proxy routes', 'to and between the regions', 'is logged by the host.']],
       ['The requests the gateway sends to or via the proxy are all signed.', ['The requests the gateway sends', 'to or via the proxy are all signed.']],
       ['It balances the load it sees within and across regions every single day.', ['It balances the load it sees', 'within and across regions', 'every single day.']],
@@ -668,6 +711,16 @@ describe('the caption track: where a line ends', () => {
       ['Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks to', 'or without a doubt the call will fail.']],
       ['The host checks every server it talks to and at the end it still merges all the lists.', ['The host checks every server it talks to', 'and at the end it', 'still merges all the lists.']],
       ['It reads the logs the agents send to and at the end it merges all the lists.', ['It reads the logs the agents send to', 'and at the end it merges all the lists.']],
+      // A clause about the second one's object: a relative pronoun opens it, its verb has a word of no closed list after it,
+      // or a preposition, or after a pronoun, a time after an auxiliary and a verb; but not one after "without them", or
+      // whose verb has an object pronoun, or an auxiliary and a verb before an object.
+      ['It balances the load it sees within and across the regions where it runs its jobs.', ['It balances the load it sees', 'within and across the regions', 'where it runs its jobs.']],
+      ['It balances the load it sees within and across the regions the team serves today.', ['It balances the load it sees', 'within and across the regions', 'the team serves today.']],
+      ['It balances the load it sees within and across the regions the team is in.', ['It balances the load it sees', 'within and across the regions', 'the team is in.']],
+      ['It balances the load it sees within and across the regions it will serve every day.', ['It balances the load it sees', 'within and across the regions', 'it will serve every day.']],
+      ['Find the team you report to and without them it can fail.', ['Find the team you report to', 'and without them it can fail.']],
+      ['The host checks every server it talks to and at the end it merges them into one list.', ['The host checks every server it talks to', 'and at the end it merges them', 'into one list.']],
+      ['Pick the tool the model asked for and by the end it will have merged all the lists.', ['Pick the tool the model asked for', 'and by the end', 'it will have merged all the lists.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -690,6 +743,8 @@ describe('the caption track: where a line ends', () => {
       // charge for as / long as its followers keep answering".
       ['The old leader stays in charge for as long as its followers keep answering.', ['The old leader stays in charge for as long', 'as its followers keep answering.']],
       ['Every client keeps its token for as long as its followers keep answering.', ['Every client keeps its token for as long', 'as its followers keep answering.']],
+      // But less than a cut that leaves a verb's particle its preposition: not "sticks / with as long as the server".
+      ['The client on the old laptop sticks with as long as the server keeps answering.', ['The client on the old laptop sticks with', 'as long as the server keeps answering.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -1093,7 +1148,7 @@ describe('the caption track: where a line ends', () => {
     // but not before what "from" opens as an adverb ("from then on").
     if (['and', 'or'].includes(next) && (PREPOSITIONS.has(then) || PARTICLES.has(then))) {
       const adverb = then === 'from' && [2, 3].some((n) => ['now on', 'then on', 'there on', 'here on', 'that point on', 'time to time', 'day one'].includes(words.slice(at + 3, at + 3 + n).map(low).join(' ')));
-      if (JOINED.has(`${word} ${then}`) && !adverb) return false;
+      if (JOINED.has(`${word} ${then}`)) return false;
       if (PARTICLES.has(word)) return true;
       const head = relativeHead(words, at);
       if (head < 0) return false;

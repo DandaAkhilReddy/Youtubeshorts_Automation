@@ -661,7 +661,7 @@ function particle(units: readonly TimedWord[], at: number): boolean {
   if (AFTER_PARTICLE.has(text)) {
     if ((text === 'and' || text === 'or') && (PREPOSITIONS.has(following) || PARTICLES.has(following))) {
       const adverb = following === 'from' && [2, 3].some((n) => FROM_PHRASES.has(units.slice(at + 3, at + 3 + n).map((unit) => bare(unit.text)).join(' ')));
-      if (JOINED_PREPOSITIONS.has(`${preposition} ${following}`) && !adverb) return false;
+      if (JOINED_PREPOSITIONS.has(`${preposition} ${following}`)) return false;
       if (PARTICLES.has(preposition)) return true;
       const noun = relativeHead(units, at);
       if (noun < 0) return false;
