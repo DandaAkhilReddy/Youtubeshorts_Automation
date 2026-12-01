@@ -576,6 +576,14 @@ describe('the caption track: where a line ends', () => {
       ['A good cache answers most reads in as little as one millisecond.', ['A good cache answers most reads', 'in as little as one millisecond.']],
       // A unit of time with nothing that says how often after it is a duration, the preposition's object.
       ['The cache responds in as little as two seconds on a good day.', ['The cache responds', 'in as little as two seconds on a good day.']],
+      // So is one with "per", "each", "every" or "a" and what is no unit of time after it, and one that "as little as" or
+      // "as much as" measures, whatever follows: as the track cut them while any count of a unit of time before one of
+      // those words said how often, "The model replies in / as little as two seconds per request", "The backup finishes in
+      // / as little as ten minutes a day".
+      ['The model replies in as little as two seconds per request on a good day.', ['The model replies', 'in as little as two seconds', 'per request on a good day.']],
+      ['The cluster heals in as little as ten minutes each time a node fails.', ['The cluster heals', 'in as little as ten minutes', 'each time a node fails.']],
+      ['Each worker finishes in as few as five minutes per job once the cache is warm.', ['Each worker finishes', 'in as few as five minutes', 'per job once the cache is warm.']],
+      ['The backup finishes in as little as ten minutes a day.', ['The backup finishes', 'in as little as ten minutes a day.']],
       ['The agent asks the user for yet another password before it continues.', ['The agent asks the user', 'for yet another password', 'before it continues.']],
       // An amount of what follows after a verb's particle, which has it for its object: as the track cut them while a
       // particle right after its verb kept none, "The data spreads across / as many as five servers", "spreads across /
@@ -1036,8 +1044,9 @@ describe('the caption track: where a line ends', () => {
       if (word(2) === 'as') {
         let k = 3;
         while (words[at + k] !== undefined && (NUMBER.test(word(k)) || DETERMINERS.has(word(k)))) k++;
-        // A count of times, or of a unit of time "a week" or "per day", says how often.
-        const often = word(k) === 'times' || (/^(second|minute|hour|day|night|week|month|year|morning|evening|weekend)s?$/u.test(word(k)) && ['a', 'an', 'per', 'every', 'each'].includes(word(k + 1)));
+        // A count of times, or "many" or "few" of a unit of time "a week" or "per day", says how often.
+        const unit = (n: number): boolean => /^(second|minute|hour|day|night|week|month|year|morning|evening|weekend)s?$/u.test(word(n));
+        const often = word(k) === 'times' || (['many', 'few'].includes(word(1)) && unit(k) && ['a', 'an', 'per', 'every', 'each'].includes(word(k + 1)) && unit(k + 2));
         return k > 3 && !often;
       }
       return noun(2) && (word(3) === 'as' || (noun(3) && word(4) === 'as'));
