@@ -64,12 +64,12 @@ const LEANS_ON_NEXT: Partial<Record<Language, ReadonlySet<string>>> = {
 
 /**
  * Words that belong with the word before them, so that a cue does not start with one: Hindi postpositions and
- * auxiliaries ("app / से", "बनाता / है"), and the Telugu case endings written apart after an English word
- * ("app / కి"). A cut after one falls where a phrase ends.
+ * auxiliaries ("app / से", "बनाता / है"), and the Telugu case endings and postpositions written apart after a word
+ * ("app / కి", "system / ముందు"). A cut after one falls where a phrase ends.
  */
 const LEANS_ON_PREVIOUS: Partial<Record<Language, ReadonlySet<string>>> = {
   hi: wordSet('का की के को में से पर ने तक लिए है हैं था थे थी हो भी ही'),
-  te: wordSet('కి కు లో ని ను తో తోనే మీద మీదే నుంచి కోసం గా లాగా ద్వారా కూడా'),
+  te: wordSet('కి కు లో ని ను తో తోనే మీద మీదే నుంచి కోసం గా లాగా ద్వారా కూడా ముందు వెనక దగ్గర తర్వాత లోపల పైన కింద వరకు'),
 };
 
 /**
@@ -342,6 +342,13 @@ function endsName(units: readonly TimedWord[], at: number): boolean {
   return names(units, first - 1);
 }
 
+/** A name in capitals, perhaps plural or with a hyphen: "API", "APIs", "MCP", "JSON-RPC". */
+const ACRONYM = /^\p{Lu}{2,}[\p{Lu}\p{N}]*(?:-\p{Lu}[\p{Lu}\p{N}]*)*s?$/u;
+/** Verbs that take the -ing form of another as their object: "a revoked token stops working". */
+const CATENATIVES = wordSet(`
+  stop stops stopped stopping keep keeps kept keeping start starts started starting begin begins began begun finish finishes
+  finished avoid avoids avoided quit quits resume resumes resumed continue continues continued`);
+
 /**
  * Whether `units[at]`, a preposition, is the particle of the verb before it instead: no object follows it, because a
  * conjunction or another preposition comes next ("the host passes the result along / as if it were", "the order the user
@@ -362,7 +369,9 @@ function particle(units: readonly TimedWord[], at: number): boolean {
 /**
  * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
  * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a word of
- * a number on the next ("forty / two", "two point / oh"), and a name on its number ("replica / three").
+ * a number on the next ("forty / two", "two point / oh"), a name on its number ("replica / three"), a word in lower case
+ * on a name in capitals after it ("some model / APIs", "a remote / MCP server"), and a verb on the -ing form it takes
+ * ("stops / working").
  */
 function leansOn(units: readonly TimedWord[], at: number, language: Language): boolean {
   const [before, after] = [units[at - 1]!, units[at]!];
@@ -370,7 +379,10 @@ function leansOn(units: readonly TimedWord[], at: number, language: Language): b
   if (subjectOf(units, at - 1, language)) return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || numberWord(units, at - 1);
   if (numberWord(units, at)) return numberWord(units, at - 1) || names(units, at - 1);
-  return numberWord(units, at - 1) && !endsName(units, at - 1) && !listed(OPENS_PHRASE, after, language);
+  if (numberWord(units, at - 1)) return !endsName(units, at - 1) && !listed(OPENS_PHRASE, after, language);
+  const capitals = after.text.replace(/[^\p{L}\p{N}-]/gu, '');
+  if (ACRONYM.test(capitals) && /^\p{Ll}/u.test(before.text) && !closed(before) && !verbLike(units, at - 1)) return true;
+  return CATENATIVES.has(bare(before.text)) && /\p{L}{3}ing$/u.test(bare(after.text)) && !closed(after) && !FREE_RELATIVES.has(bare(after.text));
 }
 
 /**

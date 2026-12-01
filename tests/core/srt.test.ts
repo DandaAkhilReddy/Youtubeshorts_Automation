@@ -265,6 +265,13 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('keeps a verb with the -ing form it takes, and a name in capitals with the word before it', () => {
+    // As the track cut them: "That is why a revoked token stops / working everywhere" (sequence-token-exchange), "Strict
+    // mode in some model / APIs forces valid arguments." (episode 21, tool-argument-evals).
+    expect(lines('That is why a revoked token stops working everywhere at the same moment.')).toEqual(['That is why a revoked token stops working', 'everywhere at the same moment.']);
+    expect(lines('Strict mode in some model APIs forces valid arguments.')).toEqual(['Strict mode in some model APIs', 'forces valid arguments.']);
+  });
+
   it('keeps a sentence that fits on one line whole, and starts every sentence on a line of its own', () => {
     expect(lines('Remember: one host, one client per server.')).toEqual(['Remember: one host, one client per server.']);
     expect(lines('Your LLM has never called an MCP server. Not once. It only writes text.')).toEqual([
@@ -286,6 +293,12 @@ describe('the caption track: where a line ends', () => {
     const hindi = (text: string): string[] => buildCues({...spoken(text), language: 'hi'}).map((cue) => cue.text);
     for (const line of hindi('Balancer हर server को health checks भेजता रहता है।')) expect(line.split(' ')[0]).not.toBe('को');
     expect(hindi('Balancer हर server को health checks भेजता रहता है।')).toEqual(['Balancer हर server को', 'health checks भेजता रहता है।']);
+  });
+
+  it('cuts a Telugu sentence after a postposition written apart, not before it', () => {
+    // load-balancing, as the track cut it: "అందుకే దాదాపు ప్రతి పెద్ద system / ముందు load balancer ఉంటుంది.".
+    const telugu = (text: string): string[] => buildCues({...spoken(text), language: 'te'}).map((cue) => cue.text);
+    expect(telugu('అందుకే దాదాపు ప్రతి పెద్ద system ముందు load balancer ఉంటుంది.')).toEqual(['అందుకే దాదాపు ప్రతి పెద్ద system ముందు', 'load balancer ఉంటుంది.']);
   });
 
   /** Words a line of English must not end on when its sentence goes on: the phrase they open is cut in two. */
