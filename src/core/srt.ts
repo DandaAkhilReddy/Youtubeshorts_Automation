@@ -249,6 +249,13 @@ const COMPOUND_PREPOSITIONS = new Set(['along with', 'in between', 'across from'
  */
 const JOINED_PREPOSITIONS = new Set(['in out', 'in around', 'on off', 'over over', 'through around']);
 /**
+ * Two prepositions of opposite sense that share the object after them, also at the end of a relative clause, unless a
+ * clause that no noun before it can be about follows the second one's phrase (`clauseAfter`): "the data it reads / to and
+ * from the machines / we call the workers", "inside and outside the regions / the team can reach", but "the users it
+ * works with / and without it nothing else will work".
+ */
+const SHARED_PAIRS = new Set(['to from', 'from to', 'with without', 'inside outside', 'into out']);
+/**
  * What "from" opens as an adverb, which is no object of a preposition before it: "the team you report to / and from then
  * on", "the server the agent talks to / and from that point on", "the team you report to / and from day one".
  */
@@ -568,17 +575,42 @@ function relativeHead(units: readonly TimedWord[], at: number): number {
 
 /**
  * Whether the noun `units[noun]`, with the words and the determiner before it, opens the clause `units[at]` is in, past
- * its lead-ins: the clause's subject, which a relative clause about it leaves waiting for its verb ("The tool the team
- * built / for and with its users ships"), or words that only seemed to be a noun with such a clause ("Every night it
- * copies / to and between the regions", "In practice the traffic flows / within and across regions").
+ * its lead-ins and the conjunction that opens it: the clause's subject, which a relative clause about it leaves waiting
+ * for its verb ("The tool the team built / for and with its users ships", "When the data it copies / to and from the
+ * disks / is too large"), or words that only seemed to be a noun with such a clause ("Every night it copies / to and
+ * between the regions", "In practice the traffic flows / within and across regions").
  */
 function opensClause(units: readonly TimedWord[], noun: number, at: number): boolean {
   let k = noun;
   while (k > 0 && nounWord(units[k - 1]!) && !DETERMINERS.has(bare(units[k - 1]!.text))) k--;
   if (k > 0 && DETERMINERS.has(bare(units[k - 1]!.text))) k--;
   let start = clauseStart(units, at);
-  while (start < at && LEAD_INS.has(bare(units[start]!.text))) start++;
+  while (start < at && (LEAD_INS.has(bare(units[start]!.text)) || SUBORDINATORS.has(bare(units[start]!.text)))) start++;
   return k <= start;
+}
+
+/** Nouns of time that a determiner after a verb makes a phrase of when or how often with: "every morning", "most nights". */
+const WHEN_NOUNS = new Set([...TIME_NOUNS, ...wordSet('moments hours days nights weeks months years second seconds minutes morning mornings evening evenings afternoon afternoons weekend weekends')]);
+/** Words between a determiner and a noun of time: "every few minutes", "every single day", "every other week", "the whole time". */
+const TIME_MODIFIERS = wordSet('few single other whole');
+/** Words that a determiner makes a phrase of how much with at the end of a clause: "the servers we use the most", "it serves a lot". */
+const DEGREE_ENDS = wordSet('most least lot bit little while');
+
+/**
+ * Whether the determiner `units[w]` opens a phrase that says when, how often or how much, which is no object of the verb
+ * before it: "every morning", "most nights", "every few minutes", "every two hours", "all the time", and at the end of a
+ * clause "the most", "a lot" (not "the most traffic", "a lot of data").
+ */
+function adverbialAt(units: readonly TimedWord[], w: number): boolean {
+  const word = (k: number): string => bare(units[w + k]?.text ?? '');
+  if (!DETERMINERS.has(word(0))) return false;
+  let k = 1;
+  if (word(0) === 'all' && DETERMINERS.has(word(1))) k = 2;
+  while (units[w + k] !== undefined && !PUNCTUATED.test(units[w + k - 1]!.text) && (TIME_MODIFIERS.has(word(k)) || isNumber(units[w + k]!))) k++;
+  if (!PUNCTUATED.test(units[w + k - 1]!.text) && WHEN_NOUNS.has(word(k))) return true;
+  if (k !== 1 || !DEGREE_ENDS.has(word(1))) return false;
+  const after = units[w + 2];
+  return after === undefined || PUNCTUATED.test(units[w + 1]!.text) || (word(2) !== 'of' && closed(after));
 }
 
 /** Words that may stand between a subject or an auxiliary and its verb: "it still merges", "you will never see". */
@@ -602,23 +634,34 @@ function endsOnPreposition(units: readonly TimedWord[], from: number): boolean {
  * Whether a clause starts within a few words from `units[from]`, before any punctuation, conjunction or relative pronoun:
  * a subject, a pronoun or a noun a determiner opens, then its verb with an object after it, or an auxiliary and a verb
  * ("and at the end / it merges all the lists", "and by the end / you will see the duplicate", "and with that one tool /
- * the agent can finish the task", "or without a doubt / the call will fail", "and without it / nothing else will work").
- * A clause about the noun before it has no object after its verb, or a time: "across the regions it serves every day",
- * and after a pronoun, also where an auxiliary comes first: "across the regions it can reach"; or it ends on a preposition
- * (`endsOnPreposition`): "to and from the regions / we keep the backups in".
+ * the agent can finish the task", "and without it / nothing else will work"). A clause about the noun before it has no
+ * object after its verb, only a phrase that says when, how often or how much (`adverbialAt`): "across the regions it
+ * serves every day", "to and from the regions / it serves every morning", "the servers we use the most"; where its
+ * subject, a pronoun, a noun a determiner opens or a noun alone, comes right after that noun, none also where an auxiliary
+ * comes first: "across the regions it can reach", "to and from the zones / the team has used", "the nodes users can see";
+ * or it ends on a preposition (`endsOnPreposition`): "to and from the regions / we keep the backups in". Nor is a clause
+ * of time, or one that "that" opens after a noun, the sentence's own: "to and from the disk / each time it runs a job",
+ * "to and from the servers / that can reach the cache". After two prepositions that share their object (`shared`), any
+ * clause right after a noun is about it: "to and from the machines / we call the workers".
  */
-function clauseAfter(units: readonly TimedWord[], from: number): boolean {
+function clauseAfter(units: readonly TimedWord[], from: number, shared = false): boolean {
   for (let k = from; k < Math.min(units.length, from + 6); k++) {
     if (k > from && PUNCTUATED.test(units[k - 1]!.text)) return false;
     const text = bare(units[k]!.text);
     if (CONJUNCTIONS.has(text) || RELATIVE_WORDS.has(text)) return false;
-    const subjectEnd = SUBJECTS.has(text) ? k + 1 : INDEFINITES.has(text) ? (bare(units[k + 1]?.text ?? '') === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) ? k + 2 : -1;
+    if (k > from && (timeClause(units, k) || (text === 'that' && nounWord(units[k - 1]!) && !closed(units[k - 1]!)))) return false;
+    // A noun with no determiner right after another and before an auxiliary is its subject: "the nodes / users can see".
+    const bareSubject = k > from && nounWord(units[k]!) && !closed(units[k]!) && nounWord(units[k - 1]!) && !closed(units[k - 1]!) && AUXILIARIES.has(bare(units[k + 1]?.text ?? ''));
+    const subjectEnd = SUBJECTS.has(text) || bareSubject ? k + 1 : INDEFINITES.has(text) ? (bare(units[k + 1]?.text ?? '') === 'else' ? k + 2 : k + 1) : DETERMINERS.has(text) ? k + 2 : -1;
     if (subjectEnd < 0) continue;
+    if (shared && k > from && nounWord(units[k - 1]!) && !closed(units[k - 1]!)) continue;
     let v = subjectEnd;
     while (units[v] !== undefined && !PUNCTUATED.test(units[v - 1]!.text) && BETWEEN.has(bare(units[v]!.text))) v++;
     const verb = units[v];
     if (verb === undefined || PUNCTUATED.test(units[v - 1]!.text)) continue;
     const auxiliary = AUXILIARIES.has(bare(verb.text));
+    // A word before an auxiliary is no verb but the auxiliary's subject: "the nodes users / can see".
+    if (!auxiliary && AUXILIARIES.has(bare(units[v + 1]?.text ?? ''))) continue;
     // A verb after an adverb ("it still merges"), which `verbLike` takes for what the adverb qualifies.
     const form = v > subjectEnd && !closed(verb) && /(?<![su'])s$|ed$/u.test(bare(verb.text));
     if (!auxiliary && !verbLike(units, v) && !form) continue;
@@ -627,20 +670,21 @@ function clauseAfter(units: readonly TimedWord[], from: number): boolean {
     const object = units[w];
     if (object === undefined || PUNCTUATED.test(units[w - 1]!.text)) continue;
     const word = bare(object.text);
-    const time = DETERMINERS.has(word) && TIME_NOUNS.has(bare(units[w + 1]?.text ?? ''));
+    const time = adverbialAt(units, w);
     if ((DETERMINERS.has(word) && !time) || OBJECTS.has(word)) {
       if (endsOnPreposition(units, w)) continue;
       return true;
     }
     if ((!auxiliary && w === v + 1) || closed(object)) continue;
-    // A pronoun right after a noun with an auxiliary after it is as often the subject of a clause about that noun, whose
-    // verb has no object: "across the regions it can reach", but "and by the end / you will see the duplicate".
-    if (!PERSONAL.has(text) || k === 0 || !nounWord(units[k - 1]!) || closed(units[k - 1]!)) {
+    // A pronoun or a noun right after a noun with an auxiliary after it is as often the subject of a clause about that
+    // noun, whose verb has no object: "across the regions it can reach", "the zones the team has used", but "and by the
+    // end / you will see the duplicate".
+    if (!(PERSONAL.has(text) || DETERMINERS.has(text) || bareSubject) || k === 0 || !nounWord(units[k - 1]!) || closed(units[k - 1]!)) {
       if (endsOnPreposition(units, w)) continue;
       return true;
     }
     const next = bare(units[w + 1]?.text ?? '');
-    if (!PUNCTUATED.test(object.text) && ((DETERMINERS.has(next) && !TIME_NOUNS.has(bare(units[w + 2]?.text ?? ''))) || OBJECTS.has(next)) && !endsOnPreposition(units, w)) return true;
+    if (!PUNCTUATED.test(object.text) && ((DETERMINERS.has(next) && !adverbialAt(units, w + 1)) || OBJECTS.has(next)) && !endsOnPreposition(units, w)) return true;
   }
   return false;
 }
@@ -658,7 +702,9 @@ function clauseAfter(units: readonly TimedWord[], from: number): boolean {
  * clause, whose object is the noun before it, and what follows shows that it does: what "from" opens as an adverb ("the
  * team the agent reports to / and from then on"), the same preposition again ("the team you report to / or to whoever
  * is on call"), or, where the clause is about no subject that waits for its verb, a clause after the second one's phrase
- * ("the host checks every server it talks to / and at the end it merges"); and in the pairs of `JOINED_PREPOSITIONS`
+ * ("the host checks every server it talks to / and at the end it merges"; `clauseAfter`), which after two that share
+ * their object (`SHARED_PAIRS`) no noun before it can be about, unless a free relative is the second one's object ("the
+ * team it reads from / or to whoever is on call it merges"); and in the pairs of `JOINED_PREPOSITIONS`
  * ("in and out of the conversation", "over and over"), not before what "from" opens as an adverb ("from then on"); where an amount of what follows comes first (`amount`: "across as many as
  * five servers", "with so many tools", "for yet another password"), where "as", "so" or "yet" says how much or how long
  * and it is no particle of a verb right before it (not "holds on / as long as", "falls behind / so much that"), and where
@@ -684,7 +730,10 @@ function particle(units: readonly TimedWord[], at: number): boolean {
       if (PARTICLES.has(preposition)) return true;
       const noun = relativeHead(units, at);
       if (noun < 0) return false;
-      return adverb || following === preposition || (!opensClause(units, noun, at) && clauseAfter(units, at + 3));
+      if (adverb || following === preposition) return true;
+      const object = bare(units[at + 3]?.text ?? '');
+      const shared = SHARED_PAIRS.has(`${preposition} ${following}`) && !FREE_RELATIVES.has(object) && object !== 'wherever' && object !== 'whenever';
+      return !opensClause(units, noun, at) && clauseAfter(units, at + 3, shared);
     }
     if (!DEGREE.has(following) || (text !== 'as' && text !== 'so' && text !== 'yet')) return true;
     // "Behind" after its verb takes an amount as a measure: "falls behind / as much as two seconds".

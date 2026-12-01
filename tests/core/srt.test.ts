@@ -708,7 +708,6 @@ describe('the caption track: where a line ends', () => {
       ['The host logs every call it routes to and from the database and the cache keeps a copy.', ['The host logs every call it routes', 'to and from the database', 'and the cache keeps a copy.']],
       ['It balances the load it sees within and across regions, the cache keeps a copy.', ['It balances the load it sees', 'within and across regions,', 'the cache keeps a copy.']],
       ['Pick the server the agent talks to and through it every request is routed.', ['Pick the server the agent talks to', 'and through it every request is routed.']],
-      ['Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks to', 'or without a doubt the call will fail.']],
       ['The host checks every server it talks to and at the end it still merges all the lists.', ['The host checks every server it talks to', 'and at the end it', 'still merges all the lists.']],
       ['It reads the logs the agents send to and at the end it merges all the lists.', ['It reads the logs the agents send to', 'and at the end it merges all the lists.']],
       // A clause about the second one's object: a relative pronoun opens it, its verb has a word of no closed list after it,
@@ -732,6 +731,43 @@ describe('the caption track: where a line ends', () => {
       ['It balances the load it sees within and across the zones the team is in today.', ['It balances the load it sees', 'within and across the zones', 'the team is in today.']],
       // Such a clause ends at a conjunction, whatever follows it: "the zones / we keep it in / and nowhere else".
       ['It copies the data it gets to and from the zones we keep it in and nowhere else.', ['It copies the data it gets', 'to and from the zones', 'we keep it in and nowhere else.']],
+      // Nor one whose verb has after it only a phrase that says when, how often or how much, one whose subject, a noun a
+      // determiner opens or a noun alone, comes right after the noun and whose verb has no object after an auxiliary, one
+      // that "that" opens, or a clause of time; nor one after a conjunction that opens the clause of the relative clause's
+      // noun; and after two prepositions that share their object, any clause right after a noun. As the track cut them
+      // while only a noun of time after a determiner was no object and only a pronoun right after a noun the subject of a
+      // clause about it: "It copies the data it gets to / and from the regions it / serves every morning", "We count the
+      // bytes we send to / and from the servers we use the most", "It copies the data it gets to / and from the zones the
+      // team has used", "It copies the files it needs to / and from the disk each time it runs a job", "When the data it
+      // copies to / and from the disks fills the cache", "It copies the data it reads to / and from the machines we call the
+      // workers", "It sorts the votes it counts for / and against the changes / the team has proposed".
+      ['It copies the data it gets to and from the regions it serves every morning.', ['It copies the data it gets', 'to and from the regions', 'it serves every morning.']],
+      ['It copies the data it gets to and from the regions it serves every single day.', ['It copies the data it gets', 'to and from the regions it serves', 'every single day.']],
+      ['The proxy logs every call it routes to and from the zones the agent checks every few minutes.', ['The proxy logs every call it routes', 'to and from the zones', 'the agent checks every few minutes.']],
+      ['The proxy logs every call it routes to and from the zones the team checks most nights.', ['The proxy logs every call it routes', 'to and from the zones', 'the team checks most nights.']],
+      ['It copies the data it gets to and from the servers we will need every two hours.', ['It copies the data it gets', 'to and from the servers', 'we will need every two hours.']],
+      ['The agent tracks the requests it makes to or from the clusters we run all the time.', ['The agent tracks the requests it makes', 'to or from the clusters', 'we run all the time.']],
+      ['We count the bytes we send to and from the servers we use the most.', ['We count the bytes we send', 'to and from the servers we use the most.']],
+      ['It copies the data it gets to and from the regions it serves a lot.', ['It copies the data it gets', 'to and from the regions it serves a lot.']],
+      ['It copies the data it gets to and from the zones the team has used.', ['It copies the data it gets', 'to and from the zones the team has used.']],
+      ['It copies the data it gets to and from the regions the team can reach.', ['It copies the data it gets', 'to and from the regions', 'the team can reach.']],
+      ['It copies the data it reads to and from the nodes users can see.', ['It copies the data it reads', 'to and from the nodes users can see.']],
+      ['It copies the data it gets to and from the regions that it serves every morning.', ['It copies the data it gets', 'to and from the regions', 'that it serves every morning.']],
+      ['It copies the data it reads to and from the servers that can reach the cache.', ['It copies the data it reads', 'to and from the servers', 'that can reach the cache.']],
+      ['It copies the files it needs to and from the disk each time it runs a job.', ['It copies the files it needs', 'to and from the disk', 'each time it runs a job.']],
+      ['It streams the logs the agent writes into and out of the servers the agent is allowed to use.', ['It streams the logs the agent writes', 'into and out of the servers', 'the agent is allowed to use.']],
+      ['In practice the traffic flows to and from the regions it serves every morning.', ['In practice the traffic flows', 'to and from the regions', 'it serves every morning.']],
+      ['When the data it copies to and from the disks fills the cache, the job fails.', ['When the data it copies', 'to and from the disks fills the cache,', 'the job fails.']],
+      ['It sorts the votes it counts for and against the changes the team has proposed.', ['It sorts the votes it counts', 'for and against the changes', 'the team has proposed.']],
+      ['It copies the data it reads to and from the machines we call the workers.', ['It copies the data it reads', 'to and from the machines', 'we call the workers.']],
+      ['It copies the data it gets into and out of the machines we call the workers.', ['It copies the data it gets', 'into and out of the machines', 'we call the workers.']],
+      ['It copies the data it reads with and without the replicas the team can read.', ['It copies the data it reads', 'with and without the replicas', 'the team can read.']],
+      ['It moves the files it needs inside and outside the regions the team can reach.', ['It moves the files it needs', 'inside and outside the regions', 'the team can reach.']],
+      // But a phrase of how much is an object where a noun or "of" follows it, and after two prepositions that share their
+      // object a clause that no noun before it can be about still shows that the first ends the relative clause.
+      ['The host checks every server it talks to and at the end it serves the most traffic.', ['The host checks every server it talks to', 'and at the end it serves the most traffic.']],
+      ['The host checks every server it talks to and in the end it merges a lot of lists.', ['The host checks every server it talks to', 'and in the end it merges a lot of lists.']],
+      ['List the users it works with and without it nothing else will work.', ['List the users it works with', 'and without it nothing else will work.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -1425,6 +1461,17 @@ describe('the caption track: known limits', () => {
     ['a preposition a relative clause leaves, before a clause whose verb is a form of "be" and a phrase (a probe)', 'Pick the server the agent talks to and at the end the team is in the office.', ['Pick the server the agent talks', 'to and at the end the team', 'is in the office.']],
     ['"at least" after "over" (a review)', 'The replica falls over at least three nights a week when the disk is nearly full.', ['The replica falls', 'over at least three nights a week', 'when the disk is nearly full.']],
     ['a subject cut before the clause about it (a review)', 'Worst case the credit they promised you will never show up.', ['Worst case the credit', 'they promised you will never show up.']],
+    // From the two reviews of the fourth round and the probes of the fifth, in shapes that no narration of the channel
+    // has:
+    // - a clause after a preposition a relative clause leaves, "and" or "or" and a phrase with a noun, whose subject a
+    //   determiner opens and whose verb has no object, is read as a clause about that noun, as "to and from the zones the
+    //   team has used" is: better "Pick the server the agent talks to / or without a doubt the call will fail."
+    //   (fix7-captions-r4 cut it so, but tore "It copies the data it gets to / and from the zones the team has used");
+    // - a clause that names the noun before it ("we call the workers") has an object, as one whose verb calls a tool has
+    //   ("and on the next turn it calls the tool again"), so only two prepositions that share their object keep it there:
+    //   better "It copies the data it gets / to and between the machines / we call the workers.".
+    ['a clause whose subject a determiner opens, after a preposition a relative clause leaves (a review)', 'Pick the server the agent talks to or without a doubt the call will fail.', ['Pick the server the agent talks', 'to or without a doubt the call will fail.']],
+    ['two prepositions joined before a noun that a clause names (a review)', 'It copies the data it gets to and between the machines we call the workers.', ['It copies the data it gets to', 'and between the machines', 'we call the workers.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
