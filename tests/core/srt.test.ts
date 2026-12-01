@@ -488,6 +488,10 @@ describe('the caption track: where a line ends', () => {
       // after "as many as" was the particle's object, "Every user on the team logs / in as many as five times", "The
       // replica falls / behind as much as two seconds".
       ['Every user on the team logs in as many as five times a day from the same laptop.', ['Every user on the team logs in', 'as many as five times', 'a day from the same laptop.']],
+      // So does a count of a unit of time "a week" or "per day": as the track cut them while only a count of times did,
+      // "Every user on the team logs / in as many as five days a week", "The replica falls / over as many as three nights".
+      ['Every user on the team logs in as many as five days a week from the same laptop.', ['Every user on the team logs in', 'as many as five days a week', 'from the same laptop.']],
+      ['The replica falls over as many as three nights a week when the disk fills.', ['The replica falls over', 'as many as three nights', 'a week when the disk fills.']],
       ['The replica falls behind as much as two seconds when the network is slow.', ['The replica falls behind', 'as much as two seconds', 'when the network is slow.']],
       ['The replica falls behind as many as five entries before it catches up again.', ['The replica falls behind', 'as many as five entries', 'before it catches up again.']],
       ['The tool the model asked for now has to sign in again before the very first call.', ['The tool the model asked for now', 'has to sign in again', 'before the very first call.']],
@@ -525,6 +529,8 @@ describe('the caption track: where a line ends', () => {
       ['The feature flag flips on and off for every user who opens the settings page.', ['The feature flag flips', 'on and off for every user', 'who opens the settings page.']],
       // "As", "so" or "yet" saying how much.
       ['A good cache answers most reads in as little as one millisecond.', ['A good cache answers most reads', 'in as little as one millisecond.']],
+      // A unit of time with nothing that says how often after it is a duration, the preposition's object.
+      ['The cache responds in as little as two seconds on a good day.', ['The cache responds', 'in as little as two seconds on a good day.']],
       ['The agent asks the user for yet another password before it continues.', ['The agent asks the user', 'for yet another password', 'before it continues.']],
       // An amount of what follows after a verb's particle, which has it for its object: as the track cut them while a
       // particle right after its verb kept none, "The data spreads across / as many as five servers", "spreads across /
@@ -908,7 +914,9 @@ describe('the caption track: where a line ends', () => {
       if (word(2) === 'as') {
         let k = 3;
         while (words[at + k] !== undefined && (NUMBER.test(word(k)) || DETERMINERS.has(word(k)))) k++;
-        return k > 3 && word(k) !== 'times';
+        // A count of times, or of a unit of time "a week" or "per day", says how often.
+        const often = word(k) === 'times' || (/^(second|minute|hour|day|night|week|month|year|morning|evening|weekend)s?$/u.test(word(k)) && ['a', 'an', 'per', 'every', 'each'].includes(word(k + 1)));
+        return k > 3 && !often;
       }
       return noun(2) && (word(3) === 'as' || (noun(3) && word(4) === 'as'));
     }
