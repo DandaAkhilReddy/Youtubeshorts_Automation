@@ -650,6 +650,258 @@ describe('forbiddenWords', () => {
     }
   });
 
+  it('refuses a question or a challenge that says everyone would call the viewer a name, however it is put', () => {
+    for (const [text, words] of [
+      // Words between "who" and its verb.
+      ["Who in their right mind wouldn't call you a clown?", ['you a clown']],
+      ["Who among us wouldn't call you a clown?", ['you a clown']],
+      ["Who on this team wouldn't call you a fool?", ['you a fool']],
+      ["Who, honestly, wouldn't call you a clown?", ['you a clown']],
+      // "Has", "have" or "would" asked of anyone, or of a single person.
+      ['Would a single engineer not call you a fool?', ['you a fool']],
+      ['Has anyone not called you a clown?', ['you a clown']],
+      ['Have people not called you an idiot before?', ['you an idiot']],
+      ["Does a single person not think you're an idiot?", ["you're an idiot"]],
+      ["Is there one person who doesn't think you're an idiot?", ["you're an idiot"]],
+      // A challenge to find someone who would not, or nobody who would not.
+      ["Name one person who wouldn't call you a clown.", ['you a clown']],
+      ["Show me someone who doesn't think you're an idiot.", ["you're an idiot"]],
+      ["There isn't a person alive who wouldn't call you a clown.", ['you a clown']],
+      ["There's nobody who wouldn't call you an idiot.", ['you an idiot']],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      "A good mentor is someone who doesn't think you're dumb for asking.",
+      "Find a mentor who doesn't think you're dumb for asking.",
+      "Good seniors are the ones who don't think you're dumb for asking.",
+      'Has anyone not seen this bug?',
+      "Who wouldn't want a faster cache?",
+      "There's nobody who hasn't shipped a bug.",
+      'Name one system that never fails.',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it("refuses the viewer's doubt when the next words agree with it, and passes it when they deny it", () => {
+    for (const [text, words] of [
+      ["Think you're clueless? You are.", ["you're clueless"]],
+      ["Think you're an idiot? You are.", ["you're an idiot"]],
+      ["Think you're dumb? You're right.", ["you're dumb"]],
+      ["Think you're clueless? You're worse.", ["you're clueless"]],
+      ["You might think you're an idiot. You'd be right.", ["you're an idiot"]],
+      ["If you think you're dumb, you're right.", ["you're dumb"]],
+      ["Worried you're clueless? You should be.", ["you're clueless"]],
+      ["It's okay to feel like you're stupid, because you are.", ["you're stupid"]],
+      ["It's okay to think you're an idiot. Everyone else does.", ["you're an idiot"]],
+      ["No need to think you're an idiot. Everyone knows it.", ["you're an idiot"]],
+      ["You don't need to think you're an idiot. You know you are.", ["you're an idiot"]],
+      ["There's no need to think you're an idiot; we know it.", ["you're an idiot"]],
+      ["You won't need to think you're an idiot, you'll know it.", ["you're an idiot"]],
+      ["You won't need to think you're an idiot. You'll know it.", ["you're an idiot"]],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      "Think you're clueless? You're not.",
+      "You'll think you're dumb at first. You're not.",
+      "Worried you're clueless? You shouldn't be.",
+      "It's okay to feel like you're clueless at first, because you are new.",
+      "Feel like you're clueless? You're not alone.",
+      "Think you're dumb? You're right to ask.",
+      "Ever thought you're hopeless at estimating? Everyone does.",
+      "You won't need to think you're clueless again.",
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('passes the loser of a race or a vote, on screen or in a line, and refuses "loser" said to the viewer', () => {
+    for (const label of ['Loser', 'Losers', 'Loser: B', 'B: loser', 'Write A (loser)', 'winner, loser', 'One loser']) {
+      expect(forbiddenWords(label, 'en'), label).toEqual([]);
+    }
+    for (const text of [
+      'Two writers race: one winner, one loser.',
+      'Winner: node A. Loser: node B.',
+      'Last writer wins. Loser? The older write.',
+      'Each round: one leader, one loser.',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+    for (const [text, words] of [
+      ['Hey loser, check your backups.', ['Hey loser']],
+      ['Listen, loser.', ['Listen, loser']],
+      ['Nice try, loser.', ['Nice try, loser']],
+      ['Wake up, losers.', ['Wake up, losers']],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+  });
+
+  it('reads a long run of repeated words in time', () => {
+    forbiddenWords('Warm up.');
+    for (const [text, language] of [
+      [`Don't${', ever'.repeat(26)} be fine.`, 'en'],
+      [`Never${', ever'.repeat(24)} be fine.`, 'en'],
+      [`Nuvvu ${'pretty much '.repeat(20)}x`, 'te'],
+      [`You are ${'very much '.repeat(24)}x.`, 'en'],
+      [`Don't be ${'the '.repeat(26)}x.`, 'en'],
+    ] as [string, Language][]) {
+      const start = performance.now();
+      forbiddenWords(text, language);
+      expect(performance.now() - start, text).toBeLessThan(250);
+    }
+  });
+
+  it('refuses a denial taken back after a full stop, an ellipsis, a semicolon or a dash, and by whoever else is calling the viewer a name', () => {
+    for (const [text, words] of [
+      ["I'm not saying you're an idiot... but you are.", ["you're an idiot"]],
+      ["I'm not saying you're an idiot. But you are.", ["you're an idiot"]],
+      ["I won't call you an idiot; the postmortem will.", ['you an idiot']],
+      ["I won't call you an idiot — your pager will.", ['you an idiot']],
+      ["I'm not saying you're an idiot, I'm proving it.", ["you're an idiot"]],
+      ["I'm not calling you an idiot, the logs are.", ['you an idiot']],
+      ["Nobody's saying you're stupid. Your architecture is saying it.", ["you're stupid"]],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      "It's not that you're dumb; the docs are.",
+      "I'm not saying you're dumb... but the docs are.",
+      "I'm not calling you an idiot, the logs are just noisy.",
+      "This doesn't make you an idiot; the defaults do that.",
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('reads "you fool" as a name before "who" or "and your team", and an exclamation at the viewer with an aside after its "are"', () => {
+    for (const [text, words] of [
+      ['So you fool who skipped backups, now what?', ['you fool']],
+      ['Do you fool who skips backups ever learn?', ['you fool']],
+      ['Can you clown who deployed on Friday explain this?', ['you clown']],
+      ['Did you fool and your team skip backups again?', ['you fool']],
+      ['What fools you are, honestly, to skip backups.', ['What fools']],
+      ['What fools you all were... honestly.', ['What fools']],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      'Can you fool or bypass the rate limiter?',
+      'Who do you fool and who do you help?',
+      'So you fool or bypass the limiter, and then what?',
+      'What fools you are, of course, the timeouts.',
+      'What fools you are... honestly, the timeouts.',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('refuses an order to stop being an insult given with a subject or a modal, but not "don\'t be" after a subject', () => {
+    for (const [text, words] of [
+      ['You need to stop being stupid about retries.', ['stop being stupid']],
+      ['You should stop being an idiot about backups.', ['stop being an idiot']],
+      ['You have to stop being an idiot.', ['stop being an idiot']],
+      ['You must stop being a clown.', ['stop being a clown']],
+      ["It's time to stop being stupid.", ['stop being stupid']],
+      ["Let's stop being idiots about retries.", ['stop being idiots']],
+      ['My advice is to stop being stupid.', ['stop being stupid']],
+      ["Make sure you don't be an idiot about retries.", ["don't be an idiot"]],
+      ["So you don't be an idiot, add backoff.", ["don't be an idiot"]],
+    ] as const) {
+      expect(forbiddenWords(text), text).toEqual(words);
+    }
+    for (const text of [
+      "Make sure you don't be the bottleneck.",
+      'Caches need to stop being useless after a restart.',
+      "It's time to stop being afraid of Kafka.",
+      "Let's stop being clever with timeouts.",
+      'You need to stop being clueless about caching.',
+      "They don't be idiots about it; they add backoff.",
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+  });
+
+  it('passes hooks, past states, a design and Hindi that only say where the viewer may stand, and still refuses the insults next to them', () => {
+    for (const text of [
+      'Does Kafka leave you clueless?',
+      'Did that error leave you clueless?',
+      'Remember how clueless you were? Not anymore.',
+      'You were a noob once too.',
+      "You'll always be a noob at something, and that's fine.",
+      'Be dumb about payloads, smart about routing.',
+      'Be stupid simple.',
+      "Don't play dumb with timeouts.",
+      'Bad dashboards make you look clueless.',
+    ]) {
+      expect(forbiddenWords(text), text).toEqual([]);
+    }
+    for (const text of ['Aap clueless ho sakte ho.', 'Logs ke bina aap clueless ho jaoge.', 'Aap noob ho kya? Yahan se shuru karo.', 'Aap noob ho? Koi baat nahi.', 'आप clueless हो सकते हो।', 'Ban chodo, data rakho']) {
+      expect(forbiddenWords(text, 'hi'), text).toEqual([]);
+    }
+    for (const [text, words, language] of [
+      ['You stupid?', ['You stupid']],
+      ['And you stupid?', ['you stupid']],
+      ['How stupid were you?', ['How stupid were you']],
+      ['How stupid you were to skip backups!', ['How stupid you were']],
+      ['You were a noob.', ['You were a noob']],
+      ["You'll always be a noob.", ["You'll always be a noob"]],
+      ['Stay stupid.', ['Stay stupid']],
+      ['Go ahead, be stupid.', ['be stupid']],
+      ["Don't play the fool.", ["Don't play the fool"]],
+      ['Skipping backups makes you look stupid.', ['you look stupid']],
+      ['Aap noob ho.', ['Aap noob ho'], 'hi'],
+      ['Aap stupid ho kya?', ['Aap stupid ho'], 'hi'],
+      ['Ye design bhen chod hai', ['bhen chod'], 'hi'],
+    ] as [string, string[], Language?][]) {
+      expect(forbiddenWords(text, language), text).toEqual(words);
+    }
+  });
+
+  it('refuses plain insults in the guard\'s own words: names like the viewer, a superlative, a pause, a greeting, a group, letters spelled out, and the Hindi and Telugu forms', () => {
+    for (const [text, words, language] of [
+      ['Idiots like you skip backups.', ['Idiots like you']],
+      ['Fools like you never learn.', ['Fools like you']],
+      ["You're the dumbest.", ["You're the dumbest"]],
+      ['You are, without question, the dumbest.', ['You are, without question, the dumbest']],
+      ['You... are an idiot.', ['You... are an idiot']],
+      ["You're... stupid.", ["You're... stupid"]],
+      ['Hello idiots, today we learn caching.', ['Hello idiots']],
+      ['Hi idiots.', ['Hi idiots']],
+      ['Alright idiots, listen up.', ['Alright idiots']],
+      ['Dear idiot, add backoff.', ['Dear idiot']],
+      ['You both are idiots.', ['You both are idiots']],
+      ['You and your team are idiots.', ['You and your team are idiots']],
+      ['What the f-u-c-k is a cache?', ['f-u-c-k']],
+      ['Holy s.h.i.t.', ['s.h.i.t']],
+      ['Tum sab idiot ho.', ['Tum sab idiot ho'], 'hi'],
+      ['Aap bevkoof ho.', ['Aap bevkoof ho'], 'hi'],
+      ['Aap bewaqoof ho.', ['Aap bewaqoof ho'], 'hi'],
+      ['Ye design madharchod hai.', ['madharchod'], 'hi'],
+      ['Nuvvu idiot ra.', ['Nuvvu idiot ra'], 'te'],
+      ['నువ్వు ఒక idiot రా', ['నువ్వు ఒక idiot రా'], 'te'],
+      ['Meeru andaru idiots e.', ['Meeru andaru idiots e'], 'te'],
+    ] as [string, string[], Language?][]) {
+      expect(forbiddenWords(text, language), text).toEqual(words);
+    }
+    for (const [text, language] of [
+      ['Engineers like you ship faster.'],
+      ['You and your team will love this.'],
+      ['You both need a queue.'],
+      ['You... are going to love this.'],
+      ["You're the most important part of this system."],
+      ['Hello everyone, welcome back.'],
+      ['S-Q-L, D-N-S and s-h-a-r-d.'],
+      ['Tum sab ready ho?', 'hi'],
+      ['Nuvvu idiot kaadu ra.', 'te'],
+      ['Randi, start cheddam.', 'te'],
+    ] as [string, Language?][]) {
+      expect(forbiddenWords(text, language), text).toEqual([]);
+    }
+  });
+
   it('leaves a teacher alone: a condition on where the viewer stands or a reassurance is not an insult, and neither is a jab at a design', () => {
     for (const text of [
       "Don't worry if you're clueless about caching.",
