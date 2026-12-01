@@ -129,6 +129,17 @@ describe('the caption track: where a line ends', () => {
       // After a verb that takes a clause, but before an auxiliary "you" never takes; and "there" after a preposition.
       ['Every report the dashboard shows you is a summary of the last seven days.', ['Every report the dashboard shows you', 'is a summary of the last seven days.']],
       ['Everything the server keeps in there is lost the moment the process restarts.', ['Everything the server keeps in there', 'is lost the moment the process restarts.']],
+      // A verb after a pronoun, in a form that does not end in -s or -ed, or after an adjective before the noun, and the
+      // subject of a clause a conjunction opens. "You" is whom a form of "show" shows something to (one of the cuts that
+      // went out with the tracks before: "The tools the client shows / you are only the ones").
+      ['The tools we give it will show up in every prompt the host builds from now on.', ['The tools we give it', 'will show up in every prompt', 'the host builds from now on.']],
+      ['The tool the host gave it will show up in every single prompt the model reads from now on.', ['The tool the host gave it', 'will show up in every single prompt', 'the model reads from now on.']],
+      ['The first tool the host gives it will be the one the model reaches for first.', ['The first tool the host gives it', 'will be the one', 'the model reaches for first.']],
+      ['If the tool the host gives it can fail at any time the model needs a plan for that.', ['If the tool the host gives it', 'can fail at any time', 'the model needs a plan for that.']],
+      ['The tools the client shows you are only the ones this one server exposes.', ['The tools the client shows you', 'are only the ones this one server exposes.']],
+      // A preposition after a noun, or in a clause whose subject waits, even where a conjunction opens the clause.
+      ['If the old cache server behind it is down for longer than a minute, the gateway gives up.', ['If the old cache server behind it', 'is down for longer than a minute,', 'the gateway gives up.']],
+      ['When the queue that builds up behind it is full the server drops new requests.', ['When the queue that builds up behind it', 'is full the server drops new requests.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -146,11 +157,72 @@ describe('the caption track: where a line ends', () => {
     expect(lines('Your agent says order forty two went out Monday.')).toEqual(['Your agent says', 'order forty two went out Monday.']);
   });
 
-  it('leaves "there" before an auxiliary to start a clause, even where it is a place', () => {
+  it('takes "it" or "you" for a subject everywhere else: after a noun, after a clause with no comma, after a verb no list names', () => {
+    // As the track cut them when it took "it" or "you" for a subject only after a word of a list: "Once the model picks a
+    // tool it / can no longer", "Your agent tells you it / has booked the flight,", "every entry it / has received", "as if
+    // it / were a request from you". Only after a verb whose own subject waits for the auxiliary is the pronoun its
+    // object (above).
+    const cuts: Array<[string, string[]]> = [
+      // A clause a conjunction or a noun of time opens, with no comma after it.
+      ['Once the model picks a tool it can no longer change its mind about it.', ['Once the model picks a tool', 'it can no longer change its mind about it.']],
+      ['Before the client sends a request it has to finish the initialize handshake.', ['Before the client sends a request', 'it has to finish the initialize handshake.']],
+      ['If the description is vague you will see the model pick the wrong tool.', ['If the description is vague you will see', 'the model pick the wrong tool.']],
+      ['Every time the model calls a tool it has to wait for the host to reply.', ['Every time the model calls a tool', 'it has to wait for the host to reply.']],
+      ['Each time the host reconnects it has to list every tool all over again.', ['Each time the host reconnects', 'it has to list every tool all over again.']],
+      ['The moment a follower stops answering it is dropped from the quorum.', ['The moment a follower stops answering', 'it is dropped from the quorum.']],
+      ['For most agents it is the tool descriptions that matter more than the model.', ['For most agents', 'it is the tool descriptions', 'that matter more than the model.']],
+      // A verb that takes a clause, and the object before it.
+      ['Your agent tells you it has booked the flight, but no tool ever ran.', ['Your agent tells you', 'it has booked the flight,', 'but no tool ever ran.']],
+      ['The judge explains it would fail this answer because no tool returned Friday.', ['The judge explains', 'it would fail this answer', 'because no tool returned Friday.']],
+      ['The model replies it cannot find the order, though the tool returned it.', ['The model replies', 'it cannot find the order,', 'though the tool returned it.']],
+      // A noun the pronoun's clause describes, also after a verb whose subject waits.
+      ['The replica keeps every entry it has received until the leader commits it.', ['The replica keeps', 'every entry it has received', 'until the leader commits it.']],
+      ['The server refuses any token it has not issued for itself, every time.', ['The server refuses any token', 'it has not issued for itself, every time.']],
+      ['Anything that drops the requests it cannot queue will lose them for good.', ['Anything that drops the requests', 'it cannot queue will lose them for good.']],
+      // A verb that takes a clause, after a subject that seems to wait.
+      ['Every trace we kept proves it was the cache and not the network at fault.', ['Every trace we kept proves', 'it was the cache', 'and not the network at fault.']],
+      // A conjunction.
+      ['The cache holds the last answer so you can skip the database for repeated reads.', ['The cache holds the last answer', 'so you can skip the database', 'for repeated reads.']],
+      // "Were" where a clause supposes.
+      ['The model reads that hidden line as if it were a request from you.', ['The model reads that hidden line', 'as if it were a request from you.']],
+      ['A tool result reads to the model exactly as if it were a user message.', ['A tool result reads to the model', 'exactly as if it were a user message.']],
+      ['The agent would happily run the command even if it were from an attacker.', ['The agent would happily run the command', 'even if it were from an attacker.']],
+      // A particle that ends the clause a conjunction opens, and is no preposition of the pronoun: not "falls behind it /
+      // can serve", nor "goes through you / will see".
+      ['When a replica falls behind it can serve stale data to every reader.', ['When a replica falls behind', 'it can serve stale data to every reader.']],
+      ['As soon as the request goes through you will see the result in the chat.', ['As soon as the request goes through', 'you will see the result in the chat.']],
+      ['When the old leader comes back on it has to step down and follow the new one.', ['When the old leader comes back on', 'it has to step down', 'and follow the new one.']],
+      ['Every time a replica falls behind it has to ask the leader for a snapshot.', ['Every time a replica falls behind', 'it has to ask the leader for a snapshot.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
+  it('leaves "there" before an auxiliary to start a clause, but not after a verb whose subject waits for that auxiliary', () => {
     expect(lines('The data you keep there is gone the moment the process restarts.')).toEqual(['The data you keep there is gone', 'the moment the process restarts.']);
-    // Not the cut a reader would make ("writes there / is parsed"), as before: nothing in the words tells this "there"
-    // from the one in "the leader takes / there is one entry" but that "parsed" starts no noun.
-    expect(lines('Every byte the server writes there is parsed as a protocol message.')).toEqual(['Every byte the server writes', 'there is parsed as a protocol message.']);
+    // As the track cut them while every "there" not after a preposition was a subject: "Every byte the server writes /
+    // there is parsed".
+    expect(lines('Every byte the server writes there is parsed as a protocol message.')).toEqual(['Every byte the server writes there', 'is parsed as a protocol message.']);
+    expect(lines('Anything the agent writes there will be read again by the very next step.')).toEqual([
+      'Anything the agent writes there',
+      'will be read again by the very next step.',
+    ]);
+  });
+
+  it('keeps a verb with its particle, a preposition with no object after it', () => {
+    const cuts: Array<[string, string[]]> = [
+      // As the track cut them: "and its keys simply walk / on to the next one." (ring-crowded), "you have to sign / in
+      // again", "The host passes the result / along as if it were", "The follower sees it has fallen / behind and asks".
+      ['Then the first shard dies, and its keys simply walk on to the next one.', ['Then the first shard dies,', 'and its keys simply walk on', 'to the next one.']],
+      ['When the token expires you have to sign in again before any call works.', ['When the token expires', 'you have to sign in again', 'before any call works.']],
+      ['The host passes the result along as if it were text the user typed.', ['The host passes the result along', 'as if it were text the user typed.']],
+      ['The follower sees it has fallen behind and asks the leader for a snapshot.', ['The follower sees it has fallen behind', 'and asks the leader for a snapshot.']],
+      // A preposition before one that says how much has its object after both: not "a limit of / about forty tools".
+      ['It turns out there seems to be a limit of about forty tools before accuracy drops.', ['It turns out there seems', 'to be a limit of about forty tools', 'before accuracy drops.']],
+      ['Ninety nine percent of reads come back in under ten milliseconds here.', ['Ninety nine percent of reads come back', 'in under ten milliseconds here.']],
+      // Nor after "from", whose object can be another preposition's phrase: not "arrive from / inside the cluster".
+      ['Requests that arrive from inside the cluster skip the gateway and its checks.', ['Requests that arrive', 'from inside the cluster skip', 'the gateway and its checks.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
   it('keeps the words of a number together, and lets a number that ends a name end a line', () => {
@@ -198,36 +270,112 @@ describe('the caption track: where a line ends', () => {
   const BEFORE_OF = new Set('none some all each one most any many few several both either neither half instead because'.split(' '));
   /** A subject a line must not end on when the next one starts with its auxiliary ("it / was issued", "there / is"). */
   const SUBJECTS = new Set('i we he she they it you there'.split(' '));
-  const AUXILIARIES = new Set('is are was were be been am do does did has have had can could will would should may might must'.split(' '));
+  const AUXILIARIES = new Set("is are was were be been being am do does did has have had can cannot could will would shall should may might must don't doesn't didn't isn't aren't wasn't weren't won't wouldn't can't couldn't shouldn't haven't hasn't hadn't".split(' '));
   /**
-   * A pronoun right after a preposition is its object, and so are "it" and "you" except where a clause starts before them
-   * and before an auxiliary they can take: a line may end on one ("returns to it / is untrusted input", "the host gives
-   * it / will show up", "the server hands you / is only good").
+   * A pronoun is the object of the word before it, and a line may end on it before the auxiliary of the subject it ends:
+   * after a preposition ("returns to it / is untrusted input"), before an auxiliary it never takes ("the server hands you
+   * / is only good"), and, for "it", "you" and "there", after a verb whose own subject waits for that auxiliary, a free
+   * relative or a noun a relative clause follows ("the host gives it / will show up"), unless the verb takes a clause and
+   * the pronoun is not "you" after "show", whom it shows something ("the client shows you / are only the ones"). A
+   * preposition is no preposition of the pronoun where it ends a clause a conjunction opens ("when a replica falls behind
+   * / it can serve"): it is its verb's particle, and a line may end on one, as on any preposition with no object after it
+   * ("the host passes the result along / as if it were", "walk on / to the next one").
    */
   const PREPOSITIONS = new Set(
     'to of in on at for with from by into onto over under through between without within about against across behind per via around among upon during including unlike beyond along near toward towards inside outside'.split(' '),
   );
-  const BEFORE_SUBJECT = new Set(
-    `and but or nor so yet because which who whom whose where when while if unless until since although though whether how why what that once than as after
-    before whenever wherever whatever whoever now then still also just only even already maybe perhaps suddenly finally eventually usually often
-    sometimes always never soon later again today instead otherwise meanwhile anyway actually really probably certainly clearly simply first next
-    check checks checked checking know knows knew known knowing say says said saying think thinks thought thinking see sees saw seen seeing mean means
-    meant meaning show shows showed shown showing find finds found finding notice notices noticed noticing assume assumes assumed assuming ensure
-    ensures ensured ensuring verify verifies verified verifying confirm confirms confirmed confirming hope hopes hoped hoping believe believes believed
-    believing guess guesses guessed guessing learn learns learned learnt learning prove proves proved proven proving`.split(/\s+/u),
-  );
   const DISAGREES = new Map([
-    ['it', new Set('am are were'.split(' '))],
-    ['you', new Set('am is was has does'.split(' '))],
+    ['it', new Set("am are aren't haven't".split(' '))],
+    ['you', new Set("am is was has does isn't wasn't hasn't doesn't".split(' '))],
   ]);
-  /** Whether `word`, after `prior` (as typed, or none at the start of a sentence), is the subject of `auxiliary`. */
-  const subject = (prior: string | undefined, word: string, auxiliary: string): boolean => {
-    if (!SUBJECTS.has(word) || !AUXILIARIES.has(auxiliary)) return false;
-    const pause = prior === undefined || /[\p{P}\p{S}]$/u.test(prior);
-    const before = prior?.toLowerCase() ?? '';
-    if (!pause && PREPOSITIONS.has(before)) return false;
-    const disagrees = DISAGREES.get(word);
-    return disagrees === undefined || (!disagrees.has(auxiliary) && (pause || BEFORE_SUBJECT.has(before)));
+  const CLAUSE_VERBS = new Set(
+    `check checks checked checking know knows knew known knowing say says said saying think thinks thought thinking see sees saw seen seeing mean means meant
+    meaning show shows showed shown showing find finds found finding notice notices noticed noticing assume assumes assumed assuming ensure ensures
+    ensured ensuring verify verifies verified verifying confirm confirms confirmed confirming hope hopes hoped hoping believe believes believed believing
+    guess guesses guessed guessing learn learns learned learnt learning prove proves proved proven proving`.split(/\s+/u),
+  );
+  const DETERMINERS = new Set('a an the this that these those my your his her its our their every each some any no another all both either neither many most few several such'.split(' '));
+  const FREE_RELATIVES = new Set('what whatever whoever whichever anything everything something nothing anyone everyone someone anybody everybody somebody nobody'.split(' '));
+  const PERSONAL = new Set('i we you they he she it'.split(' '));
+  /** Quantities, and the adverbs and negations before what they qualify. */
+  const LEANS = new Set(
+    "all most many much few several more less first not never always often still just only also even already simply really very almost nearly exactly far don't doesn't didn't isn't aren't wasn't weren't won't wouldn't can't couldn't shouldn't haven't hasn't hadn't".split(' '),
+  );
+  /** The words of the closed lists of English: determiners, prepositions, conjunctions, pronouns, auxiliaries, and those above. */
+  const CLOSED = new Set([
+    ...'a an the this that these those my your his her its our their every each some any no another both either neither such like plus minus versus'.split(' '),
+    ...PREPOSITIONS,
+    ...'after before than as and but or nor so yet because which who whom whose where when while if unless until since although though whether how why what'.split(' '),
+    ...'i we he she they it you there them him us me itself themselves yourself'.split(' '),
+    ...AUXILIARIES,
+    ...LEANS,
+  ]);
+  const IRREGULAR = new Set('gave given sent told kept held found made brought built got gotten took taken left put paid sold wrote written fed led lent showed shown hid hidden bought caught'.split(' '));
+  const CONJUNCTIONS = new Set('if when once before after unless until till while since although though because whenever wherever as'.split(' '));
+  const LEADS = new Set('and but or nor so yet then now also still just even only soon that whether'.split(' '));
+  const PARTICLES = new Set('in on over through behind along around across off up down out back away'.split(' '));
+  const TIME = new Set('time times moment minute instant day night week month year hour'.split(' '));
+  const NUMBERS = new Set(
+    'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion'.split(' '),
+  );
+  const NUMBER = {test: (word: string): boolean => /^\d+$/u.test(word) || word.split('-').every((part) => NUMBERS.has(part))};
+  const low = (word: string | undefined): string => (word ?? '').toLowerCase().replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
+  const pause = (word: string | undefined): boolean => word === undefined || /[\p{P}\p{S}]$/u.test(word);
+  /** The first word of the clause `words[at]` is in (after a comma, a semicolon, a colon or a dash), past the words in `skip`. */
+  const clauseOf = (words: readonly string[], at: number, skip: ReadonlySet<string>): number => {
+    let start = at;
+    while (start > 0 && !/[,;:–—-]$/u.test(words[start - 1]!)) start--;
+    while (start < at && skip.has(low(words[start]))) start++;
+    return start;
+  };
+  /** Whether `words[at]` reads as a verb: after a pronoun, or a form in -s or -ed (or an irregular one) not after a determiner. */
+  const verb = (words: readonly string[], at: number): boolean => {
+    const [word, prior] = [low(words[at]), low(words[at - 1])];
+    if (pause(words[at]) || CLOSED.has(word) || NUMBER.test(word)) return false;
+    if (at > 0 && !pause(words[at - 1])) {
+      if (PERSONAL.has(prior)) return true;
+      if ((DETERMINERS.has(prior) && prior !== 'that') || LEANS.has(prior) || NUMBER.test(prior)) return false;
+    }
+    return IRREGULAR.has(word) || /(?<![su'])s$|ed$/u.test(word);
+  };
+  /** Whether the subject of the clause `words[at]` is in waits for its verb there: a free relative, or a noun a relative clause follows. */
+  const waits = (words: readonly string[], at: number): boolean => {
+    const start = clauseOf(words, at, new Set([...LEADS, ...CONJUNCTIONS]));
+    const first = low(words[start]);
+    if (FREE_RELATIVES.has(first)) return start < at;
+    if (!DETERMINERS.has(first) && !NUMBER.test(first)) return false;
+    let head = start + 1;
+    while (head < at && (DETERMINERS.has(low(words[head])) || NUMBER.test(low(words[head])))) head++;
+    if (TIME.has(low(words[head]))) return false;
+    let end = head;
+    while (end < at && !pause(words[end]) && (LEANS.has(low(words[end])) || NUMBER.test(low(words[end])) || !CLOSED.has(low(words[end]))) && !verb(words, end)) end++;
+    return end > head && end < at && (DETERMINERS.has(low(words[end])) || 'which who whom whose i we you they he she it'.split(' ').includes(low(words[end])));
+  };
+  /** Whether `words[at]`, a preposition, is a particle that ends a clause a conjunction opens, the verb's before it. */
+  const closesClause = (words: readonly string[], at: number): boolean => {
+    if (!PARTICLES.has(low(words[at]))) return false;
+    const start = clauseOf(words, at, LEADS);
+    const opens = CONJUNCTIONS.has(low(words[start])) || (DETERMINERS.has(low(words[start])) && TIME.has(low(words[start + 1]))) || (low(words[start]) === 'by' && low(words[start + 1]) === 'the' && TIME.has(low(words[start + 2])));
+    const before = low(words[at - 1]);
+    const ends = !pause(words[at - 1]) && (AUXILIARIES.has(before) || (PARTICLES.has(before) && !PREPOSITIONS.has(before)) || verb(words, at - 1));
+    return opens && ends && !waits(words, at - 1);
+  };
+  /** Whether `words[at]` is the subject of the auxiliary after it. */
+  const subject = (words: readonly string[], at: number): boolean => {
+    const [word, auxiliary, prior] = [low(words[at]), low(words[at + 1]), words[at - 1]];
+    if (!SUBJECTS.has(word) || !AUXILIARIES.has(auxiliary) || DISAGREES.get(word)?.has(auxiliary)) return false;
+    if (pause(prior)) return true;
+    if (PREPOSITIONS.has(low(prior))) return closesClause(words, at - 1);
+    if (!['it', 'you', 'there'].includes(word)) return true;
+    if (CLAUSE_VERBS.has(low(prior)) && !(word === 'you' && /^show/u.test(low(prior)))) return true;
+    return !verb(words, at - 1) || !waits(words, at - 1);
+  };
+  /** Whether `words[at]`, a preposition, has no object after it, so that it is its verb's particle. */
+  const particle = (words: readonly string[], at: number): boolean => {
+    const [word, next] = [low(words[at]), low(words[at + 1])];
+    if (!PREPOSITIONS.has(word)) return false;
+    if (PREPOSITIONS.has(next)) return !'of about around over under near at'.split(' ').includes(next) && !'from until till since except'.split(' ').includes(word);
+    return 'and but or nor so yet as because while unless though although'.split(' ').includes(next) || subject(words, at + 1);
   };
 
   it.each(storyboards().filter(([, storyboard]) => storyboard.scenes.every((scene) => scene.narration.en !== undefined)))(
@@ -236,10 +384,16 @@ describe('the caption track: where a line ends', () => {
       const timing = estimateTiming(storyboard, 'en', 0.9);
       const cues = buildCues(timing);
       expect(cues.map((cue) => cue.text).join(' ')).toBe(storyboard.scenes.map((scene) => parseNarration(scene.narration.en!).text).join(' '));
+      // The words of the sentence so far, with the next line's.
+      let sentence: string[] = [];
       cues.forEach((cue, index) => {
         const words = cue.text.split(' ');
+        sentence.push(...words);
         const last = words[words.length - 1]!;
-        if (/[.?!]$/u.test(last)) return;
+        if (/[.?!]$/u.test(last)) {
+          sentence = [];
+          return;
+        }
         const following = cues[index + 1]?.text.split(' ')[0]!.toLowerCase();
         const what = `"${cue.text}" / "${cues[index + 1]?.text}"`;
         // Not one word alone from a sentence that goes on.
@@ -247,9 +401,11 @@ describe('the caption track: where a line ends', () => {
         // A line that ends on a comma ends a clause ("If either replica had said no,").
         if (/[,;:]$/u.test(last)) return;
         const word = last.toLowerCase();
-        expect(OPENERS.has(word), what).toBe(false);
+        const all = [...sentence, ...(cues[index + 1]?.text.split(' ') ?? [])];
+        const at = sentence.length - 1;
+        expect(OPENERS.has(word) && !particle(all, at), what).toBe(false);
         expect(BEFORE_OF.has(word) && following === 'of', what).toBe(false);
-        expect(following !== undefined && subject(words[words.length - 2], word, following), what).toBe(false);
+        expect(following !== undefined && subject(all, at), what).toBe(false);
       });
     },
   );

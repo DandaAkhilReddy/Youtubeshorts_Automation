@@ -86,10 +86,10 @@ const NUMBERS = wordSet(`
 
 /**
  * English pronouns that start a clause as its subject when an auxiliary comes after them, and lean on it: "they / can",
- * "there / is", "it / was issued". "It", "you" and "there" start a phrase only so (`OPENS_PHRASE`). Right after a
- * preposition a pronoun is its object ("returns to it / is untrusted input"), and "it" and "you" are as often the object
- * of a verb before them ("the host gives it / will show up"): those two are a subject only where a clause starts
- * (`BEFORE_SUBJECT`), and only of an auxiliary they agree with (`DISAGREES`).
+ * "there / is", "it / was issued", "once the model picks a tool / it can no longer change its mind", "the newest token /
+ * it has seen". "It", "you" and "there" start a phrase only so (`OPENS_PHRASE`). A pronoun is not the subject of the
+ * auxiliary after it where it is the object of the word before it (`subjectOf`), and "it" and "you" are not the subject
+ * of an auxiliary they never take (`DISAGREES`).
  */
 const SUBJECTS = wordSet('i we he she they it you there');
 const AUXILIARIES = wordSet(`
@@ -101,15 +101,21 @@ const PREPOSITIONS = wordSet(`
   to of in on at for with from by into onto over under through between without within about against across behind per via
   around among upon during including unlike beyond along near toward towards inside outside`);
 /**
- * Words after which "it" or "you" starts a clause: those that open one ("and it / can never be lost", "where it / was"),
- * the adverbs that come before its subject ("then suddenly it / can no longer reach the server"), and the verbs that
- * take one, in their usual forms ("the server checks / it was issued for itself").
+ * The auxiliaries "it" and "you" are never the subject of, so that before one they are an object: "what the model shows
+ * you / is a guess". "It" can be the subject of a bare "have" or "do" ("let it have the last word"), and of "were" in a
+ * clause that supposes ("as if it / were a request from you").
  */
-const BEFORE_SUBJECT = wordSet(`
-  and but or nor so yet because which who whom whose where when while if unless until since although though whether how
-  why what that once than as after before whenever wherever whatever whoever
-  now then still also just only even already maybe perhaps suddenly finally eventually usually often sometimes always never
-  soon later again today instead otherwise meanwhile anyway actually really probably certainly clearly simply first next
+const DISAGREES = new Map<string, ReadonlySet<string>>([
+  ['it', wordSet("am are aren't haven't")],
+  ['you', wordSet("am is was has does isn't wasn't hasn't doesn't")],
+]);
+/**
+ * Verbs that take a clause, in their usual forms: after one, "it", "you" or "there" is the clause's subject even where
+ * the verb's own subject still waits for its verb ("the message the server says / it will send", "every trace we kept
+ * proves / it was the cache"), except "you" after "show", whom it shows something ("the tools the client shows you / are
+ * only the ones this server exposes").
+ */
+const CLAUSE_VERBS = wordSet(`
   check checks checked checking know knows knew known knowing say says said saying think thinks thought thinking
   see sees saw seen seeing mean means meant meaning show shows showed shown showing find finds found finding
   notice notices noticed noticing assume assumes assumed assuming ensure ensures ensured ensuring
@@ -117,19 +123,52 @@ const BEFORE_SUBJECT = wordSet(`
   believe believes believed believing guess guesses guessed guessing learn learns learned learnt learning
   prove proves proved proven proving`);
 /**
- * The auxiliaries "it" and "you" are never the subject of, so that before one they are an object: "what the model shows
- * you / is a guess". "It" can be the subject of a bare "have" or "do" ("let it have the last word").
- */
-const DISAGREES = new Map<string, ReadonlySet<string>>([
-  ['it', wordSet("am are were aren't weren't haven't")],
-  ['you', wordSet("am is was has does isn't wasn't hasn't doesn't")],
-]);
-/**
  * Verbs that take a clause, in forms that are never anything else: the clause starts after them, whatever its first word
  * ("your agent says / order forty two went out Monday"), unless an object comes first ("the agent knows it").
  */
 const TAKE_A_CLAUSE = wordSet('says said thinks knows believes assumes ensures verifies confirms learns proves sees');
+const SHOWS = wordSet('show shows showed shown showing');
 const OBJECTS = wordSet('it you them him her us me itself themselves yourself');
+
+/** Words a noun phrase starts with before its noun: articles, possessives and quantifiers ("the token", "every tool"). */
+const DETERMINERS = wordSet('a an the this that these those my your his her its our their every each some any no another all both either neither many most few several such');
+/**
+ * Words that stand for a noun phrase whose own verb comes only after a clause about it: "whatever the model sends it / is
+ * checked", "whoever holds the token and replays it / can act as you".
+ */
+const FREE_RELATIVES = wordSet('what whatever whoever whichever anything everything something nothing anyone everyone someone anybody everybody somebody nobody');
+/**
+ * Words a relative clause starts with right after its noun, so that the noun waits for its verb until the clause is over:
+ * a determiner or a pronoun as the clause's subject, or a relative pronoun ("every tool / the host gives it", "the tools
+ * / we give it", "a tool result / that contains it").
+ */
+const RELATIVE_STARTS = new Set([...DETERMINERS, ...wordSet('which who whom whose i we you they he she it')]);
+/** Pronouns before a verb as its subject ("the tools we give it", "the server it trusts"). */
+const PERSONAL = wordSet('i we you they he she it');
+/** Nouns of time that make a noun phrase with a clause after it a time, not a subject: "every time it restarts / it has to load". */
+const TIME_NOUNS = wordSet('time times moment minute instant day night week month year hour');
+/** Conjunctions that open a clause the sentence goes on after: "when a replica falls behind / it can serve stale data". */
+const SUBORDINATORS = wordSet('if when once before after unless until till while since although though because whenever wherever as');
+/** Words that come before a clause's subject without being part of it: conjunctions and a few adverbs. */
+const LEAD_INS = wordSet('and but or nor so yet then now also still just even only soon that whether');
+/**
+ * Prepositions that also end a verb as its particle ("falls behind", "logs in", "is over"), and the adverbs that do
+ * ("comes back on").
+ */
+const PARTICLES = wordSet('in on over through behind along around across off up down out back away');
+/** Adverbs a verb takes after its particle: "you have to sign in again". */
+const PARTICLE_ADVERBS = wordSet('again too anyway instead now');
+/** Conjunctions that can follow a verb's particle: "the host passes the result along / as if it were text the user typed". */
+const AFTER_PARTICLE = wordSet('and but or nor so yet as because while unless though although');
+/** Prepositions whose object can be another preposition's phrase: "attacks from / within the network". */
+const BEFORE_A_PREPOSITION = wordSet('from until till since except');
+/**
+ * Prepositions that belong to the object of one before them, or to it: those that also say how many or how much ("a
+ * limit of about forty tools", "in at least three sentences"), and "of" ("inside of the container").
+ */
+const OF_QUANTITY = wordSet('of about around over under near at');
+/** Forms of common verbs that end neither in -s nor in -ed: "the tool the host gave it", "the result the server sent you". */
+const IRREGULAR_VERBS = wordSet('gave given sent told kept held found made brought built got gotten took taken left put paid sold wrote written fed led lent showed shown hid hidden bought caught');
 
 /** A word that ends a clause: with a comma, a semicolon or a colon, or a dash typed after it. */
 const CLAUSE_END = /[,;:–—-]$/u;
@@ -141,30 +180,116 @@ const PUNCTUATED = /[\p{P}\p{S}]$/u;
 const bare = (text: string): string => text.toLowerCase().replace(/^[^\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
 const listed = (lists: Partial<Record<Language, ReadonlySet<string>>>, word: TimedWord, language: Language): boolean => lists[language]?.has(bare(word.text)) ?? false;
 const isNumber = (word: TimedWord): boolean => /^\p{Nd}+$/u.test(bare(word.text)) || bare(word.text).split('-').every((part) => NUMBERS.has(part));
-/** Whether `prior`, the word before a pronoun, is a preposition, so that the pronoun is its object. */
-const prepositionBefore = (prior: TimedWord | undefined): boolean => prior !== undefined && !PUNCTUATED.test(prior.text) && PREPOSITIONS.has(bare(prior.text));
+/** Whether `word` is in one of the closed lists of English: determiners, prepositions, conjunctions, pronouns, auxiliaries, quantities. */
+const closed = (word: TimedWord): boolean => isNumber(word) || [OPENS_PHRASE.en!, LEANS_ON_NEXT.en!, AUXILIARIES, SUBJECTS, OBJECTS].some((list) => list.has(bare(word.text)));
+/** The first word of the clause `units[at]` is in: the first after a comma, a semicolon, a colon or a dash. */
+const clauseStart = (units: readonly TimedWord[], at: number): number => {
+  let start = at;
+  while (start > 0 && !CLAUSE_END.test(units[start - 1]!.text)) start--;
+  return start;
+};
 
-/** Whether `word`, after `prior`, is the subject of the auxiliary `next` (`SUBJECTS`). */
-function subjectOf(prior: TimedWord | undefined, word: TimedWord, next: TimedWord | undefined, language: Language): boolean {
-  if (language !== 'en' || next === undefined) return false;
-  const pronoun = bare(word.text);
-  if (!SUBJECTS.has(pronoun) || !AUXILIARIES.has(bare(next.text)) || prepositionBefore(prior)) return false;
-  const disagrees = DISAGREES.get(pronoun);
-  if (disagrees === undefined) return true;
-  return !disagrees.has(bare(next.text)) && (prior === undefined || PUNCTUATED.test(prior.text) || BEFORE_SUBJECT.has(bare(prior.text)));
+/**
+ * Whether `units[at]` reads as a verb: after a pronoun as its subject ("we give", "it trusts"), or in a verb's form
+ * ("gives", "contains", "returned", "sent"), but not right after a determiner or a number, where it is a noun ("the
+ * requests", "every entry", "three replicas"). A word of the closed lists is none.
+ */
+function verbLike(units: readonly TimedWord[], at: number): boolean {
+  const word = units[at];
+  if (word === undefined || PUNCTUATED.test(word.text) || closed(word)) return false;
+  const prior = units[at - 1];
+  if (prior !== undefined && !PUNCTUATED.test(prior.text)) {
+    const before = bare(prior.text);
+    if (PERSONAL.has(before)) return true;
+    // "That" before a verb's form is a relative pronoun ("a tool result that contains it").
+    if ((DETERMINERS.has(before) && before !== 'that') || LEANS_ON_NEXT.en!.has(before) || isNumber(prior)) return false;
+  }
+  const text = bare(word.text);
+  return IRREGULAR_VERBS.has(text) || /(?<![su'])s$|ed$/u.test(text);
 }
 
 /**
- * Whether `word`, after `prior`, is "it" or "you" as an object that ends the subject of the auxiliary `next`: right after
- * a preposition, or before an auxiliary it is never the subject of ("everything the tool returns to it / is untrusted
+ * Whether the clause `units[at]` is in has a subject that still waits for its own verb there: a free relative
+ * ("whatever the model sends") or a noun with a relative clause after it ("every tool the host gives", "a tool result
+ * that contains", "the tools we give", "the first tool the host gives"). A clause that a conjunction opens has its
+ * subject after it ("if the tool the host gives it / can fail"); a noun of time opens a clause of time instead ("each
+ * time the host reconnects / it has to list every tool again").
+ */
+function subjectWaits(units: readonly TimedWord[], at: number): boolean {
+  let start = clauseStart(units, at);
+  while (start < at && (LEAD_INS.has(bare(units[start]!.text)) || SUBORDINATORS.has(bare(units[start]!.text)))) start++;
+  const first = bare(units[start]!.text);
+  if (FREE_RELATIVES.has(first)) return start < at;
+  if (!DETERMINERS.has(first) && !isNumber(units[start]!)) return false;
+  let head = start + 1;
+  while (head < at && (DETERMINERS.has(bare(units[head]!.text)) || isNumber(units[head]!))) head++;
+  if (TIME_NOUNS.has(bare(units[head]!.text))) return false;
+  // The words of the noun and the adjectives before it ("the first tool"), then the relative clause right after them.
+  let end = head;
+  const nounWord = (word: TimedWord): boolean => !PUNCTUATED.test(word.text) && (isNumber(word) || LEANS_ON_NEXT.en!.has(bare(word.text)) || !closed(word));
+  while (end < at && nounWord(units[end]!) && !verbLike(units, end)) end++;
+  return end > head && end < at && RELATIVE_STARTS.has(bare(units[end]!.text));
+}
+
+/** Whether `units[at]` opens a clause of time with a noun of time: "every time", "the moment", "by the time". */
+const timeClause = (units: readonly TimedWord[], at: number): boolean =>
+  (DETERMINERS.has(bare(units[at]?.text ?? '')) && TIME_NOUNS.has(bare(units[at + 1]?.text ?? ''))) ||
+  (bare(units[at]?.text ?? '') === 'by' && bare(units[at + 1]?.text ?? '') === 'the' && TIME_NOUNS.has(bare(units[at + 2]?.text ?? '')));
+
+/**
+ * Whether `units[at]`, a preposition before a pronoun, is the particle of a verb instead, one that ends a clause a
+ * conjunction opens, so that the pronoun starts the sentence's own clause: "when a replica falls behind / it can serve
+ * stale data", "once the election is over / it can take writes", "when the old leader comes back on / it has to step
+ * down". It is the pronoun's preposition after a noun ("if the server behind it / is down"), and where the clause's
+ * subject still waits for its verb ("if the tool that sits behind it / is down").
+ */
+function particleCloses(units: readonly TimedWord[], at: number): boolean {
+  if (!PARTICLES.has(bare(units[at]!.text))) return false;
+  let start = clauseStart(units, at);
+  while (start < at && LEAD_INS.has(bare(units[start]!.text))) start++;
+  if (!SUBORDINATORS.has(bare(units[start]!.text)) && !timeClause(units, start)) return false;
+  const verb = units[at - 1];
+  if (verb === undefined || PUNCTUATED.test(verb.text)) return false;
+  const text = bare(verb.text);
+  const ends = AUXILIARIES.has(text) || (PARTICLES.has(text) && !PREPOSITIONS.has(text)) || verbLike(units, at - 1);
+  return ends && !subjectWaits(units, at - 1);
+}
+
+/**
+ * Whether `units[at]` is the subject of the auxiliary after it (`SUBJECTS`). It is not where it is the object of the
+ * word before it: after a preposition, unless that is a verb's particle (`particleCloses`), and, for "it", "you" and
+ * "there", after a verb whose own subject still waits for its verb, which the auxiliary is (`subjectWaits`: "every tool
+ * the host gives it / will show up", "a tool result that contains it / can still trick the model"), unless the verb
+ * takes a clause (`CLAUSE_VERBS`). Anywhere else a clause starts with it: after a noun, which ends a clause before it or
+ * is described by it ("once the model picks a tool / it can no longer", "the newest token / it has seen"), after a word
+ * that opens a clause, and after a verb whose subject has it ("the judge explains / it would fail this answer").
+ */
+function subjectOf(units: readonly TimedWord[], at: number, language: Language): boolean {
+  const [prior, word, next] = [units[at - 1], units[at]!, units[at + 1]];
+  if (language !== 'en' || next === undefined) return false;
+  const pronoun = bare(word.text);
+  if (!SUBJECTS.has(pronoun) || !AUXILIARIES.has(bare(next.text)) || DISAGREES.get(pronoun)?.has(bare(next.text))) return false;
+  if (prior === undefined || PUNCTUATED.test(prior.text)) return true;
+  if (PREPOSITIONS.has(bare(prior.text))) return particleCloses(units, at - 1);
+  if (pronoun !== 'it' && pronoun !== 'you' && pronoun !== 'there') return true;
+  const verb = bare(prior.text);
+  if (CLAUSE_VERBS.has(verb) && !(pronoun === 'you' && SHOWS.has(verb))) return true;
+  return !verbLike(units, at - 1) || !subjectWaits(units, at - 1);
+}
+
+/**
+ * Whether `units[at]` is "it" or "you" as an object that ends the subject of the auxiliary after it: right after a
+ * preposition, or before an auxiliary it is never the subject of ("everything the tool returns to it / is untrusted
  * input", "the token the server hands you / is only good for that one server"). A reader pauses there as at a comma.
  */
-function endsSubject(prior: TimedWord | undefined, word: TimedWord, next: TimedWord | undefined, language: Language): boolean {
+function endsSubject(units: readonly TimedWord[], at: number, language: Language): boolean {
+  const [prior, word, next] = [units[at - 1], units[at]!, units[at + 1]];
   if (language !== 'en' || next === undefined || PUNCTUATED.test(word.text)) return false;
   const disagrees = DISAGREES.get(bare(word.text));
   const auxiliary = bare(next.text);
   if (disagrees === undefined || !AUXILIARIES.has(auxiliary) || NOT_FINITE.has(auxiliary)) return false;
-  return disagrees.has(auxiliary) || prepositionBefore(prior);
+  if (disagrees.has(auxiliary)) return true;
+  return prior !== undefined && !PUNCTUATED.test(prior.text) && PREPOSITIONS.has(bare(prior.text)) && !particleCloses(units, at - 1);
 }
 
 const TENS = wordSet('twenty thirty forty fifty sixty seventy eighty ninety');
@@ -184,14 +309,31 @@ function endsName(units: readonly TimedWord[], at: number, language: Language): 
 }
 
 /**
+ * Whether `units[at]`, a preposition, is the particle of the verb before it instead: no object follows it, because a
+ * conjunction or another preposition comes next ("the host passes the result along / as if it were", "the order the user
+ * asked about / in message one", "walk on / to the next one"), the pronoun that starts the sentence's own clause does
+ * (`particleCloses`), or the adverb its verb takes ("sign in again"). A cue does not start with one ("sign / in again");
+ * it may end on one, unless that adverb comes next.
+ */
+function particle(units: readonly TimedWord[], at: number): boolean {
+  const word = units[at];
+  if (word === undefined || !PREPOSITIONS.has(bare(word.text))) return false;
+  const next = units[at + 1];
+  if (next === undefined) return false;
+  const text = bare(next.text);
+  if (PREPOSITIONS.has(text)) return !OF_QUANTITY.has(text) && !BEFORE_A_PREPOSITION.has(bare(word.text));
+  return AFTER_PARTICLE.has(text) || PARTICLE_ADVERBS.has(text) || subjectOf(units, at + 1, 'en');
+}
+
+/**
  * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
  * (`SUBJECTS`), a quantity on its "of" or on what it counts, "instead" on its "of" (`LEANS_ON_OF`, `NUMBERS`), a
  * number on the rest of the number ("forty / two").
  */
 function leansOn(units: readonly TimedWord[], at: number, language: Language): boolean {
-  const [prior, before, after] = [units[at - 2], units[at - 1]!, units[at]!];
+  const [before, after] = [units[at - 1]!, units[at]!];
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
-  if (subjectOf(prior, before, after, language)) return true;
+  if (subjectOf(units, at - 1, language)) return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || isNumber(before);
   if (!isNumber(before)) return false;
   return isNumber(after) || (!endsName(units, at - 1, language) && !listed(OPENS_PHRASE, after, language));
@@ -212,12 +354,15 @@ const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragm
 
 /** What it costs to end a cue before `units[at]`. */
 function cutCost(units: readonly TimedWord[], at: number, language: Language): number {
-  const [prior, before, after, next] = [units[at - 2], units[at - 1]!, units[at]!, units[at + 1]];
-  if (CLAUSE_END.test(before.text) || endsSubject(prior, before, after, language)) return COST.clause;
-  if (listed(OPENS_PHRASE, before, language) || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || leansOn(units, at, language)) return COST.broken;
+  const [before, after] = [units[at - 1]!, units[at]!];
+  if (CLAUSE_END.test(before.text) || endsSubject(units, at - 1, language)) return COST.clause;
+  // A verb's particle ends its phrase instead of opening one (`particle`).
+  const particleBefore = language === 'en' && particle(units, at - 1) && !PARTICLE_ADVERBS.has(bare(after.text));
+  const opener = listed(OPENS_PHRASE, before, language) && !particleBefore;
+  if (opener || listed(LEANS_ON_NEXT, before, language) || listed(LEANS_ON_PREVIOUS, after, language) || (language === 'en' && particle(units, at)) || leansOn(units, at, language)) return COST.broken;
   const clause = language === 'en' && TAKE_A_CLAUSE.has(bare(before.text)) && !OBJECTS.has(bare(after.text));
-  const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(before, after, next, language);
-  return opens || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
+  const opens = clause || listed(OPENS_PHRASE, after, language) || subjectOf(units, at, language);
+  return opens || particleBefore || listed(LEANS_ON_PREVIOUS, before, language) ? COST.phrase : COST.other;
 }
 
 /**
