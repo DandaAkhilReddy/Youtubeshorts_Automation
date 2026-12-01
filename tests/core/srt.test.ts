@@ -130,8 +130,8 @@ describe('the caption track: where a line ends', () => {
       ['Every report the dashboard shows you is a summary of the last seven days.', ['Every report the dashboard shows you', 'is a summary of the last seven days.']],
       ['Everything the server keeps in there is lost the moment the process restarts.', ['Everything the server keeps in there', 'is lost the moment the process restarts.']],
       // A verb after a pronoun, in a form that does not end in -s or -ed, or after an adjective before the noun, and the
-      // subject of a clause a conjunction opens. "You" is whom a form of "show" shows something to (one of the cuts that
-      // went out with the tracks before: "The tools the client shows / you are only the ones").
+      // subject of a clause a conjunction opens. "You" is whom a form of "show" shows something to (as the track cut it
+      // before: "The tools the client shows / you are only the ones").
       ['The tools we give it will show up in every prompt the host builds from now on.', ['The tools we give it', 'will show up in every prompt', 'the host builds from now on.']],
       ['The tool the host gave it will show up in every single prompt the model reads from now on.', ['The tool the host gave it', 'will show up in every single prompt', 'the model reads from now on.']],
       ['The first tool the host gives it will be the one the model reaches for first.', ['The first tool the host gives it', 'will be the one', 'the model reaches for first.']],
@@ -171,7 +171,7 @@ describe('the caption track: where a line ends', () => {
       ['Each time the host reconnects it has to list every tool all over again.', ['Each time the host reconnects', 'it has to list every tool all over again.']],
       ['The moment a follower stops answering it is dropped from the quorum.', ['The moment a follower stops answering', 'it is dropped from the quorum.']],
       ['For most agents it is the tool descriptions that matter more than the model.', ['For most agents', 'it is the tool descriptions', 'that matter more than the model.']],
-      // A verb that takes a clause, and the object before it.
+      // A verb that takes a clause but is on no list, with or without an object before the clause.
       ['Your agent tells you it has booked the flight, but no tool ever ran.', ['Your agent tells you', 'it has booked the flight,', 'but no tool ever ran.']],
       ['The judge explains it would fail this answer because no tool returned Friday.', ['The judge explains', 'it would fail this answer', 'because no tool returned Friday.']],
       ['The model replies it cannot find the order, though the tool returned it.', ['The model replies', 'it cannot find the order,', 'though the tool returned it.']],
