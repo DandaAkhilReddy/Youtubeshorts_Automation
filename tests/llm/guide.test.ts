@@ -33,8 +33,11 @@ import {
   wordsFor,
 } from '../../src/llm/guide';
 import {reviewStoryboard} from '../../src/llm/review';
+import {CARD} from '../../src/video/kit/card';
+import {textWidth} from '../../src/video/kit/text';
 import {lintStoryboard} from '../../src/video/lint';
 import {NEAR_ENOUGH, samePicture} from '../../src/video/scenes/carry';
+import {layoutDiagram} from '../../src/video/scenes/diagram/layout';
 import {layoutSequence} from '../../src/video/scenes/sequence/layout';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 import {GUIDE_DOC_PATH} from '../../src/llm/write-guide-doc';
@@ -195,6 +198,23 @@ describe('storyboardGuide', () => {
         for (const [a, b] of always) expect(same(a!, b!), `${where}: ${a} and ${b} messages`).toBe(true);
       }
     }
+  });
+
+  it('says how long a second line can be as the layout measures it, in a row of four boxes and in any other', () => {
+    // The narrowest box of a row of n, in a diagram of one to four rows, on the full stage and the one captions leave.
+    const narrowest = (n: number): number =>
+      Math.min(
+        ...[STAGE, STAGE_WITH_CAPTIONS].flatMap((stage) =>
+          [1, 2, 3, 4].map((count) => {
+            const rows = Array.from({length: count}, (_, r) => Array.from({length: n}, (_, c) => `n${r}${c}`));
+            const layout = layoutDiagram({layout: 'rows', rows, nodes: rows.flat().map((id) => ({id, kind: 'server' as const, label: 'Server'})), edges: [], steps: [], groups: []}, stage);
+            return Math.min(...rows.flat().map((id) => layout.boxes[id]!.w));
+          }),
+        ),
+      );
+    // At the smallest size a second line is set at, in the room a card leaves its text.
+    const fits = (n: number): number => Math.floor((narrowest(n) - CARD.inset) / textWidth('x', CARD.subMin, 'mono'));
+    expect(guide).toContain(`about ${fits(4)} characters fit when four boxes share the row and about ${Math.min(fits(1), fits(2), fits(3))} otherwise`);
   });
 
   it('quotes limits read from the schema rather than typed in', () => {

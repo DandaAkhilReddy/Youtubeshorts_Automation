@@ -59,12 +59,29 @@ describe('fitCardText', () => {
   });
 
   it('breaks a two-word label when that keeps it clearly larger', () => {
-    // On one line "Load Balancer" would have to shrink by more than a tenth in a 250 px card.
-    const text = fitCardText('Load Balancer', 250);
+    // On one line "Load Balancer" would have to shrink by more than a tenth in a card that leaves it 224 px.
+    const text = fitCardText('Load Balancer', CARD.inset + 224);
     expect(text.label.lines).toEqual(['Load', 'Balancer']);
     expect(text.label.fontSize).toBe(CARD.labelMax);
     // In a wider card the gain is too small to be worth a second line.
-    expect(fitCardText('Load Balancer', 280).label.lines).toEqual(['Load Balancer']);
+    expect(fitCardText('Load Balancer', CARD.inset + 254).label.lines).toEqual(['Load Balancer']);
+  });
+
+  it('breaks a label too wide for one line even at the smallest size, where the cards drawn with it have set it', () => {
+    // A neighbour's label has set every card's label at the smallest size, and at that size this one is a little wider
+    // than its card leaves it: on two lines it fits, as the log layout that sized the card counts on.
+    const width = CARD.inset + textWidth('Search index', CARD.labelMin) - 0.1;
+    for (const height of [undefined, 135]) {
+      const text = fitCardText('Search index', width, undefined, {labelMax: CARD.labelMin, height});
+      expect(text.label).toEqual({lines: ['Search', 'index'], fontSize: CARD.labelMin});
+      expect(text.fits).toBe(true);
+    }
+    // Too wide for its card either way, it takes the way that overflows less, and says it does not fit.
+    const narrow = fitCardText('Search index', CARD.inset + 60, undefined, {labelMax: CARD.labelMin});
+    expect(narrow.label.lines).toEqual(['Search', 'index']);
+    expect(narrow.fits).toBe(false);
+    // A label with nowhere to break stays whole.
+    expect(fitCardText('audit-log-eu-1', width, undefined, {labelMax: CARD.labelMin}).label.lines).toEqual(['audit-log-eu-1']);
   });
 
   it('never leaves a lone character on a line of its own', () => {

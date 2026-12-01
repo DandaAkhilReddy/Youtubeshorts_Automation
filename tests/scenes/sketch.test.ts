@@ -18,9 +18,9 @@ import {design} from '../../src/video/design';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {HAND_LEAST, handSetting} from '../../src/video/design/sketch/faces';
 import {SketchGroupFrame, sketchGroupTitle} from '../../src/video/design/sketch/GroupFrame';
-import {BOIL_FRAMES, EASE, EASE_BEND, boilOf, easedPush, handDash, handLoop, type Stroke} from '../../src/video/design/sketch/hand';
+import {BOIL_FRAMES, EASE, EASE_BEND, ROOM_SLACK, WAVER_REACH, boilOf, easedPush, handDash, handLoop, type Stroke} from '../../src/video/design/sketch/hand';
 import {ICON_PASSES} from '../../src/video/design/sketch/Icon';
-import {CLEAR, FIRST_PASS, FLICK_BEND, FLICK_GAP, OUTLINE_BAND, SECOND_LIT, SECOND_PASS, SketchShell, UNDERLINE, flickStrokes, keepOut, shellStrokes, underlineAt, underlineBox, washPatch} from '../../src/video/design/sketch/Shell';
+import {CLEAR, FIRST_PASS, FLICK_BEND, FLICK_GAP, HIT_RING, OUTLINE_BAND, SECOND_LIT, SECOND_PASS, SketchShell, UNDERLINE, flickStrokes, keepOut, shellStrokes, underlineAt, underlineBox, washPatch} from '../../src/video/design/sketch/Shell';
 import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design/sketch/Wire';
 import {labelLoop} from '../../src/video/design/sketch/Writing';
 import type {CardShellProps} from '../../src/video/design/types';
@@ -254,7 +254,7 @@ describe('the sketch box', () => {
   /**
    * Those boxes with those of the texts that fit them (the validator turns down a label that does not fit its box),
    * and as the block of a lane without an icon, with its name as large as it fits (as the log layout sets it, and
-   * makes the block tall enough for it), each at `seeds` seeds.
+   * makes the block wide and tall enough for it), each at `seeds` seeds.
    */
   const LANE_NAME = 'Follower 2';
   const sweep = (seeds: number, sizes: ReadonlyArray<readonly [number, number, number]> = SIZES): Case[] =>
@@ -262,7 +262,10 @@ describe('the sketch box', () => {
       [
         ...CARD_TEXTS.filter(({label, sub}) => fitCardText(label, w, sub, {height: h}).fits).map(({label, sub}) => ({label, sub, lane: false, text: nodeCardText({w, h, scale, label, sub}).place})),
         ...[fitCardText(LANE_NAME, w).label.fontSize]
-          .filter((size) => fitCardText(LANE_NAME, w, undefined, {labelMax: size}).height + CARD.chrome <= h)
+          .filter((size) => {
+            const name = fitCardText(LANE_NAME, w, undefined, {labelMax: size});
+            return name.fits && name.height + CARD.chrome <= h;
+          })
           .map((size) => ({label: LANE_NAME, sub: undefined, lane: true, text: laneText(w, h, LANE_NAME, size).place})),
       ].flatMap(({label, sub, lane, text}) =>
         Array.from({length: seeds}, (_, k) => ({what: `${w}x${h}@${scale} "${label}${sub ? ` / ${sub}` : ''}"${lane ? ' (lane)' : ''} #${k}`, id: `made up ${k}`, scene: 'made up', lane, w, h, scale, seed: Math.floor(unit(k + 1, 5) * 100000), text, label, sub})),
@@ -410,9 +413,9 @@ describe('the sketch box', () => {
       }
     }
     // On every kind of box, at its least and on average. It eases out to the outline only where the ink of the icon or
-    // of the text comes within reach of it: as it does on "MCP Server", whose icon and two lines of label fill its card
-    // from 17 px below its top to 16 px above its bottom, and on the small nodes of a crowded ring, whose icon's ink
-    // stands 19 px below their top and whose name runs to 12 px from their sides and ends 21 px above their bottom. In
+    // of the text comes within reach of it: never down the sides, which a card's text leaves to it (see the next test),
+    // and at the top and the bottom where the column of icon and text fills the card, as the icon and a second line do
+    // when they come to 16 px of its top and 14 px of its bottom, and on the small nodes of a crowded ring. In
     // the look the owner chose, whose outline ran along the very edge of the box (and partly past it), the least and
     // the average were 0.25 and 0.59 on a diagram's boxes, 0.33 and 0.68 on a sequence's actors, 0.41 and 0.74 on a
     // log's blocks and 0.48 and 0.73 on a ring's nodes (0.52 and 0.71 on the small ones), measured the same way at
@@ -424,6 +427,21 @@ describe('the sketch box', () => {
       expect(of.length, kind).toBeGreaterThan(10);
       expect(Math.min(...of), `least on the ${kind} boxes`).toBeGreaterThanOrEqual(least);
       expect(of.reduce((sum, share) => sum + share, 0) / of.length, `average on the ${kind} boxes`).toBeGreaterThanOrEqual(mean);
+    }
+  });
+
+  it('keeps the text of every box out of the lane the ring of a hit runs in down both of its sides', () => {
+    // From either side the ring needs as much room as its wavering takes it in, half its width, and the clean board it
+    // keeps from the text. A card's text keeps half of CARD.inset from each side, less the rounding of its ink.
+    const needs = HIT_RING.inset + WAVER_REACH * HIT_RING.jitter + theme.card.border / 2 + CLEAR + ROOM_SLACK;
+    expect(CARD.inset / 2 - INK_ROUNDING).toBeGreaterThanOrEqual(needs);
+    // And it does on every box the layouts make, and every box a text that fits can be in: no line of a label or of a
+    // second line, however long, reaches into the lane, where the ring would have to ease out to the outline.
+    for (const c of [...LAYOUT_CASES_OF(), ...sweep(1)]) {
+      for (const ink of c.text.ink) {
+        expect(ink.cx - ink.w / 2, `${c.what}: left`).toBeGreaterThanOrEqual(needs);
+        expect(c.w - ink.cx - ink.w / 2, `${c.what}: right`).toBeGreaterThanOrEqual(needs);
+      }
     }
   });
 

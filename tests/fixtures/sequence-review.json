@@ -27,10 +27,10 @@
       "visual": {
         "type": "sequence",
         "actors": [
-          {"id": "a", "kind": "worker", "label": "WorkerNode-A"},
+          {"id": "a", "kind": "worker", "label": "Worker A"},
           {"id": "lock", "kind": "lock", "label": "Lock Manager"},
           {"id": "store", "kind": "storage", "label": "Object Store"},
-          {"id": "b", "kind": "worker", "label": "WorkerNode-B", "color": "pink"}
+          {"id": "b", "kind": "worker", "label": "Worker B", "color": "pink"}
         ],
         "messages": [
           {"at": "acq", "from": "a", "to": "lock", "label": "acquire lease, t=10s"},

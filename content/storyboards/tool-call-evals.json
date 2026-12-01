@@ -724,7 +724,7 @@
             "at": "fix",
             "do": "set",
             "id": "refund",
-            "sub": "description v2"
+            "sub": "description 2"
           },
           {
             "at": "again",
