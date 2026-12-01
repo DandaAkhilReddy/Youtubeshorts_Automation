@@ -422,6 +422,12 @@ describe('the caption track: where a line ends', () => {
       ['The numbers the agent reported there were all wrong by the next morning.', ['The numbers the agent reported there', 'were all wrong by the next morning.']],
       ['The refund the agent promised you will arrive on Friday morning.', ['The refund the agent promised you', 'will arrive on Friday morning.']],
       ['The way the docs explained it was confusing to most of the team.', ['The way the docs explained it', 'was confusing to most of the team.']],
+      // So does a noun in the plural, or one a quantity opens, and a free relative or an indefinite pronoun, which no words
+      // a clause opens with are.
+      ['Errors the agent reported there were all timeouts from one server.', ['Errors the agent reported there', 'were all timeouts from one server.']],
+      ['Most data the agent reported there was wrong by a factor of ten.', ['Most data the agent reported there', 'was wrong by a factor of ten.']],
+      ['Whatever the agent reported there was logged twice by the host.', ['Whatever the agent reported there', 'was logged twice by the host.']],
+      ['Anything the agent reported there was logged twice by the host.', ['Anything the agent reported there', 'was logged twice by the host.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -545,6 +551,8 @@ describe('the caption track: where a line ends', () => {
       ['The request spreads through so many servers before it reaches the database.', ['The request spreads', 'through so many servers', 'before it reaches the database.']],
       ['The request passes through yet another proxy before it reaches the server.', ['The request passes', 'through yet another proxy', 'before it reaches the server.']],
       ['The request passes through yet more proxies before it reaches the server.', ['The request passes', 'through yet more proxies', 'before it reaches the server.']],
+      // A count of what is no unit of time is an amount, also before "per".
+      ['The data spreads across as many as five servers per region before it reaches the database.', ['The data spreads', 'across as many as five servers per region', 'before it reaches the database.']],
       // A preposition that can be no particle keeps "as long as" for its object: not "waits for / as long as".
       ['Every replica in the cluster waits for as long as the server keeps answering.', ['Every replica in the cluster waits', 'for as long as the server keeps answering.']],
       // An adverb that is the preposition's object, or qualifies it.
@@ -572,6 +580,8 @@ describe('the caption track: where a line ends', () => {
       // Two prepositions joined into one keep their object after a verb too, where they end no relative clause.
       ['The data flowed to and from the database without a single error.', ['The data flowed to and from the database', 'without a single error.']],
       ['The data flowed under and over the old proxy before the model saw it.', ['The data flowed', 'under and over the old proxy', 'before the model saw it.']],
+      // A verb whose subject comes after another verb ends no relative clause.
+      ['The agent says it writes into and through the cache every night.', ['The agent says it writes', 'into and through the cache every night.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
