@@ -506,15 +506,41 @@ function insideNounPhrase(units: readonly TimedWord[], at: number): boolean {
   return false;
 }
 
+/** The most words a phrase set off by commas holds (`opensAside`). */
+const MAX_ASIDE_WORDS = 5;
+
+/**
+ * Whether `units[at]`, after a comma, starts a short phrase set off by commas that belongs with the noun before it: an
+ * apposition ("This time the content, / a list of blocks, says booked", "MCP, / the Model Context Protocol, is one open
+ * standard") or an example ("before a risky call, / like a refund, it asks you first"). It starts with "like", or with a
+ * determiner and holds no verb ("the server checks it,", "the host retried," are clauses), and the sentence goes on
+ * after its closing comma.
+ */
+function opensAside(units: readonly TimedWord[], at: number): boolean {
+  const first = bare(units[at]!.text);
+  if (first !== 'like' && (!DETERMINERS.has(first) || first === 'that')) return false;
+  for (let k = at; k < Math.min(units.length - 1, at + MAX_ASIDE_WORDS); k++) {
+    const word = units[k]!;
+    const text = bare(word.text);
+    // verbLike takes no word with a mark after it; a past form there is a verb all the same ("the host retried,").
+    const past = (IRREGULAR_VERBS.has(text) || /ed$/u.test(text)) && !DETERMINERS.has(bare(units[k - 1]!.text));
+    if (k > at && (AUXILIARIES.has(text) || verbLike(units, k) || past)) return false;
+    if (/,$/u.test(word.text)) return true;
+    if (PUNCTUATED.test(word.text)) return false;
+  }
+  return false;
+}
+
 /**
  * What a sentence cut into cues costs: the lower, the more naturally it reads. A cut at the end of a clause is best,
  * and so is one where an object ends the subject of what follows (`endsSubject`); then one where a phrase begins or
- * ends, then one between two other words; a cue that ends on a word leaning on the next one, or starts with one leaning
- * on the one before, breaks a phrase in two, and so does one that ends inside a noun phrase before its noun is over
- * (`insideNounPhrase`: "your exact / match grader"). A lone word reads badly, and so does a scrap of a clause on its own: in
- * English a cue of one or two words that starts or ends inside a clause ("spread / their data.", "Every write / to a
- * replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb and its auxiliary, "भेजता है।", is
- * a phrase of its own), or a clause cut so that one or two of its words stand apart from the rest ("nothing; it
+ * ends, as at a comma that opens a phrase set off by commas, which belongs with the noun before it (`opensAside`); then
+ * one between two other words; a cue that ends on a word leaning on the next one, or starts with one leaning on the one
+ * before, breaks a phrase in two, and so does one that ends inside a noun phrase before its noun is over
+ * (`insideNounPhrase`: "your exact / match grader"). A lone word reads badly, and so does a scrap of a clause on its
+ * own: in English a cue of one or two words that starts or ends inside a clause ("spread / their data.", "Every write /
+ * to a replicated database"; in Hindi and Telugu the verb comes last, and a cue of a verb and its auxiliary, "भेजता
+ * है।", is a phrase of its own), or a clause cut so that one or two of its words stand apart from the rest ("nothing; it
  * replies / with a tool call"), one word worst of all ("a code comes / back, and"). A colon or a semicolon ends a
  * statement more firmly than a comma, so a cue that runs on past one into the middle of a clause, or for only one or two
  * words of what it brings, costs a little more ("never reach your handler: the SDK returns / an error result", "in the
@@ -527,6 +553,8 @@ const COST = {cue: 2, clause: 0, phrase: 2, other: 5, broken: 12, lone: 6, fragm
 /** What it costs to end a cue before `units[at]`. */
 function cutCost(units: readonly TimedWord[], at: number, language: Language): number {
   const [before, after] = [units[at - 1]!, units[at]!];
+  // A comma before a phrase set off by commas ends no clause: the phrase belongs with the noun before it.
+  if (language === 'en' && /,$/u.test(before.text) && opensAside(units, at)) return COST.phrase;
   if (CLAUSE_END.test(before.text) || endsSubject(units, at - 1, language)) return COST.clause;
   // A verb's particle ends its phrase instead of opening one (`particle`).
   const particleBefore = language === 'en' && particle(units, at - 1) && !PARTICLE_ADVERBS.has(bare(after.text));

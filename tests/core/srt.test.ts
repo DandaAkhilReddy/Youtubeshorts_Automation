@@ -142,6 +142,16 @@ describe('the caption track: where a line ends', () => {
     ]);
   });
 
+  it('keeps a phrase set off by commas with the noun before it', () => {
+    // As the track cut them (episodes 9 and 14): "This time the content, / a list of blocks, says booked.", "And before
+    // a risky call, / like a refund, it asks you first.".
+    expect(lines('This time the content, a list of blocks, says booked.')).toEqual(['This time the content, a list of blocks,', 'says booked.']);
+    expect(lines('And before a risky call, like a refund, it asks you first.')).toEqual(['And before a risky call, like a refund,', 'it asks you first.']);
+    // A clause after a comma is no such phrase, also where its verb carries the comma.
+    expect(lines('The token expired, the host retried it, so nobody noticed.')).toEqual(['The token expired,', 'the host retried it, so nobody noticed.']);
+    expect(lines('The token expired, the host retried, so nobody noticed.')).toEqual(['The token expired,', 'the host retried, so nobody noticed.']);
+  });
+
   it('keeps a quantity with its "of" and with what it counts, and "instead" with its "of"', () => {
     // As the track cut them: "but none / of their code," (episode 15, how-model-picks-tool), "The July twenty
     // twenty-six / spec drops all three." (mcp-initialize-handshake) and "search orders instead / of get order."
