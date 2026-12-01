@@ -403,10 +403,12 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
-  it('takes "it", "you" or "there" after "decide", "report" and the like for the subject of the clause they take after words a clause opens with', () => {
+  it('takes "it", "you" or "there" after a verb for the subject of the clause it takes after words a clause opens with, and after no other words', () => {
     // As the track cut them while a noun with no determiner was a subject that waits for its verb whatever it was, also
     // where it was words a clause opens with that no list names: "Worst case the server decides it / will drop the call",
-    // "Last Friday the follower reported there / was a gap", "Somehow the server decides it / will drop the call".
+    // "Last Friday the follower reported there / was a gap", "Somehow the server decides it / will drop the call", and
+    // while only the verbs of a list took the pronoun after them for a subject there: "Worst case the agent hears there /
+    // is a gap".
     const cuts: Array<[string, string[]]> = [
       ['Worst case the server decides it will drop the call and retry it later.', ['Worst case the server decides', 'it will drop the call and retry it later.']],
       ['Last Friday the server decided it would drop every call for an hour.', ['Last Friday the server decided', 'it would drop every call for an hour.']],
@@ -414,8 +416,13 @@ describe('the caption track: where a line ends', () => {
       ['Somehow the server decides it will drop the call and retry it later.', ['Somehow the server decides it will drop', 'the call and retry it later.']],
       ['Bottom line the judge decides you are wrong and fails the whole run.', ['Bottom line the judge decides', 'you are wrong and fails the whole run.']],
       ['Step one the host announces it will move every tool to the new server.', ['Step one the host announces it will move', 'every tool to the new server.']],
-      // An adverb that is no noun, on no list before, also before a verb that takes no clause.
+      ['Plan B the server decides it will drop the call and retry it later.', ['Plan B the server decides it will drop', 'the call and retry it later.']],
+      ['Sunday morning the server decides it will drop the call and retry it later.', ['Sunday morning the server decides', 'it will drop the call and retry it later.']],
+      ['Out of nowhere the server decides it will drop the call and retry later.', ['Out of nowhere the server decides', 'it will drop the call and retry later.']],
+      ['Last Friday we decided it would drop every call for an hour.', ['Last Friday we decided it would drop', 'every call for an hour.']],
+      // An adverb that is no noun, on no list before, and any verb.
       ['Somehow the agent writes there is a gap in the log after the crash.', ['Somehow the agent writes there is a gap', 'in the log after the crash.']],
+      ['Worst case the agent hears there is a gap in its log after the crash.', ['Worst case the agent hears there is a gap', 'in its log after the crash.']],
       // Where a determiner opens the subject, it waits for its verb, and the pronoun is the object or the place of the
       // verb before it: as these verbs on the list of those that take a clause would cut them, "the numbers the agent
       // reported / there were", "the refund the agent promised / you will arrive", "the way the docs explained / it was".
@@ -428,6 +435,27 @@ describe('the caption track: where a line ends', () => {
       ['Most data the agent reported there was wrong by a factor of ten.', ['Most data the agent reported there', 'was wrong by a factor of ten.']],
       ['Whatever the agent reported there was logged twice by the host.', ['Whatever the agent reported there', 'was logged twice by the host.']],
       ['Anything the agent reported there was logged twice by the host.', ['Anything the agent reported there', 'was logged twice by the host.']],
+      // And so do the words no list names as words a clause opens with, though no determiner opens them: a noun alone, also
+      // one of a mass or after "that", one a number or "half" opens, a phrase with "of", a verb and its object, and words a
+      // clause opens with before a subject that a clause is about. As the track cut them while any noun phrase with no
+      // determiner that ended in the singular was taken for such words, before the verbs of a list: "One of the fixes the
+      // team promised / you will ship", "Data the agent reports / there will be read again", "Make sure the fix the team
+      // promised / you can ship", "Worst case the errors it reported / there were false alarms".
+      ['One of the fixes the team promised you will ship on Friday morning.', ['One of the fixes the team promised you', 'will ship on Friday morning.']],
+      ['Two of the refunds the agent promised you are still stuck in the queue.', ['Two of the refunds the agent promised you', 'are still stuck in the queue.']],
+      ['None of the fixes the team promised you can land before the launch.', ['None of the fixes the team promised you', 'can land before the launch.']],
+      ['One of the ways the docs explained it was simply wrong for most of the team.', ['One of the ways the docs explained it', 'was simply wrong for most of the team.']],
+      ['Data the agent reports there will be read again on the next call.', ['Data the agent reports there', 'will be read again on the next call.']],
+      ['That traffic the proxy reported there was mostly retries from one client.', ['That traffic the proxy reported there', 'was mostly retries from one client.']],
+      ['Credit the vendor guaranteed you will arrive before the launch next week.', ['Credit the vendor guaranteed you', 'will arrive before the launch next week.']],
+      ['Free credit the vendor promised you will expire at the end of the month.', ['Free credit the vendor promised you', 'will expire at the end of the month.']],
+      ['One feature the vendor promised you will never ship to your team.', ['One feature the vendor promised you', 'will never ship to your team.']],
+      ['Half the features the vendor promised you will never ship to your team.', ['Half the features the vendor promised you', 'will never ship to your team.']],
+      ['Version two the team promised you will ship next month.', ['Version two the team promised you', 'will ship next month.']],
+      ['Make sure the fix the team promised you can ship this week.', ['Make sure the fix the team promised you', 'can ship this week.']],
+      ['Getting the fix the team promised you can take a whole sprint.', ['Getting the fix the team promised you', 'can take a whole sprint.']],
+      ['Worst case the errors it reported there were false alarms.', ['Worst case the errors it reported there', 'were false alarms.']],
+      ['Last Friday data the agent reported there was wrong by a factor of ten.', ['Last Friday data the agent reported there', 'was wrong by a factor of ten.']],
     ];
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
@@ -868,24 +896,31 @@ describe('the caption track: where a line ends', () => {
       end++;
     }
   };
-  /** Verbs that take a clause as often as an object or a place: the clause starts after one only after a bare singular noun. */
-  const CLAUSE_OR_OBJECT = new Set(
-    `decide decides decided deciding reply replies replied replying report reports reported reporting realize realizes realized realizing announce
-    announces announced announcing warn warns warned warning explain explains explained explaining claim claims claimed claiming agree agrees agreed
-    agreeing insist insists insisted insisting promise promises promised promising admit admits admitted admitting conclude concludes concluded
-    concluding expect expects expected expecting figure figures figured figuring suspect suspects suspected suspecting predict predicts predicted
-    predicting suggest suggests suggested suggesting mention mentions mentioned mentioning argue argues argued arguing fear fears feared fearing
-    discover discovers discovered discovering guarantee guarantees guaranteed guaranteeing state states stated stating estimate estimates estimated
-    estimating worry worries worried worrying doubt doubts doubted doubting`.split(/\s+/u),
+  /** Words that end the words a clause opens with that no other list names ("Worst case", "Last Friday", "Out of nowhere"). */
+  const OPENER_ENDS = new Set(
+    `upstream downstream together online offline nowhere case line twist fact tip short monday tuesday wednesday thursday friday saturday sunday
+    january february march april june july august september october november december spring summer autumn fall winter quarter sprint release
+    weekend morning evening afternoon`.split(/\s+/u),
   );
-  /** Whether the clause `words[at]` is in opens with a noun phrase that has no determiner and ends in the singular ("Worst case"). */
-  const opensBare = (words: readonly string[], at: number): boolean => {
-    const start = clauseOf(words, at, new Set([...LEADS, ...SUBORDINATORS]));
-    const first = low(words[start]);
-    if (DETERMINERS.has(first) || FREE_RELATIVES.has(first) || INDEFINITES.has(first)) return false;
+  /** Nouns a number or a capital names as words a clause opens with ("Step one", "Plan B"). */
+  const NUMBERED_OPENERS = new Set('step rule day phase stage part lesson tip round plan option'.split(' '));
+  /**
+   * Whether the clause whose verb `words[at]` is opens with words a clause opens with that end on one of OPENER_ENDS, and
+   * its subject, a personal pronoun or a noun phrase, runs from there to the verb ("Worst case the server decides").
+   */
+  const opensWithOpener = (words: readonly string[], at: number): boolean => {
+    let start = clauseOf(words, at, new Set([...LEADS, ...SUBORDINATORS]));
+    if (low(words[start]) === 'out' && low(words[start + 1]) === 'of') start += 2;
     let end = start;
-    while (end < at && noun(words[end]) && (!verb(words, end) || RELATIVE.has(low(words[end + 1])))) end++;
-    return end > start && (!/\p{L}s$/u.test(low(words[end - 1])) || NO_NOUN.has(low(words[end - 1])));
+    while (end < at && noun(words[end]) && !verb(words, end)) end++;
+    if (end === start || end >= at) return false;
+    const named = end - start > 1 && NUMBERED_OPENERS.has(low(words[end - 2])) && (NUMBER.test(low(words[end - 1])) || /^\p{Lu}$/u.test(words[end - 1]!));
+    if (!OPENER_ENDS.has(low(words[end - 1])) && !named) return false;
+    if (PERSONAL.has(low(words[end]))) return end + 1 === at;
+    while (end < at && DETERMINERS.has(low(words[end]))) end++;
+    const head = end;
+    while (end < at && noun(words[end]) && !verb(words, end)) end++;
+    return end > head && end === at;
   };
   /** Whether `words[at]`, a preposition, is a particle that ends a clause a conjunction opens, the verb's before it. */
   const closesClause = (words: readonly string[], at: number): boolean => {
@@ -906,7 +941,7 @@ describe('the caption track: where a line ends', () => {
     if (!['it', 'you', 'there'].includes(word)) return true;
     if (CLAUSE_VERBS.has(low(prior)) && !(word === 'you' && /^show/u.test(low(prior)))) return true;
     if (!verb(words, at - 1) || !waits(words, at - 1)) return true;
-    return CLAUSE_OR_OBJECT.has(low(prior)) && opensBare(words, at - 1);
+    return opensWithOpener(words, at - 1);
   };
   /** Whether `words[at]`, a preposition right after a verb, ends a relative clause: the verb's subject comes right after a noun. */
   const endsRelative = (words: readonly string[], at: number): boolean => {
@@ -1130,9 +1165,6 @@ describe('the caption track: known limits', () => {
     //   / it will drop the call". A determiner opens such a subject as often ("the numbers the agent reported there /
     //   were wrong"), and taking a phrase of time for words a clause opens with after one tears it ("The days the agent
     //   spends / there will be logged");
-    // - the verbs that take a clause as often as an object are a list, and a verb on no list takes the pronoun after it
-    //   for its object after words no list names: better "Worst case the agent hears / there is a gap" (fix7-captions:
-    //   "hears there is a gap / in its log");
     // - a subject with a relative clause after words that are no noun is not judged at all: better "Sometimes the tool the
     //   host gives it / will show up twice". Judging it past those words, as the review suggested, mends these (450 in the
     //   review's family, 18 left) but cuts "Finally the tool result the server / sends it can still trick the model.",
@@ -1155,7 +1187,6 @@ describe('the caption track: known limits', () => {
     // - a noun of time makes a clause of time ("each time the host reconnects / it has to list"), also where the pronoun
     //   after its verb is that verb's object: better "The day the docs explained it / was confusing".
     ['words a clause opens with that a determiner opens (problem 1)', 'Every morning the server decides it will drop the call and retry it later.', ['Every morning the server decides it', 'will drop the call and retry it later.']],
-    ['a verb that takes a clause on no list after words no list names (problem 1)', 'Worst case the agent hears there is a gap in its log after the crash.', ['Worst case the agent hears there', 'is a gap in its log after the crash.']],
     ['a subject with a relative clause after words that are no noun (problem 5)', 'Sometimes the tool the host gives it will show up twice in the context.', ['Sometimes the tool the host gives', 'it will show up twice in the context.']],
     ['"behind" as a place before an amount (problem 5)', 'The database sits behind as many as five proxies before a request reaches it.', ['The database sits behind', 'as many as five proxies', 'before a request reaches it.']],
     ['a comparison cut after its first "as" where "for as long" does not fit (problem 4)', 'The host keeps the session open for as long as its followers keep answering.', ['The host keeps the session open for as', 'long as its followers keep answering.']],
