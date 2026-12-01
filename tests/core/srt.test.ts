@@ -422,6 +422,7 @@ describe('the caption track: where a line ends', () => {
       ['The client sends the access token along with every request it makes.', ['The client sends the access token', 'along with every request it makes.']],
       ['The host keeps a short log in between the two calls to the model.', ['The host keeps a short log', 'in between the two calls to the model.']],
       ['Each client waits for a delay of between two and five seconds before it retries.', ['Each client waits for a delay', 'of between two and five seconds', 'before it retries.']],
+      ['The worker whose lease is about to expire asks for a new token right away.', ['The worker whose lease is about to expire', 'asks for a new token right away.']],
       // "As", "so" or "yet" saying how much.
       ['A good cache answers most reads in as little as one millisecond.', ['A good cache answers most reads', 'in as little as one millisecond.']],
       ['The agent asks the user for yet another password before it continues.', ['The agent asks the user', 'for yet another password', 'before it continues.']],
