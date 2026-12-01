@@ -525,6 +525,11 @@ function particle(units: readonly TimedWord[], at: number): boolean {
  * another way of saying the same.
  */
 const RANGES = wordSet('to or and in');
+/**
+ * Words a comparison holds between two "as", which leans on the second: "as little as", "as long as", "as soon as", "as
+ * well as", "as good as". Not every word: "treat it as data / as soon as it arrives" holds no comparison.
+ */
+const COMPARED = new Set([...DEGREE, ...wordSet('soon well often early late fast quickly slow slowly good bad simple easy hard cheap high low big small short')]);
 
 /**
  * Whether `units[at - 1]` leans on `units[at]` without being in `LEANS_ON_NEXT`: a subject on its auxiliary
@@ -532,14 +537,16 @@ const RANGES = wordSet('to or and in');
  * a number on the next ("forty / two", "two point / oh") and a number on the word that makes it a range with another
  * ("twenty / to fifty"), a name or a word of order on its number ("replica / three", "the top / five results"), a word in
  * lower case on a name in capitals after it ("some model / APIs", "a remote / MCP server"), a verb on the -ing form it
- * takes ("stops / working"), and "too" on what it qualifies ("for too / long", "too / many times"), unless that opens a
- * phrase: "the model too / and lets it try again" says "as well".
+ * takes ("stops / working"), the word of a comparison between two "as" on the second (`COMPARED`: "in as little / as one
+ * millisecond", "holds on as long / as its lease"), and "too" on what it qualifies ("for too / long", "too / many
+ * times"), unless that opens a phrase: "the model too / and lets it try again" says "as well".
  */
 function leansOn(units: readonly TimedWord[], at: number, language: Language): boolean {
   const [before, after] = [units[at - 1]!, units[at]!];
   if (language !== 'en' || PUNCTUATED.test(before.text)) return false;
   if (subjectOf(units, at - 1, language)) return true;
   if (bare(before.text) === 'too') return !listed(OPENS_PHRASE, after, language);
+  if (bare(after.text) === 'as' && COMPARED.has(bare(before.text)) && bare(units[at - 2]?.text ?? '') === 'as') return true;
   if (bare(after.text) === 'of') return LEANS_ON_OF.has(bare(before.text)) || numberWord(units, at - 1);
   if (numberWord(units, at)) return numberWord(units, at - 1) || names(units, at - 1) || ORDER_WORDS.has(bare(before.text));
   if (numberWord(units, at - 1)) {

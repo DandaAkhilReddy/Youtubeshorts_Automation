@@ -481,6 +481,23 @@ describe('the caption track: where a line ends', () => {
     for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
   });
 
+  it('keeps a comparison whole between its two "as"', () => {
+    // As the track cut them while a cut before the second "as" cost what one where any phrase begins does: "The cache
+    // responds in as little / as one millisecond", "The leader steps down in as long / as a minute", "as soon / as the
+    // server replies", "logs the call as well / as the result". A noun between two "as" is no comparison: "as data / as
+    // soon as" may be cut.
+    const cuts: Array<[string, string[]]> = [
+      ['The cache responds in as little as one millisecond on a good day.', ['The cache responds', 'in as little as one millisecond', 'on a good day.']],
+      ['The leader steps down in as long as a minute if its lease is not renewed.', ['The leader steps down', 'in as long as a minute', 'if its lease is not renewed.']],
+      ['The host on the laptop passes the result along as soon as the server replies.', ['The host on the laptop passes', 'the result along', 'as soon as the server replies.']],
+      ['The server logs the call as well as the result for every single request.', ['The server logs the call', 'as well as the result', 'for every single request.']],
+      ['Treat the tool result as data as soon as it arrives from the server.', ['Treat the tool result as data', 'as soon as it arrives from the server.']],
+      // Nor is a word of degree with no "as" before it: "is fast / as long as".
+      ['Every request to the cache is fast as long as the data still fits in memory.', ['Every request to the cache is fast', 'as long as the data still fits in memory.']],
+    ];
+    for (const [sentence, expected] of cuts) expect(lines(sentence), sentence).toEqual(expected);
+  });
+
   it('keeps the words of a number together, and lets a number that ends a name end a line', () => {
     // As the track cut them when every number leaned on the word after it: "The request we sent to replica / three timed
     // out", "A client that still speaks version / one gets an error", "The leader sees that follower / one never".
