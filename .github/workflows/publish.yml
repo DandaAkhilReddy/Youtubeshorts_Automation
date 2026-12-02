@@ -1,0 +1,170 @@
+name: Publish approved Shorts
+
+# Uploads the videos the owner approved (moved to the week's Approved folder) to
+# their language's channel, up to a day and a half before their time, as
+# private with that time as the publish time: YouTube makes each one public by
+# itself. Videos left in Review are never posted. Afterwards it checks that the
+# videos whose time has passed really went public, and fails loudly once when
+# one did not. PUBLISHES to YouTube.
+#
+# Runs only when config/channel.json has "mode": "review" (the default).
+#
+# Needs these repository secrets (Settings -> Secrets and variables -> Actions):
+#   YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN_EN, YT_REFRESH_TOKEN_HI, YT_REFRESH_TOKEN_TE
+#   ONEDRIVE_CLIENT_ID, ONEDRIVE_REFRESH_TOKEN   the owner's personal OneDrive (see weekly.yml)
+# Repository variable, optional: ONEDRIVE_SIGNED_IN (see weekly.yml).
+# And youtube.channels.<language>.channelId in config/channel.json: a scheduled upload is
+# refused for a channel the config does not name. See docs/WEEKLY_REVIEW.md and docs/YOUTUBE_SETUP.md.
+#
+# Until a video's time, the folder stays the owner's decision: a video moved out of Approved after
+# its upload (to Skipped, or back to Review) is taken off YouTube's schedule by the next run.
+# A run takes a lease in the storage first (.publish-lock), so it never uploads at the same time as
+# another run, including one started with "npm run yts -- publish" on a computer.
+
+on:
+  schedule:
+    # Every six hours at :41 (06:11, 12:11, 18:11 and 00:11 IST). A run with nothing due reads the
+    # week's record in storage and ends in a minute, without touching YouTube or writing anything.
+    # More than one run a day gives a video approved late on the day before its time a chance to make
+    # it, a skip after the upload a chance to be honoured before the video's time, and a failed run a
+    # second chance.
+    - cron: '41 0,6,12,18 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: say what would be uploaded, upload nothing and change nothing'
+        required: false
+        type: boolean
+        default: false
+
+# Shared with weekly.yml: both write the week's record.
+concurrency:
+  group: shorts-schedule
+  cancel-in-progress: false
+
+# Read and push the ledger and the week's record. No id-token (see weekly.yml).
+permissions:
+  contents: write
+
+jobs:
+  mode:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.read.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - name: Read the mode
+        id: read
+        run: |
+          mode="$(node -e "const c = JSON.parse(require('fs').readFileSync('config/channel.json', 'utf8')); console.log(c.mode ?? 'review')")"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          if [ "$mode" != "review" ]; then
+            echo "::notice::config/channel.json has \"mode\": \"$mode\". Approved weeks are published only in review mode; the daily job posts instead."
+          fi
+
+  publish:
+    needs: mode
+    if: needs.mode.outputs.mode == 'review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # The ledger on the default branch is the one record of what is on the channels. An upload
+      # recorded on any other branch would be invisible to the next run and posted again.
+      - name: Check where the run was started from
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$REF_TYPE" != "branch" ]; then
+            echo "::error::Start this workflow from a branch. \"$REF_NAME\" is a $REF_TYPE, and the run has nowhere to record what it posted."
+            exit 1
+          fi
+          if [ -z "$DEFAULT_BRANCH" ]; then
+            echo "::warning::Could not tell which branch is the default one, so the branch was not checked."
+            exit 0
+          fi
+          if [ "$INPUT_DRY_RUN" != "true" ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::error::Uploads only run from \"$DEFAULT_BRANCH\", whose ledger records what is on the channels. Start the run from that branch, or switch on \"Dry run\"."
+            exit 1
+          fi
+
+      # A re-run, and a run that waited behind another one, checks out the branch tip with the
+      # ledger that earlier runs pushed, not the commit of its original event.
+      - uses: actions/checkout@v7
+        id: checkout
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # Every video is verified again before it is sent, which needs ffprobe and ffmpeg.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_EN: ${{ secrets.YT_REFRESH_TOKEN_EN }}
+          YT_REFRESH_TOKEN_HI: ${{ secrets.YT_REFRESH_TOKEN_HI }}
+          YT_REFRESH_TOKEN_TE: ${{ secrets.YT_REFRESH_TOKEN_TE }}
+          ONEDRIVE_CLIENT_ID: ${{ secrets.ONEDRIVE_CLIENT_ID }}
+          ONEDRIVE_REFRESH_TOKEN: ${{ secrets.ONEDRIVE_REFRESH_TOKEN }}
+          ONEDRIVE_TENANT_ID: ${{ secrets.ONEDRIVE_TENANT_ID }}
+          ONEDRIVE_CLIENT_SECRET: ${{ secrets.ONEDRIVE_CLIENT_SECRET }}
+          ONEDRIVE_SIGNED_IN: ${{ vars.ONEDRIVE_SIGNED_IN }}
+          ONEDRIVE_DRIVE: ${{ vars.ONEDRIVE_DRIVE }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          npm run yts -- publish "${args[@]}"
+
+      # Runs even when a video failed, so every upload that did happen is recorded and the next run
+      # does not post it again.
+      - name: Record what was published
+        id: record
+        if: always() && steps.checkout.outcome == 'success' && inputs.dry_run != true
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f content/ledger.json ]; then git add content/ledger.json; fi
+          if [ -d content/weeks ]; then git add -A content/weeks; fi
+          if git diff --cached --quiet; then
+            echo "Nothing to record."
+            exit 0
+          fi
+          git commit -m "Record published Shorts"
+          for attempt in 1 2 3 4; do
+            if [ "$attempt" -gt 1 ]; then sleep "$((attempt * 5))"; fi
+            if git pull --rebase --autostash origin "$BRANCH" && git push origin "HEAD:refs/heads/$BRANCH"; then
+              exit 0
+            fi
+            git rebase --abort 2> /dev/null || true
+          done
+          echo "::error::Could not push the record of this run to \"$BRANCH\". The uploads are also recorded in the week's record in storage, from where the next run adds them back to the ledger, and the uploader finds a video by its title before uploading. To be safe, commit the \"unrecorded\" artifact."
+          exit 1
+
+      - name: Keep what could not be recorded
+        if: always() && steps.record.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unrecorded-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            content/ledger.json
+            content/weeks/*.json
+          retention-days: 30
+          if-no-files-found: ignore

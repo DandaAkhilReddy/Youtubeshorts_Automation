@@ -1,0 +1,711 @@
+{
+  "schemaVersion": 1,
+  "topicId": "dns-resolution",
+  "title": "How DNS Resolves a Name",
+  "kicker": "Networking",
+  "hook": "Who knows example.com's IP?",
+  "scenes": [
+    {
+      "id": "ask",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "phone"
+          ],
+          [
+            "resolver"
+          ],
+          [
+            "root",
+            "tld",
+            "auth"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Your Laptop",
+            "sub": "stub resolver"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone",
+            "sub": "stub resolver",
+            "hidden": true
+          },
+          {
+            "id": "resolver",
+            "kind": "dns",
+            "label": "Resolver",
+            "sub": "recursive"
+          },
+          {
+            "id": "root",
+            "kind": "dns",
+            "label": "Root",
+            "sub": "root server"
+          },
+          {
+            "id": "tld",
+            "kind": "dns",
+            "label": ".com",
+            "sub": "TLD server"
+          },
+          {
+            "id": "auth",
+            "kind": "dns",
+            "label": "example.com",
+            "sub": "authoritative"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "resolver",
+            "to": "root"
+          },
+          {
+            "from": "resolver",
+            "to": "tld"
+          },
+          {
+            "from": "resolver",
+            "to": "auth"
+          }
+        ],
+        "steps": [
+          {
+            "at": "type",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "laptop",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "ip",
+            "do": "badge",
+            "id": "laptop",
+            "text": "IP?",
+            "color": "amber"
+          },
+          {
+            "at": "stub",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "asks",
+            "do": "clear"
+          },
+          {
+            "at": "asks",
+            "do": "send",
+            "path": [
+              "laptop",
+              "resolver"
+            ],
+            "label": "example.com?",
+            "color": "blue"
+          },
+          {
+            "at": "empty",
+            "do": "badge",
+            "id": "resolver",
+            "text": "empty",
+            "color": "slate"
+          },
+          {
+            "at": "empty",
+            "do": "pulse",
+            "ids": [
+              "resolver"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "You {type}type example dot com, but your {laptop}laptop can only connect to an {ip}IP address. So its {stub}stub resolver {asks}asks a recursive DNS resolver, whose cache is {empty}empty."
+      }
+    },
+    {
+      "id": "walk",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "phone"
+          ],
+          [
+            "resolver"
+          ],
+          [
+            "root",
+            "tld",
+            "auth"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Your Laptop",
+            "sub": "stub resolver"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone",
+            "sub": "stub resolver",
+            "hidden": true
+          },
+          {
+            "id": "resolver",
+            "kind": "dns",
+            "label": "Resolver",
+            "sub": "recursive"
+          },
+          {
+            "id": "root",
+            "kind": "dns",
+            "label": "Root",
+            "sub": "root server"
+          },
+          {
+            "id": "tld",
+            "kind": "dns",
+            "label": ".com",
+            "sub": "TLD server"
+          },
+          {
+            "id": "auth",
+            "kind": "dns",
+            "label": "example.com",
+            "sub": "authoritative"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "resolver",
+            "to": "root"
+          },
+          {
+            "from": "resolver",
+            "to": "tld"
+          },
+          {
+            "from": "resolver",
+            "to": "auth"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "laptop",
+            "text": "IP?",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "resolver",
+            "text": "empty",
+            "color": "slate"
+          },
+          {
+            "at": "root",
+            "do": "send",
+            "path": [
+              "resolver",
+              "root"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "nope",
+            "do": "pulse",
+            "ids": [
+              "root"
+            ]
+          },
+          {
+            "at": "refer",
+            "do": "send",
+            "path": [
+              "root",
+              "resolver"
+            ],
+            "label": "ask .com",
+            "color": "violet"
+          },
+          {
+            "at": "com",
+            "do": "badge",
+            "id": "resolver",
+            "text": ""
+          },
+          {
+            "at": "com",
+            "do": "send",
+            "path": [
+              "resolver",
+              "tld"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "next",
+            "do": "send",
+            "path": [
+              "tld",
+              "resolver"
+            ],
+            "label": "ask its server",
+            "color": "violet"
+          },
+          {
+            "at": "auth",
+            "do": "send",
+            "path": [
+              "resolver",
+              "auth"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "answer",
+            "do": "send",
+            "path": [
+              "auth",
+              "resolver"
+            ],
+            "label": "192.0.2.1",
+            "color": "green"
+          },
+          {
+            "at": "ttl",
+            "do": "note",
+            "text": "Time to live: 300 seconds",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The resolver {root}asks a root server. The root {nope}doesn't know the address, but {refer}points to the {com}dot com servers, which {next}point to the {auth}authoritative server of example dot com. That one {answer}answers with the IP and a {ttl}TTL of, say, three hundred seconds."
+      }
+    },
+    {
+      "id": "cache",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "phone"
+          ],
+          [
+            "resolver"
+          ],
+          [
+            "root",
+            "tld",
+            "auth"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Your Laptop",
+            "sub": "stub resolver"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone",
+            "sub": "stub resolver",
+            "hidden": true
+          },
+          {
+            "id": "resolver",
+            "kind": "dns",
+            "label": "Resolver",
+            "sub": "recursive"
+          },
+          {
+            "id": "root",
+            "kind": "dns",
+            "label": "Root",
+            "sub": "root server"
+          },
+          {
+            "id": "tld",
+            "kind": "dns",
+            "label": ".com",
+            "sub": "TLD server"
+          },
+          {
+            "id": "auth",
+            "kind": "dns",
+            "label": "example.com",
+            "sub": "authoritative"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "resolver",
+            "to": "root"
+          },
+          {
+            "from": "resolver",
+            "to": "tld"
+          },
+          {
+            "from": "resolver",
+            "to": "auth"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "laptop",
+            "text": "IP?",
+            "color": "amber"
+          },
+          {
+            "at": "keep",
+            "do": "store",
+            "id": "resolver",
+            "text": "192.0.2.1, 300 s"
+          },
+          {
+            "at": "reply",
+            "do": "send",
+            "path": [
+              "resolver",
+              "laptop"
+            ],
+            "label": "192.0.2.1",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "lap",
+            "do": "badge",
+            "id": "laptop",
+            "text": ""
+          },
+          {
+            "at": "phone",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "send",
+            "path": [
+              "phone",
+              "resolver"
+            ],
+            "label": "example.com?",
+            "color": "blue"
+          },
+          {
+            "at": "hit",
+            "do": "send",
+            "path": [
+              "resolver",
+              "phone"
+            ],
+            "label": "192.0.2.1",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "skip",
+            "do": "dim",
+            "ids": [
+              "root",
+              "tld",
+              "auth",
+              "resolver>root",
+              "resolver>tld",
+              "resolver>auth"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "The resolver {keep}caches it for at most three hundred seconds and {reply}hands the IP to your {lap}laptop. Now your {phone}phone asks the {same}same resolver, which {hit}answers from its cache. {skip}No other server is asked."
+      }
+    },
+    {
+      "id": "ttl",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "phone"
+          ],
+          [
+            "resolver"
+          ],
+          [
+            "root",
+            "tld",
+            "auth"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Your Laptop",
+            "sub": "stub resolver"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone",
+            "sub": "stub resolver"
+          },
+          {
+            "id": "resolver",
+            "kind": "dns",
+            "label": "Resolver",
+            "sub": "recursive"
+          },
+          {
+            "id": "root",
+            "kind": "dns",
+            "label": "Root",
+            "sub": "root server"
+          },
+          {
+            "id": "tld",
+            "kind": "dns",
+            "label": ".com",
+            "sub": "TLD server"
+          },
+          {
+            "id": "auth",
+            "kind": "dns",
+            "label": "example.com",
+            "sub": "authoritative"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "resolver",
+            "both": true
+          },
+          {
+            "from": "resolver",
+            "to": "root"
+          },
+          {
+            "from": "resolver",
+            "to": "tld"
+          },
+          {
+            "from": "resolver",
+            "to": "auth"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "resolver",
+            "text": "192.0.2.1, 300 s"
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "root",
+              "tld",
+              "auth",
+              "resolver>root",
+              "resolver>tld",
+              "resolver>auth"
+            ]
+          },
+          {
+            "at": "long",
+            "do": "highlight",
+            "ids": [
+              "resolver"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "move",
+            "do": "clear"
+          },
+          {
+            "at": "move",
+            "do": "dim",
+            "ids": [
+              "root",
+              "tld",
+              "resolver>root",
+              "resolver>tld",
+              "resolver>auth"
+            ]
+          },
+          {
+            "at": "move",
+            "do": "badge",
+            "id": "auth",
+            "text": "new IP",
+            "color": "green"
+          },
+          {
+            "at": "move",
+            "do": "pulse",
+            "ids": [
+              "auth"
+            ]
+          },
+          {
+            "at": "res",
+            "do": "send",
+            "path": [
+              "laptop",
+              "resolver"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "res",
+            "do": "send",
+            "path": [
+              "phone",
+              "resolver"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "old",
+            "do": "broadcast",
+            "from": "resolver",
+            "to": [
+              "phone",
+              "laptop"
+            ],
+            "label": "192.0.2.1",
+            "color": "amber"
+          },
+          {
+            "at": "stale",
+            "do": "badge",
+            "id": "phone",
+            "text": "old IP",
+            "color": "amber"
+          },
+          {
+            "at": "stale",
+            "do": "badge",
+            "id": "laptop",
+            "text": "old IP",
+            "color": "amber"
+          },
+          {
+            "at": "exp",
+            "do": "badge",
+            "id": "resolver",
+            "text": "expired",
+            "color": "amber"
+          },
+          {
+            "at": "pick",
+            "do": "note",
+            "text": "Lower TTL, wait, then move",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A {long}long TTL means fewer lookups, but slower changes. {move}Move your site to a new IP, and the {res}resolver {old}keeps handing out the {stale}old one until its copy {exp}expires. So {pick}lower your TTL well before a move, not during one."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Who knows example.com's IP? | How DNS Resolves a Name",
+      "description": "You type example.com, but your laptop can only connect to an IP address, so its stub resolver asks a recursive resolver, which, with an empty cache, asks a root server, then the .com servers, then example.com's authoritative server. That server answers with the IP and a TTL of, say, 300 seconds, and the resolver caches it for up to that long, so when your phone asks the same resolver, it answers from its cache. A long TTL means fewer lookups but slower changes: move your site to a new IP, and the resolver keeps handing out the old one until its copy expires, so lower your TTL well before a move, not during one.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "dns",
+        "dns resolution",
+        "how dns works",
+        "recursive resolver",
+        "stub resolver",
+        "authoritative dns server",
+        "root server",
+        "dns ttl",
+        "dns caching",
+        "networking"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#dns",
+        "#backend"
+      ]
+    }
+  }
+}

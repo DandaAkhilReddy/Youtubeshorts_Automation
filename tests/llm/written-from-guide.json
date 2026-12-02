@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 1,
+  "topicId": "db-replication",
+  "title": "Database Replication",
+  "kicker": "Databases",
+  "hook": "One database. One dead disk.",
+  "scenes": [
+    {
+      "id": "single",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "service",
+            "label": "App"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "steps": [
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "write",
+            "do": "send",
+            "path": [
+              "app",
+              "db"
+            ],
+            "count": 3,
+            "label": "order"
+          },
+          {
+            "at": "write",
+            "do": "store",
+            "id": "db",
+            "text": "order 42"
+          },
+          {
+            "at": "dies",
+            "do": "fail",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "gone",
+            "do": "send",
+            "path": [
+              "app",
+              "db"
+            ],
+            "count": 2,
+            "outcome": "fail"
+          },
+          {
+            "at": "gone",
+            "do": "note",
+            "text": "One copy. No backup.",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{one}One database holds your whole business. Every {write}order is written to it. Then one night its {dies}disk dies, and every order is {gone}gone.",
+        "hi": "{one}एक ही database में आपका पूरा business है। हर {write}order उसी में जाता है। फिर एक रात उसकी {dies}disk fail, और सारे orders {gone}गायब।",
+        "te": "{one}ఒక్క database లోనే మీ business అంతా ఉంది. ప్రతి {write}order అందులోకే వెళ్తుంది. ఒక రాత్రి దాని {dies}disk fail, orders అన్నీ {gone}పోయాయి."
+      }
+    },
+    {
+      "id": "replicate",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "leader",
+            "label": "Leader",
+            "kind": "database"
+          },
+          {
+            "id": "f1",
+            "label": "Follower 1",
+            "kind": "database"
+          },
+          {
+            "id": "f2",
+            "label": "Follower 2",
+            "kind": "database"
+          }
+        ],
+        "steps": [
+          {
+            "at": "leader",
+            "do": "highlight",
+            "lanes": [
+              "leader"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "append",
+            "do": "append",
+            "lane": "leader",
+            "text": "x=1"
+          },
+          {
+            "at": "append",
+            "do": "append",
+            "lane": "leader",
+            "text": "y=2"
+          },
+          {
+            "at": "ship",
+            "do": "replicate",
+            "from": "leader",
+            "to": [
+              "f1",
+              "f2"
+            ]
+          },
+          {
+            "at": "replay",
+            "do": "highlight",
+            "lanes": [
+              "f1",
+              "f2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "commit",
+            "do": "commit",
+            "index": 2
+          }
+        ]
+      },
+      "narration": {
+        "en": "So you keep copies. One database is the {leader}leader, and it takes every write. Each write is {append}appended to its log. The leader {ship}ships that log to its followers, and they {replay}replay it in order. Once the copies have it, the write is {commit}committed.",
+        "hi": "इसलिए copies रखते हैं। एक database {leader}leader बनता है, हर write वही लेता है। हर write उसके log में {append}append होता है। Leader वही log {ship}followers को भेजता है, वो उसी order में {replay}replay करते हैं। फिर write {commit}commit हो जाता है।",
+        "te": "అందుకే copies పెట్టుకుంటాం. ఒక database {leader}leader, ప్రతి write అదే తీసుకుంటుంది. ప్రతి write దాని log లో {append}append అవుతుంది. Leader ఆ log ని {ship}followers కి పంపుతుంది, అవి అదే order లో {replay}replay చేస్తాయి. అప్పుడు write {commit}commit అవుతుంది."
+      }
+    },
+    {
+      "id": "lag",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "leader",
+            "label": "Leader",
+            "kind": "database"
+          },
+          {
+            "id": "f1",
+            "label": "Follower 1",
+            "kind": "database"
+          },
+          {
+            "id": "f2",
+            "label": "Follower 2",
+            "kind": "database"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "leader",
+            "text": "x=1"
+          },
+          {
+            "at": "@start",
+            "do": "replicate",
+            "from": "leader",
+            "to": [
+              "f1",
+              "f2"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "commit",
+            "index": 1
+          },
+          {
+            "at": "reads",
+            "do": "read",
+            "lane": "f1",
+            "index": 1
+          },
+          {
+            "at": "behind",
+            "do": "append",
+            "lane": "leader",
+            "text": "x=2"
+          },
+          {
+            "at": "behind",
+            "do": "replicate",
+            "from": "leader",
+            "to": [
+              "f1"
+            ]
+          },
+          {
+            "at": "stale",
+            "do": "read",
+            "lane": "f2",
+            "index": 1
+          },
+          {
+            "at": "stale",
+            "do": "highlight",
+            "lanes": [
+              "f2"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "stale",
+            "do": "note",
+            "text": "Replication lag",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Reads can go to the {reads}followers, which spreads the load. But a follower can {behind}fall behind the leader. Read from it too early and you get {stale}stale data. That gap is called replication lag.",
+        "hi": "Reads {reads}followers पर जा सकती हैं, load बँट जाता है। लेकिन follower leader से {behind}पीछे रह सकता है। उससे जल्दी read करो तो {stale}stale data मिलता है। इसे replication lag कहते हैं।",
+        "te": "Reads ని {reads}followers కి పంపొచ్చు, load తగ్గుతుంది. కానీ follower leader కంటే {behind}వెనకబడొచ్చు. అప్పుడే read చేస్తే {stale}stale data వస్తుంది. దీన్నే replication lag అంటారు."
+      }
+    },
+    {
+      "id": "failover",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "f1",
+            "leader",
+            "f2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "service",
+            "label": "App"
+          },
+          {
+            "id": "f1",
+            "kind": "database",
+            "label": "Follower 1"
+          },
+          {
+            "id": "leader",
+            "kind": "database",
+            "label": "Leader"
+          },
+          {
+            "id": "f2",
+            "kind": "database",
+            "label": "Follower 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "leader"
+          },
+          {
+            "from": "leader",
+            "to": "f1"
+          },
+          {
+            "from": "leader",
+            "to": "f2"
+          },
+          {
+            "from": "app",
+            "to": "f1",
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "crash",
+            "do": "fail",
+            "ids": [
+              "leader"
+            ]
+          },
+          {
+            "at": "promote",
+            "do": "set",
+            "id": "f1",
+            "label": "Leader",
+            "color": "amber"
+          },
+          {
+            "at": "promote",
+            "do": "badge",
+            "id": "f1",
+            "text": "leader",
+            "color": "amber"
+          },
+          {
+            "at": "switch",
+            "do": "show",
+            "ids": [
+              "app>f1"
+            ]
+          },
+          {
+            "at": "switch",
+            "do": "send",
+            "path": [
+              "app",
+              "f1"
+            ],
+            "count": 2,
+            "outcome": "ok"
+          },
+          {
+            "at": "rejoin",
+            "do": "recover",
+            "ids": [
+              "leader"
+            ]
+          },
+          {
+            "at": "rejoin",
+            "do": "set",
+            "id": "leader",
+            "label": "Follower",
+            "sub": "was leader"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Now the {crash}leader crashes. The followers already hold the log, so one of them is {promote}promoted to leader. The app {switch}sends its writes there. When the old leader {rejoin}comes back, it joins as a follower.",
+        "hi": "अब {crash}leader crash हो गया। Followers के पास log पहले से है, तो एक {promote}नया leader बन जाता है। App अपनी writes {switch}वहीं भेजता है। पुराना leader {rejoin}वापस आकर follower बन जाता है।",
+        "te": "ఇప్పుడు {crash}leader crash అయింది. Followers దగ్గర log ఉంది, కాబట్టి ఒకటి {promote}కొత్త leader అవుతుంది. App తన writes ని {switch}అక్కడికే పంపుతుంది. పాత leader {rejoin}తిరిగొచ్చి follower అవుతుంది."
+      }
+    },
+    {
+      "id": "takeaway",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "f1",
+            "leader",
+            "f2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "service",
+            "label": "App"
+          },
+          {
+            "id": "f1",
+            "kind": "database",
+            "label": "Follower 1"
+          },
+          {
+            "id": "leader",
+            "kind": "database",
+            "label": "Leader"
+          },
+          {
+            "id": "f2",
+            "kind": "database",
+            "label": "Follower 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "leader"
+          },
+          {
+            "from": "leader",
+            "to": "f1"
+          },
+          {
+            "from": "leader",
+            "to": "f2"
+          },
+          {
+            "from": "app",
+            "to": "f1",
+            "dashed": true
+          },
+          {
+            "from": "app",
+            "to": "f2",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "copies",
+            "do": "highlight",
+            "ids": [
+              "f1",
+              "f2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "scale",
+            "do": "send",
+            "path": [
+              "app",
+              "f1"
+            ],
+            "count": 2,
+            "label": "read"
+          },
+          {
+            "at": "scale",
+            "do": "send",
+            "path": [
+              "app",
+              "f2"
+            ],
+            "count": 2
+          },
+          {
+            "at": "lag",
+            "do": "badge",
+            "id": "f2",
+            "text": "behind",
+            "color": "amber"
+          },
+          {
+            "at": "fresh",
+            "do": "clear"
+          },
+          {
+            "at": "fresh",
+            "do": "send",
+            "path": [
+              "app",
+              "leader"
+            ],
+            "label": "read",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Replication gives you {copies}copies that survive a crash, and {scale}reads that scale. The price is {lag}lag. When a read must be fresh, send it to the {fresh}leader.",
+        "hi": "Replication से {copies}copies मिलती हैं जो crash झेल लेती हैं, और {scale}reads scale होती हैं। कीमत है {lag}lag। Fresh read चाहिए तो उसे {fresh}leader पर भेजिए।",
+        "te": "Replication తో crash ని తట్టుకునే {copies}copies వస్తాయి, {scale}reads scale అవుతాయి. దానికి ధర {lag}lag. Fresh read కావాలంటే {fresh}leader కి పంపండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "The disk died and no order was lost | Database Replication",
+      "description": "Why one database is one disk failure away from losing everything, how a leader ships its log to followers, what replication lag does to your reads, and how a follower takes over when the leader crashes.\n\nOne system design concept a day, explained with animated diagrams.",
+      "tags": [
+        "database replication",
+        "replication",
+        "leader follower",
+        "replication lag",
+        "failover",
+        "system design",
+        "distributed systems",
+        "databases"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#replication",
+        "#backend"
+      ]
+    },
+    "hi": {
+      "title": "Disk fail hui, phir bhi data safe | Database Replication in Hindi",
+      "description": "एक ही database क्यों risky है, leader अपना log followers को कैसे भेजता है, replication lag से stale reads कैसे आती हैं, और leader crash होने पर follower कैसे leader बनता है।\n\nहर दिन एक system design concept, animated diagrams के साथ।",
+      "tags": [
+        "database replication",
+        "replication",
+        "leader follower",
+        "replication lag",
+        "failover",
+        "system design hindi",
+        "system design in hindi"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#replication",
+        "#hindi"
+      ]
+    },
+    "te": {
+      "title": "Disk fail ayina data safe | Database Replication in Telugu",
+      "description": "ఒక్క database ఎందుకు risky, leader తన log ని followers కి ఎలా పంపుతుంది, replication lag వల్ల stale reads ఎలా వస్తాయి, leader crash అయితే follower ఎలా leader అవుతుంది.\n\nప్రతి రోజు ఒక system design concept, animated diagrams తో.",
+      "tags": [
+        "database replication",
+        "replication",
+        "leader follower",
+        "replication lag",
+        "failover",
+        "system design telugu",
+        "system design in telugu"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#replication",
+        "#telugu"
+      ]
+    }
+  }
+}

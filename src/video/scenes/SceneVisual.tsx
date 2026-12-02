@@ -1,0 +1,84 @@
+import React, {useMemo} from 'react';
+import {Sequence, useCurrentFrame} from 'remotion';
+import type {ResolvedVisual} from '../../core/resolve';
+import type {StripWindow} from '../kit/Callout';
+import type {Rect} from '../theme';
+import type {Alike} from './alike';
+import {DiagramScene} from './diagram/DiagramScene';
+import {LogScene} from './log/LogScene';
+import {playScene} from './play';
+import {RingScene} from './ring/RingScene';
+import {SequenceScene} from './sequence/SequenceScene';
+import {sceneFade} from './transition';
+
+export type SceneVisualProps = {
+  visual: ResolvedVisual;
+  /** Area of the frame the scene may draw in, in pixels. */
+  stage: Rect;
+  durationInFrames: number;
+  /** The first scene skips its fade-in so frame 0 is never blank. */
+  isFirst: boolean;
+  /** The last scene skips its fade-out and holds until the video ends. */
+  isLast: boolean;
+  /** When, in this scene's frames, the strip under the stage is taken by the hook or the end card. */
+  stripBusy?: readonly StripWindow[];
+  /** The scene before this one drew the same picture: this one takes over from it without a cut (see carry.ts). */
+  carried?: boolean;
+  /**
+   * The scene after this one draws the same picture. This one then dissolves into it over the
+   * `CARRY_FRAMES` frames after its end, and has to be kept mounted that long.
+   */
+  continues?: boolean;
+  /**
+   * The entries of a log, the keys of a ring or the rows the boxes of a diagram store that are set alike with this
+   * scene's own: those of every scene that draws its picture (see alike.ts). The scene's own when left out.
+   */
+  alike?: Alike;
+};
+
+/** Picks the component for a visual and applies the transition into and out of the scene. */
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike}) => {
+  const frame = useCurrentFrame();
+  const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues});
+  const {visual: shown, early, entranceLead, sceneFrames} = useMemo(() => playScene(visual, durationInFrames, {isFirst, isLast, carried}), [visual, durationInFrames, isFirst, isLast, carried]);
+  // The strip's windows are in the scene's frames; what is drawn counts in the frames of the visual it draws.
+  const busy = useMemo(() => (early > 0 ? stripBusy?.map(([from, to]) => [from + early, to + early] as const) : stripBusy), [stripBusy, early]);
+
+  let content: React.ReactNode;
+  switch (shown.type) {
+    case 'diagram':
+      content = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} alike={alike?.rows} />;
+      break;
+    case 'sequence':
+      content = <SequenceScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} />;
+      break;
+    case 'ring':
+      content = <RingScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} />;
+      break;
+    case 'log':
+      content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} />;
+      break;
+  }
+  if (early > 0) {
+    content = (
+      <Sequence from={-early} layout="none">
+        {content}
+      </Sequence>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        opacity: fade.opacity,
+        transform: `translateY(${fade.slide.toFixed(2)}px)`,
+        // Blends with the scene underneath only: the scenes share one isolated layer (see Short).
+        mixBlendMode: fade.additive ? 'plus-lighter' : undefined,
+      }}
+    >
+      {content}
+    </div>
+  );
+};

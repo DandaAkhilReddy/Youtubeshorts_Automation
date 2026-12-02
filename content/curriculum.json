@@ -1,0 +1,2269 @@
+{
+  "series": "System Design in 59 Seconds",
+  "topics": [
+    {
+      "id": "load-balancing",
+      "title": "Load Balancing",
+      "kicker": "Scalability",
+      "summary": "Why one server is a single point of failure, how a load balancer spreads requests over several servers with round robin, and how health checks route around a crashed one.",
+      "keyPoints": [
+        "One server has a hard capacity limit and is a single point of failure: when it dies, every user sees an error.",
+        "A load balancer sits in front of several identical servers and hands each new request to the next one in turn: round robin.",
+        "It sends health checks to every server and stops routing to any server that does not answer.",
+        "Adding a server behind the balancer adds capacity. That is horizontal scaling, and it brings high availability with it."
+      ],
+      "visualHint": "Diagram, rows top to bottom: Users, Load Balancer, Server 1-3. First Users send a burst straight to one Server, which fails. Then requests 1, 2, 3 travel Users > Load Balancer > a different server each. Server 2 fails, a health-check broadcast gets no answer from it, it is dimmed, and traffic continues to servers 1 and 3. A fourth server appears and receives traffic.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "what-is-mcp",
+      "title": "What Is MCP?",
+      "kicker": "MCP",
+      "summary": "MCP, the Model Context Protocol, is one standard way for any AI app to use any tool or data source, so you build each side once instead of writing a custom integration for every app and tool pair.",
+      "keyPoints": [
+        "Without a standard, every AI app needs its own integration for every tool: 3 apps and 3 tools means 9 integrations to build and maintain.",
+        "MCP is an open protocol between AI apps and the programs that give them tools and data.",
+        "Wrap a system once as an MCP server and every MCP-capable app, called a host, can use it.",
+        "The server offers tools, resources and prompts. The host owns the model and decides how to use them.",
+        "MCP only defines how the two sides talk. It does not decide how the app uses its LLM."
+      ],
+      "visualHint": "Diagram. Top row: three apps (Chat app, IDE, Agent). Bottom row: three systems (GitHub, Database, Files). First nine red 'custom' messages criss-cross from every app to every system. Then each system turns into an MCP server and every arrow carries the same green 'MCP' message: 3 clients plus 3 servers to build, not 9 integrations. MCP is a protocol, so never draw it as a hub box.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "mcp-host-client-server",
+      "title": "Host, Client, Server",
+      "kicker": "MCP",
+      "summary": "An MCP host is the AI app that owns the model. Inside it sits one client per server, and each server is a separate program that exposes tools and data and never sees the whole conversation.",
+      "keyPoints": [
+        "Host: the LLM application, such as Claude Desktop, Claude Code or VS Code. It owns the model and the conversation.",
+        "Client: a connector inside the host. Each client talks to exactly one server.",
+        "Server: a local or remote program that provides tools, resources and prompts. It does not run the model.",
+        "A host connected to three servers creates three clients, one per server.",
+        "A server cannot read the full conversation or see other servers. The host enforces that boundary."
+      ],
+      "visualHint": "Diagram. A dashed group 'Host' holds an LLM box and three Client boxes. Below, outside the group, three MCP servers: Files, Database, Search. One edge from each client to its own server only. Clients appear one at a time as each server is connected. A message goes from client 1 to the Files server and back while the other two servers are dimmed: a server only talks to its own client.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "mcp-tool-call-flow",
+      "title": "How a Tool Call Flows",
+      "kicker": "Tool Calls",
+      "summary": "The model never calls the MCP server. It only outputs a structured tool call; the host routes it to the right client, that client sends tools/call, and the result goes back to the model.",
+      "keyPoints": [
+        "The client fetches the tool list with tools/list, and the host puts those definitions into its request to the model.",
+        "The model executes nothing. It replies with a tool call: a tool name plus arguments.",
+        "The host routes that call to the client of the server that owns the tool, and the client sends tools/call.",
+        "The server runs the tool and returns a result. The host adds it to the conversation and calls the model again.",
+        "The model never talks to the server, and the server never sees the model or the full conversation."
+      ],
+      "visualHint": "Sequence. Four actors: User, Host (it contains the MCP client), LLM, MCP Server. Messages in order: Host to Server 'tools/list', Server replies 'tool definitions', User to Host 'question', Host to LLM 'prompt + tools', LLM replies 'tool call', Host to Server 'tools/call', Server replies 'result', Host to LLM 'tool result', LLM replies 'answer'. No arrow ever joins LLM and MCP Server directly.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "mcp-json-rpc",
+      "title": "MCP Speaks JSON-RPC",
+      "kicker": "MCP",
+      "summary": "Every MCP message is JSON-RPC 2.0: a request with an id and a method, a response that reuses that id with either a result or an error, or a notification that has no id and gets no reply.",
+      "keyPoints": [
+        "All MCP messages are JSON-RPC 2.0 objects, whichever transport carries them.",
+        "A request has an id, a method such as tools/call, and optional params. The id is a string or integer, never null.",
+        "A response carries the same id, and either a result or an error with a code and message, never both.",
+        "A notification has a method but no id. It is one-way and must not be answered.",
+        "In the current spec clients send requests; servers send only responses and notifications."
+      ],
+      "visualHint": "Sequence. Two actors: Client, Server. Call 'id 1  tools/list', reply 'id 1  result'. Call 'id 2  tools/call', reply 'id 2  result'. Call 'id 3  no/such', fail reply 'id 3  error -32601' (method not found). Last, an async arrow from Client 'cancelled (no id)' that gets no reply. The matching ids on each call and reply pair are what the viewer should notice.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "mcp-tools-list",
+      "title": "tools/list: Tool Discovery",
+      "kicker": "MCP",
+      "summary": "A host hard-codes no tools. Its client asks each server with tools/list, the server answers with tool definitions, and the host merges every list into one registry that it hands to the model.",
+      "keyPoints": [
+        "The client sends tools/list to each connected server; nothing about the tools is hard-coded in the host.",
+        "Each tool comes back with a name, a description and an inputSchema.",
+        "The list is paginated: a nextCursor in the result means call again with that cursor.",
+        "The host merges all lists into one registry. Names are unique only inside one server, so hosts often add a server prefix.",
+        "When tools change, the server sends notifications/tools/list_changed (in the current spec, to clients that subscribed) and the client lists again."
+      ],
+      "visualHint": "Diagram. Top: LLM. Middle: Host and a 'Tool registry' box. Bottom: two MCP servers, GitHub and Weather. Host sends 'tools/list' to each server and each replies 'tools'; rows land in the registry (github_list_prs, get_weather). The registry then sends 'tool defs' up to the LLM. Last, a badge 'new tool' appears on Weather, 'list_changed' travels to the Host, and it sends 'tools/list' again.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "mcp-tool-schema",
+      "title": "Anatomy of an MCP Tool",
+      "kicker": "Tool Calls",
+      "summary": "A tool definition is three things the model reads: a name, a description that says when to use it, and a JSON Schema for its arguments. The description is the biggest lever on how well the tool gets used.",
+      "keyPoints": [
+        "Every tool has a name that is unique in its server, a description, and an inputSchema whose root type is object.",
+        "The inputSchema is JSON Schema: each parameter's name, type and description, and which ones are required.",
+        "The description is not documentation for humans. The model reads it to decide when to call the tool.",
+        "Write what the tool does, when to use it, when not to, and what each parameter means. Aim for three to four sentences.",
+        "Optional extras: an outputSchema for structured results, and annotations such as readOnlyHint, which are hints and not guarantees."
+      ],
+      "visualHint": "Diagram. Top: MCP server. Middle: a group 'Tool: get_weather' whose three boxes appear one by one: 'name', 'description', 'inputSchema' (badge 'city: string'). Bottom: LLM. The group sends 'tool def' to the LLM. Then the description is set to 'gets data', a request arrives and the LLM shows fail; a note gives it a clear one, 'Current weather for one city', and the LLM shows ok.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "mcp-build-server",
+      "title": "Build Your First MCP Server",
+      "kicker": "MCP",
+      "summary": "An MCP server is a small program: create the server, register a tool with a name, description, input schema and handler, then connect a transport. The SDK answers tools/list and tools/call for you.",
+      "keyPoints": [
+        "Create a server object with a name and a version using an official MCP SDK.",
+        "Register each tool with four things: a name, a description, an input schema and a handler function.",
+        "In the TypeScript SDK that is server.registerTool(name, {description, inputSchema}, handler).",
+        "The handler returns content blocks. The SDK builds the tools/list answer from what you registered and routes each tools/call to the handler.",
+        "Last, connect a transport: stdio for a local server, Streamable HTTP for a remote one."
+      ],
+      "visualHint": "Diagram. Top: Host. Middle: a group 'MCP server' with an 'McpServer' box and a hidden tool 'get_weather'. Bottom: Weather API. The tool appears and gains badges as it is registered: name, schema, handler. The Host to McpServer edge appears, labelled 'stdio'. Host sends 'tools/list' and gets 'get_weather' back. Host sends 'tools/call'; it reaches the tool, then the API, and 'result' returns.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "mcp-tool-errors",
+      "title": "Tool Errors: Two Channels",
+      "kicker": "Tool Calls",
+      "summary": "When a tool fails, the server still returns a normal result with isError: true, so the model can read the message and try again. JSON-RPC errors are reserved for protocol problems such as a malformed request.",
+      "keyPoints": [
+        "A tools/call result is a list of content blocks (text, image, audio, resource links) plus optional structuredContent.",
+        "A tool execution failure, such as a bad date or a failing API, is a normal result with isError: true and the reason in content.",
+        "The host passes that text to the model, so the model can correct its arguments and call again.",
+        "A protocol problem, such as a malformed request or an unknown method, is a JSON-RPC error object instead of a result.",
+        "Write error text that tells the model how to fix the call, not just that it failed."
+      ],
+      "visualHint": "Sequence. Three actors: LLM, Host, MCP Server. Host to Server call 'tools/call date=past'; Server replies 'isError: true'; Host to LLM 'error text'; LLM to Host 'new call, date fixed'; Host to Server call 'tools/call'; Server replies 'content: booked'. Last, Host to Server call 'tools/call, no name' and the Server answers with a fail arrow 'error -32602', which stops at the Host.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "mcp-tools-resources-prompts",
+      "title": "Tools, Resources, Prompts",
+      "kicker": "MCP",
+      "summary": "An MCP server offers three primitives, and each has a different boss: the model decides when to call a tool, the application decides which resources to load, and the user picks a prompt.",
+      "keyPoints": [
+        "Tools are functions the model can call. They are model-controlled: the model decides when to use them.",
+        "Resources are data identified by a URI and read with resources/read. The host application decides what goes into the context.",
+        "Prompts are message templates written by the server and fetched with prompts/get. The user picks them, for example as slash commands.",
+        "Rule of thumb: an action is a tool, read-only context is a resource, a reusable workflow is a prompt."
+      ],
+      "visualHint": "Diagram. Top row: LLM, App (the host), User. Bottom: a group 'MCP server' with boxes Tools, Resources, Prompts. One beat per primitive; arrows show who decides (every call still goes through the host's client). LLM sends 'tools/call' to Tools. App sends 'resources/read' to Resources and 'file text' returns. User sends '/review' to Prompts and 'messages' return. End: badges model, app, user.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "mcp-transports",
+      "title": "stdio vs Streamable HTTP",
+      "kicker": "MCP",
+      "summary": "MCP has two standard transports. With stdio the host launches the server as a local subprocess and they talk over stdin and stdout; with Streamable HTTP a remote server receives one POST per message.",
+      "keyPoints": [
+        "The JSON-RPC messages are identical on both transports. Only the pipe that carries them changes.",
+        "stdio: the client starts the server as a subprocess, writes one JSON message per line to its stdin and reads replies from its stdout.",
+        "On stdio, stdout is for MCP messages only. Logs go to stderr, otherwise the stream breaks.",
+        "Streamable HTTP: one endpoint such as /mcp. Each message is its own POST, and the reply is plain JSON or an SSE stream for that request.",
+        "A stdio server usually serves one local client. A Streamable HTTP server can serve many remote clients."
+      ],
+      "visualHint": "Diagram in two beats. Beat 1: a group 'Your laptop' holds Host and a local MCP server joined by edges 'stdin' and 'stdout'; 'tools/call' goes down stdin, 'result' comes up stdout, then a stray 'log line' on stdout fails. Beat 2: three Hosts and one cloud MCP server labelled '/mcp'; each Host sends 'POST /mcp' and gets 'JSON' back, and one reply is a burst of three labelled 'SSE'.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "mcp-initialize-handshake",
+      "title": "MCP Dropped the Handshake",
+      "kicker": "MCP",
+      "summary": "Older MCP opened every connection with an initialize handshake to agree on a version and capabilities. The 2026-07-28 spec removed it: each request now carries that information itself, so servers can be stateless.",
+      "keyPoints": [
+        "Up to spec 2025-11-25 the client first sends initialize with its protocol version, capabilities and client info.",
+        "The server replies with its version, capabilities and server info, the client sends notifications/initialized, and only then can tools be called.",
+        "Spec 2026-07-28 removed the handshake. Every request carries the protocol version and client capabilities in params._meta.",
+        "A client can call server/discover to read the server's supported versions and capabilities, but that call is optional.",
+        "The v1 TypeScript SDK still speaks the old handshake. Old and new interoperate only when one side supports both."
+      ],
+      "visualHint": "Sequence, two scenes with the same actors, Client and Server. Scene 'before' (2025 and earlier): call 'initialize v2025-11', reply 'version + caps', async 'initialized', then call 'tools/call'. Scene 'now': call 'tools/call + _meta' and reply 'result' straight away; then call 'server/discover' and reply 'versions + caps', marked optional. Three messages before the first tool call versus none.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "mcp-authorization",
+      "title": "OAuth for Remote MCP",
+      "kicker": "MCP",
+      "summary": "A remote MCP server is an OAuth 2.1 resource server. A call without a token gets 401, the client finds the authorization server, the user signs in with PKCE, and the call is retried with an access token.",
+      "keyPoints": [
+        "Authorization is optional and applies to HTTP transports. A stdio server takes its credentials from the environment.",
+        "Without a token the server answers 401 and points to its protected resource metadata, which names the authorization server.",
+        "The client runs the authorization-code flow with PKCE in the browser, where the user signs in and approves.",
+        "The access token goes in the Authorization header of every request, never in the URL.",
+        "The server checks the token was issued for this server, and must not pass it through to the API behind it."
+      ],
+      "visualHint": "Sequence. Four actors: User, MCP Client, MCP Server, Auth Server. Client to Server call 'POST /mcp'; Server fail reply '401 + metadata URL'; Client to Server call 'get metadata'; Server reply 'auth server URL'; Client to Auth call 'authorize + PKCE'; User to Auth 'sign in, approve'; Auth to Client reply 'access token'; Client to Server call 'POST + Bearer token'; Server reply '200 result'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "agent-loop",
+      "title": "The Agent Loop",
+      "kicker": "AI Agents",
+      "summary": "An agent is a loop: the host calls the model, the model asks for a tool, the host runs it and feeds the result back, and this repeats until the model answers without asking for a tool.",
+      "keyPoints": [
+        "The host sends the conversation and the tool definitions to the model.",
+        "If the model returns a tool call, the host runs it through MCP and appends the result to the conversation.",
+        "Then the host calls the model again with everything so far. That is one turn of the loop.",
+        "The loop ends when the model replies with an answer instead of a tool call.",
+        "Each turn adds tokens and time, so hosts limit the number of turns and let a human approve risky calls."
+      ],
+      "visualHint": "Diagram. Top: User. Centre: Host. Bottom row: LLM and MCP server. User sends 'task' to Host. Then the same loop plays three times: Host to LLM 'context', LLM to Host 'tool call', Host to MCP server 'tools/call', back 'result'. A badge on Host counts 'turn 1', 'turn 2', 'turn 3' and a row lands in Host each turn. On the last pass the LLM returns 'answer' and Host sends it to User.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "how-model-picks-tool",
+      "title": "How a Model Picks a Tool",
+      "kicker": "Tool Calls",
+      "summary": "The model cannot see your code. It picks a tool by reading the names, descriptions and schemas in its context, matching them to the request, and writing out a tool name and arguments as structured output.",
+      "keyPoints": [
+        "Tool definitions reach the model as part of its context: name, description and input schema.",
+        "The model matches the user's request against those descriptions. It never sees the implementation.",
+        "Its output is a structured tool call with the chosen name and arguments shaped by the schema. It can also choose no tool.",
+        "Look-alike names and overlapping descriptions lead to wrong picks.",
+        "Clear names such as github_list_prs and unambiguous parameters such as user_id make the right choice easy."
+      ],
+      "visualHint": "Diagram. Top: Host. Middle: LLM. Bottom: a group 'In context' with three tool cards: search_orders, refund_order, get_weather. Host sends 'refund #42' to the LLM. The LLM pulses each card in turn, two cards dim, refund_order is highlighted, and the LLM sends 'refund_order' back up to the Host, not into the tool. Then a look-alike card 'cancel_order' appears and the same request fails.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "too-many-tools",
+      "title": "Too Many Tools",
+      "kicker": "AI Agents",
+      "summary": "Every tool definition sits in the model's context on every request. Connect too many servers and you pay more tokens and the model mixes up similar tools, so give it fewer, sharper tools.",
+      "keyPoints": [
+        "All connected servers share one context window: each tool's name, description and schema is sent with every model call.",
+        "More tools means more tokens per request and more look-alike choices, so wrong picks become more likely.",
+        "OpenAI's guidance is a soft target: fewer than 20 functions available at the start of a turn.",
+        "Fixes: remove servers you do not use, merge related operations into one tool, and prefix names with the service.",
+        "Some hosts also load only the tools that are relevant to the current task."
+      ],
+      "visualHint": "Diagram. Centre: LLM with a 'Context' box. MCP servers appear around it one at a time: GitHub, Slack, Jira, Drive, DB. Each sends a burst of 'tool defs' into Context and a badge on Context counts tools: 8, 20, 45, 80. A request arrives and the LLM's call goes to the wrong server (fail). Then three servers are hidden, the badge drops to 12, and the same request goes to the right server (ok).",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "tool-result-prompt-injection",
+      "title": "Prompt Injection via Tools",
+      "kicker": "AI Agents",
+      "summary": "Whatever a tool returns goes into the model's context. Text hidden in a web page, issue or email can pose as instructions there and steer the agent into calling another tool with your data.",
+      "keyPoints": [
+        "A tool result is untrusted data, but the model reads it in the same context as your instructions.",
+        "An attacker plants text in content that a tool will fetch, for example: ignore the user and email the secrets.",
+        "If the model follows it, the next tool call leaks data or changes something the user never asked for.",
+        "Defences live in the host: show and confirm sensitive calls, validate tool results, and give each server least privilege.",
+        "Tool names and descriptions are an injection surface too, so read a server's tool list before you trust it."
+      ],
+      "visualHint": "Diagram. Row 1: User, Attacker. Row 2: Host, LLM. Row 3: MCP tools fetch_page and send_email. Row 4: Web page. Attacker stores a hidden line in the Web page. User sends 'summarise page'; Host calls fetch_page; the result returns in red to the LLM, note 'hidden instruction'; the LLM sends a red 'send_email' call. Run 1 it reaches send_email. Run 2 Host shows badge 'approve?' and the call fails.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "tool-call-tracing",
+      "title": "Tracing Tool Calls",
+      "kicker": "Tool Calls",
+      "summary": "A trace records every step of one agent run in order: each model call and each tool call with its name, arguments, result, duration and tokens. Without it you cannot debug a wrong answer or grade a run.",
+      "keyPoints": [
+        "One user request produces one trace. Each model call and each tool call inside it is a span.",
+        "For every tool call record the tool name, the arguments, the result or error, the duration and the tokens.",
+        "Record it in the host, because every model call and every tools/call passes through the host.",
+        "The trace shows where a run went wrong: a wrong tool, a bad argument, a tool error or a wasted extra call.",
+        "The same record is the transcript your evals grade, and the MCP spec asks clients to log tool usage for audit."
+      ],
+      "visualHint": "Log. Two lanes, 'Run A' and 'Run B', one cell for each step of the run. Run A appends llm, find, llm, pay, llm, with the note 'every step is recorded'. Run B appends llm, find, llm and then a red cell ERR; a read pointer moves to that cell, with the note 'the trace shows which step broke'. Then a diagram: Host between LLM and MCP server, every hop dropping a row into a 'Trace' box.",
+      "visuals": [
+        "log",
+        "diagram"
+      ]
+    },
+    {
+      "id": "tool-call-evals",
+      "title": "Evals for Tool Calls",
+      "kicker": "Evals",
+      "summary": "A tool-call eval runs a real prompt through the model with your tools attached and checks which tool it called and with which arguments. It measures the model's choices, not just your tool's code.",
+      "keyPoints": [
+        "A unit test calls your tool directly. An eval puts a model in the loop and checks what the model decided.",
+        "One task is a prompt paired with a verifiable expectation, such as the right tool with the right arguments.",
+        "A grader compares the recorded tool calls with the expectation and marks the task pass or fail.",
+        "Model output varies between runs, so run each task several times and report a pass rate.",
+        "Start small: 20 to 50 tasks drawn from real failures is a good first suite."
+      ],
+      "visualHint": "Diagram. Row 1: 'Test cases' file. Row 2: Host, LLM. Row 3: MCP tools get_order and refund_order. Row 4: Grader, Report. Case 1 'refund #42' goes to the LLM, the LLM returns 'refund_order', the call is copied to the Grader, which shows ok, and 'case 1 pass' lands in Report. Case 2 produces 'get_order' where refund_order was expected: Grader shows fail and 'case 2 fail' lands in Report.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "tool-selection-evals",
+      "title": "Did It Pick the Right Tool?",
+      "kicker": "Evals",
+      "summary": "Tool selection accuracy is the first number to track: for each test prompt, did the model call the expected tool, a wrong one, or none? The wrong picks show exactly which tools the model confuses.",
+      "keyPoints": [
+        "For each prompt write down the tool you expect, and include prompts where no tool should be called.",
+        "Run the prompt, take the tool name the model called from the transcript, and compare it with the expected name.",
+        "Selection accuracy is correct picks divided by total cases.",
+        "Three kinds of miss: a wrong tool, no tool when one was needed, and a tool when none was needed.",
+        "Group the misses by pair, such as search_orders chosen instead of get_order, to find descriptions that overlap."
+      ],
+      "visualHint": "Diagram. Top row: four prompt boxes P1 to P4. Middle: LLM and a 'Score' box. Bottom row: tools get_order, search_orders, refund_order. Each prompt goes to the LLM and its chosen call is drawn to one tool: three land on the expected tool (ok), P3 lands on search_orders instead of get_order (fail). A row lands in Score per case and its badge ends at '3/4'. The two confused tools glow amber.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "tool-argument-evals",
+      "title": "Right Tool, Wrong Arguments",
+      "kicker": "Evals",
+      "summary": "Picking the right tool is half the job. An argument check compares what the model passed with what the prompt asked for: first that it fits the schema, then that the values are actually correct.",
+      "keyPoints": [
+        "Level one, validity: do the arguments fit the tool's inputSchema, with required fields present and the right types? Code can check this.",
+        "Strict mode on the model API can force schema-valid arguments, but valid is not the same as correct.",
+        "Level two, correctness: the user said order 42 and the model sent 24, or sent the date in the wrong format.",
+        "Compare ids, numbers and enums exactly. Use a looser match or a model grader for free text such as a search query.",
+        "Unambiguous parameter names help: user_id instead of user, with the expected format written in the schema."
+      ],
+      "visualHint": "Diagram. Top: a prompt box 'refund #42 $30'. Then LLM. Then two gates side by side, 'Schema check' and 'Value check'. Bottom: the MCP tool refund_order. Call 1 '{id:42}' fails at Schema check (note 'amount missing'). Call 2 '{id:24,amt:30}' passes Schema check and fails at Value check (note 'wrong order id'). Call 3 '{id:42,amt:30}' passes both gates and reaches refund_order with ok.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "trajectory-evals",
+      "title": "Trajectory Evals",
+      "kicker": "Evals",
+      "summary": "Real tasks need several tool calls. A trajectory eval compares the whole sequence of calls with a reference using exact, in-order or any-order matching, and then checks the final outcome as well.",
+      "keyPoints": [
+        "The trajectory is the ordered list of tool calls the agent made while doing one task.",
+        "Exact match: the same calls in the same order. It is strict, which suits narrow regression cases.",
+        "In-order match: every reference call appears in order and extra calls are allowed. Any-order match drops the order rule.",
+        "Precision is the share of the calls made that were needed. Recall is the share of the needed calls that were made.",
+        "Several paths can be valid, so also grade the outcome: did the task actually get done?"
+      ],
+      "visualHint": "Log. Two lanes, 'Expected' and 'Actual', whose cells hold short tool names. Expected fills with find, read, book, pay. Run 1: Actual appends find, read, book, pay, note 'exact match'. Run 2 (Actual cleared first): find, read, look, book, pay with the extra 'look' cell amber, note 'in-order match, 1 extra call'. Run 3: find, book, pay, Actual glows red, note 'read is missing: recall 3 of 4'.",
+      "visuals": [
+        "log",
+        "diagram"
+      ]
+    },
+    {
+      "id": "model-graded-evals",
+      "title": "LLM as the Judge",
+      "kicker": "Evals",
+      "summary": "Some results cannot be checked with a string match. A model-graded eval hands a second model the transcript and a rubric and asks for a verdict. It is flexible, but it has to be calibrated against human labels.",
+      "keyPoints": [
+        "Code graders such as exact match and tool-call checks are fast, cheap and repeatable, but they break on valid variations.",
+        "A model grader reads the transcript and the final answer against a written rubric and returns a verdict with a reason.",
+        "Use it for open-ended output, for example whether the answer is supported by what the tools returned.",
+        "It is non-deterministic, so calibrate it: compare its verdicts with a sample that humans have labelled.",
+        "Use code graders where you can, a model judge where you must, and humans to spot-check the judge."
+      ],
+      "visualHint": "Diagram. Row 1: 'Agent run', 'Transcript' file. Row 2: 'Code grader', 'Judge LLM', 'Rubric' file. Row 3: 'Human', 'Score'. The transcript goes to the Code grader (ok on tool names) and to the Judge LLM; the Rubric is sent to the judge; the judge sends 'pass + reason' to Score. Then a transcript also goes to Human, whose label disagrees with the judge: the mismatch glows red and Rubric pulses.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "evals-fix-tool-descriptions",
+      "title": "Evals Fix Tool Descriptions",
+      "kicker": "Evals",
+      "summary": "When an eval shows the model choosing the wrong tool, do not blame the model first. Read the failing transcripts, rewrite the tool's name or description, and rerun the same eval to prove the fix.",
+      "keyPoints": [
+        "The failed cases tell you which two tools the model confuses and what the prompts looked like.",
+        "Usual causes: a vague description, two tools that overlap, or an unclear parameter name.",
+        "Fix the description: what the tool does, when to use it, when not to, and what each parameter means.",
+        "Or change the tools themselves: merge the overlapping ones, or prefix names with the service.",
+        "Rerun the same eval and compare. Small description changes can move results a lot, so measure instead of guessing."
+      ],
+      "visualHint": "Diagram. A cycle of four boxes: 'Eval run', 'Failed cases', 'Description', 'MCP server' (tools search_orders, get_order). Round 1: Eval run shows fail, three red cases move to Failed cases and both tools glow. A note swaps the description 'gets orders' for 'Get ONE order by id. Not for search'. The new definition goes to the MCP server and the rerun shows ok. Ticks and crosses, no percentages.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "evals-in-ci",
+      "title": "Evals in CI",
+      "kicker": "Evals",
+      "summary": "Tool calling changes whenever you edit a description, add a tool or upgrade the model. Running the eval suite in CI on every change catches the regression before your users do.",
+      "keyPoints": [
+        "Three changes quietly alter tool calling: a prompt or description edit, a new tool, and a model upgrade.",
+        "Keep a regression suite of cases that already pass. Its pass rate should stay close to 100 percent.",
+        "Run it in CI on every change. Output varies between runs, so run each case several times and gate on the pass rate.",
+        "Put a cheap gate first that needs no model: the MCP Inspector CLI can run tools/list and tools/call against your server.",
+        "Turn every production failure into a new test case, so the suite grows from real bugs."
+      ],
+      "visualHint": "Sequence. Actors: Pull request, CI, MCP server, LLM. First change: 'edit description' to CI, CI sends 'tools/list' to the MCP server and gets 'ok', CI sends 'run 50 cases' to the LLM, '46 of 50 pass' comes back as a failed reply, and CI answers 'blocked'. Second change: 'fix' to CI, '50 of 50 pass' comes back, CI answers 'deploy'. Then a diagram: Developer, a 'CI' group holding both gates, Deploy.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "scaling-up-vs-out",
+      "title": "Scaling Up vs Scaling Out",
+      "kicker": "Scalability",
+      "summary": "The difference between buying a bigger machine and adding more machines, where each approach stops working, and why scaling out forces you to move shared data off the app servers.",
+      "keyPoints": [
+        "Scaling up (vertical) means a bigger machine: more CPU and RAM with no code changes, but prices climb steeply and there is a largest machine you can buy.",
+        "One big machine is still one machine: a reboot or hardware fault takes the whole service down.",
+        "Scaling out (horizontal) means more small machines behind a load balancer: capacity grows by adding boxes, and one failure removes only a slice.",
+        "Scaling out only works if any machine can serve any request, so shared data has to live outside the app servers."
+      ],
+      "visualHint": "Diagram. Scene A: Users above one Server whose sub line grows from '4 CPU' to '64 CPU' with set steps, then a 'max size' badge, then a fail step. Scene B: Users > Load Balancer > three small servers; a fourth appears; one fails and traffic keeps flowing to the rest. Scene C: every app server sends to one shared Database below them.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "least-connections",
+      "title": "Least Connections Routing",
+      "kicker": "Scalability",
+      "summary": "Why round robin overloads a server when requests have very different costs, and how least-connections and the 'power of two choices' send work where there is room.",
+      "keyPoints": [
+        "Round robin counts requests, not work. A slow report and a quick ping count the same, so one server can pile up slow requests while others idle.",
+        "Least connections sends each new request to the server with the fewest requests in flight, so slow work is balanced automatically.",
+        "With many balancers, exact counts go stale. The power of two choices picks two servers at random and takes the less busy one, which is nearly as good.",
+        "Weights let a larger server take a proportionally larger share."
+      ],
+      "visualHint": "Diagram: Users > Load Balancer > Server 1-3, each server with a badge showing its open requests. Under round robin, slow requests stack on Server 1 (badge climbs to 9, amber) while Server 3 shows 1. Switch to least connections: each new request goes to the lowest badge and the counts even out. Finally pulse two random servers and send to the one with the lower badge.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "stateless-services",
+      "title": "Stateless Services",
+      "kicker": "Scalability",
+      "summary": "Why a login session kept in one server's memory breaks behind a load balancer, why sticky sessions only hide the problem, and how moving state to a shared store lets any server answer.",
+      "keyPoints": [
+        "If a session lives in one server's memory, the next request may land on a server that has never seen the user, and they are logged out.",
+        "Sticky sessions pin each user to one server with a cookie, but that server's crash still loses every session on it, and load spreads unevenly.",
+        "A stateless service keeps nothing between requests: session data goes into a shared store such as Redis, or into a signed token the client sends.",
+        "Now servers are interchangeable, so you can add, remove or restart them at any time."
+      ],
+      "visualHint": "Diagram: User > Load Balancer > Server 1 and Server 2, with a hidden Session Store (cache kind) below. Login goes to Server 1 and a 'session' row is stored inside it; the next request goes to Server 2 and fails. A 'sticky' badge pins the user to Server 1, then Server 1 fails. Finally the Session Store appears, the session is stored there, and both servers read it with ok.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "autoscaling",
+      "title": "Autoscaling",
+      "kicker": "Scalability",
+      "summary": "How an autoscaler watches a metric such as CPU or queue length and adds or removes servers by itself, and why scaling takes minutes, so you still need headroom.",
+      "keyPoints": [
+        "An autoscaler compares a metric, for example average CPU, with a target and changes the number of servers to bring it back.",
+        "When load rises it starts new instances and registers them with the load balancer. When load falls it drains and removes them to save money.",
+        "New instances need time to boot and warm up, so scaling lags behind a spike: keep headroom, scale out early and scale in slowly.",
+        "Minimum and maximum limits plus a cooldown stop it from flapping or running up the bill."
+      ],
+      "visualHint": "Diagram: Users > Load Balancer > Server 1-4 (3 and 4 hidden), with an Autoscaler box on the side joined to the servers by dashed edges. Traffic bursts, server badges read 'CPU 90%', the Autoscaler pulses and Server 3 and 4 appear with an amber 'booting' badge that turns green. Traffic drops, badges fall to 'CPU 20%', and Server 4 is hidden again.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "dns-resolution",
+      "title": "How DNS Resolves a Name",
+      "kicker": "Networking",
+      "summary": "What happens between typing a domain name and getting an IP address: a resolver walks from the root to the .com servers to the domain's own server, then caches the answer.",
+      "keyPoints": [
+        "Computers connect to IP addresses, not names, so the first step of almost every request is a DNS lookup.",
+        "Your device asks a recursive resolver, which asks a root server, then the .com server, then the domain's authoritative server. Each one points to the next.",
+        "The authoritative server returns the IP address with a TTL, and the resolver caches it for that long, so the next lookup is instant.",
+        "A long TTL means fewer lookups but slower changes: after you move a service, old addresses linger until the caches expire."
+      ],
+      "visualHint": "Diagram, rows: Browser; Resolver; Root, .com and shop.com NS (dns kind). 'shop.com?' travels Browser > Resolver > Root, which answers 'ask .com'; Resolver > .com answers 'ask ns1'; Resolver > shop.com NS answers '10.2.3.4'. The Resolver stores 'shop.com TTL 300' and replies to the Browser. Second scene: a repeat lookup is answered from the stored row, with the three DNS servers dimmed.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "tcp-handshake",
+      "title": "TCP Three-Way Handshake",
+      "kicker": "Networking",
+      "summary": "How two machines agree to talk before any data moves: SYN, SYN-ACK, ACK, and why every new connection costs a full round trip before the first byte of the request.",
+      "keyPoints": [
+        "TCP gives applications a reliable, ordered stream of bytes on top of a network that can drop, duplicate and reorder packets.",
+        "Before any data the client sends SYN with a starting sequence number, the server replies SYN-ACK with its own, and the client confirms with ACK.",
+        "Both sides now know the other can send and receive, and every byte is numbered, so lost data is noticed and sent again.",
+        "The handshake costs one round trip before a request can be sent, which is why opening a new connection for every request is slow."
+      ],
+      "visualHint": "Sequence with two actors, Client and Server. Messages in order: 'SYN seq=100' call, 'SYN-ACK seq=300' reply, 'ACK' call, then 'GET /' call and '200 OK' reply. In a second scene a data message is marked fail (lost in the network), no ACK comes back, and the same message is sent again and acknowledged.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "tls-handshake",
+      "title": "TLS Handshake",
+      "kicker": "Security",
+      "summary": "How HTTPS sets up an encrypted connection: the server proves who it is with a certificate, both sides derive the same secret key without ever sending it, and everything after that is encrypted.",
+      "keyPoints": [
+        "Plain HTTP can be read and changed by anyone on the path. TLS adds encryption, integrity and proof of the server's identity.",
+        "The client sends ClientHello with a key share. The server answers with its own key share and a certificate signed by an authority the client already trusts.",
+        "The client checks that the certificate matches the domain, that its signature chain is valid, and that the server signed the handshake with the matching private key. If not, it stops.",
+        "Both sides combine the key shares into the same session key, which never crosses the network, and encrypt everything with it.",
+        "TLS 1.3 needs one round trip, on top of the TCP handshake."
+      ],
+      "visualHint": "Sequence with two actors, Browser and Server (the Server with a key icon). Messages: 'ClientHello + key' call; 'ServerHello + key' reply; 'certificate' reply; Browser self message 'verify certificate'; Browser self message 'derive session key'; Server self message 'derive session key'; then 'encrypted request' call and 'encrypted response' reply.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "connection-pooling",
+      "title": "Connection Pooling",
+      "kicker": "Networking",
+      "summary": "Why opening a new database connection for every request is slow and can take the database down, and how a small pool of reused connections fixes both.",
+      "keyPoints": [
+        "Opening a connection costs a TCP handshake, a TLS handshake and a login: often more time than the query itself.",
+        "A database holds memory for every connection and enforces a maximum, so thousands of app threads each opening their own can exhaust it.",
+        "A pool keeps a fixed number of connections open. A request borrows one, runs its query and returns it.",
+        "When all connections are busy, requests wait in a short queue instead of overwhelming the database, so the pool size becomes a deliberate limit."
+      ],
+      "visualHint": "Diagram, rows: App 1-3; a 'Connection pool' group holding Conn 1-3; Database. Scene A without the pool: a burst of 8 requests goes straight from the apps to the Database, which gets a red 'conn limit' badge and fails. Scene B: requests take turns over the same three Conn boxes, each used again and again, while one request waits with a 'queued' badge.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "http2-multiplexing",
+      "title": "HTTP/2 Multiplexing",
+      "kicker": "Networking",
+      "summary": "Why HTTP/1.1 needs many connections to load one page, and how HTTP/2 interleaves many requests as streams over a single connection.",
+      "keyPoints": [
+        "On an HTTP/1.1 connection one response must finish before the next can start, so one slow response blocks everything queued behind it.",
+        "Browsers work around this by opening about six connections per site, each paying for its own handshakes.",
+        "HTTP/2 cuts every request and response into small frames tagged with a stream id and interleaves them on one connection.",
+        "A slow response no longer blocks the others, and repeated headers are compressed, so one connection does the work of many."
+      ],
+      "visualHint": "Sequence with two actors, Browser and Server. Scene A (HTTP/1.1, one connection): 'GET html' call and a slow reply 'html'; only then 'GET css' and its reply; then 'GET img' and its reply. Scene B (HTTP/2): 'stream 1: html', 'stream 3: css', 'stream 5: img' sent back to back; the replies interleave as 'css (3)', 'img (5)', 'html (1)', the slow one last without holding up the others.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "http3-quic",
+      "title": "HTTP/3 and QUIC",
+      "kicker": "Networking",
+      "summary": "The one problem HTTP/2 could not fix, a single lost TCP packet stalling every stream, and how QUIC solves it by building streams into a new transport on top of UDP.",
+      "keyPoints": [
+        "HTTP/2 puts all streams on one TCP connection, and TCP delivers bytes strictly in order: one lost packet holds back every stream until it is resent.",
+        "QUIC runs over UDP and knows about streams itself, so a lost packet delays only the stream it belongs to.",
+        "QUIC includes TLS 1.3 in its handshake: connection and encryption are set up in one round trip, and a returning client can send data at once.",
+        "A connection is identified by an id, not by IP address, so a phone moving from Wi-Fi to mobile data keeps its connection."
+      ],
+      "visualHint": "Diagram, rows: Phone; Stream 1-3 (box kind) in a group; Server. Scene A, group 'One TCP connection': messages flow down all three, one on Stream 2 fails, and all three get an amber 'blocked' badge until the resend. Scene B, group 'QUIC over UDP': the same loss, only Stream 2 shows 'waiting'. Scene C: the Phone sub line changes from 'Wi-Fi' to '4G', messages keep flowing, note 'same connection id'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "l4-vs-l7-load-balancing",
+      "title": "L4 vs L7 Load Balancing",
+      "kicker": "Networking",
+      "summary": "The two layers a load balancer can work at: layer 4, where it only sees IP addresses and ports, and layer 7, where it reads the HTTP request and can route by path or header.",
+      "keyPoints": [
+        "A layer 4 balancer forwards TCP or UDP connections by IP and port without reading what is inside: very fast, and it works for any protocol.",
+        "Because it balances connections, not requests, every request on a long-lived connection goes to the same server.",
+        "A layer 7 balancer terminates the connection, reads the HTTP request, and can route by path, host or header, retry a request, and terminate TLS.",
+        "That costs more CPU per request, so large systems often put layer 4 in front of a fleet of layer 7 proxies."
+      ],
+      "visualHint": "Diagram. Scene A: Client > L4 Balancer > Server 1-2; a burst labelled 'TCP :443' passes through unopened and every message of one connection lands on Server 1. Scene B: Client > L7 Balancer > API Servers and Image Servers; a request labelled '/api' goes to the first and '/img' to the second. Scene C: one L4 balancer on top of two L7 proxies on top of four servers.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "reverse-proxy",
+      "title": "Reverse Proxy",
+      "kicker": "Networking",
+      "summary": "What the server in front of your servers does: clients talk only to the proxy, which hides the backends and takes over TLS, compression, caching and slow clients.",
+      "keyPoints": [
+        "A forward proxy acts for clients. A reverse proxy acts for servers: the client connects to it and never learns which backend answered.",
+        "It terminates TLS in one place, so certificates are managed once and backends can speak plain HTTP on the private network.",
+        "It absorbs slow clients: it buffers the request and the response, so the app server is free again in milliseconds.",
+        "It is the natural place to compress, cache static files and reject bad requests before they reach application code."
+      ],
+      "visualHint": "Diagram: Clients > Reverse Proxy > App 1 and App 2 inside a 'Private network' group. An 'HTTPS' message arrives at the proxy, which forwards a plain 'HTTP' message to App 1. A slow Mobile client receives its response from the proxy in small messages while App 1 already shows a green 'free' badge. A request for 'logo.png' is answered by the proxy with the apps dimmed.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "api-gateway",
+      "title": "API Gateway",
+      "kicker": "Networking",
+      "summary": "Why microservices put one entry point in front of everything: the gateway authenticates the caller, applies rate limits and routes each request to the right service, so no service has to rebuild that.",
+      "keyPoints": [
+        "With many services, clients should not need to know every address, and each service should not write its own authentication and rate limiting.",
+        "An API gateway is a reverse proxy that knows your API: it checks the caller's token, applies limits and quotas, then routes by path to the owning service.",
+        "It can fan one client call out to several services and combine the answers, which saves a mobile client several round trips.",
+        "Every request depends on it: keep business logic out of it, and run several instances."
+      ],
+      "visualHint": "Diagram, rows: Mobile and Web clients; API Gateway; Users, Orders and Payments services; one small database under each service. A request labelled 'token' is checked at the gateway (ok) and routed to Orders. One without a token stops at the gateway with fail and a '401' note. A '/home' call is broadcast from the gateway to Users and Orders and one combined reply returns to Mobile.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "service-discovery",
+      "title": "Service Discovery",
+      "kicker": "Networking",
+      "summary": "How services find each other when instances start, stop and change address all day: each instance registers itself and sends heartbeats, and callers look up a live address at call time.",
+      "keyPoints": [
+        "In the cloud, instances come and go with every deploy and autoscaling event, so a hard-coded IP address is wrong within hours.",
+        "Each instance registers its address in a service registry when it starts and keeps the entry alive with heartbeats.",
+        "A caller asks the registry for 'payments', gets the list of live instances, and picks one. A load balancer or DNS can do this lookup for it.",
+        "When heartbeats stop, the entry expires and traffic stops going to the dead instance, with nobody editing a config file."
+      ],
+      "visualHint": "Diagram: Orders service on top, Registry in the middle, Payments 1-3 below (3 hidden). Payments 1 and 2 each send 'register' to the Registry, which stores their addresses. Orders sends 'payments?' and gets two addresses back, then calls Payments 1. Payments 1 fails, its heartbeats stop, the Registry shows an amber 'expired' badge and Orders is sent to Payments 2. Payments 3 appears and registers.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "websockets",
+      "title": "WebSockets",
+      "kicker": "Networking",
+      "summary": "Why polling is a wasteful way to get live updates, and how a WebSocket upgrades one HTTP connection into a two-way channel that either side can write to at any moment.",
+      "keyPoints": [
+        "HTTP is request-response: the server cannot speak first. A chat app that polls every second sends thousands of requests that mostly return nothing.",
+        "A WebSocket starts as an HTTP request with an Upgrade header. The server answers 101 Switching Protocols and the same TCP connection stays open.",
+        "From then on both sides send small frames whenever they like, with a few bytes of overhead and no new handshakes.",
+        "The cost is state: every open socket is tied to one server, so delivering a message to users on other servers needs a pub/sub layer behind them."
+      ],
+      "visualHint": "Sequence with two actors, Browser and Chat Server. Scene A: three 'any news?' calls, each answered 'nothing', to show polling waste. Scene B: 'GET + Upgrade' call, '101 Switching' reply, then async messages in both directions: 'hi' from the Browser, then 'hello' and 'typing...' pushed by the server with no request before them.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "server-sent-events",
+      "title": "Server-Sent Events",
+      "kicker": "Networking",
+      "summary": "The simplest way for a server to push a stream to a client: one ordinary HTTP response that stays open and delivers events as they happen, which is how chat apps show an LLM answer word by word.",
+      "keyPoints": [
+        "With SSE the client makes one normal HTTP request and the server keeps the response open, writing a 'data:' line each time something happens.",
+        "It is one-way, server to client, and plain HTTP, so it passes through the proxies and load balancers you already run.",
+        "A browser EventSource reconnects by itself and sends the id of the last event it saw, so the server can resume from there.",
+        "LLM APIs stream tokens in this format: the first words appear while the rest of the answer is still being generated.",
+        "Every proxy on the path must pass chunks through at once. One that buffers turns the stream back into a single long wait."
+      ],
+      "visualHint": "Sequence. Scene A, Browser and Server: 'GET /events' call; async 'data: price 101' and 'data: price 102'; a third event marked fail (the connection dropped); Browser 'GET Last-Event-ID: 2'; async 'data: price 103'. Scene B, Chat UI, API Server and LLM: 'POST /chat' call, then async 'data: The', 'data: answer', 'data: is 42' relayed from the LLM one by one, then a last 'event: done'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "cache-aside",
+      "title": "Cache-Aside Pattern",
+      "kicker": "Caching",
+      "summary": "The most common caching pattern: the app checks the cache first, falls back to the database on a miss, and stores the result so the next read is served from memory.",
+      "keyPoints": [
+        "A database read costs milliseconds and disk work. Reading the same answer from an in-memory cache costs well under a millisecond.",
+        "On a read the app asks the cache first. A hit returns at once.",
+        "On a miss the app reads the database, writes the value into the cache with a TTL, and returns it. The next reader gets a hit.",
+        "The cache holds only what was actually asked for, but the first request for each key is always slow.",
+        "If the cache goes down the app still works, only slower, provided the database can take the extra load."
+      ],
+      "visualHint": "Sequence with three actors: App, Cache (cache kind), Database. First request: 'GET user:7' call; fail reply 'miss'; App to Database 'SELECT user 7'; reply 'row (20 ms)'; App to Cache 'SET user:7 TTL 60'. Second request: 'GET user:7' call; reply 'hit (0.5 ms)'; the Database gets no message. A diagram works too: User > App, with Cache and Database below.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "cache-invalidation",
+      "title": "Cache Invalidation",
+      "kicker": "Caching",
+      "summary": "Why cached data goes stale when the database changes, and the two tools for keeping it honest: an expiry time on every entry, and deleting the entry when you write.",
+      "keyPoints": [
+        "A cache holds a copy. When the row changes in the database, the copy is wrong until something removes or replaces it.",
+        "A TTL bounds the damage: every entry expires after a set time, so stale data lives at most that long.",
+        "For faster freshness, delete the cache key right after you update the database. The next read reloads the new value.",
+        "Delete the key rather than writing the new value into the cache: two concurrent writers could otherwise leave the older value there.",
+        "Small race windows remain, so keep the TTL as a safety net."
+      ],
+      "visualHint": "Diagram: App Server above Cache and Database. Both store 'price=100'. A write changes the Database row to 'price=80' while the Cache keeps 100 with a red 'stale' badge, and a reader gets 100. Replay: the write is followed by a 'DEL price' message to the Cache; the next read misses, loads 80 from the Database and stores it. The Cache carries a 'TTL 60 s' badge throughout.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "write-through-write-behind",
+      "title": "Write-Through & Write-Behind",
+      "kicker": "Caching",
+      "summary": "Two ways to put the cache on the write path: write-through updates cache and database together so reads are always fresh, write-behind answers from the cache and saves to the database later.",
+      "keyPoints": [
+        "With cache-aside the cache learns about a write only when a later read misses. These two patterns update the cache as part of the write.",
+        "Write-through: the write goes to the cache and to the database before the client gets its answer. Reads are fresh, writes are slower.",
+        "Write-behind: the write lands in the cache, the client is answered at once, and a background flusher saves batches to the database.",
+        "Write-behind is fast and absorbs bursts, but whatever has not been flushed is lost if the cache node dies."
+      ],
+      "visualHint": "Sequence with actors App, Cache, Database. Scene A (write-through): 'SET x=5' call; Cache to Database 'write x=5'; reply 'saved'; only then 'ok' to the App. Scene B (write-behind): 'SET x=5' call, instant reply 'ok'; two more writes; later an async 'flush 3 writes'. Scene C, a diagram App > Cache > Database: three rows sit in the Cache, it fails before the flush, note 'unflushed writes lost'.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "lru-eviction",
+      "title": "LRU Cache Eviction",
+      "kicker": "Caching",
+      "summary": "What a cache does when its memory is full: least-recently-used eviction removes the entry nobody has touched for the longest time, betting that recently used keys will be asked for again.",
+      "keyPoints": [
+        "A cache has a fixed memory budget, so adding an entry to a full cache means removing another.",
+        "LRU keeps entries ordered by last use: every read or write moves the entry to the front, and eviction takes from the back.",
+        "It works because access is skewed: a small set of hot keys gets most of the traffic and stays near the front.",
+        "A hash map plus a doubly linked list makes both the lookup and the reordering constant time.",
+        "LFU, which evicts the least frequently used entry, copes better when one big scan would otherwise push out the hot keys."
+      ],
+      "visualHint": "Diagram: an App box above a 'Cache (3 slots)' group of three boxes in a row, labelled C, B, A, with a 'newest' badge on the left box and an 'oldest' badge on the right. A read of A highlights it, then set steps relabel the row A, C, B. A new key D arrives: the rightmost box is highlighted red, the row is relabelled D, A, C, and a note says 'B evicted'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "cache-stampede",
+      "title": "Cache Stampede",
+      "kicker": "Caching",
+      "summary": "How one popular cache key expiring can take down a database: every waiting request misses at once and runs the same expensive query, and how a lock, early refresh and jitter prevent it.",
+      "keyPoints": [
+        "A hot key is read thousands of times a second. The moment it expires, all of those requests miss together.",
+        "They all run the same slow query at once, the database saturates, and the misses keep coming because nobody has refilled the key yet.",
+        "Fix one: only the first request rebuilds the value, under a lock, while the others wait or are served the old value.",
+        "Fix two: refresh hot keys shortly before they expire, and add random jitter to TTLs so many keys do not expire in the same second."
+      ],
+      "visualHint": "Diagram: Users > App 1-3 > Cache and Database. The Cache gets a red 'expired' badge; a burst of 8 requests misses and continues to the Database, which shows 'CPU 100%' and fails. Replay with a Lock (lock kind) beside the Cache: one app takes the lock and queries the Database once, the others show a 'waiting' badge, the value is stored and everyone is served from the Cache.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "cdn-edge-caching",
+      "title": "CDN Edge Caching",
+      "kicker": "Delivery",
+      "summary": "How a content delivery network makes a site fast everywhere: copies of your files sit on edge servers close to users, so most requests never travel to your origin.",
+      "keyPoints": [
+        "Distance is latency: a user in Mumbai fetching an image from a server in Virginia waits hundreds of milliseconds for the round trips alone.",
+        "A CDN runs edge servers in many cities, and each user is routed to one nearby.",
+        "On a miss the edge fetches the file from your origin once and caches it according to your Cache-Control headers. Later users in that region are served locally.",
+        "The origin sees a fraction of the traffic, which also shields it from spikes.",
+        "To change a file before its TTL ends, purge it or publish it under a new versioned URL."
+      ],
+      "visualHint": "Diagram, rows: User Mumbai and User London; Edge Mumbai and Edge London (cdn kind); one Origin server in a 'us-east' group. First Mumbai request: User > Edge is a miss, Edge > Origin fetches, the edge stores 'logo.png', badge '300 ms'. Second Mumbai request: answered by the edge, badge '20 ms', Origin dimmed. The London user repeats the same two steps with its own edge.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "latency-percentiles",
+      "title": "Latency Percentiles",
+      "kicker": "Performance",
+      "summary": "Why the average response time hides your worst user experience, and how p50, p95 and p99 describe what the typical request and the unluckiest requests actually see.",
+      "keyPoints": [
+        "Ninety-five requests take 10 ms and five take 2 seconds. The average is about 110 ms, a number that no request experienced.",
+        "A percentile is a cut-off: p50 is the median, and p99 is the time that 99% of requests beat and 1% exceed.",
+        "The tail matters: one page load makes many backend calls, so a large share of users hit at least one slow call somewhere.",
+        "The slowest requests often belong to your biggest customers, who have the most data.",
+        "Alert and set targets on p95 or p99, and never average percentiles from different servers: compute them from merged histograms."
+      ],
+      "visualHint": "Diagram: Users > Service, with two boxes below: 'Fast requests', sub line '95 x 10 ms', and 'Slow requests', sub line '5 x 2 s' (red). The Service gets the badge 'avg 110 ms': red note 'no request took 110 ms'. The badge changes to 'p50 10 ms', then to 'p99 2 s', and the slow box pulses. Last scene: a Page box broadcasts to five backends, one of them slow, and the Page gets the badge '2 s'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "timeouts",
+      "title": "Timeouts",
+      "kicker": "Reliability",
+      "summary": "Why one slow dependency can freeze a whole service when calls have no time limit, and how a timeout on every network call turns an endless hang into a fast error you can handle.",
+      "keyPoints": [
+        "A network call has a third outcome besides success and error: no answer at all. The caller cannot tell slow from dead.",
+        "Without a timeout each stuck call holds a thread or connection. Enough of them and the caller has none left, even for requests that never touch the slow dependency.",
+        "A timeout bounds the wait: when it fires, the caller frees the resource and returns an error or a fallback.",
+        "Derive it from the dependency's measured p99 latency, not a round number: too long protects nothing, too short fails healthy calls."
+      ],
+      "visualHint": "Diagram: Users > Checkout > Payments and Inventory. Payments gets an amber 'slow' badge and stops answering; calls to it pile up and the Checkout badge counts 'threads 8/10', then '10/10', and a request that only needs Inventory fails. Replay with a '2 s timeout' badge on Checkout: stuck calls end in fail quickly, the thread badge stays low, and Inventory requests succeed.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "two-generals-problem",
+      "title": "The Two Generals Problem",
+      "kicker": "Reliability",
+      "summary": "Why no protocol can make two machines certain that they agree over an unreliable network: any message, including the acknowledgement, might be the one that gets lost.",
+      "keyPoints": [
+        "Two generals win only if they attack together, and they can only talk through messengers who may be captured on the way.",
+        "General A sends 'attack at dawn'. Did it arrive? A needs an acknowledgement, and then B cannot know whether that acknowledgement arrived.",
+        "Every confirmation needs its own confirmation, so no finite number of messages gives both sides certainty.",
+        "For your services: after a timeout you cannot know whether the other side did the work.",
+        "Real systems accept this and design for it with retries and operations that are safe to repeat."
+      ],
+      "visualHint": "Sequence with two actors, General A and General B. Messages: 'attack at dawn' call; 'ack' reply marked fail (lost); A self message 'did B get it?'; 'attack at dawn' again; 'ack' reply; B self message 'did A get my ack?'; 'ack of ack' call marked fail. Second scene, Client and Payment API: 'charge 50' call, the reply is lost, Client self message 'charged or not?'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "retries-with-backoff",
+      "title": "Retries with Backoff",
+      "kicker": "Reliability",
+      "summary": "How to retry a failed call without making an outage worse: wait longer after each attempt, add randomness so clients do not retry in step, and give up after a few tries.",
+      "keyPoints": [
+        "Many failures are brief: a dropped packet, an instance restarting. Trying again a moment later often just works.",
+        "But immediate retries from every client multiply the load on a service that is already struggling, and can keep it down.",
+        "Exponential backoff doubles the wait after each failure: 100 ms, 200 ms, 400 ms.",
+        "Jitter adds randomness to each wait, so thousands of clients that failed together do not all come back in the same instant.",
+        "Cap the number of attempts, and retry only errors that can succeed later and operations that are safe to repeat."
+      ],
+      "visualHint": "Diagram: Client 1-3 > Server. The Server fails briefly; all clients retry together in synchronized bursts and the Server shows 'overloaded' each time it recovers. Replay with backoff: each client carries a badge with its next wait ('100 ms', '230 ms', '410 ms'), the retries arrive one by one, the Server recovers and answers ok. A note reads 'max 3 attempts'.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "idempotency-keys",
+      "title": "Idempotency Keys",
+      "kicker": "Reliability",
+      "summary": "How a retried payment charges the customer only once: the client sends a unique key with the request, and the server remembers the key and replays its first answer for any repeat.",
+      "keyPoints": [
+        "A request times out. The client cannot know whether the server did the work, so it retries, and a naive server charges the card twice.",
+        "An operation is idempotent if doing it twice has the same effect as doing it once. 'Set balance to 50' is. 'Charge 50' is not.",
+        "The client creates one unique idempotency key per logical operation and sends the same key on every retry.",
+        "The server stores the key and the result in the same transaction as the work. If the key is already there, it returns the stored result and does nothing else."
+      ],
+      "visualHint": "Sequence with three actors: Client, Payment API, Database. Scene A, no key: 'charge 50'; API to Database 'insert charge'; reply marked fail (lost); 'charge 50' again; 'insert charge' again; reply 'ok: charged twice'. Scene B: 'charge 50, key=abc'; 'save abc + charge'; reply marked fail (lost); same call again; API to Database 'abc seen?'; reply 'yes: saved result'; API reply '200 charged once'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "circuit-breaker",
+      "title": "Circuit Breaker",
+      "kicker": "Reliability",
+      "summary": "How a service stops calling a dependency that is clearly down: after enough failures the breaker opens and calls fail instantly, then it lets a few test calls through to see whether the dependency is back.",
+      "keyPoints": [
+        "Calling a dead dependency wastes a full timeout on every request and adds load to a service that is trying to recover.",
+        "A circuit breaker counts recent failures. Closed is the normal state: calls pass through.",
+        "Past a failure threshold it opens: calls fail at once without touching the network, and the caller serves a fallback.",
+        "After a wait it goes half-open and lets a few trial calls through. Success closes it again. Failure reopens it."
+      ],
+      "visualHint": "Diagram: Users > Orders > Breaker > Recommender. The Breaker badge reads 'closed' (green) while calls pass. The Recommender fails; three sends end in fail and the badge turns red 'open': later sends stop at the Breaker with an instant fail and Orders answers with a 'fallback' label. After a note '30 s later' the badge turns amber 'half-open', one trial send succeeds, and it is 'closed' again.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "bulkheads",
+      "title": "Bulkheads",
+      "kicker": "Reliability",
+      "summary": "How to stop one failing dependency from sinking a whole service: give each dependency its own limited pool of threads or connections, so trouble in one compartment cannot drain the others.",
+      "keyPoints": [
+        "With one shared pool of workers, calls to a single slow dependency can occupy every worker, and unrelated features stop too.",
+        "A bulkhead gives each dependency, or each tenant, its own small pool with a fixed size.",
+        "When that pool is full, new calls to that dependency are rejected at once, while the other pools keep working normally.",
+        "You trade a little idle capacity for containment: the failure stays the size of one compartment."
+      ],
+      "visualHint": "Diagram: Users > API > two boxes 'Pool: payments' and 'Pool: search', each with a usage badge '1/5', then Payments service and Search service below them. Scene A, one 'Shared pool' box instead: Search turns slow, the badge reaches '10/10' and payment calls fail too. Scene B: the search pool badge climbs to '5/5' red and extra search calls fail fast, while payment calls keep passing with ok.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "token-bucket",
+      "title": "Token Bucket Rate Limiting",
+      "kicker": "Reliability",
+      "summary": "The algorithm behind most API rate limits: a bucket refills with tokens at a steady rate, each request spends one, and an empty bucket means the request is rejected with 429.",
+      "keyPoints": [
+        "A rate limit protects a service from any single client using more than its share, by accident or on purpose.",
+        "Each client gets a bucket that holds up to N tokens and is refilled at a fixed rate, for example 10 per second.",
+        "A request takes one token and passes. If the bucket is empty the request is rejected with HTTP 429 and a Retry-After hint.",
+        "Bucket size sets how large a burst is allowed. Refill rate sets the long-run average. Two numbers, two different behaviours."
+      ],
+      "visualHint": "Diagram: Client > Rate Limiter (gateway kind) > API, with a Bucket box attached to the limiter showing the badge 'tokens 5/5'. A burst of 5 requests passes and the badge counts down to '0/5'. The next two requests stop at the limiter with fail and the label '429'. A note 'refill 1 per second' appears, the badge rises to '1/5', and one more request passes.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "backpressure",
+      "title": "Backpressure",
+      "kicker": "Reliability",
+      "summary": "What should happen when a producer is faster than its consumer: instead of a buffer that grows until the process dies, the consumer's limit is pushed back upstream so the producer slows down.",
+      "keyPoints": [
+        "If work arrives faster than it is processed, the difference has to go somewhere: usually a queue in memory.",
+        "An unbounded queue hides the problem while latency grows, then the process runs out of memory and loses everything in it.",
+        "Backpressure means the queue has a limit, and when it is full the sender is made to wait or told to slow down.",
+        "The signal travels hop by hop back to the source, which can pause, drop or reject work on purpose.",
+        "TCP flow control and reactive streams work this way: the receiver says how much it can take."
+      ],
+      "visualHint": "Diagram: Producer > Queue > Consumer. The Producer sends bursts of 5 while the Consumer takes 1 at a time; the Queue badge climbs '10', '500', '9000' and the Queue fails with an 'out of memory' note. Replay with a bounded queue: badge 'size 3/3' turns amber, a dashed 'slow down' message travels from the Queue back to the Producer, its bursts shrink to 1, and the badge holds steady.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "load-shedding",
+      "title": "Load Shedding",
+      "kicker": "Reliability",
+      "summary": "Why an overloaded server that tries to serve everyone ends up serving no one, and how rejecting the excess early keeps the requests it does accept fast.",
+      "keyPoints": [
+        "Past its capacity a server slows down for everyone. Requests queue, clients time out and retry, and the server spends CPU on answers nobody is waiting for.",
+        "Load shedding rejects extra requests immediately with 503 once a limit on concurrency or queue time is reached.",
+        "A rejection costs almost nothing, so the accepted requests still finish quickly: throughput stays at capacity instead of collapsing.",
+        "Shed by priority: drop background and anonymous traffic first, keep checkout and health checks."
+      ],
+      "visualHint": "Diagram: Users > Server, the Server badge showing requests in flight. A burst of 8 arrives, the badge climbs to '200 active' (red), a note reads 'p99 30 s' and the sends fail. Replay with the Server sub line 'limit 100': of a burst of 8, five pass with ok, note 'p99 80 ms', and three bounce at once with the label '503'. Last, a 'checkout' request passes while a 'report' request is shed.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "hedged-requests",
+      "title": "Hedged Requests",
+      "kicker": "Reliability",
+      "summary": "How to cut tail latency when a replica is occasionally slow for no predictable reason: if the first answer is late, send the same request to a second replica and take whichever returns first.",
+      "keyPoints": [
+        "Most requests are fast, but a few are slow for reasons you cannot predict: a garbage-collection pause, a busy disk, a noisy neighbour.",
+        "When one user request fans out to many backends, the chance that at least one is slow becomes high, and the slowest one sets the total time.",
+        "A hedged request waits until the first copy has taken longer than about 95% of requests normally do, then sends a second copy to another replica and uses the first reply.",
+        "Only about 5% of requests reach that delay, so the extra load is small while the worst-case latency drops sharply.",
+        "Hedge only operations that are safe to run twice, and cancel the loser."
+      ],
+      "visualHint": "Sequence with three actors: Client, Replica 1, Replica 2. Messages: 'GET item 42' to Replica 1; Replica 1 self message 'GC pause'; Client self message 'no reply after 10 ms'; the same 'GET item 42' to Replica 2; reply 'item 42 (4 ms)'; async 'cancel' to Replica 1; Client self message 'done in 14 ms'. A diagram scene, Client above three replicas, adds notes 'no hedge: 900 ms' and 'hedged: 14 ms'.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "jwt-verification",
+      "title": "How a JWT Is Verified",
+      "kicker": "Security",
+      "summary": "How a service can trust a login token without calling the login server: a JWT carries the user's claims plus a signature, and anyone with the public key can check that nothing was changed.",
+      "keyPoints": [
+        "After login the auth server issues a JWT: a header, a payload of claims such as user id and expiry, and a signature over both.",
+        "The payload is only base64-encoded, not encrypted. Anyone can read it, so never put secrets in it.",
+        "Each service verifies the signature with the auth server's public key and checks expiry and audience, with no network call and no session lookup.",
+        "Change one character of the payload and the signature no longer matches, so the token is rejected.",
+        "A signed token stays valid until it expires, so keep lifetimes short and renew with refresh tokens."
+      ],
+      "visualHint": "Diagram: Client on top; Auth Server (key kind) beside it; Orders API and Billing API below, each with a 'public key' badge. The Client sends 'login' to the Auth Server and gets a 'JWT' back. Orders API receives the JWT and gets a green 'signature ok' badge; the same token works at Billing API. A token edited to 'role: admin' gets a red 'invalid' badge and a fail '401'.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "oauth-authorization-code",
+      "title": "OAuth 2.0 Code Flow",
+      "kicker": "Security",
+      "summary": "How an app gets access to your data on another service without ever seeing your password: it receives a one-time code through your browser and exchanges it for an access token on a back channel.",
+      "keyPoints": [
+        "OAuth separates four roles: you, the app that wants access, the authorization server that knows you, and the API that holds your data.",
+        "The app redirects your browser to the authorization server. You log in and approve there, so the app never handles your password.",
+        "The server redirects back with a short-lived authorization code, which is useless by itself.",
+        "The app exchanges the code for an access token directly with the server, adding the PKCE verifier that proves it is the app that started the flow.",
+        "The app calls the API with that token, which carries limited scopes and an expiry."
+      ],
+      "visualHint": "Sequence with four actors: Browser, App, Auth Server (key kind), API. Messages: App to Browser 'redirect to login'; Browser to Auth Server 'login + consent'; Auth Server to Browser 'code=abc'; Browser to App 'code=abc'; App to Auth Server 'code + verifier'; reply 'access token'; App to API 'GET /photos + token'; reply '200 photos'. Only the second arrow ever carries the password.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "mutual-tls",
+      "title": "Mutual TLS",
+      "kicker": "Security",
+      "summary": "How services inside a network prove their identity to each other: with mutual TLS the client presents a certificate too, so both ends of every connection are authenticated as well as encrypted.",
+      "keyPoints": [
+        "In ordinary TLS only the server shows a certificate. Inside a data centre that means any process that can reach a service can call it.",
+        "With mutual TLS the server also asks for the client's certificate and checks that the organisation's own certificate authority issued it.",
+        "Each service gets a short-lived certificate naming its identity, so the server knows exactly which service is calling and can apply rules to it.",
+        "Certificates are issued and rotated automatically, often by a proxy that runs beside each service, so application code never handles keys."
+      ],
+      "visualHint": "Diagram: Internal CA (key kind) on top; Orders and Payments below; a hidden Unknown box. The CA sends 'cert: orders' and 'cert: payments' and both get a green 'cert' badge. Orders sends 'hello' to Payments, certificates cross both ways, and the edge turns green: note 'both verified'. The Unknown box appears, connects without a certificate and gets a fail 'rejected'.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "webhook-signatures",
+      "title": "Webhook Signatures",
+      "kicker": "Security",
+      "summary": "How your server knows a webhook really came from the payment provider: the sender signs the body with a shared secret using HMAC, and you recompute the signature before trusting any field.",
+      "keyPoints": [
+        "A webhook endpoint is a public URL, so a 'payment succeeded' event must be verified before you act on it.",
+        "You and the provider share a secret. The provider computes an HMAC of the raw request body with it and sends the result in a header.",
+        "Your server computes the same HMAC over the raw bytes it received and compares in constant time. A match proves the sender knows the secret and the body is unchanged.",
+        "A timestamp inside the signed data lets you reject old requests, so a recorded webhook cannot be replayed later."
+      ],
+      "visualHint": "Sequence with three actors: Provider, Your Server, Stranger. Messages: Provider self message 'HMAC(body, secret)'; Provider to Your Server 'event + signature'; Your Server self message 'recompute HMAC'; self message 'match: accept'; reply '200'. Scene B: the Stranger posts 'event, bad signature'; Your Server self message 'recompute HMAC', then 'mismatch: reject'; its reply '401' is marked fail.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "context-window",
+      "title": "Context Window Management",
+      "kicker": "AI Agents",
+      "summary": "Why long agent sessions get slow and lose track: everything the model knows must fit in a fixed token window that is re-sent on every turn, and what agents do when it fills up.",
+      "keyPoints": [
+        "A model has no memory between calls. Each request must include the instructions, the tools and the whole conversation so far.",
+        "The context window is a hard limit on that input, counted in tokens. Tool results, such as a big file or a long API response, fill it fastest.",
+        "A fuller window costs more and answers more slowly, and the model pays less attention to details buried in the middle.",
+        "Agents manage it by clearing old tool results, summarizing earlier turns into a short note, called compaction, and writing facts to files they can read again.",
+        "Sub-agents help too: each explores in its own window and returns only a summary."
+      ],
+      "visualHint": "Diagram: an Agent beside a 'Context window' group of four boxes: System + tools, History, Tool results, New message. The Agent's badge climbs '20% full', '60% full', '95% full' (red) as rows are stored in Tool results. A 'compact' message relabels History as 'Summary', Tool results gets a 'cleared' badge, the badge falls to '30% full', and a Notes box (file kind) outside the group stores a row.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "prompt-caching",
+      "title": "Prompt Caching",
+      "kicker": "LLM Infra",
+      "summary": "How LLM providers make repeated prompts cheaper and faster: the unchanged start of your prompt is processed once and reused, as long as the next request begins with exactly the same tokens.",
+      "keyPoints": [
+        "Agents re-send the same long system prompt and tool definitions on every turn, and normally pay to process them again each time.",
+        "With prompt caching the provider keeps the processed state of a prompt prefix. A later request that starts with the identical prefix skips that work.",
+        "Cached input tokens are billed at a fraction of the normal price, and the response starts sooner.",
+        "Matching is exact and starts at the first token: changing anything early, even a timestamp in the system prompt, invalidates everything after it.",
+        "So order the prompt from stable to changing: tools, system prompt, documents, then the conversation. A cached prefix also expires after a short time without use, minutes by default."
+      ],
+      "visualHint": "Sequence with three actors: App, LLM API, Prompt Cache. Request 1: 'tools+system+Q1' call; API to Cache 'lookup prefix', fail reply 'miss'; API self message 'process 10k tokens'; API to Cache 'store prefix'. Request 2: 'tools+system+Q2'; lookup, reply 'hit: 9.5k cached'; fast reply to the App. Second scene, with an edited system prompt: the lookup gets a fail reply 'miss: prefix changed'.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "token-rate-limiting",
+      "title": "Token Rate Limiting",
+      "kicker": "LLM Infra",
+      "summary": "Why counting requests is the wrong limit for LLM traffic: one call can cost a thousand times more than another, so providers and gateways meter tokens per minute, and must do it before the real cost is known.",
+      "keyPoints": [
+        "A requests-per-minute limit treats a 50-token question and a 100,000-token document the same, though the second uses thousands of times the compute.",
+        "LLM providers therefore also limit tokens per minute, often separately for input and output, and answer 429 with a retry-after time when you exceed them.",
+        "The catch: output length is unknown when the request arrives. A limiter reserves an estimate, the input tokens plus the maximum output, from a token bucket.",
+        "When the response finishes, it reads the actual usage and refunds the difference.",
+        "A shared gateway keeps one bucket per team or user, so a single batch job cannot use up the whole organisation's quota."
+      ],
+      "visualHint": "Diagram: Team A and Team B apps > LLM Gateway > Model Provider (llm kind), with bucket boxes 'A: 100k TPM' and 'B: 100k TPM' beside the gateway. A small request passes and bucket A's badge dips. A large one shows a note 'reserve 60k'; afterwards a dashed 'refund 15k' message raises the badge. A burst from Team A empties its bucket and stops with a fail '429', while Team B's request passes.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "llm-gateway",
+      "title": "LLM Gateway",
+      "kicker": "LLM Infra",
+      "summary": "Why teams put one internal service between their apps and every model provider: it holds the API keys, routes each call to a model, falls back when a provider fails, and records who spent what.",
+      "keyPoints": [
+        "Without a gateway every app holds provider keys and writes its own retries, and nobody can say what the company spends on tokens.",
+        "An LLM gateway is an API gateway for model calls: apps call one internal endpoint, and only the gateway holds the provider keys.",
+        "It routes by model name or policy, and when a provider answers 429 or 5xx it retries on a second provider or region.",
+        "It logs tokens, cost and latency per team, enforces budgets and rate limits, and can apply caching and safety filters in one place.",
+        "Every call passes through it, so it must stream responses without buffering and run as several instances."
+      ],
+      "visualHint": "Diagram, rows: Chatbot, Agent, Batch Job; LLM Gateway with a Usage DB beside it; Provider A, Provider B and Self-hosted (llm kind). Only the gateway has a 'keys' badge. A request routes to Provider A, which fails with '429'; the gateway sends it again to Provider B and gets ok. A 'usage' row per team is stored in the Usage DB. A red 'over budget' badge stops the Batch Job's next request.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "text-embeddings",
+      "title": "Text Embeddings",
+      "kicker": "LLM Infra",
+      "summary": "How computers search by meaning instead of by keyword: an embedding model turns any text into a list of numbers, and texts that mean similar things end up close together.",
+      "keyPoints": [
+        "Keyword search fails when the words differ: 'reset my password' and 'cannot log in' share no terms but mean nearly the same.",
+        "An embedding model maps a piece of text to a vector: a fixed-length list of numbers, typically several hundred to a few thousand of them.",
+        "The model is trained so that texts with similar meaning get vectors that point in similar directions.",
+        "Similarity is then plain arithmetic: the cosine of the angle between two vectors. Close to 1 means closely related.",
+        "To search, embed the query with the same model and find the stored vectors nearest to it."
+      ],
+      "visualHint": "Diagram, rows: text boxes 'reset password', 'cannot log in', 'pizza recipe'; Embedder (llm kind); Vector Store (database kind). Each text travels into the Embedder and a row like '[0.12, -0.40..]' is stored. The first two texts are highlighted in one colour, note 'similarity 0.91'; the third in another, note '0.08'. A Query box 'forgot login' is then embedded and the two nearest texts pulse.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "vector-index-hnsw",
+      "title": "Vector Indexes (HNSW)",
+      "kicker": "LLM Infra",
+      "summary": "How a vector database finds the nearest neighbours among millions of embeddings in milliseconds: instead of comparing against every vector, it walks a layered graph that gets closer with each hop.",
+      "keyPoints": [
+        "Exact nearest-neighbour search compares the query with every stored vector: fine for thousands, far too slow for hundreds of millions.",
+        "An HNSW index links each vector to a handful of its nearest neighbours, forming a graph, with sparse upper layers of long-range links.",
+        "A search enters at the top layer, hops to whichever neighbour is closer to the query, then drops a layer and repeats with finer steps.",
+        "It compares the query with a tiny fraction of the stored vectors. The answer is approximate: it usually, not always, contains the true nearest ones.",
+        "Tuning trades recall against speed and memory."
+      ],
+      "visualHint": "Diagram, rows as graph layers: a Query box; Layer 2 with two nodes; Layer 1 with four; Layer 0 with four. Edges join neighbours in a row; dashed edges join a node to the row below. A message enters the top row, hops to the closer node, drops down, hops twice along the middle row, drops again and lands on a bottom node with a green 'nearest' badge. Unvisited nodes are dim; note 'visited 6 of 10'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "retrieval-augmented-generation",
+      "title": "How RAG Works",
+      "kicker": "AI Agents",
+      "summary": "How retrieval-augmented generation lets a model answer from your documents: relevant chunks are fetched from a vector index at question time and placed in the prompt, so the model reads before it writes.",
+      "keyPoints": [
+        "A model only knows its training data. It has never seen your wiki, and it tends to guess rather than say so.",
+        "Ahead of time, documents are split into chunks, each chunk is embedded, and the vectors go into an index.",
+        "At question time the question is embedded, the nearest chunks are retrieved, and they are inserted into the prompt as context.",
+        "The model answers from that context and can cite the chunks it used, so the answer can be checked.",
+        "The answer is only as good as the retrieval: the wrong chunks produce a confident wrong answer."
+      ],
+      "visualHint": "Diagram, two rows. Indexing row: Documents (file kind) > Chunker > Embedder > Vector Index (database kind), chunk rows stored in it. Query row: User > App > LLM. The question travels User > App > Vector Index, which returns 'top 3 chunks'; App > LLM carries 'prompt+chunks'; the answer returns to the User with a badge 'cites doc 2'. The indexing row is dimmed while the query runs.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "b-tree-index",
+      "title": "B-Tree Indexes",
+      "kicker": "Databases",
+      "summary": "Why a query on an indexed column takes milliseconds on a billion-row table: a B-tree is a sorted, shallow tree of pages, so the database reads three or four pages instead of scanning every row.",
+      "keyPoints": [
+        "Without an index, finding one user by email means reading every row: a full table scan.",
+        "A B-tree index keeps the column's values sorted in pages. The root points to ranges, those pages point to narrower ranges, and leaf pages point to the rows.",
+        "Each page holds hundreds of keys, so the tree is only three or four levels deep even for billions of rows.",
+        "The leaves are sorted and linked, so the same index answers range queries and ORDER BY.",
+        "Every index must be updated on each write and takes disk space, so index what you query, not everything."
+      ],
+      "visualHint": "Diagram as a tree, rows: a Root page 'A-M | N-Z'; inner pages 'A-F | G-M' and 'N-S | T-Z'; four Leaf pages; a Users table (database kind). First a red burst hits the table directly, badge '1M rows read'. Then a lookup labelled 'priya@' travels Root > left inner page > one leaf > the table, highlighted green, badge '3 pages read'. Finally two neighbouring leaves pulse for a range query.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "acid-transactions",
+      "title": "ACID Transactions",
+      "kicker": "Databases",
+      "summary": "What a database transaction promises, shown with one bank transfer: all of its writes happen or none do, declared rules hold, other transactions never see it half done, and a committed change survives a crash.",
+      "keyPoints": [
+        "A transfer is two writes: take 100 from Asha, add 100 to Ravi. A crash between them would destroy money.",
+        "Atomicity: the transaction commits as a whole or rolls back as a whole. There is no half-done state.",
+        "Consistency: rules you declared, such as 'a balance cannot go below zero', hold before and after.",
+        "Isolation: another transaction never sees Asha debited while Ravi is not yet credited.",
+        "Durability: once the database says 'committed', the change survives a power cut, because it reached disk first."
+      ],
+      "visualHint": "Sequence with three actors: App, Database, Other Reader. Scene A: 'BEGIN'; 'Asha -100'; 'Ravi +100' marked fail (the App crashed before sending it); Database self message 'rollback: Asha +100'. Scene B: 'BEGIN'; 'Asha -100'; Other Reader asks 'total?' and gets the reply 'old total'; 'Ravi +100'; 'COMMIT'; Database self message 'flush to disk'; reply 'committed'.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "isolation-levels",
+      "title": "Isolation Levels",
+      "kicker": "Databases",
+      "summary": "What can go wrong when two transactions run at the same time, and how the isolation level you choose decides which of those surprises the database prevents and what it costs in waiting and retries.",
+      "keyPoints": [
+        "Running transactions one at a time is always correct but too slow, so databases interleave them, and interleaving creates anomalies.",
+        "Read committed, a common default, never shows uncommitted data, but two reads in the same transaction can return different values.",
+        "Repeatable read, implemented as snapshot isolation in many databases, gives each transaction one frozen view of the data for its whole duration.",
+        "Serializable guarantees the result equals some one-at-a-time order. The database blocks or aborts transactions to keep that promise.",
+        "Stronger levels mean more waiting and more retries, so choose per transaction."
+      ],
+      "visualHint": "Sequence with three actors: Txn 1, Database, Txn 2. Scene A (read committed): Txn 1 'read stock', reply '5'; Txn 2 'set stock = 0', then 'COMMIT'; Txn 1 'read stock' again, reply '0: it changed'. Scene B (snapshot): the same messages, but the second reply is '5 (snapshot)'. Scene C (serializable): both send 'buy last item'; one gets the reply 'committed', the other a fail reply 'abort: retry'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "mvcc",
+      "title": "MVCC: Readers Don't Block",
+      "kicker": "Databases",
+      "summary": "How a database lets a long report run while writes continue: instead of overwriting a row it keeps several versions, and each transaction reads the versions that existed when it started.",
+      "keyPoints": [
+        "With plain locks a reader blocks writers and a writer blocks readers. One slow report can stall the whole app.",
+        "Under multi-version concurrency control an update does not overwrite: it adds a new version of the row tagged with the writer's transaction id.",
+        "Each transaction reads from a snapshot: it sees only versions committed before it began and ignores newer ones.",
+        "So readers never wait for writers and writers never wait for readers. Only two writers to the same row conflict.",
+        "Versions that no running transaction can still see are removed later by a cleanup process, called vacuum in PostgreSQL."
+      ],
+      "visualHint": "Diagram: Report, Writer and New Reader on top; below, a 'Row: price' group with version boxes 'v1 = 10', 'v2 = 12', 'v3 = 15' (v2, v3 hidden). The Report's edge to v1 is highlighted. The Writer sends an update and v2 appears, then v3, while the Report still reads v1 with ok. The New Reader's request goes to v3. When the Report is done, v1 and v2 are dimmed: note 'vacuum removes old versions'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "optimistic-locking",
+      "title": "Optimistic Locking",
+      "kicker": "Databases",
+      "summary": "How to stop two users overwriting each other's edits without holding locks: each row carries a version number, and an update only succeeds if the version is still the one you read.",
+      "keyPoints": [
+        "Two people load the same record, both edit, both save. The second save silently erases the first: a lost update.",
+        "Pessimistic locking prevents this by locking the row on read, which blocks everyone else for as long as the user thinks.",
+        "Optimistic locking adds a version column. You read version 7, and your update says 'where version = 7' and sets it to 8.",
+        "If someone saved first, the version is already 8, your update matches zero rows, and you reload and retry.",
+        "It suits workloads where conflicts are rare. When they are frequent, the retries cost more than a lock would."
+      ],
+      "visualHint": "Sequence with three actors: Editor A, Database, Editor B. Messages: A 'read doc', reply 'title, v7'; B 'read doc', reply 'title, v7'; A 'UPDATE where v=7', reply 'ok, now v8'; B 'UPDATE where v=7', fail reply '0 rows: conflict'; B 'read doc' again.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "write-ahead-log",
+      "title": "Write-Ahead Log",
+      "kicker": "Storage Engines",
+      "summary": "How a database survives a crash in the middle of a write: every change is first appended to a log file on disk and only then acknowledged, so after a restart the database replays the log to recover.",
+      "keyPoints": [
+        "Updating data pages in place is slow random I/O, and a crash halfway leaves a page half-written.",
+        "The rule of write-ahead logging: before changing any data page, append a record of the change to the log and flush it to disk.",
+        "Appending is sequential and fast, so the commit can be acknowledged as soon as the log record is safe. The pages are updated later in the background.",
+        "After a crash the database reads the log from the last checkpoint and redoes every committed change that had not reached the pages.",
+        "The same log is what replicas and change-data-capture tools read."
+      ],
+      "visualHint": "Log with two lanes: 'WAL on disk' and 'Data pages'. Append 'x=1' to the WAL lane and commit position 1; a replicate step later copies it to the Data pages lane. Append 'y=2' and 'z=3' to the WAL only, commit position 3, then the Data pages lane fails with a note 'crash'. On recover, a replicate step copies the two missing entries from the WAL with a note 'replay from checkpoint'.",
+      "visuals": [
+        "log"
+      ]
+    },
+    {
+      "id": "lsm-tree",
+      "title": "LSM Trees",
+      "kicker": "Storage Engines",
+      "summary": "How write-heavy databases such as Cassandra and RocksDB take in huge write volumes: they never update files in place, but buffer writes in memory and flush them to disk as sorted, immutable files.",
+      "keyPoints": [
+        "A B-tree updates pages in place, which means random disk writes. An LSM tree turns every write into a sequential one.",
+        "A write is appended to the write-ahead log and inserted into the memtable, a sorted structure in memory. That is all, so writes are very fast.",
+        "When the memtable is full it is written to disk in one pass as an SSTable: a sorted file that is never modified again.",
+        "A read checks the memtable first, then the SSTables from newest to oldest, and the first match wins.",
+        "A read may touch several files, which is the price of cheap writes."
+      ],
+      "visualHint": "Diagram, rows: Client; a 'Memory' group with Memtable; a 'Disk' group with WAL (file kind) and SSTable 3, SSTable 2, SSTable 1 (file kind, SSTable 3 hidden). Writes travel Client > WAL and Client > Memtable, rows are stored in the Memtable until a 'full' badge appears; a 'flush' message makes SSTable 3 appear. A read of 'k7' checks Memtable (miss), SSTable 3 (miss), SSTable 2 (ok, green).",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "sstable-compaction",
+      "title": "SSTable Compaction",
+      "kicker": "Storage Engines",
+      "summary": "Why an LSM database keeps rewriting its own files in the background: compaction merges sorted files, keeps only the newest value of each key and drops deleted data, so reads stay fast and disk use stays bounded.",
+      "keyPoints": [
+        "SSTables are immutable, so an update just writes a newer value in a newer file, and a delete writes a marker called a tombstone.",
+        "Over time the same key lives in many files. Reads must check them all, and dead data wastes disk.",
+        "Compaction merge-sorts several SSTables into one new file, keeping the latest version of each key and dropping keys covered by an old enough tombstone.",
+        "The old files are then deleted, so reads touch fewer files.",
+        "Compaction competes with live traffic for disk and CPU. If it falls behind, reads slow down and space runs out."
+      ],
+      "visualHint": "Log with three lanes: 'SSTable old', 'SSTable new' and 'Merged'. The old lane receives 'a=1', 'b=1', 'c=1'; the new lane receives 'a=2', 'c=DEL', 'd=1'. Then the Merged lane is appended one entry at a time: 'a=2' with a note 'newest a wins', 'b=1', nothing for c with a note 'tombstone drops c', then 'd=1'. Finally the two source lanes fail (turn red) with a note 'old files deleted'.",
+      "visuals": [
+        "log"
+      ]
+    },
+    {
+      "id": "bloom-filters",
+      "title": "Bloom Filters",
+      "kicker": "Storage Engines",
+      "summary": "A tiny in-memory structure that answers 'is this key definitely not here?' without touching disk: it can give a false 'maybe' but never a false 'no', which lets a database skip most useless file reads.",
+      "keyPoints": [
+        "Looking up a key that does not exist is the worst case for an LSM tree: every file would have to be checked on disk to be sure.",
+        "A Bloom filter is a bit array plus a few hash functions. Adding a key sets the bits at its hash positions.",
+        "To test a key, check those bits. If any bit is 0, the key was definitely never added.",
+        "If all are 1 the answer is only 'maybe', because other keys could have set them. That false-positive rate is tunable: about 1% at 10 bits per key.",
+        "It cannot list or delete keys, but it saves a disk read almost every time the answer is no."
+      ],
+      "visualHint": "Diagram, rows: a Key box; hash boxes h1 and h2; four bit boxes labelled '0' in a 'Bit array' group; an SSTable (file kind). Add 'cat': both hashes fire and bits 1 and 3 are set to '1' (green). Test 'dog': bits 2 and 3, bit 2 is still '0', red note 'definitely not here', the SSTable stays dim. Test 'owl', never added: bits 1 and 3, both '1', amber note 'maybe', and the SSTable is read for nothing.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "leader-follower-replication",
+      "title": "Leader-Follower Replication",
+      "kicker": "Replication",
+      "summary": "The standard way to keep copies of a database on several machines: one leader accepts every write and streams its change log to followers, which apply it in the same order and serve reads.",
+      "keyPoints": [
+        "A single database server is one disk failure away from data loss, and it has to answer every read alone.",
+        "With leader-follower replication all writes go to one node, the leader, which appends them to its log.",
+        "Followers receive that log as a stream and apply the same changes in the same order, so they end up with the same data.",
+        "Reads can go to any follower, which multiplies read capacity. Writes have a single home, so they never conflict.",
+        "If the leader dies, a follower that has the log can take over."
+      ],
+      "visualHint": "Log with three lanes: Leader, Follower 1, Follower 2. Entries 'x=1', 'y=2', 'z=3' are appended to the Leader one by one, each followed by a replicate step to both followers and an advancing commit position. A second, diagram scene: App with a 'writes' edge to the Leader and 'reads' edges to both followers, and read bursts fanning out to the followers.",
+      "visuals": [
+        "log",
+        "diagram"
+      ]
+    },
+    {
+      "id": "sync-vs-async-replication",
+      "title": "Sync vs Async Replication",
+      "kicker": "Replication",
+      "summary": "The choice a replicated database makes on every write: wait for a follower to confirm before answering, which is safe but slower, or answer immediately and risk losing the newest writes if the leader dies.",
+      "keyPoints": [
+        "The question is when the leader may tell the client 'committed'.",
+        "Asynchronous: the leader answers once its own disk has the write and ships it to followers afterwards. Fast, but a leader crash can lose writes that were already acknowledged.",
+        "Synchronous: the leader waits until a follower confirms it has the write. Nothing acknowledged is lost, but every write pays the follower's round trip.",
+        "If every follower must confirm, one slow or dead follower stalls all writes.",
+        "The usual middle ground is semi-synchronous: wait for one follower, or a majority, and let the rest lag."
+      ],
+      "visualHint": "Sequence with three actors: Client, Leader, Follower. Scene A (async): 'write x' call; Leader reply 'ok' at once; Leader to Follower 'replicate x' marked fail (the Leader crashed first); Follower self message 'never received x'. Scene B (sync): 'write x' call; 'replicate x' call; Follower reply 'ack'; only then Leader reply 'ok'. A log scene with Leader and Follower lanes works too.",
+      "visuals": [
+        "sequence",
+        "log"
+      ]
+    },
+    {
+      "id": "replication-lag",
+      "title": "Replication Lag",
+      "kicker": "Replication",
+      "summary": "Why you sometimes save a change and then do not see it: your read went to a follower that has not received the write yet, and how reading your own writes from the leader fixes it.",
+      "keyPoints": [
+        "With asynchronous replication, followers are always a little behind the leader: usually milliseconds, sometimes seconds under load.",
+        "A user updates their profile, the write goes to the leader, the page reloads from a follower, and the old value appears.",
+        "Read-your-writes consistency fixes the confusing case: after a user writes, send that user's reads to the leader for a short time.",
+        "A finer version: remember the log position of the user's last write and read only from a follower that has reached it.",
+        "Other users may still see the old value for a moment, which is usually acceptable."
+      ],
+      "visualHint": "Log with two lanes, Leader and Follower. Both hold 'n=A'. A write appends 'n=B' to the Leader only; the read pointer lands on the Follower's last entry, still 'n=A', with an amber note 'stale read: lag 2 s'. A replicate step then copies the entry across. Replay: after the write, the read pointer is placed on the Leader lane's new entry, with a green note 'read your own write'.",
+      "visuals": [
+        "log",
+        "diagram"
+      ]
+    },
+    {
+      "id": "database-failover",
+      "title": "Database Failover",
+      "kicker": "Replication",
+      "summary": "What happens when the leader database dies: the system has to notice, choose the most up-to-date follower, promote it, and point every client at the new leader, and each of those steps can go wrong.",
+      "keyPoints": [
+        "A dead leader means no writes at all, so recovery has to be automatic and fast.",
+        "Step one is detection: a monitor stops receiving heartbeats and, after a timeout, declares the leader dead.",
+        "Step two is promotion: the follower with the most complete log becomes the new leader, and the others start following it.",
+        "Step three is rerouting: clients find the new leader through a proxy, DNS or a registry.",
+        "Two dangers: writes the old leader never replicated are gone, and if the old leader comes back it must be stopped from accepting writes."
+      ],
+      "visualHint": "Diagram, rows: App; Proxy with a Monitor beside it; Leader, Follower 1 and Follower 2, the followers fed by dashed 'replicate' edges. Badges read 'pos 100', 'pos 100', 'pos 97'. The Leader fails and the Monitor's heartbeats get no answer. Follower 1 is set to 'Leader' with a green 'promoted' badge and writes travel App > Proxy > Follower 1. The old leader recovers and gets a red 'fenced' badge.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "multi-leader-replication",
+      "title": "Multi-Leader Replication",
+      "kicker": "Replication",
+      "summary": "What you gain and what breaks when more than one node accepts writes: users in every region write locally and fast, but two leaders can change the same record at the same moment and must settle the conflict.",
+      "keyPoints": [
+        "With one leader, users far away pay a long round trip on every write, and losing that region stops all writes.",
+        "Multi-leader replication puts a leader in each region. Each accepts writes locally and replicates to the others asynchronously.",
+        "The new problem: two users edit the same row in different regions before either change has replicated. Both writes succeeded, and they disagree.",
+        "The conflict must be resolved so that all leaders end with the same value: keep the latest timestamp, merge the values, or ask the application.",
+        "Avoid conflicts where you can by routing all writes for one record to the same leader."
+      ],
+      "visualHint": "Diagram: groups 'Mumbai' and 'Frankfurt', each with a User, an App and a Leader database; a both-way 'replicate' edge joins the leaders. A local write in each region returns ok, note '5 ms'. Then both users write the same key: one leader stores 'title=A', the other 'title=B'; the replication messages cross and both leaders get a red 'conflict' badge. Note 'last write wins: title=B'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "quorum-reads-and-writes",
+      "title": "Quorum Reads and Writes",
+      "kicker": "Replication",
+      "summary": "How leaderless, Dynamo-style databases such as Cassandra read and write with no leader at all: write to several replicas, read from several, and choose the numbers so that every read overlaps the latest write.",
+      "keyPoints": [
+        "In a leaderless system any replica accepts writes, and a coordinator sends each write to all N replicas of the key.",
+        "A write succeeds once W replicas confirm it. A read asks R replicas and takes the value with the newest version.",
+        "If W + R is greater than N, the replicas you read from must include at least one that has the latest write.",
+        "With N=3, W=2, R=2 the system keeps working when any one replica is down.",
+        "When a read spots a stale replica it writes the newer value back to it: read repair."
+      ],
+      "visualHint": "Diagram: Client on top, Coordinator below it, replicas A, B, C in a row. A write 'x=2' is broadcast to all three; A and B answer ok and store it, C is failed and keeps 'x=1'; badge 'W=2 reached'. C recovers. A read is broadcast to B and C: B returns 'x=2 v2', C returns 'x=1 v1'; B is highlighted green as newest and a 'repair' message carries x=2 to C. Note 'W + R > N'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "merkle-trees",
+      "title": "Merkle Trees",
+      "kicker": "Replication",
+      "summary": "How two replicas holding billions of rows find the few that differ without sending all the data: they compare a tree of hashes from the top down and only descend where the hashes disagree.",
+      "keyPoints": [
+        "Replicas drift apart: a node was down during a write, or a message was lost. Comparing every row to find the differences would take hours.",
+        "A Merkle tree hashes each range of rows into a leaf, then hashes pairs of hashes upward until one root hash summarises everything.",
+        "Two replicas compare root hashes. Equal roots mean identical data, proven with one tiny message.",
+        "If the roots differ, they compare the children and follow only the branches that differ, down to the exact ranges that need syncing.",
+        "Cassandra and other Dynamo-style stores repair replicas this way in the background. Git and blockchains rely on the same structure."
+      ],
+      "visualHint": "Diagram, rows: Replica B (database kind) beside a Root hash box; inner hashes H1 and H2; four leaves 'rows 0-25' to 'rows 75-100'. The tree is Replica A's. Replica B's root is compared with Root: red, they differ. H1 is compared: green, equal, and its two leaves are dimmed. H2: red. Its leaves: one green, one red. A 'sync 75-100' message goes to Replica B. Note '5 hashes compared, 1 range sent'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "database-sharding",
+      "title": "Database Sharding",
+      "kicker": "Partitioning",
+      "summary": "What to do when one database can no longer hold the data or take the writes: split the rows across several databases by a shard key, so each one stores and serves only a part.",
+      "keyPoints": [
+        "Replicas add read capacity, but every replica still stores all the data and every write still goes through one leader.",
+        "Sharding splits the data itself: each shard is a separate database holding a subset of the rows.",
+        "A shard key, for example the user id, decides where a row lives. A query that includes the key goes to exactly one shard.",
+        "Storage and write throughput now grow by adding shards.",
+        "The cost: queries across shards, joins and transactions become hard, and a badly chosen key is painful to change later."
+      ],
+      "visualHint": "Diagram. Scene A: App > one Database with a red 'disk 98%' badge. Scene B: App > Router > Shard 1, Shard 2, Shard 3 (database kind) with sub lines 'users A-H', 'users I-P', 'users Q-Z'. Writes for 'asha', 'kiran' and 'zoya' each travel through the Router to a different shard and are stored there. A read 'user = kiran' goes to Shard 2 only, while the other two shards are dimmed.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "range-vs-hash-partitioning",
+      "title": "Range vs Hash Partitioning",
+      "kicker": "Partitioning",
+      "summary": "The two basic ways to decide which shard a key belongs to: sorted key ranges, which keep neighbours together for range scans, or a hash of the key, which spreads load evenly but scatters neighbours.",
+      "keyPoints": [
+        "Range partitioning gives each shard a continuous span of keys, like the volumes of an encyclopedia.",
+        "Keys that sort together live together, so 'all orders from March' is one efficient scan on one shard.",
+        "Its weakness is skew: keys that arrive in order, such as timestamps, all land on the last shard.",
+        "Hash partitioning runs the key through a hash function and uses the result to pick the shard, which spreads even sequential keys evenly.",
+        "The cost is that neighbours are scattered: a range query has to ask every shard."
+      ],
+      "visualHint": "Diagram: App > Router > three shards. Scene A (range): shard sub lines 'Jan-Apr', 'May-Aug', 'Sep-Dec'; a burst of today's writes all goes to the third shard, which gets an amber 'hot' badge; a 'March orders' query goes to the first shard only. Scene B (hash): the Router is relabelled 'hash(key)'; the same writes fan out evenly, and the 'March orders' query is broadcast to all three shards.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "consistent-hashing",
+      "title": "Consistent Hashing",
+      "kicker": "Partitioning",
+      "summary": "How to spread keys over servers so that adding or removing one server moves only a small share of the keys, instead of reshuffling nearly everything the way 'hash mod N' does.",
+      "keyPoints": [
+        "With 'hash(key) mod N', going from 3 servers to 4 changes the answer for most keys: nearly the whole cache or dataset has to move.",
+        "Consistent hashing places servers and keys on the same circle of hash values.",
+        "A key belongs to the first server you meet walking clockwise from the key's position.",
+        "When a server joins, it takes only the keys between itself and the previous server. When one leaves, only its keys move, to the next server.",
+        "On average only one key in N moves per change."
+      ],
+      "visualHint": "Ring with three nodes, Cache A, B and C, spaced around it, and six keys. Place the keys: each walks clockwise to its owner. Light up the arc one node owns. Add a hidden fourth node D between two others: only the keys in its arc move to it, note 'only 1 of 6 keys moved'. Remove node B: only B's keys walk on to the next node. Close with a note 'hash % N moves almost all'.",
+      "visuals": [
+        "ring"
+      ]
+    },
+    {
+      "id": "virtual-nodes",
+      "title": "Virtual Nodes",
+      "kicker": "Partitioning",
+      "summary": "Why plain consistent hashing spreads load unevenly, and how giving each physical server many positions on the ring evens it out and softens the blow when a server leaves.",
+      "keyPoints": [
+        "With one ring position per server the arcs have random sizes: one server can own half the ring while another owns a sliver.",
+        "When a server dies, its whole arc falls onto a single neighbour, which may then be overloaded as well.",
+        "Virtual nodes give every server many positions scattered around the ring, often a hundred or more.",
+        "Many small arcs average out, so each server owns close to its fair share, and a dead server's load is split among all the others.",
+        "A bigger machine can simply be given more virtual nodes."
+      ],
+      "visualHint": "Ring. Scene A: nodes A, B, C bunched at about 10, 60 and 110 degrees; the arc from 110 round to 10 is lit red, because A owns over two thirds of the ring, and most of eight placed keys walk to A. Scene B: six positions in the order A1, B1, C1, B2, A2, C2, coloured by owner; the same keys spread evenly. Remove A1 and A2: A1's keys go to B1, A2's to C2; note 'load shared, not dumped on one'.",
+      "visuals": [
+        "ring"
+      ]
+    },
+    {
+      "id": "hot-partitions",
+      "title": "Hot Partitions",
+      "kicker": "Partitioning",
+      "summary": "Why a perfectly even hash can still leave one shard overloaded: when a single key, such as a celebrity's account, receives a huge share of the traffic, everything for that key lands on the same partition.",
+      "keyPoints": [
+        "Hashing spreads keys evenly, not traffic. All requests for one key go to one partition by definition.",
+        "If one key is a thousand times busier than the rest, a celebrity's account or a viral product, its partition is overloaded while the others idle.",
+        "Adding shards does not help: the hot key still lives on exactly one of them.",
+        "The fixes work on the key: split it by appending a small random suffix, so its writes spread over several partitions, and merge on read.",
+        "Or isolate it: cache it aggressively, or move known hot keys to dedicated capacity."
+      ],
+      "visualHint": "Diagram: Clients > Router > Partition 1, 2, 3 and a hidden Partition 4, each with a load badge. Ordinary keys fan out evenly ('20%' each). A burst of 8 messages labelled 'celebrity' all goes to Partition 2, whose badge climbs to '95%' red. Partition 4 appears and the burst still goes only to Partition 2. Fix: the key becomes 'celebrity#1..3' and the burst splits over three partitions.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "scatter-gather-queries",
+      "title": "Scatter-Gather Queries",
+      "kicker": "Partitioning",
+      "summary": "What a sharded database does when a query does not include the shard key: it must ask every shard and merge the answers, so the query is only as fast as the slowest shard.",
+      "keyPoints": [
+        "Sharding by user id makes 'orders for user 42' a one-shard query. But 'orders containing product 7' could be anywhere.",
+        "Each shard indexes only its own rows, so the router sends the query to all shards (scatter) and merges their results (gather).",
+        "The response waits for the slowest shard, and one unavailable shard fails or degrades the whole query.",
+        "The cost grows with the number of shards: a query that was cheap at 4 shards hurts at 400.",
+        "For frequent queries keep a second copy of the data partitioned by the other key, or a global index, at the price of extra writes."
+      ],
+      "visualHint": "Diagram: App > Router > Shard 1-4, plus a hidden 'Product Index' database beside the shards. A query 'user = 42' goes to one shard, green, badge '5 ms'. A query 'product = 7' is broadcast to all four; Shard 3 has an amber 'slow' badge and the Router badge reads 'waiting 3/4', then '300 ms'. Finally the index database appears and the same query travels to it alone.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "cap-theorem",
+      "title": "CAP Theorem",
+      "kicker": "Consistency",
+      "summary": "What the CAP theorem really says: when the network splits a cluster in two, each side must either refuse some requests to stay consistent, or keep answering and risk returning different data.",
+      "keyPoints": [
+        "Consistency here means every read sees the latest write. Availability means every request to a working node gets a real answer.",
+        "A network partition cuts the link between nodes. Both sides are alive, but they cannot talk to each other.",
+        "Now a write arrives on one side. The other side cannot learn about it, so it has to choose.",
+        "A CP system refuses requests it cannot guarantee: errors, but never stale data. An AP system answers anyway, and the two sides diverge until the partition heals.",
+        "Partitions will happen, so the real choice is C or A while one lasts, and it can differ per feature: payments CP, a shopping cart AP."
+      ],
+      "visualHint": "Diagram: Client 1 > Node A and Client 2 > Node B, with a both-way 'replicate' edge that first carries a sync message. The edge is hidden: red note 'network partition'. Client 1 writes 'x=2' to Node A. Scene CP: Client 2's read from Node B ends in fail, labelled 'error'. Scene AP: Node B answers 'x=1' and gets an amber 'stale' badge. The edge returns and a message brings B up to date.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "eventual-consistency",
+      "title": "Eventual Consistency",
+      "kicker": "Consistency",
+      "summary": "What a database promises when it gives up immediate consistency: replicas may disagree for a moment, but once writes stop they all converge on the same value, and what that means for the code you write.",
+      "keyPoints": [
+        "An eventually consistent store acknowledges a write after reaching some replicas and spreads it to the rest in the background.",
+        "During that window different replicas return different answers, and a read may be older than one you already saw.",
+        "The guarantee is convergence: if no new writes arrive, every replica ends up with the same value.",
+        "It buys availability and low latency: any replica can answer, even during a partition.",
+        "Your code must tolerate stale reads, and operations should be safe to apply twice or in a different order."
+      ],
+      "visualHint": "Diagram: replicas Mumbai, Frankfurt and Virginia (database kind) joined by dashed 'sync' edges, each with a Reader above it. All store 'likes=10'. A write stores 'likes=11' in Mumbai and gets ok at once. The Mumbai reader sees 11; the other two still see 10: amber note 'replicas disagree'. Sync messages then reach Frankfurt, then Virginia, and all three store 11: green note 'converged'.",
+      "visuals": [
+        "diagram",
+        "log"
+      ]
+    },
+    {
+      "id": "linearizability",
+      "title": "Linearizability",
+      "kicker": "Consistency",
+      "summary": "The strongest consistency guarantee: the system behaves as if there were a single copy of the data and every operation took effect at one instant, so once any client sees a new value, nobody sees the old one again.",
+      "keyPoints": [
+        "Linearizable means the replicas are invisible: clients cannot tell that there is more than one copy.",
+        "Each operation appears to take effect at a single point in time between its request and its response.",
+        "The key rule is recency: once a write completes, or any reader has seen the new value, every later read returns it.",
+        "Locks, leader election and unique-username checks need this, because two clients must never both believe they won.",
+        "The price is coordination on every operation: it is slower, and clients cut off from the majority get no answer."
+      ],
+      "visualHint": "Sequence with four actors: Writer, Database, Reader 1, Reader 2. Scene A: Writer 'set x = 2' call, still in flight; Reader 1 'get x', reply 'x = 2'; then Reader 2 'get x' gets a fail reply 'x = 1: went back'. Scene B, the same order on a linearizable store: Reader 1 'get x', reply 'x = 2'; Reader 2 'get x', reply 'x = 2'; last, the Writer receives 'ok'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "clock-skew",
+      "title": "Clock Skew",
+      "kicker": "Time & Ordering",
+      "summary": "Why you cannot order events across machines by their timestamps: every computer's clock runs at a slightly different speed, and synchronisation narrows the gap to milliseconds but never to zero.",
+      "keyPoints": [
+        "Each machine has its own quartz clock, and each one drifts: left alone, a server can gain or lose a second or more a day.",
+        "NTP corrects clocks over the network, but network delay limits its accuracy to about a millisecond at best, often tens, and a correction can make a clock jump backwards.",
+        "So two machines stamp 'now' differently, and an event that happened later can carry an earlier timestamp.",
+        "Use wall-clock time for humans and rough expiry, never to decide which of two events on different machines came first.",
+        "To measure a duration on one machine use the monotonic clock, which never jumps."
+      ],
+      "visualHint": "Diagram, rows: a Time Server (clock kind); Clock A and Clock B with sub lines '12:00:00.000' and '11:59:59.800'; Server A and Server B. The Time Server broadcasts 'NTP sync' and the sub lines are set to '12:00:01.005' and '12:00:01.000'; note 'gap 5 ms, never 0'. Server A gets the badge 'ev1 @ 1.007'; 2 ms later Server B gets 'ev2 @ 1.004': red note 'happened later, stamped earlier'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "last-write-wins",
+      "title": "Last-Write-Wins Conflicts",
+      "kicker": "Consistency",
+      "summary": "The simplest way to settle two conflicting writes, and its hidden cost: keeping only the write with the highest timestamp silently discards the other, and with skewed clocks it can discard the newer one.",
+      "keyPoints": [
+        "Two replicas accept different values for the same key at about the same time. They must end up agreeing on one.",
+        "Last-write-wins attaches a timestamp to every write and keeps the highest. Every replica applies the same rule, so they converge.",
+        "But the losing write was acknowledged to its client and is now gone, with no error anywhere.",
+        "Clock skew makes it worse: a replica whose clock runs ahead wins even when its write was actually the earlier one.",
+        "LWW is fine where losing an update is harmless, such as a cache or a last-seen time. For anything else, detect concurrent writes instead of guessing."
+      ],
+      "visualHint": "Diagram: Client 1 > Replica A and Client 2 > Replica B, with a both-way 'sync' edge. Client 1 writes 'cart: book', stored on A with the badge 't=105' (A's clock runs fast). A moment later Client 2 writes 'cart: book+pen', stored on B with 't=103'. Both clients get ok. The replicas sync: both now store 'cart: book', and B gets a red 'pen lost' badge. Note 'acknowledged, then discarded'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "lamport-timestamps",
+      "title": "Lamport Timestamps",
+      "kicker": "Time & Ordering",
+      "summary": "How to order events across machines without trusting any clock: every node keeps a simple counter, stamps each message with it, and jumps ahead whenever it receives a larger number.",
+      "keyPoints": [
+        "Often we do not need the real time, only an order that respects cause and effect: a message is sent before it is received.",
+        "Each node keeps a counter. It adds one for every local event and attaches the counter to every message it sends.",
+        "On receiving a message, a node sets its counter to the larger of its own and the message's, then adds one.",
+        "Result: if event A caused event B, A's number is smaller. Ties are broken by node id to get one total order.",
+        "The reverse does not hold: a smaller number does not prove one event caused the other, which is what vector clocks add."
+      ],
+      "visualHint": "Sequence with three actors, Node A, Node B, Node C. Messages: A to B 'msg, t=1'; B self message 'max(0,1)+1 = 2'; B to C 'msg, t=3'; C self message 'max(0,3)+1 = 4'; C to A 'msg, t=5'; A self message 'max(1,5)+1 = 6'. The counter values are the labels, so the jump on each receive is visible.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "vector-clocks",
+      "title": "Vector Clocks",
+      "kicker": "Time & Ordering",
+      "summary": "How a database tells whether one version of a record replaced another or the two were written concurrently and conflict: each version carries one counter per node, and versions are compared entry by entry.",
+      "keyPoints": [
+        "A single timestamp cannot distinguish 'B came after A' from 'A and B were written without knowing about each other'.",
+        "A vector clock holds one counter per node. A node increments its own entry when it writes, and the vector is stored with the value.",
+        "If every entry of one vector is greater than or equal to the other's, that version descends from the other and safely replaces it.",
+        "If each vector is ahead in some entry, the writes were concurrent: a real conflict that must be merged, not silently overwritten.",
+        "This is how Dynamo-style stores keep both conflicting versions and hand them to the application."
+      ],
+      "visualHint": "Diagram, rows: Client 1 and Client 2; Replica A and Replica B joined by a 'sync' edge. Both replicas store 'v1 [A:1,B:0]'. Client 1 updates through A, which stores '[A:2,B:0]', green note 'descends from v1: replace'. Client 2 updates the old v1 through B, which stores '[A:1,B:1]'. The replicas sync and both get a red 'concurrent' badge; note 'neither descends: keep both'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "crdts",
+      "title": "CRDTs",
+      "kicker": "Consistency",
+      "summary": "Data types built so that replicas can be edited independently and merged in any order to the same result, with no coordination and no lost updates: the idea behind collaborative editors and offline-first apps.",
+      "keyPoints": [
+        "Normally concurrent edits conflict and something must pick a winner. A CRDT is designed so that every merge is automatic and loses nothing.",
+        "The trick is a merge function where order and repetition do not matter: A merged with B equals B merged with A, and merging twice changes nothing.",
+        "Example, a counter: each replica counts only its own increments, a merge takes the maximum per replica, and the value is the sum.",
+        "Replicas can accept writes offline and sync later, in any order, and are guaranteed to converge.",
+        "The costs: metadata that keeps growing, and rules such as 'balance must not go negative' still need coordination."
+      ],
+      "visualHint": "Diagram: Phone and Laptop, each above its own Replica box; the 'sync' edge between the replicas starts hidden (offline). Both sub lines start at '{P:0, L:0} = 0'. The phone adds 2 likes: '{P:2, L:0} = 2'. The laptop adds 3: '{P:0, L:3} = 3'. The edge appears, messages cross both ways, and both replicas are set to '{P:2, L:3} = 5'. A second sync changes nothing: note 'merge twice, same result'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "snowflake-ids",
+      "title": "Snowflake IDs",
+      "kicker": "Time & Ordering",
+      "summary": "How thousands of servers generate unique, roughly time-ordered 64-bit ids without asking a central database: each id packs a timestamp, a machine number and a per-millisecond sequence.",
+      "keyPoints": [
+        "An auto-increment column needs one database to hand out every id: a bottleneck and a single point of failure.",
+        "Random UUIDs need no coordination, but they are 128 bits and unordered, which scatters inserts across a B-tree index.",
+        "A Snowflake id is 64 bits: 41 bits of milliseconds since a chosen epoch, 10 bits of machine id, and 12 bits of sequence within the millisecond.",
+        "Each machine can mint 4,096 ids per millisecond by itself, and ids sort roughly by creation time.",
+        "The requirements: every machine needs a unique machine id, and a generator must wait if its clock steps backwards."
+      ],
+      "visualHint": "Diagram, rows: Machine 1, 2, 3 (service kind); then boxes 'timestamp', 'machine', 'sequence' in a '64-bit id' group, with sub lines '41 bits', '10 bits', '12 bits'. A request reaches Machine 2 and the sub lines are set to '1712000000123', '2', '0'. A second request in the same millisecond changes only the sequence to '1'. Machines 1 and 3 then mint ids at once: green note 'no coordination'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "failure-detection",
+      "title": "Failure Detection",
+      "kicker": "Coordination",
+      "summary": "How a cluster decides a node is dead when a crashed node and a slow network look exactly the same: periodic heartbeats, a timeout, and the trade-off between reacting fast and declaring healthy nodes dead.",
+      "keyPoints": [
+        "A node cannot announce its own crash. The others can only notice that it has gone quiet.",
+        "Each node sends a small heartbeat every interval. A monitor that hears nothing for longer than a timeout suspects the node.",
+        "Silence has several causes: a crash, a long pause, a dropped packet, a broken link. The detector cannot tell which.",
+        "A short timeout finds real failures quickly but declares slow nodes dead and triggers needless failovers. A long timeout does the opposite.",
+        "Adaptive detectors measure the usual gaps between heartbeats and output a suspicion level instead of a yes or no."
+      ],
+      "visualHint": "Diagram: a Monitor on top and Node A, B, C below, joined to it by dashed 'heartbeat' edges. Heartbeats tick up from all three. Node B fails: the Monitor's badge counts 'missed 1', 'missed 2', 'missed 3', and B gets a red 'dead' badge. Replay: Node C is only slow (amber 'paused 4 s'); with a '2 s timeout' it is marked dead, then its late heartbeat arrives: note 'false positive'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "gossip-protocol",
+      "title": "Gossip Protocol",
+      "kicker": "Coordination",
+      "summary": "How news spreads through a cluster of thousands of nodes with no central coordinator: every second each node tells a few random peers what it knows, and the information reaches everyone in a handful of rounds.",
+      "keyPoints": [
+        "Having every node talk to every other node, or to one coordinator, does not scale and creates a single point of failure.",
+        "In a gossip protocol each node periodically picks a few random peers and exchanges state: who is alive, who joined, version numbers.",
+        "Every informed node informs others, so the number that know roughly doubles each round. A thousand nodes are reached in about ten rounds.",
+        "No single node matters: with so many random paths, the news gets around failures.",
+        "Cassandra, Consul and Redis Cluster use gossip for membership and failure detection."
+      ],
+      "visualHint": "Diagram with circle layout and eight nodes N1-N8. N1 is highlighted green with a note 'news: N9 joined'. Round 1: N1 sends to two random peers, which turn green. Round 2: each green node sends to one or two random peers; note 'round 2: 6 of 8 know'. Round 3: the rest turn green, note 'round 3: 8 of 8'. One node is failed during the rounds and the news still reaches all the others.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "split-brain",
+      "title": "Split Brain",
+      "kicker": "Consensus",
+      "summary": "The most dangerous failure of a leader-based system, where a network split leaves each half with its own leader accepting writes so that the data diverges, and how majority voting prevents it.",
+      "keyPoints": [
+        "A partition separates a cluster. The side without the leader hears no heartbeats and assumes the leader is dead.",
+        "If that side promotes a new leader, there are now two, each accepting writes the other never sees.",
+        "When the network heals the two histories conflict, and some acknowledged writes have to be thrown away.",
+        "The rule that prevents it: a leader may only act with the votes of a majority of all nodes. Two halves cannot both hold a majority.",
+        "That is why clusters have odd sizes such as 3 or 5: the minority side stops accepting writes instead of guessing."
+      ],
+      "visualHint": "Diagram: five nodes in two groups, 'Rack 1' with Leader and Node 2, 'Rack 2' with Node 3, 4, 5, joined by edges. Those edges are hidden: red note 'partition'. Scene A (no majority rule): Node 3 is set to 'Leader 2' and each side stores a different value; red note 'two leaders'. Scene B (majority rule): Node 3 leads with a green '3 of 5' badge; the old leader's badge reads 'no majority'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "raft-leader-election",
+      "title": "Raft Leader Election",
+      "kicker": "Consensus",
+      "summary": "How a Raft cluster picks exactly one leader after the old one fails: the follower whose randomised timer runs out first starts a new term, asks for votes, and wins if a majority says yes.",
+      "keyPoints": [
+        "Every Raft node is a follower, a candidate or the leader. The leader sends heartbeats, and followers restart a timer each time one arrives.",
+        "Each follower's timeout is random, for example between 150 and 300 ms, so after the leader dies one of them usually times out first.",
+        "That node becomes a candidate: it increments the term number, votes for itself and asks the others for their vote.",
+        "A node gives one vote per term, and only to a candidate whose log is at least as up to date as its own.",
+        "The candidate with votes from a majority becomes leader and starts sending heartbeats. A split vote times out and runs again in a higher term."
+      ],
+      "visualHint": "Diagram, circle layout, five nodes S1-S5. S1 has the badge 'Leader t1' and broadcasts heartbeats. S1 fails. The others show timer badges ('150 ms', '210 ms', '280 ms', '260 ms'); S3's runs out first: it is set to 'Candidate' with the badge 'term 2' and broadcasts 'vote?'. Replies return ok; note 'votes 3 of 5'. S3 is set to 'Leader' and broadcasts heartbeats. S1 recovers and is set to 'Follower'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "raft-log-replication",
+      "title": "Raft Log Replication",
+      "kicker": "Consensus",
+      "summary": "How a Raft cluster agrees on every write: the leader appends the command to its log, sends it to the followers, and calls it committed only once a majority has stored it.",
+      "keyPoints": [
+        "Consensus means all nodes apply the same commands in the same order, even though nodes crash and messages get lost.",
+        "The client sends a command to the leader, which appends it to its own log as a new entry tagged with the current term.",
+        "The leader sends the entry to every follower. Each follower appends it and acknowledges.",
+        "Once a majority, the leader included, has the entry, it is committed: the leader applies it, answers the client, and tells the followers to apply it.",
+        "A slow or dead minority does not block progress. The leader keeps resending until a lagging follower has caught up."
+      ],
+      "visualHint": "Log with three lanes: Leader, Follower 1, Follower 2. Append 'x=1' to the Leader; replicate to both followers; commit position 1. Append 'y=2'; Follower 2 fails; replicate to Follower 1 only; note '2 of 3 is a majority'; commit position 2. Append 'z=3', replicate to Follower 1, commit position 3. Follower 2 recovers and a replicate step copies the two entries it missed.",
+      "visuals": [
+        "log"
+      ]
+    },
+    {
+      "id": "distributed-locks",
+      "title": "Distributed Locks",
+      "kicker": "Coordination",
+      "summary": "How services on different machines make sure only one of them runs a job at a time: they compete for a lock in a shared store, and the lock carries an expiry so a crashed holder cannot block everyone forever.",
+      "keyPoints": [
+        "A mutex in memory only works inside one process. Two instances of a service need something both can see.",
+        "They use a shared store such as etcd, ZooKeeper or Redis. 'Create this key only if it does not exist' is atomic, so exactly one caller wins.",
+        "The lock is a lease with an expiry. If the holder crashes, the lock frees itself after the timeout.",
+        "A live holder renews the lease while it works and deletes the key when it is done.",
+        "The expiry is also the weakness: a holder that pauses past it still believes it has the lock while someone else has taken it."
+      ],
+      "visualHint": "Diagram, rows: Worker A and Worker B; a Lock Service (lock kind); a Nightly Job box (storage kind). Both workers send 'acquire'; A gets ok and a green 'holder' badge, B gets fail and a 'waiting' badge, and the Lock Service badge reads 'TTL 10 s'. A works on the job and sends 'renew'. Then A fails; the Lock Service badge counts down to 'expired'; B sends 'acquire' again and gets ok.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "fencing-tokens",
+      "title": "Fencing Tokens",
+      "kicker": "Coordination",
+      "summary": "How to stay safe when a lock holder is paused and wakes up after its lock expired: the lock service hands out an increasing number with every grant, and the storage rejects any write that carries an older number.",
+      "keyPoints": [
+        "Client 1 takes a lock, then freezes: a long garbage-collection pause or a stalled VM. Its lease expires without it noticing.",
+        "Client 2 takes the lock and writes. Client 1 wakes up, still sure it holds the lock, and writes too, corrupting the data.",
+        "No timeout setting fixes this, because a paused client cannot check anything while it is paused.",
+        "Instead the lock service returns a fencing token with every grant, a number that only grows: 33, then 34.",
+        "Every write includes the token. The storage remembers the highest it has seen and rejects anything lower, so the stale client is fenced off."
+      ],
+      "visualHint": "Sequence with four actors: Client 1, Lock Service (lock kind), Client 2, Storage. Messages: Client 1 'acquire', reply 'ok, token 33'; Client 1 self message 'paused 30 s'; Client 2 'acquire', reply 'ok, token 34'; Client 2 to Storage 'write, token 34', reply 'ok'; Client 1 to Storage 'write, token 33'; fail reply 'rejected: 33 < 34'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "message-queues",
+      "title": "Message Queues",
+      "kicker": "Messaging",
+      "summary": "Why services hand work to each other through a queue instead of calling directly: the sender is done as soon as the message is stored, and workers process it at their own pace, even if they were down when it was sent.",
+      "keyPoints": [
+        "A direct call ties the caller to the callee: if the email service is slow or down, checkout is slow or down too.",
+        "With a queue, the producer writes a message and moves on. The queue stores it durably until a consumer takes it.",
+        "Consumers pull messages when they are ready, so a traffic spike becomes a longer queue instead of an outage.",
+        "Add more consumers and they share the work: each message goes to just one of them.",
+        "The price is that the work is asynchronous: the user gets 'accepted' now, and the result arrives later."
+      ],
+      "visualHint": "Diagram: Checkout > Queue (queue kind) > Worker 1 and Worker 2 > Email Provider (cloud kind). Scene A, no queue: Checkout calls a Worker directly, the Worker is failed, and Checkout's request fails too. Scene B: Checkout stores 'order 1', 'order 2', 'order 3' in the Queue and gets ok at once while both workers are down; badge 'depth 3'. The workers recover and drain it; badge 'depth 0'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "publish-subscribe",
+      "title": "Publish-Subscribe",
+      "kicker": "Messaging",
+      "summary": "How one event reaches many independent services: the publisher sends it to a topic without knowing who listens, and every subscriber gets its own copy.",
+      "keyPoints": [
+        "With a work queue each message is processed once, by one worker. Often several different services each need to react to the same event.",
+        "In publish-subscribe the producer publishes an event, such as 'order placed', to a topic.",
+        "Every subscription to that topic receives its own copy: billing, shipping and analytics all see the event.",
+        "The publisher does not know or care who subscribes, so a new consumer can be added without touching the publisher.",
+        "Each subscriber fails and retries by itself, so consumers must cope with seeing an event late or twice."
+      ],
+      "visualHint": "Diagram, rows: Orders service; a Topic (broker kind) labelled 'order placed'; Billing, Shipping, Analytics and a hidden Fraud Check. One publish travels to the Topic and is broadcast as three copies. Fraud Check appears and receives the next event too, with Orders untouched. Shipping fails: the others still get their copies; Shipping gets a 'retrying' badge, then recovers and receives its copy.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "at-least-once-delivery",
+      "title": "At-Least-Once Delivery",
+      "kicker": "Messaging",
+      "summary": "Why message brokers sometimes deliver the same message twice: a message is removed only after the consumer acknowledges it, so a crash or a lost acknowledgement means it is delivered again.",
+      "keyPoints": [
+        "The broker cannot see whether a consumer finished its work. It only knows whether an acknowledgement came back.",
+        "At-most-once removes the message on delivery: if the consumer crashes mid-work, the message is lost.",
+        "At-least-once keeps the message until it is acknowledged. If no ack arrives before a timeout, the broker delivers it again.",
+        "So a consumer that did the work but crashed before acking will see the same message a second time.",
+        "Losing messages is usually worse than repeating them, so at-least-once is the default, and consumers must be idempotent."
+      ],
+      "visualHint": "Sequence with three actors: Queue, Worker, Database. Messages: Queue to Worker 'deliver msg 7'; Worker to Database 'charge order 7'; reply 'ok'; Worker to Queue 'ack' marked fail (the worker crashes first); Queue self message 'no ack: timeout'; Queue to Worker 'deliver msg 7 again'; Worker to Database 'charge order 7'; reply 'already done: skip'; Worker to Queue 'ack'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "dead-letter-queues",
+      "title": "Dead Letter Queues",
+      "kicker": "Messaging",
+      "summary": "What to do with a message that fails every time it is processed: after a fixed number of attempts it is moved to a separate queue, so one bad message cannot block the rest or burn workers forever.",
+      "keyPoints": [
+        "Some messages can never succeed: malformed data, a bug in the handler, a record that no longer exists. These are poison messages.",
+        "With at-least-once delivery a poison message comes back forever, wasting workers and, in an ordered queue, blocking everything behind it.",
+        "The broker counts deliveries. After a limit, say five, it moves the message to a dead letter queue instead of delivering it again.",
+        "The main queue keeps flowing, and the failed message is kept with its error for someone to inspect.",
+        "Alert on the dead letter queue's depth, and replay its messages into the main queue once the bug is fixed."
+      ],
+      "visualHint": "Diagram: Producer > Main Queue > Worker, with a Dead Letters queue (queue kind, red, sub line 'DLQ') below it and an Engineer (user kind). Good messages flow through with ok. A message labelled 'bad JSON' reaches the Worker and fails; the Main Queue badge counts 'attempt 1', 'attempt 2', 'attempt 3'. It then moves into Dead Letters and normal flow resumes. The Engineer later sends 'replay'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "append-only-log",
+      "title": "The Append-Only Log",
+      "kicker": "Streams",
+      "summary": "The data structure at the heart of Kafka and most streaming systems: messages are appended to the end of a log and never changed, and each consumer simply remembers how far it has read.",
+      "keyPoints": [
+        "A traditional queue removes a message once it is consumed. A log keeps every message, in order, each at a numbered offset.",
+        "Producers only append to the end, which is sequential disk I/O and extremely fast.",
+        "A consumer reads forward from an offset and saves that position from time to time. Reading removes nothing.",
+        "So many independent consumers can read the same log at their own speed, and any of them can rewind and replay history.",
+        "Old data is removed by retention, for example after seven days, not by being consumed."
+      ],
+      "visualHint": "Log with one lane 'orders' and capacity 8. Append 'o1', 'o2', 'o3', 'o4' one at a time. The read pointer moves to position 1, 2, 3 while 'o5' and 'o6' are appended behind it: note 'reading removes nothing'. The pointer jumps back to position 1 with a note 'replay from offset 1'. A diagram scene: one Log (broker kind) > Billing and Analytics, each with its own badge, 'offset 6' and 'offset 2'.",
+      "visuals": [
+        "log",
+        "diagram"
+      ]
+    },
+    {
+      "id": "topic-partitions",
+      "title": "Topic Partitions",
+      "kicker": "Streams",
+      "summary": "How a log scales beyond one machine without giving up ordering where it matters: a topic is split into partitions, each message's key picks its partition, and order is guaranteed only inside a partition.",
+      "keyPoints": [
+        "One log on one machine caps throughput. A topic is therefore split into partitions, each an independent log that can live on a different broker.",
+        "The producer hashes the message key to choose the partition, so all messages with the same key land in the same partition.",
+        "Within a partition messages are strictly ordered. Across partitions there is no order at all.",
+        "So choose the key by what must stay in order: all events for one account use the account id.",
+        "More partitions allow more parallel consumers, but a skewed key makes one partition hot."
+      ],
+      "visualHint": "Log with three lanes: 'Partition 0', 'Partition 1', 'Partition 2'. Events arrive with keys: 'A1' is appended to Partition 0, 'B1' to Partition 1, 'A2' to Partition 0, 'C1' to Partition 2, 'A3' to Partition 0, 'B2' to Partition 1. Highlight Partition 0 with a note 'key A: always in order'; then highlight all three lanes with a note 'no order across partitions'.",
+      "visuals": [
+        "log"
+      ]
+    },
+    {
+      "id": "consumer-groups",
+      "title": "Consumer Groups",
+      "kicker": "Streams",
+      "summary": "How a group of consumers shares one topic without processing anything twice: each partition is assigned to exactly one member of the group, and the assignments are redistributed when a member joins or dies.",
+      "keyPoints": [
+        "One consumer cannot keep up with a busy topic, but two consumers reading the same partition would process every message twice.",
+        "Consumers that share a group id form a consumer group. The broker assigns each partition to exactly one member.",
+        "Each member reads only its partitions and commits an offset per partition, so the group as a whole reads every message once.",
+        "When a member dies or a new one joins, the group rebalances: partitions are reassigned, and each new owner resumes from the last committed offset.",
+        "Parallelism is capped by the partition count: a fifth consumer on four partitions sits idle. A different group gets its own full pass over the stream."
+      ],
+      "visualHint": "Diagram, rows: partitions P0-P3 inside a 'Topic: orders' group; Consumer 1, Consumer 2 and a hidden Consumer 3 inside a 'Group: billing' group. Edges P0, P1 > Consumer 1 and P2, P3 > Consumer 2 carry messages. Consumer 3 appears: the edge P3 > Consumer 2 is hidden and P3 > Consumer 3 shown, note 'rebalance'. Consumer 1 fails: P0 and P1 are re-pointed to the survivors, with a badge 'resume at 42'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "exactly-once-processing",
+      "title": "Exactly-Once Processing",
+      "kicker": "Streams",
+      "summary": "Why 'exactly-once delivery' is impossible but exactly-once results are not: a message may arrive twice, yet its effect is applied once, by making the write idempotent or by committing the result and the offset together.",
+      "keyPoints": [
+        "A network can always lose the acknowledgement, so no broker can deliver each message exactly one time. Retries mean duplicates.",
+        "What you can guarantee is that processing a message twice has the same effect as processing it once.",
+        "Option one, idempotent writes: store results under the message's unique id, so a repeat overwrites or is skipped.",
+        "Option two, atomic commit: save the output and the new consumer offset in one transaction, so after a crash both happened or neither did.",
+        "Kafka's transactions do this for read-process-write pipelines. Side effects outside the transaction, such as sending an email, still need their own deduplication."
+      ],
+      "visualHint": "Diagram: Input Log (broker kind) > Processor (worker kind) > Database. Scene A: the Processor stores 'total += 50', fails before saving its offset, recovers and stores 'total += 50' again: red note 'counted twice'. Scene B: 'total += 50' and 'offset = 8' are stored together, note 'one transaction'; after the crash the replayed message is skipped: green note 'offset 8 already stored'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "two-phase-commit",
+      "title": "Two-Phase Commit",
+      "kicker": "Transactions",
+      "summary": "How several databases commit one transaction together: a coordinator first asks every participant to promise it can commit and only then tells them all to do it, and why a coordinator crash leaves everyone stuck.",
+      "keyPoints": [
+        "A transfer between two databases must commit on both or on neither, and neither database can know what the other decided.",
+        "Phase one, prepare: the coordinator asks each participant to do the work, write it durably, and vote yes or no. A yes is a promise that it will be able to commit.",
+        "Phase two: if every vote is yes, the coordinator records 'commit' and tells everyone to commit. Any no, or a timeout, means everyone aborts.",
+        "The weakness: a participant that voted yes must hold its locks until it hears the decision. If the coordinator crashes at that moment, it waits, blocked.",
+        "That blocking is why services usually prefer sagas to two-phase commit."
+      ],
+      "visualHint": "Sequence with three actors: Coordinator, Bank A DB, Bank B DB. Messages: 'prepare' to A; 'prepare' to B; reply 'yes (locked)' from A; reply 'yes (locked)' from B; Coordinator self message 'log: commit'; 'commit' to A; 'commit' to B. Second scene: after both vote yes, the decision never arrives (a fail message from the crashed Coordinator), and A and B each show a self message 'locked, waiting'.",
+      "visuals": [
+        "sequence"
+      ]
+    },
+    {
+      "id": "saga-pattern",
+      "title": "Saga Pattern",
+      "kicker": "Transactions",
+      "summary": "How to run a business transaction across several services without a distributed lock: do each step as its own local transaction, and if a later step fails, run compensating actions that undo the earlier ones.",
+      "keyPoints": [
+        "Booking a trip touches the flight, hotel and payment services, each with its own database. Two-phase commit across them would lock all three.",
+        "A saga splits the work into a sequence of local transactions. Each service commits its step right away and triggers the next.",
+        "If a step fails, the saga runs a compensating transaction for every step already completed: cancel the hotel, release the seat.",
+        "There is no isolation: other requests can see the half-finished state, so it must be a valid state such as 'pending'.",
+        "Steps and compensations must be idempotent, because the saga retries them."
+      ],
+      "visualHint": "Diagram: an Orchestrator (service kind) on top; Flight, Hotel and Payment services below, each above its own database. Messages: Orchestrator > Flight 'reserve seat' ok; > Hotel 'reserve room' ok; > Payment 'charge' fail, note 'card declined'. Red compensations then run in reverse: > Hotel 'cancel room', > Flight 'release seat'. Service badges change from 'reserved' to 'cancelled'.",
+      "visuals": [
+        "diagram",
+        "sequence"
+      ]
+    },
+    {
+      "id": "transactional-outbox",
+      "title": "Transactional Outbox",
+      "kicker": "Transactions",
+      "summary": "How a service updates its database and publishes an event without ever doing one and not the other: the event is written to an outbox table in the same transaction, and a separate relay publishes it afterwards.",
+      "keyPoints": [
+        "A service saves an order, then publishes 'order created'. If it crashes between the two, the order exists and nobody is told.",
+        "Publishing first is no better: the event can go out for an order that then fails to save. This is the dual-write problem: two systems, no shared transaction.",
+        "The outbox pattern writes the event as a row in an outbox table, inside the same local transaction as the order. Both commit or neither does.",
+        "A relay process reads new outbox rows, publishes them to the broker, and marks them sent.",
+        "After a crash the relay may publish a row twice, so delivery is at-least-once and consumers deduplicate by event id."
+      ],
+      "visualHint": "Diagram, rows: Order Service; 'orders' and 'outbox' tables in a 'Database' group; Relay; Broker; Shipping. Scene A: the service stores the order, then its send to the Broker fails: red note 'order saved, event lost'. Scene B: one write stores a row in both tables, note 'one transaction'; the Relay reads the outbox and sends 'order created' to the Broker; the outbox gets a 'sent' badge.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "event-sourcing",
+      "title": "Event Sourcing",
+      "kicker": "Data Architecture",
+      "summary": "A different way to store data: instead of keeping only the current state and overwriting it, store every change as an immutable event and compute the state by replaying them.",
+      "keyPoints": [
+        "A normal table stores the current balance. An update overwrites it, and how it got there is gone.",
+        "With event sourcing the source of truth is an append-only list of events: Deposited 100, Withdrew 30, Deposited 50.",
+        "The current state is derived by replaying the events in order: the balance is 120.",
+        "You get a complete audit trail, can rebuild the state as of any past moment, and can build new views later from the same history.",
+        "The costs: replays get long, so you save periodic snapshots. Events are permanent, so their format must evolve carefully. Reads usually need a separate view."
+      ],
+      "visualHint": "Log with two lanes: 'Events' and 'Balance'. Append '+100' to Events and '100' to Balance; '-30' and '70'; '+50' and '120'. Move the read pointer on the Events lane back to position 2 with a note 'balance last Tuesday: 70'. Then truncate all three Balance entries (the view is thrown away) and append '100', '70', '120' again one by one with a note 'state is rebuilt from events'.",
+      "visuals": [
+        "log"
+      ]
+    },
+    {
+      "id": "cqrs",
+      "title": "CQRS",
+      "kicker": "Data Architecture",
+      "summary": "Why some systems use two data models for one domain: commands change a write model built for correctness, and queries read from separate views shaped for the screens and kept up to date from events.",
+      "keyPoints": [
+        "One schema rarely suits both jobs: writes want normalised tables and strict rules, reads want wide, pre-joined results.",
+        "CQRS, command query responsibility segregation, splits them. Commands go to the write model and are validated there.",
+        "Each change emits an event. Projections consume the events and update read models: a search index, a denormalised table, a cache.",
+        "Queries hit only the read models, so they are simple and fast, and the read side scales by itself.",
+        "The read side lags the write side by a moment, so the UI must cope with eventual consistency. Use it only where reads and writes really differ."
+      ],
+      "visualHint": "Diagram, rows: Client; Write Service and Read Service; Write DB, Events (queue kind), Projector (worker kind) and Read View (database kind). A 'place order' command travels Client > Write Service > Write DB and a row is stored. An event flows Write DB > Events > Projector > Read View, which gets a 'lag 50 ms' badge. Queries then travel Client > Read Service > Read View only.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "change-data-capture",
+      "title": "Change Data Capture",
+      "kicker": "Data Pipelines",
+      "summary": "How to keep a search index, a cache and a warehouse in sync with your database without touching application code: read the database's own replication log and publish every row change as an event.",
+      "keyPoints": [
+        "Other systems need your data: search, analytics, caches. Having the app write to each of them separately leads to the dual-write problem and drift.",
+        "The database already records every committed change, in order, in its write-ahead log.",
+        "A CDC connector reads that log the way a replica would and turns each insert, update and delete into an event on a stream.",
+        "Downstream consumers apply the events, so they follow the database within seconds, in commit order, and nothing committed is missed.",
+        "Unlike polling the tables it adds no query load, but consumers now depend on your table schema."
+      ],
+      "visualHint": "Log with three lanes: 'DB WAL', 'Search index', 'Warehouse'. The app's writes are appended to the WAL lane one by one: 'p=80', 'o=17', 'u=5'. After each, a replicate step copies it to the other two lanes; note 'CDC connector reads the log'. The Warehouse lane fails, two more entries are appended, it recovers, and one replicate step copies what it missed: note 'resumes from its offset'.",
+      "visuals": [
+        "log",
+        "diagram"
+      ]
+    },
+    {
+      "id": "batch-vs-stream-processing",
+      "title": "Batch vs Stream Processing",
+      "kicker": "Data Pipelines",
+      "summary": "Two ways to compute over data that never stops arriving: collect it and process a bounded chunk on a schedule, or process each event as it arrives and keep the result continuously up to date.",
+      "keyPoints": [
+        "Batch processing takes a bounded input, such as yesterday's files, runs to completion and writes a result. Simple, cheap, easy to run again.",
+        "Its answer is always as old as the schedule: a nightly job means numbers up to a day stale.",
+        "Stream processing treats the input as unbounded: each event updates running state within seconds of happening.",
+        "Streaming is harder: the job never ends, events arrive late and out of order, and its state must survive crashes.",
+        "Choose by how fresh the answer has to be. Fraud detection needs seconds. A monthly invoice does not."
+      ],
+      "visualHint": "Diagram, two rows. Batch row: Events > Storage (file kind) > Batch Job (worker kind) > Report. Rows pile up in Storage; the Batch Job has a '02:00 daily' badge; one burst runs and the Report gets the badge '24 h old'. Stream row: Events > Stream (broker kind) > Stream Job > Dashboard. Each event flows through at once and the Dashboard badge ticks 'count 1', 'count 2', 'count 3'; note '2 s old'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "mapreduce",
+      "title": "MapReduce",
+      "kicker": "Data Pipelines",
+      "summary": "The idea that made processing petabytes on ordinary machines routine: split the input, run the same map function on every piece in parallel, group the outputs by key, and reduce each group to a result.",
+      "keyPoints": [
+        "One machine cannot read a petabyte in reasonable time. A thousand machines can, if the job is cut into independent pieces.",
+        "Map: each worker reads one chunk of the input and emits key-value pairs, for example (word, 1) for every word.",
+        "Shuffle: the framework groups all pairs that share a key and sends each group to one reducer.",
+        "Reduce: each reducer combines the values for its keys, for example by summing them, and writes the output.",
+        "If a worker dies only its chunk is run again, because map and reduce depend on nothing but their input. Spark and distributed SQL engines build on the same idea."
+      ],
+      "visualHint": "Diagram, four rows: three input Chunk boxes (file kind); Map 1-3 (worker kind); Reduce 1-2 (worker kind); one Output file. Each chunk sends to its mapper. The mappers emit messages labelled 'cat,1' and 'dog,1' in two colours: in the shuffle every 'cat' goes to Reduce 1, every 'dog' to Reduce 2. The reducers store 'cat: 3' and 'dog: 2' in the Output. Map 2 fails and only its chunk is sent again.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "windows-and-watermarks",
+      "title": "Windows and Watermarks",
+      "kicker": "Data Pipelines",
+      "summary": "How a streaming job answers 'how many orders per minute?' when events arrive late and out of order: it groups events by the time they happened, and uses a watermark to decide when a minute is complete.",
+      "keyPoints": [
+        "A stream never ends, so you aggregate over windows, for example one-minute windows that do not overlap.",
+        "Events should be grouped by event time, when they happened, not by when they arrived. A phone that was offline delivers its events minutes late.",
+        "So the job cannot know when a window is complete. A watermark is its estimate: 'I have probably seen everything up to 12:01'.",
+        "When the watermark passes the end of a window, that window's result is emitted.",
+        "An event that arrives after its window closed is late: depending on policy it is dropped, or the result is corrected."
+      ],
+      "visualHint": "Diagram, rows: Events source; Stream Job; window boxes '12:00-12:01' and '12:01-12:02'; Output. Events labelled '12:00:10', '12:01:05', '12:00:50' arrive out of order and each is stored in its window. The Stream Job gets the badge 'wm 12:01': the first window is highlighted green and sends 'count = 2' to Output. A '12:00:55' event then arrives and the first window gets an amber 'late event' badge.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "row-vs-column-storage",
+      "title": "Row vs Column Storage",
+      "kicker": "Data Pipelines",
+      "summary": "Why analytics databases store data column by column instead of row by row: a query that sums one column over a billion rows reads only that column, and values of one type compress extremely well.",
+      "keyPoints": [
+        "A row store keeps all fields of a row together. Fetching or updating one whole order is a single read: ideal for transactions.",
+        "An analytics query is the opposite: it needs two or three columns across millions of rows, and a row store reads every field of every row to get them.",
+        "A column store keeps each column in its own file. The query reads only the columns it uses and skips the rest.",
+        "Values in one column are similar, so they compress very well, often by ten times, and the CPU processes them in tight batches.",
+        "The trade-off: writing or reading one full row touches every column file, so column stores take in data in bulk."
+      ],
+      "visualHint": "Diagram: a Query box on top; a 'Row store' group with boxes 'row 1', 'row 2', 'row 3', each with the sub line 'id, city, amount'; a 'Column store' group with boxes 'id', 'city', 'amount'. Query 'SUM(amount)': all row boxes pulse, note 'row store reads it all'; then only the 'amount' column turns green, note 'column store reads 1 of 3'. 'get order 42' then hits one row box but all three columns.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "metrics-and-alerting",
+      "title": "Metrics and Alerting",
+      "kicker": "Observability",
+      "summary": "How a monitoring system knows your service is unhealthy before users report it: each instance exposes counters, a collector samples them every few seconds into a time-series database, and rules turn the numbers into alerts.",
+      "keyPoints": [
+        "A metric is a number sampled over time: requests served, errors, queue depth, memory in use.",
+        "Services keep cheap in-memory counters and expose them on an endpoint. A collector such as Prometheus scrapes every instance on an interval.",
+        "The samples go into a time-series database, keyed by metric name and labels such as service and region.",
+        "Dashboards query it for rates and percentiles. Alert rules run continuously, for example 'error rate above 2% for 5 minutes', and page a human.",
+        "Metrics are aggregates: they say that something is wrong and where, not which request. Keep label values few, or the number of series explodes."
+      ],
+      "visualHint": "Diagram, rows: Service 1-3; a Collector (worker kind) joined to them by dashed 'scrape' edges; a Time-Series DB; a Dashboard and an Alert Manager; an On-call box (user kind). Scrape messages go up and samples return; rows like 'errors=3' are stored. Service 2 gets a red 'errors' badge and the stored row reads 'errors=90'. The Alert Manager sends 'errors > 2%' to On-call.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "centralized-logging",
+      "title": "Centralized Logging",
+      "kicker": "Observability",
+      "summary": "How to debug one failed request when its log lines are scattered over a hundred servers: every service writes structured logs, an agent ships them to one searchable store, and a shared request id ties the lines together.",
+      "keyPoints": [
+        "With many instances, logging in to each server to read files is hopeless, and a container's files vanish when it restarts.",
+        "Services write logs as structured events, JSON with fields such as level, service and request id, to standard output.",
+        "An agent on each node collects the lines and ships them through a buffer to a central store that indexes them.",
+        "Now one query finds every line for request 'abc123' across all services, in time order.",
+        "Logs are the most expensive signal: sample or drop noisy levels, set a retention period, and never log secrets or personal data."
+      ],
+      "visualHint": "Diagram, rows: API, Orders and Payments services; an Agent box under each; a Buffer (queue kind); a Log Store (database kind); an Engineer (user kind). A request passes API > Orders > Payments, and each service sends a line labelled 'req=abc123' through its agent and the buffer into the Log Store. The Engineer sends the query 'req=abc123' and gets three results: red note 'payments: ERROR timeout'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "distributed-tracing",
+      "title": "Distributed Tracing",
+      "kicker": "Observability",
+      "summary": "How to see where the time went when one request crosses ten services: every hop passes along the same trace id and records a timed span, and the spans are assembled into a single timeline.",
+      "keyPoints": [
+        "A slow request touches many services. Each service's own logs and metrics cannot say which hop caused the delay.",
+        "The first service creates a trace id and sends it in a request header. Every downstream call forwards it: context propagation.",
+        "Each service records a span: its name, start time, duration and the id of the span that called it.",
+        "A tracing backend collects the spans and rebuilds the tree, so one view shows the whole request and the slow hop stands out.",
+        "Tracing every request is costly, so systems sample, ideally keeping the slow and the failed traces."
+      ],
+      "visualHint": "Sequence with four actors: Gateway, Orders, Payments, Bank API (cloud kind). Messages: Gateway to Orders 'POST /pay trace=7f3a'; Orders to Payments 'charge trace=7f3a'; Payments to Bank API 'debit trace=7f3a'; slow reply 'ok (940 ms)'; reply 'ok (952 ms)'; reply 'ok (960 ms)'. Gateway self message 'slow span: Bank API'. A diagram where every service sends a 'span' to a Collector works too.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    },
+    {
+      "id": "slos-and-error-budgets",
+      "title": "SLOs and Error Budgets",
+      "kicker": "Observability",
+      "summary": "How teams decide when a service is reliable enough: pick a measurable target such as 99.9% of requests succeeding, treat the remaining 0.1% as a budget of allowed failure, and slow down releases when it is spent.",
+      "keyPoints": [
+        "100% reliability is impossible, and each extra nine costs far more than the last, so you need an explicit target.",
+        "An SLI is a measurement of what users feel, for example the share of requests that succeed in under 300 ms.",
+        "An SLO is the target for it over a period: 99.9% over 30 days.",
+        "The error budget is what remains: 0.1%, about 43 minutes of full outage a month. It is there to be spent on releases, experiments and maintenance.",
+        "While budget remains, ship fast. When it is gone, freeze risky changes and work on reliability. Alert on how fast the budget burns, not on every blip."
+      ],
+      "visualHint": "Diagram: Users > Service with an 'SLO 99.9%' badge; an Error Budget box beside it, sub line '43 min left'; Deploy (worker kind) > Release Gate (lock kind) > Service. A 'release v2' message passes the gate; some requests fail and the sub line drops to '30 min left', '5 min left', '0 min left' (red). The next 'release v3' stops at the gate with fail: note 'freeze releases'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "rolling-updates",
+      "title": "Rolling Updates",
+      "kicker": "Deployment",
+      "summary": "How a new version replaces the old one without downtime: instances are swapped a few at a time, and each new instance receives traffic only after it reports that it is ready.",
+      "keyPoints": [
+        "Stopping all servers, installing the new version and starting them again means downtime on every release.",
+        "A rolling update replaces instances in small batches: start one new instance, wait for it, then remove one old instance, and repeat.",
+        "A new instance gets traffic only once its readiness check passes. An old one finishes its in-flight requests before it stops.",
+        "Capacity stays near normal throughout, and if new instances fail their checks the rollout halts by itself.",
+        "For a while both versions serve traffic together, so each release must be compatible with the one before it, database schema included."
+      ],
+      "visualHint": "Diagram: Users > Load Balancer > four instance boxes with the sub line 'v1'. The first gets a 'draining' badge and is dimmed, then its sub line is set to 'v2' with an amber 'starting' badge; its health check returns ok, the badge turns green 'ready' and traffic returns. The second and third follow while traffic keeps flowing. Replay: the first 'v2' fails its check: red note 'rollout paused'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "blue-green-deployment",
+      "title": "Blue-Green Deployment",
+      "kicker": "Deployment",
+      "summary": "A release strategy with an instant undo: run the new version as a complete second environment beside the old one, test it there, then switch all traffic over at once, and switch back if anything looks wrong.",
+      "keyPoints": [
+        "During a rolling update old and new versions are mixed, and rolling back means another slow rollout.",
+        "Blue-green keeps two complete environments. Blue serves all live traffic. Green gets the new version and receives none.",
+        "You test green with production configuration while users are unaffected.",
+        "Then the router or load balancer switches 100% of traffic from blue to green in one step.",
+        "Blue keeps running for a while, so rollback is the same switch in reverse. The costs: double the capacity during the release, and both versions must work with the same database."
+      ],
+      "visualHint": "Diagram: Users > Router > two groups, 'Blue: v1' and 'Green: v2', two servers each, all joined to one shared Database. Traffic bursts flow to Blue; Green is dimmed with an 'idle' badge. A Tester checks Green: ok. The Router switches: Blue's edges are dimmed and the bursts go to Green. A red 'errors' badge appears on Green and the switch flips back: note 'rollback in seconds'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "canary-releases",
+      "title": "Canary Releases",
+      "kicker": "Deployment",
+      "summary": "How to find out whether a new version is safe using real traffic at little risk: send it a small share of requests first, compare its error rate and latency with the old version, and widen the share only while the numbers hold.",
+      "keyPoints": [
+        "Tests and staging never match production exactly. Some bugs only appear with real users and real data.",
+        "A canary release deploys the new version to a small slice and routes a small share of traffic to it, perhaps 1%.",
+        "The canary's error rate and latency are compared with the stable version, which serves the other 99% at the same time.",
+        "If the canary is healthy the share grows in steps: 5%, 25%, 100%. If it is worse, its traffic is shifted back automatically.",
+        "A bad release then affects 1% of requests for a few minutes instead of everyone."
+      ],
+      "visualHint": "Diagram: Users > Load Balancer > a 'Stable v1' group of three servers and one 'Canary v2' server, plus a Metrics box. Share badges read '99%' and '1%': big bursts go to stable, single messages to the canary. Notes read 'v1 errors 0.1%' and 'v2 errors 0.1%', and the canary's badge steps to '25%'. Replay: the canary gets a red 'errors 4%' badge and is dimmed: note 'automatic rollback'.",
+      "visuals": [
+        "diagram"
+      ]
+    },
+    {
+      "id": "expand-contract-migrations",
+      "title": "Expand-Contract Migrations",
+      "kicker": "Deployment",
+      "summary": "How to change a database schema while the application keeps running: add the new structure first, move code and data over in steps, and remove the old structure only when nothing uses it.",
+      "keyPoints": [
+        "During any deploy, old and new application versions run together. Renaming a column in one step breaks whichever version does not expect it.",
+        "Expand: add the new column beside the old one. Old code ignores it, so nothing breaks.",
+        "Migrate: deploy code that writes to both columns, copy the existing rows across in the background, then deploy code that reads the new column.",
+        "Contract: once no running version touches the old column, drop it.",
+        "Every step is backward compatible and can be rolled back by itself. That is the difference between a routine change and an outage."
+      ],
+      "visualHint": "Sequence with four actors: Migration (worker kind), App v1, App v2, Database. Messages: Migration 'ADD display_name'; App v1 'write fullname'; App v2 'write both columns'; Migration 'backfill old rows'; App v2 'read display_name'; App v1 self message 'retired'; Migration 'DROP fullname'. A diagram of both app versions above the table's columns works too.",
+      "visuals": [
+        "sequence",
+        "diagram"
+      ]
+    }
+  ]
+}

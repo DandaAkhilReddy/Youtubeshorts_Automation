@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 1,
+  "topicId": "http2-multiplexing",
+  "title": "HTTP/2 Multiplexing",
+  "kicker": "Networking",
+  "hook": "Stylesheet stuck behind a photo",
+  "scenes": [
+    {
+      "id": "h1",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "h1",
+            "label": "HTTP/1.1"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "h1",
+            "text": "jpg",
+            "color": "pink"
+          },
+          {
+            "at": "photo",
+            "do": "append",
+            "lane": "h1",
+            "text": "jpg",
+            "color": "pink"
+          },
+          {
+            "at": "conn",
+            "do": "highlight",
+            "lanes": [
+              "h1"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "wait",
+            "do": "note",
+            "text": "Stylesheet, script: waiting",
+            "color": "amber"
+          },
+          {
+            "at": "order",
+            "do": "append",
+            "lane": "h1",
+            "text": "jpg",
+            "color": "pink"
+          },
+          {
+            "at": "ends",
+            "do": "append",
+            "lane": "h1",
+            "text": "jpg",
+            "color": "pink"
+          },
+          {
+            "at": "go",
+            "do": "append",
+            "lane": "h1",
+            "text": "css",
+            "color": "blue"
+          },
+          {
+            "at": "hol",
+            "do": "append",
+            "lane": "h1",
+            "text": "js",
+            "color": "violet"
+          },
+          {
+            "at": "hol",
+            "do": "note",
+            "text": "Head-of-line blocking",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A big {photo}photo is hogging your HTTP one point one {conn}connection, so your stylesheet and script {wait}wait. Responses come back {order}in order: only when the photo {ends}ends do they {go}go. That's {hol}head-of-line blocking."
+      }
+    },
+    {
+      "id": "six",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "c1",
+            "label": "Connection 1"
+          },
+          {
+            "id": "c2",
+            "label": "Connection 2"
+          },
+          {
+            "id": "c3",
+            "label": "Connection 3"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "c1",
+            "text": "jpg",
+            "color": "pink"
+          },
+          {
+            "at": "more",
+            "do": "append",
+            "lane": "c1",
+            "text": "jpg",
+            "color": "pink"
+          },
+          {
+            "at": "more",
+            "do": "append",
+            "lane": "c2",
+            "text": "TCP",
+            "color": "slate"
+          },
+          {
+            "at": "more",
+            "do": "append",
+            "lane": "c3",
+            "text": "TCP",
+            "color": "slate"
+          },
+          {
+            "at": "six",
+            "do": "note",
+            "text": "Usually up to 6 per host",
+            "color": "slate"
+          },
+          {
+            "at": "hs",
+            "do": "append",
+            "lane": "c1",
+            "text": "jpg",
+            "color": "pink"
+          },
+          {
+            "at": "hs",
+            "do": "append",
+            "lane": "c2",
+            "text": "TLS",
+            "color": "slate"
+          },
+          {
+            "at": "hs",
+            "do": "append",
+            "lane": "c3",
+            "text": "TLS",
+            "color": "slate"
+          },
+          {
+            "at": "css",
+            "do": "append",
+            "lane": "c2",
+            "text": "css",
+            "color": "blue"
+          },
+          {
+            "at": "js",
+            "do": "append",
+            "lane": "c3",
+            "text": "js",
+            "color": "violet"
+          },
+          {
+            "at": "js",
+            "do": "append",
+            "lane": "c1",
+            "text": "jpg",
+            "color": "pink"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So browsers open {more}more connections per host, usually up to {six}six. Each new one pays for its own {hs}handshakes, then carries the {css}stylesheet or {js}script."
+      }
+    },
+    {
+      "id": "streams",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "h2",
+            "label": "HTTP/2"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "one",
+            "do": "highlight",
+            "lanes": [
+              "h2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "stream",
+            "do": "note",
+            "text": "One connection, many streams",
+            "color": "green"
+          },
+          {
+            "at": "s1",
+            "do": "append",
+            "lane": "h2",
+            "text": "1 jpg",
+            "color": "pink"
+          },
+          {
+            "at": "s3",
+            "do": "append",
+            "lane": "h2",
+            "text": "3 css",
+            "color": "blue"
+          },
+          {
+            "at": "s5",
+            "do": "append",
+            "lane": "h2",
+            "text": "5 js",
+            "color": "violet"
+          },
+          {
+            "at": "frames",
+            "do": "note",
+            "text": "Each frame carries its stream id",
+            "color": "green"
+          },
+          {
+            "at": "turns",
+            "do": "append",
+            "lane": "h2",
+            "text": "1 jpg",
+            "color": "pink"
+          }
+        ]
+      },
+      "narration": {
+        "en": "HTTP two needs just {one}one connection. Each request gets its own {stream}odd-numbered stream: {s1}one, {s3}three, {s5}five. Requests and responses are cut into small {frames}frames tagged with that number, and frames {turns}take turns: that's multiplexing."
+      }
+    },
+    {
+      "id": "payoff",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "h2",
+            "label": "HTTP/2"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "h2",
+            "text": "1 jpg",
+            "color": "pink"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "h2",
+            "text": "3 css",
+            "color": "blue"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "h2",
+            "text": "5 js",
+            "color": "violet"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "h2",
+            "text": "1 jpg",
+            "color": "pink"
+          },
+          {
+            "at": "done",
+            "do": "note",
+            "text": "Stylesheet and script: done",
+            "color": "green"
+          },
+          {
+            "at": "arr",
+            "do": "append",
+            "lane": "h2",
+            "text": "1 jpg",
+            "color": "pink"
+          },
+          {
+            "at": "hpack",
+            "do": "note",
+            "text": "HPACK compresses repeated headers",
+            "color": "green"
+          },
+          {
+            "at": "one",
+            "do": "append",
+            "lane": "h2",
+            "text": "1 jpg",
+            "color": "pink"
+          },
+          {
+            "at": "one",
+            "do": "highlight",
+            "lanes": [
+              "h2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "tcp",
+            "do": "highlight",
+            "lanes": [
+              "h2"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So the stylesheet and script can {done}finish while the photo is still {arr}arriving. Repeated headers are {hpack}compressed, and {one}one connection does the work of many. But it still rides on {tcp}TCP: one lost packet can stall every stream."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Your stylesheet is stuck behind a photo | HTTP/2 Multiplexing",
+      "description": "On one HTTP/1.1 connection, responses come back in order, so a stylesheet and a script wait behind a big photo: head-of-line blocking. Browsers open more connections per host, usually up to six, each paying for its own handshakes, while HTTP/2 needs just one: each request gets its own odd-numbered stream, requests and responses are cut into small frames tagged with that number, and the frames take turns, which is multiplexing. So the stylesheet and script can finish while the photo is still arriving, repeated headers are compressed and one connection does the work of many, but HTTP/2 still rides on TCP, so one lost packet can stall every stream.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "http2",
+        "http/2",
+        "http2 multiplexing",
+        "head-of-line blocking",
+        "http/1.1",
+        "hpack",
+        "http streams",
+        "web performance",
+        "networking",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#http2",
+        "#backend"
+      ]
+    }
+  }
+}

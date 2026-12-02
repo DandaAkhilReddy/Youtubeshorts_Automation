@@ -1,0 +1,328 @@
+/**
+ * What a design draws. A design is the drawing code behind a look: how a box is
+ * built, what a line and a travelling message look like, how the header is set.
+ *
+ * It never decides where anything is or when anything happens. Every piece is
+ * handed a place and a state that the shared layout and the scene's state
+ * function worked out, and draws that. So one storyboard gives the same picture,
+ * in step with the same voice, in every design, and what `validate` measured
+ * holds in all of them.
+ */
+import type React from 'react';
+import type {Language} from '../../core/languages';
+import type {CaptionPage} from '../../core/resolve';
+import type {NodeKind} from '../../core/storyboard';
+import type {EndCardProps} from '../chrome/EndCard';
+import type {HeaderProps} from '../chrome/Header';
+import type {HookProps} from '../chrome/Hook';
+import type {Entrance} from '../kit/entrance';
+import type {Box, Curve, Point} from '../kit/geometry';
+import type {CellState} from '../scenes/log/state';
+import type {MessageGeometry} from '../scenes/sequence/layout';
+import type {MessageState} from '../scenes/sequence/state';
+import type {Rect} from '../theme';
+
+/** A box at one moment: its size and everything a storyboard can do to it, each strength from 0 to 1. */
+export type CardState = {
+  w: number;
+  h: number;
+  /** Size of the box's icon relative to a full-size card; small in a crowded scene. */
+  scale: number;
+  /** The box's own colour, and the colour it lights up in. */
+  color: string;
+  glowColor: string;
+  /** Highlighted, hit by a message, value just changed; `energy` is the three together. */
+  glow: number;
+  pulse: number;
+  changed: number;
+  energy: number;
+  failed: number;
+  dim: number;
+  /** How far in the box is: 0 absent, 1 in place, a little over 1 while it bounces. */
+  appear: number;
+  /** A number that is always the same for this box, for a design that draws each box a little differently. */
+  seed: number;
+};
+
+export type CardShellProps = CardState & {
+  /** A clip for the body while the box is being drawn in, from the design's own `entrance`. */
+  clip: string | undefined;
+  /**
+   * Where the icon, the label and the second line are, from the top of the box: a mark under the text goes below
+   * `bottom`. `ink` holds the boxes their ink reaches, in the box's own coordinates (see `cardText` in NodeCard).
+   */
+  text: {top: number; bottom: number; ink: readonly Box[]};
+  /** The icon, the label and the second line, already sized and centred in the box. Draw them once. */
+  children: React.ReactNode;
+};
+
+/** The colours of what is written and drawn inside a box. */
+export type CardInk = {label: string; sub: string; icon: string};
+
+export type CardIconProps = {
+  kind: NodeKind;
+  /** The square the icon may fill, in px. */
+  size: number;
+  /** The ink colour from `cardInk`. */
+  color: string;
+  /** The box's own colour. */
+  boxColor: string;
+  seed: number;
+};
+
+export type WireProps = {
+  curve: Curve;
+  /** How much of the line is drawn, from its start: 0 to 1. */
+  draw: number;
+  /** 0 to 1: a message is on it, or it is highlighted. */
+  lit: number;
+  /** Its colour while lit. */
+  color: string;
+  /** Declared dashed in the storyboard: a looser kind of link. */
+  dashed: boolean;
+  /** An arrowhead where it ends, or at both ends. */
+  heads: 'end' | 'both';
+  seed: number;
+};
+
+export type PacketProps = {
+  /** Where the message is (`back` 0) and where it was a little earlier (`back` up to about 0.3 of its way), for a tail. */
+  at: (back: number) => Point;
+  /** Radius of its head in px. */
+  r: number;
+  color: string;
+  /** Strength of the soft light around it, 0 to 1. */
+  halo?: number;
+};
+
+/** A message of a sequence scene at one moment: what it is, how far it has got, and where its line runs. */
+export type SequenceArrowProps = {
+  message: MessageState;
+  geometry: MessageGeometry;
+  /** How heavy the lines of this scene are: smaller in a crowded one. */
+  weight: number;
+  seed: number;
+};
+
+export type GroupFrameProps = {
+  box: Box;
+  label: string;
+  color: string;
+  glow: number;
+  dim: number;
+  appear: number;
+  seed: number;
+};
+
+// The small things written over the picture. Each is handed the box the layout gave it, which is the box the
+// layout checks test, and draws inside it: no shadow, outline or letter may reach past it.
+
+/** A short note: in the strip under the stage, or above the box it is about. */
+export type NoteProps = {
+  text: string;
+  /** Where it goes (`noteBox`). A text too long for one line even at the smallest size wraps, as wide as `maxWidth`. */
+  box: Box;
+  maxWidth: number;
+  color: string;
+  /** 0 = absent, 1 = fully in. */
+  appear: number;
+  seed: number;
+};
+
+/** The label an arrow carries at its middle (`edgeLabelBox`). SVG, in a group that sets how much of it is shown. */
+export type ArrowLabelProps = {box: Box; text: string; seed: number};
+
+/** The label that rides beside a message travelling a diagram (`messageLabelBox`). SVG. */
+export type MessageLabelProps = {box: Box; text: string; color: string; opacity: number; seed: number};
+
+/** The label of a message in a sequence scene, measured at `fontSize` in the technical font. SVG. */
+export type SequenceLabelProps = {
+  box: Box;
+  text: string;
+  color: string;
+  fontSize: number;
+  /** How far in it is: 0 absent, 1 in place. */
+  appear: number;
+  /** 1 while it is the newest message; it calms down to 0 once a later one is sent. */
+  fresh: number;
+  seed: number;
+};
+
+/** The badge on a card's top right corner (`badgeBox`), in the card's own coordinates. */
+export type BadgeProps = {box: Box; text: string; color: string; appear: number; dim: number; seed: number};
+
+/** The rows of data a card stores, each in its own box under the card (`dataRowBox`), in the card's own coordinates. */
+export type DataRowsProps = {
+  rows: Array<{text: string; appear: number; box: Box}>;
+  /** Every row the card stores, shown or not yet, in this scene and in every scene that draws it with this one: a design sets them all alike. */
+  texts: readonly string[];
+  /** The card's own colour, and its size. */
+  color: string;
+  card: {w: number; h: number};
+  dim: number;
+  seed: number;
+};
+
+/** The tick or cross a message leaves on a card: its centre and its size now (`markSize`), in the card's own coordinates. */
+export type MarkProps = {type: 'ok' | 'fail'; strength: number; box: Box; seed: number};
+
+/**
+ * The narration written out word by word, when the channel burns captions in (`brand.burnCaptions`). Each page is
+ * shown from its first word until the next page starts, in the strip under the shortened stage (`CAPTIONS` in
+ * theme.ts), and the word being spoken is marked. When pages start and words are spoken is decided by the voice
+ * timing; a design only decides how a page looks.
+ */
+export type CaptionsProps = {pages: CaptionPage[]; language: Language; accent: string};
+
+// What the other kinds of scene draw over their lines: the cross where a failed message of a sequence stopped, the
+// keys and the count of a hash ring, the tape, cells, commit marker and read pointers of a log. Each is handed its
+// place in px of the frame, worked out by the scene from its layout and its state, and draws inside it.
+
+/**
+ * The cross where a failed message of a sequence stopped: at the end of its line, in the square `box`
+ * (`MARK_RADIUS` by the scene's weight each way from the end). SVG.
+ */
+export type FailMarkProps = {
+  box: Box;
+  color: string;
+  /** How far in it is: 0 absent, 1 in place, a little over while it pops in a bouncy look. */
+  head: number;
+  /** 0 to 1 for the moment it lands. */
+  impact: number;
+  /** -1 to 1: the shudder of the moment it lands. */
+  shake: number;
+  /** 1 while its message is the newest; it calms down to 0 once a later one is sent. */
+  fresh: number;
+  /** How heavy the lines of this scene are (as for `SequenceArrow`). */
+  weight: number;
+  seed: number;
+};
+
+/** The label of a key on a hash ring, where it is now: its place in the layout, or above it while the key drops in. HTML. */
+export type KeyLabelProps = {
+  box: Box;
+  text: string;
+  /** Every key label of the picture, in this scene and in every scene that draws it with this one: a design sets them alike. */
+  texts: readonly string[];
+  /** Its colour now: no owner's, then its owner's. */
+  color: string;
+  /** The colour it lights up in: its highlight's, or its own while it flashes. */
+  ringColor: string;
+  /** 0 to 1: highlighted or flashing; `flash` is the flash alone, for the moment it sets off or is claimed. */
+  energy: number;
+  flash: number;
+  appear: number;
+  /** How much of it shows: it fades as it comes and goes, and while other keys move. */
+  opacity: number;
+  /** The size the layout measured it at, in the technical font. */
+  fontSize: number;
+  seed: number;
+};
+
+/** How many keys moved when a node joined or left, in the room the layout keeps free in the middle of the ring (`tallyBox`). HTML. */
+export type TallyProps = {box: Box; moved: number; total: number; color: string; appear: number; seed: number};
+
+/** The tape a lane's cells sit on, filling `rect`; the cells start `pad` px in from its edges. HTML. */
+export type LogTapeProps = {rect: Rect; pad: number; radius: number; color: string; glowColor: string; lit: number; seed: number};
+
+/** One cell of a log lane in `box`, with whatever it holds, and its position number under it. HTML. */
+export type LogCellProps = {
+  box: Box;
+  radius: number;
+  cell: CellState;
+  /** The size every entry of the scene is set at, and its letter spacing. */
+  type: {size: number; tracking: number};
+  /** Every entry the picture writes, in this scene and in every scene that draws it with this one: a design sets them alike. */
+  texts: readonly string[];
+  /** 0 to 1: an append found the lane full and was turned away here. */
+  warn: number;
+  /** The number under the cell: its size, how far below the cell it starts, and whether a reader's pointer is on it, which gives it `color`. */
+  number: {size: number; offset: number; pointed: boolean; color: string};
+  seed: number;
+};
+
+/** The cross on a cell that a copy was headed for when it found its lane down, at `strength` 0 to 1. HTML. */
+export type LogMissProps = {box: Box; radius: number; strength: number; opacity: number; seed: number};
+
+/** The commit marker: its line through every lane, filling `line`, and its label in `chip` just above it. HTML. */
+export type CommitMarkerProps = {line: Rect; chip: Rect; text: string; fontSize: number; pulse: number; appear: number; seed: number};
+
+/**
+ * A reader's pointer under a cell: a caret `caret` px tall and twice as wide whose tip touches `tip`, and its label
+ * under the caret, `chip.w` x `chip.h` and centred at `chip.cx`. HTML.
+ */
+export type ReadPointerProps = {
+  tip: Point;
+  caret: number;
+  chip: {cx: number; w: number; h: number};
+  text: string;
+  fontSize: number;
+  color: string;
+  appear: number;
+  pulse: number;
+  opacity: number;
+  seed: number;
+};
+
+/**
+ * The name on the block of a lane that has no icon, `children`, in a block w x h. A lane that is down is crossed
+ * out (`failed` 0 to 1): a design that already crosses the body of a box out (`CardShell`) need not do it again.
+ */
+export type LaneNameProps = {w: number; h: number; failed: number; seed: number; children: React.ReactNode};
+
+export type Design = {
+  /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
+  Defs: React.FC | null;
+  Backdrop: React.FC<{accent: string}>;
+  Header: React.FC<HeaderProps>;
+  Hook: React.FC<HookProps>;
+  EndCard: React.FC<EndCardProps>;
+
+  /** The body of a box. It fills the box it is put in and draws `children` inside it. */
+  CardShell: React.FC<CardShellProps>;
+  CardIcon: React.FC<CardIconProps>;
+  /**
+   * The box all the ink `CardIcon` draws reaches, on every frame, for an icon of `kind` in a square `size` px wide
+   * drawn with `seed`, in the square's own coordinates: what a shell keeps clear of. Without it, the whole square.
+   */
+  iconInk?: (kind: NodeKind, size: number, seed: number) => Box;
+  cardInk: (state: {color: string; failed: number; energy: number}) => CardInk;
+
+  /** An arrow of a diagram. SVG: it is drawn inside a <g>. */
+  Wire: React.FC<WireProps>;
+  /** A travelling message, in every kind of scene. SVG. */
+  Packet: React.FC<PacketProps>;
+  /**
+   * The line and head of a message in a sequence scene, drawn as far as the message has got. Its label, the
+   * travelling dot and the cross of a failed message are pieces of their own. SVG.
+   */
+  SequenceArrow: React.FC<SequenceArrowProps>;
+  /** The frame around the boxes of a group, with its title. */
+  GroupFrame: React.FC<GroupFrameProps>;
+  /** Burned-in captions. Only drawn when the channel asks for them. */
+  Captions: React.FC<CaptionsProps>;
+
+  /** Attributes for the SVG group that holds the lines of a scene, such as a filter from `Defs`. */
+  lineLayer: () => React.SVGAttributes<SVGGElement>;
+  /** How a box that is `appear` of the way in is placed and shown. */
+  entrance: (appear: number) => Entrance;
+
+  Note: React.FC<NoteProps>;
+  ArrowLabel: React.FC<ArrowLabelProps>;
+  MessageLabel: React.FC<MessageLabelProps>;
+  SequenceLabel: React.FC<SequenceLabelProps>;
+  /** The badge, the rows and the mark hang off a card and are drawn in its coordinates, so they move with it. */
+  Badge: React.FC<BadgeProps>;
+  DataRows: React.FC<DataRowsProps>;
+  Mark: React.FC<MarkProps>;
+
+  FailMark: React.FC<FailMarkProps>;
+  KeyLabel: React.FC<KeyLabelProps>;
+  Tally: React.FC<TallyProps>;
+  LogTape: React.FC<LogTapeProps>;
+  LogCell: React.FC<LogCellProps>;
+  LogMiss: React.FC<LogMissProps>;
+  CommitMarker: React.FC<CommitMarkerProps>;
+  ReadPointer: React.FC<ReadPointerProps>;
+  LaneName: React.FC<LaneNameProps>;
+};

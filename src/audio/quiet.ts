@@ -1,0 +1,118 @@
+/**
+ * Finding where a narration take is silent, so it is only ever cut while nobody
+ * is speaking.
+ *
+ * The voice model's alignment says when each character starts, but not when the
+ * voice actually goes quiet: it stretches a closing full stop over the pause
+ * that follows, and a word is often audible a little before its aligned start.
+ * Cutting by the alignment alone leaves a blip of the next word in front of
+ * every inserted pause. The samples settle it.
+ */
+import {SAMPLE_RATE} from '../core/constants';
+import type {TakeSegment} from '../core/timing';
+
+const WINDOW = Math.round(0.02 * SAMPLE_RATE);
+const HOP = Math.round(0.005 * SAMPLE_RATE);
+/** A window is quiet when it is within this much of the quietest window of the gap... */
+const ABOVE_FLOOR_DB = 12;
+/** ...or under this level whatever the rest of the gap sounds like. */
+const QUIET_DB = -60;
+/** The ends of a take are trimmed only into a stretch at least this quiet; otherwise everything is kept. */
+const SILENT_DB = -45;
+/** How far before the first word to look for the start of the take's speech. */
+const LEAD_SEARCH_S = 0.6;
+/** Silence kept in front of the first word and behind the last one, so neither is clipped. */
+const KEEP_BEFORE_S = 0.05;
+const KEEP_AFTER_S = 0.12;
+
+export type QuietRun = {
+  /** Seconds from the start of the take. */
+  start: number;
+  end: number;
+  /** Level of its loudest 20 ms, in dBFS. */
+  peakDb: number;
+};
+
+const toDb = (meanSquare: number): number => (meanSquare <= 0 ? -Infinity : 10 * Math.log10(meanSquare));
+
+/**
+ * The quiet stretches of a take between two times, earliest first. Empty only
+ * when the range is shorter than one 20 ms window. A window is quiet under
+ * `quietDb` when it is given, and otherwise under a level found from the range.
+ */
+export function quietRuns(samples: Float32Array, from: number, to: number, quietDb?: number): QuietRun[] {
+  const first = Math.max(0, Math.round(from * SAMPLE_RATE));
+  const last = Math.min(samples.length, Math.round(to * SAMPLE_RATE));
+  const levels: number[] = [];
+  for (let at = first; at + WINDOW <= last; at += HOP) {
+    let sum = 0;
+    for (let i = at; i < at + WINDOW; i++) sum += samples[i]! * samples[i]!;
+    levels.push(sum / WINDOW);
+  }
+  if (levels.length === 0) return [];
+
+  const floor = Math.min(...levels);
+  const threshold = quietDb !== undefined ? 10 ** (quietDb / 10) : Math.max(floor * 10 ** (ABOVE_FLOOR_DB / 10), 10 ** (QUIET_DB / 10));
+  const runs: QuietRun[] = [];
+  for (let index = 0; index < levels.length; index++) {
+    if (levels[index]! > threshold) continue;
+    const start = index;
+    let peak = levels[index]!;
+    while (index + 1 < levels.length && levels[index + 1]! <= threshold) peak = Math.max(peak, levels[++index]!);
+    // A run covers its windows in full: from the start of the first to the end of the last.
+    runs.push({start: (first + start * HOP) / SAMPLE_RATE, end: (first + index * HOP + WINDOW) / SAMPLE_RATE, peakDb: toDb(peak)});
+  }
+  return runs;
+}
+
+/**
+ * Where to cut a take, from its samples: in front of the first word, in the
+ * middle of the silence between each pair of scenes, and just after the last
+ * word has died away. Returns one more value than there are scenes, as
+ * `planTimeline` expects them.
+ */
+export function findCuts(samples: Float32Array, segments: readonly TakeSegment[], takeEnd: number): number[] {
+  if (segments.length === 0) return [];
+  const firstWord = segments[0]!.speechStart;
+  const lastWord = segments[segments.length - 1]!.speechEnd;
+
+  // Start: as close to the first word as silence allows. Keeps everything when the take opens on sound.
+  const leadFrom = Math.max(0, firstWord - LEAD_SEARCH_S);
+  const lead = quietRuns(samples, leadFrom, firstWord).at(-1);
+  const cuts = [lead && lead.peakDb <= SILENT_DB ? Math.max(lead.start, lead.end - KEEP_BEFORE_S) : leadFrom];
+
+  // Between scenes: the middle of the longest quiet stretch of the gap.
+  for (let i = 1; i < segments.length; i++) {
+    const from = segments[i - 1]!.speechEnd;
+    const to = Math.max(from, segments[i]!.speechStart);
+    const longest = quietRuns(samples, from, to).reduce<QuietRun | null>((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
+    cuts.push(longest ? (longest.start + longest.end) / 2 : (from + to) / 2);
+  }
+
+  // End: shortly after the voice first falls silent. Keeps everything when it never does.
+  const tailEnd = Math.max(lastWord, takeEnd);
+  const tail = quietRuns(samples, lastWord, tailEnd).find((run) => run.peakDb <= SILENT_DB);
+  cuts.push(tail ? Math.min(tail.end, tail.start + KEEP_AFTER_S) : tailEnd);
+  return cuts;
+}
+
+/** A voice is not heard while its level stays this far under the median level of its speech: a breath, or the fading tail of a word, is that quiet. */
+const UNHEARD_DB = 25;
+
+/**
+ * The pauses of a voice track: the stretches in which no voice is heard, earliest first, in seconds from its start.
+ * A breath before a word belongs to the pause, so that a pause ends as the word after it is heard. The level of the
+ * speech is the median of the track's 20 ms windows louder than `QUIET_DB`.
+ */
+export function voicePauses(samples: Float32Array): QuietRun[] {
+  const end = samples.length / SAMPLE_RATE;
+  const loud: number[] = [];
+  for (let at = 0; at + WINDOW <= samples.length; at += WINDOW) {
+    let sum = 0;
+    for (let i = at; i < at + WINDOW; i++) sum += samples[i]! * samples[i]!;
+    if (sum / WINDOW > 10 ** (QUIET_DB / 10)) loud.push(sum / WINDOW);
+  }
+  if (loud.length === 0) return quietRuns(samples, 0, end);
+  loud.sort((a, b) => a - b);
+  return quietRuns(samples, 0, end, toDb(loud[Math.floor(loud.length / 2)]!) - UNHEARD_DB);
+}

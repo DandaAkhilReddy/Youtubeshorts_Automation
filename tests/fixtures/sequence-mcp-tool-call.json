@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-tool-call",
+  "title": "How an MCP Tool Call Works",
+  "kicker": "AI Agents",
+  "scenes": [
+    {
+      "id": "handshake",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "client", "kind": "agent", "label": "MCP Client"},
+          {"id": "server", "kind": "mcp", "label": "MCP Server"}
+        ],
+        "messages": [
+          {"at": "hello", "from": "client", "to": "server", "label": "initialize"},
+          {"at": "caps", "from": "server", "to": "client", "label": "tools: get_weather", "kind": "reply"}
+        ]
+      },
+      "narration": {
+        "en": "Before an AI agent can use a tool, it has to meet the server. The client says {hello}hello with an initialize request, and the server answers with the {caps}list of tools it offers."
+      }
+    },
+    {
+      "id": "call",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "user", "kind": "user", "label": "User"},
+          {"id": "llm", "kind": "llm", "label": "LLM"},
+          {"id": "client", "kind": "agent", "label": "MCP Client"},
+          {"id": "server", "kind": "mcp", "label": "MCP Server"}
+        ],
+        "messages": [
+          {"at": "ask", "from": "user", "to": "llm", "label": "weather in Paris?"},
+          {"at": "think", "from": "llm", "to": "llm", "label": "pick a tool"},
+          {"at": "use", "from": "llm", "to": "client", "label": "tool_use get_weather"},
+          {"at": "rpc", "from": "client", "to": "server", "label": "tools/call"},
+          {"at": "work", "from": "server", "to": "server", "label": "fetch forecast"},
+          {"at": "progress", "from": "server", "to": "client", "label": "progress 50%", "kind": "async"},
+          {"at": "result", "from": "server", "to": "client", "label": "result: 18C sunny", "kind": "reply"},
+          {"at": "back", "from": "client", "to": "llm", "label": "tool_result", "kind": "reply"},
+          {"at": "answer", "from": "llm", "to": "user", "label": "It is 18C and sunny", "kind": "reply"}
+        ]
+      },
+      "narration": {
+        "en": "Now a user {ask}asks about the weather. The model cannot know that, so it {think}picks a tool and emits a {use}tool use block. The client turns it into a {rpc}tools call request. The server does the {work}real work, may send {progress}progress on the way, and returns a {result}result. The client hands that {back}back to the model, and the model writes the {answer}answer."
+      }
+    },
+    {
+      "id": "failure",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {"id": "llm", "kind": "llm", "label": "LLM"},
+          {"id": "client", "kind": "agent", "label": "MCP Client"},
+          {"id": "server", "kind": "mcp", "label": "MCP Server"}
+        ],
+        "messages": [
+          {"at": "use", "from": "llm", "to": "client", "label": "tool_use get_weather"},
+          {"at": "lost", "from": "client", "to": "server", "label": "tools/call", "kind": "fail"},
+          {"at": "wait", "from": "client", "to": "client", "label": "timeout 30s"},
+          {"at": "error", "from": "client", "to": "llm", "label": "isError: true", "kind": "reply"},
+          {"at": "again", "from": "llm", "to": "client", "label": "tool_use get_weather"},
+          {"at": "ok", "from": "client", "to": "server", "label": "tools/call"}
+        ]
+      },
+      "narration": {
+        "en": "And when it breaks? The model asks for the {use}tool, but the request never {lost}reaches the server. The client {wait}waits, times out, and reports an {error}error as a normal tool result. The model reads it and simply {again}tries again. This time the call {ok}goes through. Errors are just more context for the model."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "How an MCP tool call works, in 59 seconds",
+      "description": "Who talks to whom when an AI agent calls a tool over the Model Context Protocol: the handshake, the tool call, and what happens when a request is lost.",
+      "tags": ["mcp", "model context protocol", "ai agents", "tool use", "system design"],
+      "hashtags": ["#mcp", "#aiagents", "#systemdesign"]
+    }
+  }
+}
