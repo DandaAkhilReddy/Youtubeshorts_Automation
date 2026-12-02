@@ -1692,6 +1692,9 @@ describe('the caption track: known limits', () => {
     //   resolver caches it / for up to three hundred seconds / and hands the IP to your laptop.", "Your browser checks the
     //   chain / up to a trusted root, the name and dates, / and the signature." (d914f61 cut both worse: "for up to three
     //   / hundred seconds", "up to a / trusted root", "and the / signature.");
+    // - episode 30 was reworded before it was recorded, so neither of its two lines above reaches a viewer: it now says
+    //   "which point to the authoritative server / of example dot com." and "The resolver caches it / for at most three
+    //   hundred seconds", cut so at every pace; the two rows keep the cutter's behaviour on its first draft in view;
     // - "it's", a pronoun and its verb in one word, is on no list of the cutter, so a line ends on it for what a cut
     //   between any two words costs, while a cut at the comma before it leaves 45 characters ("and it's nearly as good as
     //   least connections.") that take a third line and a second cut, inside a phrase ("as good / as"): better "Random
@@ -1726,8 +1729,8 @@ describe('the caption track: known limits', () => {
     ['"you" after "shows", after words a clause opens with (a review)', 'Worst case the dashboard shows you will need a bigger cluster.', ['Worst case the dashboard shows you', 'will need a bigger cluster.']],
     ['"you" after a word of GIVES that is a noun, after words a clause opens with (a review)', 'Worst case the open issues you will see are blocking the release.', ['Worst case the open issues you', 'will see are blocking the release.']],
     ['a long sentence with a comparison cut into fewer lines that break its noun phrases (a review)', 'The new cache on every node blocks new writes for as long as its followers keep answering when the cluster is under heavy load and the disks are full.', ['The new cache on every node blocks new', 'writes for as long as its followers keep', 'answering when the cluster is under heavy', 'load and the disks are full.']],
-    ['a spoken domain name cut at its "dot" (episode 30)', "The root doesn't know the address, but points to the dot com servers, which point to example dot com's authoritative server.", ["The root doesn't know the address,", 'but points to the dot com servers,', 'which point to example dot', "com's authoritative server."]],
-    ['"up to" cut before its number (episode 30)', 'The resolver caches it for up to three hundred seconds and hands the IP to your laptop.', ['The resolver caches it for up', 'to three hundred seconds', 'and hands the IP to your laptop.']],
+    ['a spoken domain name cut at its "dot" (episode 30 as first written)',"The root doesn't know the address, but points to the dot com servers, which point to example dot com's authoritative server.", ["The root doesn't know the address,", 'but points to the dot com servers,', 'which point to example dot', "com's authoritative server."]],
+    ['"up to" cut before its number (episode 30 as first written)','The resolver caches it for up to three hundred seconds and hands the IP to your laptop.', ['The resolver caches it for up', 'to three hundred seconds', 'and hands the IP to your laptop.']],
     ['"up to" cut before its noun phrase (episode 32)', 'Your browser checks the chain up to a trusted root, the name and dates, and the signature.', ['Your browser checks the chain up', 'to a trusted root, the name and dates,', 'and the signature.']],
     ['a pronoun and its verb in one word left at the end of a line, after a comma (episode 27)', "Random pairs break up the herd, and it's nearly as good as least connections.", ["Random pairs break up the herd, and it's", 'nearly as good as least connections.']],
     ['a verb cut from its object, which reads as a noun phrase first (episode 25)', "First, a cheap gate: the MCP Inspector CLI lists your server's tools and calls one, with no model at all.", ['First, a cheap gate:', 'the MCP Inspector CLI lists', "your server's tools and calls one,", 'with no model at all.']],

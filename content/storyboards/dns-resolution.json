@@ -325,7 +325,7 @@
         ]
       },
       "narration": {
-        "en": "The resolver {root}asks a root server. The root {nope}doesn't know the address, but {refer}points to the {com}dot com servers, which {next}point to example dot com's {auth}authoritative server. That one {answer}answers with the IP and a {ttl}TTL of, say, three hundred seconds."
+        "en": "The resolver {root}asks a root server. The root {nope}doesn't know the address, but {refer}points to the {com}dot com servers, which {next}point to the {auth}authoritative server of example dot com. That one {answer}answers with the IP and a {ttl}TTL of, say, three hundred seconds."
       }
     },
     {
@@ -483,7 +483,7 @@
         ]
       },
       "narration": {
-        "en": "The resolver {keep}caches it for up to three hundred seconds and {reply}hands the IP to your {lap}laptop. Now your {phone}phone asks the {same}same resolver, which {hit}answers from its cache. {skip}No other server is asked."
+        "en": "The resolver {keep}caches it for at most three hundred seconds and {reply}hands the IP to your {lap}laptop. Now your {phone}phone asks the {same}same resolver, which {hit}answers from its cache. {skip}No other server is asked."
       }
     },
     {
