@@ -1696,7 +1696,19 @@ describe('the caption track: known limits', () => {
     //   between any two words costs, while a cut at the comma before it leaves 45 characters ("and it's nearly as good as
     //   least connections.") that take a third line and a second cut, inside a phrase ("as good / as"): better "Random
     //   pairs break up the herd, / and it's nearly as good / as least connections." (fix7-captions cut it so, d914f61 as
-    //   now).
+    //   now);
+    // - a verb in its -s form after a noun reads first as a plural noun ("the MCP Inspector CLI lists"), and is cut
+    //   from its object for the reason given above for episode 12's "Server discover lists / its versions": better
+    //   "First, a cheap gate: / the MCP Inspector CLI / lists your server's tools and calls one," (d914f61 kept "lists"
+    //   with its object, but ran its first line on past the colon: "First, a cheap gate: the MCP Inspector CLI / lists
+    //   your server's tools and calls one,");
+    // - a comma ends a clause unless an aside that "like" or a determiner opens follows it (see the commas above), so
+    //   "say," inside "a TTL of, say, three hundred seconds" starts a line: better "That one answers with the IP / and a
+    //   TTL of, say, three hundred seconds." (d914f61 cut it as now);
+    // - 42 characters leave "in front of a fleet of layer seven proxies:" (43) no line of its own, and a third line costs
+    //   more than a cut inside "in front of": better "So big sites often put layer four / in front of a fleet / of
+    //   layer seven proxies:" (d914f61 cut "in front / of" too, and ran its next line on past the colon: "of a fleet of
+    //   layer seven proxies: layer / four moves connections,").
     ['"you" after a numbered name and a verb no list names (a review)', 'Plan B the vendor built you will cost twice as much next year.', ['Plan B the vendor built', 'you will cost twice as much next year.']],
     ['"you" after words a clause opens with and a verb no list names (a review)', 'Worst case the plan Acme built you will never show up.', ['Worst case the plan Acme built', 'you will never show up.']],
     ['"there" as a place after a numbered name and a verb (a review)', 'Plan B the team deployed there had a bug in the retry logic.', ['Plan B the team deployed', 'there had a bug in the retry logic.']],
@@ -1718,6 +1730,9 @@ describe('the caption track: known limits', () => {
     ['"up to" cut before its number (episode 30)', 'The resolver caches it for up to three hundred seconds and hands the IP to your laptop.', ['The resolver caches it for up', 'to three hundred seconds', 'and hands the IP to your laptop.']],
     ['"up to" cut before its noun phrase (episode 32)', 'Your browser checks the chain up to a trusted root, the name and dates, and the signature.', ['Your browser checks the chain up', 'to a trusted root, the name and dates,', 'and the signature.']],
     ['a pronoun and its verb in one word left at the end of a line, after a comma (episode 27)', "Random pairs break up the herd, and it's nearly as good as least connections.", ["Random pairs break up the herd, and it's", 'nearly as good as least connections.']],
+    ['a verb cut from its object, which reads as a noun phrase first (episode 25)', "First, a cheap gate: the MCP Inspector CLI lists your server's tools and calls one, with no model at all.", ['First, a cheap gate:', 'the MCP Inspector CLI lists', "your server's tools and calls one,", 'with no model at all.']],
+    ['a phrase cut at the comma of the aside inside it (episode 30)', 'That one answers with the IP and a TTL of, say, three hundred seconds.', ['That one answers with the IP and a TTL of,', 'say, three hundred seconds.']],
+    ['"in front of" cut in two at 42 characters (episode 36)', 'So big sites often put layer four in front of a fleet of layer seven proxies: layer four moves connections, layer seven reads requests.', ['So big sites often put layer four in front', 'of a fleet of layer seven proxies:', 'layer four moves connections,', 'layer seven reads requests.']],
   ];
   it.each(limits)('cuts %s as it does', (_what, sentence, now, language = 'en') => {
     expect(buildCues({...spoken(sentence), language}).map((cue) => cue.text)).toEqual(now);
