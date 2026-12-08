@@ -42,6 +42,27 @@
       "language": "en",
       "episode": 6,
       "title": "Nobody hard-coded your AI app's MCP tools | Tool Discovery"
+    },
+    {
+      "date": "2026-12-08",
+      "topicId": "mcp-tool-schema",
+      "language": "en",
+      "episode": 7,
+      "title": "Why the model never picks your working tool | Anatomy of an MCP Tool"
+    },
+    {
+      "date": "2026-12-08",
+      "topicId": "mcp-build-server",
+      "language": "en",
+      "episode": 8,
+      "title": "Let an AI app use your API in 3 steps | Build Your First MCP Server"
+    },
+    {
+      "date": "2026-12-08",
+      "topicId": "mcp-tool-errors",
+      "language": "en",
+      "episode": 9,
+      "title": "Your tool failed. Does the model know? | MCP Tool Errors"
     }
   ]
 }
