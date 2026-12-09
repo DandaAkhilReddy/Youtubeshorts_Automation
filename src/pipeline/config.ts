@@ -1,0 +1,107 @@
+import fs from 'node:fs';
+import {z} from 'zod';
+import {TEMPLATE_IDS, type Brand} from '../core/brand';
+import {LANGUAGES, type Language} from '../core/languages';
+import {colorSchema} from '../core/storyboard';
+import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
+import {checkPersonaConfig, defaultVoiceSchema, personaSchema, rotationSchema} from '../tts/persona';
+import {PATHS} from './paths';
+
+const channelSchema = z.strictObject({
+  /** The channel a language uploads to. When set, an upload is refused if the token belongs to another channel. */
+  channelId: z.string().nullable(),
+  /** Playlist every upload in this language is added to. */
+  playlistId: z.string().nullable(),
+  /** Shown on the end card, e.g. "@yourchannel". */
+  handle: z.string().nullable(),
+});
+
+/** What `audio.targetLufs` may be. YouTube plays Shorts back at about -14 LUFS. */
+export const TARGET_LUFS_RANGE = {min: -16, max: -13} as const;
+
+export const configSchema = z.strictObject({
+  brand: z.strictObject({
+    /** The series label at the top of the header in the first five templates (midnight to terminal). The sketch header does not draw it. */
+    seriesName: z.string().min(1).max(24),
+    endCard: z.string().max(34),
+    accent: colorSchema,
+    burnCaptions: z.boolean(),
+    /** The look of every video of the channel. `yts templates <topic>` renders one video in each of them. */
+    template: z.enum(TEMPLATE_IDS).default('midnight'),
+    /** Written small on every video, in the header: the channel's web address, for example. Plain Latin characters. */
+    watermark: z.string().min(1).max(24).nullable().default(null),
+  }),
+  /** Languages the daily run produces, in order. */
+  languages: z.array(z.enum(LANGUAGES)).min(1),
+  voice: z.strictObject({
+    model: z.string().min(1),
+    stability: z.number().min(0).max(1),
+    similarityBoost: z.number().min(0).max(1),
+    seed: z.number().int().min(0),
+    voices: z.strictObject({en: defaultVoiceSchema, hi: defaultVoiceSchema, te: defaultVoiceSchema}),
+    /** Narrators with voices and a tone of their own. The voices above are the default narrator. See README, "Narrator personas". */
+    personas: z.array(personaSchema).max(12).optional(),
+    /** Which persona narrates which topic, in which language. Without it the default narrator speaks every video. */
+    rotation: rotationSchema.optional(),
+  }).superRefine(checkPersonaConfig),
+  audio: z.strictObject({
+    /** "pad" for the built-in generated bed, "none" for voice only, or a path to your own track. */
+    music: z.string().min(1),
+    musicGainDb: z.number().min(-60).max(0),
+    /**
+     * Integrated loudness of the finished track. The verification gate passes -17 to
+     * -12 LUFS, so the accepted range stays a full unit inside that window: a target
+     * the gate would reject fails here, when the config is loaded, rather than after
+     * the voice-over has been paid for and the video rendered.
+     */
+    targetLufs: z.number().min(TARGET_LUFS_RANGE.min).max(TARGET_LUFS_RANGE.max),
+  }),
+  youtube: z.strictObject({
+    /** Uploads stay private until this is changed. "public" publishes immediately. */
+    privacyStatus: z.enum(['private', 'unlisted', 'public']),
+    /**
+     * With privacyStatus "private": schedule each upload to go public this many hours
+     * later, which leaves a window to watch it first. Null keeps it private until you publish it.
+     */
+    publishAfterHours: z.number().min(0.25).max(720).nullable(),
+    categoryId: z.string().regex(/^\d+$/),
+    containsSyntheticMedia: z.boolean(),
+    notifySubscribers: z.boolean(),
+    uploadCaptions: z.boolean(),
+    channels: z.strictObject({en: channelSchema, hi: channelSchema, te: channelSchema}),
+  }),
+  llm: z.strictObject({
+    provider: z.enum(['anthropic', 'foundry']),
+    model: z.string().min(1),
+    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
+  }),
+  // The weekly schedule (src/schedule/settings.ts). Each has defaults, so a config without them still loads.
+  /** "review": a week is made on Friday, the owner approves, approved videos go out at their times. "auto": the daily job uploads unreviewed. */
+  mode: modeSchema,
+  schedule: scheduleSchema.prefault({}),
+  storage: storageSchema.prefault({}),
+  quota: quotaSchema.prefault({}),
+});
+
+export type Config = z.infer<typeof configSchema>;
+
+export function loadConfig(file: string = PATHS.config): Config {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`Could not read ${file}: ${(error as Error).message}`);
+  }
+  const parsed = configSchema.safeParse(raw);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((issue) => `  ${issue.path.join('.')}: ${issue.message}`);
+    throw new Error(`config/channel.json is invalid:\n${lines.join('\n')}`);
+  }
+  return parsed.data;
+}
+
+/** The brand as the renderer wants it, with the end-card handle of the language's own channel. */
+export const brandFor = (config: Config, language: Language): Brand => ({
+  ...config.brand,
+  handle: config.youtube.channels[language].handle,
+});

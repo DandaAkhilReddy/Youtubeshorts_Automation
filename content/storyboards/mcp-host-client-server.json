@@ -1,0 +1,887 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-host-client-server",
+  "title": "Host, Client, Server",
+  "kicker": "MCP",
+  "hook": "3 servers. Who reads your chat?",
+  "scenes": [
+    {
+      "id": "host",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "chat"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "files",
+            "db",
+            "search"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "MCP server"
+          },
+          {
+            "id": "db",
+            "kind": "mcp",
+            "label": "Database",
+            "sub": "MCP server"
+          },
+          {
+            "id": "search",
+            "kind": "mcp",
+            "label": "Search",
+            "sub": "MCP server"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "chat",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "c1",
+            "kind": "mcp",
+            "label": "Client 1",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "c2",
+            "kind": "mcp",
+            "label": "Client 2",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "c3",
+            "kind": "mcp",
+            "label": "Client 3",
+            "color": "pink",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "c1",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "c2",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c3",
+            "to": "search",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "host",
+            "label": "Host: your AI app",
+            "members": [
+              "llm",
+              "chat",
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "color": "pink"
+          }
+        ],
+        "steps": [
+          {
+            "at": "servers",
+            "do": "pulse",
+            "ids": [
+              "files",
+              "db",
+              "search"
+            ]
+          },
+          {
+            "at": "none",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "conv",
+            "do": "badge",
+            "id": "chat",
+            "text": "host only",
+            "color": "green"
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "chat",
+              "llm"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "model",
+            "do": "highlight",
+            "ids": [
+              "llm"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "chat",
+            "do": "send",
+            "path": [
+              "llm",
+              "chat"
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Three MCP {servers}servers are joining your AI app, and {none}none of them can read your whole {conv}conversation. That app is the {host}host, like Claude Desktop or VS Code. It owns the {model}model and {chat}keeps the conversation.",
+        "hi": "तीन MCP {servers}servers आपके AI app से जुड़ रहे हैं, पर {none}एक भी आपकी पूरी {conv}conversation नहीं पढ़ सकता। ये app है {host}host, जैसे Claude Desktop या VS Code। {model}Model इसी का है, {chat}conversation भी यही रखता है।",
+        "te": "మూడు MCP {servers}servers మీ AI app కి connect అవుతున్నాయి. కానీ {none}అవేవీ మీ పూర్తి {conv}conversation చదవలేవు. ఆ app నే {host}host అంటారు, Claude Desktop, VS Code లాగా. {model}Model దానిదే, {chat}conversation దాని దగ్గరే."
+      }
+    },
+    {
+      "id": "client",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "chat"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "files",
+            "db",
+            "search"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "MCP server"
+          },
+          {
+            "id": "db",
+            "kind": "mcp",
+            "label": "Database",
+            "sub": "MCP server"
+          },
+          {
+            "id": "search",
+            "kind": "mcp",
+            "label": "Search",
+            "sub": "MCP server"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "chat",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "c1",
+            "kind": "mcp",
+            "label": "Client 1",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "c2",
+            "kind": "mcp",
+            "label": "Client 2",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "c3",
+            "kind": "mcp",
+            "label": "Client 3",
+            "color": "pink",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "c1",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "c2",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c3",
+            "to": "search",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "host",
+            "label": "Host: your AI app",
+            "members": [
+              "llm",
+              "chat",
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "color": "pink"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "host only",
+            "color": "green"
+          },
+          {
+            "at": "files",
+            "do": "pulse",
+            "ids": [
+              "files"
+            ]
+          },
+          {
+            "at": "client",
+            "do": "show",
+            "ids": [
+              "c1"
+            ]
+          },
+          {
+            "at": "inside",
+            "do": "pulse",
+            "ids": [
+              "host"
+            ]
+          },
+          {
+            "at": "one",
+            "do": "send",
+            "path": [
+              "c1",
+              "files"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "offers",
+            "do": "send",
+            "path": [
+              "files",
+              "c1"
+            ],
+            "label": "tools",
+            "outcome": "ok"
+          },
+          {
+            "at": "res",
+            "do": "set",
+            "id": "files",
+            "sub": "read_file"
+          },
+          {
+            "at": "program",
+            "do": "badge",
+            "id": "files",
+            "text": "local"
+          },
+          {
+            "at": "program",
+            "do": "pulse",
+            "ids": [
+              "files"
+            ]
+          },
+          {
+            "at": "remote",
+            "do": "badge",
+            "id": "search",
+            "text": "remote"
+          },
+          {
+            "at": "remote",
+            "do": "pulse",
+            "ids": [
+              "search"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "highlight",
+            "ids": [
+              "llm"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "model",
+            "do": "note",
+            "text": "The model stays in the host"
+          }
+        ]
+      },
+      "narration": {
+        "en": "To reach the {files}Files server, the host creates a {client}client: a connector {inside}inside the host. It talks to exactly {one}one server, and that server {offers}offers tools, {res}resources and prompts. A server is a separate {program}program, local or {remote}remote. It never runs the {model}model.",
+        "hi": "{files}Files server के लिए host एक {client}client बनाता है: {inside}host के अंदर का connector। ये {one}एक ही server से बात करता है, जो देता है {offers}tools, {res}resources और prompts। Server एक अलग {program}program है, local या {remote}remote। वो कभी {model}model नहीं चलाता।",
+        "te": "{files}Files server కి host ఒక {client}client create చేస్తుంది: {inside}host లోపలి connector. అది మాట్లాడేది {one}ఒక్క server తోనే. Server {offers}ఇచ్చేవి tools, {res}resources, prompts. అది వేరే {program}program, local లేదా {remote}remote. {model}Model ని ఎప్పుడూ run చేయదు."
+      }
+    },
+    {
+      "id": "three",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "chat"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "files",
+            "db",
+            "search"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "read_file"
+          },
+          {
+            "id": "db",
+            "kind": "mcp",
+            "label": "Database",
+            "sub": "MCP server"
+          },
+          {
+            "id": "search",
+            "kind": "mcp",
+            "label": "Search",
+            "sub": "MCP server"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "chat",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "c1",
+            "kind": "mcp",
+            "label": "Client 1",
+            "color": "pink"
+          },
+          {
+            "id": "c2",
+            "kind": "mcp",
+            "label": "Client 2",
+            "color": "pink",
+            "hidden": true
+          },
+          {
+            "id": "c3",
+            "kind": "mcp",
+            "label": "Client 3",
+            "color": "pink",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "c1",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "c2",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c3",
+            "to": "search",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "host",
+            "label": "Host: your AI app",
+            "members": [
+              "llm",
+              "chat",
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "color": "pink"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "host only",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "files",
+            "text": "local"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "search",
+            "text": "remote"
+          },
+          {
+            "at": "db",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "second",
+            "do": "send",
+            "path": [
+              "c2",
+              "db"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "second",
+            "do": "set",
+            "id": "db",
+            "sub": "run_query"
+          },
+          {
+            "at": "search",
+            "do": "pulse",
+            "ids": [
+              "search"
+            ]
+          },
+          {
+            "at": "third",
+            "do": "send",
+            "path": [
+              "c3",
+              "search"
+            ],
+            "label": "tools/list"
+          },
+          {
+            "at": "third",
+            "do": "set",
+            "id": "search",
+            "sub": "web_search"
+          },
+          {
+            "at": "three",
+            "do": "highlight",
+            "ids": [
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "three",
+            "do": "note",
+            "text": "One client per server"
+          },
+          {
+            "at": "own",
+            "do": "highlight",
+            "ids": [
+              "c1>files",
+              "c2>db",
+              "c3>search"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Add a {db}Database server, and the host creates a {second}second client. Add {search}Search, a {third}third. Three servers, {three}three clients. Each client talks to its {own}own server, and only that one.",
+        "hi": "{db}Database server जोड़िए, तो host {second}दूसरा client बनाता है। {search}Search जोड़िए, तो {third}तीसरा। तीन servers, {three}तीन clients। हर client की बात बस {own}अपने server से।",
+        "te": "{db}Database server కలిపితే, host {second}రెండో client create చేస్తుంది. {search}Search కి {third}మూడోది. మూడు servers, {three}మూడు clients. ప్రతి client మాట్లాడేది {own}తన server తోనే."
+      }
+    },
+    {
+      "id": "wall",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "chat"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "files",
+            "db",
+            "search"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "files",
+            "kind": "mcp",
+            "label": "Files",
+            "sub": "read_file"
+          },
+          {
+            "id": "db",
+            "kind": "mcp",
+            "label": "Database",
+            "sub": "run_query"
+          },
+          {
+            "id": "search",
+            "kind": "mcp",
+            "label": "Search",
+            "sub": "web_search"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "chat",
+            "kind": "file",
+            "label": "Conversation"
+          },
+          {
+            "id": "c1",
+            "kind": "mcp",
+            "label": "Client 1",
+            "color": "pink"
+          },
+          {
+            "id": "c2",
+            "kind": "mcp",
+            "label": "Client 2",
+            "color": "pink"
+          },
+          {
+            "id": "c3",
+            "kind": "mcp",
+            "label": "Client 3",
+            "color": "pink"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "c1",
+            "to": "files",
+            "both": true
+          },
+          {
+            "from": "c2",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c3",
+            "to": "search",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "host",
+            "label": "Host: your AI app",
+            "members": [
+              "llm",
+              "chat",
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "color": "pink"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "host only",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "files",
+            "text": "local"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "search",
+            "text": "remote"
+          },
+          {
+            "at": "bad",
+            "do": "set",
+            "id": "search",
+            "color": "amber"
+          },
+          {
+            "at": "bad",
+            "do": "badge",
+            "id": "search",
+            "text": "buggy",
+            "color": "amber"
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "c3",
+              "search"
+            ],
+            "label": "tools/call"
+          },
+          {
+            "at": "result",
+            "do": "send",
+            "path": [
+              "search",
+              "c3"
+            ],
+            "label": "result",
+            "color": "amber",
+            "outcome": "ok"
+          },
+          {
+            "at": "chat",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "others",
+            "do": "dim",
+            "ids": [
+              "files",
+              "db",
+              "c1",
+              "c2"
+            ]
+          },
+          {
+            "at": "others",
+            "do": "badge",
+            "id": "files",
+            "text": ""
+          },
+          {
+            "at": "host",
+            "do": "clear"
+          },
+          {
+            "at": "host",
+            "do": "badge",
+            "id": "files",
+            "text": "local"
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "recap",
+            "do": "send",
+            "path": [
+              "c1",
+              "files"
+            ]
+          },
+          {
+            "at": "recap",
+            "do": "send",
+            "path": [
+              "c2",
+              "db"
+            ]
+          },
+          {
+            "at": "recap",
+            "do": "send",
+            "path": [
+              "c3",
+              "search"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "Say the Search server is {bad}buggy, or hostile. Its client sends it {call}one tool call and gets {result}one result. It never sees your whole {chat}conversation, or the {others}other servers. The {host}host enforces that boundary. Remember: one host, {recap}one client per server.",
+        "hi": "मान लीजिए Search server ही {bad}buggy है, या malicious। उसका client बस {call}एक tool call भेजता है, वापस {result}एक result। Server को न पूरी {chat}conversation दिखती है, न {others}बाकी servers। इस boundary को {host}host ही enforce करता है। याद रहे: एक host, {recap}हर server का एक client।",
+        "te": "Search server {bad}buggy అనుకోండి, లేదా malicious. దాని client పంపేది {call}ఒక్క tool call, వచ్చేది {result}ఒక్క result. Server కి పూర్తి {chat}conversation కనిపించదు, {others}మిగతా servers కూడా. ఈ boundary ని కాపాడేది {host}host. గుర్తుంచుకోండి: ఒక host, {recap}server కి ఒక client."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "3 MCP servers, none can read your whole chat | Host, Client, Server",
+      "description": "Three MCP servers plug into one AI app, and none of them can read your whole conversation. See who is who: the host is the app that owns the model and the conversation, a client is a connector inside the host that talks to exactly one server, and a server is a separate local or remote program that offers tools, resources and prompts. Three servers mean three clients, and the host keeps every server in its own lane.\n\nOne concept a day, explained with animated diagrams.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp host",
+        "mcp client",
+        "mcp server",
+        "mcp architecture",
+        "ai agents",
+        "llm tools",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    },
+    "hi": {
+      "title": "3 MCP servers, ek bhi aapki poori chat nahi padh sakta | MCP in Hindi",
+      "description": "एक AI app से तीन MCP servers जुड़ते हैं, और उनमें से एक भी आपकी पूरी conversation नहीं पढ़ सकता। देखिए कौन क्या है: host वो app है जिसके पास model और conversation है, client host के अंदर का connector है जो सिर्फ़ एक server से बात करता है, और server एक अलग local या remote program है जो tools, resources और prompts देता है। तीन servers मतलब तीन clients, और host हर server को उसकी अपनी lane में रखता है।\n\nरोज़ एक concept, animated diagrams के साथ।",
+      "tags": [
+        "mcp",
+        "mcp in hindi",
+        "model context protocol",
+        "mcp host",
+        "mcp client",
+        "mcp server",
+        "mcp architecture",
+        "ai agents hindi",
+        "system design hindi"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#hindi"
+      ]
+    },
+    "te": {
+      "title": "3 MCP servers, okkati kuda mee full chat chadavaledu | MCP in Telugu",
+      "description": "ఒక AI app కి మూడు MCP servers connect అవుతాయి, కానీ అవేవీ మీ పూర్తి conversation చదవలేవు. ఎవరు ఎవరో చూడండి: host అంటే model, conversation రెండూ ఉన్న app; client అంటే host లోపల ఉండి ఒక్క server తోనే మాట్లాడే connector; server అంటే tools, resources, prompts ఇచ్చే వేరే program, local కావచ్చు, remote కావచ్చు. మూడు servers ఉంటే మూడు clients, ప్రతి server ని దాని lane లోనే ఉంచేది host.\n\nరోజుకో concept, animated diagrams తో.",
+      "tags": [
+        "mcp",
+        "mcp in telugu",
+        "model context protocol",
+        "mcp host",
+        "mcp client",
+        "mcp server",
+        "mcp architecture",
+        "ai agents telugu",
+        "system design telugu"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#telugu"
+      ]
+    }
+  }
+}

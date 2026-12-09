@@ -1,0 +1,89 @@
+{
+  "about": "Videos handed to the owner to upload to YouTube by hand: three a day, Monday to Saturday (Sunday is the owner's own on-camera video). The daily run makes the next curriculum topics that are not listed here.",
+  "posts": [
+    {
+      "date": "2026-11-30",
+      "topicId": "load-balancing",
+      "language": "en",
+      "episode": 1,
+      "title": "Load Balancing explained in 59 seconds"
+    },
+    {
+      "date": "2026-11-30",
+      "topicId": "what-is-mcp",
+      "language": "en",
+      "episode": 2,
+      "title": "3 AI apps, 3 tools, 9 integrations. MCP fixes that | What Is MCP?"
+    },
+    {
+      "date": "2026-11-30",
+      "topicId": "mcp-host-client-server",
+      "language": "en",
+      "episode": 3,
+      "title": "3 MCP servers, none can read your whole chat | Host, Client, Server"
+    },
+    {
+      "date": "2026-12-01",
+      "topicId": "mcp-tool-call-flow",
+      "language": "en",
+      "episode": 4,
+      "title": "Your LLM never calls the MCP server | How a Tool Call Flows"
+    },
+    {
+      "date": "2026-12-01",
+      "topicId": "mcp-json-rpc",
+      "language": "en",
+      "episode": 5,
+      "title": "Two results came back. Which is which? | MCP Speaks JSON-RPC"
+    },
+    {
+      "date": "2026-12-01",
+      "topicId": "mcp-tools-list",
+      "language": "en",
+      "episode": 6,
+      "title": "Nobody hard-coded your AI app's MCP tools | Tool Discovery"
+    },
+    {
+      "date": "2026-12-08",
+      "topicId": "mcp-tool-schema",
+      "language": "en",
+      "episode": 7,
+      "title": "Why the model never picks your working tool | Anatomy of an MCP Tool"
+    },
+    {
+      "date": "2026-12-08",
+      "topicId": "mcp-build-server",
+      "language": "en",
+      "episode": 8,
+      "title": "Let an AI app use your API in 3 steps | Build Your First MCP Server"
+    },
+    {
+      "date": "2026-12-08",
+      "topicId": "mcp-tool-errors",
+      "language": "en",
+      "episode": 9,
+      "title": "Your tool failed. Does the model know? | MCP Tool Errors"
+    },
+    {
+      "date": "2026-12-09",
+      "topicId": "mcp-tools-resources-prompts",
+      "language": "en",
+      "episode": 10,
+      "title": "Not everything should be an MCP tool | Tools, Resources, Prompts"
+    },
+    {
+      "date": "2026-12-09",
+      "topicId": "mcp-transports",
+      "language": "en",
+      "episode": 11,
+      "title": "One stray print can break a stdio server | stdio vs Streamable HTTP"
+    },
+    {
+      "date": "2026-12-09",
+      "topicId": "mcp-initialize-handshake",
+      "language": "en",
+      "episode": 12,
+      "title": "MCP dropped initialize. Old clients still send it | MCP Handshake"
+    }
+  ]
+}

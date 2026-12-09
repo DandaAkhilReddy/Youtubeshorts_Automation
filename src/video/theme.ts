@@ -1,0 +1,142 @@
+import type {TemplateId} from '../core/brand';
+import {WIDTH} from '../core/constants';
+import type {ColorName, NodeKind} from '../core/storyboard';
+import {TEMPLATES, type Look} from './templates';
+
+/**
+ * The look in use. It starts as the default template and is switched, in place,
+ * by `applyTemplate` before a video is drawn, so everything that reads `theme`
+ * or `COLOR_HEX` while drawing follows the template the channel chose. Read them
+ * when drawing, never into a constant at the top of a module: that would keep
+ * the default template's value for ever.
+ */
+export const COLOR_HEX: Record<ColorName, string> = {...TEMPLATES.midnight.colors};
+
+export type Theme = Look & {
+  ok: string;
+  fail: string;
+  fontLatin: string;
+  fontMono: string;
+};
+
+const themeOf = (look: Look): Theme => ({
+  ...look,
+  colors: {...look.colors},
+  card: {...look.card},
+  chips: {...look.chips},
+  stroke: {...look.stroke},
+  motion: {...look.motion},
+  ok: look.colors.green,
+  fail: look.colors.red,
+  fontLatin: '"Anek Latin", sans-serif',
+  fontMono: '"JetBrains Mono", monospace',
+});
+
+export const theme: Theme = themeOf(TEMPLATES.midnight);
+
+/** Switch to a template. Idempotent, and a name that is not a template selects the default one. */
+export function applyTemplate(id: TemplateId | undefined): void {
+  const look = (id !== undefined && TEMPLATES[id]) || TEMPLATES.midnight;
+  Object.assign(COLOR_HEX, look.colors);
+  Object.assign(theme, themeOf(look));
+}
+
+/** The fill of a card in the template in use: its panel gradient, a little see-through when cards are drawn as outlines. */
+export const cardFill = (): string =>
+  theme.card.fill === 'outline'
+    ? `linear-gradient(165deg, ${hexToRgba(theme.panelTop, 0.86)} 0%, ${hexToRgba(theme.panel, 0.8)} 100%)`
+    : `linear-gradient(165deg, ${theme.panelTop} 0%, ${theme.panel} 100%)`;
+
+/** How strong the border of a card is: its resting strength, rising to full as the card gains `energy` (0 to 1). */
+export const borderStrength = (energy: number): number => theme.card.rest + (1 - theme.card.rest) * energy;
+
+/** The colour that leads in the video: the template's own, or else the channel's. */
+export const accentColor = (brandAccent: ColorName): string => COLOR_HEX[theme.accent ?? brandAccent];
+
+/** The colour of a drop shadow in the template in use, `alpha` being its strength on a dark background. */
+export const shadowColor = (alpha: number): string => `rgba(${theme.shadowRgb}, ${Number((alpha * theme.shadow).toFixed(3))})`;
+
+/** Default colour of each kind of box. */
+export const KIND_COLOR: Record<NodeKind, ColorName> = {
+  user: 'blue',
+  client: 'blue',
+  mobile: 'blue',
+  server: 'cyan',
+  service: 'cyan',
+  worker: 'cyan',
+  database: 'violet',
+  storage: 'violet',
+  cache: 'amber',
+  queue: 'pink',
+  broker: 'pink',
+  loadbalancer: 'green',
+  gateway: 'green',
+  cdn: 'green',
+  dns: 'green',
+  cloud: 'blue',
+  lock: 'red',
+  clock: 'slate',
+  llm: 'violet',
+  agent: 'pink',
+  mcp: 'cyan',
+  tool: 'amber',
+  file: 'slate',
+  key: 'amber',
+  box: 'slate',
+};
+
+export type Rect = {x: number; y: number; width: number; height: number};
+
+/**
+ * Layout of the 1080x1920 frame.
+ *
+ * The Shorts player draws its own UI over the video: back/search icons at the
+ * top, the like/comment/share column down the right edge of the lower half, and
+ * the channel name and title across the bottom. YouTube publishes no pixel spec
+ * for it, so these zones follow the conservative end of what is measured in
+ * practice. Nothing that matters is drawn outside `SAFE`.
+ */
+export const SAFE = {top: 150, bottom: 1490, left: 48, right: 936};
+
+/** Header block: series label, title, progress line. Sits above the button column, so it may use the full width. */
+export const HEADER: Rect = {x: 56, y: 150, width: WIDTH - 112, height: 190};
+
+/** Where scenes draw their diagram. Narrower than the frame on the right to stay clear of the button column. */
+export const STAGE: Rect = {x: 56, y: 380, width: 880, height: 990};
+
+/** Gap between the bottom of the stage and the centre line of the callout strip. */
+const CALLOUT_OFFSET = 62;
+
+/**
+ * Centre of the strip under the stage where short callouts, the opening hook and
+ * the end card appear. Keeping them in one fixed place means they can never land
+ * on top of a box.
+ */
+export const calloutCentre = (stage: Rect): {x: number; y: number} => ({
+  x: stage.x + stage.width / 2,
+  y: stage.y + stage.height + CALLOUT_OFFSET,
+});
+
+/** Where burned-in captions go when they are enabled; the stage shrinks to make room above the callout strip. */
+export const STAGE_WITH_CAPTIONS: Rect = {...STAGE, height: 800};
+export const CAPTIONS: Rect = {x: 76, y: STAGE.y + 800 + 124, width: 840, height: 150};
+
+/**
+ * The stage a channel's videos draw their diagrams on: shorter when it burns captions in. The renderer and every
+ * check of a storyboard's layout take it from here, so that what is checked is what is drawn.
+ */
+export const stageFor = (brand: {burnCaptions: boolean}): Rect => (brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE);
+
+/** Type sizes that stay readable on a phone. Nothing on a diagram goes below `small`. */
+export const TYPE = {label: 42, callout: 44, technical: 30, small: 26} as const;
+
+export const hexToRgba = (hex: string, alpha: number): string => {
+  const value = hex.replace('#', '');
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+export const colorOf = (color: ColorName | undefined, kind: NodeKind): string =>
+  COLOR_HEX[color ?? KIND_COLOR[kind]];

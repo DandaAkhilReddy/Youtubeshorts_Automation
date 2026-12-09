@@ -1,0 +1,980 @@
+{
+  "schemaVersion": 1,
+  "topicId": "connection-pooling",
+  "title": "Connection Pooling",
+  "kicker": "Networking",
+  "hook": "Each request pays to connect first",
+  "scenes": [
+    {
+      "id": "connect",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "c1",
+            "kind": "box",
+            "label": "Conn 1",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "c2",
+            "kind": "box",
+            "label": "Conn 2",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "c3",
+            "kind": "box",
+            "label": "Conn 3",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "PostgreSQL"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "db",
+            "both": true,
+            "hidden": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "pool",
+            "label": "Pool",
+            "members": [
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "open",
+            "do": "show",
+            "ids": [
+              "app>db"
+            ]
+          },
+          {
+            "at": "tcp",
+            "do": "send",
+            "path": [
+              "app",
+              "db",
+              "app"
+            ],
+            "label": "TCP",
+            "color": "amber"
+          },
+          {
+            "at": "tls",
+            "do": "send",
+            "path": [
+              "app",
+              "db",
+              "app"
+            ],
+            "label": "TLS",
+            "color": "amber"
+          },
+          {
+            "at": "login",
+            "do": "send",
+            "path": [
+              "app",
+              "db",
+              "app"
+            ],
+            "label": "login",
+            "color": "amber"
+          },
+          {
+            "at": "query",
+            "do": "send",
+            "path": [
+              "app",
+              "db"
+            ],
+            "label": "query",
+            "color": "blue"
+          },
+          {
+            "at": "rows",
+            "do": "send",
+            "path": [
+              "db",
+              "app"
+            ],
+            "label": "rows",
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "setup",
+            "do": "note",
+            "text": "Setup can outlast the query",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Say every request {open}opens a new database connection: a {tcp}TCP handshake, then {tls}TLS if it's encrypted, a {login}login, and then the {query}query, which {rows}can be {setup}quicker than the setup."
+      }
+    },
+    {
+      "id": "limit",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "c1",
+            "kind": "box",
+            "label": "Conn 1",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "c2",
+            "kind": "box",
+            "label": "Conn 2",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "c3",
+            "kind": "box",
+            "label": "Conn 3",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "PostgreSQL"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "pool",
+            "label": "Pool",
+            "members": [
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "pg",
+            "do": "send",
+            "path": [
+              "app",
+              "db"
+            ],
+            "count": 3,
+            "color": "amber"
+          },
+          {
+            "at": "proc",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "proc",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "proc",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "max",
+            "do": "set",
+            "id": "db",
+            "sub": "max 100"
+          },
+          {
+            "at": "max",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "burst",
+            "do": "send",
+            "path": [
+              "app",
+              "db"
+            ],
+            "count": 8,
+            "color": "amber"
+          },
+          {
+            "at": "extra",
+            "do": "send",
+            "path": [
+              "app",
+              "db",
+              "app"
+            ],
+            "count": 3,
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "refused",
+            "do": "note",
+            "text": "Too many connections",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{pg}PostgreSQL gives each connection its own {proc}process and memory, and typically {max}allows a hundred by default, so when {burst}thousands connect at once, the {extra}rest are {refused}refused with an error."
+      }
+    },
+    {
+      "id": "pool",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "c1",
+            "kind": "box",
+            "label": "Conn 1",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "c2",
+            "kind": "box",
+            "label": "Conn 2",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "c3",
+            "kind": "box",
+            "label": "Conn 3",
+            "sub": "idle",
+            "hidden": true
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "PostgreSQL"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "c1",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "c2",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "c3",
+            "both": true
+          },
+          {
+            "from": "c1",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c2",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c3",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "pool",
+            "label": "Pool",
+            "members": [
+              "c1",
+              "c2",
+              "c3"
+            ],
+            "hidden": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "db",
+            "sub": "max 100"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "pool",
+            "do": "show",
+            "ids": [
+              "pool",
+              "c1",
+              "c2",
+              "c3"
+            ]
+          },
+          {
+            "at": "few",
+            "do": "highlight",
+            "ids": [
+              "c1>db",
+              "c2>db",
+              "c3>db"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "borrow",
+            "do": "send",
+            "path": [
+              "app",
+              "c1"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "run",
+            "do": "set",
+            "id": "c1",
+            "sub": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "run",
+            "do": "send",
+            "path": [
+              "c1",
+              "db",
+              "c1"
+            ],
+            "label": "query",
+            "color": "blue"
+          },
+          {
+            "at": "back",
+            "do": "set",
+            "id": "c1",
+            "sub": "idle",
+            "color": "slate"
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "c1",
+              "app"
+            ],
+            "color": "blue",
+            "outcome": "ok"
+          },
+          {
+            "at": "next",
+            "do": "send",
+            "path": [
+              "app",
+              "c1",
+              "db"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "skips",
+            "do": "note",
+            "text": "No handshake, no login",
+            "color": "green"
+          },
+          {
+            "at": "skips",
+            "do": "set",
+            "id": "c1",
+            "sub": "busy",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "A capped {pool}connection pool in your app fixes both: it keeps a {few}few connections open. A request {borrow}borrows one, {run}runs its query and {back}returns it, so the {next}next one {skips}skips the setup."
+      }
+    },
+    {
+      "id": "wait",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "c1",
+            "kind": "box",
+            "label": "Conn 1",
+            "sub": "idle"
+          },
+          {
+            "id": "c2",
+            "kind": "box",
+            "label": "Conn 2",
+            "sub": "idle"
+          },
+          {
+            "id": "c3",
+            "kind": "box",
+            "label": "Conn 3",
+            "sub": "idle"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "PostgreSQL"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "c1",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "c2",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "c3",
+            "both": true
+          },
+          {
+            "from": "c1",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c2",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c3",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "pool",
+            "label": "Pool",
+            "members": [
+              "c1",
+              "c2",
+              "c3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "db",
+            "sub": "max 100"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "c1>db",
+              "c2>db",
+              "c3>db"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "c1",
+            "sub": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "all",
+            "do": "broadcast",
+            "from": "app",
+            "to": [
+              "c2",
+              "c3"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "busy",
+            "do": "set",
+            "id": "c2",
+            "sub": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "busy",
+            "do": "set",
+            "id": "c3",
+            "sub": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "busy",
+            "do": "send",
+            "path": [
+              "c2",
+              "db"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "busy",
+            "do": "send",
+            "path": [
+              "c3",
+              "db"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "wait",
+            "do": "badge",
+            "id": "app",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "fourth",
+            "do": "highlight",
+            "ids": [
+              "pool"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "time",
+            "do": "pulse",
+            "ids": [
+              "c1",
+              "c2",
+              "c3"
+            ]
+          },
+          {
+            "at": "timeout",
+            "do": "badge",
+            "id": "app",
+            "text": "timeout",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "When {all}all three are {busy}busy, the next request {wait}waits instead of opening a {fourth}fourth, and if {time}none frees up, it {timeout}can time out."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "c1",
+            "c2",
+            "c3"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your App"
+          },
+          {
+            "id": "c1",
+            "kind": "box",
+            "label": "Conn 1",
+            "sub": "idle"
+          },
+          {
+            "id": "c2",
+            "kind": "box",
+            "label": "Conn 2",
+            "sub": "idle"
+          },
+          {
+            "id": "c3",
+            "kind": "box",
+            "label": "Conn 3",
+            "sub": "idle"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "PostgreSQL"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "c1",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "c2",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "c3",
+            "both": true
+          },
+          {
+            "from": "c1",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c2",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "c3",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "pool",
+            "label": "Pool",
+            "members": [
+              "c1",
+              "c2",
+              "c3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "db",
+            "sub": "max 100"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "process + memory"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "c1",
+            "sub": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "c2",
+            "sub": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "c3",
+            "sub": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "pool"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "timeout",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "c1>db",
+              "c2>db",
+              "c3>db"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "size",
+            "do": "pulse",
+            "ids": [
+              "c1",
+              "c2",
+              "c3"
+            ]
+          },
+          {
+            "at": "size",
+            "do": "badge",
+            "id": "app",
+            "text": ""
+          },
+          {
+            "at": "spike",
+            "do": "send",
+            "path": [
+              "app",
+              "c1",
+              "db"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "spike",
+            "do": "send",
+            "path": [
+              "app",
+              "c2",
+              "db"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "spike",
+            "do": "send",
+            "path": [
+              "app",
+              "c3",
+              "db"
+            ],
+            "count": 3,
+            "color": "blue"
+          },
+          {
+            "at": "fourth",
+            "do": "note",
+            "text": "Never a fourth connection",
+            "color": "green"
+          },
+          {
+            "at": "db",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "rest",
+            "do": "badge",
+            "id": "app",
+            "text": "waiting",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So the {size}pool size is a deliberate limit: however big the {spike}spike, the pool never opens {fourth}a fourth. Size it for what {db}your database can handle, and {rest}let the rest wait."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Each request pays to connect first | Connection Pooling",
+      "description": "If every request opens a new database connection, each one pays for a TCP handshake, TLS if it's encrypted, and a login before a query that can be quicker than all that setup; PostgreSQL also gives each connection its own process and memory, typically allows 100 connections by default, and refuses the rest with an error when thousands connect at once. A connection pool in your app keeps a few connections open: a request borrows one, runs its query and returns it, so the next one skips the setup, and when all are busy, the next request waits instead of opening another and can time out. So the pool size is a deliberate limit: size it for what your database can handle and let the rest wait.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "connection pooling",
+        "connection pool",
+        "database connection pool",
+        "database connections",
+        "postgresql",
+        "max_connections",
+        "pool size",
+        "system design",
+        "backend",
+        "databases"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#connectionpooling",
+        "#backend"
+      ]
+    }
+  }
+}

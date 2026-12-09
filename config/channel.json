@@ -1,0 +1,114 @@
+{
+  "brand": {
+    "seriesName": "SYSTEM DESIGN · 59s",
+    "endCard": "One concept a day. Follow.",
+    "accent": "cyan",
+    "burnCaptions": false,
+    "template": "sketch",
+    "watermark": "agentchains.ai"
+  },
+  "languages": [
+    "en"
+  ],
+  "voice": {
+    "model": "eleven_v4",
+    "stability": 0.5,
+    "similarityBoost": 0.75,
+    "seed": 59,
+    "voices": {
+      "en": {
+        "id": "W2IW4V30ewwauqELaemh",
+        "name": "Owner clone",
+        "pace": 0.9,
+        "clone": true
+      },
+      "hi": {
+        "id": "FZkK3TvQ0pjyDmT8fzIW",
+        "name": "Bunty - Punchy, Crisp and Reel King"
+      },
+      "te": {
+        "id": "ge94MQm6fYaUCnxz1us6",
+        "name": "Srinu - Energetic, Confident Telugu"
+      }
+    },
+    "personas": [
+      {
+        "id": "roast",
+        "name": "The Roaster",
+        "tone": "roast",
+        "style": "A tired, funny staff engineer in a code review: deadpan, quick, a little smug about having seen this outage before. A short jab wherever the picture earns one, then the proper explanation.",
+        "voices": {
+          "en": {},
+          "hi": {},
+          "te": {}
+        }
+      }
+    ]
+  },
+  "audio": {
+    "music": "pad",
+    "musicGainDb": -16,
+    "targetLufs": -14
+  },
+  "youtube": {
+    "privacyStatus": "private",
+    "publishAfterHours": null,
+    "categoryId": "27",
+    "containsSyntheticMedia": true,
+    "notifySubscribers": true,
+    "uploadCaptions": true,
+    "channels": {
+      "en": {
+        "channelId": null,
+        "playlistId": null,
+        "handle": null
+      },
+      "hi": {
+        "channelId": null,
+        "playlistId": null,
+        "handle": null
+      },
+      "te": {
+        "channelId": null,
+        "playlistId": null,
+        "handle": null
+      }
+    }
+  },
+  "llm": {
+    "provider": "anthropic",
+    "model": "claude-opus-5-5",
+    "effort": "high"
+  },
+  "mode": "review",
+  "schedule": {
+    "timezone": "Asia/Kolkata",
+    "weekStartsOn": "monday",
+    "perChannelPerDay": 1,
+    "publishAt": {
+      "en": "20:30",
+      "hi": "19:00",
+      "te": "19:30"
+    },
+    "autoApprove": false,
+    "uploadAheadHours": 36,
+    "minLeadMinutes": 20,
+    "reserved": []
+  },
+  "storage": {
+    "backend": "onedrive",
+    "root": "YouTube Shorts",
+    "localDir": "out/storage",
+    "onedrive": {
+      "auth": "delegated",
+      "tenant": "consumers",
+      "drive": "me"
+    }
+  },
+  "quota": {
+    "unitsPerDay": 10000,
+    "uploadsPerDay": 100,
+    "unitsPerVideo": 460,
+    "unitsPerCheck": 1
+  }
+}

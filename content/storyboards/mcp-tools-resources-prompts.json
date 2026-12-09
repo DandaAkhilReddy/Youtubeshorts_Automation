@@ -1,0 +1,949 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-tools-resources-prompts",
+  "title": "Tools, Resources, Prompts",
+  "kicker": "MCP",
+  "hook": "One server. Three bosses.",
+  "scenes": [
+    {
+      "id": "bosses",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "tools",
+            "resources",
+            "prompts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "tools",
+            "kind": "tool",
+            "label": "Tools",
+            "sub": "create_issue",
+            "color": "slate"
+          },
+          {
+            "id": "resources",
+            "kind": "file",
+            "label": "Resources",
+            "sub": "README.md",
+            "color": "slate"
+          },
+          {
+            "id": "prompts",
+            "kind": "box",
+            "label": "Prompts",
+            "sub": "/review",
+            "color": "slate"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tools",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "resources",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "prompts",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "all",
+            "do": "pulse",
+            "ids": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          },
+          {
+            "at": "tool",
+            "do": "highlight",
+            "ids": [
+              "tools"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "three",
+            "do": "clear"
+          },
+          {
+            "at": "three",
+            "do": "pulse",
+            "ids": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          },
+          {
+            "at": "boss",
+            "do": "highlight",
+            "ids": [
+              "llm"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "boss",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "boss",
+            "do": "highlight",
+            "ids": [
+              "user"
+            ],
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Not {all}everything on your MCP server should be a {tool}tool. It can offer {three}three things, each with a different {boss}boss."
+      }
+    },
+    {
+      "id": "tools",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "tools",
+            "resources",
+            "prompts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "tools",
+            "kind": "tool",
+            "label": "Tools",
+            "sub": "create_issue",
+            "color": "slate"
+          },
+          {
+            "id": "resources",
+            "kind": "file",
+            "label": "Resources",
+            "sub": "README.md",
+            "color": "slate"
+          },
+          {
+            "id": "prompts",
+            "kind": "box",
+            "label": "Prompts",
+            "sub": "/review",
+            "color": "slate"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tools",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "resources",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "prompts",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "ci",
+            "do": "pulse",
+            "ids": [
+              "tools"
+            ]
+          },
+          {
+            "at": "mc",
+            "do": "set",
+            "id": "tools",
+            "color": "violet"
+          },
+          {
+            "at": "mc",
+            "do": "highlight",
+            "ids": [
+              "llm"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "llm",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "create_issue",
+            "color": "violet"
+          },
+          {
+            "at": "call",
+            "do": "send",
+            "path": [
+              "host",
+              "tools"
+            ],
+            "label": "tools/call",
+            "color": "violet",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Tools are functions, like {ci}create issue. They're {mc}model-controlled: the {llm}LLM decides when to use one, and the host sends {call}tools call."
+      }
+    },
+    {
+      "id": "resources",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "tools",
+            "resources",
+            "prompts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "tools",
+            "kind": "tool",
+            "label": "Tools",
+            "sub": "create_issue",
+            "color": "violet"
+          },
+          {
+            "id": "resources",
+            "kind": "file",
+            "label": "Resources",
+            "sub": "README.md",
+            "color": "slate"
+          },
+          {
+            "id": "prompts",
+            "kind": "box",
+            "label": "Prompts",
+            "sub": "/review",
+            "color": "slate"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tools",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "resources",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "prompts",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "res",
+            "do": "pulse",
+            "ids": [
+              "resources"
+            ]
+          },
+          {
+            "at": "uri",
+            "do": "note",
+            "text": "URI: file:///repo/README.md",
+            "color": "pink"
+          },
+          {
+            "at": "ac",
+            "do": "set",
+            "id": "resources",
+            "color": "pink"
+          },
+          {
+            "at": "ac",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "read",
+            "do": "send",
+            "path": [
+              "host",
+              "resources"
+            ],
+            "label": "resources/read",
+            "color": "pink"
+          },
+          {
+            "at": "decides",
+            "do": "send",
+            "path": [
+              "resources",
+              "host",
+              "llm"
+            ],
+            "label": "contents",
+            "color": "pink"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{res}Resources are data with a {uri}URI. They're {ac}application-controlled: the host sends {read}resources read, and {decides}decides what reaches the model."
+      }
+    },
+    {
+      "id": "prompts",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "tools",
+            "resources",
+            "prompts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "tools",
+            "kind": "tool",
+            "label": "Tools",
+            "sub": "create_issue",
+            "color": "violet"
+          },
+          {
+            "id": "resources",
+            "kind": "file",
+            "label": "Resources",
+            "sub": "README.md",
+            "color": "pink"
+          },
+          {
+            "id": "prompts",
+            "kind": "box",
+            "label": "Prompts",
+            "sub": "/review",
+            "color": "slate"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tools",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "resources",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "prompts",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "prompts",
+            "do": "pulse",
+            "ids": [
+              "prompts"
+            ]
+          },
+          {
+            "at": "uc",
+            "do": "set",
+            "id": "prompts",
+            "color": "blue"
+          },
+          {
+            "at": "uc",
+            "do": "highlight",
+            "ids": [
+              "user"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "slash",
+            "do": "send",
+            "path": [
+              "user",
+              "host"
+            ],
+            "label": "/review",
+            "color": "blue"
+          },
+          {
+            "at": "get",
+            "do": "send",
+            "path": [
+              "host",
+              "prompts"
+            ],
+            "label": "prompts/get",
+            "color": "blue"
+          },
+          {
+            "at": "msgs",
+            "do": "send",
+            "path": [
+              "prompts",
+              "host",
+              "llm"
+            ],
+            "label": "messages",
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{prompts}Prompts are templates the server writes. They're {uc}user-controlled: you pick one, say, with a {slash}slash command. The host sends {get}prompts get, and its {msgs}messages go to the model."
+      }
+    },
+    {
+      "id": "deny",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "tools",
+            "resources",
+            "prompts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "tools",
+            "kind": "tool",
+            "label": "Tools",
+            "sub": "create_issue",
+            "color": "violet"
+          },
+          {
+            "id": "resources",
+            "kind": "file",
+            "label": "Resources",
+            "sub": "README.md",
+            "color": "pink"
+          },
+          {
+            "id": "prompts",
+            "kind": "box",
+            "label": "Prompts",
+            "sub": "/review",
+            "color": "blue"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tools",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "resources",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "prompts",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "mc",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "create_issue",
+            "color": "violet"
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "host",
+              "user"
+            ],
+            "label": "allow?",
+            "color": "amber"
+          },
+          {
+            "at": "deny",
+            "do": "send",
+            "path": [
+              "user",
+              "host"
+            ],
+            "label": "deny",
+            "color": "red"
+          },
+          {
+            "at": "never",
+            "do": "dim",
+            "ids": [
+              "tools",
+              "host>tools"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "tools/call is never sent",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{mc}Model-controlled doesn't mean unchecked: the {ask}host should ask you before a tool runs, and if you {deny}deny it, {never}nothing reaches the server."
+      }
+    },
+    {
+      "id": "rule",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "llm",
+            "user"
+          ],
+          [
+            "host"
+          ],
+          [
+            "tools",
+            "resources",
+            "prompts"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "tools",
+            "kind": "tool",
+            "label": "Tools",
+            "sub": "create_issue",
+            "color": "violet"
+          },
+          {
+            "id": "resources",
+            "kind": "file",
+            "label": "Resources",
+            "sub": "README.md",
+            "color": "pink"
+          },
+          {
+            "id": "prompts",
+            "kind": "box",
+            "label": "Prompts",
+            "sub": "/review",
+            "color": "blue"
+          }
+        ],
+        "edges": [
+          {
+            "from": "llm",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tools",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "resources",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "prompts",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "server",
+            "label": "Server",
+            "members": [
+              "tools",
+              "resources",
+              "prompts"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "action",
+            "do": "badge",
+            "id": "tools",
+            "text": "model",
+            "color": "violet"
+          },
+          {
+            "at": "action",
+            "do": "set",
+            "id": "tools",
+            "sub": "action"
+          },
+          {
+            "at": "action",
+            "do": "highlight",
+            "ids": [
+              "llm",
+              "tools"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "ctx",
+            "do": "badge",
+            "id": "resources",
+            "text": "app",
+            "color": "pink"
+          },
+          {
+            "at": "ctx",
+            "do": "set",
+            "id": "resources",
+            "sub": "read-only"
+          },
+          {
+            "at": "ctx",
+            "do": "highlight",
+            "ids": [
+              "host",
+              "resources"
+            ],
+            "color": "pink"
+          },
+          {
+            "at": "flow",
+            "do": "badge",
+            "id": "prompts",
+            "text": "user",
+            "color": "blue"
+          },
+          {
+            "at": "flow",
+            "do": "set",
+            "id": "prompts",
+            "sub": "workflow"
+          },
+          {
+            "at": "flow",
+            "do": "highlight",
+            "ids": [
+              "user",
+              "prompts"
+            ],
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Rule of thumb: an {action}action is a tool, {ctx}read-only context is a resource, a {flow}reusable workflow is a prompt."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Not everything should be an MCP tool | Tools, Resources, Prompts",
+      "description": "Not everything on your MCP server should be a tool. The model decides when to use a tool, and the host should let you deny it; the app reads resources by URI with resources/read and decides what reaches the model; the user picks prompts, templates the server writes, for example as slash commands. Rule of thumb: an action is a tool, read-only context is a resource, a reusable workflow is a prompt.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp tools",
+        "mcp resources",
+        "mcp prompts",
+        "mcp primitives",
+        "mcp server",
+        "ai agents",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

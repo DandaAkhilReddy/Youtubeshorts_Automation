@@ -1,5 +1,373 @@
 # YouTube Shorts Automation
 
-Automated 59-second system design Shorts in English, Hindi and Telugu.
+One system-design concept a day, explained in exactly 59 seconds with an animated diagram, in English, Hindi and Telugu.
 
-The project is being added through a pull request.
+Each topic has one **storyboard**: a diagram script (boxes, arrows, messages moving between them) plus a narration per language. The same animation is rendered for every language; only the voice changes, and every animation step fires on the matching spoken word in that language.
+
+```
+topic ──▶ storyboard ──▶ voice-over ──▶ timeline ──▶ animation ──▶ mix + mux ──▶ verify ──▶ upload
+          Claude          ElevenLabs     59.000 s     Remotion      ffmpeg        hard gate   YouTube
+          (or you)        + timestamps   exactly      1080×1920                   on the file (3 channels)
+```
+
+## What you need
+
+| What | Used for | Where it lives |
+|---|---|---|
+| ElevenLabs API key | Voice-over in three languages | `.env` locally, a repository secret in GitHub Actions, a network secret in the Claude Code cloud environment |
+| Claude API key (or Claude through Microsoft Foundry) | Writing a storyboard when a topic has none yet | Repository secret. Not needed if you write storyboards yourself or in a Claude Code session |
+| YouTube Data API OAuth client + one refresh token per channel | Uploading | Repository secrets. One-time setup: [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md) |
+| Your personal Microsoft account's OneDrive (never an employer's) and an app registration | Where the week's videos wait for your approval | Repository secrets. One-time setup: [docs/ONEDRIVE_SETUP.md](docs/ONEDRIVE_SETUP.md) |
+| Node 22 and ffmpeg | Running anything | Your machine or the CI runner |
+
+## Quick start
+
+```bash
+npm ci
+```
+
+```bash
+cp .env.example .env
+```
+
+Fill in `ELEVENLABS_API_KEY` in `.env`, then:
+
+```bash
+npm run yts -- validate
+```
+
+```bash
+npm run yts -- stills load-balancing -l en -f 0,520,1180
+```
+
+```bash
+npm run yts -- produce load-balancing --silent -l en
+```
+
+```bash
+npm run yts -- produce load-balancing -l en
+```
+
+The first three cost nothing. `--silent` writes a preview without a voice to `out/load-balancing/en/preview/`; a preview can never be uploaded. The last command generates the real voice-over (about 860 ElevenLabs credits for the English sample) and writes `out/load-balancing/en/load-balancing-en.mp4`.
+
+A recorded take is kept in `.cache/tts`, so re-rendering the same narration is free. Add `--cached` to make that a guarantee: the command then reuses the recorded take and fails instead of recording a new one.
+
+| Command | What it does |
+|---|---|
+| `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, whether anything in a diagram is drawn over something else (it plays each diagram scene as it is drawn, in every language, to see), and which languages are still missing |
+| `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>] [--captions]` | Renders preview frames (free), in another template if you name one, with burned-in captions if you ask for them |
+| `npm run yts -- templates <topic> [-l <lang>] [--only <names>] [--captions]` | Renders the same video in every template, to choose the channel's look by (free). `--captions` burns captions into the samples |
+| `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded |
+| `npm run yts -- verify <file>` | Runs the 59.000 s gate on any MP4 |
+| `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
+| `npm run yts -- daily [--no-upload] [--topic <id>]` | The whole daily run (uploads only in `"mode": "auto"`) |
+| `npm run yts -- week plan [--week <w>] [--days <d>] [--topics <ids>]` | Which topic goes out when in a week, without making anything (free) |
+| `npm run yts -- week produce [--week <w>] [--days <d>] [--topics <ids>] [--dry-run \| --silent] [--write \| --no-write]` | Makes a week and puts every video in storage for review, writing missing storyboards with the model. Spends voice credits unless `--silent`: a free rehearsal, which writes no storyboard unless `--write` |
+| `npm run yts -- week status [--week <w>]` | Every video of a week and whether it waits for you, is approved, skipped or on YouTube |
+| `npm run yts -- week approve <videos...>` / `week skip <videos...>` | Moves videos to Approved (they will be posted) or Skipped (never posted; an uploaded one is taken off its schedule until its time) |
+| `npm run yts -- own <topic> -l <lang> [--video <url>] [--date <YYYY-MM-DD>]` | Records a video you posted yourself on a topic, such as your Sunday one, so the weekly and daily jobs never make that topic for that channel. Writes `content/own-videos.json`; commit it |
+| `npm run yts -- publish [--dry-run]` | Uploads the approved videos that are due, scheduled for their times, takes off their schedule the ones moved out of Approved, and checks that earlier ones went public. The "Publish approved Shorts" workflow is the usual way; a run here takes the same lease |
+| `npm run yts -- storage` | Checks that OneDrive (or the local folder) can be reached and written |
+| `npm run yts -- topics [--next]` | The curriculum and what is published |
+| `npm run yts -- voices` / `credits` | Voices in your ElevenLabs account / credits left |
+| `npm run yts -- personas [--topic <id> --day <YYYY-MM-DD>]` | The narrator personas, their voices, the rotation and who narrates a topic (free) |
+| `npm run yts -- pace [--cache <dir>]` | How fast each voice speaks, measured from the takes in `.cache/tts`, and the `pace` to give it (free: reads files only) |
+| `npm run yts -- guide` | Prints the storyboard authoring guide |
+| `npm run studio` | Opens Remotion Studio to scrub through the animation |
+| `npm run check` | Typecheck and tests |
+
+## How a video is made
+
+1. **Storyboard** (`content/storyboards/<topic>.json`). Scenes are diagrams of four kinds: `diagram` (boxes and arrows), `sequence` (who says what to whom), `ring` (consistent hashing), `log` (append-only logs). Each scene has a list of steps (`send`, `fail`, `highlight`, `badge`, …) and a narration per language. A cue marker in the narration, such as `{lb}`, ties a step to the word spoken after it. [docs/STORYBOARD_GUIDE.md](docs/STORYBOARD_GUIDE.md) is the full authoring guide. A storyboard is checked twice before anything is rendered: against the rules of the format, and against the real layout, where text is measured with the fonts' own character widths so a label that would not fit its box is reported with the length that would.
+2. **Voice** (`src/tts`). The narration of all scenes goes to ElevenLabs in one request with character timestamps. Those timestamps give the second at which every cue word is spoken.
+3. **Timeline** (`src/core/timing.ts`, `src/audio/quiet.ts`). The take is cut between scenes where the audio is actually silent (the voice model's timestamps alone are not precise enough for that) and laid out on a 59-second timeline: 0.3 s lead-in, spare time shared out as pauses between scenes, at least 1.5 s held at the end. A take that runs slightly long is sped up by at most 7%; anything longer is rejected and the script is tightened, because a rushed voice is worse than a shorter script.
+4. **Animation** (`src/video`). Remotion renders 1770 frames at 30 fps. Every component draws from a pure function of the frame number, so renders are reproducible. Fonts are bundled; nothing is fetched at render time.
+5. **Mix and mux** (`src/audio`, `src/render/mux.ts`). Voice plus an optional quiet background bed, ducked under the voice, normalised to −14 LUFS, as exactly 2,832,000 samples. The video stream is copied untouched and the audio is attached.
+6. **Verify** (`src/render/verify.ts`). The finished file must have exactly 1770 frames, 30 fps, 1080×1920, container, video and audio durations of 59.000 s, sound all the way through, and sane loudness. The voice track is checked separately before the mix: it must run to the end of the last word and no scene may be silent. A file that fails is never uploaded.
+7. **Upload** (`src/youtube`). Each language goes to its own channel with its own title, description, tags and caption track. Only a narrated video whose report matches the storyboard and the file on disk is accepted, so after editing a storyboard you produce again (`--cached` is free when the narration did not change). The match is per language: the pictures every language shares, and that language's own narration, narrator and YouTube text, so editing one language's script leaves the others' videos uploadable. The channel a token belongs to is checked before every upload, privacy is always sent explicitly, and the result is recorded in `content/ledger.json`.
+
+### Why 59.000 s is exact
+
+The video is a fixed 1770 frames. The audio is assembled by sample index to exactly 59 × 48,000 samples before it is encoded. `tests/integration/final-file.test.ts` builds a file this way and checks that one frame short, the wrong size, or audio that stops early are all rejected.
+
+## Templates: the look of the channel
+
+A template is the look of a video. It never changes what is drawn or when, so one storyboard gives the same diagram, in step with the same voice, in every template.
+
+The first five share one design and differ in background, colours, the shape of the boxes and the way things move. `sketch` is a design of its own: it draws its boxes, arrows, messages, header and backdrop by hand, like a whiteboard, and writes its labels, notes, badges, stored rows and title in a handwriting face. A box's outline, wash, scribble and underline, the ring of a hit and the flicks of a changed value are drawn inside the box the layout measured for it, and the outline, the ring and the flicks keep 3 px of clean board from its icon and text; notes, labels, badges, stored rows and marks are drawn inside the boxes the layout measured for them. In every look a box's text keeps 22 px from its sides (`CARD.inset` in `src/video/kit/card.ts`), so the ring runs in a lane of its own between the outline and the text, and a long label or second line is set smaller rather than run out to the outline. So what `validate` checked is what is drawn (`tests/scenes/sketch.test.ts`), except where the hand goes a few pixels past it. An arrow's line bows up to 5 px off the line the layout checks measure (by 2% of its length on a shorter arrow) and wavers about a pixel more, so its ink reaches up to 6.4 px past the 3.5 px line they assume, and up to 8.7 px for the bolder stroke it is gone over with while a message is on it. The strokes of an arrowhead reach past the sides of its triangle, never past its back, by up to half their width and 0.9 px (2.9 px, or 3.9 px while a message is on the arrow): the checks of a badge and of a note over a head take that in, and those of a label and a stored row, which ask whether the point of a head or the point half a head behind it is covered, need not. The loop round a group reaches up to about 13 px past the group's frame: its bow (4.5 px), its wavering (1.6 px), the drift of its end (5 px) and half its width (2.1 px). And in every template a box is drawn up to 1.05 times its measured size for a moment while a message lands on it or a step pings it, and up to 1.11 times when its value changes as well, which the layout checks allow for only in some places (a badge over an arrow, a message label beside the box). The channel uses `sketch`.
+
+The `sketch` header is on the board from the first frame to the last, so whichever frame a feed shows as a video's picture says what it is about, in which language and whose it is: the episode number in a circle, the title, the topic, the language on a small sticky note (English, हिन्दी or తెలుగు), and the channel's mark (`"watermark"` under `"brand"` in `config/channel.json`; `null` for none). It does not show the series name (`"seriesName"` under `"brand"`), which only the first five templates write, at the top of their header. `tests/scenes/sketchHeader.test.ts` checks that the three on the topic line keep apart for every topic of the curriculum, and that the mark is never dropped.
+
+| Template | What it looks like |
+|---|---|
+| `midnight` | Deep navy with a drifting dot grid, glowing neon boxes, messages as bright dots that bounce in. The look the project started with |
+| `blueprint` | Blueprint blue with a drawing grid, boxes as pale outlines with square corners that are drawn in from the left, messages as rings |
+| `paper` | Warm off-white page, white cards with soft shadows and dark text, strong ink colours, boxes that slide up into place |
+| `sunset` | Plum-to-orange evening sky, dark rounded cards with warm colours, bouncy pop-ins and glowing dots |
+| `terminal` | Black screen with scan lines, sharp-cornered boxes in phosphor green, amber and red that flicker on, messages as square blocks |
+| `sketch` | A whiteboard: boxes and arrows drawn in marker that draw themselves in and keep boiling slightly, highlighter washes, handwritten labels, the hook and the end card on sticky notes |
+
+To compare them on a real video:
+
+```bash
+npm run yts -- templates load-balancing -l en
+```
+
+That writes one sample per template to `out/load-balancing/en/templates/<name>/`, with the recorded voice when there is one and without a voice otherwise. With `--captions` each sample has burned-in captions and goes to `templates/<name>-captions/` instead, so you can see them before switching them on (see [Languages and voices](#languages-and-voices)). It never spends credits, and a sample can never be uploaded. To choose, set `"template"` under `"brand"` in `config/channel.json`; every video made after that uses it. A video you made before choosing is still in the old look, and `upload` refuses it for that reason: produce the topic again to redraw it (`--cached` reuses its voice, so it costs nothing).
+
+A template is one file of settings in `src/video/templates/`. Its drawing code is a design in `src/video/design/`: a design is handed the place and the state of every box, line and message by the shared layout, and only decides how to draw it, so what `validate` measured holds in every design. `tests/scenes/templates.test.ts` holds every template to the same legibility rules: text against what it is written on, each colour against cards and background, red for failure and green for success.
+
+## Languages and voices
+
+`config/channel.json` holds the voice per language, and under `languages` the ones the channel publishes in. For now that is English alone, narrated in the owner's own cloned voice; the Hindi and Telugu voices stay in place for their channels, which come later:
+
+| Language | Default voice | Rate scripts are written to |
+|---|---|---|
+| English | Owner clone: the owner's cloned voice, marked `"clone": true` (see [Your own voice](#your-own-voice)) | 15.8 characters a second; 14.2 for the clone, which carries its measured `"pace": 0.9` |
+| Hindi | Bunty - Punchy, Crisp and Reel King | 14.5 characters a second |
+| Telugu | Srinu - Energetic, Confident Telugu | 14.5 characters a second |
+
+The rates are in `src/core/languages.ts`. A voice that speaks faster or slower than its language's rate carries its own `pace` (see [A voice's own pace](#narrator-personas)).
+
+All use the `eleven_v4` model, the only current ElevenLabs family that speaks Telugu. To change a voice, put another voice id in `config/channel.json` (`npm run yts -- voices` lists the ones in your account; any Voice Library id works on a paid plan). Your own cloned voice works too: mark it `"clone": true` and every video it narrates is uploaded with YouTube's altered or synthetic content label (see [Your own voice](#your-own-voice)).
+
+Hindi and Telugu narration is conversational and code-mixed: native script, with technical terms left in English. Diagram labels are English in every language. Nothing of the narration is drawn on screen; a caption track is uploaded with each video instead.
+
+Set `brand.burnCaptions` to `true` if you want the narration drawn into the video as well, a few words at a time under the diagram. In `sketch` they are written on the whiteboard in ink, with no panel behind them: the word being said is marked with a highlighter, words already said are in full ink and the ones to come a little lighter. English is in the board's handwriting; in Hindi and Telugu each word is in a face that can draw it (Anek Devanagari, Anek Telugu), so the English terms keep the handwriting, even with a Hindi or Telugu ending joined to them. A page is at most two lines and is sized from the font files so that it never runs past its strip (`src/video/design/sketch/captions.ts`). The other templates draw the first design's captions, a dark chip with the spoken word in the accent colour. To make room, the diagram's stage is 190 px shorter with captions on, and every check of a storyboard (`validate`, `produce`, the daily and weekly jobs, the MCP tools, the script writer) lays it out on that shorter stage, so a picture that no longer fits is reported before anything is made. A video records whether it has them, and `upload` and the publish job refuse one made the other way than the channel has them now, as they refuse one drawn in another template: the caption track is uploaded with every video, so burned-in captions you turned off would show the narration twice. Produce it again with `--cached` (free), or let the weekly job make the week's videos again for your approval. It is off by default; look at a sample first:
+
+```bash
+npm run yts -- templates load-balancing -l hi --only sketch --captions
+```
+
+The background bed is generated by code (`src/audio/synth.ts`), so it has no licence attached. Set `audio.music` to `"none"` for voice only, or to a path to your own track.
+
+## Narrator personas
+
+A persona is a narrator with a voice of its own in each language and a tone. The voices under `voice.voices` are the **default narrator**, who explains in the `teacher` tone: clear and energetic, the style the channel has always had. A storyboard that names no persona is narrated by it, as every video so far has been. `voice.personas` adds more. The shipped config has one, `roast`: a blunt senior engineer who roasts the bad engineering decision before explaining the fix. Its voices are `{}`, the default narrator's voice of each language: it speaks with whatever `voice.voices` has until you give it voices of its own, and nothing picks it until you add a rotation. Every request to the script writer names its narrator and the rules of that narrator's tone, the default narrator's included.
+
+```json
+"personas": [
+  {
+    "id": "roast",
+    "name": "The Roaster",
+    "tone": "roast",
+    "style": "A tired, funny staff engineer in a code review: deadpan, quick, a little smug.",
+    "voices": {
+      "en": {"id": "<voice id>", "name": "Gravel", "stability": 0.35},
+      "hi": {"id": "<voice id>", "name": "Tez"}
+    }
+  }
+],
+"rotation": {"by": "weekday", "weekdays": {"sat": "roast", "sun": "roast"}}
+```
+
+Both keys go inside `"voice"`. `tone` is `teacher` or `roast` (`src/llm/tone.ts` says what each does); `style` is your own note on how the narrator talks, which the script writer gets along with the tone's rules and cannot use to break them.
+
+**Adding a voice from ElevenLabs.** Pick or make the voice in ElevenLabs: from the Voice Library (add it to My Voices), with Voice Design (describe it in words), or as a clone of your own voice (see [Your own voice](#your-own-voice)). For Hindi and Telugu choose voices that speak them with `eleven_v4`, the only family that speaks Telugu. `npm run yts -- voices` lists the voices in your account with their ids; put the id and a name under the persona's `voices.<language>`. A voice without an id (`{}`, or `{"stability": 0.35}` with a setting of its own) is the default narrator's voice of that language, so the persona follows `voice.voices` when you change it. Each voice may set `stability` (lower is more expressive and less predictable, which can suit a roast; the shared value is 0.5) and `similarityBoost`. The request also has `style` and `speed`, but ElevenLabs' v4 models do not use them, so with `eleven_v4` the config refuses them: a setting that does nothing would still record every narration again. A persona narrates only the languages it has a voice for; the default narrator speaks the others, in its own tone.
+
+**A voice's own pace.** Scripts are written to each language's rate (the table in [Languages and voices](#languages-and-voices)), and a voice that speaks faster or slower carries its own `pace`: its rate against the language's, such as `0.94` for a voice six percent slower. The writer's budget, `validate`'s 59-second estimate, the layout checks and a preview's timing all go by the pace of the voice that will read the narration, so a slow voice is written a shorter script rather than one that runs long and is shortened and voiced again, a voice-over each time, and a fast one a longer script rather than one that leaves a silent stretch at the end. That is for a narration still to be voiced. Once it is voiced, its take says whether it fits, so a pace written later stops no video made from it: `validate` only warns when the new pace estimates too long a narration whose video is published or handed over to be uploaded by hand, if it fits at its language's own rate (the records keep no copy of the text, and one too long even at that rate was edited since: it is refused like any other), and `upload`, and `produce` from the recorded take (`--cached`, or a take still in `.cache/tts`), go ahead, as do the MCP tool `produce_short`, previews and the daily and weekly runs; a narration voiced anew is held to the estimate first. `npm run yts -- pace` measures every voice that has takes in `.cache/tts`, for free: it reads the takes earlier voice-overs left there, sends nothing and writes nothing, and says where each voice is used and the pace to write on it, as in `"en": {"id": "<voice id>", "name": "Gravel", "pace": 0.94}` (or on the voice under `voice.voices`). A new voice has no takes yet, so voice one narration per language with it first (with your OK: about 800 credits each), then measure. Within a few percent of 1 a pace changes little, since the timeline absorbs that much. A persona voice without an id has the default voice's pace, unless it has settings of its own: those can make the same voice speak slower or faster, so `npm run yts -- pace` measures its takes apart, says they are the persona's, and it may carry a pace of its own while it still follows `voice.voices` (`"en": {"stability": 0.35, "pace": 0.92}`).
+
+**Rotation.** `voice.rotation` decides who narrates a topic:
+
+| `by` | Example | Who narrates |
+|---|---|---|
+| `fixed` | `{"by": "fixed", "persona": "roast"}` | One persona, every topic |
+| `weekday` | `{"by": "weekday", "weekdays": {"sat": "roast", "sun": "roast"}}` | Goes by the weekday of the day the video is published, counted in `timeZone` (default `Asia/Kolkata`). A weekday left out gets the default narrator |
+| `cycle` | `{"by": "cycle", "cycle": ["default", "default", "roast"]}` | Takes turns by episode: here every third video is the roast |
+
+Each of them takes `"languages": {"te": "default"}` to keep a language with one narrator whatever the rule says. Without a `rotation`, the default narrator speaks every video.
+
+The persona is chosen when a language's narration is written, for the day its video is published, and it is recorded in the storyboard: `"persona": {"en": "roast", "hi": "roast"}`. The writer is always told that day: the daily run passes today (in `Asia/Kolkata`, or the rotation's `timeZone`); the weekly run passes the day of each language's own video, since a channel can show a topic on another day than the others, weeks later when it keeps a day free for you (a language with no video of the topic planned yet is cast for the day the coming weeks give it, planned ahead in memory as their Friday runs would plan them if everything planned so far goes out; only when no week within half a year would, for the topic's first day in that run; the log says which); and the MCP tool `write_storyboard` takes a `day`, today when left out. Before the weekly run makes a video, it checks that the config can voice the narrator its storyboard names, even in a free rehearsal, and it says in its log and in the week's README.txt when that narrator is not the one the rotation picks for the video's day (a later list of topics, or a missed video, can move a day after its narration was written). Someone writing a storyboard by hand, or an agent through the MCP tools, asks first: `npm run yts -- personas --topic <id> --day YYYY-MM-DD` (or the MCP tool `narrators`) prints who narrates each language, in which tone, and the `persona` field to write. `npm run yts -- personas` alone shows the personas, their voices, the rotation and who would narrate the next topics.
+
+The same topic on the same day always gets the same narrator, and from then on the storyboard decides: the narration is written in that persona's tone, recorded with that persona's voice, and the upload is tagged `persona-roast` so analytics can tell the narrators apart (the title is not touched, and `report.json` records the persona too). Changing the rotation later leaves storyboards already written as they are. A storyboard that names a persona the config cannot voice is refused by `validate` (and so by CI), by the MCP tools that check and save storyboards, and by `produce` before anything is paid for; it never falls back to another voice, so a roast script cannot be read by the teacher's voice by accident.
+
+**Retiring a persona.** Take it out of the rotation first, and keep it under `voice.personas` while any storyboard still to be published names it: until then `validate` fails that storyboard. Once a language's video is in `content/ledger.json`, or handed over to be uploaded by hand (`content/manual-posts.json`), `validate` only warns about its persona, because that narration is voiced again only if the video is produced again.
+
+**What the roast may and may not do.** It roasts decisions, never people: the single server, the missing health check, the retry loop without backoff, the shortcut the viewer is about to take. A short, deadpan jab where the picture earns one, at most two in a scene, then the real mechanism said straight, ending on the fix; a jab lands on something the picture shows, so the diagram never stands still for a joke. It never calls anyone a name, never jokes about a group or anyone's identity (juniors, managers, a country, a language, an accent, a gender, a religion), never mocks a real company, product, team or person, never swears or uses a slur, and never says something false as sarcasm, because a voice-over cannot be heard winking. The explanation stays complete and accurate within the same 59 seconds, and Hindi and Telugu keep their code-mixed style and their speaking rates. Three things hold it to that. The writer gets these rules with every narration. `validate`, which the writer, CI, the MCP tools and `produce` all run, reads every narration, on-screen text and YouTube text of a storyboard, however it was written, with a word guard (`src/core/forbidden.ts`), and refuses the storyboard for what the guard finds: strong English profanity (spelled out, masked or inside a compound), the strongest Hindi and Telugu swear words, and names and insults in the wordings the guard knows, said to the viewers ("you guys are idiots", "you're just an idiot", "don't be an idiot", "can you stop being an idiot?") or as a name for whoever would do something ("only an idiot would", "it's only fools who"). It passes the reassurances, and the conditions on where the viewer stands, that it knows: "it doesn't mean you're dumb", "don't feel like you're stupid for asking", "it's okay to feel like you're clueless", "think you're clueless? You're not", "if you're clueless about caching, start here", "if you're a noob, start here" and "never be clueless about caching again" pass. And it knows some insults put in a reassurance's words: a condition is no cover for an insulting name ("if you're an idiot"), "unless" hands the insult to whoever does not ("unless you're stupid, you'd use a queue"), and "I feel you're an idiot", "I can't believe you're so stupid", "who wouldn't call you a clown?", "name one person who wouldn't call you a clown", "think you're clueless? You are" and "I'm not saying you're dumb. You just are" are refused. But a word guard reads words, not what they mean, so it cannot catch every paraphrase: the same insult in other words can pass, as "who out there wouldn't call you a clown?", "good luck finding anyone who wouldn't call you a clown", "think you're clueless? Of course you are", "I can't stop thinking you're an idiot" and "engineers who skip backups are idiots" do. Everyday Hindi and Telugu written in Latin letters, as the titles are, pass ("samjha denge", "tappuku"); "denge", "dengi" and "dengey" (or "dengee", "dengein", "dengay") are also forms of a Telugu swear word, so they pass in Hindi text only. So the guard is a short backstop, not the rule: the rules the writer gets, and you, are what keep a roast on the decision. And nothing goes public before you have watched it, because uploads are private by default.
+
+**What it costs.** A voice-over costs about one credit per character: about 850 credits for an English video and about 780 for a Hindi or Telugu one. For one video a day on each language's channel that is the 2,400 credits a day and about 71,000 a month in [Costs](#costs); three a day on each channel, nine in all, would be three times that, over 210,000 a month, more than the Creator plan's 121,000. A persona does not change the price of a character, whichever voice reads it. What does cost is recording a narration again: changing the persona of a narration that has already been voiced, or changing a persona's voice or its settings, records each affected narration anew, and so does a slow voice without its measured `pace`, whose scripts keep running long. A pace itself changes no take and records nothing again: it changes how long the next script is written and what is still to be voiced is estimated at. Takes are kept by voice and settings, so switching back costs nothing while the old take is still in `.cache/tts`.
+
+### Your own voice
+
+A clone of your own voice in your ElevenLabs account can narrate too. `npm run yts -- voices` lists it with its id and marks it `cloned`; the examples below call it "Owner clone" and write its id as `<your clone's voice id>`. There are two ways to use it; the shipped `config/channel.json` uses the first, with the owner's clone as the English voice, at the pace `npm run yts -- pace` measured from its first four narrations: 0.9, about 14.2 characters a second (a single narration measured anywhere from 0.85 to 0.96, so a script estimated near the limit can still run long).
+
+As the default English voice, set this under `voice.voices`:
+
+```json
+"en": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true}
+```
+
+It then speaks every English video of the default narrator, and of every persona whose English voice has no id of its own, such as the shipped `roast`. A persona whose English voice has an id keeps that voice: to hear the clone in its videos too, put the clone's id there, or leave the id out.
+
+Or as a persona, which the rotation picks for the videos you choose. `eleven_v4` speaks Hindi and Telugu with this clone too, so one voice can narrate all three languages; with `"tone": "roast"` it is the roast in your own voice:
+
+```json
+{
+  "id": "own",
+  "name": "Own voice",
+  "tone": "teacher",
+  "voices": {
+    "en": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true},
+    "hi": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true},
+    "te": {"id": "<your clone's voice id>", "name": "Owner clone", "clone": true}
+  }
+}
+```
+
+Before either:
+
+- Mark it `"clone": true`, as above. A cloned voice of a real person needs YouTube's altered or synthetic content label (`docs/YOUTUBE_SETUP.md`), so every video narrated in a voice marked so is uploaded with `containsSyntheticMedia` true, whatever `youtube.containsSyntheticMedia` says: `produce` records in `report.json` (`narration.clonedVoice`) and the weekly run in the week's record that the narration is in a clone, the daily job, `upload`, the MCP tool `upload_short` and the publish job set the label from that, and the uploader refuses a clone-narrated video whose request leaves it out. A voice is marked once: wherever else its id is used it counts as the clone, and a persona voice without an id has the default voice's mark. A video made before you marked the voice is labelled too, since the upload also asks whether its narrator's voice is marked now. ElevenLabs' own category for the voice (`cloned`, shown by `npm run yts -- voices`) is not read during a run, so the mark is what counts.
+- Give it its pace in each language you will use it for: once it has narrated one video in a language (about 800 credits each, with your OK), `npm run yts -- pace` measures it from that take for free.
+- Takes are kept per voice, so a video already made with another voice is voiced again, about 800 credits, the next time it is produced, and `produce --cached` refuses it until then. Videos already published are not touched.
+
+## Posting a week at a time, reviewed
+
+This is how the channels run by default (`"mode": "review"` in `config/channel.json`):
+
+```
+Friday         weekly.yml     plan next week -> storyboard -> voice -> render -> verify -> OneDrive: <week>/Review/
+the weekend    you            watch on your phone, move each video to Approved or Skipped
+every 6 hours  publish.yml    Approved and due within 36 h -> verify again -> upload private, scheduled for its time
+                              -> ledger -> Posted/; afterwards check that it went public
+```
+
+- **The week.** 7 days times the configured languages, one video per channel per day by default (`schedule.perChannelPerDay`), each language at its own local time (`schedule.publishAt`: Hindi 19:00, Telugu 19:30, English 20:30 in Asia/Kolkata). Topics come in curriculum order, leaving out what is published or planned, after any you list in `content/weeks/overrides.json`. Normally one topic goes out on one day in every language. Each channel keeps the curriculum order: a channel that still lacks a topic the others have shown (its video there was missed, or its slot was kept free for you) gets it on its next day, ahead of any topic you list, and the listed topics follow there in their order (the studio lists each week's seven topics). So no channel loses a topic, and for each week a slot is kept free, that channel falls one more topic behind the others; viewers never see it, because each language is its own channel. A topic you cover with a video of your own is done on that channel once you record it (`npm run yts -- own <topic> -l <language>`, then commit `content/own-videos.json`); unrecorded, the series makes it there too ([docs/WEEKLY_REVIEW.md](docs/WEEKLY_REVIEW.md)).
+- **Your own videos.** `schedule.reserved` keeps chosen slots free, for example `[{"weekday": "sunday", "languages": ["en"], "note": "owner's on-camera video"}]`: nothing is planned, made or posted there, and the week's README.txt and `week status` say which slots are yours. A video uploaded before its slot was kept free is taken off YouTube's schedule by the next publish run; if its time comes first, the run after fails once to say it went public. Empty by default.
+- **Storage.** `YouTube Shorts/2026-W49/Review`, `Approved`, `Posted`, `Skipped` in your OneDrive, with a `README.txt` that says how to approve and lists the week. Files are named so they sort by date on a phone: `2026-11-30 Mon 1 EN Load Balancing.mp4`, with the captions (`.srt`) and a small `.json` (title, description, publish time) next to each. A local folder works the same way (`storage.backend: "local"`).
+- **Your decision is the folder, until the video's time.** Only a video in Approved is posted. One still in Review at its time is missed and never posted; its topic comes back later. One moved out of Approved after its upload (to Skipped, or back to Review) is taken off YouTube's schedule by the next publish run, and stays private. Deleting its `.mp4` does not take it off (deleting can be tidying up): the next publish run before its time fails once and names it, with its time and the YouTube Studio link. You can also decide through Claude (`approve_slots`, `skip_slots`) or `npm run yts -- week approve`. The routine is in [docs/WEEKLY_REVIEW.md](docs/WEEKLY_REVIEW.md).
+- **The record.** `content/weeks/<week>.json` (committed by the workflows next to the ledger, and copied into the week's folder) holds the plan and what became of every video. A run that stops is continued by the next one; nothing is made or posted twice. The ledger is written the moment an upload succeeds.
+- **Safety before every upload.** The file must be byte for byte the one that was made, with a voice, its storyboard unchanged in what that video shows and says (the pictures and its own language's narration, narrator and YouTube text: another language's script may change), its look (template and burned-in captions) unchanged, and it must pass the 59-second gate again; it must still be in Approved right before the upload; the channel id must be configured; the day's YouTube quota (costs in `quota` in the config) must hold it. One publish run uploads at a time, wherever it runs (a lease in OneDrive), and it reads the week's record again once it holds the lease, so a run that waited works from what the one before it recorded; every run also merges the record in OneDrive into its own before writing, so no run drops an upload another one recorded. An upload that reached YouTube but ended in an error is recorded like any other, so it is never uploaded again. After its time, a video that YouTube did not make public fails the run once, with what to do.
+- **Before anything is paid for.** The weekly run reaches OneDrive first, and checks for each language that its channel id is set and its YouTube token belongs to that channel; a language that could not be published is not made.
+
+Secrets for these workflows, under **Settings > Secrets and variables > Actions**:
+
+| Secret | Used by | Value |
+| --- | --- | --- |
+| `ELEVENLABS_API_KEY`, `ANTHROPIC_API_KEY` | weekly | As for the daily job below |
+| `ONEDRIVE_CLIENT_ID`, `ONEDRIVE_REFRESH_TOKEN` | weekly, publish | From [docs/ONEDRIVE_SETUP.md](docs/ONEDRIVE_SETUP.md). The sign-in lasts about 90 days; set the variable `ONEDRIVE_SIGNED_IN` to its date and the runs warn two weeks ahead |
+| `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN_EN`, `YT_REFRESH_TOKEN_HI`, `YT_REFRESH_TOKEN_TE` | weekly (checks only), publish | As for the daily job below |
+| `ONEDRIVE_TENANT_ID`, `ONEDRIVE_CLIENT_SECRET` | weekly, publish | Not for the personal OneDrive: only for an app-only sign-in to a Microsoft 365 tenant of the channel's own ([docs/ONEDRIVE_SETUP.md](docs/ONEDRIVE_SETUP.md) section 7) |
+
+The weekly run takes about an hour or two for 21 videos (it starts no new video after 195 minutes, so it can record what it made before its limit, and a Saturday-morning run continues one that stopped). Starting **Weekly Shorts** by hand takes a week, days, topics, languages, a dry run (makes the videos without storing or recording anything) and a free preview without a voice. **Publish approved Shorts** takes a dry run.
+
+## Posting every day
+
+In `"mode": "auto"`, `.github/workflows/daily.yml` runs once a day (17:47 IST) and on demand from the Actions tab; in review mode it uploads nothing. It picks the first topic in `content/curriculum.json` that a language still lacks (one not in `content/ledger.json`, not handed to you to upload by hand in `content/manual-posts.json`, and not covered by a video of your own in `content/own-videos.json`), writes its storyboard with Claude if there is none, produces and verifies one video per language, uploads each to its channel, and commits the ledger and any new storyboard.
+
+Before it writes or voices anything, the run checks for every language that the YouTube credentials are there, that the token still works and that it belongs to the configured channel. A language that fails this is skipped before any credits are spent.
+
+`content/curriculum.json` is the order of the series: Load Balancing first, then 24 videos on MCP (what it is, building a server, tools, how a tool call flows, transports, authorization), the agent loop and evals of tool calls (which tool was picked, with which arguments, in which order), then general system design: 133 topics in all. Reorder or edit the file to change what comes next; do not move a topic above one that is already published, because the episode number in the header is its position in the list.
+
+Add these under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|---|---|
+| `ELEVENLABS_API_KEY` | ElevenLabs key |
+| `ANTHROPIC_API_KEY` | Claude API key |
+| `YT_CLIENT_ID`, `YT_CLIENT_SECRET` | The OAuth client from Google Cloud |
+| `YT_REFRESH_TOKEN_EN`, `YT_REFRESH_TOKEN_HI`, `YT_REFRESH_TOKEN_TE` | One per channel, from `scripts/youtube-auth.ts` |
+
+To write storyboards with Claude through Microsoft Foundry instead, set `llm.provider` to `"foundry"` in `config/channel.json` and add `ANTHROPIC_FOUNDRY_API_KEY` and `ANTHROPIC_FOUNDRY_RESOURCE` in place of `ANTHROPIC_API_KEY`. Three optional settings for the writer go on the **Variables** tab of the same page: `YTS_LLM_MAX_TOKENS` (for a small per-minute output quota), `YTS_LLM_FALLBACK` (`off` stops a declined request from being retried on another model) and `YTS_FOUNDRY_FALLBACK_MODEL`.
+
+Then fill in `youtube.channels` in `config/channel.json` (channel id, optional playlist id, the handle shown on the end card). Public, unlisted and scheduled uploads are refused until a channel's `channelId` is set.
+
+Runs that upload must be started from the default branch, whose ledger is the record of what is on the channels; with "Upload to YouTube" switched off, a manual run can try any branch. If a run cannot push its record, it fails and keeps the ledger and any new storyboard as an artifact named `unrecorded-…`: commit those before the next run, or the topic is made again.
+
+**Uploads are private until you say otherwise.** `youtube.privacyStatus` starts as `"private"`. Two ways to go live:
+
+- Set `youtube.publishAfterHours` (for example `6`): each upload is scheduled to go public that many hours later, which leaves you a window to watch it first.
+- Set `youtube.privacyStatus` to `"public"`: uploads publish immediately.
+
+To make topics ahead of time and review them, write or generate their storyboards, look at `stills`, and commit them. The daily job uses a committed storyboard as it is.
+
+## MCP server
+
+The pipeline is also an MCP server, so an agent can run it through tool calls:
+
+```bash
+npm run mcp
+```
+
+`.mcp.json` registers it for Claude Code in this repository. For another MCP client, the command is `npx tsx src/mcp/server.ts`, run from the repository root.
+
+| Tool | What it does |
+|---|---|
+| `list_topics`, `next_topic` | The curriculum and what to make next |
+| `narrators` | Who narrates each language of a topic on the day its video is published, in which tone, and the `persona` field to write |
+| `get_storyboard_guide` | The authoring guide and JSON Schema |
+| `get_storyboard`, `validate_storyboard`, `save_storyboard` | Read, check and write storyboards |
+| `preview_frames` | Renders frames and returns them as images |
+| `write_storyboard` | Has the configured Claude model write a storyboard |
+| `voice_credits` | ElevenLabs credits left |
+| `produce_short` | Voice, render, mix, verify. `voice: "tts"` spends credits and needs `confirmSpend: true` unless that narration is already recorded; `"cached"` only reuses a recording; `"silent"` makes a free preview |
+| `verify_short` | The 59.000 s gate |
+| `upload_short` | Uploads to YouTube; requires `confirm: true` |
+| `week_status` | A week of the schedule: every video, its time and state, as OneDrive has it now, and the slots kept free for your own videos, each with what became of a video of the series planned, made or uploaded there before |
+| `approve_slots`, `skip_slots` | Move videos of a week to Approved or Skipped; approving requires `confirm: true`. An uploaded video can be skipped until its time |
+
+## Studio agents (Paperclip)
+
+`studio/` is AgentChains Studio, an agent company for [Paperclip](https://github.com/paperclipai/paperclip) with 17 agents: a CEO who plans each week and asks you to approve the topics and their ElevenLabs budget; a Writer, a Designer, Hindi and Telugu reviewers, a Researcher, Compliance and a Judge who get every storyboard right in all three languages before anything is made; a Producer who checks that each approved week is ready and follows the production run you start, and a Publisher who checks the daily uploads; and a Strategist, an Analyst, a Marketer, an SEO specialist, Community, a Web editor and Partnerships who learn from the numbers and draft everything that faces the audience, for you to approve and post. Every Wednesday they also prepare the kit for the video you record yourself on Sunday.
+
+It is a planning, approval and analysis layer on top of the pipeline, not a replacement for it. The agents hold no ElevenLabs, YouTube, OneDrive, social media or email credentials, and no GitHub token that can change this repository or start a workflow: each finished week reaches you as one pull request to merge and one run to start. The GitHub Actions workflows do the making and the publishing, and keep publishing whether or not Paperclip is running. [docs/PAPERCLIP.md](docs/PAPERCLIP.md) covers what actually protects you, running Paperclip on your computer or on Azure, importing the package and the settings the import cannot carry (`scripts/studio-after-import.ts`), connecting it to the pipeline, giving the agents a model, what it costs and what is still missing.
+
+## Claude Code cloud environment
+
+The `YoutubeShorts_Automation` environment is set up for building and rendering:
+
+- **Setup script**: makes sure ffmpeg is present and runs `npm ci`.
+- **Network**: limited to the default allowlist (package registries, GitHub, Google APIs). No extra hosts are needed.
+- **Secret**: the ElevenLabs key is a network secret for `api.elevenlabs.io`. The proxy adds it to requests, so the key is never inside the session.
+- **Variable**: `ELEVENLABS_API_KEY=proxy-injected`, a placeholder the SDK needs in order to start.
+
+There is deliberately no Claude API key and no YouTube credential in that environment: a session can write storyboards itself, and uploads happen in GitHub Actions where the secrets are encrypted.
+
+## Costs
+
+| Item | Per day (3 languages) | Per month |
+|---|---|---|
+| ElevenLabs `eleven_v4` | about 2,400 credits | about 71,000 credits: needs the Creator plan (121,000). Starter (30,000) covers one video a day |
+| Claude (storyboard writing) | well under $1 | |
+| GitHub Actions | about 15 minutes (a weekly run: 1 to 2 hours for the week) | free on a public repository |
+| Remotion | | free for individuals and companies of up to three people |
+
+Switching `voice.model` to `eleven_v4_turbo` halves the ElevenLabs cost. Unused Starter credits roll over for a while, so a balance above the monthly 30,000 is a one-off cushion, not the monthly allowance.
+
+## Keeping the channels healthy
+
+YouTube's spam and monetisation policies name mass-produced, templated, AI-narrated content as something they remove or demonetise, and they apply to networks of channels too. What keeps this project on the right side:
+
+- A curriculum where every topic is a distinct idea, and a bespoke diagram per topic. The list in this repository was drafted and cross-checked by Claude: read it, reorder it and make it yours before the job runs unattended.
+- Review before publishing: uploads default to private.
+- Your own angle. Edit the storyboards. Use examples from systems you have built. Consider your own voice.
+- Do not post the same video twice, and do not let the ledger get out of sync with the channels.
+
+`docs/YOUTUBE_SETUP.md` covers the policy details, quotas and the consent-screen choices for three channels.
+
+## Project layout
+
+```
+config/channel.json        brand, voices, YouTube settings, model
+content/curriculum.json    ordered topics
+content/storyboards/       one JSON per topic
+content/ledger.json        what has been published (written by the daily and publish jobs)
+content/own-videos.json    videos you posted yourself on a topic (written by "own"), which the series then never makes for that channel
+content/manual-posts.json  the videos handed to you to upload by hand, three a day for now (Monday to Saturday), which the series then never makes again for that channel
+content/weeks/             one record per week (written by the weekly and publish jobs), overrides.json for your own topics
+src/core/                  storyboard schema, validation, cue parsing, 59 s timeline (no Node APIs)
+src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log), layout lint
+src/tts/                   ElevenLabs client, take -> timing, narrator personas and their rotation
+src/audio/                 sample-exact assembly, background bed, mix
+src/render/                render, mux, verify
+src/llm/                   storyboard writer and authoring guide
+src/youtube/               metadata, upload, one-time consent
+src/pipeline/              produce, daily, weekly, publisher, review, topics, config, storyboard inspection
+src/schedule/              the week: calendar and time zones, planning, the week record, what became of each video
+src/storage/               where the week's videos wait: OneDrive through Microsoft Graph, or a local folder
+src/mcp/server.ts          the MCP server
+src/cli.ts                 the command line
+scripts/                   stills preview, font generation, YouTube consent, OneDrive sign-in
+tests/                     unit and integration tests
+```
+
+Fonts (Anek Latin, Anek Devanagari, Anek Telugu, JetBrains Mono) are bundled from `@fontsource` packages under the SIL Open Font License.

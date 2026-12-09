@@ -1,0 +1,227 @@
+/**
+ * Where the voice sits on the 59-second timeline.
+ *
+ * The narration is recorded as one take, then cut at scene boundaries and laid
+ * out so that it starts after a short lead-in, never runs past the end, and any
+ * spare time becomes breathing room between scenes and a hold at the end.
+ * The same plan drives both the audio assembler and the animation timing, so the
+ * two can never drift apart.
+ */
+import {
+  DURATION_SECONDS,
+  MAX_SCENE_GAP_S,
+  MAX_TEMPO,
+  MAX_VOICE_S,
+  VOICE_LEAD_IN_S,
+} from './constants';
+import {LANGUAGE_INFO, type Language} from './languages';
+import {codePointLength, parseNarration, splitWords} from './narration';
+import type {Storyboard} from './storyboard';
+
+export type TimedWord = {text: string; start: number; end: number};
+
+/** Timing of one scene's narration on the final video timeline, in seconds. */
+export type SceneTiming = {
+  start: number;
+  end: number;
+  /** Cue id -> second at which the word after the marker starts. */
+  cueTimes: Record<string, number>;
+  words: TimedWord[];
+};
+
+export type VoiceTiming = {
+  language: Language;
+  /** "tts" when measured from a real take, "estimate" when guessed from text length. */
+  source: 'tts' | 'estimate';
+  scenes: SceneTiming[];
+};
+
+/** One scene as it sits inside the raw take, before layout. Seconds from the start of the take. */
+export type TakeSegment = {
+  /** Where the scene's first spoken character starts. */
+  speechStart: number;
+  /** Where its last spoken letter ends. The pause after a closing full stop is not speech. */
+  speechEnd: number;
+};
+
+export type TimelinePlan = {
+  /** Playback rate applied to the whole take (1 = untouched, above 1 = faster). */
+  tempo: number;
+  /** Extra silence inserted before each scene after the first. */
+  extraGap: number;
+  /**
+   * For each scene: the cut window taken from the (tempo-adjusted) take and the
+   * second on the video timeline where that window starts.
+   */
+  placements: Array<{sourceStart: number; sourceEnd: number; timelineStart: number}>;
+  /** Second on the video timeline at which the last word ends. */
+  voiceEnd: number;
+};
+
+export class NarrationTooLongError extends Error {
+  constructor(
+    readonly speechSeconds: number,
+    readonly maxSeconds: number,
+  ) {
+    super(
+      `Narration runs ${speechSeconds.toFixed(1)}s but at most ${maxSeconds.toFixed(1)}s fits ` +
+        `(even after speeding up by ${Math.round((MAX_TEMPO - 1) * 100)}%). Shorten the script by about ` +
+        `${Math.ceil((1 - maxSeconds / speechSeconds) * 100)}%.`,
+    );
+    this.name = 'NarrationTooLongError';
+  }
+}
+
+/**
+ * Where a take is cut: before the first scene, between each pair of scenes and
+ * after the last, in seconds of the raw take. Each cut is kept inside the gap it
+ * belongs to, so a cut can never remove part of a word the alignment knows about.
+ * Without `given`, cuts fall in the middle of each gap.
+ */
+function cutPoints(segments: TakeSegment[], takeEnd: number, given?: readonly number[]): number[] {
+  if (given && given.length !== segments.length + 1) {
+    throw new Error(`planTimeline needs ${segments.length + 1} cuts for ${segments.length} scenes, got ${given.length}`);
+  }
+  const count = segments.length;
+  const cuts: number[] = [];
+  for (let i = 0; i <= count; i++) {
+    const from = i === 0 ? 0 : segments[i - 1]!.speechEnd;
+    const to = i === count ? Math.max(from, takeEnd) : Math.max(from, segments[i]!.speechStart);
+    const fallback = i === 0 ? to : i === count ? from : (from + to) / 2;
+    cuts.push(Math.min(to, Math.max(from, given?.[i] ?? fallback)));
+  }
+  return cuts;
+}
+
+/**
+ * Decide how a take is laid onto the timeline.
+ *
+ * @param segments  speech window of each scene inside the raw take
+ * @param takeEnd   length of the raw take in seconds
+ * @param cuts      where to cut the take, one more value than there are scenes
+ *                  (see `cutPoints`). Pass cuts found in the audio when it is at
+ *                  hand: the alignment says when a word starts, not when the
+ *                  voice goes quiet.
+ */
+export function planTimeline(segments: TakeSegment[], takeEnd: number, cuts?: readonly number[]): TimelinePlan {
+  if (segments.length === 0) throw new Error('planTimeline needs at least one scene');
+  const raw = cutPoints(segments, takeEnd, cuts);
+  // Everything between the first and the last cut is laid out, natural pauses included.
+  const rawSpan = raw[raw.length - 1]! - raw[0]!;
+
+  let tempo = 1;
+  if (rawSpan > MAX_VOICE_S) {
+    tempo = rawSpan / MAX_VOICE_S;
+    if (tempo > MAX_TEMPO) throw new NarrationTooLongError(rawSpan, MAX_VOICE_S * MAX_TEMPO);
+  }
+  const scale = 1 / tempo;
+
+  const slack = Math.max(0, MAX_VOICE_S - rawSpan * scale);
+  const gaps = segments.length - 1;
+  const extraGap = gaps > 0 ? Math.min(MAX_SCENE_GAP_S, slack / gaps) : 0;
+
+  const placements: TimelinePlan['placements'] = [];
+  let cursor = VOICE_LEAD_IN_S;
+  for (let i = 0; i < segments.length; i++) {
+    const sourceStart = raw[i]! * scale;
+    const sourceEnd = raw[i + 1]! * scale;
+    if (i > 0) cursor += extraGap;
+    placements.push({sourceStart, sourceEnd, timelineStart: cursor});
+    cursor += sourceEnd - sourceStart;
+  }
+
+  const voiceEnd = Math.min(DURATION_SECONDS, cursor);
+  return {tempo, extraGap, placements, voiceEnd};
+}
+
+/** Map a time inside the raw take to the video timeline, for a time that belongs to scene `index`. */
+export function takeToTimeline(plan: TimelinePlan, index: number, takeSeconds: number): number {
+  const placement = plan.placements[index];
+  if (!placement) throw new Error(`No placement for scene ${index}`);
+  const scaled = takeSeconds / plan.tempo;
+  const clamped = Math.min(Math.max(scaled, placement.sourceStart), placement.sourceEnd);
+  return placement.timelineStart + (clamped - placement.sourceStart);
+}
+
+/** Natural pause assumed between scenes when no take exists yet. */
+export const ESTIMATED_PAUSE_S = 0.35;
+
+/**
+ * How fast the voice that reads a storyboard's narration in a language speaks, against that language's rate
+ * (`LANGUAGE_INFO[language].charsPerSecond`): 1 at that rate, 0.9 for a voice a tenth slower. A voice in
+ * config/channel.json can carry its own, measured from its recorded takes (`yts pace`), and src/tts/persona.ts
+ * (`paceOf`) gives the one of the narrator a storyboard names. Everything that budgets or estimates a narration
+ * before it is voiced goes by it: the writer's budget, the validator's 59-second estimate, the layout checks and
+ * a preview's timing.
+ */
+export type PaceOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language) => number;
+
+/** Characters a voice speaks per second at a pace. */
+const charsPerSecondAt = (language: Language, pace: number): number => LANGUAGE_INFO[language].charsPerSecond * pace;
+
+/**
+ * Guess the timing from text length alone, at the pace of the voice that will
+ * read it. Used for previews, tests and budget checks before any speech has been
+ * generated. Never throws for long scripts: it squeezes them to fit so a preview
+ * can always be rendered (validation is what reports a script as too long).
+ */
+export function estimateTiming(storyboard: Storyboard, language: Language, pace = 1): VoiceTiming {
+  const cps = charsPerSecondAt(language, pace);
+  const parsed = storyboard.scenes.map((scene) => {
+    const raw = scene.narration[language];
+    if (raw === undefined) {
+      throw new Error(`Scene "${scene.id}" of "${storyboard.topicId}" has no ${language} narration`);
+    }
+    return parseNarration(raw);
+  });
+
+  const segments: TakeSegment[] = [];
+  let cursor = 0;
+  for (const p of parsed) {
+    const duration = Math.max(0.4, codePointLength(p.text) / cps);
+    segments.push({speechStart: cursor, speechEnd: cursor + duration});
+    cursor += duration + ESTIMATED_PAUSE_S;
+  }
+  let takeEnd = segments[segments.length - 1]!.speechEnd;
+
+  // Squeeze an over-long estimate instead of failing.
+  const rawSpeech = takeEnd - segments[0]!.speechStart;
+  if (rawSpeech > MAX_VOICE_S) {
+    const factor = MAX_VOICE_S / rawSpeech;
+    for (const s of segments) {
+      s.speechStart *= factor;
+      s.speechEnd *= factor;
+    }
+    takeEnd *= factor;
+  }
+
+  const plan = planTimeline(segments, takeEnd);
+  const scenes: SceneTiming[] = parsed.map((p, index) => {
+    const segment = segments[index]!;
+    const length = Math.max(1, codePointLength(p.text));
+    const at = (offset: number): number =>
+      takeToTimeline(
+        plan,
+        index,
+        segment.speechStart + (offset / length) * (segment.speechEnd - segment.speechStart),
+      );
+    const cueTimes: Record<string, number> = {};
+    for (const [id, offset] of Object.entries(p.cues)) cueTimes[id] = at(offset);
+    const words = splitWords(p.text).map((w) => ({text: w.text, start: at(w.start), end: at(w.end)}));
+    return {start: at(0), end: at(length), cueTimes, words};
+  });
+
+  return {language, source: 'estimate', scenes};
+}
+
+/** Estimated spoken length of the whole narration in seconds, pauses included, at the pace of the voice that reads it. */
+export function estimateSpeechSeconds(storyboard: Storyboard, language: Language, pace = 1): number {
+  const cps = charsPerSecondAt(language, pace);
+  let total = 0;
+  for (const scene of storyboard.scenes) {
+    const raw = scene.narration[language];
+    if (raw === undefined) continue;
+    total += codePointLength(parseNarration(raw).text) / cps;
+  }
+  return total + ESTIMATED_PAUSE_S * Math.max(0, storyboard.scenes.length - 1);
+}
