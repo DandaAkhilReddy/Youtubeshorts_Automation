@@ -63,6 +63,27 @@
       "language": "en",
       "episode": 9,
       "title": "Your tool failed. Does the model know? | MCP Tool Errors"
+    },
+    {
+      "date": "2026-12-09",
+      "topicId": "mcp-tools-resources-prompts",
+      "language": "en",
+      "episode": 10,
+      "title": "Not everything should be an MCP tool | Tools, Resources, Prompts"
+    },
+    {
+      "date": "2026-12-09",
+      "topicId": "mcp-transports",
+      "language": "en",
+      "episode": 11,
+      "title": "One stray print can break a stdio server | stdio vs Streamable HTTP"
+    },
+    {
+      "date": "2026-12-09",
+      "topicId": "mcp-initialize-handshake",
+      "language": "en",
+      "episode": 12,
+      "title": "MCP dropped initialize. Old clients still send it | MCP Handshake"
     }
   ]
 }

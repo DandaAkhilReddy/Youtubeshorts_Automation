@@ -927,7 +927,7 @@
   "youtube": {
     "en": {
       "title": "Not everything should be an MCP tool | Tools, Resources, Prompts",
-      "description": "Not everything on your MCP server should be a tool. The model decides when to use a tool, and the host should let you deny it; the app reads resources by URI with resources/read and decides what reaches the model; the user picks prompts, templates the server writes, for example as slash commands. Rule of thumb: an action is a tool, read-only context is a resource, a reusable workflow is a prompt.\n\nOne concept a day, explained with animated diagrams.",
+      "description": "Not everything on your MCP server should be a tool. The model decides when to use a tool, and the host should let you deny it; the app reads resources by URI with resources/read and decides what reaches the model; the user picks prompts, templates the server writes, for example as slash commands. Rule of thumb: an action is a tool, read-only context is a resource, a reusable workflow is a prompt.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "mcp",
         "model context protocol",
