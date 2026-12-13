@@ -19,6 +19,7 @@ import {fitFontSize, type FontName} from '../kit/text';
 import {calloutCentre, theme, type Rect} from '../theme';
 import type {SubscribeProps, SubscribeSize} from '../design/types';
 import type {SubscribeWindow} from '../../core/resolve';
+import {COVER_FRAMES} from '../scenes/transition';
 
 /** How long each size is usually shown, in frames at 30 fps: about 3 s in the strip, the last 5 s at the end. */
 export const SUBSCRIBE_FRAMES: Record<SubscribeSize, number> = {small: 90, full: 150};
@@ -96,7 +97,7 @@ export function subscribeState(frame: number, durationInFrames: number, hold = f
   const tap = tapFrame(durationInFrames);
   const fade = Math.min(8, Math.floor(durationInFrames / 6));
   // Gone by the last frame of the window, so that it never vanishes in one step.
-  const shown = easeOut(ramp(frame, 0, 6)) * (hold ? 1 : 1 - easeInOut(ramp(frame, durationInFrames - fade, fade - 1)));
+  const shown = easeOut(ramp(frame, 0, COVER_FRAMES)) * (hold ? 1 : 1 - easeInOut(ramp(frame, durationInFrames - fade, fade - 1)));
   const ringFrom = tap + 6;
   const t = frame - ringFrom;
   const ringing = t < 0 ? 0 : clamp01(1 - t / 30);

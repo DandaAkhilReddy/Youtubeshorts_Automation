@@ -30,6 +30,7 @@ import {
 } from '../../src/video/chrome/Subscribe';
 import {faceFor} from '../../src/video/design/sketch/faces';
 import type {Box} from '../../src/video/kit/geometry';
+import {COVER_FRAMES} from '../../src/video/scenes/transition';
 import {Short, coveredFrom} from '../../src/video/Short';
 import {STAGE, STAGE_WITH_CAPTIONS, applyTemplate, type Rect} from '../../src/video/theme';
 
@@ -289,9 +290,11 @@ describe('how a 3-minute Short ends', () => {
     it(`clears the picture of the outro behind the closing card, and keeps it away, on the ${template} board`, () => {
       const outro = props.scenes[props.scenes.length - 1]!;
       expect(full.from).toBeGreaterThanOrEqual(outro.from);
-      // Gone within a third of a second of the card coming; never back.
-      expect(picture(draw(props, full.from + 4))).toBeLessThan(0.5);
-      for (const frame of [full.from + 12, full.from + 60, props.voiceEndFrame, total - 1]) expect(picture(draw(props, frame)), `frame ${frame}`).toBe(0);
+      // It leaves while the card comes, and is gone when the card is whole; never back.
+      expect(picture(draw(props, full.from + 3))).toBeLessThan(0.2);
+      expect(card(draw(props, full.from + COVER_FRAMES - 1))).toBeLessThan(1);
+      expect(card(draw(props, full.from + COVER_FRAMES))).toBe(1);
+      for (const frame of [full.from + COVER_FRAMES, full.from + 60, props.voiceEndFrame, total - 1]) expect(picture(draw(props, frame)), `frame ${frame}`).toBe(0);
       // The scene before it is not touched.
       const next = props.scenes[props.scenes.length - 2]!;
       expect(picture(draw(props, next.from + Math.floor(next.durationInFrames / 2)))).toBe(1);
