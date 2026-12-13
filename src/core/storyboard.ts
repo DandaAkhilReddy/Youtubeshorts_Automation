@@ -7,10 +7,18 @@
  * marker is spoken, in whichever language is being rendered. That is how the
  * same animation stays in sync with an English, a Hindi and a Telugu voice.
  *
+ * There are two versions of the format. Version 1 is the 59-second Short, and
+ * every storyboard in content/storyboards: `storyboardSchema` and `Storyboard`
+ * are that version, unchanged. Version 2 is the 3-minute Short, kept in
+ * content/shorts3: the same pictures and narration, in scenes that each play a
+ * role in the video's template, grouped into numbered parts (see the end of
+ * this file). `anyStoryboardSchema` reads either, by its `schemaVersion`.
+ *
  * This file must stay free of Node APIs: it is bundled into the browser by
  * Remotion as well as imported by the pipeline.
  */
 import {z} from 'zod';
+import type {FormatId} from './format';
 import {LANGUAGES} from './languages';
 
 // ---------------------------------------------------------------------------
@@ -333,8 +341,8 @@ export const youtubeMetaSchema = z.strictObject({
   hashtags: z.array(z.string().regex(/^#[^\s#]+$/, 'hashtags start with # and contain no spaces')).max(5),
 });
 
-export const storyboardSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+/** What both versions of a storyboard say about the video as a whole, each field as version 1 has always had it. */
+const head = {
   /** Matches the id in content/curriculum.json. */
   topicId: z.string().regex(/^[a-z0-9][a-z0-9-]{1,62}$/, 'must be a kebab-case topic id'),
   /** The concept name shown in the header, in English. */
@@ -360,12 +368,19 @@ export const storyboardSchema = z.strictObject({
       te: idSchema.optional(),
     })
     .optional(),
+};
+
+const youtubeSchema = z.strictObject({
+  en: youtubeMetaSchema,
+  hi: youtubeMetaSchema.optional(),
+  te: youtubeMetaSchema.optional(),
+});
+
+export const storyboardSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  ...head,
   scenes: z.array(sceneSchema).min(2).max(8),
-  youtube: z.strictObject({
-    en: youtubeMetaSchema,
-    hi: youtubeMetaSchema.optional(),
-    te: youtubeMetaSchema.optional(),
-  }),
+  youtube: youtubeSchema,
 });
 
 export type Storyboard = z.infer<typeof storyboardSchema>;
@@ -383,5 +398,82 @@ export type RingStep = z.infer<typeof ringStepSchema>;
 export type LogVisual = z.infer<typeof logVisualSchema>;
 export type LogStep = z.infer<typeof logStepSchema>;
 export type YoutubeMeta = z.infer<typeof youtubeMetaSchema>;
+
+// ---------------------------------------------------------------------------
+// Version 2: the 3-minute Short
+// ---------------------------------------------------------------------------
+
+/**
+ * What a scene is for in the template every 3-minute Short follows, in the order the template has them: the `hook`
+ * that opens on a question or a failure, the `agenda` that names the parts, the `teach` scenes of each part, one
+ * `subscribe` line about fifty seconds in, the `recap` of the parts, the `next` line that leads into the next
+ * topic, and the `outro` that asks to subscribe. src/core/validate.ts holds a storyboard to that order.
+ */
+export const SCENE_ROLES = ['hook', 'agenda', 'teach', 'subscribe', 'recap', 'next', 'outro'] as const;
+export const sceneRoleSchema = z.enum(SCENE_ROLES);
+export type SceneRole = (typeof SCENE_ROLES)[number];
+
+/** A numbered section of a 3-minute Short: the header names the one being taught, the agenda and the recap list them all. */
+export const partSchema = z.strictObject({
+  id: idSchema,
+  /** A few plain English words, drawn on screen. */
+  title: z.string().min(1).max(22),
+});
+
+/**
+ * What a scene of a version 2 storyboard may draw: today, the four pictures of version 1.
+ *
+ * THE SEAM FOR NEW PICTURES. A picture only the 3-minute Short has (a board of the parts, a panel of code) is added
+ * here, as one more schema of this union, and nowhere in version 1: `visualSchema`, `Visual` and the 59-second
+ * storyboards stay as they are. Everything that handles a scene of either version takes `AnyVisual`, so the
+ * compiler then names each place that has to learn the new picture: `resolveVisual` (src/core/resolve.ts), the
+ * checks of its references and `sceneCueRefs` (src/core/validate.ts), its layout and lint (src/video/lint.ts) and
+ * the scene that draws it (src/video/scenes/SceneVisual.tsx).
+ */
+export const visualV2Schema = z.discriminatedUnion('type', [diagramVisualSchema, sequenceVisualSchema, ringVisualSchema, logVisualSchema]);
+
+export const sceneV2Schema = z.strictObject({
+  id: idSchema,
+  /** What the scene is for in the template. */
+  role: sceneRoleSchema,
+  /** The part a scene belongs to, by its id in `parts`: every `teach` scene names one. */
+  part: idSchema.optional(),
+  visual: visualV2Schema,
+  narration: narrationSchema,
+});
+
+export const storyboardV2Schema = z.strictObject({
+  schemaVersion: z.literal(2),
+  /** The format of the video. One for now; a storyboard of version 1 names none and is a 59-second Short. */
+  format: z.literal('short3'),
+  ...head,
+  /** The numbered sections of the video, in the order they are taught. */
+  parts: z.array(partSchema).min(2).max(4),
+  /** The fewest the template can be told in is eight: a hook, an agenda, a scene for each of two parts, and the four that close it. */
+  scenes: z.array(sceneV2Schema).min(8).max(28),
+  youtube: youtubeSchema,
+});
+
+/** A storyboard of either version, told apart by its `schemaVersion`. */
+export const anyStoryboardSchema = z.discriminatedUnion('schemaVersion', [storyboardSchema, storyboardV2Schema]);
+
+export type StoryboardV2 = z.infer<typeof storyboardV2Schema>;
+export type SceneV2 = z.infer<typeof sceneV2Schema>;
+export type VisualV2 = z.infer<typeof visualV2Schema>;
+export type Part = z.infer<typeof partSchema>;
+
+/** A storyboard, a scene or a picture of either version: what the code that both formats share is written for. */
+export type AnyStoryboard = Storyboard | StoryboardV2;
+export type AnyScene = Scene | SceneV2;
+export type AnyVisual = Visual | VisualV2;
+
+/** The storyboard a format is written as: version 2 for the 3-minute Short, version 1 for the 59-second one. */
+export type StoryboardOf<F extends FormatId> = F extends 'short3' ? StoryboardV2 : Storyboard;
+
+/** The format a storyboard's video is made in: the one it names, or the 59-second Short for version 1, which names none. */
+export const formatIdOf = (storyboard: {schemaVersion: 1 | 2; format?: FormatId}): FormatId => storyboard.format ?? 'short59';
+
+/** The schema a storyboard of a format has to match. */
+export const schemaOf = (format: FormatId): typeof storyboardSchema | typeof storyboardV2Schema => (format === 'short3' ? storyboardV2Schema : storyboardSchema);
 
 export {LANGUAGES};
