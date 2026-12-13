@@ -11,7 +11,7 @@ import path from 'node:path';
 import {Command, InvalidArgumentError} from 'commander';
 import {ensureProxyAwareNode} from './bootstrap';
 import {TEMPLATE_IDS, type TemplateId} from './core/brand';
-import {FORMAT_IDS, isFormatId, type FormatId} from './core/format';
+import {FORMAT_IDS, VIDEO_FORMAT_IDS, isFormatId, isVideoFormatId, type FormatId, type VideoFormatId} from './core/format';
 import {LANGUAGES, isLanguage, type Language} from './core/languages';
 
 ensureProxyAwareNode();
@@ -30,6 +30,11 @@ const parseTemplate = (value: string): TemplateId => {
 const parseTemplates = (value: string): TemplateId[] => value.split(',').map((part) => parseTemplate(part.trim()));
 const parseFormat = (value: string): FormatId => {
   if (!isFormatId(value)) throw new InvalidArgumentError(`Unknown format "${value}". Use one of: ${FORMAT_IDS.join(', ')}`);
+  return value;
+};
+const parseTopics = (value: string): string[] => value.split(',').map((part) => part.trim()).filter(Boolean);
+const parseVideoFormat = (value: string): VideoFormatId => {
+  if (!isVideoFormatId(value)) throw new InvalidArgumentError(`Unknown format "${value}". Use one of: ${VIDEO_FORMAT_IDS.join(', ')}`);
   return value;
 };
 /** What --format says wherever a command takes it: the 59-second storyboard of a topic unless the 3-minute one is asked for. */
@@ -259,11 +264,11 @@ program
   .description('Check that a video file is exactly 59.000 s, 1080x1920, 30 fps with a full audio track')
   .argument('<file>', 'path to an MP4')
   .option('--quick', 'skip decoding the whole file and measuring loudness')
-  .option('--format <format>', 'the format the file is held to: short59 (the default), or short3, a 3-minute Short of 150 to 179 s', parseFormat, 'short59')
-  .option('--frames <n>', 'with --format short3: the frames planned for this video, which it must have exactly; left out, "frames" of the report.json beside the file', parseFrameCount)
-  .action(async (file: string, options: {quick?: boolean; format: FormatId; frames?: number}) => {
+  .option('--format <format>', 'the format the file is held to: short59 (the default), short3, a 3-minute Short of 150 to 179 s, or lesson, the 1920x1080 long video of a day', parseVideoFormat, 'short59')
+  .option('--frames <n>', 'with --format short3 or lesson: the frames planned for this video, which it must have exactly; left out, "frames" of the report.json beside the file', parseFrameCount)
+  .action(async (file: string, options: {quick?: boolean; format: VideoFormatId; frames?: number}) => {
     // Said rather than ignored: a 59-second Short is held to its own 1770 frames whatever is asked.
-    if (options.format === 'short59' && options.frames !== undefined) throw new Error('--frames goes with --format short3. A 59-second Short always has 1770 frames.');
+    if (options.format === 'short59' && options.frames !== undefined) throw new Error('--frames goes with --format short3 or lesson. A 59-second Short always has 1770 frames.');
     const {formatReport, plannedFramesBeside, verifyShort} = await import('./render/verify');
     // A 3-minute Short is as long as its narration, so only its run knows its frames: asked for none, they are read
     // from the run's record beside the file, and when there is none it is said that the count was not held to a plan.
@@ -274,6 +279,58 @@ program
     if (recorded !== null) console.log(`Held to the ${recorded} frames planned in the report.json beside it.`);
     else if (options.format !== 'short59' && frames === undefined) console.log('The number of frames was NOT checked against a plan: there is no report.json of this format beside the file. Pass --frames <n>.');
     if (!report.ok) process.exitCode = 1;
+  });
+
+program
+  .command('lesson')
+  .description(
+    'Make the long widescreen video of a lesson (content/lessons.json): its 3-minute Shorts as chapters, cut from the takes they were recorded with, ' +
+      'into out/lessons/<lesson>/ with its captions, post text and report. Free: it never records a voice, and refuses before rendering anything when a chapter has no take for its words',
+  )
+  .argument('<lesson>', 'lesson id from content/lessons.json')
+  .option('-l, --language <code>', 'en, hi or te', parseLanguage, 'en')
+  .option('--silent', 'a free preview without a voice, timed from the text, in out/lessons/<lesson>/preview/')
+  .option('--topics <ids>', "make it of these 3-minute Shorts instead of the lesson's own, in this order: topic ids, or storyboard files such as tests/fixtures/shorts3/load-balancing.json. To try a lesson before all of its storyboards exist; a voiced one lands in out/lessons/<lesson>/trial/", parseTopics)
+  .option('-f, --frames <list>', 'only draw these frames of it as pictures, into its stills folder (free; no sound, no video)', parseFrames)
+  .option('--concurrency <n>', 'frames rendered in parallel', Number)
+  .action(async (lessonId: string, options: {language: Language; silent?: boolean; topics?: string[]; frames?: number[]; concurrency?: number}) => {
+    const {loadConfig} = await import('./pipeline/config');
+    const {produceLesson} = await import('./pipeline/lesson');
+    const {formatReport} = await import('./render/verify');
+    const started = Date.now();
+    let lastPercent = -10;
+    const result = await produceLesson({
+      lessonId,
+      language: options.language,
+      config: loadConfig(),
+      voice: options.silent ? 'silent' : 'cached',
+      ...(options.topics ? {topics: options.topics} : {}),
+      ...(options.frames ? {frames: options.frames} : {}),
+      concurrency: options.concurrency ?? null,
+      onStage: (stage) => console.log(`[lesson] ${stage}`),
+      onRenderProgress: (fraction) => {
+        const percent = Math.floor(fraction * 100);
+        if (percent >= lastPercent + 10) {
+          lastPercent = percent;
+          console.log(`[lesson] render ${percent}%`);
+        }
+      },
+    });
+    for (const chapter of result.plan.chapters) {
+      console.log(
+        `[lesson] chapter ${chapter.number} ${chapter.topicId}: frames ${chapter.from}-${chapter.from + chapter.durationInFrames - 1}` +
+          `${chapter.card ? ` after its card at ${chapter.card.from}` : ''}${chapter.dropped.length > 0 ? `, leaves out ${chapter.dropped.join(', ')}` : ''}`,
+      );
+    }
+    for (const warning of result.warnings) console.log(`[lesson] warning: ${warning}`);
+    for (const file of result.stills) console.log(path.relative(process.cwd(), file));
+    if (result.report) {
+      console.log(formatReport(result.report.verify));
+      if (result.report.mix) console.log(`[lesson] mix ${result.report.mix.integratedLufs} LUFS, true peak ${result.report.mix.truePeakDb} dBFS (${result.report.mix.normalization})`);
+      console.log(`[lesson] ${result.plan.length.frames} frames, ${result.plan.length.seconds.toFixed(1)} s, done in ${((Date.now() - started) / 1000).toFixed(0)} s`);
+      for (const file of [result.video, result.captions, result.post]) if (file) console.log(path.relative(process.cwd(), file));
+      if (options.silent) console.log('A preview without a voice: not for upload.');
+    }
   });
 
 program
@@ -455,7 +512,6 @@ const annotate = (kind: 'error' | 'warning', text: string): void => {
   if (process.env.GITHUB_ACTIONS !== 'true') return;
   console.log(`::${kind}::${text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
 };
-const parseTopics = (value: string): string[] => value.split(',').map((part) => part.trim()).filter(Boolean);
 
 const week = program.command('week').description('The weekly schedule: plan, make, review and approve a week of Shorts (see docs/WEEKLY_REVIEW.md)');
 
