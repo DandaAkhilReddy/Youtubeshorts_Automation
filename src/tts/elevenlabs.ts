@@ -61,11 +61,25 @@ const MISSING_KEY_HELP =
 
 let client: ElevenLabsClient | null = null;
 
+/** How long any request to the voice service may take before it is given up, in seconds. */
+const REQUEST_TIMEOUT_S = 240;
+
 export function elevenLabs(): ElevenLabsClient {
   if (!process.env.ELEVENLABS_API_KEY) throw new VoiceConfigError(MISSING_KEY_HELP);
-  client ??= new ElevenLabsClient({maxRetries: 2, timeoutInSeconds: 240});
+  client ??= new ElevenLabsClient({maxRetries: 2, timeoutInSeconds: REQUEST_TIMEOUT_S});
   return client;
 }
+
+/**
+ * How long the request for one take may take before it is given up, in seconds: 240, as for every request, and for
+ * a long narration a second for every five characters, which is three times as long as it takes to say them.
+ *
+ * A take is one request, answered only when the whole narration has been spoken, and the 59-second narrations
+ * (under 900 characters) have been seen to take up to about a minute. A 3-minute one is some 2,400 characters. A
+ * request given up is not sent again by the SDK, but it may still have been made and paid for with nothing kept
+ * of it, so that the next run pays again: better to wait for it.
+ */
+export const takeTimeoutSeconds = (characters: number): number => Math.max(REQUEST_TIMEOUT_S, Math.ceil(characters / 5));
 
 /** Turn an SDK error into one line that says what to do about it. */
 export function describeElevenLabsError(error: unknown): string {
@@ -121,19 +135,23 @@ export async function synthesize(request: TtsRequest, cacheDir: string): Promise
   let response;
   try {
     response = await elevenLabs()
-      .textToSpeech.convertWithTimestamps(request.voiceId, {
-        text: request.text,
-        modelId: request.modelId,
-        languageCode: request.language,
-        outputFormat: 'mp3_44100_128',
-        seed: request.seed,
-        voiceSettings: {
-          stability: request.stability,
-          similarityBoost: request.similarityBoost,
-          ...(request.style !== undefined ? {style: request.style} : {}),
-          ...(request.speed !== undefined ? {speed: request.speed} : {}),
+      .textToSpeech.convertWithTimestamps(
+        request.voiceId,
+        {
+          text: request.text,
+          modelId: request.modelId,
+          languageCode: request.language,
+          outputFormat: 'mp3_44100_128',
+          seed: request.seed,
+          voiceSettings: {
+            stability: request.stability,
+            similarityBoost: request.similarityBoost,
+            ...(request.style !== undefined ? {style: request.style} : {}),
+            ...(request.speed !== undefined ? {speed: request.speed} : {}),
+          },
         },
-      })
+        {timeoutInSeconds: takeTimeoutSeconds(Array.from(request.text).length)},
+      )
       .withRawResponse();
   } catch (error) {
     throw new Error(describeElevenLabsError(error), {cause: error});
