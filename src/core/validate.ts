@@ -1,24 +1,32 @@
 /**
  * Everything the schema cannot express: ids that must resolve, cues that must
  * exist in every language, messages that need an edge to travel along,
- * narration that has to fit in 59 seconds, and words no video may say.
+ * narration that has to fit its format (59 seconds, or the template of a
+ * 3-minute Short), and words no video may say.
  */
 import {z} from 'zod';
-import {MAX_TEMPO, MAX_VOICE_S, MIN_VOICE_S} from './constants';
+import {DEFAULT_BRAND} from './brand';
+import {FPS, MAX_TEMPO, MAX_VOICE_S, MIN_VOICE_S} from './constants';
 import {forbiddenMessage, forbiddenWords} from './forbidden';
+import {FORMATS, shortestLength, type FormatId} from './format';
 import {CAPTION_RANGES, DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
-import {parseNarration} from './narration';
+import {codePointLength, parseNarration} from './narration';
+import {resolveStoryboard, type RenderProps} from './resolve';
 import {
+  schemaOf,
   storyboardSchema,
+  type AnyScene,
+  type AnyStoryboard,
   type DiagramVisual,
   type LogVisual,
   type RingVisual,
-  type Scene,
   type SequenceVisual,
   type Storyboard,
+  type StoryboardOf,
+  type StoryboardV2,
 } from './storyboard';
-import {estimateSpeechSeconds, type PaceOf} from './timing';
+import {estimateSpeechSeconds, estimateTiming, type PaceOf} from './timing';
 
 export type Issue = {
   level: 'error' | 'warning';
@@ -27,8 +35,9 @@ export type Issue = {
   message: string;
 };
 
-export type ValidationResult =
-  | {ok: true; storyboard: Storyboard; issues: Issue[]}
+/** What checking a storyboard found. `S` is the storyboard of the format it was checked as: the 59-second one unless another is asked for. */
+export type ValidationResult<S extends AnyStoryboard = Storyboard> =
+  | {ok: true; storyboard: S; issues: Issue[]}
   | {ok: false; storyboard: null; issues: Issue[]};
 
 const SPECIAL_AT = /^@/;
@@ -36,7 +45,7 @@ const SPECIAL_AT = /^@/;
 const duplicates = (ids: string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
 
 /** Languages for which this storyboard carries narration. English is always one of them. */
-export function storyboardLanguages(storyboard: Storyboard): Language[] {
+export function storyboardLanguages(storyboard: Pick<AnyStoryboard, 'scenes'>): Language[] {
   return LANGUAGES.filter((language) => storyboard.scenes.some((scene) => scene.narration[language] !== undefined));
 }
 
@@ -344,7 +353,7 @@ function checkLog(visual: LogVisual, path: string, add: (level: Issue['level'], 
 }
 
 /** Every `at` value used by a scene's visual. */
-export function sceneCueRefs(scene: Scene): Array<{at: string; path: string}> {
+export function sceneCueRefs(scene: Pick<AnyScene, 'visual'>): Array<{at: string; path: string}> {
   const visual = scene.visual;
   const steps = visual.type === 'sequence' ? visual.messages : (visual.steps ?? []);
   const key = visual.type === 'sequence' ? 'messages' : 'steps';
@@ -355,7 +364,7 @@ export function sceneCueRefs(scene: Scene): Array<{at: string; path: string}> {
  * Whether a storyboard's narration in a language, as it stands, has been voiced: its video is out, or it is being made
  * or uploaded from a recorded take of it.
  */
-export type VoicedOf = (storyboard: Storyboard, language: Language) => boolean;
+export type VoicedOf = (storyboard: AnyStoryboard, language: Language) => boolean;
 
 /** How a storyboard is checked. */
 export type CheckOptions = {
@@ -374,8 +383,8 @@ export type CheckOptions = {
   voiced?: VoicedOf;
 };
 
-/** Semantic checks on a storyboard that already matches the schema. */
-export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = {}): Issue[] {
+/** Semantic checks on a storyboard, of either version, that already matches its schema. */
+export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions = {}): Issue[] {
   const issues: Issue[] = [];
   const add = (level: Issue['level'], path: string, message: string): void => {
     issues.push({level, path, message});
@@ -384,6 +393,7 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
   for (const id of duplicates(storyboard.scenes.map((s) => s.id))) {
     add('error', 'scenes', `scene id "${id}" is used more than once`);
   }
+  if (storyboard.schemaVersion === 2) checkTemplate(storyboard, add);
 
   const languages = storyboardLanguages(storyboard);
 
@@ -410,6 +420,11 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
       case 'log':
         checkLog(scene.visual, `${path}.visual`, add);
         break;
+      default: {
+        // Every picture is checked. One added to version 2 (`visualV2Schema`) without its checks does not compile here.
+        const unchecked: never = scene.visual;
+        throw new Error(`No checks for the picture of scene "${scene.id}": ${JSON.stringify(unchecked)}`);
+      }
     }
 
     const refs = sceneCueRefs(scene);
@@ -464,9 +479,16 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
     meta.hashtags.forEach((hashtag, index) => checkWords(hashtag, `${p}.hashtags[${index}]`, language, add));
   }
 
+  // What the narration of a 3-minute Short is held to goes by the cues and the narration checked above: only a
+  // storyboard without an error so far can be timed.
+  const sound = !issues.some((issue) => issue.level === 'error');
   for (const language of languages) {
     if (storyboard.youtube[language] === undefined) {
       add('error', `youtube.${language}`, `missing YouTube title and description for ${LANGUAGE_INFO[language].name}`);
+    }
+    if (storyboard.schemaVersion === 2) {
+      checkShort3Narration(storyboard, language, languages.length > 1, sound, options, add);
+      continue;
     }
     const pace = options.pace?.(storyboard, language) ?? 1;
     const seconds = estimateSpeechSeconds(storyboard, language, pace);
@@ -489,9 +511,284 @@ export function checkStoryboard(storyboard: Storyboard, options: CheckOptions = 
   return issues;
 }
 
-/** Parse unknown JSON into a storyboard and run every check. */
-export function validateStoryboard(input: unknown, options: CheckOptions = {}): ValidationResult {
-  const parsed = storyboardSchema.safeParse(input);
+// ---------------------------------------------------------------------------
+// Version 2: the template of a 3-minute Short
+// ---------------------------------------------------------------------------
+
+/**
+ * The numbers of the template every 3-minute Short follows. The narration budget and the times are for the voice
+ * the channel records with, and are meant to be set again from its first 3-minute take.
+ */
+export const SHORT3_RULES = {
+  /** Spoken characters of the whole narration: cue markers and the breaks between scenes excluded, spaces included. */
+  narrationChars: {min: 2150, max: 2350},
+  /** The longest a video may be estimated at, in seconds: 3 under the 179 the format allows, for a voice that reads slower than its pace. */
+  maxEstimatedSeconds: 176,
+  /** When the line that asks to subscribe starts, in seconds from the start of the video. */
+  subscribeStart: {min: 40, max: 65},
+  /** The least the subscribe line is spoken for: the tap animation plays over it. */
+  minSubscribeSeconds: 2,
+  /** The least the outro is spoken for: the closing subscribe animation plays over it. */
+  minOutroSeconds: 4.5,
+  /** How long the picture may stand without a step: a warning over the first, an error over the second. */
+  still: {warningSeconds: 3, errorSeconds: 4},
+} as const;
+
+/** The order of the roles, as a message names it. */
+const ROLE_ORDER = 'hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro';
+
+/**
+ * The template of a 3-minute Short, as far as the order of its scenes says it: each role in its place, one scene to
+ * ask for a subscription mid-way, and every part taught, in order, each in one run of scenes.
+ */
+function checkTemplate(storyboard: StoryboardV2, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const {scenes, parts} = storyboard;
+  const last = scenes.length - 1;
+  const fixed = new Map<number, {role: StoryboardV2['scenes'][number]['role']; where: string}>([
+    [0, {role: 'hook', where: 'the first scene'}],
+    [1, {role: 'agenda', where: 'the second scene'}],
+    [last - 2, {role: 'recap', where: 'the third scene from the end'}],
+    [last - 1, {role: 'next', where: 'the scene before the last'}],
+    [last, {role: 'outro', where: 'the last scene'}],
+  ]);
+  scenes.forEach((scene, index) => {
+    const place = fixed.get(index);
+    if (place !== undefined) {
+      if (scene.role !== place.role) add('error', `scenes[${index}].role`, `${place.where} of a 3-minute Short is its ${place.role}, not a "${scene.role}" scene. The order is: ${ROLE_ORDER}.`);
+    } else if (scene.role !== 'teach' && scene.role !== 'subscribe') {
+      add('error', `scenes[${index}].role`, `a "${scene.role}" scene cannot come here: between the agenda and the recap there are only teach scenes and the one subscribe scene. The order is: ${ROLE_ORDER}.`);
+    }
+  });
+  const asks = scenes.flatMap((scene, index) => (scene.role === 'subscribe' ? [index] : []));
+  if (asks.length === 0) add('error', 'scenes', 'no scene has the role "subscribe": a 3-minute Short asks for a subscription once mid-way, in a scene of its own among the teach scenes, and again in its outro.');
+  for (const index of asks.slice(1)) add('error', `scenes[${index}].role`, `scenes[${asks[0]}] is the subscribe scene already: a video asks once mid-way, and again in its outro.`);
+
+  const ids = parts.map((part) => part.id);
+  for (const id of duplicates(ids)) add('error', 'parts', `part id "${id}" is used more than once`);
+  parts.forEach((part, index) => {
+    checkDrawable(part.title, `parts[${index}].title`, add);
+    checkWords(part.title, `parts[${index}].title`, 'en', add);
+  });
+  const named = ids.map((id) => `"${id}"`).join(', ');
+  /** The furthest part a scene so far belongs to, to see one come back after a later one. */
+  let furthest = -1;
+  scenes.forEach((scene, index) => {
+    const path = `scenes[${index}].part`;
+    if (scene.part === undefined) {
+      if (scene.role === 'teach') add('error', path, `a teach scene names the part it belongs to: one of ${named}.`);
+      return;
+    }
+    if (scene.role !== 'teach' && scene.role !== 'subscribe') {
+      add('error', path, `a "${scene.role}" scene belongs to no part: only teach scenes name one, and the subscribe scene when it keeps the picture of a part.`);
+      return;
+    }
+    const at = ids.indexOf(scene.part);
+    if (at < 0) {
+      add('error', path, `"${scene.part}" is not a part of this storyboard: its parts are ${named}.`);
+      return;
+    }
+    if (at < furthest) add('error', path, `part "${scene.part}" comes back after part "${ids[furthest]}": the parts are taught in the order "parts" lists them, each in one run of scenes.`);
+    furthest = Math.max(furthest, at);
+  });
+  parts.forEach((part, index) => {
+    if (!scenes.some((scene) => scene.role === 'teach' && scene.part === part.id)) add('error', `parts[${index}]`, `no teach scene belongs to part "${part.id}": every part is taught by at least one scene, or is not a part.`);
+  });
+}
+
+const FAILURE_WORDS_EN = [
+  // Something stops working.
+  'fail\\w*', 'broke\\w*', 'break\\w*', 'crash\\w*', 'outage\\w*', 'down(?:time)?', 'dead', 'die[sd]?', 'dying', 'kill\\w*', 'stuck', 'stall\\w*', 'hang\\w*', 'hung', 'freez\\w*', 'froze\\w*',
+  'fall\\w* over', 'fell over', 'overload\\w*', 'flood\\w*', 'drown\\w*', 'chok\\w*', 'melt\\w*', 'max\\w* out', 'run\\w* out', 'ran out', 'bottleneck\\w*', 'deadlock\\w*',
+  // Something is slow, lost or late.
+  'slow\\w*', 'lag\\w*', 'wait\\w*', 'late', 'timeout\\w*', 'time[sd]? out', 'lost', 'lose\\w*', 'losing', 'loss\\w*', 'drop\\w*', 'miss\\w*', 'forget\\w*', 'forgot\\w*', 'stale',
+  // Something is wrong.
+  'wrong\\w*', 'error\\w*', 'bug\\w*', 'mistak\\w*', 'bad', 'worse', 'worst', 'useless', 'corrupt\\w*', 'garbage', 'mess\\w*', 'chaos', 'duplicate\\w*', 'twice', 'conflict\\w*', 'collid\\w*', 'collision\\w*',
+  'confus\\w*', 'guess\\w*', 'halluc\\w*', 'lie[sd]?', 'lying', 'blame\\w*', 'blind\\w*', 'problem\\w*', 'trouble\\w*', 'pain\\w*', 'risk\\w*', 'danger\\w*', 'expensive', 'waste\\w*',
+  // Something is not safe.
+  'unsafe', 'insecure', 'attack\\w*', 'hack\\w*', 'steal\\w*', 'stole\\w*', 'hijack\\w*', 'inject\\w*', 'poison\\w*', 'trick\\w*', 'fool\\w*', 'leak\\w*', 'expos\\w*', 'in the clear', 'stranger\\w*', 'anyone',
+  // Something cannot be done, or never is.
+  "can['\u2019]?t", 'cannot', "couldn['\u2019]?t", "won['\u2019]?t", "wouldn['\u2019]?t", "doesn['\u2019]?t", "don['\u2019]?t", "didn['\u2019]?t", "isn['\u2019]?t", "aren['\u2019]?t", "wasn['\u2019]?t",
+  'never', 'nobody', 'no one', 'nothing', 'none', 'no idea', 'without', 'block\\w*', 'reject\\w*', 'refus\\w*', 'den(?:y|ies|ied)',
+];
+const NAMES_FAILURE_EN = new RegExp(`\\b(?:${FAILURE_WORDS_EN.join('|')})\\b`, 'iu');
+/**
+ * What says that something is not so, or is wrong, in the script a language is written in. Hindi and Telugu
+ * narration is code-mixed, so the English words count there too; of their own words only a few plain ones are
+ * known here, and a hook that uses others asks a question instead.
+ */
+const FAILURE_WORDS_NATIVE: Partial<Record<Language, readonly string[]>> = {
+  // "not", "wrong".
+  hi: ['नहीं', 'गलत'],
+  // "is not there", "is not", "wrong".
+  te: ['లేదు', 'కాదు', 'తప్పు'],
+};
+
+/** The first sentence of some spoken text: up to its first full stop, question mark, exclamation mark or danda that ends a word. */
+export function firstSentence(text: string): string {
+  const match = /^.*?[.?!\u0964]+(?=["'\u2019\u201D)\]]*(?:\s|$))["'\u2019\u201D)\]]*/su.exec(text);
+  return (match ? match[0] : text).trim();
+}
+
+/**
+ * Whether a sentence opens a video on a stake: it asks a question, or it names a failure, which is to say it has a
+ * word for something that breaks, is slow, lost, wrong or unsafe, or that cannot be done ("fails", "the wrong
+ * tool", "never", "can't"). The list is a wide net, not a judge of hooks: what it lets through is still read by a
+ * person, and a stake it does not know can always be asked as a question.
+ */
+export function opensOnAStake(sentence: string, language: Language = 'en'): boolean {
+  if (/[?\uFF1F]["'\u2019\u201D)\]]*$/u.test(sentence.trim())) return true;
+  if (NAMES_FAILURE_EN.test(sentence)) return true;
+  return (FAILURE_WORDS_NATIVE[language] ?? []).some((word) => sentence.includes(word));
+}
+
+/** A stretch of a video in which no step fires and no subscribe animation plays, in frames of the video. */
+export type StillStretch = {
+  /** The scene on screen when it starts, by its place in the storyboard. */
+  scene: number;
+  from: number;
+  to: number;
+};
+
+/**
+ * The stretches of a video, from its first frame to the end of its last word, in which nothing new is drawn: no
+ * step of any scene fires, and no subscribe animation plays. Longest first is not promised: they come in the order
+ * they happen. A scene taking over from another is not a step, since a scene that carries the picture on changes
+ * nothing a viewer sees; a picture that is built again says so with a step at "@start".
+ */
+export function stillStretches(props: Pick<RenderProps, 'scenes' | 'voiceEndFrame' | 'subscribe'>): StillStretch[] {
+  /** Every stretch in which something happens: a step is one frame of it, a subscribe animation its whole window. */
+  const busy: Array<[number, number]> = [[0, 0]];
+  for (const scene of props.scenes) {
+    const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
+    for (const step of steps) busy.push([scene.from + step.frame, scene.from + step.frame]);
+  }
+  for (const window of props.subscribe ?? []) busy.push([window.from, window.from + window.durationInFrames]);
+  busy.push([props.voiceEndFrame, props.voiceEndFrame]);
+  busy.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+
+  const sceneAt = (frame: number): number => {
+    const index = props.scenes.findIndex((scene) => frame < scene.from + scene.durationInFrames);
+    return index < 0 ? props.scenes.length - 1 : index;
+  };
+  const stretches: StillStretch[] = [];
+  let reached = 0;
+  for (const [from, to] of busy) {
+    if (from > props.voiceEndFrame) break;
+    if (from > reached) stretches.push({scene: sceneAt(reached), from: reached, to: from});
+    reached = Math.max(reached, Math.min(to, props.voiceEndFrame));
+  }
+  return stretches;
+}
+
+/** A time of the video as a viewer reads it on the player: 1:02.5. */
+const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`;
+
+/**
+ * What the narration of a 3-minute Short is held to, in one language: its budget of characters, a video estimated
+ * inside the format, an opening sentence that is a question or names a failure, the subscribe line at its time, an
+ * outro long enough for its animation, and a picture that never stands still for long.
+ *
+ * All of it but the opening sentence goes by an estimate, at the pace of the voice that reads the language. So for a
+ * narration voiced already, whose take and not the estimate says when things happen, each is a warning (`voiced`).
+ * `timed` is false when the storyboard has an error already: the cues or the narration the estimate needs are not sound.
+ */
+function checkShort3Narration(
+  storyboard: StoryboardV2,
+  language: Language,
+  several: boolean,
+  timed: boolean,
+  options: CheckOptions,
+  add: (level: Issue['level'], p: string, m: string) => void,
+): void {
+  const format = FORMATS.short3;
+  const name = LANGUAGE_INFO[language].name;
+  const pace = options.pace?.(storyboard, language) ?? 1;
+  const at = pace === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate)`;
+  const voiced = options.voiced?.(storyboard, language) ?? false;
+  const level: Issue['level'] = voiced ? 'warning' : 'error';
+  const sinceVoiced = voiced ? ' It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.' : '';
+  const where = `narration.${language}`;
+  // A scene without this language's narration is reported where it is; nothing of the language can be counted or timed.
+  if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) return;
+  const spoken = storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!).text);
+
+  const {min, max} = SHORT3_RULES.narrationChars;
+  const characters = spoken.reduce((sum, text) => sum + codePointLength(text), 0);
+  const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short takes ${min} to ${max}.`;
+  if (characters < min) add(level, where, `${budget} Add about ${min - characters}.${sinceVoiced}`);
+  else if (characters > max) add(level, where, `${budget} Cut about ${characters - max}.${sinceVoiced}`);
+
+  const first = firstSentence(spoken[0]!);
+  if (!opensOnAStake(first, language)) {
+    add(
+      'error',
+      `scenes[0].narration.${language}`,
+      `the video opens with "${first}", which neither asks a question nor names a failure. Open on the question a viewer would ask ("Why can't your AI app just use your tools?"), or on what goes wrong without the idea.`,
+    );
+  }
+
+  const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pace) + format.tailSeconds;
+  const least = shortestLength(format).seconds;
+  if (seconds > SHORT3_RULES.maxEstimatedSeconds) {
+    const over = Math.ceil((seconds - SHORT3_RULES.maxEstimatedSeconds) * LANGUAGE_INFO[language].charsPerSecond * pace);
+    add(level, where, `the ${name} video is estimated at ${seconds.toFixed(0)}s${at}; at most ${SHORT3_RULES.maxEstimatedSeconds}s keeps it safely a Short. Cut about ${over} characters.${sinceVoiced}`);
+  } else if (seconds < least) {
+    add('warning', where, `the ${name} video is estimated at only ${seconds.toFixed(0)}s${at}; a 3-minute Short is at least ${least}s long, so it would hold on its last picture for about ${(least - seconds).toFixed(0)}s.`);
+  }
+  if (!timed) return;
+
+  const timing = estimateTiming(storyboard, language, pace);
+  const estimated = `estimated${pace === 1 ? '' : ` at its voice's pace of ${pace}`}${several ? `, in ${name}` : ''}`;
+  const ask = storyboard.scenes.findIndex((scene) => scene.role === 'subscribe');
+  if (ask >= 0) {
+    const {start, end} = timing.scenes[ask]!;
+    const {min: earliest, max: latest} = SHORT3_RULES.subscribeStart;
+    if (start < earliest || start > latest) {
+      add(level, `scenes[${ask}].narration.${language}`, `the subscribe line starts at ${clock(start)} (${estimated}); it belongs between ${clock(earliest)} and ${clock(latest)}. Move the scene ${start < earliest ? 'later' : 'earlier'}, or move words across it.${sinceVoiced}`);
+    }
+    if (end - start < SHORT3_RULES.minSubscribeSeconds) {
+      add('warning', `scenes[${ask}].narration.${language}`, `the subscribe line is spoken in ${(end - start).toFixed(1)}s (${estimated}); its tap animation plays over it and wants about ${SHORT3_RULES.minSubscribeSeconds}s.`);
+    }
+  }
+  const outro = storyboard.scenes.length - 1;
+  const close = timing.scenes[outro]!.end - timing.scenes[outro]!.start;
+  if (close < SHORT3_RULES.minOutroSeconds) {
+    const short = Math.ceil((SHORT3_RULES.minOutroSeconds - close) * LANGUAGE_INFO[language].charsPerSecond * pace);
+    add(level, `scenes[${outro}].narration.${language}`, `the outro is spoken in ${close.toFixed(1)}s (${estimated}); the closing subscribe animation plays over it and needs at least ${SHORT3_RULES.minOutroSeconds}s. Add about ${short} characters.${sinceVoiced}`);
+  }
+
+  const {warningSeconds, errorSeconds} = SHORT3_RULES.still;
+  for (const stretch of stillStretches(resolveStoryboard(storyboard, timing, {brand: DEFAULT_BRAND}))) {
+    // To a tenth of a second, as it is said: a stretch a frame over the limit is at the limit.
+    const length = Math.round(((stretch.to - stretch.from) / FPS) * 10) / 10;
+    if (length <= warningSeconds) continue;
+    add(
+      length > errorSeconds ? level : 'warning',
+      `scenes[${stretch.scene}].visual`,
+      `nothing new is drawn for ${length.toFixed(1)}s, from ${clock(stretch.from / FPS)} to ${clock(stretch.to / FPS)} (${estimated}), in scene "${storyboard.scenes[stretch.scene]!.id}": cue a step on a word in that stretch. The picture changes about every 2s and never stands longer than ${warningSeconds}s.${length > errorSeconds ? sinceVoiced : ''}`,
+    );
+  }
+}
+
+/** What a format's storyboards are, as a message names them. */
+const KIND: Record<FormatId, string> = {short59: 'a 59-second storyboard (schemaVersion 1, in content/storyboards)', short3: 'a 3-minute Short (schemaVersion 2, in content/shorts3, checked with --format short3)'};
+
+/** How a storyboard is validated: as `checkStoryboard` checks it, and as the storyboard of a format. */
+export type ValidateOptions<F extends FormatId = 'short59'> = CheckOptions & {
+  /** The format the input is a storyboard of: the 59-second Short unless another is named. A storyboard of another format is refused. */
+  format?: F;
+};
+
+/** Parse unknown JSON into a storyboard of a format (the 59-second Short unless another is named) and run every check. */
+export function validateStoryboard<F extends FormatId = 'short59'>(input: unknown, options: ValidateOptions<F> = {}): ValidationResult<StoryboardOf<F>> {
+  const format: FormatId = options.format ?? 'short59';
+  const other: FormatId = format === 'short3' ? 'short59' : 'short3';
+  // A storyboard of the other format would be refused field by field. Said once instead: it is the wrong kind.
+  const version = typeof input === 'object' && input !== null ? (input as {schemaVersion?: unknown}).schemaVersion : undefined;
+  if (version === (other === 'short3' ? 2 : 1) && version !== (format === 'short3' ? 2 : 1)) {
+    return {ok: false, storyboard: null, issues: [{level: 'error', path: 'schemaVersion', message: `this is ${KIND[other]}, and ${KIND[format]} was asked for.`}]};
+  }
+  const parsed = schemaOf(format).safeParse(input);
   if (!parsed.success) {
     const issues: Issue[] = parsed.error.issues.map((issue) => ({
       level: 'error',
@@ -500,9 +797,10 @@ export function validateStoryboard(input: unknown, options: CheckOptions = {}): 
     }));
     return {ok: false, storyboard: null, issues};
   }
-  const issues = checkStoryboard(parsed.data, options);
+  const storyboard = parsed.data as StoryboardOf<F>;
+  const issues = checkStoryboard(storyboard, options);
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues};
-  return {ok: true, storyboard: parsed.data, issues};
+  return {ok: true, storyboard, issues};
 }
 
 export const formatIssues = (issues: Issue[]): string =>

@@ -1,0 +1,522 @@
+/**
+ * Storyboard version 2, the 3-minute Short: its schema beside version 1, the template its scenes are held to
+ * (src/core/validate.ts), and what the resolver hands the renderer for it. The storyboard it is all tried on is
+ * tests/fixtures/shorts3/load-balancing.json, a small whole one that passes every check.
+ */
+import fs from 'node:fs';
+import {describe, expect, it} from 'vitest';
+import {DEFAULT_BRAND} from '../../src/core/brand';
+import {FPS} from '../../src/core/constants';
+import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
+import {SCENE_ROLES, anyStoryboardSchema, formatIdOf, storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
+import {estimateTiming} from '../../src/core/timing';
+import {SHORT3_RULES, checkStoryboard, firstSentence, opensOnAStake, stillStretches, validateStoryboard, type Issue} from '../../src/core/validate';
+import {lintStoryboard} from '../../src/video/lint';
+import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
+
+const read = (file: string): unknown => JSON.parse(fs.readFileSync(file, 'utf8'));
+const FIXTURE = 'tests/fixtures/shorts3/load-balancing.json';
+const fixture = (): StoryboardV2 => storyboardV2Schema.parse(read(FIXTURE));
+const v1 = (): unknown => read('content/storyboards/load-balancing.json');
+
+/** The fixture, changed. */
+const changed = (change: (board: StoryboardV2) => void): StoryboardV2 => {
+  const board = fixture();
+  change(board);
+  return board;
+};
+const errors = (issues: readonly Issue[]): Issue[] => issues.filter((issue) => issue.level === 'error');
+const warnings = (issues: readonly Issue[]): Issue[] => issues.filter((issue) => issue.level === 'warning');
+const at = (issues: readonly Issue[], path: string): string[] => issues.filter((issue) => issue.path === path).map((issue) => `${issue.level}: ${issue.message}`);
+const spokenLength = (board: StoryboardV2): number => board.scenes.reduce((sum, scene) => sum + Array.from(scene.narration.en.replace(/\{[^}]*\}/g, '')).length, 0);
+
+describe('the schema of version 2', () => {
+  it('reads the fixture, as version 2 and as a storyboard of either version', () => {
+    const board = fixture();
+    expect(board.schemaVersion).toBe(2);
+    expect(board.format).toBe('short3');
+    expect(formatIdOf(board)).toBe('short3');
+    expect(board.parts.map((part) => part.id)).toEqual(['one', 'share', 'health']);
+    expect(board.scenes.map((scene) => scene.role)).toEqual(['hook', 'agenda', 'teach', 'teach', 'subscribe', 'teach', 'teach', 'teach', 'teach', 'teach', 'recap', 'next', 'outro']);
+    expect(anyStoryboardSchema.parse(read(FIXTURE))).toEqual(board);
+    // In the order a file is read: what it is, the parts, then the scenes.
+    expect(Object.keys(board)).toEqual(['schemaVersion', 'format', 'topicId', 'title', 'kicker', 'hook', 'parts', 'scenes', 'youtube']);
+  });
+
+  it('leaves version 1 what it was: the union reads a 59-second storyboard as its own schema does', () => {
+    const board = storyboardSchema.parse(v1());
+    expect(anyStoryboardSchema.parse(v1())).toEqual(board);
+    expect(formatIdOf(board)).toBe('short59');
+    // Version 1 has no roles, parts or format, and refuses them.
+    expect(storyboardSchema.safeParse({...board, format: 'short3'}).success).toBe(false);
+    expect(storyboardSchema.safeParse({...board, parts: fixture().parts}).success).toBe(false);
+    expect(storyboardSchema.safeParse(read(FIXTURE)).success).toBe(false);
+    expect(storyboardV2Schema.safeParse(v1()).success).toBe(false);
+    expect(anyStoryboardSchema.safeParse({...board, schemaVersion: 3}).success).toBe(false);
+  });
+
+  it('takes 2 to 4 parts with a title of at most 22 characters, and 8 to 28 scenes', () => {
+    const ok = (board: unknown): boolean => storyboardV2Schema.safeParse(board).success;
+    const board = fixture();
+    expect(ok(board)).toBe(true);
+    expect(ok({...board, parts: board.parts.slice(0, 1)})).toBe(false);
+    expect(ok({...board, parts: board.parts.slice(0, 2)})).toBe(true);
+    expect(ok({...board, parts: [...board.parts, {id: 'four', title: 'A fourth part'}]})).toBe(true);
+    expect(ok({...board, parts: [...board.parts, {id: 'four', title: 'A fourth part'}, {id: 'five', title: 'One too many'}]})).toBe(false);
+    expect(ok({...board, parts: [{id: 'one', title: 'x'.repeat(22)}, ...board.parts.slice(1)]})).toBe(true);
+    expect(ok({...board, parts: [{id: 'one', title: 'x'.repeat(23)}, ...board.parts.slice(1)]})).toBe(false);
+    const teach = board.scenes[2]!;
+    const padded = (count: number) => ({...board, scenes: [...board.scenes.slice(0, 3), ...Array.from({length: count - board.scenes.length}, (_, k) => ({...teach, id: `more-${k}`})), ...board.scenes.slice(3)]});
+    expect(ok(padded(28))).toBe(true);
+    expect(ok(padded(29))).toBe(false);
+    expect(ok({...board, scenes: board.scenes.slice(0, 7)})).toBe(false);
+  });
+
+  it('gives every scene one of the seven roles, and takes no other format', () => {
+    expect(SCENE_ROLES).toEqual(['hook', 'agenda', 'teach', 'subscribe', 'recap', 'next', 'outro']);
+    const board = fixture();
+    const withScene = (scene: unknown) => ({...board, scenes: [scene, ...board.scenes.slice(1)]});
+    const {role: _role, ...noRole} = board.scenes[0]!;
+    expect(storyboardV2Schema.safeParse(withScene(noRole)).success).toBe(false);
+    expect(storyboardV2Schema.safeParse(withScene({...board.scenes[0]!, role: 'intro'})).success).toBe(false);
+    expect(storyboardV2Schema.safeParse({...board, format: 'short59'}).success).toBe(false);
+    expect(storyboardV2Schema.safeParse({...board, format: 'lesson'}).success).toBe(false);
+  });
+});
+
+describe('validating a storyboard as a format', () => {
+  it('passes the fixture as a 3-minute Short, at the rate of its language and at the pace of a slower voice', () => {
+    for (const pace of [1, 0.9]) {
+      const result = validateStoryboard(read(FIXTURE), {format: 'short3', pace: () => pace});
+      expect(result.issues, `pace ${pace}`).toEqual([]);
+      expect(result.ok).toBe(true);
+      // And everything it draws fits where it is drawn, with and without burned-in captions.
+      expect(errors(lintStoryboard(result.storyboard!, {stage: STAGE, pace: () => pace}))).toEqual([]);
+      expect(errors(lintStoryboard(result.storyboard!, {stage: STAGE_WITH_CAPTIONS, pace: () => pace}))).toEqual([]);
+    }
+    expect(lintStoryboard(fixture(), {stage: STAGE})).toEqual([]);
+  });
+
+  it('checks a 59-second storyboard as one unless another format is asked for, and says which kind a storyboard of the other is', () => {
+    expect(validateStoryboard(v1()).ok).toBe(true);
+    expect(validateStoryboard(v1(), {format: 'short59'}).ok).toBe(true);
+    const asLong = validateStoryboard(v1(), {format: 'short3'});
+    expect(asLong.ok).toBe(false);
+    expect(asLong.issues).toEqual([{level: 'error', path: 'schemaVersion', message: expect.stringMatching(/^this is a 59-second storyboard \(schemaVersion 1, in content\/storyboards\), and a 3-minute Short .* was asked for\.$/)}]);
+    const asShort = validateStoryboard(read(FIXTURE));
+    expect(asShort.ok).toBe(false);
+    expect(asShort.issues).toEqual([{level: 'error', path: 'schemaVersion', message: expect.stringMatching(/^this is a 3-minute Short \(schemaVersion 2, in content\/shorts3, checked with --format short3\), and a 59-second storyboard .* was asked for\.$/)}]);
+    // Anything else is refused by the schema of the format asked for, field by field, as it always was.
+    expect(validateStoryboard({schemaVersion: 1}).issues.length).toBeGreaterThan(1);
+    expect(validateStoryboard({schemaVersion: 7}, {format: 'short3'}).issues.map((issue) => issue.path)).toContain('schemaVersion');
+  });
+
+  it('holds a version 2 storyboard to everything version 1 is held to: cues, references, drawable text, words', () => {
+    const missingCue = changed((board) => {
+      board.scenes[2]!.narration.en = board.scenes[2]!.narration.en.replace('{asks}', '');
+    });
+    expect(at(checkStoryboard(missingCue), 'scenes[2].narration.en')).toEqual(['error: a step fires at cue "asks" but the narration has no {asks} marker']);
+    const noEdge = changed((board) => {
+      const visual = board.scenes[2]!.visual;
+      if (visual.type === 'diagram') visual.edges = [];
+    });
+    expect(errors(checkStoryboard(noEdge)).map((issue) => issue.message)).toContain('send goes from "users" to "app" but there is no edge between them');
+    const arrow = changed((board) => {
+      board.parts[1]!.title = 'Share → the load';
+    });
+    expect(at(checkStoryboard(arrow), 'parts[1].title')[0]).toMatch(/^error: "Share → the load" contains "→", which the video's fonts cannot draw/);
+    const twice = changed((board) => {
+      board.scenes[3]!.id = board.scenes[2]!.id;
+    });
+    expect(at(checkStoryboard(twice), 'scenes')).toEqual(['error: scene id "one-works" is used more than once']);
+  });
+});
+
+describe('the order of the roles', () => {
+  const roleErrors = (board: StoryboardV2): string[] => errors(checkStoryboard(board)).filter((issue) => /^scenes(\[\d+\]\.role)?$/.test(issue.path)).map((issue) => `${issue.path}: ${issue.message}`);
+
+  it('wants the hook first, the agenda second, and recap, next and outro to close, in that order', () => {
+    expect(roleErrors(fixture())).toEqual([]);
+    const swapped = changed((board) => {
+      [board.scenes[0], board.scenes[1]] = [board.scenes[1]!, board.scenes[0]!];
+    });
+    expect(roleErrors(swapped)).toEqual([
+      expect.stringMatching(/^scenes\[0\]\.role: the first scene of a 3-minute Short is its hook, not a "agenda" scene\. The order is: hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro\.$/),
+      expect.stringMatching(/^scenes\[1\]\.role: the second scene of a 3-minute Short is its agenda, not a "hook" scene\./),
+    ]);
+    const closing = changed((board) => {
+      const last = board.scenes.length - 1;
+      [board.scenes[last - 2], board.scenes[last]] = [board.scenes[last]!, board.scenes[last - 2]!];
+    });
+    expect(roleErrors(closing)).toEqual([
+      expect.stringMatching(/^scenes\[10\]\.role: the third scene from the end of a 3-minute Short is its recap, not a "outro" scene\./),
+      expect.stringMatching(/^scenes\[12\]\.role: the last scene of a 3-minute Short is its outro, not a "recap" scene\./),
+    ]);
+    const noNext = changed((board) => {
+      board.scenes[11]!.role = 'teach';
+      board.scenes[11]!.part = 'health';
+    });
+    expect(roleErrors(noNext)).toEqual([expect.stringMatching(/^scenes\[11\]\.role: the scene before the last of a 3-minute Short is its next, not a "teach" scene\./)]);
+  });
+
+  it('wants only teach scenes and the one subscribe scene between the agenda and the recap', () => {
+    const second = changed((board) => {
+      board.scenes[6]!.role = 'recap';
+      delete board.scenes[6]!.part;
+    });
+    expect(roleErrors(second)).toEqual([expect.stringMatching(/^scenes\[6\]\.role: a "recap" scene cannot come here: between the agenda and the recap there are only teach scenes and the one subscribe scene\./)]);
+  });
+
+  it('wants exactly one subscribe scene', () => {
+    const none = changed((board) => {
+      board.scenes[4]!.role = 'teach';
+    });
+    expect(roleErrors(none)).toEqual([expect.stringMatching(/^scenes: no scene has the role "subscribe": a 3-minute Short asks for a subscription once mid-way/)]);
+    const two = changed((board) => {
+      board.scenes[7]!.role = 'subscribe';
+    });
+    expect(roleErrors(two)).toEqual(['scenes[7].role: scenes[4] is the subscribe scene already: a video asks once mid-way, and again in its outro.']);
+  });
+});
+
+describe('the parts', () => {
+  const partErrors = (board: StoryboardV2): string[] => errors(checkStoryboard(board)).filter((issue) => /^(parts|scenes\[\d+\]\.part)/.test(issue.path)).map((issue) => `${issue.path}: ${issue.message}`);
+
+  it('are each taught by at least one scene', () => {
+    expect(partErrors(fixture())).toEqual([]);
+    const unused = changed((board) => {
+      board.parts.push({id: 'extra', title: 'Nobody teaches this'});
+    });
+    expect(partErrors(unused)).toEqual(['parts[3]: no teach scene belongs to part "extra": every part is taught by at least one scene, or is not a part.']);
+    // A subscribe scene that keeps the picture of a part does not teach it.
+    const onlyAsked = changed((board) => {
+      board.parts.push({id: 'extra', title: 'Only asked about'});
+      board.scenes[4]!.part = 'extra';
+    });
+    expect(partErrors(onlyAsked)).toContain('parts[3]: no teach scene belongs to part "extra": every part is taught by at least one scene, or is not a part.');
+  });
+
+  it('are named by every teach scene, by an id the storyboard has, and by no scene that belongs to none', () => {
+    const unnamed = changed((board) => {
+      delete board.scenes[5]!.part;
+    });
+    expect(partErrors(unnamed)).toEqual(['scenes[5].part: a teach scene names the part it belongs to: one of "one", "share", "health".']);
+    const unknown = changed((board) => {
+      board.scenes[5]!.part = 'spread';
+    });
+    expect(partErrors(unknown)).toEqual(['scenes[5].part: "spread" is not a part of this storyboard: its parts are "one", "share", "health".']);
+    const onHook = changed((board) => {
+      board.scenes[0]!.part = 'one';
+    });
+    expect(partErrors(onHook)).toEqual(['scenes[0].part: a "hook" scene belongs to no part: only teach scenes name one, and the subscribe scene when it keeps the picture of a part.']);
+    // The subscribe scene may name one, or none.
+    const bare = changed((board) => {
+      delete board.scenes[4]!.part;
+    });
+    expect(partErrors(bare)).toEqual([]);
+    const twice = changed((board) => {
+      board.parts[2]!.id = 'one';
+    });
+    expect(partErrors(twice)).toContain('parts: part id "one" is used more than once');
+  });
+
+  it('are taught in the order they are listed, each in one run of scenes', () => {
+    const back = changed((board) => {
+      board.scenes[8]!.part = 'one';
+    });
+    expect(partErrors(back)).toEqual(['scenes[8].part: part "one" comes back after part "share": the parts are taught in the order "parts" lists them, each in one run of scenes.']);
+  });
+});
+
+describe('the opening sentence', () => {
+  it('is the narration up to its first full stop, question mark or exclamation mark that ends a word', () => {
+    expect(firstSentence('Why does your app crash? Because one server took it all.')).toBe('Why does your app crash?');
+    expect(firstSentence('It costs 3.5 cents a call. Then more.')).toBe('It costs 3.5 cents a call.');
+    expect(firstSentence('"Is it down?" asks everyone.')).toBe('"Is it down?"');
+    expect(firstSentence('One server... and a million users. Guess.')).toBe('One server...');
+    expect(firstSentence('No end mark at all')).toBe('No end mark at all');
+    expect(firstSentence('यह server क्यों गिरता है? फिर देखो।')).toBe('यह server क्यों गिरता है?');
+    expect(firstSentence('Server गिर गया। फिर?')).toBe('Server गिर गया।');
+  });
+
+  it('opens on a stake when it asks a question or names a failure', () => {
+    for (const sentence of [
+      'Why does your app crash on the very day it finally gets popular?',
+      "Why can't your AI app just use your tools?",
+      'Your unit tests pass, yet your agent calls the wrong tool.',
+      'Without auth, anyone with your MCP server’s URL can call its tools.',
+      'Your LLM has never called an MCP server.',
+      'One lost packet stalls three streams.',
+      'Your server is maxed out.',
+      'Your weather tool works, but the model doesn’t pick it.',
+      'The page times out.',
+      'None of them can read your whole conversation.',
+    ]) {
+      expect(opensOnAStake(sentence), sentence).toBe(true);
+    }
+    for (const sentence of [
+      'Your app runs on one server.',
+      'A teammate edits one tool description.',
+      'You ask your app to refund order forty two.',
+      'Three AI apps, three tools: nine integrations.',
+      'Today we look at load balancing.',
+      // Words that only hold a failure word inside them name none.
+      'The download finished and the countdown began.',
+    ]) {
+      expect(opensOnAStake(sentence), sentence).toBe(false);
+    }
+    // In a code-mixed language the English words count, and a few plain ones of its own.
+    expect(opensOnAStake('आपका server crash हो गया।', 'hi')).toBe(true);
+    expect(opensOnAStake('आपका app tools use नहीं कर सकता।', 'hi')).toBe(true);
+    expect(opensOnAStake('మీ app tools వాడలేదు, ఎందుకు?', 'te')).toBe(true);
+    expect(opensOnAStake('మీ server పని చేయడం లేదు.', 'te')).toBe(true);
+    expect(opensOnAStake('आपका app एक server पर चलता है।', 'hi')).toBe(false);
+  });
+
+  it('is asked of the first sentence of a 3-minute Short, voiced or not', () => {
+    const flat = changed((board) => {
+      board.scenes[0]!.narration.en = board.scenes[0]!.narration.en.replace('Why does your app {ask}crash on the very day it finally {day}gets popular?', 'Your app {ask}runs on one server and it {day}gets popular.');
+    });
+    for (const voiced of [false, true]) {
+      expect(at(checkStoryboard(flat, {voiced: () => voiced}), 'scenes[0].narration.en')).toEqual([
+        'error: the video opens with "Your app runs on one server and it gets popular.", which neither asks a question nor names a failure. Open on the question a viewer would ask ("Why can\'t your AI app just use your tools?"), or on what goes wrong without the idea.',
+      ]);
+    }
+    const stake = changed((board) => {
+      board.scenes[0]!.narration.en = board.scenes[0]!.narration.en.replace('gets popular?', 'gets popular.');
+    });
+    expect(at(checkStoryboard(stake), 'scenes[0].narration.en')).toEqual([]);
+  });
+});
+
+describe('the narration of a 3-minute Short', () => {
+  /** The fixture with `count` characters more (or, negative, fewer) in a teach scene, as plain words with no cue. */
+  const resized = (count: number): StoryboardV2 =>
+    changed((board) => {
+      const scene = board.scenes[7]!;
+      if (count >= 0) scene.narration.en = `${scene.narration.en.slice(0, -1)}${' and so on'.repeat(Math.ceil(count / 10)).slice(0, count)}.`;
+      else scene.narration.en = scene.narration.en.replace(/ Need more .*$/, '').slice(0, count) + '.';
+    });
+
+  it('is 2,150 to 2,350 spoken characters', () => {
+    expect(SHORT3_RULES.narrationChars).toEqual({min: 2150, max: 2350});
+    expect(spokenLength(fixture())).toBe(2301);
+    expect(at(checkStoryboard(resized(49)), 'narration.en')).toEqual([]);
+    const over = resized(60);
+    expect(spokenLength(over)).toBe(2361);
+    expect(at(checkStoryboard(over), 'narration.en')).toEqual(['error: English narration is 2361 spoken characters; a 3-minute Short takes 2150 to 2350. Cut about 11.']);
+    const under = changed((board) => {
+      for (const index of [6, 8]) board.scenes[index]!.narration.en = board.scenes[index]!.narration.en.replace(/\. [^.]*\.$/, '.');
+    });
+    expect(spokenLength(under)).toBeLessThan(2150);
+    expect(at(checkStoryboard(under), 'narration.en')[0]).toBe(`error: English narration is ${spokenLength(under)} spoken characters; a 3-minute Short takes 2150 to 2350. Add about ${2150 - spokenLength(under)}.`);
+  });
+
+  it('makes a video estimated at 176 s at most, at the pace of the voice that reads it', () => {
+    expect(SHORT3_RULES.maxEstimatedSeconds).toBe(176);
+    // 2,301 characters fit at the English rate and at the owner's 0.9, and run over at 0.85.
+    expect(at(checkStoryboard(fixture(), {pace: () => 0.9}), 'narration.en')).toEqual([]);
+    expect(at(checkStoryboard(fixture(), {pace: () => 0.85}), 'narration.en')).toEqual([
+      'error: the English video is estimated at 177s at the pace of its voice (0.85 times the English rate); at most 176s keeps it safely a Short. Cut about 18 characters.',
+    ]);
+  });
+
+  it('is warned when its video would be padded to the least length of the format', () => {
+    // A voice a fifth faster than the English rate says 2,301 characters in about two minutes.
+    expect(at(checkStoryboard(fixture(), {pace: () => 1.2}), 'narration.en')).toEqual([
+      'warning: the English video is estimated at only 127s at the pace of its voice (1.2 times the English rate); a 3-minute Short is at least 150s long, so it would hold on its last picture for about 23s.',
+    ]);
+  });
+
+  it('is held to its take, not to the estimate, once it is voiced: what the estimate finds is then a warning', () => {
+    const over = resized(60);
+    const voiced = checkStoryboard(over, {voiced: () => true, pace: () => 0.85});
+    expect(errors(voiced)).toEqual([]);
+    expect(at(voiced, 'narration.en')).toEqual([
+      'warning: English narration is 2361 spoken characters; a 3-minute Short takes 2150 to 2350. Cut about 11. It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.',
+      expect.stringMatching(/^warning: the English video is estimated at 18\ds at the pace of its voice \(0\.85 times the English rate\); at most 176s keeps it safely a Short\. Cut about \d+ characters\. It is voiced already/),
+    ]);
+    expect(validateStoryboard(over, {format: 'short3', voiced: () => true, pace: () => 0.85}).ok).toBe(true);
+    expect(validateStoryboard(over, {format: 'short3', pace: () => 0.85}).ok).toBe(false);
+  });
+});
+
+describe('the subscribe line and the outro', () => {
+  it('has the subscribe line start between 40 and 65 seconds', () => {
+    expect(SHORT3_RULES.subscribeStart).toEqual({min: 40, max: 65});
+    const start = estimateTiming(fixture(), 'en').scenes[4]!.start;
+    expect(start).toBeGreaterThan(40);
+    expect(start).toBeLessThan(65);
+    // Asked for one scene earlier, it comes after the 497 characters of the first three scenes: 31.5 s of speech at
+    // the English rate, three pauses and the lead-in.
+    const early = changed((board) => {
+      [board.scenes[3], board.scenes[4]] = [board.scenes[4]!, board.scenes[3]!];
+    });
+    expect(at(checkStoryboard(early), 'scenes[3].narration.en')).toEqual(['error: the subscribe line starts at 0:32.8 (estimated); it belongs between 0:40.0 and 1:05.0. Move the scene later, or move words across it.']);
+    // Asked for two scenes later, in the middle of the second part, after a minute and a quarter.
+    const late = changed((board) => {
+      const [ask] = board.scenes.splice(4, 1);
+      board.scenes.splice(6, 0, {...ask!, part: 'share'});
+    });
+    expect(at(checkStoryboard(late), 'scenes[6].narration.en')).toEqual(['error: the subscribe line starts at 1:13.9 (estimated); it belongs between 0:40.0 and 1:05.0. Move the scene earlier, or move words across it.']);
+    // The estimate needs a storyboard that is sound: with an error in it already, nothing is timed.
+    const unsound = changed((board) => {
+      [board.scenes[3], board.scenes[4]] = [board.scenes[4]!, board.scenes[3]!];
+      board.scenes[5]!.part = 'nowhere';
+    });
+    expect(at(checkStoryboard(unsound), 'scenes[3].narration.en')).toEqual([]);
+    // With a voice whose pace is given, the message says whose estimate it is; voiced, it is a warning.
+    expect(at(checkStoryboard(early, {pace: () => 0.9, voiced: () => true}), 'scenes[3].narration.en')).toEqual([
+      expect.stringMatching(/^warning: the subscribe line starts at 0:3\d\.\d \(estimated at its voice's pace of 0\.9\); it belongs between 0:40\.0 and 1:05\.0\. .* It is voiced already/),
+    ]);
+  });
+
+  it('wants about two seconds of subscribe line for the tap to play over', () => {
+    const curt = changed((board) => {
+      board.scenes[4]!.narration.en = 'Tap subscribe.';
+      // The words taken out here are put back elsewhere, so only this is found.
+      board.scenes[3]!.narration.en = board.scenes[3]!.narration.en.replace('with nothing else to {ask}ask.', 'with nothing else to {ask}ask, and nobody at all to turn to for an answer.');
+    });
+    expect(at(checkStoryboard(curt), 'scenes[4].narration.en')).toEqual(['warning: the subscribe line is spoken in 0.9s (estimated); its tap animation plays over it and wants about 2s.']);
+  });
+
+  it('wants an outro spoken for at least 4.5 seconds, for the closing animation to play over', () => {
+    expect(SHORT3_RULES.minOutroSeconds).toBe(4.5);
+    const curt = changed((board) => {
+      board.scenes[12]!.narration.en = 'That was load balancing. Subscribe for the next one.';
+      board.scenes[9]!.narration.en = board.scenes[9]!.narration.en.replace('it {joins}joins the rotation again.', 'it {joins}joins the rotation again, as if nothing had happened.');
+    });
+    expect(at(checkStoryboard(curt), 'scenes[12].narration.en')).toEqual([
+      'error: the outro is spoken in 3.3s (estimated); the closing subscribe animation plays over it and needs at least 4.5s. Add about 20 characters.',
+    ]);
+  });
+});
+
+describe('a picture that never stands still for long', () => {
+  /** A video of two scenes, drawn from hand: steps at these frames, a last word at `voiceEndFrame`. */
+  const video = (first: number[], second: number[], voiceEndFrame: number, subscribe?: RenderProps['subscribe']): Pick<RenderProps, 'scenes' | 'voiceEndFrame' | 'subscribe'> => {
+    const scene = (id: string, from: number, durationInFrames: number, frames: number[]): RenderProps['scenes'][number] => ({
+      id,
+      from,
+      durationInFrames,
+      speechStart: 0,
+      speechEnd: durationInFrames,
+      visual: {type: 'diagram', rows: [['a']], nodes: [{id: 'a', kind: 'box', label: 'A'}], steps: frames.map((frame) => ({do: 'pulse' as const, ids: ['a'], frame: frame - from}))},
+    });
+    return {scenes: [scene('first', 0, 300, first), scene('second', 300, 300, second)], voiceEndFrame, ...(subscribe ? {subscribe} : {})};
+  };
+
+  it('finds every stretch without a step, from the first frame to the end of the last word', () => {
+    expect(stillStretches(video([60, 150, 240], [330, 420, 510], 560))).toEqual([
+      {scene: 0, from: 0, to: 60},
+      {scene: 0, from: 60, to: 150},
+      {scene: 0, from: 150, to: 240},
+      {scene: 0, from: 240, to: 330},
+      {scene: 1, from: 330, to: 420},
+      {scene: 1, from: 420, to: 510},
+      {scene: 1, from: 510, to: 560},
+    ]);
+    // A scene taking over is no step: the stretch runs on across the cut, and is the first scene's.
+    expect(stillStretches(video([60], [500], 560))).toContainEqual({scene: 0, from: 60, to: 500});
+    // Nothing after the last word counts, and steps at one frame are one moment.
+    expect(stillStretches(video([60, 60, 60], [], 100))).toEqual([{scene: 0, from: 0, to: 60}, {scene: 0, from: 60, to: 100}]);
+    expect(stillStretches(video([60], [580], 400))).toEqual([{scene: 0, from: 0, to: 60}, {scene: 0, from: 60, to: 400}]);
+  });
+
+  it('counts a subscribe animation as something happening for the whole of its window', () => {
+    expect(stillStretches(video([60], [500], 560, [{from: 150, durationInFrames: 200, size: 'small'}]))).toEqual([
+      {scene: 0, from: 0, to: 60},
+      {scene: 0, from: 60, to: 150},
+      {scene: 1, from: 350, to: 500},
+      {scene: 1, from: 500, to: 560},
+    ]);
+  });
+
+  it('has none longer than 3 seconds in the fixture, where every scene cues a step every few words', () => {
+    for (const pace of [1, 0.9]) {
+      const board = fixture();
+      const longest = Math.max(...stillStretches(resolveStoryboard(board, estimateTiming(board, 'en', pace), {brand: DEFAULT_BRAND})).map((stretch) => stretch.to - stretch.from));
+      expect(longest / FPS, `pace ${pace}`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('warns about a stretch of more than 3 seconds and refuses one of more than 4', () => {
+    expect(SHORT3_RULES.still).toEqual({warningSeconds: 3, errorSeconds: 4});
+    const stills = (board: StoryboardV2, options = {}): string[] => checkStoryboard(board, options).filter((issue) => /nothing new is drawn/.test(issue.message)).map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
+    expect(stills(fixture())).toEqual([]);
+    // One step fewer in the agenda leaves the 57 characters between the two around it: 3.6 s.
+    const slower = changed((board) => {
+      const visual = board.scenes[1]!.visual;
+      if (visual.type === 'diagram') visual.steps = visual.steps!.filter((step) => step.at !== 'work');
+      board.scenes[1]!.narration.en = board.scenes[1]!.narration.en.replace('{work}', '');
+    });
+    expect(stills(slower)).toEqual([
+      'warning scenes[1].visual: nothing new is drawn for 3.6s, from 0:13.6 to 0:17.2 (estimated), in scene "agenda": cue a step on a word in that stretch. The picture changes about every 2s and never stands longer than 3s.',
+    ]);
+    // A scene with no step at all stands for its whole length.
+    const still = changed((board) => {
+      const visual = board.scenes[6]!.visual;
+      if (visual.type === 'diagram') visual.steps = [];
+      board.scenes[6]!.narration.en = board.scenes[6]!.narration.en.replace(/\{[^}]*\}/g, '');
+    });
+    const found = stills(still);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^error scenes\[5\]\.visual: nothing new is drawn for 1\d\.\ds, from 1:0\d\.\d to 1:1\d\.\d \(estimated\), in scene "share-copies": cue a step on a word in that stretch\./);
+    expect(validateStoryboard(still, {format: 'short3'}).ok).toBe(false);
+    // Voiced, the estimate no longer decides: a warning, and what the take does is said when the video is made.
+    expect(stills(still, {voiced: () => true})[0]).toMatch(/^warning scenes\[5\]\.visual: .* It is voiced already/);
+  });
+});
+
+describe('the props of a 3-minute Short', () => {
+  const board = fixture();
+  const timing = estimateTiming(board, 'en');
+  const props = resolveStoryboard(board, timing, {brand: DEFAULT_BRAND, episode: 3});
+
+  it('carry the shape of the video: its format, its frame and a length that ends a tail after the last word', () => {
+    expect(props.format).toBe('short3');
+    expect([props.width, props.height]).toEqual([1080, 1920]);
+    expect(props.durationInFrames).toBe(4549);
+    expect(props.durationInFrames).toBe(Math.ceil((timing.scenes.at(-1)!.end + 1.5) * FPS - 1e-6));
+    expect(props.voiceEndFrame).toBe(Math.round(timing.scenes.at(-1)!.end * FPS));
+    // Back-to-back scenes that cover exactly that many frames.
+    let cursor = 0;
+    for (const scene of props.scenes) {
+      expect(scene.from).toBe(cursor);
+      expect(scene.durationInFrames).toBeGreaterThanOrEqual(FPS);
+      cursor += scene.durationInFrames;
+    }
+    expect(cursor).toBe(props.durationInFrames);
+    for (const scene of props.scenes) {
+      for (const step of scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps) expect(step.frame).toBeLessThan(scene.durationInFrames);
+    }
+  });
+
+  it('say what every scene is for, and which part it belongs to', () => {
+    expect(props.parts).toEqual(board.parts);
+    expect(props.scenes.map((scene) => scene.role)).toEqual(board.scenes.map((scene) => scene.role));
+    expect(props.scenes.map((scene) => scene.part ?? null)).toEqual([null, null, 'one', 'one', 'one', 'share', 'share', 'share', 'health', 'health', null, null, null]);
+    expect('part' in props.scenes[0]!).toBe(false);
+  });
+
+  it('play the subscribe animation small over the speech of the subscribe scene and full over the speech of the outro', () => {
+    const ask = props.scenes[4]!;
+    const outro = props.scenes[12]!;
+    expect(props.subscribe).toEqual([
+      {from: ask.from + ask.speechStart, durationInFrames: ask.speechEnd - ask.speechStart, size: 'small'},
+      {from: outro.from + outro.speechStart, durationInFrames: outro.speechEnd - outro.speechStart, size: 'full'},
+    ]);
+    const [small, full] = props.subscribe!;
+    expect(small!.from / FPS).toBeGreaterThan(40);
+    expect(small!.from / FPS).toBeLessThan(65);
+    expect(small!.durationInFrames).toBeGreaterThanOrEqual(2 * FPS);
+    expect(full!.durationInFrames).toBeGreaterThanOrEqual(4.5 * FPS);
+    // The closing one ends with the last word, a tail before the video does.
+    expect(full!.from + full!.durationInFrames).toBe(props.voiceEndFrame);
+    expect(props.durationInFrames! - props.voiceEndFrame).toBe(45);
+  });
+
+  it('are plain JSON', () => {
+    expect(JSON.parse(JSON.stringify(props))).toEqual(props);
+  });
+});

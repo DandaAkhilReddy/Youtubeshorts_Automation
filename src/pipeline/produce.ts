@@ -19,7 +19,7 @@ import type {TemplateId} from '../core/brand';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
-import type {Storyboard} from '../core/storyboard';
+import type {AnyStoryboard, Storyboard} from '../core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../core/timing';
 import {formatIssues, type VoicedOf} from '../core/validate';
 import {muxShort} from '../render/mux';
@@ -174,7 +174,7 @@ export function voicedAlready(languages: readonly Language[], voice: ProduceOpti
 }
 
 /** Whether a language's narration is recorded as the take it would be recorded as now, which is reused for free. */
-function takeRecorded(storyboard: Storyboard, language: Language, config: Config): boolean {
+function takeRecorded(storyboard: AnyStoryboard, language: Language, config: Config): boolean {
   // A scene without the narration has no take of it; the validator says what is missing.
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) return false;
   try {
