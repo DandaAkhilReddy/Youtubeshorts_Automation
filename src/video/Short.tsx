@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
 import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
+import {sectionTitle, sectionsOf} from '../core/sections';
 import {subscribeBox} from './chrome/Subscribe';
 import {END_CARD_DELAY} from './chrome/EndCard';
 import {HOOK_FRAMES} from './chrome/Hook';
@@ -28,6 +29,8 @@ export const Short: React.FC<RenderProps> = (props) => {
   // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
   // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
   const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
+  // A video with parts says in its header which of them is being taught: each part with the frames it has.
+  const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
   // The strip under the stage is shared: the hook has it at the start, the end card from the last word on.
   const subscribe = props.subscribe ?? [];
   // A small subscribe animation takes the strip for its window too.
@@ -58,6 +61,8 @@ export const Short: React.FC<RenderProps> = (props) => {
         language={props.language}
         // The line under the title runs over the whole video: a 59-second Short says no length, and its header knows it.
         totalFrames={props.durationInFrames}
+        // Only a video with parts hands any over: the header of a 59-second Short is given what it always was.
+        {...(sections.length > 0 ? {sections} : {})}
       />
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate'}}>

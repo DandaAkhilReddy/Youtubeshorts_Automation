@@ -9,6 +9,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {afterAll, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
+import {sectionTitle, sectionsOf} from '../../src/core/sections';
 import {storyboardSchema, storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {Header} from '../../src/video/chrome/Header';
@@ -60,10 +61,23 @@ describe('the composition', () => {
 describe('the line the whiteboard header draws under the title', () => {
   /** The header alone, as the design draws it for a video of `totalFrames` frames (a 59-second Short's when none is given). */
   const header = (props: RenderProps, frame: number, totalFrames?: number): string => {
-    applyTemplate(props.brand.template);
+    // As Short draws it: at the tempo of the video's format, and for a video with parts, with the frames each part
+    // is taught in, which the header names the part from. A 59-second Short has no parts and hands none over.
+    applyTemplate(props.brand.template, props.format);
     clock.frame = frame;
+    const sections = sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to}));
     return renderToStaticMarkup(
-      React.createElement(SketchHeader, {seriesName: props.brand.seriesName, kicker: props.kicker, title: props.title, episode: props.episode, accent: accentColor(props.brand.accent), watermark: props.brand.watermark, language: props.language, totalFrames}),
+      React.createElement(SketchHeader, {
+        seriesName: props.brand.seriesName,
+        kicker: props.kicker,
+        title: props.title,
+        episode: props.episode,
+        accent: accentColor(props.brand.accent),
+        watermark: props.brand.watermark,
+        language: props.language,
+        totalFrames,
+        ...(sections.length > 0 ? {sections} : {}),
+      }),
     );
   };
   /** How much of the line is drawn, 0 to 1: its dash pattern is the length drawn, then a gap of the whole line and 40 px. */

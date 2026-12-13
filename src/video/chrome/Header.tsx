@@ -5,6 +5,7 @@ import type {Language} from '../../core/languages';
 import {easeOut, ramp, settle} from '../kit/anim';
 import {HEADER, hexToRgba, theme} from '../theme';
 import {HEADER_TEXT, badgeText, fitSeriesLabel, fitTitle, seriesLabel} from './headerLayout';
+import type {HeaderSection} from './sections';
 
 export type HeaderProps = {
   seriesName: string;
@@ -18,6 +19,12 @@ export type HeaderProps = {
   language?: Language | null;
   /** The length of the video in frames, which the progress line runs over: a 59-second Short's unless given. */
   totalFrames?: number;
+  /**
+   * The parts of a video that has them (a 3-minute Short), each with what the header says while it is taught and
+   * the frames it is taught in. A design that names the part being taught draws them; none, or an empty list, and
+   * the header is that of a video without parts.
+   */
+  sections?: readonly HeaderSection[];
 };
 
 /**
