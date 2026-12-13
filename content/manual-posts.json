@@ -84,6 +84,14 @@
       "language": "en",
       "episode": 12,
       "title": "MCP dropped initialize. Old clients still send it | MCP Handshake"
+    },
+    {
+      "date": "2026-12-13",
+      "topicId": "what-is-mcp",
+      "language": "en",
+      "episode": 1,
+      "title": "What is MCP? The Model Context Protocol in 3 minutes",
+      "format": "short3"
     }
   ]
 }

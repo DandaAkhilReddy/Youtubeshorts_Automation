@@ -113,16 +113,22 @@ describe('ledger and curriculum files', () => {
     expect(loadManualPosts(file)).toEqual(posts);
     fs.writeFileSync(file, JSON.stringify({posts: [{...posts[0], language: 'fr'}]}));
     expect(() => loadManualPosts(file)).toThrow(/content\/manual-posts\.json must look like .*posts\.0\.language/);
+    // A record may say the format it was made in; one that names a format there is not is refused.
+    const short3 = [...posts, {date: '2026-12-13', topicId: 'first', language: 'en', episode: 1, title: 'First in 3 minutes', format: 'short3'}];
+    fs.writeFileSync(file, JSON.stringify({posts: short3}));
+    expect(loadManualPosts(file)).toEqual(short3);
+    fs.writeFileSync(file, JSON.stringify({posts: [{...short3[1], format: 'short10'}]}));
+    expect(() => loadManualPosts(file)).toThrow(/content\/manual-posts\.json must look like .*posts\.0\.format/);
     // A misspelt field is refused rather than read as a post without it.
     fs.writeFileSync(file, JSON.stringify({posts: [{...posts[0], topicID: 'first'}]}));
     expect(() => loadManualPosts(file)).toThrow(/content\/manual-posts\.json must look like/);
   });
 
-  it('lists in content/manual-posts.json only topics of the curriculum, once per language, each at the episode number its header shows', () => {
+  it('lists in content/manual-posts.json only topics of their series, once per language and format, each at the episode number its header shows', () => {
     const committed = loadManualPosts();
-    const series = loadCurriculum();
-    for (const post of committed) expect(episodeNumber(series, post.topicId), `${post.topicId} in ${post.language}`).toBe(post.episode);
-    const keys = committed.map((post) => `${post.topicId}/${post.language}`);
+    // A 59-second Short is numbered by the curriculum, a 3-minute Short by the lessons.
+    for (const post of committed) expect(episodeOf(post.topicId, post.format), `${post.topicId} in ${post.language} (${post.format ?? 'short59'})`).toBe(post.episode);
+    const keys = committed.map((post) => `${post.topicId}/${post.language}/${post.format ?? 'short59'}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 

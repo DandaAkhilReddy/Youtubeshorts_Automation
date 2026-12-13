@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import {z} from 'zod';
-import type {FormatId} from '../core/format';
+import {FORMAT_IDS, type FormatId} from '../core/format';
 import {LANGUAGES, type Language} from '../core/languages';
 import {VISUAL_TYPES} from '../core/storyboard';
 import {PATHS} from './paths';
@@ -98,6 +98,8 @@ export const manualPostSchema = z.strictObject({
   episode: z.number().int().positive(),
   /** The YouTube title it was handed over with. */
   title: z.string().min(1),
+  /** The format it was made in. A record without one is a 59-second Short, as every record was before there were formats. */
+  format: z.enum(FORMAT_IDS).optional(),
 });
 export type ManualPost = z.infer<typeof manualPostSchema>;
 const manualPostsSchema = z.strictObject({about: z.string().optional(), posts: z.array(manualPostSchema)});
