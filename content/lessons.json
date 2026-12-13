@@ -7,7 +7,30 @@
         "what-is-mcp",
         "mcp-host-client-server",
         "mcp-tool-call-flow"
-      ]
+      ],
+      "youtube": {
+        "en": {
+          "title": "MCP, the big picture: what MCP is, host, client, server, and how a tool call flows",
+          "description": "What MCP (the Model Context Protocol) is and why AI apps need it, who the host, the client and the server are, and how a tool call flows: one lesson in three parts, topic by topic, each explained with an animated diagram.",
+          "tags": [
+            "MCP",
+            "Model Context Protocol",
+            "MCP explained",
+            "MCP host",
+            "MCP client",
+            "MCP server",
+            "tool calling",
+            "AI agents",
+            "LLM apps",
+            "Dr. AgentChains"
+          ],
+          "hashtags": [
+            "#mcp",
+            "#aiagents",
+            "#systemdesign"
+          ]
+        }
+      }
     },
     {
       "id": "mcp-on-the-wire",

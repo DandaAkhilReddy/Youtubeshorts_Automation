@@ -58,7 +58,8 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 | `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>] [--captions] [--format short3] [--sheet]` | Renders preview frames (free), in another template if you name one, with burned-in captions if you ask for them. `--sheet` tiles them, a dozen to a picture, each with its scene, its cue and its frame number; without `-f`, one frame 12 frames after every cue |
 | `npm run yts -- templates <topic> [-l <lang>] [--only <names>] [--captions]` | Renders the same video in every template, to choose the channel's look by (free). `--captions` burns captions into the samples |
 | `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached] [--format short3]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded. `--format short3`: the topic's 3-minute Short, into `out/<topic>/<lang>/short3/` |
-| `npm run yts -- verify <file> [--format short3 [--frames <n>]]` | Runs the 59.000 s gate on any MP4, or the gate of a 3-minute Short: 150 to 179 s, and exactly the frames planned for it when you give them (`frames` in the `report.json` of the run that made it) |
+| `npm run yts -- verify <file> [--format short3 \| lesson [--frames <n>]]` | Runs the 59.000 s gate on any MP4, the gate of a 3-minute Short (150 to 179 s), or the gate of a lesson (1920x1080, at most 900 s, sound to its last seconds), held to exactly the frames planned for it when you give them (`frames` in the `report.json` of the run that made it) |
+| `npm run yts -- lesson <lesson> [-l <lang>] [--silent] [--topics <ids>] [-f <frames>]` | Makes the long widescreen video of a lesson in `content/lessons.json` from the recorded takes of its 3-minute Shorts, into `out/lessons/<lesson>/` with its captions, post text and report. Free: it never records a voice, and refuses before rendering anything when a chapter has no take for its words. `--silent`: a free preview timed from the text. `--topics`: make it of other Shorts (topic ids or storyboard files), to try it before all of its storyboards exist. `-f`: only draw those frames |
 | `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
 | `npm run yts -- daily [--no-upload] [--topic <id>]` | The whole daily run (uploads only in `"mode": "auto"`) |
 | `npm run yts -- week plan [--week <w>] [--days <d>] [--topics <ids>]` | Which topic goes out when in a week, without making anything (free) |
@@ -98,7 +99,19 @@ One length is worked out for each video, from where its narration ends (`videoLe
 
 A 3-minute Short is written as storyboard version 2 (`schemaVersion: 2`, `format: "short3"`), kept in `content/shorts3/<topic>.json`, apart from the 59-second storyboards, which are version 1 and unchanged: a topic can have one of each, and their videos never share a folder. It has the same pictures and narration, and besides them 2 to 4 numbered `parts` and up to 28 scenes that each play a `role` in the template every video follows: a `hook`, an `agenda`, the `teach` scenes of each part with one `subscribe` scene among them, a `recap`, a `next` and an `outro`. `validate --format short3` holds a storyboard to that template: the roles in order, every part taught and in order, a first sentence that asks a question or names a failure, 2,150 to 2,350 spoken characters, a video estimated at 176 s at most at the pace of its voice, the subscribe line starting between 0:40 and 1:05, an outro of at least 4.5 s, and no stretch of more than 3 s in which no step fires (a warning up to 4 s, an error above). What goes by the estimate is an error for a narration still to be voiced and a warning for one voiced already, whose take decides. The subscribe animation plays small over the speech of the `subscribe` scene and full over the speech of the `outro`.
 
-For now only `validate`, `stills`, `produce` and `verify` know the 3-minute Short. The writer, the MCP tools, the daily and weekly runs and the uploads make and post 59-second Shorts only, and the published records count for those only.
+For now only `validate`, `stills`, `produce`, `verify` and `lesson` know the 3-minute Short. The writer, the MCP tools, the daily and weekly runs and the uploads make and post 59-second Shorts only, and the published records count for those only.
+
+### The lesson: the long video of a day
+
+Every day the channel posts three 3-minute Shorts that make one lesson (`content/lessons.json`: an id, a title and three topics, in the order they are taught), and one long widescreen video of that lesson: the three Shorts played one after another as its chapters, topic by topic, in the voice they were recorded with. `npm run yts -- lesson <lesson>` makes it, from the takes in `.cache/tts`, so it costs no credits.
+
+- **A chapter is its Short, less what the lesson would say twice.** The `subscribe` scene stays in the first chapter only, so the ask is heard once about fifty seconds in and once at the very end; the `next` and `outro` scenes stay in the last chapter only, since each chapter's hook asks back the question the chapter before it ended on. A chapter's voice is cut from its own take where its Short's plan cuts it, in the pause between two scenes and never inside a word, and faded at every splice so that nothing clicks; what follows a scene left out moves up by exactly the stretch of take that scene had, pictures and words together.
+- **Between two chapters**, a card of two seconds without voice names the next one on the board ("2" circled and its title written in). Every chapter but the last ends on a whole second, so every card, and every chapter's start in YouTube's chapter list, is a whole second of the video.
+- **The frame** (1920x1080) has the board on the left: a Short's stage and the strip under it, drawn by the same code as in the Short and scaled as one piece (about 0.86) to fit the frame's height with even margins, so every layout check made of a Short holds. On the right, a rail of 900 px: the channel's mark, the lesson's title underlined by a line that grows with the lesson, the chapters (the one being taught marked, those that are over ticked), the part being taught as the Short's header writes it, and the second mark at its foot. The Short's own header is not drawn. Both are pieces of the design (`Rail`, `ChapterCard`), drawn from the look's colours and motion.
+- **Its length** is worked out once (`planLesson` in `src/core/lesson.ts`): the chapters, each a tail after its last word, and the cards, a whole number of frames under a cap of 900 s. The voice, the bed, the mix, the picture and the mux are made exactly that long, and the gate holds the file to those frames, to 1920x1080, to a Short's loudness and true peak, and to sound until its last five seconds.
+- **Next to it**, in `out/lessons/<lesson>/`: `<lesson>.mp4`, one caption track of the kept scenes moved to their chapters (`<lesson>.srt`), the post text (`<lesson>.txt`: title, description with the chapter list, tags, hashtags, and the altered content label when the voice is a clone), and `report.json` (each chapter's frames, the scenes it kept and left out, and the take it was cut from). A lesson in `content/lessons.json` may carry its own `youtube` text, as a storyboard does; without it one is made from its title and its chapters.
+- **It never records a voice, and cannot.** It reads takes through `src/tts/cache.ts`, which reads files only, and nothing it loads can reach the voice service (`tests/pipeline/lesson.test.ts` walks its imports). When a chapter's take is missing, or was recorded for other words (its narration was edited since), it refuses before anything is rendered, and names the command that records it: making that chapter's Short.
+- **Before all of a lesson's storyboards exist**, `--topics` makes it of other Shorts, by topic id or storyboard file (`--topics what-is-mcp,tests/fixtures/shorts3/load-balancing.json`); voiced, such a lesson lands in `out/lessons/<lesson>/trial/`. `--silent` makes a free preview timed from the text in `out/lessons/<lesson>/preview/`, and `-f` draws only the frames asked for.
 
 ## Templates: the look of the channel
 
@@ -368,18 +381,19 @@ config/channel.json        brand, voices, YouTube settings, model
 content/curriculum.json    ordered topics
 content/storyboards/       one JSON per topic: the 59-second storyboards (version 1)
 content/shorts3/           the 3-minute storyboards (version 2), one JSON per topic
+content/lessons.json       the days of the 3-minute series: each a lesson of three topics, made into one long video by "lesson"
 content/ledger.json        what has been published (written by the daily and publish jobs)
 content/own-videos.json    videos you posted yourself on a topic (written by "own"), which the series then never makes for that channel
 content/manual-posts.json  the videos handed to you to upload by hand, three a day for now (Monday to Saturday), which the series then never makes again for that channel
 content/weeks/             one record per week (written by the weekly and publish jobs), overrides.json for your own topics
 src/core/                  storyboard schemas, validation, cue parsing, the formats and their timeline (no Node APIs)
-src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log), layout lint
+src/video/                 Remotion compositions (the Short, the lesson): chrome, kit, scenes (diagram, sequence, ring, log), layout lint
 src/tts/                   ElevenLabs client, take -> timing, narrator personas and their rotation
 src/audio/                 sample-exact assembly, background bed, mix
 src/render/                render, mux, verify
 src/llm/                   storyboard writer and authoring guide
 src/youtube/               metadata, upload, one-time consent
-src/pipeline/              produce, daily, weekly, publisher, review, topics, config, storyboard inspection
+src/pipeline/              produce, lesson, daily, weekly, publisher, review, topics, config, storyboard inspection
 src/schedule/              the week: calendar and time zones, planning, the week record, what became of each video
 src/storage/               where the week's videos wait: OneDrive through Microsoft Graph, or a local folder
 src/mcp/server.ts          the MCP server

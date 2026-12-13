@@ -67,6 +67,7 @@ Rules of the order:
 - **The first sentence of the hook** ends in a question mark, or has a word for a failure (crash, fails, wrong, never, can't and the like). When unsure, ask a question.
 - **The outro's picture is not seen.** The full subscribe card comes on the outro's first word and stays to the last frame; the picture under it is cleared. Do not put anything the viewer has to read in the outro's picture. Give it a step at `"@start"` all the same.
 - A small subscribe button is tapped in the strip under the picture during the `subscribe` scene. The picture stays.
+- **Every Short is also a chapter of its day's lesson** (`content/lessons.json`, `yts lesson`): one long video of the day's three Shorts, cut from their recorded takes. It leaves the `subscribe` scene out of every chapter but the first, and the `next` and `outro` scenes out of every chapter but the last. So the `subscribe` scene adds nothing to the picture that the scene after it goes on from, the `recap` closes what the Short teaches, and the `hook` of the next Short may ask back the question this `next` line poses.
 
 ## 4. The budget
 
