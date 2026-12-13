@@ -11,7 +11,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {bundle} from '@remotion/bundler';
 import {ensureBrowser, openBrowser, renderMedia, renderStill, selectComposition} from '@remotion/renderer';
-import {TOTAL_FRAMES} from '../core/constants';
+import {shapeOf} from '../core/format';
 import type {RenderProps} from '../core/resolve';
 
 export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -283,7 +283,7 @@ export type RenderProgress = {renderedFrames: number; encodedFrames: number; pro
 export type RenderShortOptions = {
   /** Frames rendered in parallel. Defaults to the number of CPU cores. */
   concurrency?: number | null;
-  /** Render only these frames (inclusive), for quick checks. The result is then not a valid 59 s Short. */
+  /** Render only these frames (inclusive), for quick checks. The result is then not a valid video of its format. */
   frameRange?: [number, number] | null;
   onProgress?: (progress: RenderProgress) => void;
 };
@@ -296,8 +296,13 @@ export function renderShort(props: RenderProps, outputLocation: string, options:
 async function renderShortFrom(serveUrl: string, props: RenderProps, outputLocation: string, options: RenderShortOptions): Promise<void> {
   const browser = await readyBrowser();
   const composition = await selectComposition({serveUrl, id: COMPOSITION_ID, inputProps: props, ...browser, logLevel: 'error'});
-  if (composition.durationInFrames !== TOTAL_FRAMES) {
-    throw new Error(`Composition is ${composition.durationInFrames} frames, expected ${TOTAL_FRAMES}`);
+  // The composition takes its shape from the props; what is rendered must be the shape the props say, to the frame.
+  const shape = shapeOf(props);
+  if (composition.durationInFrames !== shape.durationInFrames) {
+    throw new Error(`Composition is ${composition.durationInFrames} frames, expected ${shape.durationInFrames}`);
+  }
+  if (composition.width !== shape.width || composition.height !== shape.height) {
+    throw new Error(`Composition is ${composition.width}x${composition.height}, expected ${shape.width}x${shape.height}`);
   }
   fs.mkdirSync(path.dirname(outputLocation), {recursive: true});
   await renderMedia({

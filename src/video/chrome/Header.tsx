@@ -16,6 +16,8 @@ export type HeaderProps = {
   watermark?: string | null;
   /** The language the video is spoken in, for a design that names it on the board; null for none. */
   language?: Language | null;
+  /** The length of the video in frames, which the progress line runs over: a 59-second Short's unless given. */
+  totalFrames?: number;
 };
 
 /**
@@ -23,13 +25,13 @@ export type HeaderProps = {
  * settles into place during the first second, so the very first frames say what
  * the video is about without a separate title card.
  */
-export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episode, accent, watermark = null}) => {
+export const Header: React.FC<HeaderProps> = ({seriesName, kicker, title, episode, accent, watermark = null, totalFrames = TOTAL_FRAMES}) => {
   const frame = useCurrentFrame();
   const intro = settle(frame, 2);
   // Long titles shrink so they always fit on one line, and open only as large as the header has room for.
   const {fontSize, peak} = fitTitle(title);
   const titleScale = peak - (peak - 1) * intro;
-  const progress = frame / (TOTAL_FRAMES - 1);
+  const progress = frame / (totalFrames - 1);
   const sweep = easeOut(ramp(frame, 4, 26));
   const label = seriesLabel(seriesName, kicker);
   const labelFit = fitSeriesLabel(label, episode);

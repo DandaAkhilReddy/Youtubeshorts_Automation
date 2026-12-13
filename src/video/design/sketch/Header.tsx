@@ -168,7 +168,7 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
  * the right. All of it is on the board from the first frame, so whichever frame a feed shows as the video's
  * picture says what it is about, in which language, and whose it is.
  */
-export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent, watermark = null, language = null}) => {
+export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent, watermark = null, language = null, totalFrames = TOTAL_FRAMES}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const seed = seedOf(title);
@@ -176,7 +176,7 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
   const {number, under: u, line, topic, tag, mark} = layout;
 
   const under = handCurve(makeCurve(u.from, {x: u.from.x + (u.to.x - u.from.x) / 3, y: u.from.y + 1}, {x: u.from.x + ((u.to.x - u.from.x) * 2) / 3, y: u.to.y + 1}, u.to), {seed, boil, bow: 4, jitter: 0.8});
-  const progress = clamp01(frame / (TOTAL_FRAMES - 1));
+  const progress = clamp01(frame / (totalFrames - 1));
   const ring = number ? handRing({x: number.cx, y: number.cy}, number.ringW / 2 / RING_SPREAD, {seed: seed + 3, boil, turns: 1.12, open: 0.1, squash: RING_H / number.ringW}) : null;
 
   return (

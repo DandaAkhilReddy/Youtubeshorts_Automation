@@ -12,8 +12,9 @@ import {CARRY_FRAMES} from './scenes/transition';
 import {accentColor, applyTemplate, stageFor, type Rect} from './theme';
 
 /**
- * The whole 59-second video. Rendered muted: the voice-over and music are mixed
- * to a sample-exact 59 s track separately and muxed in afterwards.
+ * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
+ * narration). Rendered muted: the voice-over and music are mixed to a track of exactly its length separately and
+ * muxed in afterwards.
  */
 export const Short: React.FC<RenderProps> = (props) => {
   // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template.
@@ -46,7 +47,17 @@ export const Short: React.FC<RenderProps> = (props) => {
         </svg>
       ) : null}
       {props.brand.footer ? <Footer text={props.brand.footer} /> : null}
-      <Header seriesName={props.brand.seriesName} kicker={props.kicker} title={props.title} episode={props.episode} accent={accent} watermark={props.brand.watermark} language={props.language} />
+      <Header
+        seriesName={props.brand.seriesName}
+        kicker={props.kicker}
+        title={props.title}
+        episode={props.episode}
+        accent={accent}
+        watermark={props.brand.watermark}
+        language={props.language}
+        // The line under the title runs over the whole video: a 59-second Short says no length, and its header knows it.
+        totalFrames={props.durationInFrames}
+      />
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate'}}>
         {props.scenes.map((scene, index) => (
