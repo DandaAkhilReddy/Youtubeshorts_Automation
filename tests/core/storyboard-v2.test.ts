@@ -251,6 +251,9 @@ describe('the opening sentence', () => {
       'Your weather tool works, but the model doesn’t pick it.',
       'The page times out.',
       'None of them can read your whole conversation.',
+      // A question is a stake by its question mark alone, with no word for a failure in it, in quotes or out.
+      'How does a browser find the server behind a name?',
+      '"Where do a million requests a second go?"',
     ]) {
       expect(opensOnAStake(sentence), sentence).toBe(true);
     }
@@ -260,6 +263,8 @@ describe('the opening sentence', () => {
       'You ask your app to refund order forty two.',
       'Three AI apps, three tools: nine integrations.',
       'Today we look at load balancing.',
+      // The words of a question without its question mark ask nothing.
+      'How a browser finds the server behind a name.',
       // Words that only hold a failure word inside them name none.
       'The download finished and the countdown began.',
     ]) {
@@ -271,6 +276,7 @@ describe('the opening sentence', () => {
     expect(opensOnAStake('మీ app tools వాడలేదు, ఎందుకు?', 'te')).toBe(true);
     expect(opensOnAStake('మీ server పని చేయడం లేదు.', 'te')).toBe(true);
     expect(opensOnAStake('आपका app एक server पर चलता है।', 'hi')).toBe(false);
+    expect(opensOnAStake('आपका app एक server पर क्यों चलता है?', 'hi')).toBe(true);
   });
 
   it('is asked of the first sentence of a 3-minute Short, voiced or not', () => {
