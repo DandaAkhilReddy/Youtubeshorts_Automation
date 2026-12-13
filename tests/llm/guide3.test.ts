@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {FORMATS} from '../../src/core/format';
 import {parseNarration} from '../../src/core/narration';
-import {SCENE_ROLES, VISUAL_V2_TYPES, codeStepSchema, cuedOf, sceneV2Schema} from '../../src/core/storyboard';
+import {SCENE_ROLES, VISUAL_V2_TYPES, codeStepSchema, cuedOf, sceneV2Schema, storyboardV2Schema} from '../../src/core/storyboard';
 import {SHORT3_RULES} from '../../src/core/validate';
 import {storyboardGuide} from '../../src/llm/guide';
-import {GUIDE3_AGENDA, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_RECAP, short3Guide} from '../../src/llm/guide3';
+import {GUIDE3_AGENDA, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_RECAP, GUIDE3_SERIES, short3Guide} from '../../src/llm/guide3';
 import {GUIDE3_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {useTestChannel} from '../pipeline/project';
 
@@ -46,6 +46,26 @@ describe('short3Guide', () => {
     const length = FORMATS.short3.length;
     expect(length.kind === 'fitted' && guide.includes(`${length.minSeconds} to ${length.maxSeconds} s`)).toBe(true);
     expect(guide).not.toMatch(/undefined|NaN/);
+  });
+
+  it("gives the series' opening and ending with the numbers its checks hold them to", () => {
+    expect(guide).toContain('## 4. The series: one opening, one ending');
+    const {hookQuestionWords, nextChars, outroSeconds} = SHORT3_RULES.series;
+    expect(guide).toContain(`a question of at most ${hookQuestionWords} words`);
+    expect(guide).toContain(`| The hook's first sentence has at most ${hookQuestionWords} words (English) | warning |`);
+    expect(guide).toContain(`| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max}`);
+    expect(guide).toContain(`| \`outro\` | ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card |`);
+    expect(guide).toContain(`| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`);
+    for (const setting of ['`brand.spokenName`', '`brand.subscribeLine`']) expect(guide).toContain(setting);
+  });
+
+  it("shows video 1's lines as video 1 speaks them", () => {
+    const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    for (const [role, line] of Object.entries(GUIDE3_SERIES)) {
+      const scene = board.scenes.find((candidate) => candidate.role === role);
+      expect(scene && parseNarration(scene.narration.en).text, role).toBe(line);
+      expect(guide).toContain(`| \`${role}\` | ${line} |`);
+    }
   });
 
   it('shows scenes the schema takes, whose every cue is a marker of the narration', () => {

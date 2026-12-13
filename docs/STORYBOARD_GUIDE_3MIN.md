@@ -2,7 +2,7 @@
 
 This is the chapter for a storyboard of **schemaVersion 2**: a 3-minute Short of 150 to 179 seconds, in `content/shorts3/<topicId>.json`. Read `docs/STORYBOARD_GUIDE.md` first. Everything it says about cue markers, the pictures `diagram`, `sequence`, `ring` and `log`, their layout rules, on-screen text, language, accuracy and the YouTube text holds here too. This chapter says only what is different. A 59-second storyboard (schemaVersion 1, `content/storyboards`) can use none of it.
 
-Two fixtures are valid models: `tests/fixtures/shorts3/every-picture.json` (every new picture, no warning) and `tests/fixtures/shorts3/load-balancing.json`.
+Two fixtures are valid models of the pictures and the budget: `tests/fixtures/shorts3/every-picture.json` (every new picture, no warning) and `tests/fixtures/shorts3/load-balancing.json`. Both are older than the series' opening and ending (section 4), which video 1, `content/shorts3/what-is-mcp.json`, shows.
 
 ## 1. What is different
 
@@ -51,24 +51,66 @@ Every 3-minute Short has the same order. `validate --format short3` refuses any 
 
 | Scene | `role` | What it does | Usual picture |
 |---|---|---|---|
-| first | `hook` | Opens on the stake, in one or two sentences | Something already moving |
+| first | `hook` | Asks the question the video answers (section 4) | Something already moving |
 | second | `agenda` | Names the parts | `agenda` |
 | then | `teach` | The scenes of part 1, then part 2, and so on | `diagram`, `code`, `sequence`, `ring`, `log` |
-| among them, once | `subscribe` | One short line that asks to subscribe | The picture of the part it sits in |
+| among them, once | `subscribe` | The channel's subscribe line (section 4) | The picture of the part it sits in |
 | third from the end | `recap` | One thing to remember of each part | `recap` |
-| second from the end | `next` | One line that leads into the next topic | A small `diagram` |
-| last | `outro` | Asks to subscribe | Any: the closing card covers it |
+| second from the end | `next` | The open question the next video answers (section 4) | A small `diagram` |
+| last | `outro` | Names the next episode and asks to subscribe (section 4) | Any: the closing card covers it |
 
 Rules of the order:
 
 - Every `teach` scene names its `part`. The `subscribe` scene may name one, to keep that part's picture on the board. No other role may.
 - Parts are taught in the order of `parts`, each in one unbroken run of scenes, each by at least one `teach` scene.
 - There is exactly one `subscribe` scene, and it is among the `teach` scenes.
-- **The first sentence of the hook** ends in a question mark, or has a word for a failure (crash, fails, wrong, never, can't and the like). When unsure, ask a question.
+- **The first sentence of the hook** ends in a question mark, or has a word for a failure (crash, fails, wrong, never, can't and the like). When unsure, ask a question. In the series it is the question itself (section 4).
 - **The outro's picture is not seen.** The full subscribe card comes on the outro's first word and stays to the last frame; the picture under it is cleared. Do not put anything the viewer has to read in the outro's picture. Give it a step at `"@start"` all the same.
 - A small subscribe button is tapped in the strip under the picture during the `subscribe` scene. The picture stays.
 
-## 4. The budget
+## 4. The series: one opening, one ending
+
+Every 3-minute Short opens and ends the same way, so that the three videos of a day read as one series and each ending makes the viewer curious about the next. The channel's name as the voice says it and its subscribe line are settings: `brand.spokenName` and `brand.subscribeLine` in `config/channel.json`. A channel that has either is a series, and `validate --format short3` holds every storyboard to this section, as `stills` and `produce` do before they draw or spend anything. Video 1, `content/shorts3/what-is-mcp.json`, is the model.
+
+| Scene | How long | What it says |
+|---|---|---|
+| `hook` | 8 to 10 s: 115 to 140 spoken characters | Three sentences: "Why can [the running example] [what already works], but [not / never] [what today's video closes]? [The cause, six words or fewer.] [Today's concept named as the answer, six words or fewer.]" |
+| `agenda` | about 5.5 s | "Three parts: [part one], [part two], and [part three]." |
+| `subscribe` | the line | The channel's line, word for word: "If this is helping, tap subscribe." |
+| `next` | 4 to 5 s: 55 to 70 spoken characters | "[What the running example just did, and the twist the next episode explains.] [The open question, one to eight words]?" |
+| `outro` | 5.5 to 6.5 s, over the full subscribe card | "Next episode: [the next topic, at most 22 characters]. Subscribe to Doctor Agent Chains to follow the series." After the last video of a lesson: "Next lesson: [the next lesson's title]. Subscribe to Doctor Agent Chains to follow the series." |
+
+Video 1 says, with its cue markers left out:
+
+| Scene | Narration |
+|---|---|
+| `hook` | Why can your AI chat app write a poem, but not find order forty two in your database? Nothing connects the two. MCP does. |
+| `agenda` | Three parts: the problem, what MCP is, and how your app finally finds that order. |
+| `subscribe` | If this is helping, tap subscribe. |
+| `next` | The server found order forty two, but never saw your whole chat. How? |
+| `outro` | Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series. |
+
+- **The hook asks back the open question.** Its first sentence is a question of at most 18 words: the one the `next` scene of the episode before left open, asked as if for the first time. Never open with "last time", a greeting or a welcome, the channel's name or an episode number: a viewer who comes from the feed must never feel behind.
+- **The next scene is the open loop.** What the running example just did, the twist the next episode explains, and a short question to end on. It ends on a question mark, and the next video's hook asks it back.
+- **The outro says what comes next, then asks to subscribe** to the channel by the name the voice says: "Doctor Agent Chains", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
+- **In Hindi and Telugu** the narrator says these lines in their own words, and the channel's name as it is, in Latin letters.
+
+What `validate --format short3` checks of it:
+
+| Check | Level |
+|---|---|
+| The hook's first sentence has at most 18 words (English) | warning |
+| The hook does not open with a greeting, the episode before ("last time", "in the last episode"), the channel's name or an episode number | error |
+| The subscribe scene says `brand.subscribeLine` word for word (English) | warning |
+| The next scene ends on a question mark | error |
+| The next scene is 55 to 70 spoken characters | warning; an error under 45 or over 80 (a warning once the narration is voiced) |
+| The outro starts with "Next episode:" or "Next lesson:" (English) | error |
+| The outro says "Subscribe to" and `brand.spokenName` (English); in Hindi and Telugu, it says `brand.spokenName` | error |
+| The outro is estimated at 5.5 to 6.5 s | warning |
+
+Hindi and Telugu are checked for what does not hang on English words: the opening (the English words code-mixed narration uses, and a few plain words of their own), the channel's name, and the next scene's question mark and length.
+
+## 5. The budget
 
 The numbers are for the channel's recorded English voice, which reads about 14.2 characters a second (pace 0.9), with 0.35 s between scenes. They are estimates: the real length is known only from the take.
 
@@ -83,7 +125,7 @@ The numbers are for the channel's recorded English voice, which reads about 14.2
 
 A script that is too long cannot be fixed in the mix: a take that does not fit in 179 s is refused after it is paid for. A script that is too short gives a video of 150 s whose closing card holds for the time left over. Stay inside the budget.
 
-## 5. Movement
+## 6. Movement
 
 Something new is drawn about every 2 seconds. This is the rule a first draft breaks most.
 
@@ -93,7 +135,7 @@ Something new is drawn about every 2 seconds. This is the rule a first draft bre
 - A `send` takes longer the longer its arrows are, and a `count` of several messages is a stream, not a burst. A `send` with a high `count`, or a path of several hops, can run past the next cue. Look at such a scene on a contact sheet.
 - Run `validate --format short3 <topic>`; it names each still stretch with its times. Then look at the contact sheets.
 
-## 6. `diagram` in a 3-minute Short
+## 7. `diagram` in a 3-minute Short
 
 It is the diagram of version 1 with two additions.
 
@@ -208,7 +250,7 @@ It is the diagram of version 1 with two additions.
 
 Keep it sparse. The layout lint warns when a version 2 diagram holds more than five boxes, one group frame and four small things written over them (badges, counts, notes, stored rows) at once. Split such a scene in two.
 
-## 7. `agenda`: the parts on cards
+## 8. `agenda`: the parts on cards
 
 One card for each part, in the order of `parts`. Each card comes in on its cue; a highlighter is then pulled over the titles.
 
@@ -252,7 +294,7 @@ One card for each part, in the order of `parts`. Each card comes in on its cue; 
 }
 ```
 
-## 8. `recap`: the same cards, ticked
+## 9. `recap`: the same cards, ticked
 
 All cards are there as the scene starts. Each is ticked on its cue, and its takeaway is written on it. A ticked card steps back when the next is talked about.
 
@@ -296,7 +338,7 @@ All cards are there as the scene starts. Each is ticked on its cue, and its take
 }
 ```
 
-## 9. `code`: a panel of code
+## 10. `code`: a panel of code
 
 A panel with a title tab and a few short lines in a monospace face, and a strip for one note under it.
 
@@ -404,7 +446,7 @@ A line that no `show` names is never written. Show the outer lines first, then t
 }
 ```
 
-## 10. Commands
+## 11. Commands
 
 All of these are free except the one marked.
 
@@ -425,12 +467,13 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - The request for a take is sent once and never again. If it fails with a timeout, 408 or 5xx, the take may be charged all the same: run `npm run yts -- credits` before producing again.
 - `upload` and the publish job do not post a 3-minute Short yet: `upload` refuses one.
 
-## 11. Checklist
+## 12. Checklist
 
 - [ ] `schemaVersion` is 2 and `format` is `"short3"`; the file is in `content/shorts3`.
 - [ ] Scenes are in the template's order: hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro.
 - [ ] Every `teach` scene names its part; parts are taught in order, each in one run.
 - [ ] The hook's first sentence is a question or names a failure.
+- [ ] The series' lines follow section 4: a hook that asks its question in 18 words or fewer and opens on nothing else; the channel's subscribe line; a next scene of 55 to 70 characters that ends on a question mark; an outro that starts "Next episode:" or "Next lesson:" and ends "Subscribe to Doctor Agent Chains to follow the series."
 - [ ] 2150 to 2350 spoken characters; the subscribe line starts 0:40 to 1:05; the outro is spoken for 4.5 s or more.
 - [ ] Every scene has a step at `"@start"` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a `show`.
