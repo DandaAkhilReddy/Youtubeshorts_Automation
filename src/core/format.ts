@@ -43,6 +43,16 @@ export type Format = {
   tailSeconds: number;
   /** The longest pause added between two scenes to share out spare time. A fitted format has none to share. */
   maxSceneGapSeconds: number;
+  /**
+   * Whether a video ends on the channel's end card (`brand.endCard`), drawn from the last spoken word on. A format
+   * without one closes on its outro's subscribe animation, which then holds to the last frame of the video.
+   */
+  endCard: boolean;
+  /**
+   * The series line of the format, where a design writes one over the title: its own, or null for the channel's
+   * (`brand.seriesName`, which names the 59-second series).
+   */
+  seriesName: string | null;
 };
 
 export const FORMATS: Record<FormatId, Format> = {
@@ -55,6 +65,8 @@ export const FORMATS: Record<FormatId, Format> = {
     leadInSeconds: VOICE_LEAD_IN_S,
     tailSeconds: MIN_TAIL_S,
     maxSceneGapSeconds: MAX_SCENE_GAP_S,
+    endCard: true,
+    seriesName: null,
   },
   short3: {
     id: 'short3',
@@ -65,6 +77,8 @@ export const FORMATS: Record<FormatId, Format> = {
     leadInSeconds: VOICE_LEAD_IN_S,
     tailSeconds: MIN_TAIL_S,
     maxSceneGapSeconds: 0,
+    endCard: false,
+    seriesName: 'SYSTEM DESIGN',
   },
 };
 

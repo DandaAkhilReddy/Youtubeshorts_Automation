@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs';
 import {z} from 'zod';
+import type {FormatId} from '../core/format';
 import {LANGUAGES, type Language} from '../core/languages';
 import {VISUAL_TYPES} from '../core/storyboard';
 import {PATHS} from './paths';
@@ -34,6 +35,23 @@ export const curriculumSchema = z.strictObject({
   topics: z.array(topicSchema).min(1),
 });
 export type Curriculum = z.infer<typeof curriculumSchema>;
+
+const TOPIC_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
+/**
+ * A day of the 3-minute series: three topics, each a 3-minute Short, that together make the day's long lesson.
+ * content/lessons.json lists the days in order.
+ */
+export const lessonSchema = z.strictObject({
+  id: z.string().regex(TOPIC_ID),
+  title: z.string().min(1).max(60),
+  /** The day's three topics, in the order they are taught. Each is the file name of its storyboard in content/shorts3. */
+  topics: z.array(z.string().regex(TOPIC_ID)).length(3),
+});
+export type Lesson = z.infer<typeof lessonSchema>;
+
+export const lessonsSchema = z.strictObject({lessons: z.array(lessonSchema).min(1)});
+export type Lessons = z.infer<typeof lessonsSchema>;
 
 const publicationSchema = z.strictObject({
   topicId: z.string(),
@@ -92,6 +110,45 @@ export function loadCurriculum(file: string = PATHS.curriculum): Curriculum {
     seen.add(topic.id);
   }
   return curriculum;
+}
+
+/** The days of the 3-minute series (content/lessons.json). No lesson and no topic is listed twice. */
+export function loadLessons(file: string = PATHS.lessons): Lessons {
+  const parsed = lessonsSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+  if (!parsed.success) {
+    const where = parsed.error.issues.map((issue) => `${issue.path.join('.') || 'the file'}: ${issue.message}`).join('; ');
+    throw new Error(`content/lessons.json must look like {"lessons": [{"id": "...", "title": "...", "topics": ["...", "...", "..."]}]}, each lesson with exactly three topic ids (${where}).`);
+  }
+  const lessons = new Set<string>();
+  const topics = new Set<string>();
+  for (const lesson of parsed.data.lessons) {
+    if (lessons.has(lesson.id)) throw new Error(`content/lessons.json lists lesson "${lesson.id}" twice`);
+    lessons.add(lesson.id);
+    for (const topic of lesson.topics) {
+      if (topics.has(topic)) throw new Error(`content/lessons.json lists topic "${topic}" twice: a topic has one place in the series, which is its episode number`);
+      topics.add(topic);
+    }
+  }
+  return parsed.data;
+}
+
+/**
+ * The episode number of a 3-minute Short: the 1-based place of its topic in the lessons' topics laid end to end.
+ * A topic no lesson lists has none, and its header draws no number.
+ */
+export function lessonEpisode(lessons: Lessons, topicId: string): number | null {
+  const index = lessons.lessons.flatMap((lesson) => lesson.topics).indexOf(topicId);
+  return index < 0 ? null : index + 1;
+}
+
+/**
+ * The episode number a video of a topic shows in its header, in the series of its format: a 59-second Short is
+ * numbered by the curriculum (content/curriculum.json), a 3-minute Short by the lessons (content/lessons.json).
+ * Null when the project has no such list, or the list does not name the topic.
+ */
+export function episodeOf(topicId: string, format: FormatId = 'short59'): number | null {
+  if (format === 'short3') return fs.existsSync(PATHS.lessons) ? lessonEpisode(loadLessons(), topicId) : null;
+  return fs.existsSync(PATHS.curriculum) ? episodeNumber(loadCurriculum(), topicId) : null;
 }
 
 export function loadLedger(file: string = PATHS.ledger): Ledger {

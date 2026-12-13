@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import React, {type ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterAll, describe, expect, it, vi} from 'vitest';
+import {FORMATS, formatFor} from '../../src/core/format';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {sectionTitle, sectionsOf} from '../../src/core/sections';
@@ -114,7 +115,9 @@ describe('the progress line of the first design', () => {
   const header = (props: RenderProps, frame: number, totalFrames?: number): string => {
     applyTemplate(props.brand.template);
     clock.frame = frame;
-    return renderToStaticMarkup(React.createElement(Header, {seriesName: props.brand.seriesName, kicker: props.kicker, title: props.title, episode: props.episode, accent: accentColor(props.brand.accent), watermark: props.brand.watermark, totalFrames}));
+    // The series line is the format's own where it has one: the channel's names the 59-second series.
+    const seriesName = formatFor(props.format).seriesName ?? props.brand.seriesName;
+    return renderToStaticMarkup(React.createElement(Header, {seriesName, kicker: props.kicker, title: props.title, episode: props.episode, accent: accentColor(props.brand.accent), watermark: props.brand.watermark, totalFrames}));
   };
 
   it('runs over the whole video too', () => {
@@ -126,5 +129,20 @@ describe('the progress line of the first design', () => {
     expect(draw(props, 3000).includes(header(props, 3000, total))).toBe(true);
     const fixed = propsOf('midnight', 'short');
     expect(draw(fixed, 885).includes(header(fixed, 885))).toBe(true);
+  });
+
+  it('writes the series line of the format over the title: a 3-minute Short never says 59', () => {
+    const long = propsOf('midnight', 'long');
+    expect(long.brand.seriesName).toContain('59');
+    for (const frame of [0, 3000, long.durationInFrames! - 1]) {
+      const html = draw(long, frame);
+      expect(html, `frame ${frame}`).toContain(FORMATS.short3.seriesName!);
+      expect(html, `frame ${frame}`).not.toContain(long.brand.seriesName);
+      expect(html, `frame ${frame}`).not.toMatch(/59\s?s\b/);
+    }
+    // A 59-second Short keeps the channel's line.
+    const fixed = propsOf('midnight', 'short');
+    expect(FORMATS.short59.seriesName).toBeNull();
+    expect(draw(fixed, 885)).toContain(fixed.brand.seriesName);
   });
 });

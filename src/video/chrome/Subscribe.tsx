@@ -86,14 +86,17 @@ export const tapFrame = (durationInFrames: number): number => Math.max(14, Math.
 /** Most the bell swings either way, in degrees. */
 export const BELL_SWING = 16;
 
-/** Where everything is `frame` frames into a window `durationInFrames` long. Outside the window, nothing is shown. */
-export function subscribeState(frame: number, durationInFrames: number): SubscribeState {
+/**
+ * Where everything is `frame` frames into a window `durationInFrames` long. Outside the window, nothing is shown.
+ * One that holds (`hold`) does not fade out before its window ends: it is whole on its last frame.
+ */
+export function subscribeState(frame: number, durationInFrames: number, hold = false): SubscribeState {
   const none: SubscribeState = {shown: 0, outline: 0, hand: 0, approach: 0, retreat: 0, press: 0, filled: 0, turned: 0, swing: 0, ringing: 0};
   if (!(frame >= 0 && frame < durationInFrames) || durationInFrames < SUBSCRIBE_LEAST) return none;
   const tap = tapFrame(durationInFrames);
   const fade = Math.min(8, Math.floor(durationInFrames / 6));
   // Gone by the last frame of the window, so that it never vanishes in one step.
-  const shown = easeOut(ramp(frame, 0, 6)) * (1 - easeInOut(ramp(frame, durationInFrames - fade, fade - 1)));
+  const shown = easeOut(ramp(frame, 0, 6)) * (hold ? 1 : 1 - easeInOut(ramp(frame, durationInFrames - fade, fade - 1)));
   const ringFrom = tap + 6;
   const t = frame - ringFrom;
   const ringing = t < 0 ? 0 : clamp01(1 - t / 30);
@@ -363,8 +366,8 @@ export const SubscribeFrame: React.FC<{box: Box; shown: number; children: React.
  * leading colour as it is tapped, its label turning from "Subscribe" to "Subscribed", a ring spreading from where it
  * was tapped, and no finger or bell. It keeps to the same box and the same timing as every design.
  */
-export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent}) => {
-  const state = subscribeState(frame, durationInFrames);
+export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, hold}) => {
+  const state = subscribeState(frame, durationInFrames, hold);
   if (state.shown <= 0.001) return null;
   const face = {family: theme.fontLatin, weight: 800, metrics: 'heavy' as const};
   const parts = subscribeParts(box, size, face);

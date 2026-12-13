@@ -30,7 +30,7 @@ import {
 } from '../../src/video/chrome/Subscribe';
 import {faceFor} from '../../src/video/design/sketch/faces';
 import type {Box} from '../../src/video/kit/geometry';
-import {Short} from '../../src/video/Short';
+import {Short, coveredFrom} from '../../src/video/Short';
 import {STAGE, STAGE_WITH_CAPTIONS, applyTemplate, type Rect} from '../../src/video/theme';
 
 const clock = vi.hoisted(() => ({frame: 0}));
@@ -216,20 +216,95 @@ describe('a small subscribe animation and the strip under the stage', () => {
     expect(asks(draw({...early, hook: null}, 40))).toBe(1);
   });
 
-  it('is kept out of the strip by Short once the end card has it', () => {
-    const end = props.voiceEndFrame + END_CARD_DELAY;
-    const late: RenderProps = {...props, subscribe: [small(end - 60, 150)]};
+  it('is kept out of the strip by Short once the end card has it, in a format that has an end card', () => {
+    // The same video as a 59-second Short: its props name no format, and it ends on the channel's end card.
+    const {format: _format, width: _width, height: _height, durationInFrames: _frames, parts: _parts, ...fixed} = props;
+    const end = fixed.voiceEndFrame + END_CARD_DELAY;
+    const late: RenderProps = {...fixed, subscribe: [small(end - 60, 150)]};
     expect(asks(draw(late, end - 30))).toBe(1);
     for (const frame of [end, end + 10, end + 60]) expect(asks(draw(late, frame)), `frame ${frame}`).toBe(0);
+    expect(draw(late, end + 30)).toContain(DEFAULT_BRAND.endCard);
+    // A 3-minute Short has no end card, so nothing takes the strip from a window that runs past the last word.
+    const open: RenderProps = {...props, subscribe: [small(end - 60, 150)]};
+    for (const frame of [end - 30, end, end + 10, end + 60]) expect(asks(draw(open, frame)), `frame ${frame}`).toBe(1);
   });
 
   it('plays where the storyboard puts it in a 3-minute Short as it is written: the windows of the fixture are drawn as they are', () => {
     const windows = props.subscribe!;
     expect(windows.map((window) => window.size)).toEqual(['small', 'full']);
-    expect(subscribeWindows(windows, {from: HOOK_FRAMES, to: props.voiceEndFrame + END_CARD_DELAY})).toEqual(windows);
+    expect(subscribeWindows(windows, {from: HOOK_FRAMES, to: Infinity})).toEqual(windows);
     for (const window of windows) {
       expect(asks(draw(props, window.from + tapFrame(window.durationInFrames)))).toBe(1);
       expect(asks(draw(props, window.from - 1))).toBe(0);
     }
+  });
+});
+
+describe('how a 3-minute Short ends', () => {
+  const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
+  const draw = (video: RenderProps, frame: number): string => {
+    clock.frame = frame;
+    return renderToStaticMarkup(React.createElement(Short, video));
+  };
+  /** The opacity of the layer the closing card is drawn in, or null when it is not drawn. */
+  const card = (html: string): number | null => {
+    const match = /data-subscribe="" style="[^"]*opacity:([\d.]+)"/.exec(html);
+    return match ? Number(match[1]) : null;
+  };
+  /** The opacity of the layer of the scene on screen: the last scene layer in the markup. */
+  const picture = (html: string): number => {
+    const layers = [...html.matchAll(/<div style="position:absolute;inset:0;opacity:([\d.e-]+);transform:translateY\([^)]*\)[^"]*">/g)];
+    expect(layers.length).toBeGreaterThan(0);
+    return Number(layers[layers.length - 1]![1]);
+  };
+
+  for (const template of LOOKS) {
+    const props: RenderProps = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template}, episode: 1});
+    const total = props.durationInFrames!;
+    const full = props.subscribe!.find((window) => window.size === 'full')!;
+
+    it(`draws no end card after the last word, on the ${template} board`, () => {
+      expect(DEFAULT_BRAND.endCard.length).toBeGreaterThan(0);
+      for (const frame of [props.voiceEndFrame, props.voiceEndFrame + END_CARD_DELAY + 10, total - 10, total - 1]) {
+        expect(draw(props, frame), `frame ${frame}`).not.toContain(DEFAULT_BRAND.endCard);
+      }
+    });
+
+    it(`holds the closing subscribe card, whole and tapped, to the last frame of the video on the ${template} board`, () => {
+      expect(full.hold).toBe(true);
+      expect(full.from + full.durationInFrames).toBe(total);
+      for (const frame of [props.voiceEndFrame - 1, props.voiceEndFrame, props.voiceEndFrame + 20, total - 2, total - 1]) {
+        const html = draw(props, frame);
+        expect(card(html), `frame ${frame}`).toBe(1);
+        expect(html, `frame ${frame}`).toContain(SUBSCRIBE_TEXT.after);
+      }
+      const last = subscribeState(full.durationInFrames - 1, full.durationInFrames, true);
+      expect(last).toMatchObject({shown: 1, filled: 1, turned: 1, press: 0, ringing: 0, swing: 0});
+      // One that does not hold has gone by the last frame of the same window.
+      expect(subscribeState(full.durationInFrames - 1, full.durationInFrames).shown).toBeLessThan(0.05);
+      // Holding changes nothing before the end of the window.
+      for (let frame = 0; frame < full.durationInFrames - 10; frame += 9) expect(subscribeState(frame, full.durationInFrames, true)).toEqual(subscribeState(frame, full.durationInFrames));
+    });
+
+    it(`clears the picture of the outro behind the closing card, and keeps it away, on the ${template} board`, () => {
+      const outro = props.scenes[props.scenes.length - 1]!;
+      expect(full.from).toBeGreaterThanOrEqual(outro.from);
+      // Gone within a third of a second of the card coming; never back.
+      expect(picture(draw(props, full.from + 4))).toBeLessThan(0.5);
+      for (const frame of [full.from + 12, full.from + 60, props.voiceEndFrame, total - 1]) expect(picture(draw(props, frame)), `frame ${frame}`).toBe(0);
+      // The scene before it is not touched.
+      const next = props.scenes[props.scenes.length - 2]!;
+      expect(picture(draw(props, next.from + Math.floor(next.durationInFrames / 2)))).toBe(1);
+    });
+  }
+
+  it('says from which frame of a scene a card over the stage covers it', () => {
+    const full: SubscribeWindow = {from: 1000, durationInFrames: 200, size: 'full', hold: true};
+    expect(coveredFrom([full], 900, 300)).toEqual({coveredFrom: 100});
+    expect(coveredFrom([full], 1000, 200)).toEqual({coveredFrom: 0});
+    expect(coveredFrom([full], 1100, 100)).toEqual({coveredFrom: 0});
+    expect(coveredFrom([full], 700, 300)).toEqual({});
+    expect(coveredFrom([full], 1200, 100)).toEqual({});
+    expect(coveredFrom([], 900, 300)).toEqual({});
   });
 });

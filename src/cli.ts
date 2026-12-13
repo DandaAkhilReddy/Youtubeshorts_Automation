@@ -121,11 +121,10 @@ program
     const {loadConfig} = await import('./pipeline/config');
     const {stills} = await import('./pipeline/stills');
     const {renderSheets, renderStills} = await import('./render/render');
-    const {loadCurriculumIfPresent} = await import('./pipeline/daily');
-    const {episodeNumber} = await import('./pipeline/topics');
-    const curriculum = loadCurriculumIfPresent();
-    // The same number `produce` writes in the circle, so a preview frame shows what the video will. The options go over as they are.
-    const files = await stills(topic, options, loadConfig(), curriculum ? episodeNumber(curriculum, topic) : null, {renderStills, renderSheets, log: (line) => console.log(line)});
+    const {episodeOf} = await import('./pipeline/topics');
+    // The same number `produce` writes in the circle, so a preview frame shows what the video will: the topic's place in
+    // the series of its format. The options go over as they are.
+    const files = await stills(topic, options, loadConfig(), episodeOf(topic, options.format), {renderStills, renderSheets, log: (line) => console.log(line)});
     for (const file of files) console.log(path.relative(process.cwd(), file));
   });
 
@@ -142,11 +141,11 @@ program
     if (options.silent && options.cached) throw new Error('Use either --silent or --cached, not both');
     const {loadConfig} = await import('./pipeline/config');
     const {produceShort} = await import('./pipeline/produce');
-    const {loadCurriculumIfPresent} = await import('./pipeline/daily');
-    const {episodeNumber} = await import('./pipeline/topics');
+    const {episodeOf} = await import('./pipeline/topics');
     const {formatReport} = await import('./render/verify');
     const config = loadConfig();
-    const curriculum = loadCurriculumIfPresent();
+    // A 59-second Short is numbered by the curriculum, a 3-minute one by the lessons: each series counts from 1.
+    const episode = episodeOf(topic, options.format);
     const languages = options.language.length > 0 ? options.language : config.languages;
     const voice = options.silent ? 'silent' : options.cached ? 'cached' : 'tts';
     // One language failing must not leave the others unmade: each is attempted, and the outcome of every one is listed at the end.
@@ -160,7 +159,7 @@ program
           topicId: topic,
           language,
           config,
-          episode: curriculum ? episodeNumber(curriculum, topic) : null,
+          episode,
           voice,
           // Named only when it is not the 59-second Short, which is made as it always was.
           ...(options.format !== 'short59' ? {format: options.format} : {}),

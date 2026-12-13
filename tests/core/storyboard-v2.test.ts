@@ -505,21 +505,23 @@ describe('the props of a 3-minute Short', () => {
     expect('part' in props.scenes[0]!).toBe(false);
   });
 
-  it('play the subscribe animation small over the speech of the subscribe scene and full over the speech of the outro', () => {
+  it('play the subscribe animation small over the speech of the subscribe scene, and full from the first word of the outro to the last frame of the video', () => {
     const ask = props.scenes[4]!;
     const outro = props.scenes[12]!;
     expect(props.subscribe).toEqual([
       {from: ask.from + ask.speechStart, durationInFrames: ask.speechEnd - ask.speechStart, size: 'small'},
-      {from: outro.from + outro.speechStart, durationInFrames: outro.speechEnd - outro.speechStart, size: 'full'},
+      {from: outro.from + outro.speechStart, durationInFrames: outro.durationInFrames - outro.speechStart, size: 'full', hold: true},
     ]);
     const [small, full] = props.subscribe!;
     expect(small!.from / FPS).toBeGreaterThan(40);
     expect(small!.from / FPS).toBeLessThan(65);
     expect(small!.durationInFrames).toBeGreaterThanOrEqual(2 * FPS);
     expect(full!.durationInFrames).toBeGreaterThanOrEqual(4.5 * FPS);
-    // The closing one ends with the last word, a tail before the video does.
-    expect(full!.from + full!.durationInFrames).toBe(props.voiceEndFrame);
+    // The closing one is what the video ends on: it holds through the tail after the last word, to the last frame.
+    expect(full!.from + full!.durationInFrames).toBe(props.durationInFrames);
     expect(props.durationInFrames! - props.voiceEndFrame).toBe(45);
+    // The one mid-way goes when its line is over.
+    expect(small!.hold).toBeUndefined();
   });
 
   it('are plain JSON', () => {

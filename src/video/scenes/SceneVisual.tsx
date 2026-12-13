@@ -12,7 +12,7 @@ import {LogScene} from './log/LogScene';
 import {playScene} from './play';
 import {RingScene} from './ring/RingScene';
 import {SequenceScene} from './sequence/SequenceScene';
-import {sceneFade} from './transition';
+import {coveredFade, sceneFade} from './transition';
 
 export type SceneVisualProps = {
   visual: AnyResolvedVisual;
@@ -42,10 +42,15 @@ export type SceneVisualProps = {
    * a panel of code are drawn in it. The default brand's when left out.
    */
   accent?: string;
+  /**
+   * The frame of this scene from which a card over the stage covers its picture (the closing subscribe animation
+   * of a 3-minute Short): the picture leaves as a picture leaves at a change of scene, and stays away.
+   */
+  coveredFrom?: number;
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent, coveredFrom}) => {
   const frame = useCurrentFrame();
   // How long a change of picture takes is part of the look's tempo, read while drawing like the rest of the look.
   const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues}, theme.tempo.change);
@@ -89,7 +94,7 @@ export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, duration
       style={{
         position: 'absolute',
         inset: 0,
-        opacity: fade.opacity,
+        opacity: coveredFrom === undefined ? fade.opacity : fade.opacity * coveredFade(frame, coveredFrom, theme.tempo.change),
         transform: `translateY(${fade.slide.toFixed(2)}px)`,
         // Blends with the scene underneath only: the scenes share one isolated layer (see Short).
         mixBlendMode: fade.additive ? 'plus-lighter' : undefined,

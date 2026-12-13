@@ -130,7 +130,16 @@ export type CaptionPage = {from: number; to: number; words: CaptionWord[]};
 export type SubscribeSize = 'small' | 'full';
 
 /** A stretch of a video in which the subscribe animation plays: from its first frame, for how long, and how big. */
-export type SubscribeWindow = {from: number; durationInFrames: number; size: SubscribeSize};
+export type SubscribeWindow = {
+  from: number;
+  durationInFrames: number;
+  size: SubscribeSize;
+  /**
+   * The animation does not go at the end of its window: it stays as it is to the window's last frame. The closing
+   * one of a 3-minute Short holds like this to the last frame of the video, since that format has no end card.
+   */
+  hold?: true;
+};
 
 export type RenderProps<V = AnyResolvedVisual> = {
   topicId: string;
@@ -152,8 +161,8 @@ export type RenderProps<V = AnyResolvedVisual> = {
   /**
    * Where the subscribe animation plays, if anywhere. Absent or empty, nothing is drawn and nothing else changes:
    * the 59-second Shorts never ask for it. A "small" one takes the strip under the stage for its window. A
-   * 3-minute Short has one over the speech of its `subscribe` scene, small, and one over the speech of its
-   * `outro`, full.
+   * 3-minute Short has one over the speech of its `subscribe` scene, small, and one from the first word of its
+   * `outro` to its last frame, full.
    */
   subscribe?: SubscribeWindow[];
   /**
@@ -409,12 +418,14 @@ export type ResolveOptions = {
 
 /**
  * The stretches of a 3-minute Short in which its subscribe animation plays: over the speech of its `subscribe`
- * scene, small, in the strip under the stage, and over the speech of its `outro`, full.
+ * scene, small, in the strip under the stage, and from the first word of its `outro`, full. The closing one is
+ * what the video ends on: it holds through the tail after the last word, to the last frame of its scene.
  */
 function subscribeWindows(scenes: readonly AnyResolvedScene[]): SubscribeWindow[] {
   return scenes.flatMap((scene): SubscribeWindow[] => {
-    if (scene.role !== 'subscribe' && scene.role !== 'outro') return [];
-    return [{from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.speechEnd - scene.speechStart), size: scene.role === 'outro' ? 'full' : 'small'}];
+    if (scene.role === 'outro') return [{from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.durationInFrames - scene.speechStart), size: 'full', hold: true}];
+    if (scene.role !== 'subscribe') return [];
+    return [{from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.speechEnd - scene.speechStart), size: 'small'}];
   });
 }
 

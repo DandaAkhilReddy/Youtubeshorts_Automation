@@ -57,3 +57,9 @@ export function sceneFade(frame: number, durationInFrames: number, role: SceneRo
     additive: role.carried && !role.isFirst && frame < CARRY_FRAMES,
   };
 }
+
+/**
+ * How much of a picture is left once a card over the stage starts to cover it at `from`: it leaves by opacity over
+ * the frames a picture takes to leave at a change of scene in this tempo, and stays away.
+ */
+export const coveredFade = (frame: number, from: number, change: Tempo['change'] = STEADY_TEMPO.change): number => 1 - easeOut(ramp(frame, from, Math.max(1, change.leave)));

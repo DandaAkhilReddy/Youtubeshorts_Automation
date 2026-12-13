@@ -12,6 +12,8 @@ export const projectPaths = (root: string) => ({
   root,
   config: path.join(root, 'config', 'channel.json'),
   curriculum: path.join(root, 'content', 'curriculum.json'),
+  /** The days of the 3-minute series in order, three topics each: a 3-minute Short takes its episode number from here. */
+  lessons: path.join(root, 'content', 'lessons.json'),
   ledger: path.join(root, 'content', 'ledger.json'),
   /** Videos the owner posted on a topic themselves (such as an on-camera Sunday video): the series never makes that topic for that channel. */
   ownVideos: path.join(root, 'content', 'own-videos.json'),

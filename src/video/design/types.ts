@@ -360,6 +360,8 @@ export type SubscribeProps = {
   /** The colour that leads in the video: what the button fills with. */
   accent: string;
   seed: number;
+  /** It stays whole to the last frame of its window instead of going before it: the one a video ends on. */
+  hold?: boolean;
 };
 
 export type Design = {

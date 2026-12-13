@@ -1,0 +1,76 @@
+{
+  "lessons": [
+    {
+      "id": "mcp-big-picture",
+      "title": "MCP, the big picture",
+      "topics": [
+        "what-is-mcp",
+        "mcp-host-client-server",
+        "mcp-tool-call-flow"
+      ]
+    },
+    {
+      "id": "mcp-on-the-wire",
+      "title": "MCP on the wire",
+      "topics": [
+        "mcp-json-rpc",
+        "mcp-transports",
+        "mcp-initialize-handshake"
+      ]
+    },
+    {
+      "id": "building-tools",
+      "title": "Building tools",
+      "topics": [
+        "mcp-tools-list",
+        "mcp-tool-schema",
+        "mcp-build-server"
+      ]
+    },
+    {
+      "id": "beyond-the-happy-path",
+      "title": "Beyond the happy path",
+      "topics": [
+        "mcp-tool-errors",
+        "mcp-tools-resources-prompts",
+        "mcp-authorization"
+      ]
+    },
+    {
+      "id": "how-models-use-tools",
+      "title": "How models use tools",
+      "topics": [
+        "agent-loop",
+        "how-model-picks-tool",
+        "too-many-tools"
+      ]
+    },
+    {
+      "id": "trust-and-traces",
+      "title": "Trust and traces",
+      "topics": [
+        "tool-result-prompt-injection",
+        "tool-call-tracing",
+        "tool-call-evals"
+      ]
+    },
+    {
+      "id": "evals-for-tool-calls",
+      "title": "Evals for tool calls",
+      "topics": [
+        "tool-selection-evals",
+        "tool-argument-evals",
+        "trajectory-evals"
+      ]
+    },
+    {
+      "id": "evals-in-practice",
+      "title": "Evals in practice",
+      "topics": [
+        "model-graded-evals",
+        "evals-fix-tool-descriptions",
+        "evals-in-ci"
+      ]
+    }
+  ]
+}

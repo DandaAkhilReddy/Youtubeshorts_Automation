@@ -1,5 +1,6 @@
 import React, {useMemo} from 'react';
 import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
+import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
 import {sectionTitle, sectionsOf} from '../core/sections';
 import {subscribeBox, subscribeWindows} from './chrome/Subscribe';
@@ -31,18 +32,21 @@ export const Short: React.FC<RenderProps> = (props) => {
   const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
   // A video with parts says in its header which of them is being taught: each part with the frames it has.
   const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
-  // The strip under the stage is shared: the hook has it at the start, the end card from the last word on.
-  // A small subscribe animation is in that strip too, so it is kept to the frames the other two leave it.
-  const subscribe = useMemo(
-    () => subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: props.voiceEndFrame + END_CARD_DELAY}),
-    [props.subscribe, props.hook, props.voiceEndFrame],
-  );
+  // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
+  const format = formatFor(props.format);
+  // The strip under the stage is shared: the hook has it at the start, the end card (in a format that has one) from
+  // the last word on. A small subscribe animation is in that strip too, so it is kept to the frames the others leave it.
+  const stripEnd = format.endCard ? props.voiceEndFrame + END_CARD_DELAY : Infinity;
+  const subscribe = useMemo(() => subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: stripEnd}), [props.subscribe, props.hook, stripEnd]);
   // It takes the strip for its window.
   const taken: Array<[number, number]> = [
     ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
     ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
-    [props.voiceEndFrame + END_CARD_DELAY, Infinity],
+    ...(format.endCard ? [[stripEnd, Infinity] as [number, number]] : []),
   ];
+  // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
+  // comes, so that nothing shows through the card or pokes out round it.
+  const covers = subscribe.filter((window) => window.size === 'full');
 
   return (
     <AbsoluteFill>
@@ -56,7 +60,8 @@ export const Short: React.FC<RenderProps> = (props) => {
       ) : null}
       {props.brand.footer ? <Footer text={props.brand.footer} /> : null}
       <Header
-        seriesName={props.brand.seriesName}
+        // The channel's series line names the 59-second series; another format has its own.
+        seriesName={format.seriesName ?? props.brand.seriesName}
         kicker={props.kicker}
         title={props.title}
         episode={props.episode}
@@ -81,6 +86,7 @@ export const Short: React.FC<RenderProps> = (props) => {
               isLast={index === lastIndex}
               stripBusy={taken.map(([from, to]) => [from - scene.from, to - scene.from] as const)}
               accent={accent}
+              {...coveredFrom(covers, scene.from, scene.durationInFrames)}
               {...runs[index]!}
             />
           </Sequence>
@@ -91,15 +97,34 @@ export const Short: React.FC<RenderProps> = (props) => {
       {subscribe.map((window, index) => (
         <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />
       ))}
-      <EndCard from={props.voiceEndFrame} line={props.brand.endCard} handle={props.brand.handle} accent={accent} stage={stage} />
+      {format.endCard ? <EndCard from={props.voiceEndFrame} line={props.brand.endCard} handle={props.brand.handle} accent={accent} stage={stage} /> : null}
     </AbsoluteFill>
   );
 };
+
+/**
+ * The frame of a scene at which a card over the stage starts to cover its picture, if one does while the scene is
+ * on: the first such window that reaches into the scene. A scene no card covers is handed nothing.
+ */
+export function coveredFrom(covers: readonly SubscribeWindow[], from: number, durationInFrames: number): {coveredFrom?: number} {
+  const window = covers.find((cover) => cover.from < from + durationInFrames && cover.from + cover.durationInFrames > from);
+  return window ? {coveredFrom: Math.max(0, window.from - from)} : {};
+}
 
 /** One subscribe animation, drawn by the design in use in its box, from the first frame of its window to the last. */
 const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: string; seed: number}> = ({window, stage, accent, seed}) => {
   const frame = useCurrentFrame() - window.from;
   if (frame < 0 || frame >= window.durationInFrames) return null;
   const {Subscribe} = design();
-  return <Subscribe box={subscribeBox(window.size, stage)} size={window.size} frame={frame} durationInFrames={window.durationInFrames} accent={accent} seed={seed} />;
+  return (
+    <Subscribe
+      box={subscribeBox(window.size, stage)}
+      size={window.size}
+      frame={frame}
+      durationInFrames={window.durationInFrames}
+      accent={accent}
+      seed={seed}
+      {...(window.hold ? {hold: true} : {})}
+    />
+  );
 };
