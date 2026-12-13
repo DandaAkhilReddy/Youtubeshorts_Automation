@@ -12,7 +12,8 @@
  * Pure: no React. `SceneVisual` applies what is decided here, with the timing in
  * transition.ts.
  */
-import type {ResolvedDiagram, ResolvedLog, ResolvedRing, ResolvedVisual} from '../../core/resolve';
+import {keyOf, namedBy} from '../../core/build';
+import type {AnyResolvedVisual, ResolvedDiagram, ResolvedLog, ResolvedRing, ResolvedVisual} from '../../core/resolve';
 import {CARD} from '../kit/card';
 import type {Box} from '../kit/geometry';
 import type {Rect} from '../theme';
@@ -89,8 +90,17 @@ const endCells = (layout: LogLayout): Record<string, Box> =>
  * It is always what the two layouts draw that is compared, never how the scenes
  * are written, and "the same" allows for `NEAR_ENOUGH`.
  */
-export function samePicture(a: ResolvedVisual, b: ResolvedVisual, stage: Rect): boolean {
+export function samePicture(a: AnyResolvedVisual, b: AnyResolvedVisual, stage: Rect): boolean {
   switch (a.type) {
+    case 'code':
+      // A listing is carried on by a scene that shows the very same one: what is written on it then stays written
+      // (the resolver hands the second scene what the first left, `kept`).
+      return b.type === 'code' && a.title === b.title && a.lines.length === b.lines.length && a.lines.every((line, index) => line === b.lines[index]);
+    case 'agenda':
+    case 'recap':
+      // The cards of an agenda are drawn in as they are named and those of a recap are ticked off: each list is
+      // watched from its start, never taken over.
+      return false;
     case 'diagram': {
       if (b.type !== 'diagram') return false;
       const first = layoutDiagram(a, stage);
@@ -164,38 +174,62 @@ const PLAYED = {
  * scene shows it happening. False for a step that is cued at the start and only
  * sets something up: that is in place before the scene's first frame, wherever
  * it is listed. A badge listed after a note must not pop in a second time.
+ * `watched` marks steps that are watched for a reason of their own (see `bringsIn`).
  *
  * One step cannot be taken out of the order it is listed in: a `clear` removes
  * what the steps before it put up, notes included. So a `clear` that follows a
  * watched step at the start waits for it, and what is listed after that `clear`
  * waits too, or the `clear` would wipe it out again.
  */
-export function playedWhenCarried(type: ResolvedVisual['type'], kinds: readonly string[], atStart: readonly boolean[]): boolean[] {
-  // Every message of a sequence is an arrow that is watched being drawn.
-  if (type === 'sequence') return kinds.map(() => true);
+export function playedWhenCarried(type: AnyResolvedVisual['type'], kinds: readonly string[], atStart: readonly boolean[], watched: readonly boolean[] = []): boolean[] {
+  // Every message of a sequence is an arrow that is watched being drawn, and so is every line written on a panel
+  // of code and every move of its band. The cards of an agenda or a recap are never carried on.
+  if (type === 'sequence' || type === 'code' || type === 'agenda' || type === 'recap') return kinds.map(() => true);
   const played: ReadonlySet<string> = PLAYED[type];
-  let watched = false;
+  let seen = false;
   let waiting = false;
   return kinds.map((kind, index) => {
     if (!atStart[index]) return true;
-    watched ||= played.has(kind);
-    waiting ||= watched && kind === 'clear';
-    return waiting || played.has(kind);
+    const plays = played.has(kind) || (watched[index] ?? false);
+    seen ||= plays;
+    waiting ||= seen && kind === 'clear';
+    return waiting || plays;
+  });
+}
+
+/**
+ * For each step of a diagram, whether it is watched for a reason its kind does not give. One is a step of a diagram
+ * that is built as it is explained which brings something onto the stage that the scene before did not leave there:
+ * a box, a group or an arrow it is the first to name. The other is a badge that counts up. Cued at the start of a
+ * carried scene, such a step is watched like a message: the new box is drawn in when the scene starts instead of
+ * standing there already, and the number counts instead of standing at its end.
+ */
+export function bringsIn(visual: ResolvedDiagram): boolean[] {
+  const there = new Set(visual.kept ?? []);
+  return visual.steps.map((step) => {
+    if (step.do === 'badge' && step.count !== undefined) return true;
+    if (!visual.build) return false;
+    const fresh = namedBy(step)
+      .map((ref) => keyOf(visual.edges, ref))
+      .filter((key) => !there.has(key));
+    for (const key of fresh) there.add(key);
+    return fresh.length > 0;
   });
 }
 
 type Step = {frame: number; do: string};
 type Stepped = 'diagram' | 'ring' | 'log';
 
-const played = (type: Stepped, steps: readonly Step[]): boolean[] =>
+const played = (type: Stepped, steps: readonly Step[], watched?: readonly boolean[]): boolean[] =>
   playedWhenCarried(
     type,
     steps.map((step) => step.do),
     steps.map((step) => step.frame <= 0),
+    watched,
   );
 
-function later<T extends Step>(type: Stepped, steps: readonly T[], by: number): T[] {
-  const moves = played(type, steps);
+function later<T extends Step>(type: Stepped, steps: readonly T[], by: number, watched?: readonly boolean[]): T[] {
+  const moves = played(type, steps, watched);
   // Every step keeps its place in the list, so the list is no longer in order of time: state that is
   // in place may be listed after a note that plays later. That changes nothing. What plays does not
   // depend on having come first, and a `clear`, which does, takes everything after it along.
@@ -207,10 +241,22 @@ function later<T extends Step>(type: Stepped, steps: readonly T[], by: number): 
  * what the original shows at frame `n`, except that its opening is long over and
  * the state its `@start` steps set up has settled.
  */
-export function preRoll(visual: ResolvedVisual, by: number): ResolvedVisual {
+export function preRoll<V extends AnyResolvedVisual>(visual: V, by: number): V {
+  // Each case returns the kind of visual it was given.
+  return rolled(visual, by) as V;
+}
+
+function rolled(visual: AnyResolvedVisual, by: number): AnyResolvedVisual {
   switch (visual.type) {
     case 'diagram':
-      return {...visual, steps: later('diagram', visual.steps, by)};
+      return {...visual, steps: later('diagram', visual.steps, by, bringsIn(visual))};
+    case 'code':
+      // Everything on a listing is watched: what the scene before left on it is handed over as `kept`.
+      return {...visual, steps: visual.steps.map((step) => ({...step, frame: step.frame + by}))};
+    case 'agenda':
+      return {...visual, steps: visual.steps.map((step) => ({...step, frame: step.frame + by}))};
+    case 'recap':
+      return {...visual, steps: visual.steps.map((step) => ({...step, frame: step.frame + by}))};
     case 'sequence':
       return {...visual, messages: visual.messages.map((message) => ({...message, frame: message.frame + by}))};
     case 'ring':
@@ -221,8 +267,8 @@ export function preRoll(visual: ResolvedVisual, by: number): ResolvedVisual {
 }
 
 /** The steps a carried scene has in place before its first frame. */
-function inPlace<T extends Step>(type: Stepped, steps: readonly T[]): T[] {
-  const moves = played(type, steps);
+function inPlace<T extends Step>(type: Stepped, steps: readonly T[], watched?: readonly boolean[]): T[] {
+  const moves = played(type, steps, watched);
   return steps.filter((_, index) => !moves[index]);
 }
 
@@ -335,7 +381,7 @@ function standing(visual: ResolvedDiagram | ResolvedRing | ResolvedLog, stage: R
 function asItStarts(visual: ResolvedDiagram | ResolvedRing | ResolvedLog): ResolvedDiagram | ResolvedRing | ResolvedLog {
   switch (visual.type) {
     case 'diagram':
-      return {...visual, steps: inPlace('diagram', visual.steps)};
+      return {...visual, steps: inPlace('diagram', visual.steps, bringsIn(visual))};
     case 'ring':
       return {...visual, steps: inPlace('ring', visual.steps)};
     case 'log':
@@ -350,8 +396,11 @@ function asItStarts(visual: ResolvedDiagram | ResolvedRing | ResolvedLog): Resol
  * a sequence it always is one, because the messages of the scene before are
  * cleared. When nothing differs, the start of the scene shows nothing at all.
  */
-export function changesAtStart(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect): boolean {
+export function changesAtStart(before: AnyResolvedVisual, visual: AnyResolvedVisual, stage: Rect): boolean {
   if (before.type === 'sequence') return visual.type !== 'sequence' || before.messages.length > 0;
   if (visual.type === 'sequence') return true;
+  // A listing that is carried on starts with exactly what was left on it; the cards are never carried on.
+  if (before.type === 'code' || visual.type === 'code') return before.type !== visual.type;
+  if (before.type === 'agenda' || before.type === 'recap' || visual.type === 'agenda' || visual.type === 'recap') return true;
   return JSON.stringify(standing(before, stage)) !== JSON.stringify(standing(asItStarts(visual), stage));
 }

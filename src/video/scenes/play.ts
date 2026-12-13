@@ -7,7 +7,7 @@
  *
  * Pure: no React.
  */
-import type {ResolvedVisual} from '../../core/resolve';
+import type {AnyResolvedVisual, ResolvedVisual} from '../../core/resolve';
 import {CARRY_PRE_ROLL, preRoll} from './carry';
 import type {SceneRole} from './transition';
 
@@ -18,7 +18,7 @@ import type {SceneRole} from './transition';
  */
 export const FIRST_SCENE_LEAD = 27;
 
-export type ScenePlay<V extends ResolvedVisual = ResolvedVisual> = {
+export type ScenePlay<V extends AnyResolvedVisual = ResolvedVisual> = {
   /** The visual that is drawn: the scene's own, or for a carried scene the same one started early. */
   visual: V;
   /** How far `visual` is ahead of the scene: frame `n` of the scene draws frame `n + early` of `visual`. */
@@ -29,12 +29,11 @@ export type ScenePlay<V extends ResolvedVisual = ResolvedVisual> = {
   sceneFrames: number | undefined;
 };
 
-export function playScene<V extends ResolvedVisual>(visual: V, durationInFrames: number, role: Pick<SceneRole, 'isFirst' | 'isLast' | 'carried'>): ScenePlay<V> {
+export function playScene<V extends AnyResolvedVisual>(visual: V, durationInFrames: number, role: Pick<SceneRole, 'isFirst' | 'isLast' | 'carried'>): ScenePlay<V> {
   // A carried scene is run from before its first frame: its boxes are already standing when it takes over.
   const early = role.carried ? CARRY_PRE_ROLL : 0;
   return {
-    // `preRoll` returns the type of visual it is given.
-    visual: early > 0 ? (preRoll(visual, early) as V) : visual,
+    visual: early > 0 ? preRoll(visual, early) : visual,
     early,
     entranceLead: role.isFirst ? FIRST_SCENE_LEAD : 0,
     // The last scene never leaves, so its messages have no deadline to meet.

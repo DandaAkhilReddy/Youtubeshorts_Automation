@@ -23,14 +23,15 @@ import path from 'node:path';
 import {TEMPLATE_IDS} from '../src/core/brand';
 import {isLanguage} from '../src/core/languages';
 import {resolveStoryboard} from '../src/core/resolve';
-import {estimateTiming} from '../src/core/timing';
+import {estimateTiming, formatOf} from '../src/core/timing';
 import {formatIssues} from '../src/core/validate';
 import {brandFor, loadConfig} from '../src/pipeline/config';
 import {checkPreviewFileOfAnyFormat, sheetTiles} from '../src/pipeline/stills';
 import {renderSheets, renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
 import {narrationPace, paceOf} from '../src/tts/persona';
-import {stageFor} from '../src/video/theme';
+import {TEMPLATES} from '../src/video/templates';
+import {stageFor, tempoOf} from '../src/video/theme';
 
 const captions = process.argv.includes('--captions');
 const sheet = process.argv.includes('--sheet');
@@ -61,8 +62,9 @@ const channel = brandFor(config, language);
 const brand = {...channel, burnCaptions: captions || channel.burnCaptions, template: template ?? channel.template};
 console.log(`Template: ${brand.template}${template ? '' : ", the channel's (config/channel.json)"}`);
 // Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
-// It is laid out on the stage these frames are drawn on: the shorter one when captions are burned in.
-const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand), pace: paceOf(config)});
+// It is laid out on the stage these frames are drawn on, the shorter one when captions are burned in, and played at
+// the tempo they are drawn at.
+const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand), pace: paceOf(config), tempo: tempoOf(TEMPLATES[brand.template], formatOf(result.storyboard).id)});
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
 const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language, narrationPace(config, result.storyboard, language)), {brand, episode: 1});
 for (const scene of props.scenes) {

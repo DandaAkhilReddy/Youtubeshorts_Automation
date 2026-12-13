@@ -14,11 +14,17 @@ import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
 import {codePointLength, parseNarration} from './narration';
 import {resolveStoryboard, type RenderProps} from './resolve';
 import {
+  cuedOf,
   schemaOf,
   storyboardSchema,
+  type AgendaVisual,
   type AnyScene,
   type AnyStoryboard,
+  type CodeVisual,
   type DiagramVisual,
+  type DiagramVisualV2,
+  type Part,
+  type RecapVisual,
   type LogVisual,
   type RingVisual,
   type SequenceVisual,
@@ -153,7 +159,7 @@ function checkVisualText(value: unknown, path: string, add: (level: Issue['level
   }
 }
 
-function checkDiagram(visual: DiagramVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
   const nodeIds = visual.nodes.map((n) => n.id);
   const groupIds = (visual.groups ?? []).map((g) => g.id);
   const nodeSet = new Set(nodeIds);
@@ -234,6 +240,14 @@ function checkDiagram(visual: DiagramVisual, path: string, add: (level: Issue['l
       case 'store':
         checkNode(s.id, p);
         break;
+      case 'count':
+        checkNode(s.id, p);
+        if ((s.from ?? 0) >= s.to) add('error', p, `a count runs up: "to" (${s.to}) has to be more than ${s.from === undefined ? 'where it starts, 0' : `"from" (${s.from})`}`);
+        if (s.unit !== undefined) {
+          checkDrawable(s.unit, `${p}.unit`, add);
+          checkWords(s.unit, `${p}.unit`, 'en', add);
+        }
+        break;
       case 'note':
         if (s.near !== undefined) checkNode(s.near, p);
         break;
@@ -241,6 +255,64 @@ function checkDiagram(visual: DiagramVisual, path: string, add: (level: Issue['l
         break;
     }
   });
+}
+
+/** The most words a tag on a card of the agenda may have. */
+const TAG_WORDS = 3;
+
+/** A text that is drawn on screen from a field `checkVisualText` does not know by name. */
+function checkWritten(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  checkDrawable(text, path, add);
+  checkWords(text, path, 'en', add);
+}
+
+/** The cards of an agenda or a recap are the parts of the video, one each, in their order. */
+function checkCards(what: 'agenda' | 'recap', cards: ReadonlyArray<{part: string}>, parts: readonly Part[], path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const wanted = parts.map((part) => part.id);
+  const given = cards.map((card) => card.part);
+  if (JSON.stringify(given) !== JSON.stringify(wanted)) {
+    add('error', `${path}.cards`, `the ${what} has one card for each part, in the order of "parts" (${wanted.join(', ')}), and these are for ${given.join(', ')}`);
+  }
+}
+
+function checkAgenda(visual: AgendaVisual, parts: readonly Part[], path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  checkCards('agenda', visual.cards, parts, path, add);
+  visual.cards.forEach((card, index) => {
+    if (card.tag === undefined) {
+      if (card.tagAt !== undefined) add('error', `${path}.cards[${index}].tagAt`, 'this card has no "tag" to write on that cue: give it one, or take "tagAt" out');
+      return;
+    }
+    const p = `${path}.cards[${index}].tag`;
+    checkWritten(card.tag, p, add);
+    const words = card.tag.trim().split(/\s+/).length;
+    if (words > TAG_WORDS) add('error', p, `"${card.tag}" has ${words} words: a tag is one to ${TAG_WORDS} words. The title of the part says what it is; the tag only adds to it.`);
+  });
+}
+
+function checkRecap(visual: RecapVisual, parts: readonly Part[], path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  checkCards('recap', visual.cards, parts, path, add);
+  visual.cards.forEach((card, index) => checkWritten(card.takeaway, `${path}.cards[${index}].takeaway`, add));
+}
+
+function checkCode(visual: CodeVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  checkWritten(visual.title, `${path}.title`, add);
+  visual.lines.forEach((line, index) => checkWritten(line, `${path}.lines[${index}]`, add));
+  const count = visual.lines.length;
+  const written = new Set<number>();
+  (visual.steps ?? []).forEach((s, i) => {
+    if (s.do === 'note') return;
+    const p = `${path}.steps[${i}]`;
+    for (const line of s.lines) {
+      if (line > count) add('error', p, `line ${line} is not in this listing, which has ${count} ${count === 1 ? 'line' : 'lines'}: lines are counted from 1`);
+      else if (s.do === 'show') written.add(line);
+    }
+    for (const line of duplicates(s.lines.map(String))) add('error', p, `line ${line} is named more than once`);
+  });
+  // A line no step writes in is never seen: say so, since the listing looks complete to its author.
+  const never = visual.lines.map((_, index) => index + 1).filter((line) => !written.has(line) && visual.lines[line - 1]!.trim() !== '');
+  if (never.length > 0) {
+    add('warning', `${path}.steps`, `${never.length === 1 ? `line ${never[0]} is` : `lines ${never.join(', ')} are`} never written in: a line appears when a "show" step names it`);
+  }
 }
 
 function checkSequence(visual: SequenceVisual, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
@@ -354,10 +426,7 @@ function checkLog(visual: LogVisual, path: string, add: (level: Issue['level'], 
 
 /** Every `at` value used by a scene's visual. */
 export function sceneCueRefs(scene: Pick<AnyScene, 'visual'>): Array<{at: string; path: string}> {
-  const visual = scene.visual;
-  const steps = visual.type === 'sequence' ? visual.messages : (visual.steps ?? []);
-  const key = visual.type === 'sequence' ? 'messages' : 'steps';
-  return steps.map((s, i) => ({at: s.at, path: `visual.${key}[${i}]`}));
+  return cuedOf(scene.visual).map(({at, path}) => ({at, path: `visual.${path}`}));
 }
 
 /**
@@ -419,6 +488,15 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
         break;
       case 'log':
         checkLog(scene.visual, `${path}.visual`, add);
+        break;
+      case 'agenda':
+        checkAgenda(scene.visual, storyboard.schemaVersion === 2 ? storyboard.parts : [], `${path}.visual`, add);
+        break;
+      case 'recap':
+        checkRecap(scene.visual, storyboard.schemaVersion === 2 ? storyboard.parts : [], `${path}.visual`, add);
+        break;
+      case 'code':
+        checkCode(scene.visual, `${path}.visual`, add);
         break;
       default: {
         // Every picture is checked. One added to version 2 (`visualV2Schema`) without its checks does not compile here.

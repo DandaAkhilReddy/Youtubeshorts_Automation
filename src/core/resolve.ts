@@ -9,11 +9,15 @@ import type {Brand} from './brand';
 import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
 import type {FormatId} from './format';
 import type {Language} from './languages';
+import {sameCast, standingAtEnd, writtenAtEnd} from './build';
 import type {
   AnyScene,
   AnyStoryboard,
+  CodeStep,
+  CodeVisual,
   DiagramStep,
   DiagramVisual,
+  DiagramVisualV2,
   LogStep,
   LogVisual,
   Part,
@@ -21,6 +25,7 @@ import type {
   RingVisual,
   SceneRole,
   SequenceVisual,
+  Storyboard,
 } from './storyboard';
 import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTiming} from './timing';
 
@@ -34,15 +39,75 @@ import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTim
  */
 export type WithFrame<T> = T extends unknown ? Omit<T, 'at'> & {frame: number; listed?: number} : never;
 
-export type ResolvedDiagram = Omit<DiagramVisual, 'steps'> & {steps: Array<WithFrame<DiagramStep>>};
+/** A number that counts up on a box: from where to where, and the unit written after it. */
+export type Counting = {from: number; to: number; unit: string};
+
+/**
+ * A step of a resolved diagram. A `count` step of a 3-minute Short is resolved to the badge it is drawn as: the
+ * badge of its box, saying what the count ends on (which is what places and sizes it), with `count` for the drawing
+ * code to run the number up to it.
+ */
+export type ResolvedDiagramStep = Exclude<WithFrame<DiagramStep>, {do: 'badge'}> | (Extract<WithFrame<DiagramStep>, {do: 'badge'}> & {count?: Counting});
+
+export type ResolvedDiagram = Omit<DiagramVisual, 'steps'> & {
+  steps: ResolvedDiagramStep[];
+  /**
+   * True for a diagram of a 3-minute Short that is built as it is explained: nothing is on its stage until a step
+   * names it (src/core/build.ts), except what the scene before left standing in the same picture, `kept`.
+   */
+  build?: boolean;
+  /** For a diagram that is built: the boxes, groups and arrows ("from>to") that stand on its stage as it starts. */
+  kept?: string[];
+};
 export type ResolvedSequence = Omit<SequenceVisual, 'messages'> & {
   messages: Array<WithFrame<SequenceVisual['messages'][number]>>;
 };
 export type ResolvedRing = Omit<RingVisual, 'steps'> & {steps: Array<WithFrame<RingStep>>};
 export type ResolvedLog = Omit<LogVisual, 'steps'> & {steps: Array<WithFrame<LogStep>>};
+/** A card of an agenda or a recap: the part it is for, with its number and its title. */
+export type ResolvedCard = {part: string; number: number; title: string};
+/**
+ * The agenda of a 3-minute Short, resolved: its cards, and as steps what happens to them, in the order it happens:
+ * each card is drawn in (`card` is its place in `cards`), a tag with a cue of its own is written (`tag`; without
+ * one it follows its title and has no step), and the highlighter is then pulled over all of them. A sweep the
+ * storyboard gives no cue follows the last of these, and is `listed` nowhere.
+ */
+export type ResolvedAgenda = {
+  type: 'agenda';
+  cards: Array<ResolvedCard & {tag?: string}>;
+  steps: Array<{frame: number; listed?: number; do: 'card' | 'tag'; card: number} | {frame: number; listed?: number; do: 'sweep'}>;
+};
+/**
+ * The recap, resolved: the same cards, each with what to remember of it. Its steps: the cards are drawn in as the
+ * scene starts (`cards`, which no cue is written for), each is ticked (`tick`), and a takeaway with a cue of its
+ * own is written (`takeaway`; without one it follows its tick and has no step).
+ */
+export type ResolvedRecap = {
+  type: 'recap';
+  cards: Array<ResolvedCard & {takeaway: string}>;
+  steps: Array<{frame: number; listed?: number; do: 'cards'} | {frame: number; listed?: number; do: 'tick' | 'takeaway'; card: number}>;
+};
+export type ResolvedCode = Omit<CodeVisual, 'steps'> & {
+  steps: Array<WithFrame<CodeStep>>;
+  /** What the scene before left on the same listing: the lines written in, and the lines the band is over. */
+  kept?: {lines: number[]; mark: number[]};
+};
+/** A resolved picture of a 59-second Short: one of the four it has always had. */
 export type ResolvedVisual = ResolvedDiagram | ResolvedSequence | ResolvedRing | ResolvedLog;
+/**
+ * A resolved picture of either format: those four, and the three only a 3-minute Short has. Every one of them but a
+ * sequence has `steps`, each with the frame it happens at, so whatever asks when something happens in a scene asks
+ * all of them the same way.
+ */
+export type AnyResolvedVisual = ResolvedVisual | ResolvedAgenda | ResolvedRecap | ResolvedCode;
 
-export type ResolvedScene = {
+/**
+ * Without a cue of its own, the highlighter is pulled over an agenda this many frames after its last card starts
+ * to be drawn: once that card is whole.
+ */
+export const AGENDA_SWEEP_AFTER = 30;
+
+export type ResolvedScene<V = ResolvedVisual> = {
   id: string;
   /** First frame of the scene on the video timeline. */
   from: number;
@@ -50,7 +115,7 @@ export type ResolvedScene = {
   /** Frames, relative to `from`, between which this scene's narration is spoken. */
   speechStart: number;
   speechEnd: number;
-  visual: ResolvedVisual;
+  visual: V;
   /** What the scene is for in the template of a 3-minute Short. A scene of a 59-second Short has none. */
   role?: SceneRole;
   /** The part a scene of a 3-minute Short belongs to, by its id in the props' `parts`, when it names one. */
@@ -67,7 +132,7 @@ export type SubscribeSize = 'small' | 'full';
 /** A stretch of a video in which the subscribe animation plays: from its first frame, for how long, and how big. */
 export type SubscribeWindow = {from: number; durationInFrames: number; size: SubscribeSize};
 
-export type RenderProps = {
+export type RenderProps<V = AnyResolvedVisual> = {
   topicId: string;
   language: Language;
   title: string;
@@ -76,7 +141,7 @@ export type RenderProps = {
   hook: string | null;
   /** Position in the series, shown as "#012". Null hides it. */
   episode: number | null;
-  scenes: ResolvedScene[];
+  scenes: Array<ResolvedScene<V>>;
   /** Frame at which the narration ends and the end card appears. */
   voiceEndFrame: number;
   /** Subtitle pages; empty unless the brand asks for burned-in captions. */
@@ -103,6 +168,13 @@ export type RenderProps = {
   /** The numbered parts of a 3-minute Short, in order. Its scenes say which they belong to (`ResolvedScene.part`). */
   parts?: Part[];
 };
+
+/**
+ * `RenderProps` by itself is the props of a video of either format: its scenes may draw any picture. These are the
+ * props of a 59-second Short, whose scenes draw one of its four; `ResolvedScene` by itself is one of those scenes.
+ */
+export type ShortRenderProps = RenderProps<ResolvedVisual>;
+export type AnyResolvedScene = ResolvedScene<AnyResolvedVisual>;
 
 /** Shortest scene the layout will produce, so a transition always has room. */
 const MIN_SCENE_FRAMES = FPS;
@@ -171,19 +243,91 @@ function withFrames<T extends {at: string}>(
     .map((entry) => entry.step as unknown as WithFrame<T>);
 }
 
-function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seconds: number) => number): ResolvedVisual {
+function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seconds: number) => number, parts: readonly Part[]): AnyResolvedVisual {
   const where = `scene "${scene.id}"`;
   const visual = scene.visual;
+  /** The cards of an agenda or a recap, each with the number and the title of its part. */
+  const cardOf = (part: string, index: number): ResolvedCard => {
+    const place = parts.findIndex((entry) => entry.id === part);
+    return {part, number: (place < 0 ? index : place) + 1, title: parts[place]?.title ?? part};
+  };
+  /**
+   * A step for each card that has the cue: the card's own (`first`), or the one of what is written under its title
+   * (`second`), which not every card gives. `listed` is the step's place among the cues of the picture, as `cuedOf`
+   * lists them: the cards' own first, then the others.
+   */
+  const cardSteps = <Do extends string>(cues: ReadonlyArray<string | undefined>, name: Do, listedFrom: number): Array<{frame: number; listed: number; do: Do; card: number}> => {
+    let listed = listedFrom;
+    return cues.flatMap((at, index) => (at === undefined ? [] : [{frame: resolveAt(at, sceneTiming, toFrame, `${where} card ${index + 1}`), listed: listed++, do: name, card: index}]));
+  };
+  /** Steps in the order they happen; two on one frame stay in the order they were made. */
+  const inOrder = <T extends {frame: number}>(steps: T[]): T[] => steps.map((step, index) => ({step, index})).sort((a, b) => a.step.frame - b.step.frame || a.index - b.index).map((entry) => entry.step);
   switch (visual.type) {
-    case 'diagram':
-      return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)};
+    case 'diagram': {
+      // A diagram of a 59-second Short is resolved as it always was, key for key.
+      if (!('role' in scene)) return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)} as ResolvedDiagram;
+      const {build, steps, ...rest} = visual as DiagramVisualV2;
+      const resolved = withFrames(steps ?? [], sceneTiming, toFrame, where).map((step): ResolvedDiagramStep => {
+        if (step.do !== 'count') return step;
+        const {do: _count, to, from, unit, ...kept} = step;
+        return {...kept, do: 'badge', text: `${to}${unit ?? ''}`, count: {from: from ?? 0, to, unit: unit ?? ''}};
+      });
+      // A teach scene is built as it is explained unless it says otherwise; any other scene only when it asks.
+      return {...rest, steps: resolved, ...((build ?? scene.role === 'teach') ? {build: true} : {})};
+    }
     case 'sequence':
       return {...visual, messages: withFrames(visual.messages, sceneTiming, toFrame, where)};
     case 'ring':
       return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)};
     case 'log':
       return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)};
+    case 'agenda': {
+      const drawn = cardSteps(visual.cards.map((card) => card.at), 'card', 0);
+      const tags = cardSteps(visual.cards.map((card) => card.tagAt), 'tag', drawn.length);
+      const last = Math.max(0, ...drawn.map((step) => step.frame), ...tags.map((step) => step.frame));
+      // Uncued, the sweep follows the last card, and like any step leaves the scene time to show it.
+      const sweep =
+        visual.sweep !== undefined
+          ? {frame: resolveAt(visual.sweep, sceneTiming, toFrame, `${where} sweep`), listed: drawn.length + tags.length, do: 'sweep' as const}
+          : {frame: Math.max(last, Math.min(last + AGENDA_SWEEP_AFTER, toFrame(Number.MAX_SAFE_INTEGER))), do: 'sweep' as const};
+      return {
+        type: 'agenda',
+        cards: visual.cards.map((card, index) => ({...cardOf(card.part, index), ...(card.tag !== undefined ? {tag: card.tag} : {})})),
+        steps: inOrder([...drawn, ...tags, sweep]),
+      };
+    }
+    case 'recap': {
+      const ticks = cardSteps(visual.cards.map((card) => card.at), 'tick', 0);
+      const takeaways = cardSteps(visual.cards.map((card) => card.takeawayAt), 'takeaway', ticks.length);
+      return {
+        type: 'recap',
+        cards: visual.cards.map((card, index) => ({...cardOf(card.part, index), takeaway: card.takeaway})),
+        // The cards are drawn in as the scene starts: that is its first step, and no cue is written for it.
+        steps: inOrder([{frame: 0, do: 'cards' as const}, ...ticks, ...takeaways]),
+      };
+    }
+    case 'code':
+      return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)};
   }
+}
+
+/**
+ * Hands each picture that goes on from the scene before what that scene left: a diagram that is built keeps the
+ * boxes and arrows left standing when the scene before drew the same boxes in the same places, and a panel of code
+ * keeps the lines written in and the band when the scene before showed the same listing. Otherwise both start empty.
+ */
+function carriedOn(scenes: readonly AnyResolvedScene[]): AnyResolvedScene[] {
+  const out: AnyResolvedScene[] = [];
+  for (const scene of scenes) {
+    const before = out[out.length - 1]?.visual;
+    let visual = scene.visual;
+    if (visual.type === 'diagram' && visual.build) visual = {...visual, kept: before?.type === 'diagram' && sameCast(before, visual) ? standingAtEnd(before) : []};
+    if (visual.type === 'code' && before?.type === 'code' && before.title === visual.title && JSON.stringify(before.lines) === JSON.stringify(visual.lines)) {
+      visual = {...visual, kept: writtenAtEnd(before)};
+    }
+    out.push(visual === scene.visual ? scene : {...scene, visual});
+  }
+  return out;
 }
 
 const CAPTION_MAX_WORDS = 3;
@@ -267,13 +411,22 @@ export type ResolveOptions = {
  * The stretches of a 3-minute Short in which its subscribe animation plays: over the speech of its `subscribe`
  * scene, small, in the strip under the stage, and over the speech of its `outro`, full.
  */
-function subscribeWindows(scenes: readonly ResolvedScene[]): SubscribeWindow[] {
+function subscribeWindows(scenes: readonly AnyResolvedScene[]): SubscribeWindow[] {
   return scenes.flatMap((scene): SubscribeWindow[] => {
     if (scene.role !== 'subscribe' && scene.role !== 'outro') return [];
     return [{from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.speechEnd - scene.speechStart), size: scene.role === 'outro' ? 'full' : 'small'}];
   });
 }
 
+/**
+ * The props a video is drawn from. Those of a 59-second storyboard hold only the four pictures it can have; those
+ * of a 3-minute Short, or of a storyboard that may be either, any picture. The last signature repeats the first on
+ * purpose: `ReturnType<typeof resolveStoryboard>` reads the last one, and has always meant the props of a 59-second
+ * Short.
+ */
+export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, options: ResolveOptions): ShortRenderProps;
+export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming, options: ResolveOptions): RenderProps;
+export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, options: ResolveOptions): ShortRenderProps;
 export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming, options: ResolveOptions): RenderProps {
   if (timing.scenes.length !== storyboard.scenes.length) {
     throw new Error(
@@ -286,7 +439,8 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   const format = formatOf(storyboard);
   const totalFrames = videoLengthOf(timing, format).frames;
   const starts = sceneStarts(timing, totalFrames);
-  const scenes: ResolvedScene[] = storyboard.scenes.map((scene, index) => {
+  const parts = storyboard.schemaVersion === 2 ? storyboard.parts : [];
+  const resolved: AnyResolvedScene[] = storyboard.scenes.map((scene, index) => {
     const from = starts[index]!;
     const end = index + 1 < starts.length ? starts[index + 1]! : totalFrames;
     const durationInFrames = end - from;
@@ -302,11 +456,14 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
       durationInFrames,
       speechStart: toFrame(sceneTiming.start),
       speechEnd: toFrame(sceneTiming.end),
-      visual: resolveVisual(scene, sceneTiming, toStepFrame),
+      visual: resolveVisual(scene, sceneTiming, toStepFrame, parts),
       // What a scene of a 3-minute Short is for, and its part. A scene of a 59-second Short says neither.
       ...('role' in scene ? {role: scene.role, ...(scene.part !== undefined ? {part: scene.part} : {})} : {}),
     };
   });
+
+  // Only a 3-minute Short has pictures that go on from the scene before by being handed what it left.
+  const scenes = storyboard.schemaVersion === 2 ? carriedOn(resolved) : resolved;
 
   const lastTiming = timing.scenes[timing.scenes.length - 1]!;
   const props: RenderProps = {

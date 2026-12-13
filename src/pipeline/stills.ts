@@ -84,9 +84,13 @@ function firedCues(storyboard: AnyStoryboard, props: RenderProps): Array<Array<{
     const refs = sceneCueRefs(storyboard.scenes[index]!);
     const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
     const fired = new Map<number, string[]>();
+    // The cards of an agenda or a recap have steps no cue is written for: the cards of a recap come in as its scene
+    // starts, and an agenda's sweep follows its last card. Such a step is named for what it does.
+    const cards = scene.visual.type === 'agenda' || scene.visual.type === 'recap';
     steps.forEach((step, order) => {
       // A resolved step says where its author listed it, which is where its cue is written.
-      const cue = cueName(refs[step.listed ?? order]?.at ?? '@start');
+      const ref = cards && step.listed === undefined ? undefined : refs[step.listed ?? order];
+      const cue = ref ? cueName(ref.at) : cards && 'do' in step && step.frame > 0 ? `@${step.do}` : '@start';
       const known = fired.get(scene.from + step.frame) ?? [];
       fired.set(scene.from + step.frame, known);
       if (!known.includes(cue)) known.push(cue);

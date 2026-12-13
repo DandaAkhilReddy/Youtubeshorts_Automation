@@ -17,8 +17,9 @@ import {accentColor, applyTemplate, stageFor, type Rect} from './theme';
  * muxed in afterwards.
  */
 export const Short: React.FC<RenderProps> = (props) => {
-  // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template.
-  applyTemplate(props.brand.template);
+  // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template,
+  // and the tempo it gives a video of this format.
+  applyTemplate(props.brand.template, props.format);
   // The design of that template draws the backdrop, the header, the hook, the captions and the end card; the scenes ask it for the rest.
   const {Defs, Backdrop, Header, Hook, Captions, EndCard, Footer} = design();
   const accent = accentColor(props.brand.accent);
@@ -70,6 +71,7 @@ export const Short: React.FC<RenderProps> = (props) => {
               isFirst={index === 0}
               isLast={index === lastIndex}
               stripBusy={taken.map(([from, to]) => [from - scene.from, to - scene.from] as const)}
+              accent={accent}
               {...runs[index]!}
             />
           </Sequence>

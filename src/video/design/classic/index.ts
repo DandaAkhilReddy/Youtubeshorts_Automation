@@ -10,6 +10,7 @@ import type {Design} from '../types';
 import {ClassicGroupFrame} from './GroupFrame';
 import {ClassicCommitMarker, ClassicLaneName, ClassicLogCell, ClassicLogMiss, ClassicLogTape, ClassicReadPointer} from './Log';
 import {ClassicPacket} from './Packet';
+import {ClassicCodeBand, ClassicCodeLine, ClassicCodePanel, ClassicPartCard} from './Parts';
 import {ClassicKeyLabel, ClassicTally} from './Ring';
 import {ClassicFailMark, ClassicSequenceArrow} from './SequenceArrow';
 import {ClassicIcon, ClassicShell, classicInk} from './Shell';
@@ -54,4 +55,8 @@ export const classic: Design = {
   CommitMarker: ClassicCommitMarker,
   ReadPointer: ClassicReadPointer,
   LaneName: ClassicLaneName,
+  PartCard: ClassicPartCard,
+  CodePanel: ClassicCodePanel,
+  CodeBand: ClassicCodeBand,
+  CodeLine: ClassicCodeLine,
 };

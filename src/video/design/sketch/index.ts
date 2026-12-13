@@ -2,6 +2,7 @@ import {classic} from '../classic';
 import type {Design} from '../types';
 import {SketchBackdrop} from './Backdrop';
 import {SketchCaptions} from './Captions';
+import {SketchCodeBand, SketchCodeLine, SketchCodePanel} from './Code';
 import {SketchEndCard} from './EndCard';
 import {SketchFooter} from './Footer';
 import {sketchEntrance} from './entrance';
@@ -12,6 +13,7 @@ import {SketchIcon, sketchIconInk} from './Icon';
 import {sketchInk} from './ink';
 import {SketchCommitMarker, SketchLaneName, SketchLogCell, SketchLogMiss, SketchLogTape, SketchReadPointer} from './Log';
 import {SketchPacket} from './Packet';
+import {SketchPartCard} from './PartCard';
 import {SketchKeyLabel, SketchTally} from './Ring';
 import {SketchFailMark, SketchSequenceArrow} from './SequenceArrow';
 import {SketchShell} from './Shell';
@@ -28,7 +30,9 @@ import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessage
  * cells, commit marker and pointers of a log (Log.tsx) and the cross of a failed message in a sequence
  * (SequenceArrow.tsx). Burned-in captions are written in ink under the diagram, with a highlighter pulled across
  * the word being said (Captions.tsx). The channel's second mark is signed at the bottom of the board (Footer.tsx), and
- * a hand-drawn finger taps a Subscribe button where a video asks for it (Subscribe.tsx). The hand itself is in hand.ts.
+ * a hand-drawn finger taps a Subscribe button where a video asks for it (Subscribe.tsx). A 3-minute Short adds the
+ * cards of its agenda and recap (PartCard.tsx) and a panel of code with a highlighter band (Code.tsx). The hand
+ * itself is in hand.ts.
  */
 export const sketch: Design = {
   ...classic,
@@ -66,4 +70,8 @@ export const sketch: Design = {
   CommitMarker: SketchCommitMarker,
   ReadPointer: SketchReadPointer,
   LaneName: SketchLaneName,
+  PartCard: SketchPartCard,
+  CodePanel: SketchCodePanel,
+  CodeBand: SketchCodeBand,
+  CodeLine: SketchCodeLine,
 };

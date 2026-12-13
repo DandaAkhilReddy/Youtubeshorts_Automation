@@ -29,6 +29,7 @@ import {
   noteBox,
   type DiagramLayout,
 } from './layout';
+import type {Tempo} from '../../templates';
 import {BURST_STAGGER, HOP_FRAMES, computeDiagramState, edgeKey, type NodeState} from './state';
 
 type Step = ResolvedDiagram['steps'][number];
@@ -383,10 +384,12 @@ export type SceneReplay = {
   stage: Rect;
   /** `layoutClashes` of the same scene. */
   clashes: Clashes;
+  /** The tempo the scene is drawn at (`DiagramStateOptions.tempo`): the steady one unless given. */
+  tempo?: Tempo;
 };
 
 /** Everything in a scene that is drawn over something else while both are on screen, once each. */
-export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: SceneReplay): Overlap[] {
+export function sceneOverlaps({play, durationInFrames, layout, stage, clashes, tempo}: SceneReplay): Overlap[] {
   const {visual} = play;
   const edges = visual.edges ?? [];
   const curves = curvesOf(visual, layout);
@@ -420,7 +423,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes}: 
    * larger, how large that was, and what drew the card larger whenever its badge reached the arrow only then.
    */
   const badged = new Map<string, {step: number; edge: number; headed: boolean; rest: 'head' | 'line' | null; grown: 'head' | 'line' | null; swell: number; causes: Set<SwellCause>}>();
-  const options = {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames};
+  const options = {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo};
 
   /**
    * What draws a card larger at `frame`. A changed value is a swell of its own; a ping, a message landing and a box

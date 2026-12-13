@@ -113,7 +113,7 @@ export const ClassicSequenceLabel: React.FC<SequenceLabelProps> = ({box: pill, t
   );
 };
 
-export const ClassicBadge: React.FC<BadgeProps> = ({text, color, appear, dim}) => {
+export const ClassicBadge: React.FC<BadgeProps> = ({text, says, color, appear, dim}) => {
   const faded = 1 - 0.72 * dim;
   const drop = chipDrop();
   return (
@@ -140,7 +140,8 @@ export const ClassicBadge: React.FC<BadgeProps> = ({text, color, appear, dim}) =
         transformOrigin: '80% 80%',
       }}
     >
-      {text}
+      {/* A number on its way up is as long as what it ends on, spaces included, so the badge keeps its size. */}
+      {says === undefined ? text : <span style={{whiteSpace: 'pre'}}>{says}</span>}
     </div>
   );
 };

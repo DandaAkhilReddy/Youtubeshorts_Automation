@@ -8,7 +8,7 @@ import {pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
-import {COLOR_HEX, type Rect} from '../../theme';
+import {COLOR_HEX, theme, type Rect} from '../../theme';
 import {alikeRows} from '../alike';
 import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelShown, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
@@ -47,7 +47,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
   // Every row each box stores in the picture, so that a design can set them all alike from the first one on.
   const stored = useMemo(() => alike ?? alikeRows(visual), [alike, visual]);
 
-  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames});
+  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames, tempo: theme.tempo});
   const s = layout.scale;
   const drawing = design();
 

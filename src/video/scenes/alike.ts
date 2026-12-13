@@ -9,7 +9,7 @@
  * Pure: no React. Which scenes carry a picture on is decided in carry.ts (`sceneRuns` puts the two together), and
  * how the texts are set by the design.
  */
-import type {ResolvedVisual} from '../../core/resolve';
+import type {AnyResolvedVisual} from '../../core/resolve';
 
 /** What a scene sets alike with every other scene that draws its picture. */
 export type Alike = {
@@ -20,7 +20,7 @@ export type Alike = {
 };
 
 /** The texts a scene shows side by side: the entries appended to its log, or the labels of its ring's keys. */
-export function alikeTexts(visual: ResolvedVisual): string[] {
+export function alikeTexts(visual: AnyResolvedVisual): string[] {
   switch (visual.type) {
     case 'log':
       return [...new Set(visual.steps.flatMap((step) => (step.do === 'append' ? [step.text] : [])))];
@@ -28,12 +28,15 @@ export function alikeTexts(visual: ResolvedVisual): string[] {
       return [...new Set((visual.keys ?? []).map((key) => key.label))];
     case 'diagram':
     case 'sequence':
+    case 'agenda':
+    case 'recap':
+    case 'code':
       return [];
   }
 }
 
 /** The rows each box of a diagram stores in a scene, shown yet or not, by the id of the box, each once, in the order they are first stored. */
-export function alikeRows(visual: ResolvedVisual): Record<string, string[]> {
+export function alikeRows(visual: AnyResolvedVisual): Record<string, string[]> {
   const rows: Record<string, string[]> = {};
   if (visual.type !== 'diagram') return rows;
   for (const step of visual.steps) {
@@ -49,7 +52,7 @@ export function alikeRows(visual: ResolvedVisual): Record<string, string[]> {
  * draws its picture, in the order they first come. `carried[i]` says whether scene `i` carries on the picture of
  * scene `i - 1` (see `sceneRuns`).
  */
-export function alikeOverRuns(visuals: readonly ResolvedVisual[], carried: readonly boolean[]): Alike[] {
+export function alikeOverRuns(visuals: readonly AnyResolvedVisual[], carried: readonly boolean[]): Alike[] {
   const alike: Alike[] = [];
   for (let start = 0; start < visuals.length; ) {
     let end = start + 1;

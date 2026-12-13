@@ -15,11 +15,12 @@ import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
 import type {FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {AnyStoryboard, Storyboard, StoryboardOf} from '../core/storyboard';
-import {estimateSpeechSeconds, estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
+import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type VoicedOf} from '../core/validate';
 import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
-import {stageFor, type Rect} from '../video/theme';
+import {TEMPLATES, type Tempo} from '../video/templates';
+import {stageFor, tempoOf, type Rect} from '../video/theme';
 import {loadConfig} from './config';
 import {storyboardPath} from './paths';
 import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
@@ -47,6 +48,13 @@ export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace
  * burns captions in (`stageFor` in src/video/theme.ts, which the renderer uses too).
  */
 export const channelStage = (): Rect => stageFor(loadConfig().brand);
+
+/**
+ * The tempo the channel's look draws a storyboard's video at, as config/channel.json has it now: that of its
+ * template for the storyboard's format (`tempoOf` in src/video/theme.ts, which the renderer uses too). The layout
+ * checks play the scenes through at it.
+ */
+export const channelTempo = (storyboard: AnyStoryboard): Tempo => tempoOf(TEMPLATES[loadConfig().brand.template], formatOf(storyboard).id);
 
 /**
  * The pace each language of a storyboard is read at, as config/channel.json has it now: that of the voice of the
@@ -118,7 +126,7 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(), pace})];
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(), pace, tempo: channelTempo(validated.storyboard)})];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
@@ -143,8 +151,9 @@ export function takeOnlyIssues(storyboard: AnyStoryboard, timing: VoiceTiming, o
   const stage = options.stage ?? channelStage();
   const pace = options.pace ?? channelPace();
   // The estimate the author was shown: at the pace of the voice that reads the language.
-  const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language, pace(storyboard, timing.language)), stage});
-  return lintIssues(storyboard, {timing, stage}).flatMap(({level, path, message, fact, advice}): Issue[] => {
+  const tempo = channelTempo(storyboard);
+  const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language, pace(storyboard, timing.language)), stage, tempo});
+  return lintIssues(storyboard, {timing, stage, tempo}).flatMap(({level, path, message, fact, advice}): Issue[] => {
     const known = estimated.filter((issue) => issue.path === path && issue.fact === fact);
     if (known.length === 0) return [{level, path, message: `only with ${voice}, ${message}`}];
     if (known.some((issue) => issue.advice === advice)) return [];

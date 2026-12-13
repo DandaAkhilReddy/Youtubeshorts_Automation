@@ -6,7 +6,7 @@
  *
  * Pure: no React.
  */
-import type {ResolvedVisual} from '../../core/resolve';
+import type {AnyResolvedVisual} from '../../core/resolve';
 import type {Rect} from '../theme';
 import {alikeOverRuns, type Alike} from './alike';
 import {samePicture} from './carry';
@@ -21,7 +21,7 @@ export type SceneRun = {
 };
 
 /** For each scene drawn on `stage`, in order: whether it carries a picture on or is carried on, and what it sets alike. */
-export function sceneRuns(visuals: readonly ResolvedVisual[], stage: Rect): SceneRun[] {
+export function sceneRuns(visuals: readonly AnyResolvedVisual[], stage: Rect): SceneRun[] {
   const carried = visuals.map((visual, index) => index > 0 && samePicture(visuals[index - 1]!, visual, stage));
   const alike = alikeOverRuns(visuals, carried);
   return visuals.map((_, index) => ({carried: carried[index]!, continues: carried[index + 1] ?? false, alike: alike[index]!}));

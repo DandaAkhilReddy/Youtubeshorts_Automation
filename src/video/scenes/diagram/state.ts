@@ -6,9 +6,11 @@
  * pure function of its arguments, which is what makes renders deterministic and
  * lets any frame be drawn without having drawn the ones before it.
  */
-import type {ResolvedDiagram} from '../../../core/resolve';
+import {keyOf, namedBy, withEnds} from '../../../core/build';
+import type {Counting, ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName, NodeKind} from '../../../core/storyboard';
-import {bell, clamp01, easeInOut, easeOut, pop, ramp, shake} from '../../kit/anim';
+import {bell, clamp01, cssEase, easeInOut, easeOut, pop, ramp, shake, swell} from '../../kit/anim';
+import {STEADY_TEMPO, type Tempo} from '../../templates';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
 import {EXIT_FRAMES} from '../transition';
 
@@ -48,7 +50,11 @@ export type NodeState = {
   pulse: number;
   /** 0..1 flash right after a `set` changed the node. */
   changed: number;
-  badge: {text: string; color: string; appear: number} | null;
+  /**
+   * The badge on the box. `text` is what it says, and what it is placed and sized for; while a number counts up on
+   * it, `says` is what it reads at this frame, as long as `text` (see `countText`).
+   */
+  badge: {text: string; color: string; appear: number; says?: string} | null;
   rows: Array<{text: string; appear: number}>;
   mark: {type: 'ok' | 'fail'; strength: number} | null;
 };
@@ -113,7 +119,24 @@ export type DiagramStateOptions = {
   entranceLead?: number;
   /** Length of the scene when another one follows it: a message cued on its last words is hurried to arrive before it leaves. */
   sceneFrames?: number;
+  /**
+   * How long the movements take and how they are eased (`Tempo`): how fast an arrow is drawn, how a message crosses
+   * it, the shape of a pulse, how long a number counts. The steady tempo of a 59-second Short unless given. It never
+   * changes when a thing starts or where it ends up, only how it gets there.
+   */
+  tempo?: Tempo;
 };
+
+/**
+ * What a badge reads `elapsed` frames after its number started to count: the number on its way from `from` to `to`,
+ * quickly at first and slowing into the last figures, with its unit, and spaces in front to make it as long as what
+ * it ends on. Set in a font whose characters are all one width, the figures then stand still while they change.
+ */
+export function countText(count: Counting, elapsed: number, frames: number): string {
+  const final = `${count.to}${count.unit}`;
+  const value = Math.round(count.from + (count.to - count.from) * cssEase(clamp01(elapsed / Math.max(1, frames))));
+  return `${value}${count.unit}`.padStart(final.length, ' ');
+}
 
 /** One change of visibility of a node, group or arrow. */
 type Toggle = {frame: number; show: boolean};
@@ -138,6 +161,10 @@ function visibility(toggles: readonly Toggle[] | undefined, frame: number): {sin
 
 export function computeDiagramState(visual: ResolvedDiagram, frame: number, options: DiagramStateOptions = {}): DiagramState {
   const lead = options.entranceLead ?? 0;
+  const tempo = options.tempo ?? STEADY_TEMPO;
+  // A diagram that is built as it is explained starts with what the scene before left standing and nothing else:
+  // whatever is declared, a box, a group or an arrow is out of sight until a step names it (src/core/build.ts).
+  const kept = visual.build ? new Set(visual.kept ?? []) : null;
   const nodeIndex = new Map(visual.nodes.map((node, index) => [node.id, index]));
   const edgesDef = visual.edges ?? [];
   const groupsDef = visual.groups ?? [];
@@ -174,9 +201,11 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   // They are not changes to watch, so they are kept out of the toggles: a `hide` there must not
   // undo a message that brings its box in from just before the first frame.
   const startSteps = new Map<string, boolean[]>();
+  /** What a `show` brings: the thing it names, and in a diagram that is built the two boxes of an arrow it names. */
+  const shownBy = (ref: string): string[] => (kept ? withEnds(ref).map(refKey) : [refKey(ref)]);
   for (const s of visual.steps) {
     if ((s.do !== 'show' && s.do !== 'hide') || s.frame > 0) continue;
-    for (const ref of s.ids) startSteps.set(refKey(ref), [...(startSteps.get(refKey(ref)) ?? []), s.do === 'show']);
+    for (const key of s.ids.flatMap((ref) => (s.do === 'show' ? shownBy(ref) : [refKey(ref)]))) startSteps.set(key, [...(startSteps.get(key) ?? []), s.do === 'show']);
   }
   /**
    * How something starts the scene. Steps that share a moment run in the order they are listed, so
@@ -184,9 +213,11 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
    * declared `hidden`: it was never there, does not pop in first, and a later `show`, or a message
    * that needs it, brings it in. What a step there brings back comes in on the first frame, not with the opening.
    */
-  const startOf = (key: string, declaredHidden: boolean | undefined): 'opening' | 'shown' | 'hidden' => {
+  const startOf = (key: string, declared: boolean | undefined): 'opening' | 'shown' | 'hidden' => {
     const steps = startSteps.get(key) ?? [];
     const last = steps[steps.length - 1];
+    // Built, what the scene before did not leave standing is as if it were declared hidden.
+    const declaredHidden = kept ? !kept.has(key) : declared;
     if (last === false || (last === undefined && declaredHidden)) return 'hidden';
     return declaredHidden || steps.includes(false) ? 'shown' : 'opening';
   };
@@ -208,8 +239,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   });
   for (const s of visual.steps) {
     if (s.do === 'show' || s.do === 'hide') {
-      if (s.frame > 0) for (const ref of s.ids) toggle(refKey(ref), s.frame, s.do === 'show');
+      if (s.frame > 0) for (const key of s.ids.flatMap((ref) => (s.do === 'show' ? shownBy(ref) : [refKey(ref)]))) toggle(key, s.frame, s.do === 'show');
       continue;
+    }
+    // Built, whatever a step lights up, marks or writes on is brought in by it, if it is not there yet: an arrow
+    // with its two boxes. A message brings what it travels over a little ahead of itself, below, as it always has.
+    if (kept && s.do !== 'send' && s.do !== 'broadcast') {
+      for (const key of namedBy(s).flatMap(withEnds).map((ref) => keyOf(edgesDef, ref))) toggle(key, Math.max(0, s.frame), true);
     }
     const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
     for (const path of paths) {
@@ -257,7 +293,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   };
 
   const overrides = new Map<string, {label?: string; sub?: string; kind?: NodeKind; color?: string; frame: number}>();
-  const badges = new Map<string, {text: string; color: string | null; frame: number}>();
+  const badges = new Map<string, {text: string; color: string | null; frame: number; count?: Counting}>();
   const rows = new Map<string, Array<{text: string; frame: number}>>();
   const marks = new Map<string, {type: 'ok' | 'fail'; strength: number}>();
   const notes: Array<{key: string; text: string; color: string; near: string | undefined; start: number; end: number}> = [];
@@ -285,14 +321,19 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
 
       if (frame >= hopStart && frame < arrival) {
         const raw = (frame - hopStart) / hopFrames;
+        // The first design brings a message in over the first sixth of every arrow. A tempo with a fade of its
+        // own fades it in over that many frames as it sets off and out as it lands, and keeps it whole between.
+        const fade = tempo.travelFade;
+        const shown =
+          fade > 0 ? Math.min(hop === 0 ? clamp01((frame - hopStart + 1) / fade) : 1, finalHop ? clamp01((arrival - frame) / fade) : 1) : Math.min(1, raw * 6);
         packets.push({
           key: `${stepIndex}-${k}-${hop}`,
           from,
           to,
-          t: easeInOut(raw),
+          t: tempo.travel === 'linear' ? raw : easeInOut(raw),
           color: lost && raw > 0.6 ? theme.fail : color,
           label: k === 0 ? label : undefined,
-          opacity: Math.min(1, raw * 6) * (lost ? 1 - clamp01((raw - 0.75) * 4) : 1),
+          opacity: shown * (lost ? 1 - clamp01((raw - 0.75) * 4) : 1),
         });
       }
       const key = findEdge(from, to);
@@ -340,13 +381,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         for (const note of notes) note.end = Math.min(note.end, s.frame);
         break;
       case 'pulse':
-        for (const ref of s.ids) addPulse(refKey(ref), bell(frame, s.frame, 26));
+        for (const ref of s.ids) addPulse(refKey(ref), swell(frame, s.frame, tempo.pulse));
         break;
       case 'fail':
       case 'recover':
         break; // handled through failEvents
       case 'badge':
-        badges.set(s.id, {text: s.text, color: s.color ? COLOR_HEX[s.color] : null, frame: s.frame});
+        badges.set(s.id, {text: s.text, color: s.color ? COLOR_HEX[s.color] : null, frame: s.frame, ...(s.count ? {count: s.count} : {})});
         break;
       case 'set':
         overrides.set(s.id, {
@@ -418,7 +459,10 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       dim: spanStrength(dims.get(node.id), frame),
       pulse: clamp01((pulses.get(node.id) ?? 0) + (event && !event.down ? bell(frame, event.frame, 24) : 0)),
       changed: override ? bell(frame, override.frame, 22) : 0,
-      badge: badge && badge.text !== '' ? {text: badge.text, color: badge.color ?? color, appear: pop(frame, badge.frame)} : null,
+      badge:
+        badge && badge.text !== ''
+          ? {text: badge.text, color: badge.color ?? color, appear: pop(frame, badge.frame), ...(badge.count ? {says: countText(badge.count, frame - badge.frame, tempo.count)} : {})}
+          : null,
       rows: (rows.get(node.id) ?? []).slice(-3).map((row) => ({text: row.text, appear: pop(frame, row.frame)})),
       mark: marks.get(node.id) ?? null,
     };
@@ -433,7 +477,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     // An arrow is drawn once it is shown and both of its boxes are there; hiding it removes it at once.
     if (line.since !== undefined && line.leaving === undefined && fromStart !== undefined && toStart !== undefined) {
       const start = Math.max(line.since, fromStart + 5, toStart + 5);
-      draw = easeOut(ramp(frame, start, 14));
+      draw = easeOut(ramp(frame, start, tempo.draw));
     }
     const glow = glows.get(key);
     const activity = edgeActivity.get(key);

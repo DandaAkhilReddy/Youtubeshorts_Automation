@@ -139,7 +139,7 @@ export type NodeCardProps = {
   dim?: number;
   pulse?: number;
   changed?: number;
-  badge?: {text: string; color: string; appear: number} | null;
+  badge?: {text: string; color: string; appear: number; says?: string} | null;
   rows?: Array<{text: string; appear: number}>;
   /**
    * Every row the box stores, shown yet or not, in this scene and in every scene that draws its picture with this one:
@@ -284,7 +284,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
       ) : null}
 
       {badge && badge.appear > 0.01 ? (
-        <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} color={badge.color} appear={badge.appear} dim={dim} seed={seedOf(`${id ?? label} ${badge.text}`)} />
+        <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} says={badge.says} color={badge.color} appear={badge.appear} dim={dim} seed={seedOf(`${id ?? label} ${badge.text}`)} />
       ) : null}
 
       {rows.length > 0 ? (

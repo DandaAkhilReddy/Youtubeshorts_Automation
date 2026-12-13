@@ -420,17 +420,131 @@ export const partSchema = z.strictObject({
   title: z.string().min(1).max(22),
 });
 
+// The pictures only a 3-minute Short has. None of them is in `visualSchema`: a 59-second storyboard cannot use one.
+
 /**
- * What a scene of a version 2 storyboard may draw: today, the four pictures of version 1.
- *
- * THE SEAM FOR NEW PICTURES. A picture only the 3-minute Short has (a board of the parts, a panel of code) is added
- * here, as one more schema of this union, and nowhere in version 1: `visualSchema`, `Visual` and the 59-second
- * storyboards stay as they are. Everything that handles a scene of either version takes `AnyVisual`, so the
- * compiler then names each place that has to learn the new picture: `resolveVisual` (src/core/resolve.ts), the
- * checks of its references and `sceneCueRefs` (src/core/validate.ts), its layout and lint (src/video/lint.ts) and
- * the scene that draws it (src/video/scenes/SceneVisual.tsx).
+ * A number on a box that counts up while it is watched (requests served, tokens used, tools found). It is written
+ * where a badge is, and replaces the badge of its box.
  */
-export const visualV2Schema = z.discriminatedUnion('type', [diagramVisualSchema, sequenceVisualSchema, ringVisualSchema, logVisualSchema]);
+export const countStepSchema = step('count', {
+  id: idSchema,
+  /** Where the count ends. */
+  to: z.number().int().min(0).max(999999),
+  /** Where it starts: 0 unless given. */
+  from: z.number().int().min(0).max(999999).optional(),
+  /** Written straight after the number: "ms", "%", "/s", "x". */
+  unit: z.string().max(4).optional(),
+  color: colorSchema.optional(),
+});
+
+/** The steps of a diagram in a 3-minute Short: those of version 1, and `count`. */
+export const diagramStepV2Schema = z.discriminatedUnion('do', [...diagramStepSchema.options, countStepSchema]);
+
+/** A diagram in a 3-minute Short: the diagram of version 1, which may count, and which is built as it is explained. */
+export const diagramVisualV2Schema = z.strictObject({
+  ...diagramVisualSchema.shape,
+  /**
+   * Whether the picture is built as it is explained: nothing is on the stage until a step names it (a `show`, a
+   * message, a highlight, a badge), and what the scene before left standing in the same picture stays. Left out, a
+   * `teach` scene is built and any other scene shows its whole picture at once; `false` shows a `teach` scene's
+   * picture at once too.
+   */
+  build: z.boolean().optional(),
+  steps: z.array(diagramStepV2Schema).max(18).optional(),
+});
+
+/** One or more line numbers of a listing, counted from 1. */
+const lineNumbersSchema = z.array(z.number().int().min(1).max(8));
+
+/**
+ * The parts of the video on cards, one under the other: its number, its title from `parts`, and a few words about
+ * it. Each card is drawn in on its cue, and a highlighter is then pulled over the titles.
+ */
+export const agendaVisualSchema = z.strictObject({
+  type: z.literal('agenda'),
+  /** One card for each part, in the order of `parts`. */
+  cards: z
+    .array(
+      z.strictObject({
+        part: idSchema,
+        /** When the card is drawn in: about a second after the one before it. */
+        at: atSchema,
+        /** One to three plain words under the title. */
+        tag: z.string().min(1).max(20).optional(),
+        /** When the tag is written, for a card that is talked about for a while. Left out, straight after the title. */
+        tagAt: atSchema.optional(),
+      }),
+    )
+    .min(2)
+    .max(4),
+  /** When the highlighter is pulled over the cards. Left out, straight after the last card is drawn. */
+  sweep: atSchema.optional(),
+});
+
+/**
+ * The same cards at the end of the video. They are all drawn in as the scene starts; each is then ticked on its
+ * cue, and what to remember of it is written on it.
+ */
+export const recapVisualSchema = z.strictObject({
+  type: z.literal('recap'),
+  /** One card for each part, in the order of `parts`. */
+  cards: z
+    .array(
+      z.strictObject({
+        part: idSchema,
+        /** When the card is ticked. */
+        at: atSchema,
+        /** What to remember of the part, in a few plain words. */
+        takeaway: z.string().min(1).max(30),
+        /** When the takeaway is written, if not with the tick: as it is said, with the tick to close the sentence, or after it. */
+        takeawayAt: atSchema.optional(),
+      }),
+    )
+    .min(2)
+    .max(4),
+});
+
+export const codeStepSchema = z.discriminatedUnion('do', [
+  /** Write these lines of the listing in. */
+  step('show', {lines: lineNumbersSchema.min(1).max(8)}),
+  /** Pull the highlighter band over these lines; it moves there from where it was. No lines takes it off. */
+  step('mark', {lines: lineNumbersSchema.max(8)}),
+  /** A short callout in the strip under the panel. */
+  step('note', {text: z.string().min(1).max(36), color: colorSchema.optional()}),
+]);
+
+/** A panel of code: a few short lines that are written in as they are explained, with a highlighter band over the ones being talked about. */
+export const codeVisualSchema = z.strictObject({
+  type: z.literal('code'),
+  /** What the listing is, on the tab of the panel: a file name, a command, a format. */
+  title: z.string().min(1).max(24),
+  /** The listing, top to bottom, with its indentation. An empty string is a blank line. */
+  lines: z.array(z.string().max(34)).min(1).max(8),
+  steps: z.array(codeStepSchema).max(18).optional(),
+});
+
+/**
+ * What a scene of a version 2 storyboard may draw: the four pictures of version 1 (its diagram with `count` and
+ * `build`), and three of its own: the `agenda` and the `recap` of its parts, and a panel of `code`.
+ *
+ * THE SEAM FOR NEW PICTURES. A picture only the 3-minute Short has is added here, as one more schema of this union,
+ * and nowhere in version 1: `visualSchema`, `Visual` and the 59-second storyboards stay as they are. Everything
+ * that handles a scene of either version takes `AnyVisual`, so the compiler then names each place that has to learn
+ * the new picture: `resolveVisual` (src/core/resolve.ts), the checks of its references and `cuedOf` (below), its
+ * layout and lint (src/video/lint.ts) and the scene that draws it (src/video/scenes/SceneVisual.tsx).
+ */
+export const visualV2Schema = z.discriminatedUnion('type', [
+  diagramVisualV2Schema,
+  sequenceVisualSchema,
+  ringVisualSchema,
+  logVisualSchema,
+  agendaVisualSchema,
+  recapVisualSchema,
+  codeVisualSchema,
+]);
+
+/** The pictures of a version 2 storyboard, by name. */
+export const VISUAL_V2_TYPES = ['diagram', 'sequence', 'ring', 'log', 'agenda', 'recap', 'code'] as const;
 
 export const sceneV2Schema = z.strictObject({
   id: idSchema,
@@ -461,6 +575,13 @@ export type StoryboardV2 = z.infer<typeof storyboardV2Schema>;
 export type SceneV2 = z.infer<typeof sceneV2Schema>;
 export type VisualV2 = z.infer<typeof visualV2Schema>;
 export type Part = z.infer<typeof partSchema>;
+export type DiagramVisualV2 = z.infer<typeof diagramVisualV2Schema>;
+export type DiagramStepV2 = z.infer<typeof diagramStepV2Schema>;
+export type CountStep = z.infer<typeof countStepSchema>;
+export type AgendaVisual = z.infer<typeof agendaVisualSchema>;
+export type RecapVisual = z.infer<typeof recapVisualSchema>;
+export type CodeVisual = z.infer<typeof codeVisualSchema>;
+export type CodeStep = z.infer<typeof codeStepSchema>;
 
 /** A storyboard, a scene or a picture of either version: what the code that both formats share is written for. */
 export type AnyStoryboard = Storyboard | StoryboardV2;
@@ -469,6 +590,32 @@ export type AnyVisual = Visual | VisualV2;
 
 /** The storyboard a format is written as: version 2 for the 3-minute Short, version 1 for the 59-second one. */
 export type StoryboardOf<F extends FormatId> = F extends 'short3' ? StoryboardV2 : Storyboard;
+
+/**
+ * Everything in a picture that happens on a cue: the steps of a diagram, a ring, a log or a panel of code and the
+ * messages of a sequence, in the order they are written; of an agenda or a recap its cards, then the tags or the
+ * takeaways that have a cue of their own, then the sweep over an agenda. `path` is where it is in the visual, for a
+ * message about it. A resolved step says its place in this list (`listed`).
+ */
+export function cuedOf(visual: AnyVisual): Array<{at: string; path: string}> {
+  switch (visual.type) {
+    case 'sequence':
+      return visual.messages.map((message, index) => ({at: message.at, path: `messages[${index}]`}));
+    case 'agenda':
+      return [
+        ...visual.cards.map((card, index) => ({at: card.at, path: `cards[${index}]`})),
+        ...visual.cards.flatMap((card, index) => (card.tagAt !== undefined ? [{at: card.tagAt, path: `cards[${index}].tagAt`}] : [])),
+        ...(visual.sweep !== undefined ? [{at: visual.sweep, path: 'sweep'}] : []),
+      ];
+    case 'recap':
+      return [
+        ...visual.cards.map((card, index) => ({at: card.at, path: `cards[${index}]`})),
+        ...visual.cards.flatMap((card, index) => (card.takeawayAt !== undefined ? [{at: card.takeawayAt, path: `cards[${index}].takeawayAt`}] : [])),
+      ];
+    default:
+      return (visual.steps ?? []).map((entry, index) => ({at: entry.at, path: `steps[${index}]`}));
+  }
+}
 
 /** The format a storyboard's video is made in: the one it names, or the 59-second Short for version 1, which names none. */
 export const formatIdOf = (storyboard: {schemaVersion: 1 | 2; format?: FormatId}): FormatId => storyboard.format ?? 'short59';

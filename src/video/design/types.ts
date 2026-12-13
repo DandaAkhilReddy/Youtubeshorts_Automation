@@ -148,8 +148,13 @@ export type SequenceLabelProps = {
   seed: number;
 };
 
-/** The badge on a card's top right corner (`badgeBox`), in the card's own coordinates. */
-export type BadgeProps = {box: Box; text: string; color: string; appear: number; dim: number; seed: number};
+/**
+ * The badge on a card's top right corner (`badgeBox`), in the card's own coordinates. While a number counts up on
+ * it, `says` is what it reads at this frame: as long as `text`, which is what it ends on and what its box was
+ * measured for. A design writes a badge that counts in the technical font, in which every figure is as wide as
+ * every other, so that the figures stand still while they change.
+ */
+export type BadgeProps = {box: Box; text: string; says?: string; color: string; appear: number; dim: number; seed: number};
 
 /** The rows of data a card stores, each in its own box under the card (`dataRowBox`), in the card's own coordinates. */
 export type DataRowsProps = {
@@ -270,6 +275,72 @@ export type ReadPointerProps = {
  */
 export type LaneNameProps = {w: number; h: number; failed: number; seed: number; children: React.ReactNode};
 
+// The pictures only a 3-minute Short draws: the cards of its agenda and its recap, and a panel of code. Each is
+// handed its place in px of the frame, worked out by the scene from its layout (scenes/cards, scenes/code), and how
+// far in it is from the scene's state. HTML.
+
+/**
+ * A line of text on a card: what it says, where it starts, the middle of its line, and the width it was measured at
+ * `size` in the label font. A design may write it in a face of its own, never wider than that.
+ */
+export type CardLineProps = {text: string; x: number; cy: number; width: number; size: number};
+
+/**
+ * One card of an agenda or a recap, for one part of the video, filling `box`: the part's number in the square
+ * `ring`, its title, a second line under the title when it has one (the tag of an agenda card, what to remember on
+ * a recap card), and on a recap card a tick in the square `tick`.
+ */
+export type PartCardProps = {
+  box: Box;
+  ring: Box;
+  tick: Box | null;
+  number: string;
+  title: CardLineProps;
+  second: CardLineProps | null;
+  /** Every title and every second line of the stack: a design sets each kind alike on all its cards. */
+  alike: {titles: readonly string[]; seconds: readonly string[]};
+  /** 0 to 1: how much of the card's outline is drawn. */
+  draw: number;
+  /** 0 to 1: how far its number and title are written in, and its second line. */
+  write: number;
+  secondShown: number;
+  /** 0 to 1: how far a highlighter has been pulled across its title. */
+  sweep: number;
+  /** 0 to 1: how much of its tick is drawn. */
+  ticked: number;
+  /** How strong the card is, up to 1: a recap card waits quietly until it is ticked. */
+  strength: number;
+  /** The colour that leads in the video: its number is written in it. */
+  accent: string;
+  seed: number;
+};
+
+/**
+ * The panel a listing of code is written on, filling `box`, with the tab that names it standing on its top edge in
+ * `tab`: the title was measured at `titleSize` in the technical font.
+ */
+export type CodePanelProps = {
+  box: Box;
+  tab: Box;
+  title: string;
+  titleSize: number;
+  /** 0 to 1: how much of the panel is drawn. */
+  draw: number;
+  /** The colour that leads in the video: the tab is in it. */
+  accent: string;
+  seed: number;
+};
+
+/** The highlighter band over the lines being talked about, filling `box`: pulled across from the left (`pull`), and `shown` of its strength. */
+export type CodeBandProps = {box: Box; pull: number; shown: number; seed: number};
+
+/**
+ * One line of the listing, starting at `x` in the row `box`: set in the technical font at `size`, in which every
+ * character is as wide as every other, so that the lines stay aligned as they were written. `shown` is how far it
+ * is written in, from its first character.
+ */
+export type CodeLineProps = {box: Box; x: number; text: string; size: number; shown: number; seed: number};
+
 /** The channel's second mark (`brand.footer`), written in the line at the bottom of the frame (`FOOTER` in theme.ts). HTML. */
 export type FooterProps = {text: string};
 
@@ -350,4 +421,11 @@ export type Design = {
   CommitMarker: React.FC<CommitMarkerProps>;
   ReadPointer: React.FC<ReadPointerProps>;
   LaneName: React.FC<LaneNameProps>;
+
+  /** A card of the agenda or the recap of a 3-minute Short. */
+  PartCard: React.FC<PartCardProps>;
+  /** The panel of a code scene, the highlighter band over its lines, and one of its lines. */
+  CodePanel: React.FC<CodePanelProps>;
+  CodeBand: React.FC<CodeBandProps>;
+  CodeLine: React.FC<CodeLineProps>;
 };

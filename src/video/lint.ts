@@ -17,14 +17,27 @@
  */
 import {DEFAULT_BRAND} from '../core/brand';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
-import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedSequence, type ResolvedVisual} from '../core/resolve';
+import {
+  resolveStoryboard,
+  type AnyResolvedVisual,
+  type ResolvedAgenda,
+  type ResolvedCode,
+  type ResolvedDiagram,
+  type ResolvedLog,
+  type ResolvedRecap,
+  type ResolvedRing,
+  type ResolvedSequence,
+  type ResolvedVisual,
+} from '../core/resolve';
 import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
+import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
 import {NEAR_ENOUGH, sameBox, sameIcons, samePicture, sameTextSize} from './scenes/carry';
+import {CODE, layoutCode} from './scenes/code/layout';
 import {dataRowBox, edgeLabelBox, groupTitleBox, groupTitleWidth, layoutDiagram, nodeTexts, noteBox, storedRoom, type DiagramLayout} from './scenes/diagram/layout';
 import {
   SWELL_CAUSES,
@@ -40,9 +53,11 @@ import {
   type SwellCause,
 } from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
+import {computeDiagramState} from './scenes/diagram/state';
 import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
+import type {Tempo} from './templates';
 import {HEADER, STAGE, TYPE, type Rect} from './theme';
 
 type Add = (level: Issue['level'], path: string, message: string) => void;
@@ -709,6 +724,114 @@ function lintLog(visual: ResolvedLog, stage: Rect, path: string, add: Add): void
   }
 }
 
+/** How a list of things reads in a sentence about how many of them there are at most. */
+const atMost = (count: number, limit: number, one: string): string => `${plural(count, one)} at once, and a picture reads best with at most ${limit}`;
+
+/**
+ * The most a picture of a 3-minute Short holds at once and is still taken in at a glance, from the hand-drawn
+ * explainers the format was studied from: five boxes, one frame round a group of them, and four of the small things
+ * written over them (badges, stored rows, the labels of arrows and of messages, notes).
+ */
+export const DENSITY = {boxes: 5, frames: 1, chips: 4} as const;
+/** How far in something counts as on the stage: as in the overlap checks, more than half way. */
+const ON_STAGE = 0.6;
+
+type DensityReplay = {play: ScenePlay<ResolvedDiagram>; durationInFrames: number};
+
+/**
+ * How much is on the stage of a diagram at once, at its fullest moment in any language: boxes, group frames, and
+ * the small things written over them. Said once for each kind that passes `DENSITY`, as a warning: a crowded
+ * picture is still correct, it is only harder to follow.
+ */
+function lintDensity(replays: readonly DensityReplay[], tempo: Tempo | undefined, path: string, add: Add): void {
+  const most = {boxes: 0, frames: 0, chips: 0};
+  for (const {play, durationInFrames} of replays) {
+    const {visual} = play;
+    const labelled = new Set((visual.edges ?? []).filter((edge) => edge.label !== undefined).map((edge) => `${edge.from}>${edge.to}`));
+    const options = {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo};
+    // Every third frame: nothing comes and goes faster than that.
+    for (let frame = play.early; frame < play.early + durationInFrames; frame += 3) {
+      const state = computeDiagramState(visual, frame, options);
+      const there = state.nodes.filter((node) => node.appear >= ON_STAGE);
+      const chips =
+        there.reduce((sum, node) => sum + (node.badge && node.badge.appear >= ON_STAGE ? 1 : 0) + node.rows.filter((row) => row.appear >= ON_STAGE).length, 0) +
+        state.edges.filter((edge) => labelled.has(edge.key) && edge.opacity * edge.draw >= ON_STAGE).length +
+        state.notes.filter((note) => note.appear >= ON_STAGE).length +
+        state.packets.filter((packet) => packet.label !== undefined && packet.opacity >= ON_STAGE).length;
+      most.boxes = Math.max(most.boxes, there.length);
+      most.frames = Math.max(most.frames, state.groups.filter((group) => group.appear >= ON_STAGE).length);
+      most.chips = Math.max(most.chips, chips);
+    }
+  }
+  if (most.boxes > DENSITY.boxes) {
+    add('warning', `${path}.rows`, `this scene shows ${atMost(most.boxes, DENSITY.boxes, 'box')}. Hide the boxes this scene does not talk about (a "hide" step at "@start"), or split the picture over two scenes.`);
+  }
+  if (most.frames > DENSITY.frames) {
+    add('warning', `${path}.groups`, `this scene shows ${atMost(most.frames, DENSITY.frames, 'group frame')}. Keep the frame the scene is about and drop the other, or show them in turn.`);
+  }
+  if (most.chips > DENSITY.chips) {
+    add(
+      'warning',
+      `${path}.steps`,
+      `this scene shows ${atMost(most.chips, DENSITY.chips, 'badge, stored row, label or note')}. Take some off before more are added (a badge with empty text removes it), or leave the labels off arrows the narration already names.`,
+    );
+  }
+}
+
+/**
+ * The cards of an agenda or a recap. Every title is set at one size and every second line at another, each the
+ * size at which the longest of them fits its card, so one long title makes all of them small.
+ */
+function lintCards(visual: ResolvedAgenda | ResolvedRecap, stage: Rect, path: string, add: Add): void {
+  const layout = layoutCards(visual, stage);
+  const longest = (texts: readonly string[]): string => texts.reduce((a, b) => (textWidth(a, 1) >= textWidth(b, 1) ? a : b), '');
+  if (layout.titleSize < CARDS_LEAST.title) {
+    const title = longest(visual.cards.map((card) => card.title));
+    add(
+      'warning',
+      `${path}.cards`,
+      `the titles of the parts are written at ${Math.round(layout.titleSize)} px on these cards, because ${quote(title)} has so little room. Shorten that part's title to about ${plural(roomFor(title, layout.room, CARDS_LEAST.title, 'latin'), 'character')}.`,
+    );
+  }
+  const seconds = visual.cards.flatMap((card) => ('takeaway' in card ? [card.takeaway] : card.tag !== undefined ? [card.tag] : []));
+  if (seconds.length > 0 && layout.secondSize < CARDS_LEAST.second) {
+    const text = longest(seconds);
+    const index = visual.cards.findIndex((card) => ('takeaway' in card ? card.takeaway : card.tag) === text);
+    add(
+      'warning',
+      `${path}.cards[${Math.max(0, index)}]`,
+      `${visual.type === 'recap' ? 'what to remember' : 'the tags'} on these cards ${visual.type === 'recap' ? 'is' : 'are'} written at ${Math.round(layout.secondSize)} px, because ${quote(text)} has so little room. Shorten it to about ${plural(roomFor(text, layout.room, CARDS_LEAST.second, 'latin'), 'character')}.`,
+    );
+  }
+  const stack = layout.cards[layout.cards.length - 1]!.box.cy + layout.cards[0]!.box.h / 2 - (layout.cards[0]!.box.cy - layout.cards[0]!.box.h / 2);
+  if (stack > stage.height + 0.5 || layout.cards[0]!.box.h < CARDS.height * 0.7) {
+    add('error', `${path}.cards`, `${plural(visual.cards.length, 'card')} do not fit the stage at a size that can be read. Use fewer parts.`);
+  }
+}
+
+/** A panel of code: every line has to fit the panel at the size the listing is set, and the panel the stage. */
+function lintCode(visual: ResolvedCode, stage: Rect, path: string, add: Add): void {
+  const layout = layoutCode(visual, stage);
+  const inner = layout.panel.w - 2 * CODE.padX;
+  const fits = Math.floor(inner / textWidth('x', layout.fontSize, 'mono'));
+  visual.lines.forEach((line, index) => {
+    if (textWidth(line, layout.fontSize, 'mono') > inner + 0.01) {
+      add('error', `${path}.lines[${index}]`, `this line of code is too long for the panel: ${plural(fits, 'character')} fit on a line. Break it into two lines, or shorten its names.`);
+    }
+  });
+  const top = Math.min(layout.tab.cy - layout.tab.h / 2, layout.panel.cy - layout.panel.h / 2);
+  if (top < stage.y - 0.5 || layout.panel.cy + layout.panel.h / 2 > stage.y + stage.height + 0.5) {
+    add('error', `${path}.lines`, `${plural(visual.lines.length, 'line')} of code do not fit the stage. Show fewer lines at once.`);
+  }
+  for (const step of visual.steps) {
+    if (step.do !== 'note') continue;
+    const note = noteBox(step.text, undefined, stage);
+    if (note.cx - note.w / 2 < stage.x - SLACK || note.cx + note.w / 2 > right(stage) + SLACK) {
+      add('warning', `${path}.steps[${step.listed ?? visual.steps.indexOf(step)}]`, `the note ${quote(step.text)} is wider than the strip under the panel. Shorten it.`);
+    }
+  }
+}
+
 export type LintOptions = {
   /**
    * Check when things happen against this timing, for its language alone. Without
@@ -727,6 +850,12 @@ export type LintOptions = {
    * timing goes by. Without it every voice speaks at its language's rate.
    */
   pace?: PaceOf;
+  /**
+   * The tempo the video is drawn at (`tempoOf` in theme.ts, for the channel's look and the storyboard's format):
+   * the scenes are played through at it, as the renderer plays them. Without it, the steady tempo of a 59-second
+   * Short, which is the tempo of every one of them.
+   */
+  tempo?: Tempo;
 };
 
 /** Where in its scene a path such as `scenes[2].visual.steps[4]` points, as a number to sort by. */
@@ -783,8 +912,10 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
           const {visual, durationInFrames} = inLanguage[index]!;
           if (visual.type !== 'diagram') return [];
           const play = playScene(visual, durationInFrames, role);
-          return [{language: timings[which]!.language, play, overlaps: sceneOverlaps({play, durationInFrames, layout, stage, clashes})}];
+          return [{language: timings[which]!.language, play, durationInFrames, overlaps: sceneOverlaps({play, durationInFrames, layout, stage, clashes, tempo: options.tempo})}];
         });
+        // A 3-minute Short is watched for three minutes: its pictures are held to the few things a viewer can take in at once.
+        if (storyboard.schemaVersion === 2) lintDensity(replays, options.tempo, path, add);
         // What a box that swells does to a badge on it, or to a label passing it, depends on when things happen: how
         // large the box is drawn while they are there, and what draws it larger. Take the most of all languages, so
         // that the same problem is said once, in the same words, and the advice works in every language.
@@ -815,6 +946,13 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
       case 'log':
         lintLog(scene.visual, stage, path, add);
         break;
+      case 'agenda':
+      case 'recap':
+        lintCards(scene.visual, stage, path, add);
+        break;
+      case 'code':
+        lintCode(scene.visual, stage, path, add);
+        break;
     }
   });
 
@@ -836,12 +974,18 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
 }
 
 /** What each kind of scene is made of, as its author thinks of it. */
-const CAST: Record<ResolvedVisual['type'], string> = {diagram: 'boxes', sequence: 'actors', ring: 'ring nodes', log: 'lanes'};
+const CAST: Record<AnyResolvedVisual['type'], string> = {diagram: 'boxes', sequence: 'actors', ring: 'ring nodes', log: 'lanes', agenda: 'cards', recap: 'cards', code: 'listing'};
 
 /** Whether two scenes declare the same things in the same places, which is how an author asks for a picture to carry on. */
-function sameCast(before: ResolvedVisual, visual: ResolvedVisual): boolean {
-  const cast = (v: ResolvedVisual): string => {
+function sameCast(before: AnyResolvedVisual, visual: AnyResolvedVisual): boolean {
+  const cast = (v: AnyResolvedVisual): string | null => {
     switch (v.type) {
+      case 'code':
+        return JSON.stringify([v.title, v.lines]);
+      case 'agenda':
+      case 'recap':
+        // A list of cards is drawn from its start every time: it is never meant to carry on.
+        return null;
       case 'diagram':
         return JSON.stringify([v.layout ?? 'rows', v.rows, (v.groups ?? []).map((group) => [group.id, group.members])]);
       case 'sequence':
@@ -852,7 +996,8 @@ function sameCast(before: ResolvedVisual, visual: ResolvedVisual): boolean {
         return JSON.stringify(v.lanes.map((lane) => lane.id));
     }
   };
-  return before.type === visual.type && cast(before) === cast(visual);
+  const first = cast(before);
+  return before.type === visual.type && first !== null && first === cast(visual);
 }
 
 type Reason = {why: string; fix: string | null};
@@ -907,8 +1052,13 @@ function cardsMoved(cards: ReadonlyArray<{name: string; now: Box; was: Box}>, al
  * be done: a scene that stores more rows than the scene before needs room for
  * them that the scene before did not keep.
  */
-function whyRebuilt(before: ResolvedVisual, visual: ResolvedVisual, stage: Rect): Reason | null {
+function whyRebuilt(before: AnyResolvedVisual, visual: AnyResolvedVisual, stage: Rect): Reason | null {
   switch (visual.type) {
+    case 'agenda':
+    case 'recap':
+    case 'code':
+      // The same listing always carries on (carry.ts), and cards never do.
+      return null;
     case 'diagram':
       return before.type === 'diagram' ? whyDiagramRebuilt(before, visual, stage) : null;
     case 'sequence': {

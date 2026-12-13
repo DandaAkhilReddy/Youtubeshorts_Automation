@@ -195,10 +195,12 @@ function blend(a: string, b: string, t: number): string {
 }
 
 /** A badge: a dab of marker in its colour filling its box, the words written on it in white. */
-export const SketchBadge: React.FC<BadgeProps> = ({box, text, color, appear, dim, seed}) => {
+export const SketchBadge: React.FC<BadgeProps> = ({box, text, says, color, appear, dim, seed}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
-  const set = handSetting(text, BADGE.fontSize, 'mono', 700);
+  // A badge that counts is written as it was measured, in the technical font: handwritten figures are each their
+  // own width, and would shift about while they change.
+  const set: HandSetting = says === undefined ? handSetting(text, BADGE.fontSize, 'mono', 700) : {family: theme.fontMono, weight: 700, metrics: 'mono', size: BADGE.fontSize, hand: false};
   const grow = 0.85 + 0.15 * clamp01(appear);
   return (
     <svg
@@ -210,7 +212,7 @@ export const SketchBadge: React.FC<BadgeProps> = ({box, text, color, appear, dim
       {/* It grows into place about its middle, never past its box. */}
       <g transform={`translate(${(box.w / 2).toFixed(1)} ${(box.h / 2).toFixed(1)}) scale(${grow.toFixed(3)}) translate(${(-box.w / 2).toFixed(1)} ${(-box.h / 2).toFixed(1)})`}>
         <path d={sheet(box.w, box.h, seed, boil, box.h / 2)} fill={color} />
-        <Words text={text} cx={box.w / 2} cy={box.h / 2} set={set} color={theme.onColor} />
+        <Words text={says ?? text} cx={box.w / 2} cy={box.h / 2} set={set} color={theme.onColor} />
       </g>
     </svg>
   );

@@ -1,9 +1,12 @@
 import React, {useMemo} from 'react';
 import {Sequence, useCurrentFrame} from 'remotion';
-import type {ResolvedVisual} from '../../core/resolve';
+import {DEFAULT_BRAND} from '../../core/brand';
+import type {AnyResolvedVisual} from '../../core/resolve';
 import type {StripWindow} from '../kit/Callout';
-import type {Rect} from '../theme';
+import {accentColor, theme, type Rect} from '../theme';
 import type {Alike} from './alike';
+import {CardsScene} from './cards/CardsScene';
+import {CodeScene} from './code/CodeScene';
 import {DiagramScene} from './diagram/DiagramScene';
 import {LogScene} from './log/LogScene';
 import {playScene} from './play';
@@ -12,7 +15,7 @@ import {SequenceScene} from './sequence/SequenceScene';
 import {sceneFade} from './transition';
 
 export type SceneVisualProps = {
-  visual: ResolvedVisual;
+  visual: AnyResolvedVisual;
   /** Area of the frame the scene may draw in, in pixels. */
   stage: Rect;
   durationInFrames: number;
@@ -34,12 +37,19 @@ export type SceneVisualProps = {
    * scene's own: those of every scene that draws its picture (see alike.ts). The scene's own when left out.
    */
   alike?: Alike;
+  /**
+   * The colour the video leads with (`accentColor` of its brand): the cards of an agenda or a recap and the tab of
+   * a panel of code are drawn in it. The default brand's when left out.
+   */
+  accent?: string;
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent}) => {
   const frame = useCurrentFrame();
-  const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues});
+  // How long a change of picture takes is part of the look's tempo, read while drawing like the rest of the look.
+  const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues}, theme.tempo.change);
+  const lead = accent ?? accentColor(DEFAULT_BRAND.accent);
   const {visual: shown, early, entranceLead, sceneFrames} = useMemo(() => playScene(visual, durationInFrames, {isFirst, isLast, carried}), [visual, durationInFrames, isFirst, isLast, carried]);
   // The strip's windows are in the scene's frames; what is drawn counts in the frames of the visual it draws.
   const busy = useMemo(() => (early > 0 ? stripBusy?.map(([from, to]) => [from + early, to + early] as const) : stripBusy), [stripBusy, early]);
@@ -57,6 +67,13 @@ export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, duration
       break;
     case 'log':
       content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} />;
+      break;
+    case 'agenda':
+    case 'recap':
+      content = <CardsScene visual={shown} stage={stage} entranceLead={entranceLead} accent={lead} />;
+      break;
+    case 'code':
+      content = <CodeScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} accent={lead} />;
       break;
   }
   if (early > 0) {
