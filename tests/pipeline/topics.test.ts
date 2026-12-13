@@ -3,7 +3,27 @@ import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, onTestFinished} from 'vitest';
 import {configSchema, loadConfig} from '../../src/pipeline/config';
-import {episodeNumber, isCovered, isPublished, loadCurriculum, loadLedger, loadManualPosts, loadOwnVideos, nextTopic, saveLedger, saveOwnVideos, type Curriculum, type Ledger, type ManualPost} from '../../src/pipeline/topics';
+import {PATHS, ROOT, projectPaths} from '../../src/pipeline/paths';
+import {
+  episodeNumber,
+  episodeOf,
+  isCovered,
+  isPublished,
+  lessonEpisode,
+  lessonsSchema,
+  loadCurriculum,
+  loadLedger,
+  loadLessons,
+  loadManualPosts,
+  loadOwnVideos,
+  nextTopic,
+  saveLedger,
+  saveOwnVideos,
+  type Curriculum,
+  type Ledger,
+  type Lessons,
+  type ManualPost,
+} from '../../src/pipeline/topics';
 
 /** A folder of this test's own, removed again when the test is over. */
 const scratchDir = (prefix: string): string => {
@@ -139,5 +159,125 @@ describe('config', () => {
   it('rejects unknown settings instead of ignoring a typo', () => {
     const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as Record<string, unknown>;
     expect(configSchema.safeParse({...raw, privacystatus: 'public'}).success).toBe(false);
+  });
+});
+
+describe('the lessons of the 3-minute series', () => {
+  const lessons: Lessons = {
+    lessons: [
+      {id: 'day-one', title: 'Day one', topics: ['alpha', 'beta', 'gamma']},
+      {id: 'day-two', title: 'Day two', topics: ['delta', 'epsilon', 'zeta']},
+    ],
+  };
+  const write = (content: unknown): string => {
+    const file = path.join(scratchDir('yts-lessons-'), 'lessons.json');
+    fs.writeFileSync(file, JSON.stringify(content));
+    return file;
+  };
+
+  it('number a topic by its place in the lessons\' topics laid end to end, from 1', () => {
+    expect(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta'].map((id) => lessonEpisode(lessons, id))).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('give a topic no lesson lists no number', () => {
+    expect(lessonEpisode(lessons, 'load-balancing')).toBeNull();
+    expect(lessonEpisode(lessons, 'day-one')).toBeNull();
+  });
+
+  it('are days of exactly three topics, each with an id and a title', () => {
+    expect(lessonsSchema.safeParse(lessons).success).toBe(true);
+    const day = lessons.lessons[0]!;
+    for (const broken of [
+      {lessons: []},
+      {lessons: [{...day, topics: ['alpha', 'beta']}]},
+      {lessons: [{...day, topics: ['alpha', 'beta', 'gamma', 'delta']}]},
+      {lessons: [{...day, topics: ['alpha', 'beta', 'Not An Id']}]},
+      {lessons: [{...day, title: ''}]},
+      {lessons: [{id: day.id, topics: day.topics}]},
+      {lessons: [{...day, extra: true}]},
+      {series: 'x', lessons: lessons.lessons},
+    ]) {
+      expect(lessonsSchema.safeParse(broken).success, JSON.stringify(broken)).toBe(false);
+    }
+  });
+
+  it('are loaded from a file, which may list no lesson and no topic twice', () => {
+    expect(loadLessons(write(lessons))).toEqual(lessons);
+    expect(() => loadLessons(write({lessons: [lessons.lessons[0], {...lessons.lessons[1], id: 'day-one'}]}))).toThrow(/lists lesson "day-one" twice/);
+    expect(() => loadLessons(write({lessons: [lessons.lessons[0], {...lessons.lessons[1], topics: ['delta', 'alpha', 'zeta']}]}))).toThrow(/lists topic "alpha" twice/);
+    expect(() => loadLessons(write({lessons: [{id: 'day-one', title: 'Day one', topics: ['alpha']}]}))).toThrow(/content\/lessons\.json must look like .*exactly three topic ids/);
+  });
+
+  it('are the eight days the series starts with, 24 topics, "What is MCP?" first', () => {
+    const committed = loadLessons(path.join(ROOT, 'content', 'lessons.json'));
+    expect(committed.lessons.map((lesson) => [lesson.id, lesson.title])).toEqual([
+      ['mcp-big-picture', 'MCP, the big picture'],
+      ['mcp-on-the-wire', 'MCP on the wire'],
+      ['building-tools', 'Building tools'],
+      ['beyond-the-happy-path', 'Beyond the happy path'],
+      ['how-models-use-tools', 'How models use tools'],
+      ['trust-and-traces', 'Trust and traces'],
+      ['evals-for-tool-calls', 'Evals for tool calls'],
+      ['evals-in-practice', 'Evals in practice'],
+    ]);
+    expect(committed.lessons.flatMap((lesson) => lesson.topics)).toEqual([
+      'what-is-mcp',
+      'mcp-host-client-server',
+      'mcp-tool-call-flow',
+      'mcp-json-rpc',
+      'mcp-transports',
+      'mcp-initialize-handshake',
+      'mcp-tools-list',
+      'mcp-tool-schema',
+      'mcp-build-server',
+      'mcp-tool-errors',
+      'mcp-tools-resources-prompts',
+      'mcp-authorization',
+      'agent-loop',
+      'how-model-picks-tool',
+      'too-many-tools',
+      'tool-result-prompt-injection',
+      'tool-call-tracing',
+      'tool-call-evals',
+      'tool-selection-evals',
+      'tool-argument-evals',
+      'trajectory-evals',
+      'model-graded-evals',
+      'evals-fix-tool-descriptions',
+      'evals-in-ci',
+    ]);
+    expect(lessonEpisode(committed, 'what-is-mcp')).toBe(1);
+    expect(lessonEpisode(committed, 'mcp-json-rpc')).toBe(4);
+    expect(lessonEpisode(committed, 'evals-in-ci')).toBe(24);
+  });
+
+  it('number a 3-minute Short, and the curriculum a 59-second one: each series counts on its own', () => {
+    const root = scratchDir('yts-episodes-');
+    const before = {...PATHS};
+    Object.assign(PATHS, projectPaths(root));
+    onTestFinished(() => void Object.assign(PATHS, before));
+    // A project with neither list numbers nothing.
+    expect(episodeOf('second')).toBeNull();
+    expect(episodeOf('second', 'short3')).toBeNull();
+    fs.mkdirSync(path.join(root, 'content'), {recursive: true});
+    fs.writeFileSync(PATHS.curriculum, JSON.stringify({series: 'Test', topics: [topic('first'), topic('second'), topic('alpha')]}));
+    fs.writeFileSync(PATHS.lessons, JSON.stringify({lessons: [{id: 'day-one', title: 'Day one', topics: ['alpha', 'second', 'gamma']}]}));
+    // The same topic has one number in each series.
+    expect(episodeOf('second')).toBe(2);
+    expect(episodeOf('second', 'short59')).toBe(2);
+    expect(episodeOf('second', 'short3')).toBe(2);
+    expect(episodeOf('alpha')).toBe(3);
+    expect(episodeOf('alpha', 'short3')).toBe(1);
+    // A topic only the curriculum lists has no number as a 3-minute Short, and the other way round.
+    expect(episodeOf('first', 'short3')).toBeNull();
+    expect(episodeOf('gamma')).toBeNull();
+    expect(episodeOf('gamma', 'short3')).toBe(3);
+  });
+
+  it('leave the numbers of the 59-second series as they were', () => {
+    const committed = loadCurriculum(path.join(ROOT, 'content', 'curriculum.json'));
+    expect(episodeNumber(committed, committed.topics[0]!.id)).toBe(1);
+    expect(episodeNumber(committed, committed.topics[1]!.id)).toBe(2);
+    expect(episodeOf(committed.topics[1]!.id)).toBe(2);
   });
 });
