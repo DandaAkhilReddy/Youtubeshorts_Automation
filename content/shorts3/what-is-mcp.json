@@ -140,7 +140,7 @@
             ]
           },
           {
-            "at": "two",
+            "at": "conn",
             "do": "send",
             "path": [
               "chat",
@@ -158,16 +158,17 @@
           },
           {
             "at": "does",
-            "do": "pulse",
+            "do": "highlight",
             "ids": [
               "chat>db"
-            ]
+            ],
+            "color": "cyan"
           }
         ],
         "build": true
       },
       "narration": {
-        "en": "Why can your {app}AI chat app {write}write a {poem}poem, but not {find}find order forty two in your {db}database? {nothing}Nothing connects the {two}two. {mcp}MCP {does}does."
+        "en": "Why can your {app}AI chat app {write}write a {poem}poem, but not {find}find order forty two in your {db}database? {nothing}Nothing {conn}connects the two. {mcp}MCP {does}does."
       }
     },
     {
@@ -634,12 +635,13 @@
           },
           {
             "at": "those",
-            "do": "pulse",
+            "do": "highlight",
             "ids": [
               "chat>github",
               "chat>db",
               "chat>files"
-            ]
+            ],
+            "color": "blue"
           },
           {
             "at": "built",
@@ -673,6 +675,10 @@
             "id": "editor",
             "to": 3,
             "color": "blue"
+          },
+          {
+            "at": "apps",
+            "do": "clear"
           },
           {
             "at": "apps",
@@ -2176,6 +2182,13 @@
             ]
           },
           {
+            "at": "input",
+            "do": "mark",
+            "lines": [
+              3
+            ]
+          },
+          {
             "at": "number",
             "do": "show",
             "lines": [
@@ -2628,7 +2641,8 @@
           {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "hidden": true
           },
           {
             "id": "chat",
@@ -2647,32 +2661,20 @@
             "id": "db",
             "kind": "database",
             "label": "Orders DB",
-            "sub": "order 42"
+            "sub": "order 42",
+            "hidden": true
           }
         ],
         "edges": [],
         "steps": [
           {
             "at": "that",
-            "do": "highlight",
-            "ids": [
-              "you",
-              "db"
-            ],
-            "color": "green"
-          },
-          {
-            "at": "mcp",
-            "do": "pulse",
-            "ids": [
-              "you",
-              "db"
-            ]
+            "do": "clear"
           }
         ]
       },
       "narration": {
-        "en": "{that}That is {mcp}MCP. Subscribe to Doctor Agent Chains for one clear concept in every video."
+        "en": "{that}That is MCP. Subscribe to Doctor Agent Chains for one clear concept in every video."
       }
     }
   ],
