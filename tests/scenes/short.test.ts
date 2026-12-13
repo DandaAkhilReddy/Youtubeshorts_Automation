@@ -85,7 +85,9 @@ describe('the video, as Short draws it', () => {
     // A fingerprint of the markup of the whole video at these frames, taken before RenderProps had `subscribe` and the
     // brand had `footer`: a video that asks for no subscribe animation, or for an empty list of them, and a channel
     // with no footer, draw it unchanged. Update it only on purpose, as the design fingerprints in templates.test.ts.
-    const FINGERPRINT = 'bc9d57c6f3def692';
+    // It was bc9d57c6f3def692 while the header of an English video carried a language tag. Taking the tag off is the
+    // one thing that changed it: with the tag put back, this markup hashes to that again.
+    const FINGERPRINT = '03133031ff0ebe30';
     const storyboard = validateStoryboard(CARRIED).storyboard!;
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai'}, episode: 1});
     const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];
