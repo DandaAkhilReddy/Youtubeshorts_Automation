@@ -47,6 +47,8 @@ export const Short: React.FC<RenderProps> = (props) => {
   // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
   // comes, so that nothing shows through the card or pokes out round it.
   const covers = subscribe.filter((window) => window.size === 'full');
+  // The scenes that open a part of the video, or its recap: the first teach scene of each part, and the recap.
+  const opens = useMemo(() => partOpenings(props.scenes), [props.scenes]);
 
   return (
     <AbsoluteFill>
@@ -87,6 +89,7 @@ export const Short: React.FC<RenderProps> = (props) => {
               stripBusy={taken.map(([from, to]) => [from - scene.from, to - scene.from] as const)}
               accent={accent}
               {...coveredFrom(covers, scene.from, scene.durationInFrames)}
+              {...(opens[index] ? {newPart: true} : {})}
               {...runs[index]!}
             />
           </Sequence>
@@ -128,3 +131,18 @@ const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: strin
     />
   );
 };
+
+/**
+ * Which scenes open a new part of a video with parts: the first teach scene of each part, and the recap. The
+ * scene that asks for a subscription mid-way opens nothing, whether it names a part or not, and a video without
+ * roles (a 59-second Short) has no such scene.
+ */
+export function partOpenings(scenes: ReadonlyArray<{role?: string; part?: string}>): boolean[] {
+  let teaching: string | undefined;
+  return scenes.map((scene) => {
+    if (scene.role === 'recap') return true;
+    if (scene.role !== 'teach' || scene.part === teaching) return false;
+    teaching = scene.part;
+    return true;
+  });
+}

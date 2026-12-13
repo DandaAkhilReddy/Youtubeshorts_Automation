@@ -51,7 +51,7 @@ const Written: React.FC<{x: number; cy: number; text: string; set: HandSetting; 
   );
 };
 
-export const SketchPartCard: React.FC<PartCardProps> = ({box, ring, tick, number, title, second, alike, draw, write, secondShown, sweep, ticked, strength, accent, seed}) => {
+export const SketchPartCard: React.FC<PartCardProps> = ({box, ring, tick, number, title, second, alike, draw, write, secondShown, sweep, ticked, strength, whole, accent, seed}) => {
   const frame = useCurrentFrame();
   if (draw <= 0.001) return null;
   const boil = boilOf(frame);
@@ -75,7 +75,13 @@ export const SketchPartCard: React.FC<PartCardProps> = ({box, ring, tick, number
   const tickHalf = tick ? Math.min(tick.w, tick.h) / 2 : 0;
 
   return (
-    <svg width={box.w} height={box.h} viewBox={`0 0 ${box.w} ${box.h}`} style={{position: 'absolute', left, top, opacity: clamp01(strength)}}>
+    // On a board the card comes whole: it fades in and rises a little into its place, inside its own layer.
+    <svg
+      width={box.w}
+      height={box.h}
+      viewBox={`0 0 ${box.w} ${box.h}`}
+      style={{position: 'absolute', left, top, opacity: whole ? Number((clamp01(strength) * clamp01(whole.opacity)).toFixed(4)) : clamp01(strength), ...(whole && whole.rise > 0.0005 ? {transform: `translateY(${(whole.rise * box.h).toFixed(2)}px)`} : {})}}
+    >
       <path d={outline.d} fill="none" stroke={theme.line} strokeWidth={CARD_OUTLINE.width} strokeLinecap="round" strokeLinejoin="round" {...drawn(outline, draw)} />
       {write > 0.001 ? (
         <>
@@ -101,8 +107,21 @@ export const SketchPartCard: React.FC<PartCardProps> = ({box, ring, tick, number
         </svg>
       ) : null}
       <Written x={titleX} cy={titleY} text={title.text} set={titleSet} color={theme.text} shown={write} />
-      {second && secondSet ? <Written x={second.x - left} cy={second.cy - top} text={second.text} set={secondSet} color={theme.textDim} shown={secondShown} /> : null}
-      {tick && ticked > 0.001 ? (
+      {second && secondSet ? (
+        whole ? (
+          <g opacity={Number(clamp01(whole.second).toFixed(4))}>
+            <Written x={second.x - left} cy={second.cy - top} text={second.text} set={secondSet} color={theme.textDim} shown={secondShown} />
+          </g>
+        ) : (
+          <Written x={second.x - left} cy={second.cy - top} text={second.text} set={secondSet} color={theme.textDim} shown={secondShown} />
+        )
+      ) : null}
+      {tick && ticked > 0.001 && whole ? (
+        // On a board the tick is whole: it fades in and grows to its size about its middle, never past it.
+        <g transform={`translate(${(tick.cx - left).toFixed(1)} ${(tick.cy - top).toFixed(1)}) scale(${Math.min(1, whole.tick.scale).toFixed(4)}) translate(${(-tickHalf).toFixed(1)} ${(-tickHalf).toFixed(1)})`} opacity={Number(clamp01(whole.tick.opacity).toFixed(4))}>
+          <MarkInk type="ok" half={tickHalf} shown={1} color={theme.ok} ringWidth={TICK.ringWidth} arm={TICK.arm} ink={TICK.ink} seed={seed + 11} boil={boil} />
+        </g>
+      ) : tick && ticked > 0.001 ? (
         <g transform={`translate(${(tick.cx - left - tickHalf).toFixed(1)} ${(tick.cy - top - tickHalf).toFixed(1)})`}>
           <MarkInk type="ok" half={tickHalf} shown={clamp01(ticked)} color={theme.ok} ringWidth={TICK.ringWidth} arm={TICK.arm} ink={TICK.ink} seed={seed + 11} boil={boil} />
         </g>

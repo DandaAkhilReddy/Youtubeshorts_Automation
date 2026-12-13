@@ -9,7 +9,7 @@
 import {keyOf, namedBy, withEnds} from '../../../core/build';
 import type {Counting, ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName, NodeKind} from '../../../core/storyboard';
-import {bell, clamp01, cssEase, easeInOut, easeOut, pop, ramp, shake, swell} from '../../kit/anim';
+import {bell, clamp01, cssEase, easeIn, easeInOut, easeOut, pop, popAt, ramp, shake, swell} from '../../kit/anim';
 import {STEADY_TEMPO, type Tempo} from '../../templates';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
 import {EXIT_FRAMES} from '../transition';
@@ -48,13 +48,19 @@ export type NodeState = {
   glowColor: string;
   dim: number;
   pulse: number;
+  /**
+   * The ring of a `pulse` step on a board (`BoardMotion.ping`): how large it is against its size at rest, and how
+   * strong. Only a tempo with the motion of a board says it; the ring is then all a pulse draws.
+   */
+  ping?: {scale: number; strength: number};
   /** 0..1 flash right after a `set` changed the node. */
   changed: number;
   /**
    * The badge on the box. `text` is what it says, and what it is placed and sized for; while a number counts up on
-   * it, `says` is what it reads at this frame, as long as `text` (see `countText`).
+   * it, `says` is what it reads at this frame, as long as `text` (see `countText`). On a board `pop` is its size
+   * and its strength on this frame, which then stand in for `appear`.
    */
-  badge: {text: string; color: string; appear: number; says?: string} | null;
+  badge: {text: string; color: string; appear: number; says?: string; pop?: {scale: number; opacity: number}} | null;
   rows: Array<{text: string; appear: number}>;
   mark: {type: 'ok' | 'fail'; strength: number} | null;
 };
@@ -104,12 +110,12 @@ type Span = {start: number; end: number | null; color: string};
 
 const hex = (color: ColorName | undefined, fallback: string): string => (color ? COLOR_HEX[color] : fallback);
 
-/** Strength of a sticky effect that fades in at `start` and out at `end`. */
-const spanStrength = (span: Span | undefined, frame: number): number => {
+/** Strength of a sticky effect that fades in at `start` over `rise` frames and out at `end` over `fall`. */
+const spanStrength = (span: Span | undefined, frame: number, rise: number = FADE, fall: number = FADE): number => {
   if (!span || frame < span.start) return 0;
-  const rise = easeOut(ramp(frame, span.start, FADE));
-  const fall = span.end === null ? 1 : 1 - easeOut(ramp(frame, span.end, FADE));
-  return rise * fall;
+  const up = easeOut(ramp(frame, span.start, rise));
+  const down = span.end === null ? 1 : 1 - easeOut(ramp(frame, span.end, fall));
+  return up * down;
 };
 
 export const edgeKey = (from: string, to: string): string => `${from}>${to}`;
@@ -125,7 +131,16 @@ export type DiagramStateOptions = {
    * changes when a thing starts or where it ends up, only how it gets there.
    */
   tempo?: Tempo;
+  /**
+   * How long the arrow between two boxes is, in px, for a tempo whose messages keep one speed (`BoardMotion.travel`):
+   * the time a message takes then follows it. `hopLengths` in layout.ts makes it from a layout. Without it, or
+   * for boxes with no arrow between them, a message takes `HOP_FRAMES` an arrow.
+   */
+  hopLength?: (from: string, to: string) => number | undefined;
 };
+
+/** When each arrow of a message's way is crossed: frames after the message sets off that it starts, and frames it takes. */
+type Way = {starts: number[]; frames: number[]; total: number};
 
 /**
  * What a badge reads `elapsed` frames after its number started to count: the number on its way from `from` to `to`,
@@ -188,6 +203,52 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     const room = options.sceneFrames - LATE_RESERVE - stepFrame - (burst - 1) * BURST_STAGGER;
     return Math.max(MIN_HOP_FRAMES, Math.min(HOP_FRAMES, Math.floor(room / Math.max(1, hops))));
   };
+  const board = tempo.board;
+  /** A message has arrived this long before its scene ends: on a board, where a picture takes longer to leave, just ahead of that. */
+  const lateReserve = board ? Math.max(LATE_RESERVE, tempo.change.leave + 2) : LATE_RESERVE;
+  /** How far apart the messages of a burst of `count` set off: on a board a stream, closer when the scene is about to end. */
+  const burstGapOf = (stepFrame: number, hops: number, count: number): number => {
+    if (!board) return BURST_STAGGER;
+    if (options.sceneFrames === undefined || count < 2) return board.travel.burstGap;
+    const room = options.sceneFrames - lateReserve - stepFrame - hops * board.travel.least;
+    return Math.max(BURST_STAGGER, Math.min(board.travel.burstGap, Math.floor(room / (count - 1))));
+  };
+  /**
+   * When a message of this step crosses each arrow of its way. At the steady tempo every arrow takes the same
+   * time. On a board a message keeps one speed, so each arrow takes as long as it is; a message that turns back
+   * along the arrow it came by waits a moment first, as a reply does; and all of it is shortened alike when the
+   * scene is about to end.
+   */
+  const wayOf = (stepFrame: number, path: readonly string[], burst: number, gap: number): Way => {
+    const hops = path.length - 1;
+    let frames: number[];
+    let waits: number[];
+    if (!board) {
+      frames = Array.from({length: hops}, () => hopFramesOf(stepFrame, hops, burst));
+      waits = frames.map(() => 0);
+    } else {
+      frames = Array.from({length: hops}, (_, hop) => {
+        const length = options.hopLength?.(path[hop]!, path[hop + 1]!);
+        return length === undefined ? HOP_FRAMES : Math.max(board.travel.least, Math.min(board.travel.most, Math.round(length / board.travel.speed)));
+      });
+      waits = frames.map((_, hop) => (hop > 0 && path[hop + 1] === path[hop - 1] ? board.travel.replyGap : 0));
+      const all = frames.reduce((sum, each) => sum + each, 0) + waits.reduce((sum, each) => sum + each, 0);
+      const room = options.sceneFrames === undefined ? Infinity : options.sceneFrames - lateReserve - stepFrame - (burst - 1) * gap;
+      if (all > room) {
+        const share = Math.max(0, room) / all;
+        frames = frames.map((each) => Math.max(MIN_HOP_FRAMES, Math.floor(each * share)));
+        waits = waits.map((each) => Math.floor(each * share));
+      }
+    }
+    const starts: number[] = [];
+    let at = 0;
+    for (let hop = 0; hop < hops; hop++) {
+      at += waits[hop]!;
+      starts.push(at);
+      at += frames[hop]!;
+    }
+    return {starts, frames, total: at};
+  };
 
   // Everything that shows or hides a node, group or arrow, in the order it happens. Besides the
   // storyboard's own show and hide steps, a message shows whatever it is about to travel over.
@@ -249,9 +310,10 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     }
     const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
     for (const path of paths) {
-      const hopFrames = hopFramesOf(s.frame, path.length - 1, s.do === 'send' ? (s.count ?? 1) : 1);
+      const burst = s.do === 'send' ? (s.count ?? 1) : 1;
+      const way = wayOf(s.frame, path, burst, burstGapOf(s.frame, path.length - 1, burst));
       for (let hop = 0; hop < path.length - 1; hop++) {
-        const at = s.frame + hop * hopFrames - REVEAL_LEAD;
+        const at = s.frame + way.starts[hop]! - REVEAL_LEAD;
         const edge = findEdge(path[hop]!, path[hop + 1]!);
         for (const key of [path[hop]!, path[hop + 1]!, ...(edge ? [edge] : [])]) toggle(key, Math.max(at, entrance.get(key) ?? -Infinity), true);
       }
@@ -265,6 +327,18 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   const pulses = new Map<string, number>();
   const addPulse = (id: string, strength: number): void => {
     if (strength > 0) pulses.set(id, Math.max(pulses.get(id) ?? 0, strength));
+  };
+  /** The ring of a `pulse` step on a board, for each box that has one on this frame: the strongest, when two overlap. */
+  const pings = new Map<string, {scale: number; strength: number}>();
+  const addPing = (id: string, start: number): void => {
+    if (!board) return;
+    const {from, faint, close, hold, open, to} = board.ping;
+    const t = frame - start;
+    if (t < 0 || t >= close + hold + open) return;
+    const closing = easeOut(t / close);
+    const opening = easeIn((t - close - hold) / open);
+    const ring = t < close ? {scale: from + (1 - from) * closing, strength: faint + (1 - faint) * closing} : t < close + hold ? {scale: 1, strength: 1} : {scale: 1 + (to - 1) * opening, strength: 1 - opening};
+    if (ring.strength > (pings.get(id)?.strength ?? 0)) pings.set(id, ring);
   };
 
   // Failure timeline is needed for every frame, including the future, so that a
@@ -305,7 +379,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     k: number,
     path: string[],
     start: number,
-    hopFrames: number,
+    way: Way,
     color: string,
     label: string | undefined,
     outcome: 'ok' | 'fail' | undefined,
@@ -314,7 +388,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     for (let hop = 0; hop < path.length - 1; hop++) {
       const from = path[hop]!;
       const to = path[hop + 1]!;
-      const hopStart = start + hop * hopFrames;
+      const hopFrames = way.frames[hop]!;
+      const hopStart = start + way.starts[hop]!;
       const arrival = hopStart + hopFrames;
       const finalHop = hop === path.length - 2;
       const lost = isDownAt(to, arrival);
@@ -326,18 +401,22 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const fade = tempo.travelFade;
         const shown =
           fade > 0 ? Math.min(hop === 0 ? clamp01((frame - hopStart + 1) / fade) : 1, finalHop ? clamp01((arrival - frame) / fade) : 1) : Math.min(1, raw * 6);
+        // On a board it stops about its own length short of the box it is going to, where it fades out.
+        const length = board ? options.hopLength?.(from, to) : undefined;
+        const reach = length === undefined || !board ? 1 : 1 - Math.min(0.4, board.travel.short / Math.max(1, length));
         packets.push({
           key: `${stepIndex}-${k}-${hop}`,
           from,
           to,
-          t: tempo.travel === 'linear' ? raw : easeInOut(raw),
+          t: (tempo.travel === 'linear' ? raw : easeInOut(raw)) * reach,
           color: lost && raw > 0.6 ? theme.fail : color,
           label: k === 0 ? label : undefined,
           opacity: shown * (lost ? 1 - clamp01((raw - 0.75) * 4) : 1),
         });
       }
       const key = findEdge(from, to);
-      if (key) {
+      // On a board the arrow itself does not change while a message is on it.
+      if (key && !board) {
         const strength = frame < hopStart ? 0 : frame < arrival ? 1 : 1 - ramp(frame, arrival, 10);
         const current = edgeActivity.get(key);
         if (strength > (current?.strength ?? 0)) edgeActivity.set(key, {strength, color});
@@ -347,7 +426,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         if (strength > (marks.get(to)?.strength ?? 0)) marks.set(to, {type: 'fail', strength});
         return; // the message dies here
       }
-      addPulse(to, bell(frame, arrival - 1, 14));
+      // The box it reaches answers with its ring: on a board a moment after the message has gone, rising, holding and falling.
+      addPulse(to, board ? swell(frame, arrival + board.arrival.delay, board.arrival) : bell(frame, arrival - 1, 14));
       if (finalHop && isLast && outcome) {
         const strength = bell(frame, arrival, 30);
         if (strength > (marks.get(to)?.strength ?? 0)) marks.set(to, {type: outcome, strength});
@@ -381,7 +461,11 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         for (const note of notes) note.end = Math.min(note.end, s.frame);
         break;
       case 'pulse':
-        for (const ref of s.ids) addPulse(refKey(ref), swell(frame, s.frame, tempo.pulse));
+        for (const ref of s.ids) {
+          // On a board a box is pulsed with a ring that closes on it and opens again; a group still lights up.
+          if (board && nodeIndex.has(ref)) addPing(ref, s.frame);
+          else addPulse(refKey(ref), swell(frame, s.frame, tempo.pulse));
+        }
         break;
       case 'fail':
       case 'recover':
@@ -413,17 +497,17 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const source = visual.nodes[nodeIndex.get(s.path[0]!) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
         const count = s.count ?? 1;
-        const hopFrames = hopFramesOf(s.frame, s.path.length - 1, count);
+        const gap = burstGapOf(s.frame, s.path.length - 1, count);
+        const way = wayOf(s.frame, s.path, count, gap);
         for (let k = 0; k < count; k++) {
-          fly(stepIndex, k, s.path, s.frame + k * BURST_STAGGER, hopFrames, color, s.label, s.outcome, k === count - 1);
+          fly(stepIndex, k, s.path, s.frame + k * gap, way, color, s.label, s.outcome, k === count - 1);
         }
         break;
       }
       case 'broadcast': {
         const source = visual.nodes[nodeIndex.get(s.from) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
-        const hopFrames = hopFramesOf(s.frame, 1, 1);
-        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, hopFrames, color, k === 0 ? s.label : undefined, s.outcome, true));
+        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, wayOf(s.frame, [s.from, target], 1, 0), color, k === 0 ? s.label : undefined, s.outcome, true));
         // Every broadcast message carries the label, but it is drawn once to keep the frame calm.
         break;
       }
@@ -433,8 +517,24 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   const appearOf = (id: string): number => {
     const {since, leaving} = seen(id);
     if (since === undefined) return 0;
-    const shown = pop(frame, since);
+    // On a board a box is drawn in over the frames its outline takes, at the size it has; elsewhere it springs in.
+    const shown = board ? (frame < since ? 0 : Math.max(0.002, easeOut(ramp(frame, since, board.enter.outline)))) : pop(frame, since);
     return leaving === undefined ? shown : shown * (1 - easeOut(ramp(frame, leaving, FADE)));
+  };
+
+  // How long a highlight and a dimming take to come and go: 8 frames each way, and on a board what was measured.
+  const lit = (span: Span | undefined): number => (board ? spanStrength(span, frame, board.highlight.rise, board.highlight.fall) : spanStrength(span, frame));
+  const dimmed = (span: Span | undefined): number => (board ? spanStrength(span, frame, board.dim.frames, board.dim.frames) : spanStrength(span, frame));
+  /**
+   * How a badge is shown. It springs in, and a number on it counts from the frame it appears. On a board a badge
+   * pops in over seven frames, and one that counts fades in where it stands, at its size, and then starts to count.
+   */
+  const badgeAt = (badge: {frame: number; count?: Counting}): {appear: number; says?: string; pop?: {scale: number; opacity: number}} => {
+    const elapsed = frame - badge.frame;
+    if (!board) return {appear: pop(frame, badge.frame), ...(badge.count ? {says: countText(badge.count, elapsed, tempo.count)} : {})};
+    if (!badge.count) return {appear: clamp01((elapsed + 1) / 7), pop: popAt(elapsed, board.pop.overshoot)};
+    const shown = clamp01((elapsed + 1) / board.count.fade);
+    return {appear: shown, pop: {scale: 1, opacity: shown}, says: countText(badge.count, elapsed - board.count.fade, tempo.count)};
   };
 
   const nodes: NodeState[] = visual.nodes.map((node) => {
@@ -454,15 +554,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       appear: appearOf(node.id),
       failed,
       shake: event?.down ? shake(frame, event.frame) : 0,
-      glow: spanStrength(glow, frame),
+      glow: lit(glow),
       glowColor: glow?.color || color,
-      dim: spanStrength(dims.get(node.id), frame),
+      dim: dimmed(dims.get(node.id)),
       pulse: clamp01((pulses.get(node.id) ?? 0) + (event && !event.down ? bell(frame, event.frame, 24) : 0)),
+      ...(pings.has(node.id) ? {ping: pings.get(node.id)!} : {}),
       changed: override ? bell(frame, override.frame, 22) : 0,
-      badge:
-        badge && badge.text !== ''
-          ? {text: badge.text, color: badge.color ?? color, appear: pop(frame, badge.frame), ...(badge.count ? {says: countText(badge.count, frame - badge.frame, tempo.count)} : {})}
-          : null,
+      badge: badge && badge.text !== '' ? {text: badge.text, color: badge.color ?? color, ...badgeAt(badge)} : null,
       rows: (rows.get(node.id) ?? []).slice(-3).map((row) => ({text: row.text, appear: pop(frame, row.frame)})),
       mark: marks.get(node.id) ?? null,
     };
@@ -477,7 +575,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     // An arrow is drawn once it is shown and both of its boxes are there; hiding it removes it at once.
     if (line.since !== undefined && line.leaving === undefined && fromStart !== undefined && toStart !== undefined) {
       const start = Math.max(line.since, fromStart + 5, toStart + 5);
-      draw = easeOut(ramp(frame, start, tempo.draw));
+      // On a board a line is drawn along the curve browsers call "ease": a slow first frame, quickest in its first third, long in settling.
+      draw = (board ? cssEase : easeOut)(ramp(frame, start, tempo.draw));
     }
     const glow = glows.get(key);
     const activity = edgeActivity.get(key);
@@ -490,9 +589,9 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       both: edge.both ?? false,
       draw,
       opacity: Math.min(clamp01(appearOf(edge.from)), clamp01(appearOf(edge.to))),
-      glow: spanStrength(glow, frame),
+      glow: lit(glow),
       glowColor: glow?.color || COLOR_HEX.cyan,
-      dim: Math.max(spanStrength(dims.get(key), frame), spanStrength(dims.get(edge.from), frame) * 0.6, spanStrength(dims.get(edge.to), frame) * 0.6),
+      dim: Math.max(dimmed(dims.get(key)), dimmed(dims.get(edge.from)) * 0.6, dimmed(dims.get(edge.to)) * 0.6),
       active: activity?.strength ?? 0,
       activeColor: activity?.color ?? COLOR_HEX.cyan,
     };
@@ -503,9 +602,9 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     return {
       id: group.id,
       appear: clamp01(appearOf(group.id)),
-      glow: Math.max(spanStrength(glow, frame), pulses.get(group.id) ?? 0),
+      glow: Math.max(lit(glow), pulses.get(group.id) ?? 0),
       glowColor: glow?.color || hex(group.color, COLOR_HEX.slate),
-      dim: spanStrength(dims.get(group.id), frame),
+      dim: dimmed(dims.get(group.id)),
     };
   });
 

@@ -41,6 +41,12 @@ export type CodeState = {
   lines: number[];
   band: BandState | null;
   notes: Array<{key: string; text: string; color: string; appear: number}>;
+  /**
+   * On a board (`BoardMotion.code`) nothing is drawn or written in: the panel is whole and `panel` strong, a line
+   * is whole and as strong as `lines` says, and `others` is how strong each line is besides, 1 or fainter while
+   * the band is on other lines.
+   */
+  whole?: {others: number[]};
 };
 
 export type CodeStateOptions = {
@@ -57,6 +63,7 @@ export function computeCodeState(visual: ResolvedCode, frame: number, options: C
   const lead = options.entranceLead ?? 0;
   const tempo = options.tempo ?? STEADY_TEMPO;
 
+  const board = tempo.board?.code;
   const lines = visual.lines.map((_, index): number => ((visual.kept?.lines ?? []).includes(index + 1) ? 1 : 0));
   // Where the band is before the step that last moved it, and what that step did.
   let before = spanOf(visual.kept?.mark ?? []);
@@ -69,7 +76,11 @@ export function computeCodeState(visual: ResolvedCode, frame: number, options: C
       case 'show':
         step.lines.forEach((line, order) => {
           if (line > lines.length) return;
-          lines[line - 1] = Math.max(lines[line - 1]!, easeOut(ramp(frame, step.frame + order * LINE_STAGGER, tempo.draw)));
+          // On a board a line fades in whole: one alone over 11 frames, several one after the other, 6 frames each, 4 apart.
+          const shown = board
+            ? easeOut(clamp01((frame - step.frame - order * board.apart + 1) / (step.lines.length > 1 ? board.each : board.line)))
+            : easeOut(ramp(frame, step.frame + order * LINE_STAGGER, tempo.draw));
+          lines[line - 1] = Math.max(lines[line - 1]!, shown);
         });
         break;
       case 'mark':
@@ -86,7 +97,11 @@ export function computeCodeState(visual: ResolvedCode, frame: number, options: C
   // TypeScript does not follow the assignment inside the loop above.
   const moved = last as {span: {from: number; to: number} | null; frame: number} | null;
   let band: BandState | null = null;
-  if (moved === null) {
+  if (board) {
+    // On a board the band is there, somewhere else or gone from one frame to the next: it is never pulled or slid.
+    const span = moved === null ? before : moved.span;
+    if (span) band = {...span, pull: 1, shown: 1};
+  } else if (moved === null) {
     // Nothing has moved it in this scene: it is where the scene before left it.
     if (before) band = {...before, pull: 1, shown: 1};
   } else if (moved.span === null) {
@@ -99,12 +114,22 @@ export function computeCodeState(visual: ResolvedCode, frame: number, options: C
     band = {from: before.from + (moved.span.from - before.from) * t, to: before.to + (moved.span.to - before.to) * t, pull: 1, shown: 1};
   }
 
+  // While the band is on, every line it is not on is fainter, from the frame it comes to the frame it goes.
+  const marked = band;
+  const others = board ? visual.lines.map((_, index) => (marked === null || (index >= marked.from && index <= marked.to) ? 1 : board.others)) : null;
   return {
-    panel: easeOut(ramp(frame, -lead, tempo.draw)),
+    panel: board ? clamp01((frame + lead + 1) / board.panel) : easeOut(ramp(frame, -lead, tempo.draw)),
     lines,
     band,
     notes: notes
-      .map((note) => ({key: note.key, text: note.text, color: note.color, appear: pop(frame, note.start) * (1 - easeOut(ramp(frame, note.end, FADE)))}))
+      .map((note) => ({
+        key: note.key,
+        text: note.text,
+        color: note.color,
+        // On a board a note fades in whole, at one rate.
+        appear: (board ? clamp01((frame - note.start + 1) / board.note) : pop(frame, note.start)) * (1 - easeOut(ramp(frame, note.end, FADE))),
+      }))
       .filter((note) => note.appear > 0.01),
+    ...(others ? {whole: {others}} : {}),
   };
 }

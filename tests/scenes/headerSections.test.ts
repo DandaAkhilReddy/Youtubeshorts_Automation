@@ -15,7 +15,7 @@ import {storyboardSchema, storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {MARK_FILL, SECTION_UNDER_AFTER, SECTION_WRITE, sectionsAt, type HeaderSection} from '../../src/video/chrome/sections';
 import {PART_MARK, SketchHeader, sketchHeaderLayout} from '../../src/video/design/sketch/Header';
-import {STEADY_TEMPO, TEMPLATES} from '../../src/video/templates';
+import {STEADY_TEMPO, TEMPLATES, type Tempo} from '../../src/video/templates';
 import {textWidth} from '../../src/video/kit/text';
 import {HEADER, accentColor, applyTemplate, tempoOf} from '../../src/video/theme';
 
@@ -26,7 +26,9 @@ const long = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures
 const short = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
 const props = resolveStoryboard(long, estimateTiming(long, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
 const sceneOf = (id: string) => props.scenes.find((scene) => scene.id === id)!;
-const TEMPO = tempoOf(TEMPLATES.sketch, 'short3');
+// A tempo at which a section line is written and wiped, as in every look that names no board motion: the numbers
+// the first tempo of the boards had. What the boards do now is in tests/scenes/boardMotion.test.ts.
+const TEMPO: Tempo = {draw: 20, travel: 'linear', travelFade: 3, pulse: {rise: 16, hold: 6, fall: 16}, count: 72, change: {leave: 8, empty: 3, enter: 15}};
 
 beforeAll(() => applyTemplate('sketch', 'short3'));
 afterAll(() => applyTemplate(DEFAULT_BRAND.template));

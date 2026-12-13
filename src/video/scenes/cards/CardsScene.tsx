@@ -47,6 +47,7 @@ export const CardsScene: React.FC<CardsSceneProps> = ({visual, stage, entranceLe
             sweep={s.sweep}
             ticked={s.tick}
             strength={s.strength}
+            {...(s.whole ? {whole: s.whole} : {})}
             accent={accent}
             seed={seedOf(`${visual.type} ${card.number} ${card.title.text}`)}
           />

@@ -21,19 +21,21 @@ const BAND = {room: 6, slant: 18} as const;
 /** A line that is only a comment is written in the quiet ink. */
 const COMMENT = /^\s*(#|\/\/|--)/;
 
-export const SketchCodePanel: React.FC<CodePanelProps> = ({box, tab, title, titleSize, draw, accent, seed}) => {
+export const SketchCodePanel: React.FC<CodePanelProps> = ({box, tab, title, titleSize, draw, fade, accent, seed}) => {
   const frame = useCurrentFrame();
   if (draw <= 0.001) return null;
   const boil = boilOf(frame);
   const left = box.cx - box.w / 2;
   const top = Math.min(tab.cy - tab.h / 2, box.cy - box.h / 2);
   const outline = insideLoop(box.w, box.h, {...PANEL_OUTLINE, seed, boil});
-  const shown = clamp01(draw * 1.6);
+  // On a board the panel is whole from its first frame, and only fades in (`fade`): nothing of it is drawn in.
+  const shown = fade === undefined ? clamp01(draw * 1.6) : 1;
+  const outlined = fade === undefined ? draw : 1;
   return (
-    <svg width={box.w} height={box.cy + box.h / 2 - top} viewBox={`0 0 ${box.w} ${box.cy + box.h / 2 - top}`} style={{position: 'absolute', left, top}}>
+    <svg width={box.w} height={box.cy + box.h / 2 - top} viewBox={`0 0 ${box.w} ${box.cy + box.h / 2 - top}`} style={{position: 'absolute', left, top, ...(fade === undefined ? {} : {opacity: Number(clamp01(fade).toFixed(4))})}}>
       <g transform={`translate(0 ${(box.cy - box.h / 2 - top).toFixed(1)})`}>
         <path d={sheet(box.w, box.h, seed, boil, PANEL_OUTLINE.radius)} fill={theme.chip} opacity={shown} />
-        <path d={outline.d} fill="none" stroke={theme.line} strokeWidth={PANEL_OUTLINE.width} strokeLinecap="round" strokeLinejoin="round" {...drawn(outline, draw)} />
+        <path d={outline.d} fill="none" stroke={theme.line} strokeWidth={PANEL_OUTLINE.width} strokeLinecap="round" strokeLinejoin="round" {...drawn(outline, outlined)} />
       </g>
       {/* The tab is a dab of marker over the panel's top edge, its name written on it as on a badge. */}
       <g transform={`translate(${(tab.cx - tab.w / 2 - left).toFixed(1)} ${(tab.cy - tab.h / 2 - top).toFixed(1)})`} opacity={shown}>
@@ -67,7 +69,7 @@ export const SketchCodeBand: React.FC<CodeBandProps> = ({box, pull, shown, seed}
   );
 };
 
-export const SketchCodeLine: React.FC<CodeLineProps> = ({box, x, text, size, shown}) => {
+export const SketchCodeLine: React.FC<CodeLineProps> = ({box, x, text, size, shown, whole}) => {
   if (shown <= 0.001) return null;
   // The pen starts at the first character that is not a space: the indent of a line takes no time to write.
   const indent = text.length - text.trimStart().length;
@@ -87,7 +89,8 @@ export const SketchCodeLine: React.FC<CodeLineProps> = ({box, x, text, size, sho
         whiteSpace: 'pre',
         // Code is read character by character: "//" and "=>" stay the characters they are typed as.
         fontVariantLigatures: 'none',
-        clipPath: shown >= 0.999 ? undefined : `inset(0 ${((1 - written) * 100).toFixed(2)}% 0 0)`,
+        // On a board a line is whole, and as strong as it is shown: it is not written from the left.
+        ...(whole ? {opacity: Number((clamp01(shown) * whole.strength).toFixed(4))} : {clipPath: shown >= 0.999 ? undefined : `inset(0 ${((1 - written) * 100).toFixed(2)}% 0 0)`}),
       }}
     >
       {text}

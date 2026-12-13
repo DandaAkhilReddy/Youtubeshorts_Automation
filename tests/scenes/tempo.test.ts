@@ -1,9 +1,10 @@
 /**
  * The tempo of a video: how long its movements take and how they are eased. A 59-second Short moves in every look
  * as it always has (`STEADY_TEMPO`, the constants the drawing code had before a look could name a tempo); a
- * 3-minute Short moves at the tempo of its look, and the whiteboard and the blackboard name the one the hand-drawn
- * explainers were measured at: a line drawn over 20 frames easing out, a message at one speed with a 3-frame fade
- * at each end, a pulse of 16, 6 and 16 frames, a number counted over 72, and a change of scene within 27.
+ * 3-minute Short moves at the tempo of its look. The whiteboard and the blackboard name the one measured from the
+ * hand-drawn explainers (`BOARD_TEMPO`, with the motion of a board: tests/scenes/boardMotion.test.ts). What a tempo
+ * without that motion changes is tested here with one: a line drawn over 20 frames easing out, a message at one
+ * speed with a 3-frame fade at each end, a pulse of 16, 6 and 16 frames, a number counted over 72.
  */
 import fs from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
@@ -14,12 +15,12 @@ import {estimateTiming} from '../../src/core/timing';
 import {bell, cssEase, easeInOut, easeOut, swell} from '../../src/video/kit/anim';
 import {HOP_FRAMES, computeDiagramState, countText} from '../../src/video/scenes/diagram/state';
 import {CARRY_FRAMES, ENTER_FRAMES, EXIT_FRAMES, sceneFade, type SceneRole} from '../../src/video/scenes/transition';
-import {STEADY_TEMPO, TEMPLATES, changeFrames, type Tempo} from '../../src/video/templates';
+import {BOARD_MOTION, BOARD_TEMPO, STEADY_TEMPO, TEMPLATES, changeFrames, type Tempo} from '../../src/video/templates';
 import {applyTemplate, tempoOf, theme} from '../../src/video/theme';
 
 afterEach(() => applyTemplate(DEFAULT_BRAND.template));
 
-/** The tempo of the hand-drawn board for a 3-minute Short. */
+/** A tempo of its own, with no motion of a board: the first tempo the boards had. */
 const BOARD: Tempo = {draw: 20, travel: 'linear', travelFade: 3, pulse: {rise: 16, hold: 6, fall: 16}, count: 72, change: {leave: 8, empty: 3, enter: 15}};
 
 describe('the steady tempo', () => {
@@ -59,14 +60,15 @@ describe('the tempo of a 3-minute Short', () => {
 
   it('on the whiteboard and the blackboard is the tempo the hand-drawn explainers were measured at', () => {
     for (const id of ['sketch', 'blackboard'] as const) {
-      expect(TEMPLATES[id].motion.tempo, id).toEqual(BOARD);
-      // The board moves alike in both colours.
-      expect(TEMPLATES[id].motion.tempo).toBe(TEMPLATES.sketch.motion.tempo);
+      // The board moves alike in both colours, by the numbers of the motion table (tests/scenes/boardMotion.test.ts).
+      expect(TEMPLATES[id].motion.tempo, id).toBe(BOARD_TEMPO);
     }
-    // A change of scene is over within 27 frames, and the old picture leaves no slower than it always did.
-    expect(changeFrames(BOARD)).toBe(26);
-    expect(changeFrames(BOARD)).toBeLessThanOrEqual(27);
-    expect(BOARD.change.leave).toBeLessThanOrEqual(EXIT_FRAMES);
+    expect(BOARD_TEMPO).toMatchObject({draw: 17, travel: 'linear', travelFade: 5, pulse: {rise: 10, hold: 2, fall: 10}, count: 66, change: {leave: 11, empty: 4, enter: 14}});
+    expect(BOARD_TEMPO.board).toBe(BOARD_MOTION);
+    // A change of scene inside a part is over within a second.
+    expect(changeFrames(BOARD_TEMPO)).toBe(29);
+    // The steady tempo of the 59-second Short has no motion of a board.
+    expect(STEADY_TEMPO.board).toBeUndefined();
   });
 
   it('names frames the drawing code can play, in every look that names a tempo', () => {
@@ -82,13 +84,13 @@ describe('the tempo of a 3-minute Short', () => {
         expect(frames, id).toBeGreaterThanOrEqual(0);
       }
       expect(['eased', 'linear']).toContain(tempo.travel);
-      // A message crosses an arrow in 16 frames, 6 when it is hurried: its two fades fit even then.
-      expect(2 * tempo.travelFade).toBeLessThanOrEqual(6);
+      // A message crosses an arrow in 16 frames, 6 when it is hurried, and on a board in no fewer than its shortest arrow takes: its two fades fit.
+      expect(2 * tempo.travelFade).toBeLessThanOrEqual(tempo.board ? tempo.board.travel.least : 6);
       // Something new comes about every two seconds: nothing takes longer than that to draw, and a count ends well within three.
       expect(tempo.draw).toBeLessThanOrEqual(30);
       expect(tempo.pulse.rise + tempo.pulse.hold + tempo.pulse.fall).toBeLessThanOrEqual(45);
       expect(tempo.count).toBeLessThanOrEqual(90);
-      expect(changeFrames(tempo)).toBeLessThanOrEqual(27);
+      expect(changeFrames(tempo)).toBeLessThanOrEqual(30);
     }
   });
 });

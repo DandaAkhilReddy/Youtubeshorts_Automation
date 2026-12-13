@@ -4,7 +4,7 @@
  * that knows when it starts to leave can make sure its last move is over by then.
  */
 import {easeOut, ramp} from '../kit/anim';
-import {STEADY_TEMPO, type Tempo} from '../templates';
+import {STEADY_TEMPO, type BoardMotion, type Tempo} from '../templates';
 
 export const ENTER_FRAMES = 10;
 export const EXIT_FRAMES = 8;
@@ -24,6 +24,8 @@ export type SceneRole = {
   carried: boolean;
   /** The scene after this one draws the same picture. */
   continues: boolean;
+  /** The scene opens a new part of the video (or its recap): on a board the stage stands empty longer before it. */
+  newPart?: boolean;
 };
 
 export type SceneFade = {
@@ -45,15 +47,19 @@ export type SceneFade = {
  * `change` is how long a change of picture takes in the tempo of the video (`Tempo.change`): the old picture leaves
  * over its last frames, the stage may stay empty for a few, and the new one comes in. Left out, it is the steady
  * tempo of a 59-second Short, `EXIT_FRAMES` out and `ENTER_FRAMES` in with nothing between. A picture never takes
- * longer to leave than `EXIT_FRAMES`: the last moves of a scene are timed to be over by then.
+ * longer to leave than `EXIT_FRAMES`: the last moves of a scene are timed to be over by then. `board` is the motion
+ * of a board (`Tempo.board`), when the tempo has one.
  */
-export function sceneFade(frame: number, durationInFrames: number, role: SceneRole, change: Tempo['change'] = STEADY_TEMPO.change): SceneFade {
-  const leave = Math.min(EXIT_FRAMES, change.leave);
-  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : easeOut(ramp(frame, change.empty, change.enter));
+export function sceneFade(frame: number, durationInFrames: number, role: SceneRole, change: Tempo['change'] = STEADY_TEMPO.change, board?: BoardMotion): SceneFade {
+  // On a board a picture leaves over the frames its tempo says, by opacity only, and the stage stands empty longer
+  // before a new part: the moves of its scenes are timed to that (`lateReserve` in diagram/state.ts).
+  const leave = board ? change.leave : Math.min(EXIT_FRAMES, change.leave);
+  const empty = board && role.newPart ? board.change.emptyAtPart : change.empty;
+  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : easeOut(ramp(frame, empty, change.enter));
   const exit = role.isLast ? 0 : role.continues ? ramp(frame, durationInFrames, CARRY_FRAMES) : easeOut(ramp(frame, durationInFrames - leave, leave));
   return {
     opacity: enter * (1 - exit),
-    slide: (role.carried ? 0 : (1 - enter) * 26) - (role.continues ? 0 : exit * 18),
+    slide: board ? 0 : (role.carried ? 0 : (1 - enter) * 26) - (role.continues ? 0 : exit * 18),
     additive: role.carried && !role.isFirst && frame < CARRY_FRAMES,
   };
 }

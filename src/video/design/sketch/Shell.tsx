@@ -4,7 +4,7 @@ import {clamp01} from '../../kit/anim';
 import type {Box, Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
 import {mix} from '../../templates/surfaces';
-import {theme} from '../../theme';
+import {theme, dimTo} from '../../theme';
 import type {CardShellProps} from '../types';
 import {ROOM_SLACK, WAVER_REACH, boilOf, drawn, handDash, handLoop, handPatch, hatch, type Room, type Stroke} from './hand';
 
@@ -135,17 +135,21 @@ export function shellStrokes(o: {w: number; h: number; scale: number; seed: numb
  * a ring scribbled inside the outline; a changed value is three short strokes flicked into its top left corner;
  * failed is a red scribble across it; dimmed is fainter ink. All of it is drawn inside the box.
  */
-export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow, pulse, changed, failed, dim, appear, seed, clip, text, children}) => {
+export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow, pulse, ping, changed, failed, dim, appear, seed, clip, text, children}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const shown = clamp01(appear);
   const down = clamp01(failed);
   const ink = down > 0.01 ? tone(color, theme.fail, 0.85 * down) : color;
-  const fade = 1 - 0.68 * clamp01(dim);
-  const {first, second, ring, border} = shellStrokes({w, h, scale, seed, boil, text, ring: pulse > 0.01});
-  const firstDrawn = clamp01(shown / 0.62);
-  const secondDrawn = clamp01((shown - 0.22) / 0.6);
-  const washIn = clamp01((shown - 0.55) / 0.4);
+  const fade = dimTo(clamp01(dim), 0.68);
+  const {first, second, ring, border} = shellStrokes({w, h, scale, seed, boil, text, ring: pulse > 0.01 || ping !== undefined});
+  // On a board `appear` is the outline being drawn, from its first frame to its last: the second pass follows the
+  // first closely, the wash comes with them, and what is inside fades in whole over a few frames (`enterInk`).
+  const enter = theme.tempo.board?.enter;
+  const firstDrawn = enter ? shown : clamp01(shown / 0.62);
+  const secondDrawn = enter ? clamp01((shown - 0.12) / 0.88) : clamp01((shown - 0.22) / 0.6);
+  const washIn = enter ? shown : clamp01((shown - 0.55) / 0.4);
+  const inkIn = enter ? enterInk(shown, enter) : 1;
 
   // A wash that is stronger while highlighted, and a little while a value has just changed; greyed out once the box is down.
   const most = theme.card.tint;
@@ -164,18 +168,35 @@ export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowC
   return (
     <div style={{position: 'absolute', inset: 0}}>
       <svg width={w + 2 * PAD} height={h + 2 * PAD} viewBox={`${-PAD} ${-PAD} ${w + 2 * PAD} ${h + 2 * PAD}`} style={{position: 'absolute', left: -PAD, top: -PAD, overflow: 'visible'}}>
-        {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * (1 - 0.45 * clamp01(dim))} /> : null}
+        {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * dimTo(clamp01(dim), 0.45)} /> : null}
         {down > 0.01 ? strokeOf(hatch(w, h, {seed, boil, spacing: 16, margin: 9}), clamp01(down * 1.25), 3.4, theme.fail, 0.6 * fade, 'hatch') : null}
         {strokeOf(first, firstDrawn, border * FIRST_PASS.width, ink, fade, 'first')}
         {strokeOf(second, secondDrawn, border * (SECOND_PASS.width + SECOND_LIT * lit), secondInk, (0.8 + 0.2 * lit) * fade, 'second')}
         {glow > 0.01 ? <Underline w={w} h={h} below={text.bottom} seed={seed} boil={boil} share={glow} color={glowColor} width={border * UNDERLINE} opacity={fade} /> : null}
-        {ring ? strokeOf(ring, clamp01(pulse * 1.8), border, glowColor, clamp01(pulse * 2.4), 'ring') : null}
+        {ring && pulse > 0.01 ? strokeOf(ring, clamp01(pulse * 1.8), border, glowColor, clamp01(pulse * 2.4), 'ring') : null}
+        {/* The ring of a pulse on a board: whole, closing on the box from outside and opening again about its middle. */}
+        {ring && ping ? (
+          <g transform={`translate(${(w / 2).toFixed(2)} ${(h / 2).toFixed(2)}) scale(${ping.scale.toFixed(4)}) translate(${(-w / 2).toFixed(2)} ${(-h / 2).toFixed(2)})`}>
+            <path d={ring.d} fill="none" stroke={glowColor} strokeWidth={border / ping.scale} strokeLinecap="round" strokeLinejoin="round" opacity={Number(clamp01(ping.strength).toFixed(4))} />
+          </g>
+        ) : null}
         {changed > 0.01 ? <Flicks w={w} h={h} seed={seed} boil={boil} share={changed} color={color} width={border} passes={[first, second]} text={text} /> : null}
       </svg>
-      <div style={{position: 'absolute', inset: 0, clipPath: clip, opacity: 1 - 0.5 * clamp01(dim)}}>{children}</div>
+      <div style={{position: 'absolute', inset: 0, clipPath: clip, opacity: dimTo(clamp01(dim), 0.5) * inkIn}}>{children}</div>
     </div>
   );
 };
+
+/**
+ * How strong what is inside a box is while its outline is `shown` of the way drawn on a board: the outline is drawn
+ * over `outline` frames easing out, and the icon and the label fade in over `ink` frames from frame `inkFrom`.
+ */
+export function enterInk(shown: number, enter: {outline: number; inkFrom: number; ink: number}): number {
+  if (shown >= 1) return 1;
+  // The frame this share of the outline is drawn at: `easeOut` the other way round.
+  const frame = enter.outline * (1 - Math.cbrt(1 - clamp01(shown)));
+  return clamp01((frame - enter.inkFrom) / enter.ink);
+}
 
 /** How far below the column of text its letters can reach: the descenders of a handwritten label, about 0.13 of a label's size. */
 const DESCENT = 6;
@@ -205,7 +226,9 @@ const Underline: React.FC<{w: number; h: number; below: number; seed: number; bo
   const b = {x: w * (0.8 - 0.04 * unit(seed, 8)), y: y - RISE - wobble};
   const d = handDash(a, b, -BEND);
   const stroke = {d, length: Math.hypot(b.x - a.x, b.y - a.y) * 1.02};
-  return <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" opacity={opacity * clamp01(share * 2)} {...drawn(stroke, clamp01(share * 1.3))} />;
+  // On a board the highlight rises over the frames an underline is drawn in, easing out, and the line is drawn as far as it has risen.
+  const along = theme.tempo.board ? clamp01(share) : clamp01(share * 1.3);
+  return <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" opacity={opacity * clamp01(share * 2)} {...drawn(stroke, along)} />;
 };
 
 /** How far a flick bends to one side, and the clean board it keeps from the outline it starts inside. */

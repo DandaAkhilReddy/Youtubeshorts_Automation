@@ -8,9 +8,9 @@ import {pointOn, reverseCurve, route, type Curve} from '../../kit/geometry';
 import {Callout, calloutMaxWidth, stripClear, type StripWindow} from '../../kit/Callout';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
-import {COLOR_HEX, theme, type Rect} from '../../theme';
+import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
-import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelShown, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
+import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelFade, edgeLabelShown, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
 import {computeDiagramState, edgeKey} from './state';
 
 export type DiagramSceneProps = {
@@ -47,7 +47,9 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
   // Every row each box stores in the picture, so that a design can set them all alike from the first one on.
   const stored = useMemo(() => alike ?? alikeRows(visual), [alike, visual]);
 
-  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames, tempo: theme.tempo});
+  // A message that keeps one speed takes as long as its arrow is.
+  const hopLength = useMemo(() => hopLengths(visual, layout), [visual, layout]);
+  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames, tempo: theme.tempo, hopLength});
   const s = layout.scale;
   const drawing = design();
 
@@ -79,7 +81,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             const lit = clamp01(edge.active + edge.glow);
             const color = edge.glow > edge.active ? edge.glowColor : edge.activeColor;
             return (
-              <g key={edge.key} opacity={edge.opacity * (1 - 0.75 * edge.dim)}>
+              <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75)}>
                 <drawing.Wire curve={curve} draw={edge.draw} lit={lit} color={color} dashed={edge.dashed ?? false} heads={edge.both ? 'both' : 'end'} seed={seedOf(edge.key)} />
               </g>
             );
@@ -87,10 +89,12 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
         </g>
         {state.edges.map((edge) => {
           const curve = curves.get(edge.key);
-          const shown = edgeLabelShown(edge.draw);
+          // On a board the label of a line fades in as the line starts, over the frames measured (`BoardMotion.line`).
+          const line = theme.tempo.board?.line;
+          const shown = line ? edgeLabelFade(edge.draw, theme.tempo.draw, line) : edgeLabelShown(edge.draw);
           if (!curve || !edge.label || shown <= 0 || edge.opacity <= 0.01) return null;
           return (
-            <g key={edge.key} opacity={edge.opacity * (1 - 0.75 * edge.dim) * shown}>
+            <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75) * shown}>
               <drawing.ArrowLabel box={edgeLabelBox(curve, edge.label)} text={edge.label} seed={seedOf(`${edge.key} ${edge.label}`)} />
             </g>
           );
@@ -129,6 +133,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             glowColor={node.glowColor}
             dim={node.dim}
             pulse={node.pulse}
+            {...(node.ping ? {ping: node.ping} : {})}
             changed={node.changed}
             badge={node.badge}
             rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}

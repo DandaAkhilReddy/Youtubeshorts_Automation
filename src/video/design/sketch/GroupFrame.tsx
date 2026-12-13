@@ -4,7 +4,7 @@ import {clamp01} from '../../kit/anim';
 import type {Box} from '../../kit/geometry';
 import {canDraw, fitFontSize} from '../../kit/text';
 import {GROUP_TITLE_SPACING, groupTitleBox} from '../../scenes/diagram/layout';
-import {TYPE, hexToRgba, theme} from '../../theme';
+import {TYPE, hexToRgba, theme, dimTo} from '../../theme';
 import type {GroupFrameProps} from '../types';
 import {HAND_LEAST} from './faces';
 import {boilOf, handLoop, revealPattern} from './hand';
@@ -49,7 +49,7 @@ export const SketchGroupFrame: React.FC<GroupFrameProps> = ({box, label, color, 
   const top = box.cy - box.h / 2;
   const pad = 12;
   return (
-    <div style={{position: 'absolute', left, top, width: box.w, height: box.h, opacity: 1 - 0.62 * clamp01(dim)}}>
+    <div style={{position: 'absolute', left, top, width: box.w, height: box.h, opacity: dimTo(clamp01(dim), 0.62)}}>
       <svg width={box.w + 2 * pad} height={box.h + 2 * pad} viewBox={`${-pad} ${-pad} ${box.w + 2 * pad} ${box.h + 2 * pad}`} style={{position: 'absolute', left: -pad, top: -pad, overflow: 'visible'}}>
         {shown > 0.002 ? (
           <path d={loop.d} fill="none" stroke={hexToRgba(color, 0.72 + 0.28 * clamp01(glow))} strokeWidth={3 + 1.2 * clamp01(glow)} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={pattern} />

@@ -54,6 +54,15 @@ export function applyTemplate(id: TemplateId | undefined, format?: FormatId): vo
   Object.assign(theme, themeOf(look, format));
 }
 
+/**
+ * How strong something `dim` of the way dimmed is drawn (0 to 1). Each piece has its own share to lose, `steady`,
+ * as it always had; on a board everything that is not being discussed drops to the same level (`BoardMotion.dim`).
+ */
+export const dimTo = (dim: number, steady: number): number => {
+  const level = theme.tempo.board?.dim.level;
+  return 1 - (level === undefined ? steady : 1 - level) * dim;
+};
+
 /** The fill of a card in the template in use: its panel gradient, a little see-through when cards are drawn as outlines. */
 export const cardFill = (): string =>
   theme.card.fill === 'outline'

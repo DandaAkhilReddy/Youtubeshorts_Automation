@@ -41,7 +41,9 @@ const props: RenderProps = resolveStoryboard(fixture(), estimateTiming(fixture()
 const AGENDA = props.scenes.find((scene) => scene.id === 'agenda')!.visual as ResolvedAgenda;
 const RECAP = props.scenes.find((scene) => scene.id === 'recap')!.visual as ResolvedRecap;
 const STAGES: Rect[] = [STAGE, STAGE_WITH_CAPTIONS];
-const BOARD = tempoOf(TEMPLATES.sketch, 'short3');
+// A tempo at which cards are drawn in and written, as they are in every look that names no board motion: the
+// numbers the first tempo of the boards had. What the boards do now is in tests/scenes/boardMotion.test.ts.
+const BOARD: Tempo = {draw: 20, travel: 'linear', travelFade: 3, pulse: {rise: 16, hold: 6, fall: 16}, count: 72, change: {leave: 8, empty: 3, enter: 15}};
 
 const PARTS = [
   {title: 'One server breaks', tag: 'under load', takeaway: 'A single point of failure'},
@@ -653,7 +655,7 @@ describe('a card as the designs draw it', () => {
       };
       const first = AGENDA.steps[0]!.frame;
       // Before its first cue an agenda is an empty stage.
-      expect(scene(AGENDA, first)).toBe('<div style="position:absolute;left:0;top:0;width:1080px;height:1920px"></div>');
+      expect(scene(AGENDA, first - 1)).toBe('<div style="position:absolute;left:0;top:0;width:1080px;height:1920px"></div>');
       const one = scene(AGENDA, first + 30);
       expect(one).toContain('One server breaks');
       expect(one).not.toContain('Share the load');

@@ -5,7 +5,7 @@ import {BADGE, ROW_SIZE, markShown} from '../../kit/card';
 import type {Box, Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
 import {CALLOUT_CHROME, calloutFontSize, textWidth} from '../../kit/text';
-import {TYPE, theme} from '../../theme';
+import {TYPE, theme, dimTo} from '../../theme';
 import type {ArrowLabelProps, BadgeProps, DataRowsProps, MarkProps, MessageLabelProps, NoteProps, SequenceLabelProps} from '../types';
 import {handSetting, inkReach, type HandSetting} from './faces';
 import {boilOf, drawn, handDash, handLoop, handPatch, handRing, type Stroke} from './hand';
@@ -195,19 +195,21 @@ function blend(a: string, b: string, t: number): string {
 }
 
 /** A badge: a dab of marker in its colour filling its box, the words written on it in white. */
-export const SketchBadge: React.FC<BadgeProps> = ({box, text, says, color, appear, dim, seed}) => {
+export const SketchBadge: React.FC<BadgeProps> = ({box, text, says, color, appear, pop, dim, seed}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   // A badge that counts is written as it was measured, in the technical font: handwritten figures are each their
   // own width, and would shift about while they change.
   const set: HandSetting = says === undefined ? handSetting(text, BADGE.fontSize, 'mono', 700) : {family: theme.fontMono, weight: 700, metrics: 'mono', size: BADGE.fontSize, hand: false};
-  const grow = 0.85 + 0.15 * clamp01(appear);
+  // On a board a badge pops in frame by frame, or fades in where it stands when it counts (`pop`); else it grows into place.
+  const grow = pop ? pop.scale : 0.85 + 0.15 * clamp01(appear);
+  const strength = pop ? pop.opacity : clamp01(appear * 1.6);
   return (
     <svg
       width={box.w}
       height={box.h}
       viewBox={`0 0 ${box.w} ${box.h}`}
-      style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, overflow: 'visible', opacity: clamp01(appear * 1.6) * (0.55 + 0.45 * (1 - 0.72 * dim))}}
+      style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, overflow: 'visible', opacity: strength * (theme.tempo.board ? dimTo(dim, 0) : 0.55 + 0.45 * (1 - 0.72 * dim))}}
     >
       {/* It grows into place about its middle, never past its box. */}
       <g transform={`translate(${(box.w / 2).toFixed(1)} ${(box.h / 2).toFixed(1)}) scale(${grow.toFixed(3)}) translate(${(-box.w / 2).toFixed(1)} ${(-box.h / 2).toFixed(1)})`}>
@@ -226,7 +228,7 @@ export const SketchDataRows: React.FC<DataRowsProps> = ({rows, texts, color, dim
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   return (
-    <svg width={1} height={1} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', opacity: 1 - 0.72 * dim}}>
+    <svg width={1} height={1} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', opacity: dimTo(dim, 0.72)}}>
       {rows.map((row, index) => {
         const {box} = row;
         const own = seed + 101 * (index + 1);

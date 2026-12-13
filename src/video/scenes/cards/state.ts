@@ -10,7 +10,7 @@
  * Pure: a function of the visual, the frame and the tempo, so any frame can be drawn without the ones before it.
  */
 import type {ResolvedAgenda, ResolvedRecap} from '../../../core/resolve';
-import {clamp01, easeInOut, easeOut, ramp} from '../../kit/anim';
+import {clamp01, easeInOut, easeOut, easeOutQuint, ramp} from '../../kit/anim';
 import {STEADY_TEMPO, type Tempo} from '../../templates';
 
 /** Frames after its outline starts that a card's number and title begin to be written, and how long they take. */
@@ -40,6 +40,13 @@ export type CardState = {
   tick: number;
   /** `QUIET` to 1: how strong the card's writing is. */
   strength: number;
+  /**
+   * On a board (`BoardMotion.card`, `.tick`) a card is not drawn in and written: it arrives whole. How strong the
+   * whole card is as it comes, how far below its place it still is as a share of its own height, how strong its
+   * second line is, and the size and strength of its tick. With this, `draw`, `write`, `second` and `tick` only
+   * say whether each is there.
+   */
+  whole?: {opacity: number; rise: number; second: number; tick: {scale: number; opacity: number}};
 };
 
 export type CardsStateOptions = {
@@ -53,6 +60,8 @@ export function computeCardsState(visual: ResolvedAgenda | ResolvedRecap, frame:
   const lead = options.entranceLead ?? 0;
   const tempo = options.tempo ?? STEADY_TEMPO;
   const written = (start: number): number => clamp01(ramp(frame, start + WRITE_AFTER, WRITE_FRAMES));
+  const board = tempo.board;
+  if (board) return boardCards(visual, frame, lead, board);
 
   if (visual.type === 'agenda') {
     const sweepAt = visual.steps.find((step) => step.do === 'sweep')?.frame;
@@ -89,6 +98,70 @@ export function computeCardsState(visual: ResolvedAgenda | ResolvedRecap, frame:
       sweep: 0,
       tick: at === undefined ? 0 : clamp01(ramp(frame, at, TICK_FRAMES)),
       strength: QUIET + (1 - QUIET) * (woken === Infinity ? 0 : clamp01(ramp(frame, woken, WRITE_FRAMES))),
+    };
+  });
+}
+
+const there = (frame: number, at: number | undefined): number => (at !== undefined && frame >= at ? 1 : 0);
+
+/**
+ * The cards on a board, by the numbers measured from the hand-drawn explainers. A card comes whole on its cue: its
+ * opacity over 4 frames, and a rise of 8% of its own height over 8, quick at first; nothing else of it moves. The
+ * highlighter is a stroke of 21 frames over each title, the next starting 10 frames after the one before. A tick
+ * starts 5 frames after its cue, fades in over 8 and grows from 63% of its size in 3; what to remember fades in
+ * whole over 6; and a card that is done settles to 70% once the next one is talked about.
+ */
+function boardCards(visual: ResolvedAgenda | ResolvedRecap, frame: number, lead: number, board: NonNullable<Tempo['board']>): CardState[] {
+  const coming = (at: number): {opacity: number; rise: number} => ({
+    opacity: frame < at ? 0 : clamp01((frame - at + 1) / board.card.fade),
+    rise: board.card.rise * (1 - easeOutQuint(ramp(frame, at, board.card.riseFrames))),
+  });
+  const noTick = {scale: 1, opacity: 0};
+
+  if (visual.type === 'agenda') {
+    const sweepAt = visual.steps.find((step) => step.do === 'sweep')?.frame;
+    return visual.cards.map((_, index) => {
+      const at = visual.steps.find((step) => step.do === 'card' && step.card === index)?.frame;
+      if (at === undefined) return {draw: 0, write: 0, second: 0, sweep: 0, tick: 0, strength: 1};
+      // A tag with a cue of its own waits for it, and fades in where it stands; otherwise it comes with its card.
+      const tagAt = visual.steps.find((step) => step.do === 'tag' && step.card === index)?.frame;
+      const tagFrom = Math.max(at, tagAt ?? at);
+      return {
+        draw: there(frame, at),
+        write: there(frame, at),
+        second: there(frame, tagFrom),
+        sweep: sweepAt === undefined ? 0 : easeInOut(ramp(frame, Math.max(sweepAt, at + board.card.riseFrames) + index * board.sweep.gap, board.sweep.frames)),
+        tick: 0,
+        strength: 1,
+        whole: {...coming(at), second: tagFrom === at ? 1 : clamp01((frame - tagFrom + 1) / board.card.fade), tick: noTick},
+      };
+    });
+  }
+
+  const opening = visual.steps.find((step) => step.do === 'cards')?.frame ?? 0;
+  const cards = visual.cards.map((_, index) => {
+    const at = visual.steps.find((step) => step.do === 'tick' && step.card === index)?.frame;
+    const says = visual.steps.find((step) => step.do === 'takeaway' && step.card === index)?.frame ?? at;
+    return {opens: opening + index * RECAP_STAGGER - lead, at, says, woken: Math.min(at ?? Infinity, says ?? Infinity)};
+  });
+  return cards.map(({opens, at, says, woken}) => {
+    const tickAt = at === undefined ? undefined : at + board.tick.delay;
+    // It is the one being talked about from the first thing that happens on it, until the next card is.
+    const next = Math.min(Infinity, ...cards.map((other) => other.woken).filter((other) => other > woken));
+    const up = woken === Infinity ? 0 : clamp01(ramp(frame, woken, WRITE_FRAMES));
+    const settled = next === Infinity ? 0 : easeOut(ramp(frame, next, board.tick.settleFrames));
+    return {
+      draw: there(frame, opens),
+      write: there(frame, opens),
+      second: there(frame, says),
+      sweep: 0,
+      tick: there(frame, tickAt),
+      strength: (QUIET + (1 - QUIET) * up) * (1 - (1 - board.tick.settle) * settled),
+      whole: {
+        ...coming(opens),
+        second: says === undefined ? 0 : clamp01((frame - says + 1) / board.tick.takeaway),
+        tick: tickAt === undefined || frame < tickAt ? noTick : {scale: board.tick.from + (1 - board.tick.from) * clamp01((frame - tickAt + 1) / board.tick.grow), opacity: clamp01((frame - tickAt + 1) / board.tick.fade)},
+      },
     };
   });
 }

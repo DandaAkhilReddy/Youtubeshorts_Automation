@@ -34,6 +34,8 @@ export type CardState = {
   /** Highlighted, hit by a message, value just changed; `energy` is the three together. */
   glow: number;
   pulse: number;
+  /** On a board, the ring of a `pulse` step: its size against its size at rest, and how strong it is (`NodeState.ping`). */
+  ping?: {scale: number; strength: number};
   changed: number;
   energy: number;
   failed: number;
@@ -154,7 +156,17 @@ export type SequenceLabelProps = {
  * measured for. A design writes a badge that counts in the technical font, in which every figure is as wide as
  * every other, so that the figures stand still while they change.
  */
-export type BadgeProps = {box: Box; text: string; says?: string; color: string; appear: number; dim: number; seed: number};
+export type BadgeProps = {
+  box: Box;
+  text: string;
+  says?: string;
+  color: string;
+  appear: number;
+  /** On a board, its size and strength on this frame, which stand in for what a design makes of `appear`. */
+  pop?: {scale: number; opacity: number};
+  dim: number;
+  seed: number;
+};
 
 /** The rows of data a card stores, each in its own box under the card (`dataRowBox`), in the card's own coordinates. */
 export type DataRowsProps = {
@@ -310,6 +322,12 @@ export type PartCardProps = {
   ticked: number;
   /** How strong the card is, up to 1: a recap card waits quietly until it is ticked. */
   strength: number;
+  /**
+   * On a board the card arrives whole instead of being drawn and written in (`CardState.whole`): how strong it is
+   * as it comes, how far below its place it still is as a share of its own height, how strong its second line is,
+   * and the size and strength of its tick.
+   */
+  whole?: {opacity: number; rise: number; second: number; tick: {scale: number; opacity: number}};
   /** The colour that leads in the video: its number is written in it. */
   accent: string;
   seed: number;
@@ -326,6 +344,8 @@ export type CodePanelProps = {
   titleSize: number;
   /** 0 to 1: how much of the panel is drawn. */
   draw: number;
+  /** On a board the panel is not drawn in: it is whole, and this strong (0 to 1) while it appears. */
+  fade?: number;
   /** The colour that leads in the video: the tab is in it. */
   accent: string;
   seed: number;
@@ -339,7 +359,16 @@ export type CodeBandProps = {box: Box; pull: number; shown: number; seed: number
  * character is as wide as every other, so that the lines stay aligned as they were written. `shown` is how far it
  * is written in, from its first character.
  */
-export type CodeLineProps = {box: Box; x: number; text: string; size: number; shown: number; seed: number};
+export type CodeLineProps = {
+  box: Box;
+  x: number;
+  text: string;
+  size: number;
+  shown: number;
+  /** On a board a line is not written from the left: it is whole and `shown` strong, times this (the lines the band is not on are fainter). */
+  whole?: {strength: number};
+  seed: number;
+};
 
 /** The channel's second mark (`brand.footer`), written in the line at the bottom of the frame (`FOOTER` in theme.ts). HTML. */
 export type FooterProps = {text: string};

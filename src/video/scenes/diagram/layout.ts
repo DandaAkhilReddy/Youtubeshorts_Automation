@@ -2,6 +2,7 @@ import type {ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName} from '../../../core/storyboard';
 import {CARD, MARK, fitCardText, sharedLabelSize} from '../../kit/card';
 import {ROUTE_PAD, leavesVertically, onCircle, pointOn, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
+import {cssEase} from '../../kit/anim';
 import {calloutFontSize, calloutMaxWidth, calloutWidth, textWidth} from '../../kit/text';
 import {TYPE, calloutCentre, type Rect} from '../../theme';
 
@@ -336,8 +337,36 @@ export const ARROW_HEAD = 16;
 /** How much of an arrow's head is drawn, 0 to 1, when `draw` of its line is: the head comes last. */
 export const arrowHeadShown = (draw: number): number => Math.min(1, Math.max(0, (draw - 0.9) * 10));
 
+/**
+ * How long the arrow between two boxes of a laid-out diagram is, whichever way round it is asked for: what a
+ * message that keeps one speed is timed by (`DiagramStateOptions.hopLength`). Undefined for boxes with no arrow
+ * between them.
+ */
+export function hopLengths(visual: Pick<ResolvedDiagram, 'edges'>, layout: Pick<DiagramLayout, 'boxes' | 'routeStyle'>): (from: string, to: string) => number | undefined {
+  const lengths = new Map<string, number>();
+  for (const edge of visual.edges ?? []) {
+    const a = layout.boxes[edge.from];
+    const b = layout.boxes[edge.to];
+    if (!a || !b) continue;
+    const {length} = route(a, b, layout.routeStyle);
+    lengths.set(`${edge.from}>${edge.to}`, length);
+    lengths.set(`${edge.to}>${edge.from}`, length);
+  }
+  return (from, to) => lengths.get(`${from}>${to}`);
+}
+
 /** How much of the label at an arrow's middle is drawn, 0 to 1, when `draw` of its line is. */
 export const edgeLabelShown = (draw: number): number => Math.min(1, Math.max(0, (draw - 0.6) * 2.5));
+
+/**
+ * The same on a board, where a line is drawn over `frames` frames along the curve browsers call "ease" and its
+ * label fades in over `label` frames from frame `labelFrom`: how strong the label is when `draw` of the line is.
+ */
+export function edgeLabelFade(draw: number, frames: number, at: {labelFrom: number; label: number}): number {
+  const from = cssEase(at.labelFrom / frames);
+  const to = cssEase((at.labelFrom + at.label) / frames);
+  return Math.min(1, Math.max(0, (draw - from) / (to - from)));
+}
 
 /** Space between the letters of a group's title. */
 export const GROUP_TITLE_SPACING = 1.5;

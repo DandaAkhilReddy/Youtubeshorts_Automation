@@ -31,12 +31,12 @@ export const CodeScene: React.FC<CodeSceneProps> = ({visual, stage, entranceLead
 
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
-      <CodePanel box={layout.panel} tab={layout.tab} title={visual.title} titleSize={layout.titleSize} draw={state.panel} accent={accent} seed={seed} />
+      <CodePanel box={layout.panel} tab={layout.tab} title={visual.title} titleSize={layout.titleSize} draw={state.panel} {...(state.whole ? {fade: state.panel} : {})} accent={accent} seed={seed} />
       {/* The band is under the listing, as a highlighter's ink is under what it marks. */}
       {state.band ? <CodeBand box={bandBox(layout, state.band.from, state.band.to)} pull={state.band.pull} shown={state.band.shown * state.panel} seed={seed + 7} /> : null}
       {visual.lines.map((line, index) =>
         line.trim() === '' || state.lines[index]! <= 0.001 ? null : (
-          <CodeLine key={index} box={layout.rows[index]!} x={layout.textX} text={line} size={layout.fontSize} shown={state.lines[index]!} seed={seed + 31 * (index + 1)} />
+          <CodeLine key={index} box={layout.rows[index]!} x={layout.textX} text={line} size={layout.fontSize} shown={state.lines[index]!} {...(state.whole ? {whole: {strength: state.whole.others[index]!}} : {})} seed={seed + 31 * (index + 1)} />
         ),
       )}
       {state.notes.map((note) => (

@@ -2,7 +2,7 @@ import React from 'react';
 import type {NodeKind} from '../../core/storyboard';
 import {design} from '../design';
 import {dataRowBox} from '../scenes/diagram/layout';
-import {theme} from '../theme';
+import {theme, dimTo} from '../theme';
 import {clamp01} from './anim';
 import type {Box} from './geometry';
 import {StatusMark} from './icons';
@@ -138,8 +138,10 @@ export type NodeCardProps = {
   glowColor?: string;
   dim?: number;
   pulse?: number;
+  /** On a board, the ring of a `pulse` step (`NodeState.ping`). */
+  ping?: {scale: number; strength: number};
   changed?: number;
-  badge?: {text: string; color: string; appear: number; says?: string} | null;
+  badge?: {text: string; color: string; appear: number; says?: string; pop?: {scale: number; opacity: number}} | null;
   rows?: Array<{text: string; appear: number}>;
   /**
    * Every row the box stores, shown yet or not, in this scene and in every scene that draws its picture with this one:
@@ -188,6 +190,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   glowColor,
   dim = 0,
   pulse = 0,
+  ping,
   changed = 0,
   badge = null,
   rows = [],
@@ -205,8 +208,9 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   // The icon, the label and the second line stand in a column, centred in the box, `GAP` apart (see `cardText`).
   const {fitted, subSize, icon: iconSize, setting, place: text} = nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax, kind, seed});
   const coming = drawing.entrance(appear);
-  const transformScale = coming.scale * cardSwell({glow, pulse, changed});
-  const faded = 1 - 0.72 * dim;
+  // On a board a box a message reaches, or that is pulsed, keeps its size: only its ring moves.
+  const transformScale = coming.scale * cardSwell({glow, pulse: theme.tempo.board ? 0 : pulse, changed});
+  const faded = dimTo(dim, 0.72);
   // What hangs off the card is drawn in the card's own coordinates, where the layout measured it.
   const left = box.cx - box.w / 2;
   const top = box.cy - box.h / 2;
@@ -232,6 +236,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         glowColor={glowColor ?? color}
         glow={glow}
         pulse={pulse}
+        {...(ping ? {ping} : {})}
         changed={changed}
         energy={energy}
         failed={failed}
@@ -284,7 +289,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
       ) : null}
 
       {badge && badge.appear > 0.01 ? (
-        <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} says={badge.says} color={badge.color} appear={badge.appear} dim={dim} seed={seedOf(`${id ?? label} ${badge.text}`)} />
+        <drawing.Badge box={local(badgeBox(badge.text, box))} text={badge.text} says={badge.says} color={badge.color} appear={badge.appear} {...(badge.pop ? {pop: badge.pop} : {})} dim={dim} seed={seedOf(`${id ?? label} ${badge.text}`)} />
       ) : null}
 
       {rows.length > 0 ? (

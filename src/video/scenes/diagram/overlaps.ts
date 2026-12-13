@@ -28,6 +28,7 @@ import {
   messageLabelShown,
   noteBox,
   type DiagramLayout,
+  hopLengths,
 } from './layout';
 import type {Tempo} from '../../templates';
 import {BURST_STAGGER, HOP_FRAMES, computeDiagramState, edgeKey, type NodeState} from './state';
@@ -423,7 +424,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes, t
    * larger, how large that was, and what drew the card larger whenever its badge reached the arrow only then.
    */
   const badged = new Map<string, {step: number; edge: number; headed: boolean; rest: 'head' | 'line' | null; grown: 'head' | 'line' | null; swell: number; causes: Set<SwellCause>}>();
-  const options = {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo};
+  const options = {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo, hopLength: hopLengths(play.visual, layout)};
 
   /**
    * What draws a card larger at `frame`. A changed value is a swell of its own; a ping, a message landing and a box
@@ -456,7 +457,9 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes, t
   const over = visual.steps.map((step) => {
     const hops = step.do === 'send' ? step.path.length - 1 : step.do === 'broadcast' ? 1 : 0;
     const burst = step.do === 'send' ? (step.count ?? 1) - 1 : 0;
-    return step.frame + hops * HOP_FRAMES + burst * BURST_STAGGER;
+    // On a board an arrow takes a message as long as it is, a reply waits, and a burst is a stream: the longest each can be.
+    const travel = tempo?.board?.travel;
+    return step.frame + hops * (travel ? travel.most + travel.replyGap : HOP_FRAMES) + burst * (travel ? travel.burstGap : BURST_STAGGER);
   });
   const last = Math.min(first + durationInFrames - 1, Math.max(first, ...over) + AFTERMATH);
 

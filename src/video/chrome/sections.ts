@@ -40,6 +40,16 @@ export type SectionsState = {
  */
 function lineAt(frame: number, from: number, to: number, tempo: Tempo): SectionLine {
   if (frame < from || frame >= to) return {opacity: 0, written: 0, under: 0};
+  // On a board the words are not written and wiped: they fade in place, out over the last frames of their stretch
+  // and in over the first of the next, and nothing moves. The marker line under them is drawn in, easing out.
+  const section = tempo.board?.section;
+  if (section) {
+    return {
+      opacity: (from <= 0 ? 1 : clamp01((frame - from + 1) / section.fade)) * (1 - ramp(frame, to - section.fade, section.fade)),
+      written: 1,
+      under: from <= 0 ? 1 : easeOut(ramp(frame, from, section.underline)),
+    };
+  }
   const {leave, empty} = tempo.change;
   const starts = from + empty;
   return {

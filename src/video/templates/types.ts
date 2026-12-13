@@ -187,4 +187,68 @@ export type Tempo = {
   count: number;
   /** A scene change: frames the old picture takes to leave, frames the stage is empty, frames the new one takes to come in. */
   change: {leave: number; empty: number; enter: number};
+  /**
+   * The motion of a board, measured from the hand-drawn explainers the 3-minute Short was studied from
+   * (docs/DESIGN_3MIN.md has the table). A tempo that names it moves by these numbers wherever they say more than
+   * the fields above; one that does not (the steady tempo of every 59-second Short) moves as it always did.
+   */
+  board?: BoardMotion;
+};
+
+/** Every number is in frames at 30 a second unless it says otherwise. */
+export type BoardMotion = {
+  travel: {
+    /** A message keeps one speed, in px a frame: the time it takes follows the length of its arrow, held between `least` and `most` frames. */
+    speed: number;
+    least: number;
+    most: number;
+    /** It stops this many px short of the end of its arrow, about its own length, where it fades out. */
+    short: number;
+    /** A message that turns back along the arrow it came by (a reply) sets off this long after it landed. */
+    replyGap: number;
+    /** Messages of one burst follow each other this far apart. */
+    burstGap: number;
+  };
+  /** The box a message reaches answers with its ring: so long after the message has gone, rising, holding, falling. */
+  arrival: {delay: number; rise: number; hold: number; fall: number};
+  /**
+   * The ring of a `pulse` step: it starts `from` times its size at rest and `faint` strong, closes to rest over
+   * `close` frames easing out while it brightens, holds, and opens to `to` times over `open` frames easing in
+   * while it fades. Its centre does not move.
+   */
+  ping: {from: number; faint: number; close: number; hold: number; open: number; to: number};
+  /** A highlight comes over `rise` frames easing out and goes over `fall`. Nothing it marks changes size. */
+  highlight: {rise: number; fall: number};
+  /** A line is drawn in along the curve browsers call "ease"; its label fades in over `label` frames from frame `labelFrom`. */
+  line: {labelFrom: number; label: number};
+  /** A box comes in without changing size: its outline is drawn over `outline` frames easing out, its icon and label fade in over `ink` frames from frame `inkFrom`. */
+  enter: {outline: number; inkFrom: number; ink: number};
+  /** A chip or a badge pops in from its middle over seven frames (`popAt` in kit/anim.ts), passing its size by this share. */
+  pop: {overshoot: number};
+  /** A number that counts fades in over `fade` frames where it stands, then counts over the tempo's `count` frames. */
+  count: {fade: number};
+  /** A card of the agenda: its opacity over `fade` frames, a rise of `rise` of its own height over `riseFrames`. */
+  card: {fade: number; rise: number; riseFrames: number};
+  /** The highlighter over a title: frames a stroke takes, easing in and out, and how long after one stroke the next starts. */
+  sweep: {frames: number; gap: number};
+  /**
+   * A tick of the recap: it starts `delay` frames after its cue, fades in over `fade` and grows from `from` of its
+   * size to all of it over `grow`. The card before it settles to `settle` of its strength over `settleFrames`, and
+   * what to remember fades in whole over `takeaway`.
+   */
+  tick: {delay: number; fade: number; from: number; grow: number; settle: number; settleFrames: number; takeaway: number};
+  /** What is not being discussed drops to `level` of its strength over `frames`, easing out, and comes back the same way. */
+  dim: {level: number; frames: number};
+  /** A change of scene at the start of a new part leaves the board empty this long; a picture never slides. */
+  change: {emptyAtPart: number};
+  /** The section line of the header: its words cross-fade over `fade` frames, its underline is drawn over `underline`, easing out. */
+  section: {fade: number; underline: number};
+  /**
+   * A panel of code appears over `panel` frames. A line fades in whole over `line` frames easing out; several
+   * shown at once take `each` frames each, `apart` frames apart. The band comes, moves and goes in one frame, and
+   * while it is on, every other line is `others` strong. A note fades in whole over `note` frames.
+   */
+  code: {panel: number; line: number; each: number; apart: number; others: number; note: number};
+  /** An underline under words is drawn over this many frames, easing out. */
+  underline: number;
 };

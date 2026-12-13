@@ -82,3 +82,19 @@ export const cssEase = (t: number): number => {
   }
   return at(0.1, 1, (low + high) / 2);
 };
+
+/** Quicker off the mark than `easeOut` and longer in settling: what a card rises along. */
+export const easeOutQuint = (t: number): number => 1 - Math.pow(1 - clamp01(t), 5);
+
+/**
+ * A pop from the middle, frame by frame, as the board's explainers pop a chip, a badge or a tick: seven frames,
+ * no travel. Its size is 0.90, 1.00, then over by `overshoot`, over by it again, by half of it, by a quarter, and
+ * 1.00 from the seventh frame on; it is 0.4 strong on its first frame, 0.9 on its second and whole after. Before
+ * its first frame it is not there.
+ */
+export function popAt(elapsed: number, overshoot: number): {scale: number; opacity: number} {
+  if (elapsed < 0) return {scale: 0.9, opacity: 0};
+  const at = Math.floor(elapsed);
+  const over = [0, 0, 1, 1, 0.5, 0.25][at] ?? 0;
+  return {scale: at === 0 ? 0.9 : 1 + overshoot * over, opacity: at === 0 ? 0.4 : at === 1 ? 0.9 : 1};
+}

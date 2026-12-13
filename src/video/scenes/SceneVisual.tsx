@@ -47,13 +47,15 @@ export type SceneVisualProps = {
    * of a 3-minute Short): the picture leaves as a picture leaves at a change of scene, and stays away.
    */
   coveredFrom?: number;
+  /** The scene opens a new part of the video, or its recap (`SceneRole.newPart`). */
+  newPart?: boolean;
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent, coveredFrom}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent, coveredFrom, newPart = false}) => {
   const frame = useCurrentFrame();
   // How long a change of picture takes is part of the look's tempo, read while drawing like the rest of the look.
-  const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues}, theme.tempo.change);
+  const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues, newPart}, theme.tempo.change, theme.tempo.board);
   const lead = accent ?? accentColor(DEFAULT_BRAND.accent);
   const {visual: shown, early, entranceLead, sceneFrames} = useMemo(() => playScene(visual, durationInFrames, {isFirst, isLast, carried}), [visual, durationInFrames, isFirst, isLast, carried]);
   // The strip's windows are in the scene's frames; what is drawn counts in the frames of the visual it draws.
