@@ -1,13 +1,13 @@
 /**
- * The Sketch header: the topic, the language tag and the channel's mark share one line under the title, and the
- * last two are on every video. Whatever the title, topic, episode and language, they must keep apart and stay on
- * the board, and the mark must never be dropped.
+ * The Sketch header: the topic, the language tag and the channel's mark share one line under the title. The mark is
+ * on every video and the tag on every one that is not in English. Whatever the title, topic, episode and language,
+ * they must keep apart and stay on the board, and the mark must never be dropped.
  */
 import fs from 'node:fs';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {LANGUAGES, LANGUAGE_INFO} from '../../src/core/languages';
-import {MARK_LEAST, NATIVE_NAMES, languageTagFace, sketchHeaderLayout} from '../../src/video/design/sketch/Header';
+import {MARK_LEAST, NATIVE_NAMES, TAGGED, languageTagFace, sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {canDraw} from '../../src/video/kit/text';
 import {HEADER, applyTemplate, theme} from '../../src/video/theme';
 
@@ -48,27 +48,42 @@ describe('the Sketch header', () => {
         const what = `${c.title} / ${c.kicker} / ${language} / ${MARK}`;
         const layout = sketchHeaderLayout({...c, watermark: MARK, language});
         const {topic, tag, mark, line, title} = layout;
-        expect(tag, what).not.toBeNull();
         expect(mark, what).not.toBeNull();
-        if (!tag || !mark) continue;
-
+        if (!mark) continue;
         expect(mark.size, what).toBeGreaterThanOrEqual(MARK_LEAST);
         expect(mark.right, what).toBeLessThanOrEqual(HEADER.width);
+        expect(line.baseline, what).toBeLessThanOrEqual(HEADER.height);
         if (topic) {
           // The topic gives way to the tag and the mark, but stays readable.
           expect(topic.size, what).toBeGreaterThanOrEqual(c.kicker === 'WWWWWWWWWWWWWWWWWWWWWWWW' ? 16 : 24);
           expect(topic.x, what).toBeGreaterThanOrEqual(title.x);
-          expect(topic.x + topic.width, what).toBeLessThan(tag.x - 8);
         }
+        // An English video says nothing of its language: the topic and the mark have the line to themselves.
+        if (!TAGGED(language)) {
+          expect(tag, what).toBeNull();
+          if (topic) expect(topic.x + topic.width + 12, what).toBeLessThan(mark.right - mark.width);
+          continue;
+        }
+        expect(tag, what).not.toBeNull();
+        if (!tag) continue;
+        if (topic) expect(topic.x + topic.width, what).toBeLessThan(tag.x - 8);
         expect(tag.x, what).toBeGreaterThanOrEqual(0);
         // The tag is tilted by a few degrees, so keep a little more than its corners rise.
         expect(tag.x + tag.w + 12, what).toBeLessThan(mark.right - mark.width);
         // Below the progress line (it bows by up to 4 px and is 6 px wide) and inside the header.
         expect(tag.y - 4, what).toBeGreaterThan(layout.under.from.y + 7);
         expect(tag.y + tag.h + 8, what).toBeLessThanOrEqual(HEADER.height);
-        expect(line.baseline, what).toBeLessThanOrEqual(HEADER.height);
       }
     }
+  });
+
+  it('names the language of a Hindi or a Telugu video and leaves an English one unnamed', () => {
+    const tagOf = (language: (typeof LANGUAGES)[number]) => sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scalability', episode: 1, watermark: 'agentchains.ai', language}).tag;
+    expect(tagOf('en')).toBeNull();
+    expect(tagOf('hi')?.text).toBe(LANGUAGE_INFO.hi.nativeName);
+    expect(tagOf('te')?.text).toBe(LANGUAGE_INFO.te.nativeName);
+    // Without the tag the topic is written at its full size, as on a board that names no language at all.
+    expect(sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scalability', episode: 1, watermark: 'agentchains.ai', language: 'en'}).topic?.size).toBe(34);
   });
 
   it('draws no tag and no mark when it is given neither', () => {

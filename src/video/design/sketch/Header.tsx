@@ -61,6 +61,9 @@ export const NATIVE_NAMES: Readonly<Record<string, {em: number; middle: number}>
   'తెలుగు': {em: 2.9655, middle: (0.828 - 0.031) / 2},
 };
 
+/** Whether a video in this language carries the language tag: every language but English, which needs no saying. */
+export const TAGGED = (language: Language): boolean => language !== 'en';
+
 /** What the language tag says, and in which face: the handwriting when it can write the name, else that script's Anek. */
 export function languageTagFace(language: Language): {text: string; face: SetFace; em: number; middle: number} {
   const text = LANGUAGE_INFO[language].nativeName;
@@ -86,8 +89,9 @@ export type SketchHeaderLayout = {
 
 /**
  * Where everything in the header goes. The title takes its line; under it, the topic comes first, then the language
- * tag, and the channel's mark is right-aligned at the end of the line. The mark and the tag are on every video, so
- * the topic is the one that gives way: it is fitted to what the two leave, with the mark kept at `MARK_LEAST` or more.
+ * tag of a video that is not in English, and the channel's mark is right-aligned at the end of the line. The mark is
+ * on every video and the tag on every Hindi or Telugu one, so the topic is the one that gives way: it is fitted to
+ * what the two leave, with the mark kept at `MARK_LEAST` or more.
  */
 export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'episode' | 'watermark' | 'language'>): SketchHeaderLayout {
   const seed = seedOf(p.title);
@@ -112,7 +116,8 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
   const lineEnd = HEADER.width - LINE_INSET;
   const lineMost = Math.min(TOPIC_MAX, 0.75 * fontSize);
 
-  const tagName = p.language ? languageTagFace(p.language) : null;
+  // English is what a viewer takes a video to be in: only another language is named on the board.
+  const tagName = p.language && TAGGED(p.language) ? languageTagFace(p.language) : null;
   const tagW = tagName ? tagName.em * TAG_SIZE + 2 * TAG_PAD_X : 0;
   const markFace = p.watermark ? faceFor(p.watermark, 'latin') : null;
   const markLeast = p.watermark && markFace ? textWidth(p.watermark, MARK_LEAST, markFace.metrics) + MARK_GAP : 0;
@@ -164,9 +169,9 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
  * The heading of the whiteboard, written by hand: the episode number circled at the left, the title on one line
  * after it, and under the title a marker line that is drawn from left to right over the whole video, so how far
  * it has got is how far the video has got. Under that, the area of system design the video belongs to, in small
- * blue handwriting, the language the video is spoken in on a little sticky note, and the channel's mark in grey at
- * the right. All of it is on the board from the first frame, so whichever frame a feed shows as the video's
- * picture says what it is about, in which language, and whose it is.
+ * blue handwriting, the language of a video that is not in English on a little sticky note, and the channel's mark
+ * in grey at the right. All of it is on the board from the first frame, so whichever frame a feed shows as the
+ * video's picture says what it is about, in which language, and whose it is.
  */
 export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent, watermark = null, language = null, totalFrames = TOTAL_FRAMES}) => {
   const frame = useCurrentFrame();
