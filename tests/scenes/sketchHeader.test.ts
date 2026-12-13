@@ -13,7 +13,9 @@ import {HEADER, applyTemplate, theme} from '../../src/video/theme';
 
 type Topic = {title: string; kicker: string | null};
 const curriculum = JSON.parse(fs.readFileSync('content/curriculum.json', 'utf8')) as {topics: Topic[]};
-const MARK = 'agentchains.ai';
+/** The channel's mark as config/channel.json has it, and the one it had before. */
+const config = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {watermark: string | null}};
+const MARKS = [...new Set(['agentchains.ai', ...(config.brand.watermark ? [config.brand.watermark] : [])])];
 
 /** The cases: every topic of the curriculum, and a few made to be as hard as they come. */
 const CASES: Array<{title: string; kicker: string | null; episode: number | null}> = [
@@ -42,8 +44,8 @@ describe('the Sketch header', () => {
 
   it('keeps the topic, the language tag and the mark apart, on the board, and never drops the mark', () => {
     for (const c of CASES) {
-      for (const language of LANGUAGES) {
-        const what = `${c.title} / ${c.kicker} / ${language}`;
+      for (const [language, MARK] of LANGUAGES.flatMap((l) => MARKS.map((m) => [l, m] as const))) {
+        const what = `${c.title} / ${c.kicker} / ${language} / ${MARK}`;
         const layout = sketchHeaderLayout({...c, watermark: MARK, language});
         const {topic, tag, mark, line, title} = layout;
         expect(tag, what).not.toBeNull();

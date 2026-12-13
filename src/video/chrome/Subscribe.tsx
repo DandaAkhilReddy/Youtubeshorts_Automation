@@ -1,0 +1,360 @@
+/**
+ * The subscribe animation, as every design shares it: where it goes, what happens when, and where each of its parts
+ * is. A design only draws the parts (`Subscribe` in src/video/design/types.ts); it never moves, resizes or retimes
+ * them, so what tests/scenes/subscribe.test.ts checks is what every design draws. Every design draws it in a
+ * layer that is exactly its box and clips to it (`SubscribeFrame`), so nothing can reach past the box.
+ *
+ * The story, in frames from the start of its window: the button is drawn in, a finger comes in from the right and
+ * presses it, the button fills with the video's leading colour and its "Subscribe" turns into "Subscribed", the
+ * finger lifts away, a small bell beside the button rings, and the whole thing fades out before its window ends.
+ * Two sizes: "small" sits in the strip under the stage for a few seconds mid-video, "full" sits over the middle
+ * of the stage at the end. Pure functions of their arguments.
+ */
+import React from 'react';
+import {clamp01, easeIn, easeInOut, easeOut, ramp} from '../kit/anim';
+import type {Box, Point} from '../kit/geometry';
+import {fitFontSize, type FontName} from '../kit/text';
+import {calloutCentre, theme, type Rect} from '../theme';
+import type {SubscribeProps, SubscribeSize} from '../design/types';
+
+/** How long each size is usually shown, in frames at 30 fps: about 3 s in the strip, the last 5 s at the end. */
+export const SUBSCRIBE_FRAMES: Record<SubscribeSize, number> = {small: 90, full: 150};
+/** The shortest window the animation can play in: in, a press, the label turning and out. */
+export const SUBSCRIBE_LEAST = 36;
+
+/** What the button says before and after the tap. */
+export const SUBSCRIBE_TEXT = {before: 'Subscribe', after: 'Subscribed'} as const;
+
+/** The small one is as tall as the strip leaves a note (120 px), a little less; the full one is a card over the stage. */
+const SMALL = {w: 600, h: 112};
+const FULL = {w: 820, h: 250};
+
+/** Where a subscribe animation of `size` may draw, in px of the frame, for a video drawing its diagram on `stage`. */
+export function subscribeBox(size: SubscribeSize, stage: Rect): Box {
+  if (size === 'small') {
+    const centre = calloutCentre(stage);
+    return {cx: centre.x, cy: centre.y, w: Math.min(SMALL.w, stage.width - 24), h: SMALL.h};
+  }
+  return {cx: stage.x + stage.width / 2, cy: stage.y + stage.height / 2, w: Math.min(FULL.w, stage.width - 24), h: FULL.h};
+}
+
+export type SubscribeState = {
+  /** 0 before and after, 1 while it is fully there. */
+  shown: number;
+  /** How much of the button's outline is drawn. */
+  outline: number;
+  /** How far the finger has come in (1: its tip is on the button) and how far it has lifted away again. */
+  approach: number;
+  retreat: number;
+  /** How far the button is pushed in: 0 to 1 and back. */
+  press: number;
+  /** How far the button has filled with colour. */
+  filled: number;
+  /** How far "Subscribe" has turned into "Subscribed". */
+  turned: number;
+  /** The bell's swing in degrees, and how strongly its ring lines show. */
+  swing: number;
+  ringing: number;
+};
+
+/** The frame of the window the finger presses the button on. */
+export const tapFrame = (durationInFrames: number): number => Math.max(14, Math.min(Math.round(0.4 * durationInFrames), durationInFrames - 22));
+
+/** Most the bell swings either way, in degrees. */
+export const BELL_SWING = 16;
+
+/** Where everything is `frame` frames into a window `durationInFrames` long. Outside the window, nothing is shown. */
+export function subscribeState(frame: number, durationInFrames: number): SubscribeState {
+  const none: SubscribeState = {shown: 0, outline: 0, approach: 0, retreat: 0, press: 0, filled: 0, turned: 0, swing: 0, ringing: 0};
+  if (!(frame >= 0 && frame < durationInFrames) || durationInFrames < SUBSCRIBE_LEAST) return none;
+  const tap = tapFrame(durationInFrames);
+  const fade = Math.min(8, Math.floor(durationInFrames / 6));
+  // Gone by the last frame of the window, so that it never vanishes in one step.
+  const shown = easeOut(ramp(frame, 0, 6)) * (1 - easeInOut(ramp(frame, durationInFrames - fade, fade - 1)));
+  const ringFrom = tap + 6;
+  const t = frame - ringFrom;
+  const ringing = t < 0 ? 0 : clamp01(1 - t / 30);
+  return {
+    shown,
+    outline: easeOut(ramp(frame, 0, Math.min(12, tap - 4))),
+    approach: easeInOut(ramp(frame, 3, tap - 6)),
+    retreat: easeIn(ramp(frame, tap + 8, 10)),
+    press: clamp01(ramp(frame, tap - 3, 3) - ramp(frame, tap + 3, 4)),
+    filled: easeOut(ramp(frame, tap, 6)),
+    turned: easeOut(ramp(frame, tap + 1, 4)),
+    swing: t < 0 ? 0 : BELL_SWING * Math.sin((t * 2 * Math.PI) / 9) * Math.exp(-t / 12) * (ringing > 0 ? 1 : 0),
+    ringing,
+  };
+}
+
+// The parts, in units of the button's height, before they are scaled into the box. The row is: the bell, a gap,
+// the button; the finger comes in from the right of the button, tilted a little down to the right, as a hand reaching up to it.
+
+/** The button: width, height, corner radius. */
+const BUTTON = {w: 3.6, h: 1, radius: 0.5};
+/** The bell sits this far left of the button's left edge, measured to its centre. */
+const BELL_LEFT = 0.95;
+/** The finger's tip lands this far in from the button's right edge and this far below its middle. */
+const TIP_IN = 0.42;
+const TIP_DOWN = 0.14;
+/** The finger's tilt, in degrees below the horizontal, pointing from its tip back to the hand. */
+const FINGER_TILT = 15;
+/** How far right of where it taps the finger waits before it comes in. */
+const FINGER_TRAVEL = 0.55;
+/** How wide the strokes are. */
+export const SUBSCRIBE_STROKE = 0.05;
+/** How far a hand-drawn stroke may stray from its shape (its waver), as a share of the button's height. */
+export const SUBSCRIBE_WAVER = 0.02;
+
+/**
+ * The bell's outline round its own centre, its pivot at the top of its knob: a dome with a flared lip, and the
+ * clapper under the lip. Points of the outline, in units of the button's height.
+ */
+export const BELL_SHAPE = {
+  pivot: {x: 0, y: -0.44},
+  dome: [
+    {x: -0.4, y: 0.24},
+    {x: -0.3, y: 0.14},
+    {x: -0.27, y: -0.1},
+    {x: -0.18, y: -0.3},
+    {x: 0, y: -0.37},
+    {x: 0.18, y: -0.3},
+    {x: 0.27, y: -0.1},
+    {x: 0.3, y: 0.14},
+    {x: 0.4, y: 0.24},
+  ],
+  clapper: {x: 0, y: 0.33, r: 0.08},
+  knob: {x: 0, y: -0.4, r: 0.045},
+  /** The ring lines: two short arcs either side of the bell, this far from its centre. */
+  lines: 0.58,
+} as const;
+
+/**
+ * The finger and the hand behind it, in the finger's own frame: x runs from the fingertip (0) back towards the
+ * hand, y across it, the curled fingers on the +y side. Outlines as points, in units of the button's height.
+ */
+export const HAND_SHAPE = {
+  finger: {from: 0, to: 0.9, half: 0.17},
+  nail: {from: 0.05, to: 0.26, half: 0.1},
+  creases: [0.5, 0.6],
+  palm: {from: 0.78, to: 1.4, top: -0.2, bottom: 0.42, radius: 0.18},
+  curls: [0.9, 1.08, 1.26],
+} as const;
+
+export type SubscribeParts = {
+  /** Units: how many px the button's height is. */
+  unit: number;
+  button: {x: number; y: number; w: number; h: number; radius: number};
+  bell: Point;
+  /** Where the fingertip touches when it presses, and the direction from the tip back to the hand. */
+  tip: Point;
+  along: Point;
+  across: Point;
+  travel: number;
+  stroke: number;
+  waver: number;
+  label: {size: number; family: string; weight: number; metrics: FontName};
+};
+
+const rotate = (p: Point, degrees: number, about: Point = {x: 0, y: 0}): Point => {
+  const a = (degrees * Math.PI) / 180;
+  const dx = p.x - about.x;
+  const dy = p.y - about.y;
+  return {x: about.x + dx * Math.cos(a) - dy * Math.sin(a), y: about.y + dx * Math.sin(a) + dy * Math.cos(a)};
+};
+
+/** A box round points, grown by `pad`. */
+const around = (points: readonly Point[], pad: number): Box => {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const x0 = Math.min(...xs) - pad;
+  const x1 = Math.max(...xs) + pad;
+  const y0 = Math.min(...ys) - pad;
+  const y1 = Math.max(...ys) + pad;
+  return {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0};
+};
+
+/** The smallest box round `boxes`. */
+export const union = (boxes: readonly Box[]): Box =>
+  around(
+    boxes.flatMap((b) => [
+      {x: b.cx - b.w / 2, y: b.cy - b.h / 2},
+      {x: b.cx + b.w / 2, y: b.cy + b.h / 2},
+    ]),
+    0,
+  );
+
+/** Points round the finger and the hand, in the finger's own frame (see `HAND_SHAPE`). */
+function handOutline(): Point[] {
+  const {finger, palm} = HAND_SHAPE;
+  const tipArc = Array.from({length: 7}, (_, i) => {
+    const a = Math.PI / 2 + (Math.PI * i) / 6;
+    return {x: finger.half + finger.half * Math.cos(a), y: finger.half * Math.sin(a)};
+  });
+  return [
+    ...tipArc,
+    {x: finger.to, y: -finger.half},
+    {x: palm.from, y: palm.top},
+    {x: palm.to, y: palm.top},
+    {x: palm.to, y: palm.bottom},
+    {x: palm.from, y: palm.bottom},
+    {x: finger.to, y: finger.half},
+  ];
+}
+
+/** The ink of the bell at every swing it can take, round its centre at (0, 0), in units. */
+function bellReach(): Point[] {
+  const points: Point[] = [];
+  const {dome, clapper, knob, pivot, lines} = BELL_SHAPE;
+  for (let swing = -BELL_SWING; swing <= BELL_SWING; swing += 2) {
+    for (const p of dome) points.push(rotate(p, swing, pivot));
+    for (const c of [clapper, knob]) {
+      const at = rotate(c, swing, pivot);
+      points.push({x: at.x - c.r, y: at.y - c.r}, {x: at.x + c.r, y: at.y + c.r});
+    }
+  }
+  // The ring lines stand still either side of it.
+  for (const side of [-1, 1]) for (const a of [-40, 0, 40]) points.push(rotate({x: side * lines, y: 0}, a));
+  return points;
+}
+
+/** Everything the parts can reach while the animation plays, in units, the button's top left corner at (0, 0). */
+function reachInUnits(): Box {
+  const stroke = SUBSCRIBE_STROKE / 2 + SUBSCRIBE_WAVER + 0.01;
+  const button = around(
+    [
+      {x: 0, y: 0},
+      {x: BUTTON.w, y: BUTTON.h},
+    ],
+    stroke,
+  );
+  const bellCentre = {x: -BELL_LEFT, y: BUTTON.h / 2};
+  const bell = around(
+    bellReach().map((p) => ({x: p.x + bellCentre.x, y: p.y + bellCentre.y})),
+    stroke,
+  );
+  const tip = {x: BUTTON.w - TIP_IN, y: BUTTON.h / 2 + TIP_DOWN};
+  const hand = handOutline().map((p) => rotate(p, FINGER_TILT));
+  const finger = around(
+    [0, FINGER_TRAVEL].flatMap((shift) => hand.map((p) => ({x: p.x + tip.x + shift, y: p.y + tip.y}))),
+    stroke,
+  );
+  return union([button, bell, finger]);
+}
+
+/** Where every part goes in `box` (px of the frame): the button's height is as large as lets everything fit with 4% to spare. */
+export function subscribeParts(box: Box, size: SubscribeSize, labelFace: {family: string; weight: number; metrics: FontName}): SubscribeParts {
+  const reach = reachInUnits();
+  // The full one is drawn on a card with a loop round it: its parts keep further in.
+  const inner = size === 'full' ? {w: box.w - 64, h: box.h - 64} : {w: box.w - 8, h: box.h - 8};
+  const unit = 0.96 * Math.min(inner.w / reach.w, inner.h / reach.h);
+  // The button's top left corner, so that the middle of all the parts can reach is the middle of the box.
+  const x = box.cx - unit * reach.cx;
+  const y = box.cy - unit * reach.cy;
+  const tilt = (FINGER_TILT * Math.PI) / 180;
+  // Both labels at one size, the largest at which the longer one leaves the button's round ends clear.
+  const room = unit * (BUTTON.w - 0.75);
+  const most = 0.46 * unit;
+  const labelSize = Math.min(fitFontSize(SUBSCRIBE_TEXT.before, room, most, labelFace.metrics), fitFontSize(SUBSCRIBE_TEXT.after, room, most, labelFace.metrics));
+  return {
+    unit,
+    button: {x, y, w: BUTTON.w * unit, h: BUTTON.h * unit, radius: BUTTON.radius * unit},
+    bell: {x: x - BELL_LEFT * unit, y: y + (BUTTON.h / 2) * unit},
+    tip: {x: x + (BUTTON.w - TIP_IN) * unit, y: y + (BUTTON.h / 2 + TIP_DOWN) * unit},
+    along: {x: Math.cos(tilt), y: Math.sin(tilt)},
+    across: {x: -Math.sin(tilt), y: Math.cos(tilt)},
+    travel: FINGER_TRAVEL * unit,
+    stroke: SUBSCRIBE_STROKE * unit,
+    waver: SUBSCRIBE_WAVER * unit,
+    label: {...labelFace, size: labelSize},
+  };
+}
+
+/** The finger and hand at `state`, in px of the frame: the outline (see `HAND_SHAPE`) placed at the tip and pushed right by how far it is from the button. */
+export function handAt(parts: SubscribeParts, state: SubscribeState): {offset: number; place: (p: Point) => Point} {
+  const offset = parts.travel * (1 - state.approach + state.retreat);
+  const place = (p: Point): Point => ({
+    x: parts.tip.x + offset + (p.x * parts.along.x + p.y * parts.across.x) * parts.unit,
+    y: parts.tip.y + (p.x * parts.along.y + p.y * parts.across.y) * parts.unit,
+  });
+  return {offset, place};
+}
+
+/**
+ * Every box the ink of the animation reaches at `state`, in px of the frame: the button as it is pressed, the bell
+ * as it swings, the finger where it is. The tests hold each of them inside the box the animation was handed.
+ */
+export function subscribeInk(parts: SubscribeParts, state: SubscribeState): Box[] {
+  if (state.shown <= 0.001) return [];
+  const pad = parts.stroke / 2 + parts.waver;
+  const scale = 1 - 0.05 * state.press;
+  const b = parts.button;
+  const button: Box = {cx: b.x + b.w / 2, cy: b.y + b.h / 2, w: b.w * scale + 2 * pad, h: b.h * scale + 2 * pad};
+  const {dome, clapper, knob, pivot, lines} = BELL_SHAPE;
+  const bellPoints: Point[] = [];
+  for (const p of dome) bellPoints.push(rotate(p, state.swing, pivot));
+  for (const c of [clapper, knob]) {
+    const at = rotate(c, state.swing, pivot);
+    bellPoints.push({x: at.x - c.r, y: at.y - c.r}, {x: at.x + c.r, y: at.y + c.r});
+  }
+  if (state.ringing > 0.01) for (const side of [-1, 1]) for (const a of [-40, 0, 40]) bellPoints.push(rotate({x: side * lines, y: 0}, a));
+  const bell = around(
+    bellPoints.map((p) => ({x: parts.bell.x + p.x * parts.unit, y: parts.bell.y + p.y * parts.unit})),
+    pad,
+  );
+  const visible = clamp01(state.approach * 2) * (1 - state.retreat);
+  const ink = [button, bell];
+  if (visible > 0.001) {
+    const {place} = handAt(parts, state);
+    ink.push(around(handOutline().map(place), pad));
+  }
+  return ink;
+}
+
+/** Points round the finger and hand in px of the frame, to draw. */
+export const handPoints = (parts: SubscribeParts, state: SubscribeState): Point[] => handOutline().map(handAt(parts, state).place);
+
+/** The layer a design draws the animation in: exactly its box, clipped to it, and as far in as the animation is shown. */
+export const SubscribeFrame: React.FC<{box: Box; shown: number; children: React.ReactNode}> = ({box, shown, children}) => (
+  <div
+    data-subscribe=""
+    style={{position: 'absolute', left: box.cx - box.w / 2, top: box.cy - box.h / 2, width: box.w, height: box.h, overflow: 'hidden', opacity: Number(shown.toFixed(4))}}
+  >
+    {children}
+  </div>
+);
+
+/**
+ * The first design's subscribe animation: plain. A pill-shaped button in the panel colour that fills with the
+ * leading colour as it is tapped, its label turning from "Subscribe" to "Subscribed", a ring spreading from where it
+ * was tapped, and no finger or bell. It keeps to the same box and the same timing as every design.
+ */
+export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent}) => {
+  const state = subscribeState(frame, durationInFrames);
+  if (state.shown <= 0.001) return null;
+  const face = {family: theme.fontLatin, weight: 800, metrics: 'heavy' as const};
+  const parts = subscribeParts(box, size, face);
+  const b = parts.button;
+  const scale = 1 - 0.05 * state.press;
+  const tap = tapFrame(durationInFrames);
+  const ripple = clamp01((frame - tap) / 12);
+  const label = (text: string, color: string, opacity: number): React.ReactNode =>
+    opacity > 0.001 ? (
+      <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: face.family, fontWeight: face.weight, fontSize: parts.label.size, color, opacity, whiteSpace: 'nowrap'}}>
+        {text}
+      </div>
+    ) : null;
+  return (
+    <SubscribeFrame box={box} shown={state.shown}>
+    <div style={{position: 'absolute', left: b.x - (box.cx - box.w / 2), top: b.y - (box.cy - box.h / 2), width: b.w, height: b.h, transform: `scale(${scale.toFixed(3)})`}}>
+      <div style={{position: 'absolute', inset: 0, borderRadius: b.radius, background: theme.panel, border: `${parts.stroke.toFixed(1)}px solid ${accent}`}} />
+      <div style={{position: 'absolute', inset: 0, borderRadius: b.radius, background: accent, opacity: state.filled}} />
+      {ripple > 0 && ripple < 1 ? (
+        <div style={{position: 'absolute', inset: 0, borderRadius: b.radius, boxShadow: `inset 0 0 0 ${(parts.stroke * 2).toFixed(1)}px ${theme.onColor}`, opacity: 0.5 * (1 - ripple)}} />
+      ) : null}
+      {label(SUBSCRIBE_TEXT.before, theme.text, 1 - state.turned)}
+      {label(SUBSCRIBE_TEXT.after, theme.onColor, state.turned)}
+    </div>
+    </SubscribeFrame>
+  );
+};

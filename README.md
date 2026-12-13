@@ -98,6 +98,12 @@ The first five share one design and differ in background, colours, the shape of 
 
 The `sketch` header is on the board from the first frame to the last, so whichever frame a feed shows as a video's picture says what it is about, in which language and whose it is: the episode number in a circle, the title, the topic, the language on a small sticky note (English, हिन्दी or తెలుగు), and the channel's mark (`"watermark"` under `"brand"` in `config/channel.json`; `null` for none). It does not show the series name (`"seriesName"` under `"brand"`), which only the first five templates write, at the top of their header. `tests/scenes/sketchHeader.test.ts` checks that the three on the topic line keep apart for every topic of the curriculum, and that the mark is never dropped.
 
+A second mark, `"footer"` under `"brand"` (`null` for none), is written small and quiet at the bottom of every frame, between two short dashes, in the line under the strip of the hook and the end card (`FOOTER` in `src/video/theme.ts`): above the bottom 12 percent that the Shorts player covers with the channel name and title, and left of its button column. The channel writes "AkhilReddyDanda" at the top and "AgentChains" at the bottom.
+
+`blackboard` is the `sketch` design on a dark board: the same pieces, with the colours of a look's paper notes, highlighter and eraser marks taken from the look (`paper`, `highlighter` and `ground` in `src/video/templates/types.ts`), so that each look sets them for its own board. `tests/scenes/templates.test.ts` holds every text and wash of both to WCAG AA on what it sits on.
+
+Both designs can also draw a subscribe animation (`Subscribe` in `src/video/design/types.ts`, laid out and timed in `src/video/chrome/Subscribe.tsx`): a button that a hand-drawn finger taps, which fills and reads Subscribed while a small bell rings, small in the strip under the stage or full over the stage. A video asks for it with `subscribe` in its render props; the 59-second Shorts never do, and without it nothing is drawn. `tests/scenes/subscribe.test.ts` keeps it inside its box at every frame and out of every frame outside its window.
+
 | Template | What it looks like |
 |---|---|
 | `midnight` | Deep navy with a drifting dot grid, glowing neon boxes, messages as bright dots that bounce in. The look the project started with |

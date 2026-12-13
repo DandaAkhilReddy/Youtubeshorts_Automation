@@ -127,6 +127,15 @@ export const CAPTIONS: Rect = {x: 76, y: STAGE.y + 800 + 124, width: 840, height
  */
 export const stageFor = (brand: {burnCaptions: boolean}): Rect => (brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE);
 
+/**
+ * The line at the bottom of the frame where a design writes the channel's second mark (`brand.footer`): under the
+ * strip of the hook, the notes and the end card (whose notes reach 60 px below its centre line, `calloutCentre`),
+ * under the burned-in captions, above the bottom 12 percent of the frame that the Shorts player covers with the
+ * channel name and the title, and as far right as `SAFE.right`, clear of the button column. It lies a little below
+ * `SAFE.bottom`, where a long title of the player's can reach on some phones: it is a quiet mark, never content.
+ */
+export const FOOTER: Rect = {x: STAGE.x, y: 1502, width: SAFE.right - STAGE.x, height: 50};
+
 /** Type sizes that stay readable on a phone. Nothing on a diagram goes below `small`. */
 export const TYPE = {label: 42, callout: 44, technical: 30, small: 26} as const;
 

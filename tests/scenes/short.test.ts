@@ -3,6 +3,7 @@
  * played here as Remotion plays it, so that every scene is drawn at the frames it is on screen, counted from its
  * own start, without a browser.
  */
+import crypto from 'node:crypto';
 import React, {type ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterAll, describe, expect, it, vi} from 'vitest';
@@ -78,5 +79,39 @@ describe('the video, as Short draws it', () => {
     }
     // x=1 and y=2 in the log, user:7 and cart:3 on the ring, x=1, id:7 and v1 under the store.
     expect(checked).toBe(7);
+  });
+
+  it('draws exactly what it drew before the subscribe animation and the footer existed, when a video asks for neither', () => {
+    // A fingerprint of the markup of the whole video at these frames, taken before RenderProps had `subscribe` and the
+    // brand had `footer`: a video that asks for no subscribe animation, or for an empty list of them, and a channel
+    // with no footer, draw it unchanged. Update it only on purpose, as the design fingerprints in templates.test.ts.
+    const FINGERPRINT = 'bc9d57c6f3def692';
+    const storyboard = validateStoryboard(CARRIED).storyboard!;
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai'}, episode: 1});
+    const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];
+    const draw = (shown: typeof props): string =>
+      frames
+        .map((frame) => {
+          clock.frame = frame;
+          return renderToStaticMarkup(React.createElement(Short, shown));
+        })
+        .join('\n');
+    const before = draw(props);
+    expect(draw({...props, subscribe: []})).toBe(before);
+    expect(draw({...props, brand: {...props.brand, footer: null}})).toBe(before);
+    expect(crypto.createHash('sha1').update(before).digest('hex').slice(0, 16)).toBe(FINGERPRINT);
+  });
+
+  it('draws a subscribe animation only in its window, and the footer on every frame', () => {
+    const storyboard = validateStoryboard(CARRIED).storyboard!;
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', footer: 'AgentChains'}, episode: 1});
+    const shown = {...props, subscribe: [{from: 300, durationInFrames: 90, size: 'small' as const}, {from: 1620, durationInFrames: 150, size: 'full' as const}]};
+    const at = (frame: number): string => {
+      clock.frame = frame;
+      return renderToStaticMarkup(React.createElement(Short, shown));
+    };
+    for (const frame of [0, 299, 390, 1000, 1619]) expect(at(frame), `at ${frame}`).not.toContain('data-subscribe');
+    for (const frame of [301, 340, 386, 1621, 1700, 1765]) expect(at(frame), `at ${frame}`).toContain('data-subscribe');
+    for (const frame of [0, 340, 1700]) expect(at(frame)).toContain('AgentChains');
   });
 });

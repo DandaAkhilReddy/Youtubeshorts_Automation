@@ -277,6 +277,8 @@ describe('designs', () => {
     'Packet',
     'SequenceArrow',
     'GroupFrame',
+    'Footer',
+    'Subscribe',
     'lineLayer',
     'entrance',
     'Note',

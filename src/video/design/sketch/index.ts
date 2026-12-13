@@ -3,6 +3,7 @@ import type {Design} from '../types';
 import {SketchBackdrop} from './Backdrop';
 import {SketchCaptions} from './Captions';
 import {SketchEndCard} from './EndCard';
+import {SketchFooter} from './Footer';
 import {sketchEntrance} from './entrance';
 import {SketchGroupFrame} from './GroupFrame';
 import {SketchHeader} from './Header';
@@ -14,6 +15,7 @@ import {SketchPacket} from './Packet';
 import {SketchKeyLabel, SketchTally} from './Ring';
 import {SketchFailMark, SketchSequenceArrow} from './SequenceArrow';
 import {SketchShell} from './Shell';
+import {SketchSubscribe} from './Subscribe';
 import {SketchWire} from './Wire';
 import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessageLabel, SketchNote, SketchSequenceLabel} from './Writing';
 
@@ -25,7 +27,8 @@ import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessage
  * ticks are written by hand too (Writing.tsx), and so are the keys and the count of a hash ring (Ring.tsx), the
  * cells, commit marker and pointers of a log (Log.tsx) and the cross of a failed message in a sequence
  * (SequenceArrow.tsx). Burned-in captions are written in ink under the diagram, with a highlighter pulled across
- * the word being said (Captions.tsx). The hand itself is in hand.ts.
+ * the word being said (Captions.tsx). The channel's second mark is signed at the bottom of the board (Footer.tsx), and
+ * a hand-drawn finger taps a Subscribe button where a video asks for it (Subscribe.tsx). The hand itself is in hand.ts.
  */
 export const sketch: Design = {
   ...classic,
@@ -43,6 +46,8 @@ export const sketch: Design = {
   SequenceArrow: SketchSequenceArrow,
   GroupFrame: SketchGroupFrame,
   Captions: SketchCaptions,
+  Footer: SketchFooter,
+  Subscribe: SketchSubscribe,
   lineLayer: () => ({}),
   entrance: sketchEntrance,
   Note: SketchNote,

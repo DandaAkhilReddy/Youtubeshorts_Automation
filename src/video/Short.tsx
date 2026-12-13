@@ -1,6 +1,7 @@
 import React, {useMemo} from 'react';
-import {AbsoluteFill, Sequence} from 'remotion';
-import type {RenderProps} from '../core/resolve';
+import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
+import type {RenderProps, SubscribeWindow} from '../core/resolve';
+import {subscribeBox} from './chrome/Subscribe';
 import {END_CARD_DELAY} from './chrome/EndCard';
 import {HOOK_FRAMES} from './chrome/Hook';
 import {design} from './design';
@@ -8,7 +9,7 @@ import './fonts.gen';
 import {SceneVisual} from './scenes/SceneVisual';
 import {sceneRuns} from './scenes/runs';
 import {CARRY_FRAMES} from './scenes/transition';
-import {accentColor, applyTemplate, stageFor} from './theme';
+import {accentColor, applyTemplate, stageFor, type Rect} from './theme';
 
 /**
  * The whole 59-second video. Rendered muted: the voice-over and music are mixed
@@ -18,7 +19,7 @@ export const Short: React.FC<RenderProps> = (props) => {
   // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template.
   applyTemplate(props.brand.template);
   // The design of that template draws the backdrop, the header, the hook, the captions and the end card; the scenes ask it for the rest.
-  const {Defs, Backdrop, Header, Hook, Captions, EndCard} = design();
+  const {Defs, Backdrop, Header, Hook, Captions, EndCard, Footer} = design();
   const accent = accentColor(props.brand.accent);
   const stage = stageFor(props.brand);
   const lastIndex = props.scenes.length - 1;
@@ -26,7 +27,13 @@ export const Short: React.FC<RenderProps> = (props) => {
   // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
   const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
   // The strip under the stage is shared: the hook has it at the start, the end card from the last word on.
-  const taken: Array<[number, number]> = [...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []), [props.voiceEndFrame + END_CARD_DELAY, Infinity]];
+  const subscribe = props.subscribe ?? [];
+  // A small subscribe animation takes the strip for its window too.
+  const taken: Array<[number, number]> = [
+    ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
+    ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
+    [props.voiceEndFrame + END_CARD_DELAY, Infinity],
+  ];
 
   return (
     <AbsoluteFill>
@@ -38,6 +45,7 @@ export const Short: React.FC<RenderProps> = (props) => {
           </defs>
         </svg>
       ) : null}
+      {props.brand.footer ? <Footer text={props.brand.footer} /> : null}
       <Header seriesName={props.brand.seriesName} kicker={props.kicker} title={props.title} episode={props.episode} accent={accent} watermark={props.brand.watermark} language={props.language} />
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate'}}>
@@ -58,7 +66,18 @@ export const Short: React.FC<RenderProps> = (props) => {
       </AbsoluteFill>
       {props.hook ? <Hook text={props.hook} accent={accent} stage={stage} /> : null}
       {props.captions.length > 0 ? <Captions pages={props.captions} language={props.language} accent={accent} /> : null}
+      {subscribe.map((window, index) => (
+        <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />
+      ))}
       <EndCard from={props.voiceEndFrame} line={props.brand.endCard} handle={props.brand.handle} accent={accent} stage={stage} />
     </AbsoluteFill>
   );
+};
+
+/** One subscribe animation, drawn by the design in use in its box, from the first frame of its window to the last. */
+const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: string; seed: number}> = ({window, stage, accent, seed}) => {
+  const frame = useCurrentFrame() - window.from;
+  if (frame < 0 || frame >= window.durationInFrames) return null;
+  const {Subscribe} = design();
+  return <Subscribe box={subscribeBox(window.size, stage)} size={window.size} frame={frame} durationInFrames={window.durationInFrames} accent={accent} seed={seed} />;
 };

@@ -10,7 +10,7 @@
  */
 import type React from 'react';
 import type {Language} from '../../core/languages';
-import type {CaptionPage} from '../../core/resolve';
+import type {CaptionPage, SubscribeSize} from '../../core/resolve';
 import type {NodeKind} from '../../core/storyboard';
 import type {EndCardProps} from '../chrome/EndCard';
 import type {HeaderProps} from '../chrome/Header';
@@ -270,6 +270,27 @@ export type ReadPointerProps = {
  */
 export type LaneNameProps = {w: number; h: number; failed: number; seed: number; children: React.ReactNode};
 
+/** The channel's second mark (`brand.footer`), written in the line at the bottom of the frame (`FOOTER` in theme.ts). HTML. */
+export type FooterProps = {text: string};
+
+export type {SubscribeSize} from '../../core/resolve';
+
+/**
+ * The subscribe animation: a Subscribe button that a finger taps, which fills and reads Subscribed while a small
+ * bell rings. It is handed the box it may draw in (`subscribeBox` in chrome/Subscribe.tsx) and how far into its
+ * window it is; it draws nothing outside the window and nothing outside the box. HTML.
+ */
+export type SubscribeProps = {
+  box: Box;
+  size: SubscribeSize;
+  /** Frames since the window opened, and how long it is. */
+  frame: number;
+  durationInFrames: number;
+  /** The colour that leads in the video: what the button fills with. */
+  accent: string;
+  seed: number;
+};
+
 export type Design = {
   /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
   Defs: React.FC | null;
@@ -301,6 +322,10 @@ export type Design = {
   GroupFrame: React.FC<GroupFrameProps>;
   /** Burned-in captions. Only drawn when the channel asks for them. */
   Captions: React.FC<CaptionsProps>;
+  /** The channel's second mark at the bottom of the frame. Only drawn when the channel has one. */
+  Footer: React.FC<FooterProps>;
+  /** The subscribe animation. Only drawn in the windows a video asks for it (`RenderProps.subscribe`). */
+  Subscribe: React.FC<SubscribeProps>;
 
   /** Attributes for the SVG group that holds the lines of a scene, such as a filter from `Defs`. */
   lineLayer: () => React.SVGAttributes<SVGGElement>;

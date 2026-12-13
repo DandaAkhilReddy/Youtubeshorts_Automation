@@ -1,8 +1,10 @@
 import {Background} from '../../chrome/Background';
 import {Captions} from '../../chrome/Captions';
 import {EndCard} from '../../chrome/EndCard';
+import {Footer} from '../../chrome/Footer';
 import {Header} from '../../chrome/Header';
 import {Hook} from '../../chrome/Hook';
+import {PlainSubscribe} from '../../chrome/Subscribe';
 import {entrance} from '../../kit/entrance';
 import type {Design} from '../types';
 import {ClassicGroupFrame} from './GroupFrame';
@@ -32,6 +34,8 @@ export const classic: Design = {
   SequenceArrow: ClassicSequenceArrow,
   GroupFrame: ClassicGroupFrame,
   Captions,
+  Footer,
+  Subscribe: PlainSubscribe,
   lineLayer: () => ({}),
   entrance,
   Note: ClassicNote,

@@ -30,6 +30,8 @@ export const configSchema = z.strictObject({
     template: z.enum(TEMPLATE_IDS).default('midnight'),
     /** Written small on every video, in the header: the channel's web address, for example. Plain Latin characters. */
     watermark: z.string().min(1).max(24).nullable().default(null),
+    /** Written small at the bottom of every video by the sketch design, under the hook and end-card strip. Plain Latin characters. */
+    footer: z.string().min(1).max(24).nullable().default(null),
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),

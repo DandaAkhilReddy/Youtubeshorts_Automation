@@ -22,6 +22,11 @@ export type Brand = {
   template: TemplateId;
   /** A short mark of the channel written on every video, such as its web address. Null draws none. */
   watermark: string | null;
+  /**
+   * A second short mark of the channel, written small and quiet at the bottom of every video, under the strip of the
+   * hook and the end card, by a design that draws one (`sketch`). Null draws none.
+   */
+  footer: string | null;
 };
 
 export const DEFAULT_BRAND: Brand = {
@@ -32,4 +37,5 @@ export const DEFAULT_BRAND: Brand = {
   burnCaptions: false,
   template: 'midnight',
   watermark: null,
+  footer: null,
 };

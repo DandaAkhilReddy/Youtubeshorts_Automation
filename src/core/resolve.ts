@@ -54,6 +54,12 @@ export type CaptionWord = {text: string; from: number; to: number};
 export type CaptionPage = {from: number; to: number; words: CaptionWord[]};
 
 /** Input props of the `Short` composition. Plain JSON. */
+/** How big a subscribe animation is: "small" for a few seconds in the strip under the stage, "full" over the end of a video. */
+export type SubscribeSize = 'small' | 'full';
+
+/** A stretch of a video in which the subscribe animation plays: from its first frame, for how long, and how big. */
+export type SubscribeWindow = {from: number; durationInFrames: number; size: SubscribeSize};
+
 export type RenderProps = {
   topicId: string;
   language: Language;
@@ -71,6 +77,11 @@ export type RenderProps = {
   brand: Brand;
   /** Audio to play in Remotion Studio previews. Final renders are muted and get audio muxed in. */
   audioSrc: string | null;
+  /**
+   * Where the subscribe animation plays, if anywhere. Absent or empty, nothing is drawn and nothing else changes:
+   * the 59-second Shorts never ask for it. A "small" one takes the strip under the stage for its window.
+   */
+  subscribe?: SubscribeWindow[];
 };
 
 /** Shortest scene the layout will produce, so a transition always has room. */
