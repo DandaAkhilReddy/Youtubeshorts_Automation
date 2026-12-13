@@ -54,11 +54,11 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 
 | Command | What it does |
 |---|---|
-| `npm run yts -- validate [topic...]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, whether anything in a diagram is drawn over something else (it plays each diagram scene as it is drawn, in every language, to see), and which languages are still missing |
-| `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>] [--captions]` | Renders preview frames (free), in another template if you name one, with burned-in captions if you ask for them |
+| `npm run yts -- validate [topic...] [--format short3]` | Checks storyboards: schema, references, cue markers in every language, narration length, whether every label fits its box, whether anything in a diagram is drawn over something else (it plays each diagram scene as it is drawn, in every language, to see), and which languages are still missing. `--format short3` checks the 3-minute storyboards in `content/shorts3` instead, against their template |
+| `npm run yts -- stills <topic> -l <lang> -f <frames> [-t <template>] [--captions] [--format short3] [--sheet]` | Renders preview frames (free), in another template if you name one, with burned-in captions if you ask for them. `--sheet` tiles them, a dozen to a picture, each with its scene, its cue and its frame number; without `-f`, one frame 12 frames after every cue |
 | `npm run yts -- templates <topic> [-l <lang>] [--only <names>] [--captions]` | Renders the same video in every template, to choose the channel's look by (free). `--captions` burns captions into the samples |
-| `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded |
-| `npm run yts -- verify <file>` | Runs the 59.000 s gate on any MP4 |
+| `npm run yts -- produce <topic> [-l <lang>] [--silent \| --cached] [--format short3]` | Makes the finished video and verifies it. `--silent`: a free preview without voice. `--cached`: only with a take that is already recorded. `--format short3`: the topic's 3-minute Short, into `out/<topic>/<lang>/short3/` |
+| `npm run yts -- verify <file> [--format short3 [--frames <n>]]` | Runs the 59.000 s gate on any MP4, or the gate of a 3-minute Short: 150 to 179 s, and exactly the frames planned for it when you give them (`frames` in the `report.json` of the run that made it) |
 | `npm run yts -- upload <topic> -l <lang> --yes` | Uploads a produced video to that language's channel |
 | `npm run yts -- daily [--no-upload] [--topic <id>]` | The whole daily run (uploads only in `"mode": "auto"`) |
 | `npm run yts -- week plan [--week <w>] [--days <d>] [--topics <ids>]` | Which topic goes out when in a week, without making anything (free) |
@@ -89,6 +89,16 @@ A recorded take is kept in `.cache/tts`, so re-rendering the same narration is f
 ### Why 59.000 s is exact
 
 The video is a fixed 1770 frames. The audio is assembled by sample index to exactly 59 × 48,000 samples before it is encoded. `tests/integration/final-file.test.ts` builds a file this way and checks that one frame short, the wrong size, or audio that stops early are all rejected.
+
+### Formats: the 59-second Short and the 3-minute Short
+
+A format says how large a video's frame is and what decides its length (`src/core/format.ts`). `short59` is everything above, and what every command makes unless told otherwise. `short3` is the 3-minute Short: the same 1080×1920 frame, and as long as its narration. The take is laid out as it was spoken, from the 0.3 s lead-in, with its own pauses and none added, and the video ends 1.5 s after the last word, on a whole frame: never under 150 s, never over 179.0 s, which keeps it under the 3 minutes up to which YouTube treats a vertical video as a Short. A take that would run over is sped up by at most 7%, and one that still does not fit is refused.
+
+One length is worked out for each video, from where its narration ends (`videoLength`), and every stage is handed that one: the voice track and the mix are made exactly that many samples (1,600 to a frame), the composition takes its size and its length from the props, the mux trims to it, and the gate holds the file to exactly the frames planned for it, to the limits of the format besides (`length limit`, `least length`), and to sound that reaches the same share of the video as 40 s is of 59. `tests/integration/short3.test.ts` builds such files and runs a whole preview and a whole narrated run of a small storyboard through the real mix, mux and gate.
+
+A 3-minute Short is written as storyboard version 2 (`schemaVersion: 2`, `format: "short3"`), kept in `content/shorts3/<topic>.json`, apart from the 59-second storyboards, which are version 1 and unchanged: a topic can have one of each, and their videos never share a folder. It has the same pictures and narration, and besides them 2 to 4 numbered `parts` and up to 28 scenes that each play a `role` in the template every video follows: a `hook`, an `agenda`, the `teach` scenes of each part with one `subscribe` scene among them, a `recap`, a `next` and an `outro`. `validate --format short3` holds a storyboard to that template: the roles in order, every part taught and in order, a first sentence that asks a question or names a failure, 2,150 to 2,350 spoken characters, a video estimated at 176 s at most at the pace of its voice, the subscribe line starting between 0:40 and 1:05, an outro of at least 4.5 s, and no stretch of more than 3 s in which no step fires (a warning up to 4 s, an error above). What goes by the estimate is an error for a narration still to be voiced and a warning for one voiced already, whose take decides. The subscribe animation plays small over the speech of the `subscribe` scene and full over the speech of the `outro`.
+
+For now only `validate`, `stills`, `produce` and `verify` know the 3-minute Short. The writer, the MCP tools, the daily and weekly runs and the uploads make and post 59-second Shorts only, and the published records count for those only.
 
 ## Templates: the look of the channel
 
@@ -356,12 +366,13 @@ YouTube's spam and monetisation policies name mass-produced, templated, AI-narra
 ```
 config/channel.json        brand, voices, YouTube settings, model
 content/curriculum.json    ordered topics
-content/storyboards/       one JSON per topic
+content/storyboards/       one JSON per topic: the 59-second storyboards (version 1)
+content/shorts3/           the 3-minute storyboards (version 2), one JSON per topic
 content/ledger.json        what has been published (written by the daily and publish jobs)
 content/own-videos.json    videos you posted yourself on a topic (written by "own"), which the series then never makes for that channel
 content/manual-posts.json  the videos handed to you to upload by hand, three a day for now (Monday to Saturday), which the series then never makes again for that channel
 content/weeks/             one record per week (written by the weekly and publish jobs), overrides.json for your own topics
-src/core/                  storyboard schema, validation, cue parsing, 59 s timeline (no Node APIs)
+src/core/                  storyboard schemas, validation, cue parsing, the formats and their timeline (no Node APIs)
 src/video/                 Remotion composition: chrome, kit, scenes (diagram, sequence, ring, log), layout lint
 src/tts/                   ElevenLabs client, take -> timing, narrator personas and their rotation
 src/audio/                 sample-exact assembly, background bed, mix

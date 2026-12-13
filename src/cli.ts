@@ -11,6 +11,7 @@ import path from 'node:path';
 import {Command, InvalidArgumentError} from 'commander';
 import {ensureProxyAwareNode} from './bootstrap';
 import {TEMPLATE_IDS, type TemplateId} from './core/brand';
+import {FORMAT_IDS, isFormatId, type FormatId} from './core/format';
 import {LANGUAGES, isLanguage, type Language} from './core/languages';
 
 ensureProxyAwareNode();
@@ -27,11 +28,22 @@ const parseTemplate = (value: string): TemplateId => {
   return found;
 };
 const parseTemplates = (value: string): TemplateId[] => value.split(',').map((part) => parseTemplate(part.trim()));
+const parseFormat = (value: string): FormatId => {
+  if (!isFormatId(value)) throw new InvalidArgumentError(`Unknown format "${value}". Use one of: ${FORMAT_IDS.join(', ')}`);
+  return value;
+};
+/** What --format says wherever a command takes it: the 59-second storyboard of a topic unless the 3-minute one is asked for. */
+const FORMAT_HELP = 'which of a topic\'s storyboards: short59 (content/storyboards, the default) or short3, the 3-minute Short (content/shorts3)';
 const parseFrames = (value: string): number[] => value.split(',').map((part) => {
   const frame = Number(part);
   if (!Number.isInteger(frame) || frame < 0) throw new InvalidArgumentError(`"${part}" is not a frame number`);
   return frame;
 });
+const parseFrameCount = (value: string): number => {
+  const frames = Number(value);
+  if (!Number.isInteger(frames) || frames <= 0) throw new InvalidArgumentError(`"${value}" is not a number of frames`);
+  return frames;
+};
 
 const program = new Command();
 program.name('yts').description('59-second system design Shorts: storyboard, voice, animation, upload').showHelpAfterError();
@@ -39,24 +51,29 @@ program.name('yts').description('59-second system design Shorts: storyboard, voi
 program
   .command('validate')
   .description('Check storyboards for schema errors, broken references, layout that does not fit, missing cues, narration length and missing languages')
-  .argument('[topic...]', 'topic ids (default: every storyboard in content/storyboards)')
-  .action(async (topics: string[]) => {
+  .argument('[topic...]', 'topic ids (default: every storyboard in content/storyboards, or with --format short3, in content/shorts3)')
+  .option('--format <format>', FORMAT_HELP, parseFormat, 'short59')
+  .action(async (topics: string[], options: {format: FormatId}) => {
     const {formatIssues} = await import('./core/validate');
+    const {LANGUAGE_INFO} = await import('./core/languages');
     const {loadConfig} = await import('./pipeline/config');
     const {inspectStoryboard, missingLanguagesNote, publishedNarrations, voicedNarrations} = await import('./pipeline/inspect');
     const {waitingContext, withWaitingVideos} = await import('./pipeline/madeFrom');
-    const {PATHS, storyboardPath} = await import('./pipeline/paths');
+    const {storyboardDir, storyboardPath} = await import('./pipeline/paths');
     const {withPersonaProblems} = await import('./tts/persona');
     const config = loadConfig();
     // A narration whose video is out (published or handed over) was voiced: its take, not a pace written since, says it
     // fits, unless it is too long even at its language's rate, as one edited since may be (voicedNarrations).
     const published = publishedNarrations();
     const waiting = waitingContext(config.schedule);
-    const ids = topics.length > 0 ? topics : fs.readdirSync(PATHS.storyboards).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort();
+    // The 3-minute Shorts have a folder of their own, which is not there until the first one is written.
+    const folder = storyboardDir(options.format);
+    const ids = topics.length > 0 ? topics : fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '')).sort() : [];
+    if (ids.length === 0) console.log(`No storyboards in ${path.relative(process.cwd(), folder)}.`);
     let failed = 0;
     let incomplete = 0;
     for (const id of ids) {
-      const file = storyboardPath(id);
+      const file = storyboardPath(id, options.format);
       if (!fs.existsSync(file)) {
         console.log(`FAIL ${id}: no storyboard at ${path.relative(process.cwd(), file)}`);
         failed++;
@@ -65,6 +82,15 @@ program
       // With its narrators checked against the config: a persona it cannot voice would stop that language's voice-over. And
       // against the videos made from it that are still to go out: one it no longer matches would be refused.
       const bytes = fs.readFileSync(file);
+      if (options.format !== 'short59') {
+        // The weekly schedule and its waiting videos are of the 59-second Shorts: a 3-minute storyboard is held to its narrators only.
+        const result = withPersonaProblems(inspectStoryboard(JSON.parse(bytes.toString('utf8')), config.languages, {voiced: voicedNarrations(published), format: options.format}), config, published);
+        console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
+        if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
+        if (result.missingLanguages.length > 0) console.log(`     NOTE no ${result.missingLanguages.map((language) => LANGUAGE_INFO[language].name).join(', ')} narration: only the languages it has can be produced.`);
+        if (!result.ok) failed++;
+        continue;
+      }
       const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), config.languages, {voiced: voicedNarrations(published)});
       const result = withWaitingVideos(withPersonaProblems(inspection, config, published), waiting, bytes);
       console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
@@ -89,15 +115,17 @@ program
   .option('-f, --frames <list>', 'comma-separated frame numbers (default: the middle of each scene)', parseFrames)
   .option('-t, --template <name>', `draw them in this template instead of the channel's: ${TEMPLATE_IDS.join(', ')}`, parseTemplate)
   .option('--captions', 'draw them with burned-in captions, whatever the channel says')
-  .action(async (topic: string, options: {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean}) => {
+  .option('--format <format>', FORMAT_HELP, parseFormat, 'short59')
+  .option('--sheet', 'draw contact sheets instead: the frames tiled 4 by 3 to a picture, each with its scene, its cue and its frame number, in out/<topic>/<lang>/sheets. Without --frames, one frame 12 frames after every cue')
+  .action(async (topic: string, options: {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean; format: FormatId; sheet?: boolean}) => {
     const {loadConfig} = await import('./pipeline/config');
     const {stills} = await import('./pipeline/stills');
-    const {renderStills} = await import('./render/render');
+    const {renderSheets, renderStills} = await import('./render/render');
     const {loadCurriculumIfPresent} = await import('./pipeline/daily');
     const {episodeNumber} = await import('./pipeline/topics');
     const curriculum = loadCurriculumIfPresent();
     // The same number `produce` writes in the circle, so a preview frame shows what the video will. The options go over as they are.
-    const files = await stills(topic, options, loadConfig(), curriculum ? episodeNumber(curriculum, topic) : null, {renderStills, log: (line) => console.log(line)});
+    const files = await stills(topic, options, loadConfig(), curriculum ? episodeNumber(curriculum, topic) : null, {renderStills, renderSheets, log: (line) => console.log(line)});
     for (const file of files) console.log(path.relative(process.cwd(), file));
   });
 
@@ -109,7 +137,8 @@ program
   .option('--silent', 'skip the voice-over: free, for checking visuals only. Writes a preview to out/<topic>/<lang>/preview/ and leaves the narrated video alone')
   .option('--cached', 'reuse the voice take already recorded for this narration and fail if there is none: free, for re-rendering')
   .option('--concurrency <n>', 'frames rendered in parallel', Number)
-  .action(async (topic: string, options: {language: Language[]; silent?: boolean; cached?: boolean; concurrency?: number}) => {
+  .option('--format <format>', `${FORMAT_HELP}. A 3-minute Short is as long as its narration (150 to 179 s) and lands in out/<topic>/<lang>/short3/`, parseFormat, 'short59')
+  .action(async (topic: string, options: {language: Language[]; silent?: boolean; cached?: boolean; concurrency?: number; format: FormatId}) => {
     if (options.silent && options.cached) throw new Error('Use either --silent or --cached, not both');
     const {loadConfig} = await import('./pipeline/config');
     const {produceShort} = await import('./pipeline/produce');
@@ -133,6 +162,8 @@ program
           config,
           episode: curriculum ? episodeNumber(curriculum, topic) : null,
           voice,
+          // Named only when it is not the 59-second Short, which is made as it always was.
+          ...(options.format !== 'short59' ? {format: options.format} : {}),
           concurrency: options.concurrency ?? null,
           onStage: (stage) => console.log(`[${language}] ${stage}`),
           onRenderProgress: (fraction) => {
@@ -229,9 +260,13 @@ program
   .description('Check that a video file is exactly 59.000 s, 1080x1920, 30 fps with a full audio track')
   .argument('<file>', 'path to an MP4')
   .option('--quick', 'skip decoding the whole file and measuring loudness')
-  .action(async (file: string, options: {quick?: boolean}) => {
+  .option('--format <format>', 'the format the file is held to: short59 (the default), or short3, a 3-minute Short of 150 to 179 s', parseFormat, 'short59')
+  .option('--frames <n>', 'with --format short3: the frames planned for this video ("frames" in its report.json), which it must have exactly', parseFrameCount)
+  .action(async (file: string, options: {quick?: boolean; format: FormatId; frames?: number}) => {
+    // Said rather than ignored: a 59-second Short is held to its own 1770 frames whatever is asked.
+    if (options.format === 'short59' && options.frames !== undefined) throw new Error('--frames goes with --format short3. A 59-second Short always has 1770 frames.');
     const {formatReport, verifyShort} = await import('./render/verify');
-    const report = await verifyShort(file, {deep: !options.quick});
+    const report = await verifyShort(file, options.format === 'short59' ? {deep: !options.quick} : {deep: !options.quick, format: options.format, ...(options.frames !== undefined ? {frames: options.frames} : {})});
     console.log(formatReport(report));
     if (!report.ok) process.exitCode = 1;
   });
