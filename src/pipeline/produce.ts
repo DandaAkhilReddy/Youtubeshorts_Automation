@@ -35,7 +35,7 @@ import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '../tts/narrate';
 import {PersonaError, narrationPace, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
-import {brandFor, type Config} from './config';
+import {brandFor, spokenBrandOf, type Config} from './config';
 import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, voicedNarrations, type InspectOptions, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths, storyboardPath} from './paths';
@@ -260,7 +260,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   // A narration made from its recorded take is held to that take, not to the estimate (`voicedAlready`): a pace measured
   // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated.
   const voiced = voicedAlready([language], options.voice, config);
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard<FormatId>(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced, format: wanted});
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard<FormatId>(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced, format: wanted, series: spokenBrandOf(config)});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }

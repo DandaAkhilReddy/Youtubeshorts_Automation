@@ -11,6 +11,7 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import type {SpokenBrand} from '../core/brand';
 import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
 import type {FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
@@ -21,7 +22,7 @@ import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
-import {loadConfig} from './config';
+import {loadConfig, spokenBrandOf} from './config';
 import {storyboardPath} from './paths';
 import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
 
@@ -40,8 +41,12 @@ import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
  *
  * `format` is the format the input is a storyboard of: the 59-second Short unless another is named
  * (src/core/validate.ts). The 3-minute Short is drawn on the same stage, so nothing else changes with it.
+ *
+ * `series` is what the narration of the channel's 3-minute Shorts says the same way in every video, which their
+ * opening and ending are held to (src/core/validate.ts). Without it, the channel's (`channelSeries`), for the same
+ * reason as the stage.
  */
-export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F};
+export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
@@ -61,6 +66,13 @@ export const channelTempo = (storyboard: AnyStoryboard): Tempo => tempoOf(TEMPLA
  * narrator the storyboard names (`paceOf` in src/tts/persona.ts), 1 for a voice without a measured pace.
  */
 export const channelPace = (): PaceOf => paceOf(loadConfig());
+
+/**
+ * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
+ * now (`brand.spokenName`, `brand.subscribeLine`): a channel with either is a series, whose storyboards open and end the
+ * same way (src/core/validate.ts).
+ */
+export const channelSeries = (): SpokenBrand => spokenBrandOf(loadConfig());
 
 /**
  * The narrations whose video is out, as the committed records have it now: uploaded through the API
@@ -122,7 +134,7 @@ export type Inspection<S extends AnyStoryboard = Storyboard> = {
  */
 export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown, languages: readonly Language[], options: InspectOptions<F> = {}): Inspection<StoryboardOf<F>> {
   const pace = options.pace ?? channelPace();
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format});
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series: options.series ?? channelSeries()});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.

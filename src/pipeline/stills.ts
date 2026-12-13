@@ -23,7 +23,7 @@ import {narrationTakeKey} from '../tts/narrate';
 import {narrationPace, paceOf} from '../tts/persona';
 import type {SheetTile} from '../video/Sheet';
 import {stageFor, type Rect} from '../video/theme';
-import {brandFor, type Config} from './config';
+import {brandFor, spokenBrandOf, type Config} from './config';
 import {previewTiming} from './inspect';
 import {outputPaths} from './paths';
 import {loadStoryboard, voicedAlready} from './produce';
@@ -61,7 +61,7 @@ export function previewOf(topicId: string, language: Language, config: Config, o
   const stage = stageFor(brand);
   const format: FormatId = options.format ?? 'short59';
   // Nothing is voiced for a preview: a narration with a recorded take is held to that take, as a run would hold it.
-  const {storyboard, warnings} = loadStoryboard<FormatId>(topicId, config.languages, {stage, pace: paceOf(config), voiced: voicedAlready([language], 'silent', config), format});
+  const {storyboard, warnings} = loadStoryboard<FormatId>(topicId, config.languages, {stage, pace: paceOf(config), voiced: voicedAlready([language], 'silent', config), format, series: spokenBrandOf(config)});
   const out = outputPaths(topicId, language, 'final', format);
   // A saved timing is the take's only while the narration would be recorded as that same take now.
   const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config), pace: narrationPace(config, storyboard, language)});
@@ -187,6 +187,10 @@ export function checkPreviewFile(input: unknown, language: Language, config: Con
 /**
  * The same check for a storyboard file of whichever version it is: a file with `schemaVersion` 2 is checked as a
  * 3-minute Short, any other as a 59-second one. scripts/stills.ts draws frames of either.
+ *
+ * A file drawn that way need not be one of the channel's videos (the fixtures of the tests are drawn so), so it is not
+ * held to the opening and ending of the channel's series (`series` in src/core/validate.ts): validate, previews and
+ * produce hold a topic's storyboard to them.
  */
 export function checkPreviewFileOfAnyFormat(input: unknown, language: Language, config: Config): ValidationResult<AnyStoryboard> {
   const format: FormatId = typeof input === 'object' && input !== null && (input as {schemaVersion?: unknown}).schemaVersion === 2 ? 'short3' : 'short59';

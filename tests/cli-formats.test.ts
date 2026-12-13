@@ -68,6 +68,21 @@ describe('validate --format short3', () => {
     expect(run.status).toBe(1);
   });
 
+  it("holds them to the opening and ending of the channel's series, as config/channel.json has it", () => {
+    // The channel the tests are written for has no spoken name and no subscribe line: the fixture passed above.
+    writeLong();
+    project.writeConfig({...project.config, brand: {...project.config.brand, spokenName: 'Doctor Agent Chains', subscribeLine: 'If this is helping, tap subscribe.'}});
+    const run = yts('validate', '--format', 'short3');
+    expect(run.output).toMatch(/^FAIL load-balancing$/m);
+    expect(run.output).toMatch(/^ {5}WARNING scenes\[4\]\.narration\.en: the subscribe scene says "If this is making sense so far, tap subscribe\. It keeps these videos coming\."; every video of the series says the channel's line/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[11\]\.narration\.en: the next scene does not end on a question mark/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro opens with "That was load balancing in three minutes\."/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say "Subscribe to Doctor Agent Chains"/m);
+    expect(run.status).toBe(1);
+    // The 59-second storyboards are not held to it.
+    expect(yts('validate').output).toMatch(/^ok {3}load-balancing$/m);
+  });
+
   it('leaves plain validate what it was: the 59-second storyboards, and nothing of the 3-minute ones', () => {
     // A 3-minute storyboard that would fail is not looked at.
     writeLong((board) => {

@@ -2,10 +2,11 @@
  * Everything the schema cannot express: ids that must resolve, cues that must
  * exist in every language, messages that need an edge to travel along,
  * narration that has to fit its format (59 seconds, or the template of a
- * 3-minute Short), and words no video may say.
+ * 3-minute Short, and the opening and ending of the channel's series), and
+ * words no video may say.
  */
 import {z} from 'zod';
-import {DEFAULT_BRAND} from './brand';
+import {DEFAULT_BRAND, type SpokenBrand} from './brand';
 import {FPS, MAX_TEMPO, MAX_VOICE_S, MIN_VOICE_S} from './constants';
 import {forbiddenMessage, forbiddenWords} from './forbidden';
 import {FORMATS, shortestLength, type FormatId} from './format';
@@ -450,6 +451,14 @@ export type CheckOptions = {
    * src/pipeline/inspect.ts gives the ones its video's records count as voiced (`voicedNarrations`).
    */
   voiced?: VoicedOf;
+  /**
+   * What the narration of the channel's 3-minute Shorts says the same way in every video: its name as the voice says
+   * it, and its subscribe line (`SpokenBrand` in src/core/brand.ts). A channel with either is a series, and a version 2
+   * storyboard is held to the opening and ending its videos share (`checkSeries`). Without it, or with neither setting,
+   * a storyboard is held to the template of a 3-minute Short alone. src/pipeline/inspect.ts gives the channel's
+   * (`channelSeries`).
+   */
+  series?: SpokenBrand;
 };
 
 /** Semantic checks on a storyboard, of either version, that already matches its schema. */
@@ -616,6 +625,18 @@ export const SHORT3_RULES = {
   minOutroSeconds: 4.5,
   /** How long the picture may stand without a step: a warning over the first, an error over the second. */
   still: {warningSeconds: 3, errorSeconds: 4},
+  /**
+   * The opening and ending every video of a series shares (`checkSeries`), for a channel that has a spoken name or a
+   * subscribe line (`series` in `CheckOptions`).
+   */
+  series: {
+    /** The most words the first sentence of the hook, its question, has in English: a warning over it. */
+    hookQuestionWords: 18,
+    /** Spoken characters of the next scene, about 4 to 5 s: a warning outside the first range, an error outside the second. */
+    nextChars: {warning: {min: 55, max: 70}, error: {min: 45, max: 80}},
+    /** How long the outro is spoken for, as estimated, over the full subscribe card: a warning outside. */
+    outroSeconds: {min: 5.5, max: 6.5},
+  },
 } as const;
 
 /** A length of 59 seconds as a post text writes it: "59s", "59 sec", "59-second", "59 seconds". */
@@ -728,6 +749,9 @@ export function firstSentence(text: string): string {
   return text.trim();
 }
 
+/** Text that ends on a question mark, with whatever closing quote or bracket after it. */
+const ENDS_ON_A_QUESTION = /[?\uFF1F]["'\u2019\u201D)\]]*$/u;
+
 /**
  * Whether a sentence opens a video on a stake: it asks a question, or it names a failure, which is to say it has a
  * word for something that breaks, is slow, lost, wrong or unsafe, or that cannot be done ("fails", "the wrong
@@ -735,9 +759,221 @@ export function firstSentence(text: string): string {
  * person, and a stake it does not know can always be asked as a question.
  */
 export function opensOnAStake(sentence: string, language: Language = 'en'): boolean {
-  if (/[?\uFF1F]["'\u2019\u201D)\]]*$/u.test(sentence.trim())) return true;
+  if (ENDS_ON_A_QUESTION.test(sentence.trim())) return true;
   if (NAMES_FAILURE_EN.test(sentence)) return true;
   return (FAILURE_WORDS_NATIVE[language] ?? []).some((word) => sentence.includes(word));
+}
+
+// ---------------------------------------------------------------------------
+// The series: how every 3-minute Short of a channel opens and ends
+// ---------------------------------------------------------------------------
+
+/** Whether a channel's settings make its 3-minute Shorts a series: it has a spoken name or a subscribe line. */
+export const isSeries = (series: SpokenBrand | undefined): series is SpokenBrand => series !== undefined && (series.spokenName !== undefined || series.subscribeLine !== undefined);
+
+/**
+ * Around a match, a Latin letter or a digit would make it part of a longer word. A Devanagari or Telugu ending that
+ * code-mixed narration joins to an English word ("episodeमें", "Chainsని") does not.
+ */
+const NOT_AFTER_A_LETTER = '(?<![\\p{Script=Latin}\\p{N}])';
+const NOT_BEFORE_A_LETTER = '(?![\\p{Script=Latin}\\p{N}])';
+const latinWords = (pattern: string): string => `${NOT_AFTER_A_LETTER}(?:${pattern})${NOT_BEFORE_A_LETTER}`;
+
+const NUMBERS = '\\p{Nd}+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
+const ORDINALS = '\\p{Nd}+(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth';
+
+/**
+ * What a hook may not open with, in English words, which code-mixed Hindi and Telugu narration uses too, each looked
+ * for in the opening of the hook (`openingOf`). A greeting or a welcome, as its first word ("Hey everyone", but not
+ * "Why does your welcome email" or "Hello world apps"). The episode before, which a viewer from the feed has not seen:
+ * "Last time", "Previously" as its first word, the last episode or lesson, and "in the last video" ("Remember the last
+ * time your app crashed" and "the previous video segment" are no episode). And an episode's number ("Episode two",
+ * "the 3rd episode", "एपिसोड 2").
+ */
+const OPENERS: ReadonlyArray<{what: string; pattern: RegExp}> = [
+  {what: 'a greeting', pattern: new RegExp(`^(?:hi|hello(?![\\s,]+world)|hey|hiya|howdy|greetings|welcome|good (?:morning|afternoon|evening)|namaste|namaskar(?:am)?)${NOT_BEFORE_A_LETTER}`, 'iu')},
+  {
+    what: 'the episode before',
+    pattern: new RegExp(
+      `^previously${NOT_BEFORE_A_LETTER}|(?<!\\bthe\\s+)${latinWords('last time')}|${latinWords('(?:last|previous|earlier) (?:episode|lesson)')}|${latinWords('(?:in|from|on) (?:the|our|my|this) (?:last|previous|earlier) video')}`,
+      'iu',
+    ),
+  },
+  {what: 'an episode number', pattern: new RegExp(`${latinWords(`(?:episode|एपिसोड|ఎపిసోడ్)\\s*(?:#\\s*)?(?:${NUMBERS})`)}|${latinWords(`(?:${ORDINALS})\\s+episode`)}`, 'iu')},
+];
+
+/**
+ * The same in a few plain words of Hindi and Telugu, as `FAILURE_WORDS_NATIVE` knows a few: a hook that greets or looks
+ * back in other words of its own is not caught here, and is still read by a person.
+ */
+const OPENERS_NATIVE: Partial<Record<Language, ReadonlyArray<{what: string; words: readonly string[]}>>> = {
+  hi: [
+    // "Namaste", "namaskar", "welcome".
+    {what: 'a greeting', words: ['नमस्ते', 'नमस्कार', 'स्वागत']},
+    // "Last time"; the last episode or video.
+    {what: 'the episode before', words: ['पिछली बार', 'पिछले episode', 'पिछले एपिसोड', 'पिछले video', 'पिछले वीडियो']},
+  ],
+  te: [
+    // "Namaskaram", "namaste", "welcome".
+    {what: 'a greeting', words: ['నమస్కారం', 'నమస్తే', 'స్వాగతం']},
+    // "Last time", said two ways, with and without the space; the last episode or video.
+    {what: 'the episode before', words: ['గత సారి', 'గతసారి', 'పోయిన సారి', 'పోయినసారి', 'గత episode', 'గత ఎపిసోడ్', 'గత video', 'గత వీడియో']},
+  ],
+};
+
+/** The most words of a hook's first sentence that are its opening. */
+const OPENING_WORDS = 5;
+/** Words a sentence may start on before it says anything: "So, last time", "Okay, welcome back", "Oh hi". */
+const FILLERS = /^(?:(?:so|and|now|ok|okay|well|alright|right|oh)(?![\p{Script=Latin}\p{N}])[,!]?\s+)+/iu;
+
+/**
+ * The words a hook opens with: those of its first sentence, after a word it may start on before it says anything
+ * ("So,"), up to the first comma, colon, semicolon or dash, and five at most.
+ */
+export function openingOf(sentence: string): string {
+  const clause = sentence.trim().replace(FILLERS, '').split(/[,;:\u2013\u2014]|\s-\s/u)[0] ?? '';
+  return clause.trim().split(/\s+/u).slice(0, OPENING_WORDS).join(' ');
+}
+
+/** Titles a voice says in full that are often written short: the spoken name "Doctor Agent Chains" is written "Dr. AgentChains". */
+const SHORT_TITLES: Readonly<Record<string, string>> = {doctor: 'dr', mister: 'mr', professor: 'prof', saint: 'st'};
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+const nameWords = (spokenName: string): string[] => spokenName.trim().split(/\s+/u).map(escapeRegExp);
+
+/**
+ * The channel's name however narration may write it, from the name the voice says: its words in any case, with or
+ * without what is between them ("AgentChains"), and a title also written short ("Dr.").
+ */
+function writtenName(spokenName: string): RegExp {
+  const [first = '', ...rest] = nameWords(spokenName);
+  const short = SHORT_TITLES[first.toLowerCase()];
+  return new RegExp(latinWords([short === undefined ? first : `(?:${first}|${short}\\.?)`, ...rest].join('[\\s.-]*')), 'iu');
+}
+
+/** The channel's name as the voice says it: its words as they are, in any case, with spaces between them. */
+const saidName = (spokenName: string): string => nameWords(spokenName).join('\\s+');
+
+/** What the outro of every video of a series opens with: what comes next. */
+const OUTRO_OPENS = /^["'\u2018\u201C]?next (?:episode|lesson):/iu;
+
+/** The series' question as a writer fills it in, for a message to show. */
+const HOOK_QUESTION = '"Why can [the running example] [what already works], but not [what today\'s video closes]?"';
+
+/** Things found, in a sentence: "a greeting", "a greeting and the channel's name", "a, b and c". */
+const listed = (things: readonly string[]): string => (things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} and ${things.at(-1)}`);
+
+/**
+ * The opening and ending every 3-minute Short of a series shares, in one language (`SpokenBrand` in src/core/brand.ts;
+ * the template is the owner's, and docs/STORYBOARD_GUIDE_3MIN.md gives it): a hook that asks its question at once and
+ * never greets, looks back at the episode before, or names the channel or an episode; the channel's subscribe line; a
+ * next scene that ends on the open question the next video's hook asks back; and an outro that says what comes next and
+ * asks to subscribe to the channel by the name the voice says. How long the outro is spoken for goes by the estimate,
+ * and is checked with the others that do, in `checkShort3Narration`.
+ *
+ * Hindi and Telugu narration says these lines in words of its own, so there only what does not hang on English words
+ * is checked: the opening, in the English words code-mixed narration uses and a few plain words of its own; the
+ * channel's name, which every language writes in Latin letters as the voice says it; and the next scene, by its
+ * question mark and its length. The number of words in the hook's question, the subscribe line and the words the
+ * outro begins with ("Subscribe to") are English, and are checked in English only.
+ *
+ * What is wrong with the text is an error whether or not it is voiced, as the opening sentence is. Only the length of
+ * the next scene, a budget like that of the whole narration, is a warning for a narration voiced already (`level`).
+ */
+function checkSeries(
+  storyboard: StoryboardV2,
+  language: Language,
+  spoken: readonly string[],
+  series: SpokenBrand,
+  voiced: {level: Issue['level']; since: string},
+  add: (level: Issue['level'], p: string, m: string) => void,
+): void {
+  const indexOf = (role: StoryboardV2['scenes'][number]['role']): number => storyboard.scenes.findIndex((scene) => scene.role === role);
+  const where = (index: number): string => `scenes[${index}].narration.${language}`;
+  const english = language === 'en';
+  const rules = SHORT3_RULES.series;
+
+  const hook = indexOf('hook');
+  if (hook >= 0) {
+    const first = firstSentence(spoken[hook]!);
+    // A sentence of Hindi has more words than its English (postpositions and auxiliaries are words of their own), and
+    // one of Telugu fewer (they are joined to the word before): the count is an English one.
+    const words = first.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+    if (english && words > rules.hookQuestionWords) {
+      add('warning', where(hook), `the hook's first sentence is ${words} words; the series asks its question in ${rules.hookQuestionWords} or fewer, for a viewer from the feed to take in at once: ${HOOK_QUESTION} Leave the cause and the answer to the two short sentences after it.`);
+    }
+    const opening = openingOf(first);
+    const found = new Map<string, string>();
+    for (const {what, pattern} of OPENERS) {
+      const match = pattern.exec(opening);
+      if (match && !found.has(what)) found.set(what, match[0]);
+    }
+    for (const {what, words: native} of OPENERS_NATIVE[language] ?? []) {
+      const word = native.find((candidate) => opening.toLowerCase().includes(candidate.toLowerCase()));
+      if (word !== undefined && !found.has(what)) found.set(what, word);
+    }
+    // The channel's name counts anywhere in the first sentence: it has no other meaning there.
+    const name = series.spokenName === undefined ? null : writtenName(series.spokenName).exec(first);
+    if (name) found.set("the channel's name", name[0]);
+    if (found.size > 0) {
+      add(
+        'error',
+        where(hook),
+        `the hook opens with ${listed([...found].map(([what, said]) => `${what} ("${said}")`))}; a viewer who comes from the feed must never feel behind. Open on the question itself: ${HOOK_QUESTION}${name ? ' The outro names the channel.' : ''}`,
+      );
+    }
+  }
+
+  const ask = indexOf('subscribe');
+  // The channel's line is its English one; Hindi and Telugu say it in the narrator's words, which no setting holds.
+  if (english && ask >= 0 && series.subscribeLine !== undefined) {
+    const line = series.subscribeLine.replace(/\s+/gu, ' ').trim();
+    if (spoken[ask] !== line) add('warning', where(ask), `the subscribe scene says "${spoken[ask]}"; every video of the series says the channel's line (brand.subscribeLine), word for word: "${line}"`);
+  }
+
+  const next = indexOf('next');
+  if (next >= 0) {
+    const text = spoken[next]!;
+    if (!ENDS_ON_A_QUESTION.test(text)) {
+      add('error', where(next), `the next scene does not end on a question mark: it is the open loop the next video's hook asks back. End it on that question, in one to eight words: "[what the running example just did, and the twist]. [the open question]?"`);
+    }
+    const {warning, error} = rules.nextChars;
+    const characters = codePointLength(text);
+    const hard = characters < error.min || characters > error.max;
+    if (hard || characters < warning.min || characters > warning.max) {
+      const over = characters > warning.max;
+      add(
+        hard ? voiced.level : 'warning',
+        where(next),
+        `the next scene is ${characters} spoken characters; the series says it in ${warning.min} to ${warning.max}${hard ? `, and never in ${over ? `more than ${error.max}` : `fewer than ${error.min}`}` : ''}. ${over ? `Cut about ${characters - warning.max}` : `Add about ${warning.min - characters}`}.${hard ? voiced.since : ''}`,
+      );
+    }
+  }
+
+  const outro = indexOf('outro');
+  if (outro >= 0) {
+    const text = spoken[outro]!;
+    // "Next episode" and "Next lesson" are English words, which Hindi and Telugu say in their own.
+    if (english && !OUTRO_OPENS.test(text)) {
+      add('error', where(outro), `the outro opens with "${firstSentence(text)}"; every video of the series opens it on what comes next: "Next episode: [the next topic]." or, after the last video of a lesson, "Next lesson: [the next lesson's title]."`);
+    }
+    const name = series.spokenName;
+    if (name !== undefined) {
+      if (english) {
+        if (!new RegExp(latinWords(`subscribe\\s+to\\s+${saidName(name)}`), 'iu').test(text)) {
+          // The name written another way ("Dr. AgentChains") is what the spoken name is there to keep the voice from misreading.
+          const written = writtenName(name).exec(text)?.[0];
+          const misread = written !== undefined && !new RegExp(`^${saidName(name)}$`, 'iu').test(written);
+          add(
+            'error',
+            where(outro),
+            `the outro does not say "Subscribe to ${name}"${misread ? `: it writes the channel's name "${written}", which the voice may misread` : ''}. Every video of the series ends on it, with the channel's name as the voice says it (brand.spokenName): "Subscribe to ${name} to follow the series."`,
+          );
+        }
+      } else if (!new RegExp(latinWords(saidName(name)), 'iu').test(text)) {
+        add('error', where(outro), `the outro does not name the channel as the voice says it, "${name}" (brand.spokenName): every video of the series ends asking to subscribe to it. Write the name as it is, in Latin letters.`);
+      }
+    }
+  }
 }
 
 /** A stretch of a video in which no step fires and no subscribe animation plays, in frames of the video. */
@@ -785,7 +1021,9 @@ const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${(secon
 /**
  * What the narration of a 3-minute Short is held to, in one language: its budget of characters, a video estimated
  * inside the format, an opening sentence that is a question or names a failure, the subscribe line at its time, an
- * outro long enough for its animation, and a picture that never stands still for long.
+ * outro long enough for its animation, and a picture that never stands still for long. And for a channel that is a
+ * series (`series` in `CheckOptions`), the opening and ending its videos share (`checkSeries`), and an outro as long
+ * as theirs.
  *
  * All of it but the opening sentence goes by an estimate, at the pace of the voice that reads the language. So for a
  * narration voiced already, whose take and not the estimate says when things happen, each is a warning (`voiced`).
@@ -825,6 +1063,8 @@ function checkShort3Narration(
       `the video opens with "${first}", which neither asks a question nor names a failure. Open on the question a viewer would ask ("Why can't your AI app just use your tools?"), or on what goes wrong without the idea.`,
     );
   }
+  const series = isSeries(options.series) ? options.series : undefined;
+  if (series) checkSeries(storyboard, language, spoken, series, {level, since: sinceVoiced}, add);
 
   const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pace) + format.tailSeconds;
   const least = shortestLength(format).seconds;
@@ -854,6 +1094,18 @@ function checkShort3Narration(
   if (close < SHORT3_RULES.minOutroSeconds) {
     const short = Math.ceil((SHORT3_RULES.minOutroSeconds - close) * LANGUAGE_INFO[language].charsPerSecond * pace);
     add(level, `scenes[${outro}].narration.${language}`, `the outro is spoken in ${close.toFixed(1)}s (${estimated}); the closing subscribe animation plays over it and needs at least ${SHORT3_RULES.minOutroSeconds}s. Add about ${short} characters.${sinceVoiced}`);
+  } else if (series) {
+    // The outro of a series, as long in every video: to a tenth of a second, as it is said.
+    const {min: shortest, max: longest} = SHORT3_RULES.series.outroSeconds;
+    const said = Math.round(close * 10) / 10;
+    if (said < shortest || said > longest) {
+      const off = Math.max(1, Math.ceil((said < shortest ? shortest - close : close - longest) * LANGUAGE_INFO[language].charsPerSecond * pace));
+      add(
+        'warning',
+        `scenes[${outro}].narration.${language}`,
+        `the outro is spoken in ${said.toFixed(1)}s (${estimated}); the series' outro takes ${shortest} to ${longest}s, over the full subscribe card: "Next episode: [the next topic]. Subscribe to ${series.spokenName ?? '[the channel]'} to follow the series." ${said < shortest ? 'Add' : 'Cut'} about ${off} characters.`,
+      );
+    }
   }
 
   const {warningSeconds, errorSeconds} = SHORT3_RULES.still;
