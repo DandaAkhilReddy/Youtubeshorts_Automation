@@ -70,6 +70,8 @@ export const swell = (frame: number, start: number, shape: {rise: number; hold: 
  */
 export const cssEase = (t: number): number => {
   const x = clamp01(t);
+  // Its two ends are exact: what is eased starts where it starts and ends where it ends.
+  if (x === 0 || x === 1) return x;
   const at = (a: number, b: number, s: number): number => 3 * a * s * (1 - s) * (1 - s) + 3 * b * s * s * (1 - s) + s * s * s;
   let low = 0;
   let high = 1;
