@@ -2565,48 +2565,53 @@
         ],
         "steps": [
           {
-            "at": "next",
+            "at": "@start",
             "do": "show",
             "ids": [
               "chat>server"
             ]
           },
           {
-            "at": "host",
-            "do": "badge",
-            "id": "chat",
-            "text": "host",
-            "color": "blue"
-          },
-          {
-            "at": "client",
+            "at": "srv",
             "do": "pulse",
             "ids": [
-              "chat>server"
+              "server"
             ]
           },
           {
-            "at": "server",
-            "do": "badge",
-            "id": "server",
-            "text": "server",
-            "color": "cyan"
-          },
-          {
-            "at": "two",
-            "do": "highlight",
-            "ids": [
+            "at": "found",
+            "do": "send",
+            "path": [
               "chat",
               "server"
             ],
-            "color": "green"
+            "label": "find_order 42",
+            "color": "amber"
           },
           {
-            "at": "where",
-            "do": "clear"
+            "at": "but",
+            "do": "send",
+            "path": [
+              "server",
+              "chat"
+            ],
+            "label": "shipped",
+            "color": "amber",
+            "outcome": "ok"
           },
           {
-            "at": "where",
+            "at": "whole",
+            "do": "send",
+            "path": [
+              "chat",
+              "server"
+            ],
+            "label": "whole chat",
+            "color": "amber",
+            "outcome": "fail"
+          },
+          {
+            "at": "how",
             "do": "dim",
             "ids": [
               "chat",
@@ -2614,16 +2619,16 @@
             ]
           },
           {
-            "at": "where",
+            "at": "how",
             "do": "note",
-            "text": "Next: where is the client?",
+            "text": "Who keeps the chat?",
             "color": "slate"
           }
         ],
         "build": true
       },
       "narration": {
-        "en": "{next}Next: {host}host, {client}client and {server}server. You met {two}two today, so {where}where is the client?"
+        "en": "{srv}The server {found}found order forty two, {but}but never saw your {whole}whole chat. {how}How?"
       }
     },
     {
@@ -2676,13 +2681,13 @@
         "edges": [],
         "steps": [
           {
-            "at": "that",
+            "at": "next",
             "do": "clear"
           }
         ]
       },
       "narration": {
-        "en": "{that}That is MCP. Subscribe to Doctor Agent Chains for one clear concept in every video."
+        "en": "{next}Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series."
       }
     }
   ],
