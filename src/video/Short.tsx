@@ -2,7 +2,7 @@ import React, {useMemo} from 'react';
 import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
 import {sectionTitle, sectionsOf} from '../core/sections';
-import {subscribeBox} from './chrome/Subscribe';
+import {subscribeBox, subscribeWindows} from './chrome/Subscribe';
 import {END_CARD_DELAY} from './chrome/EndCard';
 import {HOOK_FRAMES} from './chrome/Hook';
 import {design} from './design';
@@ -32,8 +32,12 @@ export const Short: React.FC<RenderProps> = (props) => {
   // A video with parts says in its header which of them is being taught: each part with the frames it has.
   const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
   // The strip under the stage is shared: the hook has it at the start, the end card from the last word on.
-  const subscribe = props.subscribe ?? [];
-  // A small subscribe animation takes the strip for its window too.
+  // A small subscribe animation is in that strip too, so it is kept to the frames the other two leave it.
+  const subscribe = useMemo(
+    () => subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: props.voiceEndFrame + END_CARD_DELAY}),
+    [props.subscribe, props.hook, props.voiceEndFrame],
+  );
+  // It takes the strip for its window.
   const taken: Array<[number, number]> = [
     ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
     ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),

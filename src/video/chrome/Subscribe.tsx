@@ -18,6 +18,7 @@ import type {Box, Point} from '../kit/geometry';
 import {fitFontSize, type FontName} from '../kit/text';
 import {calloutCentre, theme, type Rect} from '../theme';
 import type {SubscribeProps, SubscribeSize} from '../design/types';
+import type {SubscribeWindow} from '../../core/resolve';
 
 /** How long each size is usually shown, in frames at 30 fps: about 3 s in the strip, the last 5 s at the end. */
 export const SUBSCRIBE_FRAMES: Record<SubscribeSize, number> = {small: 90, full: 150};
@@ -38,6 +39,24 @@ export function subscribeBox(size: SubscribeSize, stage: Rect): Box {
     return {cx: centre.x, cy: centre.y, w: Math.min(SMALL.w, stage.width - 24), h: SMALL.h};
   }
   return {cx: stage.x + stage.width / 2, cy: stage.y + stage.height / 2, w: Math.min(FULL.w, stage.width - 24), h: FULL.h};
+}
+
+/**
+ * The subscribe windows of a video as they are drawn. A small one sits in the strip under the stage, and the strip
+ * is not always free: the hook line has it as the video opens and the end card once the narration is over. So a
+ * small window is kept to the frames the strip is free for it, from `strip.from` up to `strip.to`: one that would
+ * start under the hook starts when the hook has gone, one that would run into the end card ends before it, and
+ * one left with too little time to play in (`SUBSCRIBE_LEAST`) is not drawn at all. A full one is over the stage,
+ * and is drawn as it is.
+ */
+export function subscribeWindows(windows: readonly SubscribeWindow[], strip: {from: number; to: number}): SubscribeWindow[] {
+  return windows.flatMap((window) => {
+    if (window.size !== 'small') return [window];
+    const from = Math.max(window.from, strip.from);
+    const to = Math.min(window.from + window.durationInFrames, strip.to);
+    if (from === window.from && to === window.from + window.durationInFrames) return [window];
+    return to - from >= SUBSCRIBE_LEAST ? [{...window, from, durationInFrames: to - from}] : [];
+  });
 }
 
 export type SubscribeState = {
