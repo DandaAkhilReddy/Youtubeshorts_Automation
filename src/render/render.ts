@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url';
 import {bundle} from '@remotion/bundler';
 import {ensureBrowser, openBrowser, renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import {shapeOf} from '../core/format';
+import type {LessonProps} from '../core/lesson';
 import type {RenderProps} from '../core/resolve';
 import type {SheetProps, SheetTile} from '../video/Sheet';
 
@@ -19,6 +20,10 @@ export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.
 const ENTRY_POINT = path.join(PROJECT_ROOT, 'src', 'video', 'index.ts');
 const COMPOSITION_ID = 'Short';
 const SHEET_COMPOSITION_ID = 'Sheet';
+const LESSON_COMPOSITION_ID = 'Lesson';
+
+/** What can be rendered: a Short of either format, by the "Short" composition, or a lesson, by "Lesson". */
+type Drawn = {id: typeof COMPOSITION_ID; props: RenderProps} | {id: typeof LESSON_COMPOSITION_ID; props: LessonProps};
 
 /** Browser builds that ship with Claude Code cloud sessions; used when present so nothing is downloaded. */
 const PREINSTALLED_HEADLESS_SHELL = '/opt/pw-browsers/chromium_headless_shell';
@@ -292,12 +297,18 @@ export type RenderShortOptions = {
 
 /** Render the silent video. Resolves once the MP4 is written. */
 export function renderShort(props: RenderProps, outputLocation: string, options: RenderShortOptions = {}): Promise<void> {
-  return bundles.use((serveUrl) => renderShortFrom(serveUrl, props, outputLocation, options));
+  return bundles.use((serveUrl) => renderVideoFrom(serveUrl, {id: COMPOSITION_ID, props}, outputLocation, options));
 }
 
-async function renderShortFrom(serveUrl: string, props: RenderProps, outputLocation: string, options: RenderShortOptions): Promise<void> {
+/** Render the silent video of a lesson, 1920x1080 and its planned frames. Resolves once the MP4 is written. */
+export function renderLesson(props: LessonProps, outputLocation: string, options: RenderShortOptions = {}): Promise<void> {
+  return bundles.use((serveUrl) => renderVideoFrom(serveUrl, {id: LESSON_COMPOSITION_ID, props}, outputLocation, options));
+}
+
+async function renderVideoFrom(serveUrl: string, drawn: Drawn, outputLocation: string, options: RenderShortOptions): Promise<void> {
+  const {props} = drawn;
   const browser = await readyBrowser();
-  const composition = await selectComposition({serveUrl, id: COMPOSITION_ID, inputProps: props, ...browser, logLevel: 'error'});
+  const composition = await selectComposition({serveUrl, id: drawn.id, inputProps: props, ...browser, logLevel: 'error'});
   // The composition takes its shape from the props; what is rendered must be the shape the props say, to the frame.
   const shape = shapeOf(props);
   if (composition.durationInFrames !== shape.durationInFrames) {
@@ -332,15 +343,21 @@ async function renderShortFrom(serveUrl: string, props: RenderProps, outputLocat
 
 /** Render individual frames as PNG files (`scale` 0.5 gives 540x960). Returns the paths in the same order as `frames`. */
 export function renderStills(props: RenderProps, frames: number[], outputDir: string, prefix = 'frame', scale = 1): Promise<string[]> {
-  return bundles.use((serveUrl) => renderStillsFrom(serveUrl, props, frames, outputDir, prefix, scale));
+  return bundles.use((serveUrl) => renderStillsFrom(serveUrl, {id: COMPOSITION_ID, props}, frames, outputDir, prefix, scale));
 }
 
-async function renderStillsFrom(serveUrl: string, props: RenderProps, frames: number[], outputDir: string, prefix: string, scale: number): Promise<string[]> {
+/** Render frames of a lesson as PNG files. Returns the paths in the same order as `frames`. */
+export function renderLessonStills(props: LessonProps, frames: number[], outputDir: string, prefix = 'frame', scale = 1): Promise<string[]> {
+  return bundles.use((serveUrl) => renderStillsFrom(serveUrl, {id: LESSON_COMPOSITION_ID, props}, frames, outputDir, prefix, scale));
+}
+
+async function renderStillsFrom(serveUrl: string, drawn: Drawn, frames: number[], outputDir: string, prefix: string, scale: number): Promise<string[]> {
+  const {props} = drawn;
   const {browserExecutable, chromeMode} = await readyBrowser();
   fs.mkdirSync(outputDir, {recursive: true});
   const browser = await openBrowser('chrome', {browserExecutable, chromeMode});
   try {
-    const composition = await selectComposition({serveUrl, id: COMPOSITION_ID, inputProps: props, puppeteerInstance: browser, logLevel: 'error'});
+    const composition = await selectComposition({serveUrl, id: drawn.id, inputProps: props, puppeteerInstance: browser, logLevel: 'error'});
     const outputs: string[] = [];
     for (const frame of frames) {
       const clamped = Math.min(Math.max(0, Math.round(frame)), composition.durationInFrames - 1);
