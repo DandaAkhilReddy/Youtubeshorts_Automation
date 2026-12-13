@@ -1,0 +1,290 @@
+/**
+ * The lesson: the long widescreen video of a day, in which the day's 3-minute Shorts are played one after another as
+ * its chapters, topic by topic, with the voice they were recorded with.
+ *
+ * A chapter is its Short with three kinds of scene left out where the lesson would say them twice. The `subscribe`
+ * line stays in the first chapter only, so the ask is heard once about fifty seconds in, and once at the very end; the
+ * `next` line and the `outro` stay in the last chapter only, since each chapter's hook asks back the question the
+ * chapter before it ended on. Everything a chapter keeps is where its Short has it, relative to its words: the take
+ * is cut between scenes, where the Short's own plan cuts it (in the pause between two scenes, never inside a word),
+ * and what follows a scene left out moves up by exactly the stretch of the take that scene had.
+ *
+ * Between two chapters there is a card of two seconds with no voice, which names the chapter that follows. Every
+ * chapter but the last ends on a whole second, so that every card, and so every chapter's start on YouTube's
+ * chapter list, is a whole second of the video, to the frame.
+ *
+ * How long the lesson is, and where each chapter and card goes in it, is worked out here, once (`planLesson`), to a
+ * whole number of frames: the voice, the mix, the picture, the captions, the chapter list and the gate all take it
+ * from here. Pure, and no Node APIs: the composition that draws a lesson is bundled into the browser with it.
+ */
+import type {Brand} from './brand';
+import {FPS} from './constants';
+import {FORMATS, lengthOf, longestLength, shortestLength, type VideoLength} from './format';
+import type {Language} from './languages';
+import {resolveStoryboard, type RenderProps} from './resolve';
+import {buildCues, type Pause, type SrtCue} from './srt';
+import type {SceneRole, StoryboardV2} from './storyboard';
+import type {SceneTiming, TimelinePlan, VoiceTiming} from './timing';
+
+export const LESSON = FORMATS.lesson;
+
+/** How long the card between two chapters is: two seconds, a whole number of them. */
+export const CARD_FRAMES = 2 * FPS;
+
+/** The least a chapter of YouTube's chapter list may last, in seconds. A chapter of a lesson is far longer. */
+export const YOUTUBE_CHAPTER_LEAST_S = 10;
+
+/**
+ * Whether a chapter keeps a scene of its Short: every scene but the subscribe line after the first chapter, and the
+ * next line and the outro before the last. `chapter` counts from 0.
+ */
+export function keepsScene(role: SceneRole, chapter: number, chapters: number): boolean {
+  if (role === 'subscribe') return chapter === 0;
+  if (role === 'next' || role === 'outro') return chapter === chapters - 1;
+  return true;
+}
+
+/** A Short, as one chapter of a lesson is made from it: its storyboard, and its take as its own video lays it out. */
+export type ChapterSource = {
+  storyboard: StoryboardV2;
+  /** The timing of its narration on its own timeline: from its recorded take, or an estimate for a preview. */
+  timing: VoiceTiming;
+  /** Where each scene's stretch of the take sits on that timeline (`TimelinePlan`), one per scene. */
+  plan: Pick<TimelinePlan, 'placements'>;
+};
+
+type Placement = TimelinePlan['placements'][number];
+
+/** A Short's timing and its take cut to the scenes a chapter keeps, on the chapter's own timeline. */
+export type CutChapter = {
+  /** The timing of the scenes kept, as their words are said in the chapter, in seconds from its first frame. */
+  timing: VoiceTiming;
+  /** Where each kept scene's stretch of the take goes in the chapter, in the same seconds. */
+  placements: Placement[];
+};
+
+/**
+ * Cut a Short's timeline to the scenes `keeps` says, and close it up. A scene left out takes with it the stretch of
+ * the take its own plan gave it, from the cut in the pause before it to the cut in the pause after it, so that what
+ * comes after moves up by exactly that stretch: its words, its cues and the stretch of take it is said in alike.
+ * Nothing kept moves against its words.
+ */
+export function cutChapter(timing: VoiceTiming, plan: Pick<TimelinePlan, 'placements'>, keeps: readonly boolean[]): CutChapter {
+  const count = timing.scenes.length;
+  if (plan.placements.length !== count || keeps.length !== count) {
+    throw new Error(`A chapter is cut from a timing of ${count} scenes with one placement and one choice for each, not ${plan.placements.length} and ${keeps.length}`);
+  }
+  if (!keeps.some(Boolean)) throw new Error('A chapter keeps at least one scene of its Short');
+  const scenes: SceneTiming[] = [];
+  const placements: Placement[] = [];
+  /** Seconds of the Short's timeline left out before the scene at hand. */
+  let removed = 0;
+  timing.scenes.forEach((scene, index) => {
+    const placement = plan.placements[index]!;
+    if (!keeps[index]) {
+      // A scene left out takes the stretch from its own start to the next one's: its piece of the take, and any
+      // pause a plan put between the two.
+      const next = plan.placements[index + 1];
+      removed += next ? next.timelineStart - placement.timelineStart : placement.sourceEnd - placement.sourceStart;
+      return;
+    }
+    const moved = (seconds: number): number => seconds - removed;
+    scenes.push({
+      start: moved(scene.start),
+      end: moved(scene.end),
+      cueTimes: Object.fromEntries(Object.entries(scene.cueTimes).map(([id, seconds]) => [id, moved(seconds)])),
+      words: scene.words.map((word) => ({...word, start: moved(word.start), end: moved(word.end)})),
+    });
+    placements.push({...placement, timelineStart: moved(placement.timelineStart)});
+  });
+  return {timing: {...timing, scenes}, placements};
+}
+
+/** One chapter of a lesson, where the lesson has it. Frames are frames of the lesson unless they say otherwise. */
+export type PlannedChapter = {
+  /** Its place in the lesson, from 1: the number its card and the chapter list show. */
+  number: number;
+  topicId: string;
+  /** What its card and the chapter list call it: its Short's title. */
+  title: string;
+  /** The card that names it, before it: none before the first chapter. */
+  card: {from: number; durationInFrames: number} | null;
+  /** Its first frame, after its card, and how many frames it has. */
+  from: number;
+  durationInFrames: number;
+  /** For each scene of its storyboard, whether the chapter keeps it. */
+  keeps: boolean[];
+  /** The ids of the scenes it keeps and of those it leaves out, each in the order of the storyboard. */
+  kept: string[];
+  dropped: string[];
+  /** Its kept scenes' timing and their stretches of the take, in seconds from the chapter's first frame. */
+  timing: VoiceTiming;
+  /** Each ends where the chapter ends at the latest: nothing of one chapter's voice is heard in the next. */
+  placements: Placement[];
+};
+
+export type LessonPlan = {
+  chapters: PlannedChapter[];
+  /** How long the lesson is: its chapters and its cards, a whole number of frames. */
+  length: VideoLength;
+};
+
+/** A lesson that would run past the cap of its format. */
+export class LessonTooLongError extends Error {
+  constructor(readonly frames: number) {
+    super(`The lesson would be ${(frames / FPS).toFixed(1)} s long, and a lesson is at most ${LESSON.length.kind === 'fitted' ? LESSON.length.maxSeconds : 0} s. Make it of fewer or shorter chapters.`);
+    this.name = 'LessonTooLongError';
+  }
+}
+
+/**
+ * Where everything goes in a lesson made of these Shorts, in this order. Each chapter keeps the scenes `keepsScene`
+ * says, cut and closed up as `cutChapter` does, and lasts from the lead-in before its first word to a tail after
+ * its last (the lesson format's, which are the Short's), rounded up to a whole second for every chapter but the
+ * last. A card of `CARD_FRAMES` goes before every chapter but the first.
+ */
+export function planLesson(sources: readonly ChapterSource[]): LessonPlan {
+  if (sources.length === 0) throw new Error('A lesson has at least one chapter');
+  const language = sources[0]!.timing.language;
+  let cursor = 0;
+  const chapters = sources.map((source, index): PlannedChapter => {
+    const {storyboard} = source;
+    if (source.timing.language !== language) throw new Error(`Every chapter of a lesson is in one language: "${storyboard.topicId}" is in ${source.timing.language}, the first in ${language}`);
+    if (source.timing.scenes.length !== storyboard.scenes.length) {
+      throw new Error(`The timing of "${storyboard.topicId}" has ${source.timing.scenes.length} scenes and its storyboard ${storyboard.scenes.length}: the take is of other words`);
+    }
+    const keeps = storyboard.scenes.map((scene) => keepsScene(scene.role, index, sources.length));
+    const cut = cutChapter(source.timing, source.plan, keeps);
+    const last = index === sources.length - 1;
+    // As `videoLength` fits a video to its narration: the first whole frame at or after a tail past its last word.
+    const lastWord = cut.timing.scenes[cut.timing.scenes.length - 1]!.end;
+    const natural = Math.ceil((lastWord + LESSON.tailSeconds) * FPS - 1e-6);
+    const durationInFrames = last ? natural : Math.ceil(natural / FPS) * FPS;
+    const card = index === 0 ? null : {from: cursor, durationInFrames: CARD_FRAMES};
+    if (card) cursor += card.durationInFrames;
+    const from = cursor;
+    cursor += durationInFrames;
+    // Nothing of a chapter's take is laid past its end, even where the pause after its last scene is long.
+    const end = durationInFrames / FPS;
+    const placements = cut.placements
+      .filter((placement) => placement.timelineStart < end)
+      .map((placement) => (placement.timelineStart + (placement.sourceEnd - placement.sourceStart) > end ? {...placement, sourceEnd: placement.sourceStart + (end - placement.timelineStart)} : placement));
+    return {
+      number: index + 1,
+      topicId: storyboard.topicId,
+      title: storyboard.title,
+      card,
+      from,
+      durationInFrames,
+      keeps,
+      kept: storyboard.scenes.filter((_, scene) => keeps[scene]).map((scene) => scene.id),
+      dropped: storyboard.scenes.filter((_, scene) => !keeps[scene]).map((scene) => scene.id),
+      timing: cut.timing,
+      placements,
+    };
+  });
+  if (cursor > longestLength(LESSON).frames) throw new LessonTooLongError(cursor);
+  if (cursor < shortestLength(LESSON).frames) throw new Error(`The lesson would be ${(cursor / FPS).toFixed(1)} s long; a lesson is at least ${shortestLength(LESSON).seconds} s`);
+  return {chapters, length: lengthOf(cursor)};
+}
+
+/** Where a chapter's stretches of take go in the whole lesson: its own placements, moved to its first frame. */
+export const lessonPlacements = (chapter: PlannedChapter): Placement[] =>
+  chapter.placements.map((placement) => ({...placement, timelineStart: placement.timelineStart + chapter.from / FPS}));
+
+/** Where each chapter starts, in whole seconds of the lesson, and what it is called: its card's first frame, or 0. */
+export function chapterMarks(plan: LessonPlan): Array<{seconds: number; title: string}> {
+  return plan.chapters.map((chapter) => {
+    const frame = chapter.card ? chapter.card.from : chapter.from;
+    if (frame % FPS !== 0) throw new Error(`Chapter ${chapter.number} starts at frame ${frame}, which is not on a whole second`);
+    return {seconds: frame / FPS, title: chapter.title};
+  });
+}
+
+/** A time of a lesson as YouTube's chapter list reads it: "0:00", "2:47", "1:02:05". */
+export function chapterStamp(seconds: number): string {
+  const whole = Math.floor(seconds);
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor((whole % 3600) / 60);
+  const s = String(whole % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+/**
+ * The caption track of a lesson: each chapter's cues as its Short's caption track would have them for the scenes it
+ * keeps (src/core/srt.ts, with the pauses of the chapter's own voice), moved to where the chapter starts. A scene left
+ * out has no cue, and no cue of one chapter stays up into the card after it.
+ */
+export function lessonCues(plan: LessonPlan, pauses: ReadonlyArray<readonly Pause[]> = []): SrtCue[] {
+  return plan.chapters.flatMap((chapter, index) => {
+    const offset = chapter.from / FPS;
+    return buildCues(chapter.timing, pauses[index] ?? [], chapter.durationInFrames / FPS).map((cue) => ({...cue, start: cue.start + offset, end: cue.end + offset}));
+  });
+}
+
+/** A chapter as the composition draws it: where it is, and its Short's board as that chapter of it. */
+export type LessonChapterProps = Pick<PlannedChapter, 'number' | 'topicId' | 'title' | 'card' | 'from' | 'durationInFrames'> & {
+  /** Its kicker, which the rail writes while no part of it is taught, as the Short's header does. */
+  kicker: string | null;
+  /** Its Short, resolved as that chapter of it: the scenes it keeps, at frames from the chapter's first frame. */
+  video: RenderProps;
+};
+
+/** Input props of the `Lesson` composition. Plain JSON. */
+export type LessonProps = {
+  format: 'lesson';
+  width: number;
+  height: number;
+  durationInFrames: number;
+  lessonId: string;
+  /** The lesson's title, which the rail writes large. */
+  title: string;
+  language: Language;
+  brand: Brand;
+  chapters: LessonChapterProps[];
+  /** Audio to play in Remotion Studio previews. Final renders are muted and get audio muxed in. */
+  audioSrc: string | null;
+};
+
+export type LessonPropsOptions = {
+  lessonId: string;
+  title: string;
+  brand: Brand;
+  /** The episode number of each chapter's Short, by its place in the lesson, where it has one. */
+  episodes?: ReadonlyArray<number | null>;
+  audioSrc?: string | null;
+};
+
+/**
+ * The props a lesson is drawn from: for each chapter, its Short resolved as that chapter (`resolveStoryboard` with
+ * the scenes the chapter keeps, its timing on the chapter's timeline and the chapter's length), so that what its board
+ * draws is what its Short draws, scene by scene, cue by cue.
+ */
+export function lessonProps(plan: LessonPlan, sources: readonly ChapterSource[], options: LessonPropsOptions): LessonProps {
+  if (sources.length !== plan.chapters.length) throw new Error(`A plan of ${plan.chapters.length} chapters is drawn from as many Shorts, not ${sources.length}`);
+  return {
+    format: 'lesson',
+    width: LESSON.width,
+    height: LESSON.height,
+    durationInFrames: plan.length.frames,
+    lessonId: options.lessonId,
+    title: options.title,
+    language: plan.chapters[0]!.timing.language,
+    brand: options.brand,
+    chapters: plan.chapters.map((chapter, index) => {
+      const {storyboard} = sources[index]!;
+      const kept: StoryboardV2 = {...storyboard, scenes: storyboard.scenes.filter((_, scene) => chapter.keeps[scene])};
+      return {
+        number: chapter.number,
+        topicId: chapter.topicId,
+        title: chapter.title,
+        kicker: storyboard.kicker ?? null,
+        card: chapter.card,
+        from: chapter.from,
+        durationInFrames: chapter.durationInFrames,
+        video: resolveStoryboard(kept, chapter.timing, {brand: options.brand, episode: options.episodes?.[index] ?? null, frames: chapter.durationInFrames}),
+      };
+    }),
+    audioSrc: options.audioSrc ?? null,
+  };
+}
