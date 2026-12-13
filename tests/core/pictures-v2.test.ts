@@ -489,6 +489,23 @@ describe('what validate holds the new pictures to', () => {
     expect(validateStoryboard(read(FIXTURE)).ok).toBe(false);
   });
 
+  it('warns when the post text of a 3-minute Short names the 59-second series', () => {
+    for (const [field, text, said] of [
+      ['title', 'Load balancing in 59 seconds', '59 seconds'],
+      ['description', 'System design, 59s at a time.', '59s'],
+      ['tags', ['59-second shorts'], '59-second'],
+    ] as const) {
+      const board = read(FIXTURE) as {youtube: {en: Record<string, unknown>}};
+      board.youtube.en[field] = text;
+      const issues = validateStoryboard(board, {format: 'short3'}).issues.filter((issue) => issue.path.startsWith('youtube.en'));
+      expect(issues, field).toEqual([{level: 'warning', path: `youtube.en.${field}`, message: `"${said}" names the 59-second series, and this is a 3-minute Short: say how long this video is, or leave the length out.`}]);
+    }
+    // A number that only has 59 in it is nothing of the kind.
+    const board = read(FIXTURE) as {youtube: {en: {description: string}}};
+    board.youtube.en.description = 'It took 159 seconds and 590 servers.';
+    expect(validateStoryboard(board, {format: 'short3'}).issues.filter((issue) => issue.path.startsWith('youtube.en'))).toEqual([]);
+  });
+
   it('wants one card for each part, in the order of the parts, on the agenda and on the recap', () => {
     const board = fixture();
     for (const [id, what] of [

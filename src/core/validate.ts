@@ -566,6 +566,12 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
     }
     if (storyboard.schemaVersion === 2) {
       checkShort3Narration(storyboard, language, languages.length > 1, sound, options, add);
+      // The channel's older series is "59 seconds" long, and its post texts say so: one copied into a 3-minute Short would be wrong.
+      const meta = storyboard.youtube[language];
+      for (const [field, text] of meta ? ([['title', meta.title], ['description', meta.description], ['tags', meta.tags.join(' ')], ['hashtags', meta.hashtags.join(' ')]] as const) : []) {
+        const said = NAMES_59_SECONDS.exec(text);
+        if (said) add('warning', `youtube.${language}.${field}`, `"${said[0]}" names the 59-second series, and this is a 3-minute Short: say how long this video is, or leave the length out.`);
+      }
       continue;
     }
     const pace = options.pace?.(storyboard, language) ?? 1;
@@ -611,6 +617,9 @@ export const SHORT3_RULES = {
   /** How long the picture may stand without a step: a warning over the first, an error over the second. */
   still: {warningSeconds: 3, errorSeconds: 4},
 } as const;
+
+/** A length of 59 seconds as a post text writes it: "59s", "59 sec", "59-second", "59 seconds". */
+const NAMES_59_SECONDS = /\b59[\s-]?(?:s|secs?|seconds?)\b/i;
 
 /** The order of the roles, as a message names it. */
 const ROLE_ORDER = 'hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro';
