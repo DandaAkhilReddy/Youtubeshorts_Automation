@@ -1,0 +1,121 @@
+/**
+ * The formats a video is made in: how large its frame is, and what decides how long it is.
+ *
+ * `short59` is the first format and the default wherever none is named: 1080x1920 and exactly 59.000 s, whatever
+ * its narration. Its numbers are the constants of src/core/constants.ts, as they always were, so everything written
+ * for the 59-second Short holds as it is. `short3` is the 3-minute Short: the same frame, and as long as its
+ * narration (a lead-in, the take with its natural pauses, a tail), never under 150 s and never over 179.0 s, which
+ * keeps it under the 3 minutes up to which YouTube treats a vertical video as a Short.
+ *
+ * The length of one video is a whole number of frames, worked out in one place (`videoLength`) from where its
+ * narration ends. The planner, the audio, the resolver, the renderer and the verifier all take it from there, so
+ * they agree to the sample: one frame is exactly 1,600 samples.
+ *
+ * A format with another frame (a widescreen lesson) goes here too, with its own width and height. No Node APIs:
+ * this is bundled into the browser.
+ */
+import {DURATION_SECONDS, FPS, HEIGHT, MAX_SCENE_GAP_S, MIN_TAIL_S, SAMPLE_RATE, TOTAL_FRAMES, VOICE_LEAD_IN_S, WIDTH} from './constants';
+
+export const FORMAT_IDS = ['short59', 'short3'] as const;
+export type FormatId = (typeof FORMAT_IDS)[number];
+
+/** The format of a video that names none: every 59-second Short. */
+export const DEFAULT_FORMAT: FormatId = 'short59';
+
+export const isFormatId = (value: string): value is FormatId => (FORMAT_IDS as readonly string[]).includes(value);
+
+export type Format = {
+  id: FormatId;
+  /** What the format is called where its author reads about it. */
+  name: string;
+  width: number;
+  height: number;
+  /**
+   * What decides the length of a video. "exact": every video is `seconds` long, and time the narration leaves over
+   * becomes pauses between scenes and a hold at the end. "fitted": a video is as long as its narration, from
+   * `minSeconds` (a shorter narration holds on its last picture until then) to `maxSeconds` (a longer one is sped
+   * up a little, or refused).
+   */
+  length: {kind: 'exact'; seconds: number} | {kind: 'fitted'; minSeconds: number; maxSeconds: number};
+  /** Silence before the first spoken word. */
+  leadInSeconds: number;
+  /** Time after the last spoken word: at least this in an exact format, this in a fitted one. */
+  tailSeconds: number;
+  /** The longest pause added between two scenes to share out spare time. A fitted format has none to share. */
+  maxSceneGapSeconds: number;
+};
+
+export const FORMATS: Record<FormatId, Format> = {
+  short59: {
+    id: 'short59',
+    name: '59-second Short',
+    width: WIDTH,
+    height: HEIGHT,
+    length: {kind: 'exact', seconds: DURATION_SECONDS},
+    leadInSeconds: VOICE_LEAD_IN_S,
+    tailSeconds: MIN_TAIL_S,
+    maxSceneGapSeconds: MAX_SCENE_GAP_S,
+  },
+  short3: {
+    id: 'short3',
+    name: '3-minute Short',
+    width: WIDTH,
+    height: HEIGHT,
+    length: {kind: 'fitted', minSeconds: 150, maxSeconds: 179},
+    leadInSeconds: VOICE_LEAD_IN_S,
+    tailSeconds: MIN_TAIL_S,
+    maxSceneGapSeconds: 0,
+  },
+};
+
+/** The format with an id, or the default one for a video that names none. */
+export const formatFor = (id: FormatId | undefined): Format => FORMATS[id ?? DEFAULT_FORMAT];
+
+/** Audio samples in one frame of video: exactly 1,600, which is why a whole number of frames is sample-exact. */
+export const SAMPLES_PER_FRAME = SAMPLE_RATE / FPS;
+
+/** How long a video is: in frames, and the same length in seconds and in audio samples. */
+export type VideoLength = {frames: number; seconds: number; samples: number};
+
+const lengthOf = (frames: number): VideoLength => ({frames, seconds: frames / FPS, samples: frames * SAMPLES_PER_FRAME});
+
+/** The longest a video of a format can be. */
+export const longestLength = (format: Format): VideoLength =>
+  lengthOf(Math.round((format.length.kind === 'exact' ? format.length.seconds : format.length.maxSeconds) * FPS));
+
+/** The shortest a video of a format can be. */
+export const shortestLength = (format: Format): VideoLength =>
+  lengthOf(Math.round((format.length.kind === 'exact' ? format.length.seconds : format.length.minSeconds) * FPS));
+
+/**
+ * The longest stretch of a take, from its first cut to its last, that fits a video of a format without touching
+ * the tempo: the longest video less the lead-in and the tail. 57.2 s for the 59-second Short.
+ */
+export const maxVoiceSeconds = (format: Format): number => longestLength(format).seconds - format.leadInSeconds - format.tailSeconds;
+
+/**
+ * How long the video of a format is when the last word of its narration ends at `voiceEndSeconds` on its timeline.
+ * An exact format is always its own length. A fitted one ends a tail after the last word, on a whole frame, and is
+ * held to its least and its longest length.
+ */
+export function videoLength(format: Format, voiceEndSeconds: number): VideoLength {
+  if (format.length.kind === 'exact') return longestLength(format);
+  // A hair under a whole frame is that frame: sums of seconds are not exact.
+  const frames = Math.ceil((voiceEndSeconds + format.tailSeconds) * FPS - 1e-6);
+  return lengthOf(Math.min(longestLength(format).frames, Math.max(shortestLength(format).frames, frames)));
+}
+
+/**
+ * What the props of a video say about its shape. A 59-second Short says nothing, so that its props are what they
+ * were before there were formats; every other video names its format, its frame and its length in frames.
+ */
+export type ShapeProps = {format?: FormatId; width?: number; height?: number; durationInFrames?: number};
+
+/** The shape a video is rendered in: what its props say, and for what they leave out, the 59-second Short's. */
+export const shapeOf = (props: ShapeProps): {format: FormatId; width: number; height: number; fps: number; durationInFrames: number} => ({
+  format: props.format ?? DEFAULT_FORMAT,
+  width: props.width ?? WIDTH,
+  height: props.height ?? HEIGHT,
+  fps: FPS,
+  durationInFrames: props.durationInFrames ?? TOTAL_FRAMES,
+});
