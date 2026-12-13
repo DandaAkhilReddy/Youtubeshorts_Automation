@@ -1,0 +1,1318 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "every-picture",
+  "title": "Load Balancing",
+  "kicker": "Scaling",
+  "hook": "Popular today. Down today.",
+  "parts": [
+    {
+      "id": "one",
+      "title": "One server breaks"
+    },
+    {
+      "id": "share",
+      "title": "Share the load"
+    },
+    {
+      "id": "health",
+      "title": "Skip a sick server"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your app"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 3
+          },
+          {
+            "at": "day",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 8
+          },
+          {
+            "at": "took",
+            "do": "badge",
+            "id": "app",
+            "text": "CPU 100%",
+            "color": "red"
+          },
+          {
+            "at": "req",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 4
+          },
+          {
+            "at": "out",
+            "do": "fail",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "room",
+            "do": "pulse",
+            "ids": [
+              "users"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "Why does your app {ask}crash on the very day it finally {day}gets popular? Because one server {took}took every single {req}request, and that one server {out}ran out of {room}room."
+      }
+    },
+    {
+      "id": "agenda",
+      "role": "agenda",
+      "visual": {
+        "type": "agenda",
+        "cards": [
+          {
+            "part": "one",
+            "at": "one",
+            "tag": "under load"
+          },
+          {
+            "part": "share",
+            "at": "two",
+            "tag": "between copies"
+          },
+          {
+            "part": "health",
+            "at": "three",
+            "tag": "health checks",
+            "tagAt": "sick"
+          }
+        ],
+        "sweep": "all"
+      },
+      "narration": {
+        "en": "Three parts. {one}Why one server breaks, {two}how a balancer shares the load, {three}and how it skips a {sick}sick server. {all}All of it in three minutes."
+      }
+    },
+    {
+      "id": "one-works",
+      "role": "teach",
+      "part": "one",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your app"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "part",
+            "do": "pulse",
+            "ids": [
+              "users"
+            ]
+          },
+          {
+            "at": "lives",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "asks",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "label": "request"
+          },
+          {
+            "at": "works",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "app",
+              "users"
+            ],
+            "label": "answer",
+            "outcome": "ok"
+          },
+          {
+            "at": "fine",
+            "do": "badge",
+            "id": "app",
+            "text": "100 rps"
+          },
+          {
+            "at": "calm",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{part}Part one. Your whole app {lives}lives on one server. A user sends a {asks}request, the server {works}does the work and sends the {back}answer back. With a hundred {fine}users that is fine, and the server is mostly {calm}idle."
+      }
+    },
+    {
+      "id": "one-breaks",
+      "role": "teach",
+      "part": "one",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your app"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "then",
+            "do": "pulse",
+            "ids": [
+              "users"
+            ]
+          },
+          {
+            "at": "viral",
+            "do": "count",
+            "id": "app",
+            "from": 100,
+            "to": 10000,
+            "unit": "/s",
+            "color": "amber"
+          },
+          {
+            "at": "flood",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "count": 8
+          },
+          {
+            "at": "cpu",
+            "do": "badge",
+            "id": "app",
+            "text": "CPU 100%",
+            "color": "red"
+          },
+          {
+            "at": "queue",
+            "do": "store",
+            "id": "app",
+            "text": "queue: 900"
+          },
+          {
+            "at": "slow",
+            "do": "send",
+            "path": [
+              "users",
+              "app"
+            ],
+            "outcome": "fail"
+          },
+          {
+            "at": "down",
+            "do": "fail",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "error",
+            "do": "note",
+            "text": "One server, one point of failure",
+            "color": "red"
+          },
+          {
+            "at": "ask",
+            "do": "pulse",
+            "ids": [
+              "users"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{then}Then a post goes {viral}viral. Ten thousand requests {flood}arrive in one minute. The {cpu}CPU hits one hundred percent, a {queue}queue builds up, pages {slow}time out, and then the machine {down}goes down. Every user gets an {error}error, with nothing else to {ask}ask."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "subscribe",
+      "part": "one",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "app"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "app",
+            "kind": "server",
+            "label": "Your app"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "app",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "fail",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "app",
+            "text": "queue: 900"
+          }
+        ]
+      },
+      "narration": {
+        "en": "If this is making sense so far, tap subscribe. It keeps these videos coming."
+      }
+    },
+    {
+      "id": "share-copies",
+      "role": "teach",
+      "part": "share",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "App 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "App 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "App 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "part",
+            "do": "pulse",
+            "ids": [
+              "users"
+            ]
+          },
+          {
+            "at": "bigger",
+            "do": "pulse",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "more",
+            "do": "show",
+            "ids": [
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "copies",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "front",
+            "do": "show",
+            "ids": [
+              "lb",
+              "users>lb",
+              "lb>s1",
+              "lb>s2",
+              "lb>s3"
+            ]
+          },
+          {
+            "at": "name",
+            "do": "highlight",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "talk",
+            "do": "send",
+            "path": [
+              "users",
+              "lb"
+            ],
+            "label": "request"
+          },
+          {
+            "at": "hides",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{part}Part two. The fix is not a {bigger}bigger server. It is {more}more servers: three {copies}copies of your app, and one box in {front}front of them, a load {name}balancer. Users only {talk}talk to the balancer, and never see what {hides}hides behind it."
+      }
+    },
+    {
+      "id": "share-config",
+      "role": "teach",
+      "part": "share",
+      "visual": {
+        "type": "code",
+        "title": "nginx.conf",
+        "lines": [
+          "upstream app {",
+          "  server app1:8080;",
+          "  server app2:8080;",
+          "  server app3:8080;",
+          "}",
+          "server {",
+          "  proxy_pass http://app;",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "conf",
+            "do": "show",
+            "lines": [
+              1,
+              5
+            ]
+          },
+          {
+            "at": "block",
+            "do": "mark",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "b",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "c",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "pass",
+            "do": "show",
+            "lines": [
+              6,
+              8
+            ]
+          },
+          {
+            "at": "sends",
+            "do": "show",
+            "lines": [
+              7
+            ]
+          },
+          {
+            "at": "sends",
+            "do": "mark",
+            "lines": [
+              7
+            ]
+          },
+          {
+            "at": "turn",
+            "do": "mark",
+            "lines": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "at": "first",
+            "do": "mark",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "second",
+            "do": "mark",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "third",
+            "do": "mark",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "again",
+            "do": "mark",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "rr",
+            "do": "note",
+            "text": "Round robin: take turns"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{conf}Here is the whole balancer config. {block}A block called app {a}lists copy one, {b}copy two {c}and copy three. {pass}Then a single rule {sends}passes every request to that block. {turn}By default it just takes turns: {first}the first server, {second}the second, {third}the third, {again}and around again. {rr}That is round robin."
+      }
+    },
+    {
+      "id": "share-load",
+      "role": "teach",
+      "part": "share",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "App 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "App 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "App 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "users"
+            ]
+          },
+          {
+            "at": "split",
+            "do": "send",
+            "path": [
+              "users",
+              "lb"
+            ],
+            "label": "10k"
+          },
+          {
+            "at": "ways",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "third",
+            "do": "count",
+            "id": "s1",
+            "to": 33,
+            "unit": "%",
+            "color": "green"
+          },
+          {
+            "at": "load",
+            "do": "count",
+            "id": "s2",
+            "to": 33,
+            "unit": "%",
+            "color": "green"
+          },
+          {
+            "at": "none",
+            "do": "count",
+            "id": "s3",
+            "to": 33,
+            "unit": "%",
+            "color": "green"
+          },
+          {
+            "at": "room",
+            "do": "pulse",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "copy",
+            "do": "note",
+            "text": "Need more room? Add a copy"
+          },
+          {
+            "at": "uses",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3"
+            ],
+            "outcome": "ok"
+          }
+        ],
+        "build": false
+      },
+      "narration": {
+        "en": "{now}Now ten thousand {split}requests are split {ways}three ways. Each server {third}carries a third of the {load}load, so none of them is {none}maxed out any more. Need more {room}room? Start another {copy}copy, tell the balancer, and it {uses}uses that one too."
+      }
+    },
+    {
+      "id": "health-checks",
+      "role": "teach",
+      "part": "health",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "App 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "App 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "App 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "part",
+            "do": "pulse",
+            "ids": [
+              "users"
+            ]
+          },
+          {
+            "at": "die",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "disk",
+            "do": "badge",
+            "id": "s2",
+            "text": "full",
+            "color": "amber"
+          },
+          {
+            "at": "wrong",
+            "do": "pulse",
+            "ids": [
+              "s2"
+            ]
+          },
+          {
+            "at": "check",
+            "do": "highlight",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "alive",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3"
+            ],
+            "label": "alive?"
+          },
+          {
+            "at": "okay",
+            "do": "send",
+            "path": [
+              "s1",
+              "lb"
+            ],
+            "label": "ok",
+            "outcome": "ok"
+          },
+          {
+            "at": "keeps",
+            "do": "send",
+            "path": [
+              "s3",
+              "lb"
+            ],
+            "label": "ok",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{part}Part three. {die}Servers die. A disk {disk}fills up, or a deploy goes {wrong}wrong. So every few seconds the {check}balancer sends each server a health {alive}check: are you alive? A healthy {okay}server answers okay, and {keeps}keeps its place in the rotation."
+      }
+    },
+    {
+      "id": "health-skip",
+      "role": "teach",
+      "part": "health",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "users"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "kind": "user",
+            "label": "Users"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "App 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "App 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "App 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "users",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s3",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "stops",
+            "do": "fail",
+            "ids": [
+              "s2"
+            ]
+          },
+          {
+            "at": "missed",
+            "do": "send",
+            "path": [
+              "lb",
+              "s2"
+            ],
+            "label": "alive?",
+            "outcome": "fail"
+          },
+          {
+            "at": "marks",
+            "do": "badge",
+            "id": "s2",
+            "text": "sick",
+            "color": "red"
+          },
+          {
+            "at": "nothing",
+            "do": "dim",
+            "ids": [
+              "s2"
+            ]
+          },
+          {
+            "at": "keep",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s1"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "three",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s3"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "back",
+            "do": "recover",
+            "ids": [
+              "s2"
+            ]
+          },
+          {
+            "at": "back",
+            "do": "clear"
+          },
+          {
+            "at": "passes",
+            "do": "badge",
+            "id": "s2",
+            "text": "ok",
+            "color": "green"
+          },
+          {
+            "at": "joins",
+            "do": "send",
+            "path": [
+              "users",
+              "lb",
+              "s2"
+            ],
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{now}Now server two {stops}stops answering. After a few {missed}missed checks the balancer marks it {marks}unhealthy and sends it {nothing}nothing at all. Your users {keep}keep getting answers from one and {three}three. When two comes {back}back and {passes}passes its checks, it {joins}joins the rotation again."
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "recap",
+        "cards": [
+          {
+            "part": "one",
+            "at": "single",
+            "takeaway": "A single point of failure",
+            "takeawayAt": "one"
+          },
+          {
+            "part": "share",
+            "at": "spreads",
+            "takeaway": "Requests spread over copies",
+            "takeawayAt": "two"
+          },
+          {
+            "part": "health",
+            "at": "route",
+            "takeaway": "Sick servers get no traffic",
+            "takeawayAt": "three"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Three things to keep. {one}One server alone is a {single}single point of failure. {two}A load balancer {spreads}spreads requests over the copies. {three}And health checks let it {route}route around a server that breaks."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "App 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "App 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "App 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "next",
+            "do": "pulse",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "same",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          },
+          {
+            "at": "even",
+            "do": "pulse",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "busy",
+            "do": "badge",
+            "id": "s1",
+            "text": "busy",
+            "color": "amber"
+          },
+          {
+            "at": "fix",
+            "do": "pulse",
+            "ids": [
+              "lb"
+            ]
+          },
+          {
+            "at": "least",
+            "do": "note",
+            "text": "Next: least connections"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{next}Next time: {same}round robin treats every server the {even}same, even one that is {busy}already busy with slow work. The {fix}fix is a smarter rule called {least}least connections."
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "App 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "App 2"
+          },
+          {
+            "id": "s3",
+            "kind": "server",
+            "label": "App 3"
+          }
+        ],
+        "edges": [
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "s1",
+            "text": "busy",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "That was load balancing in three minutes. Subscribe, and I will see you in the next one."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Load balancing in 3 minutes: why one server is never enough",
+      "description": "Why an app on one server falls over when it gets popular, how a load balancer shares requests between copies of it, and how health checks keep traffic away from a server that breaks.",
+      "tags": [
+        "load balancing",
+        "system design",
+        "scaling",
+        "health checks",
+        "round robin"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#loadbalancing",
+        "#shorts"
+      ]
+    }
+  }
+}
