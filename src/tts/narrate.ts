@@ -1,5 +1,6 @@
 /**
- * Storyboard narration -> a 59-second voice track plus the timing that drives
+ * Storyboard narration -> a voice track as long as its video (59 seconds, or
+ * the length a 3-minute Short's narration gives it) plus the timing that drives
  * the animation.
  */
 import fs from 'node:fs';
@@ -7,10 +8,11 @@ import path from 'node:path';
 import {applyTempo, assembleVoice, decodeTake} from '../audio/assemble';
 import {lastAudibleSample, writeWav} from '../audio/pcm';
 import {MIN_VOICE_S, SAMPLE_RATE} from '../core/constants';
+import {shortestLength} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {codePointLength} from '../core/narration';
-import type {Storyboard} from '../core/storyboard';
-import type {VoiceTiming} from '../core/timing';
+import type {AnyStoryboard} from '../core/storyboard';
+import {formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import {PATHS} from '../pipeline/paths';
 import {creditStatus, findCachedTake, synthesize, takeCacheKey, type TtsRequest, type TtsTake} from './elevenlabs';
@@ -18,7 +20,7 @@ import {PersonaError, storyboardNarrator, type Narrator} from './persona';
 import {buildNarrationScript, timingFromAlignment} from './take';
 
 export type NarrationResult = {
-  /** Mono 48 kHz WAV, exactly 59 s, with the narration laid out on the timeline. */
+  /** Mono 48 kHz WAV, exactly as long as the video (59 s for a 59-second Short), with the narration laid out on the timeline. */
   voiceFile: string;
   timing: VoiceTiming;
   stats: {
@@ -54,7 +56,8 @@ export type VoiceService = {
 };
 
 export type NarrateOptions = {
-  storyboard: Storyboard;
+  /** A storyboard of either version: its format decides the timeline the take is laid on. */
+  storyboard: AnyStoryboard;
   language: Language;
   config: Config;
   outputFile: string;
@@ -134,7 +137,7 @@ function takeRequest(text: string, language: Language, narrator: Narrator, confi
  * narrator with the current voice settings. Reads the take cache only. Throws
  * PersonaError when the storyboard names a persona the config cannot voice.
  */
-export function narrationCost(storyboard: Storyboard, language: Language, config: Config, cacheDir: string = PATHS.ttsCache): {characters: number; recorded: boolean} {
+export function narrationCost(storyboard: AnyStoryboard, language: Language, config: Config, cacheDir: string = PATHS.ttsCache): {characters: number; recorded: boolean} {
   const narrator = storyboardNarrator(config, storyboard, language);
   const script = buildNarrationScript(storyboard, language);
   return {characters: codePointLength(script.text), recorded: findCachedTake(takeRequest(script.text, language, narrator, config), cacheDir) !== null};
@@ -147,7 +150,7 @@ export function narrationCost(storyboard: Storyboard, language: Language, config
  * another narrator, voice or setting speaks at another pace. Null when the
  * storyboard names a persona the config cannot voice, which has no take.
  */
-export function narrationTakeKey(storyboard: Storyboard, language: Language, config: Config): string | null {
+export function narrationTakeKey(storyboard: AnyStoryboard, language: Language, config: Config): string | null {
   try {
     const narrator = storyboardNarrator(config, storyboard, language);
     return takeCacheKey(takeRequest(buildNarrationScript(storyboard, language).text, language, narrator, config));
@@ -180,18 +183,30 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
   const takeSeconds = samples.length / SAMPLE_RATE;
 
   // Throws NarrationTooLongError when the script cannot fit; the caller decides whether to shorten and retry.
-  const fitted = timingFromAlignment(script, take.alignment, takeSeconds, samples);
+  const format = formatOf(storyboard);
+  const fitted = timingFromAlignment(script, take.alignment, takeSeconds, samples, format);
   if (fitted.approximate) {
     warnings.push('The voice model changed some characters of the script, so cue timings were interpolated and may be slightly off.');
   }
-  if (fitted.rawSpeechSeconds < MIN_VOICE_S) {
-    warnings.push(
-      `${LANGUAGE_INFO[language].name} narration is only ${fitted.rawSpeechSeconds.toFixed(1)} s long; the video will hold on its last scene. Aim for 50 to 56 s.`,
-    );
+  // How long the video of this take is: 59 s, or in a format that fits its narration, a tail after the take's last word.
+  const length = videoLengthOf(fitted.timing, format);
+  if (format.length.kind === 'exact') {
+    if (fitted.rawSpeechSeconds < MIN_VOICE_S) {
+      warnings.push(
+        `${LANGUAGE_INFO[language].name} narration is only ${fitted.rawSpeechSeconds.toFixed(1)} s long; the video will hold on its last scene. Aim for 50 to 56 s.`,
+      );
+    }
+  } else {
+    const held = length.seconds - (fitted.timing.scenes[fitted.timing.scenes.length - 1]!.end + format.tailSeconds);
+    if (length.frames === shortestLength(format).frames && held > 0.5) {
+      warnings.push(
+        `${LANGUAGE_INFO[language].name} narration is only ${fitted.rawSpeechSeconds.toFixed(1)} s long; a ${format.name} is at least ${shortestLength(format).seconds} s, so the video holds on its last picture for ${held.toFixed(1)} s.`,
+      );
+    }
   }
 
   const adjusted = await applyTempo(samples, fitted.timeline.tempo);
-  const track = assembleVoice(adjusted, fitted.timeline);
+  const track = assembleVoice(adjusted, fitted.timeline, length.samples);
   const problem = voiceTrackProblem(track, fitted.timing.scenes);
   if (problem !== null) {
     const takeFolder = path.dirname(take.audioFile);

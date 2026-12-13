@@ -1,9 +1,11 @@
 /**
- * Lay a narration take onto the 59-second timeline, sample-exactly.
+ * Lay a narration take onto the timeline of its video, sample-exactly.
  *
  * The take is cut in the pauses between scenes and each piece is copied to the
- * position the timeline plan gives it. The result is always exactly
- * TOTAL_SAMPLES long, which is what makes the final video exactly 59.000 s.
+ * position the timeline plan gives it. The result is always exactly as long as
+ * the video: TOTAL_SAMPLES for a 59-second Short, which is what makes the final
+ * video exactly 59.000 s, and for another format the samples of its length
+ * (`videoLength` in src/core/format.ts).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,14 +35,17 @@ export async function applyTempo(take: Float32Array, tempo: number): Promise<Flo
   }
 }
 
-/** Copy each scene's slice of the take to its place on the timeline. `take` must already be tempo-adjusted. */
-export function assembleVoice(take: Float32Array, plan: TimelinePlan): Float32Array {
-  const out = new Float32Array(TOTAL_SAMPLES);
+/**
+ * Copy each scene's slice of the take to its place on the timeline. `take` must already be tempo-adjusted.
+ * `totalSamples` is the length of the video in samples: a 59-second Short's unless given.
+ */
+export function assembleVoice(take: Float32Array, plan: TimelinePlan, totalSamples: number = TOTAL_SAMPLES): Float32Array {
+  const out = new Float32Array(totalSamples);
   const pieces = plan.placements.map((placement) => {
     const sourceStart = Math.max(0, Math.round(placement.sourceStart * SAMPLE_RATE));
     const sourceEnd = Math.min(take.length, Math.round(placement.sourceEnd * SAMPLE_RATE));
     const target = Math.round(placement.timelineStart * SAMPLE_RATE);
-    return {sourceStart, target, length: Math.min(sourceEnd - sourceStart, TOTAL_SAMPLES - target)};
+    return {sourceStart, target, length: Math.min(sourceEnd - sourceStart, totalSamples - target)};
   });
   /** Two pieces that follow each other in the take and on the timeline are one stretch of audio: no splice, no fade. */
   const joined = (a: (typeof pieces)[number] | undefined, b: (typeof pieces)[number] | undefined): boolean =>

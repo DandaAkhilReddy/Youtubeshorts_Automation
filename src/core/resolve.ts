@@ -7,19 +7,22 @@
  */
 import type {Brand} from './brand';
 import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
+import type {FormatId} from './format';
 import type {Language} from './languages';
 import type {
+  AnyScene,
+  AnyStoryboard,
   DiagramStep,
   DiagramVisual,
   LogStep,
   LogVisual,
+  Part,
   RingStep,
   RingVisual,
-  Scene,
+  SceneRole,
   SequenceVisual,
-  Storyboard,
 } from './storyboard';
-import type {SceneTiming, TimedWord, VoiceTiming} from './timing';
+import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTiming} from './timing';
 
 /**
  * A step with its cue replaced by a frame number relative to the start of its scene.
@@ -48,6 +51,10 @@ export type ResolvedScene = {
   speechStart: number;
   speechEnd: number;
   visual: ResolvedVisual;
+  /** What the scene is for in the template of a 3-minute Short. A scene of a 59-second Short has none. */
+  role?: SceneRole;
+  /** The part a scene of a 3-minute Short belongs to, by its id in the props' `parts`, when it names one. */
+  part?: string;
 };
 
 export type CaptionWord = {text: string; from: number; to: number};
@@ -79,9 +86,22 @@ export type RenderProps = {
   audioSrc: string | null;
   /**
    * Where the subscribe animation plays, if anywhere. Absent or empty, nothing is drawn and nothing else changes:
-   * the 59-second Shorts never ask for it. A "small" one takes the strip under the stage for its window.
+   * the 59-second Shorts never ask for it. A "small" one takes the strip under the stage for its window. A
+   * 3-minute Short has one over the speech of its `subscribe` scene, small, and one over the speech of its
+   * `outro`, full.
    */
   subscribe?: SubscribeWindow[];
+  /**
+   * The shape of the video, for every format but the 59-second Short (`shapeOf` in src/core/format.ts): its
+   * format, the size of its frame and its length in frames. A 59-second Short has none of the four, as its props
+   * had none before there were formats, and is 1080x1920 and 1770 frames.
+   */
+  format?: FormatId;
+  width?: number;
+  height?: number;
+  durationInFrames?: number;
+  /** The numbered parts of a 3-minute Short, in order. Its scenes say which they belong to (`ResolvedScene.part`). */
+  parts?: Part[];
 };
 
 /** Shortest scene the layout will produce, so a transition always has room. */
@@ -109,13 +129,13 @@ export function sceneStartSeconds(timing: VoiceTiming, index: number): number {
   return Math.max(0, Math.min(wanted, firstWord - MIN_SCENE_PRE_ROLL_S));
 }
 
-function sceneStarts(timing: VoiceTiming): number[] {
+function sceneStarts(timing: VoiceTiming, totalFrames: number): number[] {
   const count = timing.scenes.length;
   const starts: number[] = [];
   for (let i = 0; i < count; i++) {
     const wanted = framesFromSeconds(sceneStartSeconds(timing, i));
     const earliest = i === 0 ? 0 : starts[i - 1]! + MIN_SCENE_FRAMES;
-    const latest = TOTAL_FRAMES - (count - i) * MIN_SCENE_FRAMES;
+    const latest = totalFrames - (count - i) * MIN_SCENE_FRAMES;
     starts.push(clamp(wanted, earliest, Math.max(earliest, latest)));
   }
   return starts;
@@ -151,7 +171,7 @@ function withFrames<T extends {at: string}>(
     .map((entry) => entry.step as unknown as WithFrame<T>);
 }
 
-function resolveVisual(scene: Scene, sceneTiming: SceneTiming, toFrame: (seconds: number) => number): ResolvedVisual {
+function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seconds: number) => number): ResolvedVisual {
   const where = `scene "${scene.id}"`;
   const visual = scene.visual;
   switch (visual.type) {
@@ -208,8 +228,8 @@ export function captionWords(words: readonly TimedWord[], glue = ''): TimedWord[
   return joined;
 }
 
-/** Group words into short subtitle pages that never straddle two scenes. */
-export function buildCaptionPages(timing: VoiceTiming): CaptionPage[] {
+/** Group words into short subtitle pages that never straddle two scenes, nor outlast the video (`totalFrames`: a 59-second Short's unless given). */
+export function buildCaptionPages(timing: VoiceTiming, totalFrames: number = TOTAL_FRAMES): CaptionPage[] {
   const pages: CaptionPage[] = [];
   for (const scene of timing.scenes) {
     let current: CaptionWord[] = [];
@@ -234,7 +254,7 @@ export function buildCaptionPages(timing: VoiceTiming): CaptionPage[] {
   for (let i = 0; i < pages.length - 1; i++) {
     pages[i]!.to = Math.min(pages[i]!.to, pages[i + 1]!.from);
   }
-  return pages.map((page) => ({...page, to: Math.min(page.to, TOTAL_FRAMES)}));
+  return pages.map((page) => ({...page, to: Math.min(page.to, totalFrames)}));
 }
 
 export type ResolveOptions = {
@@ -243,7 +263,18 @@ export type ResolveOptions = {
   audioSrc?: string | null;
 };
 
-export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, options: ResolveOptions): RenderProps {
+/**
+ * The stretches of a 3-minute Short in which its subscribe animation plays: over the speech of its `subscribe`
+ * scene, small, in the strip under the stage, and over the speech of its `outro`, full.
+ */
+function subscribeWindows(scenes: readonly ResolvedScene[]): SubscribeWindow[] {
+  return scenes.flatMap((scene): SubscribeWindow[] => {
+    if (scene.role !== 'subscribe' && scene.role !== 'outro') return [];
+    return [{from: scene.from + scene.speechStart, durationInFrames: Math.max(0, scene.speechEnd - scene.speechStart), size: scene.role === 'outro' ? 'full' : 'small'}];
+  });
+}
+
+export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming, options: ResolveOptions): RenderProps {
   if (timing.scenes.length !== storyboard.scenes.length) {
     throw new Error(
       `Timing has ${timing.scenes.length} scenes but storyboard "${storyboard.topicId}" has ${storyboard.scenes.length}. ` +
@@ -251,10 +282,13 @@ export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, o
     );
   }
 
-  const starts = sceneStarts(timing);
+  // How long this video is: 1770 frames for a 59-second Short, and for a format that fits its narration, what the timing says.
+  const format = formatOf(storyboard);
+  const totalFrames = videoLengthOf(timing, format).frames;
+  const starts = sceneStarts(timing, totalFrames);
   const scenes: ResolvedScene[] = storyboard.scenes.map((scene, index) => {
     const from = starts[index]!;
-    const end = index + 1 < starts.length ? starts[index + 1]! : TOTAL_FRAMES;
+    const end = index + 1 < starts.length ? starts[index + 1]! : totalFrames;
     const durationInFrames = end - from;
     const sceneTiming = timing.scenes[index]!;
     const toFrame = (seconds: number): number => clamp(framesFromSeconds(seconds) - from, 0, durationInFrames - 1);
@@ -269,11 +303,13 @@ export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, o
       speechStart: toFrame(sceneTiming.start),
       speechEnd: toFrame(sceneTiming.end),
       visual: resolveVisual(scene, sceneTiming, toStepFrame),
+      // What a scene of a 3-minute Short is for, and its part. A scene of a 59-second Short says neither.
+      ...('role' in scene ? {role: scene.role, ...(scene.part !== undefined ? {part: scene.part} : {})} : {}),
     };
   });
 
   const lastTiming = timing.scenes[timing.scenes.length - 1]!;
-  return {
+  const props: RenderProps = {
     topicId: storyboard.topicId,
     language: timing.language,
     title: storyboard.title,
@@ -281,9 +317,13 @@ export function resolveStoryboard(storyboard: Storyboard, timing: VoiceTiming, o
     hook: storyboard.hook ?? null,
     episode: options.episode ?? null,
     scenes,
-    voiceEndFrame: clamp(framesFromSeconds(lastTiming.end), 0, TOTAL_FRAMES - 1),
-    captions: options.brand.burnCaptions ? buildCaptionPages(timing) : [],
+    voiceEndFrame: clamp(framesFromSeconds(lastTiming.end), 0, totalFrames - 1),
+    captions: options.brand.burnCaptions ? buildCaptionPages(timing, totalFrames) : [],
     brand: options.brand,
     audioSrc: options.audioSrc ?? null,
   };
+  // The props of a 59-second Short are, key for key, what they were before there were formats: nothing downstream
+  // of them (the renderer, a saved props.json, a test that fingerprints them) can tell the difference.
+  if (storyboard.schemaVersion === 1) return props;
+  return {...props, format: format.id, width: format.width, height: format.height, durationInFrames: totalFrames, parts: storyboard.parts, subscribe: subscribeWindows(scenes)};
 }

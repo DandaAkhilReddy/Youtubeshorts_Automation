@@ -5,7 +5,8 @@
 import {findCuts} from '../audio/quiet';
 import type {Language} from '../core/languages';
 import {codePointLength, parseNarration, splitWords, type ParsedNarration} from '../core/narration';
-import type {Storyboard} from '../core/storyboard';
+import {FORMATS, type Format} from '../core/format';
+import type {AnyStoryboard} from '../core/storyboard';
 import {planTimeline, takeToTimeline, type SceneTiming, type TakeSegment, type TimelinePlan, type VoiceTiming} from '../core/timing';
 import type {Alignment} from './elevenlabs';
 
@@ -20,7 +21,7 @@ export type NarrationScript = {
   scenes: Array<{start: number; end: number; parsed: ParsedNarration}>;
 };
 
-export function buildNarrationScript(storyboard: Storyboard, language: Language): NarrationScript {
+export function buildNarrationScript(storyboard: Pick<AnyStoryboard, 'topicId' | 'scenes'>, language: Language): NarrationScript {
   const scenes: NarrationScript['scenes'] = [];
   const parts: string[] = [];
   let cursor = 0;
@@ -52,14 +53,15 @@ export type TakeTiming = {
 };
 
 /**
- * Convert a character alignment into timings on the 59-second timeline.
+ * Convert a character alignment into timings on the timeline of a video: the
+ * 59-second Short's unless another `format` is named.
  * Throws NarrationTooLongError when the take cannot be made to fit.
  *
  * Pass the decoded take as `samples` whenever it is at hand: the take is then
  * cut where the audio is silent. Without it the cuts are placed from the
  * alignment alone, which is good enough for tests and estimates only.
  */
-export function timingFromAlignment(script: NarrationScript, alignment: Alignment, takeSeconds: number, samples?: Float32Array): TakeTiming {
+export function timingFromAlignment(script: NarrationScript, alignment: Alignment, takeSeconds: number, samples?: Float32Array, format: Format = FORMATS.short59): TakeTiming {
   const textLength = codePointLength(script.text);
   const count = alignment.characters.length;
   if (count === 0 || alignment.starts.length !== count || alignment.ends.length !== count) {
@@ -105,7 +107,7 @@ export function timingFromAlignment(script: NarrationScript, alignment: Alignmen
         // Without the audio, keep the whole pause after the last word rather than risk clipping its tail.
         Math.min(takeEnd, Math.max(lastSegment.speechEnd, pauseEnds[pauseEnds.length - 1]!)),
       ];
-  const timeline = planTimeline(segments, takeEnd, cuts);
+  const timeline = planTimeline(segments, takeEnd, cuts, format);
 
   const scenes: SceneTiming[] = script.scenes.map((scene, index) => {
     const segment = segments[index]!;

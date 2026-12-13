@@ -1060,9 +1060,10 @@ function heardFrom(first: TimedWord, after: number, pauses: readonly Pause[]): n
  * sentence (`heardFrom`); one that starts inside running speech keeps the alignment's time. It stays up through the
  * pause after its last word, for up to `HOLD_SECONDS` and at least `MIN_CUE_SECONDS` in all, and until the next cue
  * comes up when less than `MIN_BLANK_SECONDS` would be left between them: the next one takes its place with no blank
- * flash between them, and two cues are never up at once.
+ * flash between them, and two cues are never up at once. The last cue stays up no longer than the video:
+ * `videoSeconds`, a 59-second Short's unless given.
  */
-export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = []): SrtCue[] {
+export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = [], videoSeconds: number = DURATION_SECONDS): SrtCue[] {
   /** The cues as units of words, with whether each starts where the narration pauses. */
   const pieces: Array<{units: TimedWord[]; atPause: boolean}> = [];
   for (const scene of timing.scenes) {
@@ -1100,16 +1101,19 @@ export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = []): S
   // Keep cues readable, up through the pause after them, and never overlapping.
   for (let i = 0; i < cues.length; i++) {
     const cue = cues[i]!;
-    const limit = i + 1 < cues.length ? cues[i + 1]!.start : DURATION_SECONDS;
+    const limit = i + 1 < cues.length ? cues[i + 1]!.start : videoSeconds;
     const held = Math.max(cue.end + HOLD_SECONDS, cue.start + MIN_CUE_SECONDS);
     cue.end = Math.min(limit - held < MIN_BLANK_SECONDS ? limit : held, Math.max(limit, cue.start + 0.05));
   }
   return cues;
 }
 
-/** The caption track as a SubRip file. Pass the `pauses` of the voice track when it is at hand (`buildCues`). */
-export function buildSrt(timing: VoiceTiming, pauses: readonly Pause[] = []): string {
-  return buildCues(timing, pauses)
+/**
+ * The caption track as a SubRip file. Pass the `pauses` of the voice track when it is at hand (`buildCues`), and
+ * the length of the video in seconds when it is not a 59-second Short: no cue stays up past the end of its video.
+ */
+export function buildSrt(timing: VoiceTiming, pauses: readonly Pause[] = [], videoSeconds: number = DURATION_SECONDS): string {
+  return buildCues(timing, pauses, videoSeconds)
     .map((cue, index) => `${index + 1}\n${stamp(cue.start)} --> ${stamp(cue.end)}\n${cue.text}\n`)
     .join('\n');
 }

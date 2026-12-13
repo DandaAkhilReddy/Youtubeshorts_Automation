@@ -18,7 +18,7 @@
 import {DEFAULT_BRAND} from '../core/brand';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard, type ResolvedDiagram, type ResolvedLog, type ResolvedRing, type ResolvedSequence, type ResolvedVisual} from '../core/resolve';
-import type {SequenceVisual, Storyboard} from '../core/storyboard';
+import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
@@ -738,7 +738,7 @@ const placeOf = (path: string): number => {
 const namesOf = (languages: readonly Language[]): string => listOf(languages.map((language) => LANGUAGE_INFO[language].name));
 
 /** Everything about a storyboard that only shows once it is laid out. Call it on a storyboard that passed `validateStoryboard`. */
-export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}): Issue[] {
+export function lintStoryboard(storyboard: AnyStoryboard, options: LintOptions = {}): Issue[] {
   return lintIssues(storyboard, options).map(({level, path, message}) => ({level, path, message}));
 }
 
@@ -753,7 +753,7 @@ export function lintStoryboard(storyboard: Storyboard, options: LintOptions = {}
 export type LintIssue = Issue & {fact: string; explanation: string; advice: string};
 
 /** `lintStoryboard`, with the fact, the explanation and the advice of each issue kept apart: see `LintIssue`. */
-export function lintIssues(storyboard: Storyboard, options: LintOptions = {}): LintIssue[] {
+export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {}): LintIssue[] {
   const stage = options.stage ?? STAGE;
   const issues: LintIssue[] = [];
   const add = (level: Issue['level'], path: string, message: string, said: {fact: string; explanation: string; advice: string} = {fact: message, explanation: '', advice: ''}): void => {
