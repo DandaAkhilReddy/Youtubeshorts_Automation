@@ -15,7 +15,7 @@ const f = (n: number): string => n.toFixed(2);
 
 /**
  * The subscribe animation on the board, drawn by hand: a pill-shaped button outlined in marker with "Subscribe"
- * written in it, a hand drawn in outline that reaches in from the right and presses it with its index finger, the
+ * written in it, a hand drawn in outline at its right that reaches in and presses it with its index finger, the
  * button filling with the video's leading colour as it is pressed and its word turning into "Subscribed" in the
  * ink that reads on that colour, and a little bell beside it that swings and rings, its ring lines in amber. The
  * small one sits on a patch of clean board in the strip under the stage; the full one on a card of clean board
@@ -49,12 +49,12 @@ export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, dur
     return `M ${f(a.x)} ${f(a.y)} A ${f(radius)} ${f(radius)} 0 0 ${side > 0 ? 1 : 0} ${f(c.x)} ${f(c.y)}`;
   };
 
-  const handShown = clamp01(state.approach * 2) * (1 - state.retreat);
+  const handShown = state.hand;
   const {offset} = handAt(parts, state);
   const tilt = (Math.atan2(parts.along.y, parts.along.x) * 180) / Math.PI;
   const {finger, nail, creases, palm, curls} = HAND_SHAPE;
-  // In the hand's own frame, in units: the stroke is as wide there as everywhere else.
-  const handStroke = parts.stroke / u;
+  // In the hand's own frame, in its own units: the stroke is as wide there as everywhere else.
+  const handStroke = parts.stroke / parts.handUnit;
 
   return (
     <SubscribeFrame box={box} shown={state.shown}>
@@ -106,7 +106,7 @@ export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, dur
 
         {/* The hand, in its own frame: x from the fingertip back to the hand, the curled fingers below. */}
         {handShown > 0.001 ? (
-          <g opacity={Number(handShown.toFixed(3))} transform={`translate(${f(parts.tip.x + offset)} ${f(parts.tip.y)}) rotate(${f(tilt)}) scale(${f(u)})`}>
+          <g opacity={Number(handShown.toFixed(3))} transform={`translate(${f(parts.tip.x + offset)} ${f(parts.tip.y)}) rotate(${f(tilt)}) scale(${f(parts.handUnit)})`}>
             <rect x={palm.from} y={palm.top} width={palm.to - palm.from} height={palm.bottom - palm.top} rx={palm.radius} fill={theme.chip} stroke={theme.text} strokeWidth={handStroke} strokeLinejoin="round" />
             {curls.map((x, index) => (
               <path
