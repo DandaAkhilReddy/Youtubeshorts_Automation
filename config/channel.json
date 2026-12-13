@@ -6,7 +6,9 @@
     "burnCaptions": false,
     "template": "sketch",
     "watermark": "Dr.AgentChains",
-    "footer": "AkhilReddyDanda"
+    "footer": "AkhilReddyDanda",
+    "spokenName": "Doctor Agent Chains",
+    "subscribeLine": "If this is helping, tap subscribe."
   },
   "languages": [
     "en"

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {z} from 'zod';
-import {TEMPLATE_IDS, type Brand} from '../core/brand';
+import {TEMPLATE_IDS, type Brand, type SpokenBrand} from '../core/brand';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
 import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
@@ -32,6 +32,18 @@ export const configSchema = z.strictObject({
     watermark: z.string().min(1).max(24).nullable().default(null),
     /** Written small at the bottom of every video by the sketch design, under the hook and end-card strip. Plain Latin characters. */
     footer: z.string().min(1).max(24).nullable().default(null),
+    /**
+     * The channel's name as the narration says it, in words, so that the voice cannot misread it: "Doctor Agent Chains"
+     * for Dr.AgentChains. Every 3-minute Short ends asking to subscribe to it (`SpokenBrand` in src/core/brand.ts).
+     * Optional: a channel with neither this nor `subscribeLine` holds its 3-minute Shorts to no series.
+     */
+    spokenName: z
+      .string()
+      .max(40)
+      .regex(/^[\p{L}\p{N}]+(?:[ '-][\p{L}\p{N}]+)*$/u, 'the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Agent Chains", not "Dr.AgentChains"')
+      .optional(),
+    /** The line the subscribe scene of every 3-minute Short says, word for word: "If this is helping, tap subscribe." Optional. */
+    subscribeLine: z.string().min(1).max(80).optional(),
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),
@@ -102,8 +114,14 @@ export function loadConfig(file: string = PATHS.config): Config {
   return parsed.data;
 }
 
-/** The brand as the renderer wants it, with the end-card handle of the language's own channel. */
-export const brandFor = (config: Config, language: Language): Brand => ({
-  ...config.brand,
-  handle: config.youtube.channels[language].handle,
-});
+/**
+ * The brand as the renderer wants it, with the end-card handle of the language's own channel. What the narration says
+ * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any.
+ */
+export const brandFor = (config: Config, language: Language): Brand => {
+  const {spokenName: _spokenName, subscribeLine: _subscribeLine, ...look} = config.brand;
+  return {...look, handle: config.youtube.channels[language].handle};
+};
+
+/** What the channel's narration says the same way in every 3-minute Short (`SpokenBrand` in src/core/brand.ts). */
+export const spokenBrandOf = (config: Config): SpokenBrand => ({spokenName: config.brand.spokenName, subscribeLine: config.brand.subscribeLine});

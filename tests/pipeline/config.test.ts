@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {afterAll, describe, expect, it} from 'vitest';
 import {TEMPLATE_IDS} from '../../src/core/brand';
-import {configSchema, loadConfig, TARGET_LUFS_RANGE, type Config} from '../../src/pipeline/config';
+import {brandFor, configSchema, loadConfig, spokenBrandOf, TARGET_LUFS_RANGE, type Config} from '../../src/pipeline/config';
 
 const shipped = loadConfig();
 const withTarget = (targetLufs: number): Config => ({...shipped, audio: {...shipped.audio, targetLufs}});
@@ -36,6 +36,46 @@ describe('brand.template', () => {
   it('accepts every template there is and nothing else', () => {
     for (const template of TEMPLATE_IDS) expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, template}}).success, template).toBe(true);
     expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, template: 'neon'}}).success).toBe(false);
+  });
+});
+
+describe('brand.spokenName and brand.subscribeLine', () => {
+  const OWNERS = {spokenName: 'Doctor Agent Chains', subscribeLine: 'If this is helping, tap subscribe.'};
+  const withoutThem = (): Config => {
+    const {spokenName: _spokenName, subscribeLine: _subscribeLine, ...brand} = shipped.brand;
+    return configSchema.parse({...shipped, brand});
+  };
+
+  it("are the channel's name as the voice says it and its subscribe line, as the owner chose them", () => {
+    expect(spokenBrandOf(shipped)).toEqual(OWNERS);
+  });
+
+  it('are optional: a config without them loads, and has neither', () => {
+    const config = withoutThem();
+    expect(config.brand.spokenName).toBeUndefined();
+    expect(config.brand.subscribeLine).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(spokenBrandOf(config)))).toEqual({});
+    // Either one alone is a setting of its own.
+    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, subscribeLine: OWNERS.subscribeLine}}))).toEqual({spokenName: undefined, subscribeLine: OWNERS.subscribeLine});
+  });
+
+  it('are not drawn: the brand the renderer is handed is the same with them and without them', () => {
+    const drawn = brandFor(shipped, 'en');
+    expect(drawn).not.toHaveProperty('spokenName');
+    expect(drawn).not.toHaveProperty('subscribeLine');
+    expect(drawn).toEqual(brandFor(withoutThem(), 'en'));
+    expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'handle']);
+  });
+
+  it('take a name the voice cannot misread: words, one space between them, no full stop', () => {
+    const named = (spokenName: string): boolean => configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName}}).success;
+    for (const name of ['Doctor Agent Chains', 'Agent-Chains', "Tim's Lab", 'Chai 2 Code']) expect(named(name), name).toBe(true);
+    for (const name of ['Dr.AgentChains', 'Dr. Agent Chains', 'Doctor  Agent Chains', ' Doctor Agent Chains', '', 'x'.repeat(41)]) expect(named(name), name).toBe(false);
+    const refused = configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName: 'Dr.AgentChains'}});
+    expect(refused.success ? [] : refused.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)).toEqual([
+      'brand.spokenName: the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Agent Chains", not "Dr.AgentChains"',
+    ]);
+    expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, subscribeLine: ''}}).success).toBe(false);
   });
 });
 

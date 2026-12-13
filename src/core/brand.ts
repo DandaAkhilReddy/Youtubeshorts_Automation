@@ -29,6 +29,24 @@ export type Brand = {
   footer: string | null;
 };
 
+/**
+ * What the narration of a channel's 3-minute Shorts says the same way in every video, so that the videos of a day read
+ * as one series: the channel's name as the voice says it, and the line that asks to subscribe mid-way. Both are
+ * optional (`brand.spokenName` and `brand.subscribeLine` in config/channel.json). A channel with either is a series,
+ * whose videos open and end the same way, and src/core/validate.ts holds its storyboards to that; a channel with neither
+ * is held to the template of a 3-minute Short alone. Nothing here is drawn, so the renderer is not handed it: it is no
+ * part of `Brand`.
+ */
+export type SpokenBrand = {
+  /**
+   * The channel's name written out as the voice says it: "Doctor Agent Chains" for Dr.AgentChains, which a voice could
+   * misread at "Dr." or read as one joined word. Every outro asks to subscribe to it, and no hook names it.
+   */
+  spokenName?: string;
+  /** The line the subscribe scene of every video says, word for word: "If this is helping, tap subscribe." */
+  subscribeLine?: string;
+};
+
 export const DEFAULT_BRAND: Brand = {
   seriesName: 'SYSTEM DESIGN · 59s',
   handle: null,
