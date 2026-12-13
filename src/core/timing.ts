@@ -10,7 +10,7 @@
  * assembler and the animation timing, so the two can never drift apart.
  */
 import {MAX_TEMPO} from './constants';
-import {FORMATS, longestLength, maxVoiceSeconds, videoLength, type Format, type VideoLength} from './format';
+import {FORMATS, longestLength, maxVoiceSeconds, videoLength, type Format, type ShortFormat, type VideoLength} from './format';
 import {LANGUAGE_INFO, type Language} from './languages';
 import {codePointLength, parseNarration, splitWords} from './narration';
 import {formatIdOf, type AnyStoryboard, type Storyboard} from './storyboard';
@@ -160,7 +160,7 @@ export const ESTIMATED_PAUSE_S = 0.35;
 export type PaceOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language) => number;
 
 /** The format a storyboard's video is made in, with its numbers: the 59-second Short for a storyboard of version 1. */
-export const formatOf = (storyboard: Parameters<typeof formatIdOf>[0]): Format => FORMATS[formatIdOf(storyboard)];
+export const formatOf = (storyboard: Parameters<typeof formatIdOf>[0]): ShortFormat => FORMATS[formatIdOf(storyboard)];
 
 /**
  * How long the video of a timing is in a format (`videoLength` in src/core/format.ts): the format's own length when

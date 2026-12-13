@@ -11,21 +11,31 @@
  * narration ends. The planner, the audio, the resolver, the renderer and the verifier all take it from there, so
  * they agree to the sample: one frame is exactly 1,600 samples.
  *
- * A format with another frame (a widescreen lesson) goes here too, with its own width and height. No Node APIs:
- * this is bundled into the browser.
+ * `lesson` is the long video of a day: 1920x1080, the day's 3-minute Shorts played one after another as its
+ * chapters, with a short card between two of them (src/core/lesson.ts works out where each goes). It has no
+ * storyboard of its own, so it is not among the formats a storyboard is written in (`FORMAT_IDS`), only among the
+ * formats a video is made in (`VIDEO_FORMAT_IDS`). It is as long as its chapters and cards, worked out in one place
+ * too (`planLesson`), to a whole number of frames, and never longer than its cap. No Node APIs: this is bundled
+ * into the browser.
  */
 import {DURATION_SECONDS, FPS, HEIGHT, MAX_SCENE_GAP_S, MIN_TAIL_S, SAMPLE_RATE, TOTAL_FRAMES, VOICE_LEAD_IN_S, WIDTH} from './constants';
 
+/** The formats a storyboard is written in: a Short of 59 seconds (version 1) or of three minutes (version 2). */
 export const FORMAT_IDS = ['short59', 'short3'] as const;
 export type FormatId = (typeof FORMAT_IDS)[number];
+
+/** Every format a video is made in: the two a storyboard is written in, and the lesson made of 3-minute Shorts. */
+export const VIDEO_FORMAT_IDS = [...FORMAT_IDS, 'lesson'] as const;
+export type VideoFormatId = (typeof VIDEO_FORMAT_IDS)[number];
 
 /** The format of a video that names none: every 59-second Short. */
 export const DEFAULT_FORMAT: FormatId = 'short59';
 
 export const isFormatId = (value: string): value is FormatId => (FORMAT_IDS as readonly string[]).includes(value);
+export const isVideoFormatId = (value: string): value is VideoFormatId => (VIDEO_FORMAT_IDS as readonly string[]).includes(value);
 
 export type Format = {
-  id: FormatId;
+  id: VideoFormatId;
   /** What the format is called where its author reads about it. */
   name: string;
   width: number;
@@ -53,9 +63,19 @@ export type Format = {
    * (`brand.seriesName`, which names the 59-second series).
    */
   seriesName: string | null;
+  /**
+   * How long, at most, a video of the format may end in silence, in seconds: the gate holds its sound to reach this
+   * close to its end. A format that does not say is held to a share of its length instead (a Short's sound has to
+   * reach 40 s of its 59), as every Short always was.
+   */
+  quietEndSeconds?: number;
 };
 
-export const FORMATS: Record<FormatId, Format> = {
+/** The format of a Short: one a storyboard is written in. */
+export type ShortFormat = Format & {id: FormatId};
+
+/** Each format by its id. A format looked up by the id of a storyboard's format is that format, typed so. */
+export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
   short59: {
     id: 'short59',
     name: '59-second Short',
@@ -80,10 +100,26 @@ export const FORMATS: Record<FormatId, Format> = {
     endCard: false,
     seriesName: 'SYSTEM DESIGN',
   },
+  lesson: {
+    id: 'lesson',
+    name: 'lesson',
+    width: 1920,
+    height: 1080,
+    // At least a minute, which any chapter alone is; at most fifteen, three 3-minute Shorts with room to spare.
+    length: {kind: 'fitted', minSeconds: 60, maxSeconds: 900},
+    // A chapter is laid out as its Short is: the same lead-in before its first word, the same tail after its last.
+    leadInSeconds: VOICE_LEAD_IN_S,
+    tailSeconds: MIN_TAIL_S,
+    maxSceneGapSeconds: 0,
+    endCard: false,
+    seriesName: null,
+    // The last chapter ends on its spoken close, a tail before the last frame: the sound runs to the end.
+    quietEndSeconds: 5,
+  },
 };
 
 /** The format with an id, or the default one for a video that names none. */
-export const formatFor = (id: FormatId | undefined): Format => FORMATS[id ?? DEFAULT_FORMAT];
+export const formatFor = (id: VideoFormatId | undefined): Format => FORMATS[id ?? DEFAULT_FORMAT];
 
 /** Audio samples in one frame of video: exactly 1,600, which is why a whole number of frames is sample-exact. */
 export const SAMPLES_PER_FRAME = SAMPLE_RATE / FPS;
@@ -91,7 +127,8 @@ export const SAMPLES_PER_FRAME = SAMPLE_RATE / FPS;
 /** How long a video is: in frames, and the same length in seconds and in audio samples. */
 export type VideoLength = {frames: number; seconds: number; samples: number};
 
-const lengthOf = (frames: number): VideoLength => ({frames, seconds: frames / FPS, samples: frames * SAMPLES_PER_FRAME});
+/** A length of a whole number of frames, in all three units. */
+export const lengthOf = (frames: number): VideoLength => ({frames, seconds: frames / FPS, samples: frames * SAMPLES_PER_FRAME});
 
 /** The longest a video of a format can be. */
 export const longestLength = (format: Format): VideoLength =>
@@ -123,10 +160,10 @@ export function videoLength(format: Format, voiceEndSeconds: number): VideoLengt
  * What the props of a video say about its shape. A 59-second Short says nothing, so that its props are what they
  * were before there were formats; every other video names its format, its frame and its length in frames.
  */
-export type ShapeProps = {format?: FormatId; width?: number; height?: number; durationInFrames?: number};
+export type ShapeProps = {format?: VideoFormatId; width?: number; height?: number; durationInFrames?: number};
 
 /** The shape a video is rendered in: what its props say, and for what they leave out, the 59-second Short's. */
-export const shapeOf = (props: ShapeProps): {format: FormatId; width: number; height: number; fps: number; durationInFrames: number} => ({
+export const shapeOf = (props: ShapeProps): {format: VideoFormatId; width: number; height: number; fps: number; durationInFrames: number} => ({
   format: props.format ?? DEFAULT_FORMAT,
   width: props.width ?? WIDTH,
   height: props.height ?? HEIGHT,

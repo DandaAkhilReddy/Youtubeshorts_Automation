@@ -8,13 +8,15 @@
  * Those are the numbers of the 59-second Short, which is what a file is held
  * to unless another format is named. A format that fits its narration is held
  * as exactly to the frames planned for that one video, and to the limits of the
- * format besides: a 3-minute Short is never longer than 179.000 s.
+ * format besides: a 3-minute Short is never longer than 179.000 s. A lesson is
+ * held to its own frame, 1920x1080, to the frames its plan gave it, to its cap,
+ * and to sound that runs to its last seconds.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {ffmpegVerbose, ffprobeJson, run, FFMPEG} from '../audio/ffmpeg';
 import {DURATION_SECONDS, FPS, SAMPLE_RATE} from '../core/constants';
-import {FORMATS, longestLength, shortestLength, type FormatId} from '../core/format';
+import {FORMATS, longestLength, shortestLength, type VideoFormatId} from '../core/format';
 
 export type Check = {name: string; ok: boolean; expected: string; actual: string};
 
@@ -61,7 +63,7 @@ export type VerifyOptions = {
   /** Decode every frame and listen to the whole track too: loudness, peaks, and sound that reaches the end. */
   deep?: boolean;
   /** The format the file is held to: the 59-second Short unless another is named. */
-  format?: FormatId;
+  format?: VideoFormatId;
   /**
    * The frames planned for this one video, which it must have exactly, in a format that fits its narration
    * (`videoLength` in src/core/format.ts). A format of a fixed length has its own, and this is not asked. Without
@@ -158,7 +160,8 @@ export async function verifyShort(file: string, options: VerifyOptions = {}): Pr
     const lastEnd = ends.length === starts.length ? ends[ends.length - 1] : undefined;
     const runsToEnd = lastStart !== undefined && (lastEnd === undefined || lastEnd >= totalSeconds - 0.3);
     const trailingSilenceFrom = runsToEnd ? lastStart : totalSeconds;
-    const reach = format.length.kind === 'exact' ? 40 : Math.ceil(SOUND_REACHES * totalSeconds);
+    // A format that names how long it may end in silence (the lesson) is held to sound until that close to its end.
+    const reach = format.length.kind === 'exact' ? 40 : format.quietEndSeconds !== undefined ? Math.floor(totalSeconds - format.quietEndSeconds) : Math.ceil(SOUND_REACHES * totalSeconds);
     check('audio reaches the end', trailingSilenceFrom >= reach, `sound until at least ${reach} s`, `${trailingSilenceFrom.toFixed(1)} s`);
   }
 
@@ -184,7 +187,7 @@ export const formatReport = (report: VerifyReport): string =>
  * that fits its narration has to be held to, when the caller names no count. Null when there is no such record, it
  * is of another format, or it names no whole number of frames. It reads the record only; it decides no check.
  */
-export function plannedFramesBeside(file: string, format: FormatId): number | null {
+export function plannedFramesBeside(file: string, format: VideoFormatId): number | null {
   const report = path.join(path.dirname(file), 'report.json');
   if (!fs.existsSync(report)) return null;
   try {
