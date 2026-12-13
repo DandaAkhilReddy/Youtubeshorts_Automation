@@ -1,13 +1,19 @@
 /**
  * Preview frames of any storyboard file, using estimated timing (no voice needed).
  *
- *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>]
+ *   npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>] [--sheet]
  *   npx tsx scripts/stills.ts content/storyboards/load-balancing.json en 0,150,700 out/stills
+ *   npx tsx scripts/stills.ts tests/fixtures/shorts3/load-balancing.json en 300,1500,4400 out/stills --sheet
+ *
+ * The file may be a storyboard of either version: one with "schemaVersion": 2
+ * is checked and drawn as a 3-minute Short.
  *
  * The frames are drawn as the channel's videos are: in its template, with its
  * mark and end card (config/channel.json). --template=<name> draws them in
  * another template. --captions turns burned-in subtitles on, which also
- * shortens the stage.
+ * shortens the stage. --sheet tiles them, a dozen to a picture, each with its
+ * scene, its cue and its frame number; without frames, one frame 12 frames
+ * after every cue (of a 3-minute storyboard that is several sheets).
  *
  * Prints each scene's first frame and the frames its steps fire at, so you know
  * which frames are worth looking at.
@@ -20,13 +26,14 @@ import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming} from '../src/core/timing';
 import {formatIssues} from '../src/core/validate';
 import {brandFor, loadConfig} from '../src/pipeline/config';
-import {checkPreviewFile} from '../src/pipeline/stills';
-import {renderStills} from '../src/render/render';
+import {checkPreviewFileOfAnyFormat, sheetTiles} from '../src/pipeline/stills';
+import {renderSheets, renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
 import {narrationPace, paceOf} from '../src/tts/persona';
 import {stageFor} from '../src/video/theme';
 
 const captions = process.argv.includes('--captions');
+const sheet = process.argv.includes('--sheet');
 // --template=<name> draws the frames in that template instead of the channel's.
 const templateArg = process.argv.find((arg) => arg.startsWith('--template='))?.slice('--template='.length);
 const template = TEMPLATE_IDS.find((id) => id === templateArg);
@@ -36,7 +43,7 @@ if (templateArg !== undefined && template === undefined) {
 }
 const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 if (!file) {
-  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>]');
+  console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>] [--sheet]');
   process.exit(2);
 }
 if (!isLanguage(language)) {
@@ -47,7 +54,7 @@ if (!isLanguage(language)) {
 const config = loadConfig();
 // Estimated at the pace of each narrator's voice, as validate and the previews estimate it, and a narration with a
 // recorded take held to that take, as the previews hold it: nothing is voiced here.
-const result = checkPreviewFile(JSON.parse(fs.readFileSync(file, 'utf8')), language, config);
+const result = checkPreviewFileOfAnyFormat(JSON.parse(fs.readFileSync(file, 'utf8')), language, config);
 if (result.issues.length > 0) console.log(formatIssues(result.issues));
 if (!result.ok) process.exit(1);
 const channel = brandFor(config, language);
@@ -63,8 +70,10 @@ for (const scene of props.scenes) {
   console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
 }
 
-const frames = framesArg ? framesArg.split(',').map(Number) : props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
+const asked = framesArg ? framesArg.split(',').map(Number) : undefined;
+const frames = asked ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
 const started = Date.now();
-const files = await renderStills(props, frames, path.resolve(outDir), `${path.basename(file, '.json')}-${language}`);
-console.log(`Rendered ${files.length} stills in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+const name = `${path.basename(file, '.json')}-${language}`;
+const files = sheet ? await renderSheets(props, sheetTiles(result.storyboard, props, asked), path.resolve(outDir), `${name}-sheet`) : await renderStills(props, frames, path.resolve(outDir), name);
+console.log(`Rendered ${files.length} ${sheet ? 'sheets' : 'stills'} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
 for (const output of files) console.log(output);

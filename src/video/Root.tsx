@@ -7,6 +7,7 @@ import {shapeOf} from '../core/format';
 import {resolveStoryboard, type RenderProps} from '../core/resolve';
 import {storyboardSchema} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
+import {Sheet, sheetLayout, type SheetProps} from './Sheet';
 import {Short} from './Short';
 
 /** What Remotion Studio shows before real props are passed in: the sample storyboard with estimated timing. */
@@ -16,6 +17,14 @@ const defaultProps: RenderProps = resolveStoryboard(demoStoryboard, estimateTimi
   episode: 1,
 });
 
+/** What Remotion Studio shows of a contact sheet: the sample video at the middle of each of its scenes. */
+const defaultSheet: SheetProps = {
+  video: defaultProps,
+  tiles: defaultProps.scenes.map((scene) => ({frame: scene.from + Math.floor(scene.durationInFrames / 2), label: scene.id})),
+  columns: 4,
+  rows: 3,
+};
+
 /** The size and the length the "Short" composition takes for some props: what they say, or a 59-second Short's. */
 export const shortMetadata = (props: RenderProps): {width: number; height: number; durationInFrames: number} => {
   const {width, height, durationInFrames} = shapeOf(props);
@@ -23,19 +32,45 @@ export const shortMetadata = (props: RenderProps): {width: number; height: numbe
 };
 
 /**
+ * The size and the length the "Sheet" composition takes for some props: as large as its tiles need, and as long
+ * as the video whose frames it shows. A sheet is one picture, but a tile can only be held at a frame its
+ * composition has: Remotion holds every frame, also a frozen one, to the length of the composition it is drawn in,
+ * so in a composition of one frame every tile would show frame 0.
+ */
+export const sheetMetadata = (props: SheetProps): {width: number; height: number; durationInFrames: number} => {
+  const {width, height} = sheetLayout(props);
+  return {width, height, durationInFrames: shapeOf(props.video).durationInFrames};
+};
+
+/**
  * One composition draws every format. It is a 59-second Short, 1080x1920 and 1770 frames, unless the props it is
  * handed say otherwise: a video of another format carries its frame and its length in its props (`shapeOf`), and
  * the composition takes its size and its length from them.
+ *
+ * "Sheet" is not a video: it is one picture of frames of a video side by side (`stills --sheet`), as large as the
+ * tiles it is handed need (`sheetMetadata`).
  */
 export const RemotionRoot: React.FC = () => (
-  <Composition
-    id="Short"
-    component={Short}
-    width={WIDTH}
-    height={HEIGHT}
-    fps={FPS}
-    durationInFrames={TOTAL_FRAMES}
-    defaultProps={defaultProps}
-    calculateMetadata={({props}) => shortMetadata(props)}
-  />
+  <>
+    <Composition
+      id="Short"
+      component={Short}
+      width={WIDTH}
+      height={HEIGHT}
+      fps={FPS}
+      durationInFrames={TOTAL_FRAMES}
+      defaultProps={defaultProps}
+      calculateMetadata={({props}) => shortMetadata(props)}
+    />
+    <Composition
+      id="Sheet"
+      component={Sheet}
+      width={sheetMetadata(defaultSheet).width}
+      height={sheetMetadata(defaultSheet).height}
+      fps={FPS}
+      durationInFrames={sheetMetadata(defaultSheet).durationInFrames}
+      defaultProps={defaultSheet}
+      calculateMetadata={({props}) => sheetMetadata(props)}
+    />
+  </>
 );

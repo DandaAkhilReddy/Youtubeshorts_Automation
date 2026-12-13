@@ -8,14 +8,20 @@
  *  - the timing of the take its narration would be recorded as now, or an
  *    estimate that says why (another narrator, voice or setting, an edited
  *    narration, no take yet).
+ *
+ * And which frames are worth looking at, for a contact sheet (`stills
+ * --sheet`): one a little after every cue, a dozen to a picture.
  */
 import type {TemplateId} from '../core/brand';
+import {shapeOf, type FormatId} from '../core/format';
 import type {Language} from '../core/languages';
 import {resolveStoryboard, type RenderProps} from '../core/resolve';
+import type {AnyStoryboard} from '../core/storyboard';
 import type {VoiceTiming} from '../core/timing';
-import {validateStoryboard, type ValidationResult} from '../core/validate';
+import {sceneCueRefs, validateStoryboard, type ValidationResult} from '../core/validate';
 import {narrationTakeKey} from '../tts/narrate';
 import {narrationPace, paceOf} from '../tts/persona';
+import type {SheetTile} from '../video/Sheet';
 import {stageFor, type Rect} from '../video/theme';
 import {brandFor, type Config} from './config';
 import {previewTiming} from './inspect';
@@ -29,9 +35,13 @@ export type PreviewOptions = {
   captions?: boolean;
   /** The number in the header's circle: the topic's place in the curriculum, as produce writes it. */
   episode: number | null;
+  /** The format previewed: the topic's 59-second storyboard unless another is named (content/shorts3 for the 3-minute Short). */
+  format?: FormatId;
 };
 
 export type Preview = {
+  /** The storyboard the frames are of. */
+  storyboard: AnyStoryboard;
   props: RenderProps;
   /** What checking the storyboard on that stage found. */
   warnings: string[];
@@ -42,27 +52,94 @@ export type Preview = {
   reason: string;
   /** Where the frames go: the topic's stills, or those of a sample in another look. */
   folder: string;
+  /** Where contact sheets of the frames go: next to that folder. */
+  sheets: string;
 };
 
 export function previewOf(topicId: string, language: Language, config: Config, options: PreviewOptions): Preview {
   const brand = {...brandFor(config, language), ...(options.template ? {template: options.template} : {}), ...(options.captions ? {burnCaptions: true} : {})};
   const stage = stageFor(brand);
+  const format: FormatId = options.format ?? 'short59';
   // Nothing is voiced for a preview: a narration with a recorded take is held to that take, as a run would hold it.
-  const {storyboard, warnings} = loadStoryboard(topicId, config.languages, {stage, pace: paceOf(config), voiced: voicedAlready([language], 'silent', config)});
-  const out = outputPaths(topicId, language);
+  const {storyboard, warnings} = loadStoryboard<FormatId>(topicId, config.languages, {stage, pace: paceOf(config), voiced: voicedAlready([language], 'silent', config), format});
+  const out = outputPaths(topicId, language, 'final', format);
   // A saved timing is the take's only while the narration would be recorded as that same take now.
   const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config), pace: narrationPace(config, storyboard, language)});
   const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode});
   // Frames in another template, or with captions, are kept apart from the ones in the channel's own look.
   const sample = options.template || options.captions ? {sample: options.template ?? config.brand.template, captions: options.captions === true} : null;
-  return {props, warnings, stage, timing, reason, folder: sample ? outputPaths(topicId, language, sample).stills : out.stills};
+  const shown = sample ? outputPaths(topicId, language, sample, format) : out;
+  return {storyboard, props, warnings, stage, timing, reason, folder: shown.stills, sheets: shown.sheets};
+}
+
+/** How long after a cue its tile is taken, in frames: what the cue starts has come in by then, and is still fresh. */
+export const SHEET_FRAMES_AFTER_CUE = 12;
+
+/** A cue as a sheet writes it: a marker of the narration in its braces, "@start" and the like as they are. */
+const cueName = (at: string): string => (at.startsWith('@') ? at : `{${at}}`);
+
+/** The cues of each scene with the frame of the video each fires at, earliest first, steps on one frame together. */
+function firedCues(storyboard: AnyStoryboard, props: RenderProps): Array<Array<{frame: number; cues: string[]}>> {
+  return props.scenes.map((scene, index) => {
+    const refs = sceneCueRefs(storyboard.scenes[index]!);
+    const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
+    const fired = new Map<number, string[]>();
+    steps.forEach((step, order) => {
+      // A resolved step says where its author listed it, which is where its cue is written.
+      const cue = cueName(refs[step.listed ?? order]?.at ?? '@start');
+      const known = fired.get(scene.from + step.frame) ?? [];
+      fired.set(scene.from + step.frame, known);
+      if (!known.includes(cue)) known.push(cue);
+    });
+    return [...fired].sort(([a], [b]) => a - b).map(([frame, cues]) => ({frame, cues}));
+  });
+}
+
+/**
+ * The tiles of the contact sheets of a video: the frames asked for, or without any, one a little after every cue
+ * (`SHEET_FRAMES_AFTER_CUE`), still inside the scene the cue belongs to. A tile says its scene and the cue it shows:
+ * the one it was taken for, or for a frame that was asked for, the last one fired by then in its scene.
+ */
+export function sheetTiles(storyboard: AnyStoryboard, props: RenderProps, frames?: readonly number[]): SheetTile[] {
+  const fired = firedCues(storyboard, props);
+  const last = shapeOf(props).durationInFrames - 1;
+  if (frames !== undefined) {
+    return frames.map((asked) => {
+      const frame = Math.min(Math.max(0, Math.round(asked)), last);
+      const index = Math.max(0, props.scenes.findIndex((scene) => frame < scene.from + scene.durationInFrames));
+      const before = fired[index]!.filter((cue) => cue.frame <= frame).at(-1);
+      return {frame, label: [props.scenes[index]!.id, ...(before?.cues ?? [])].join(' ')};
+    });
+  }
+  const tiles: SheetTile[] = [];
+  props.scenes.forEach((scene, index) => {
+    for (const {frame, cues} of fired[index]!) {
+      const shown = Math.min(frame + SHEET_FRAMES_AFTER_CUE, scene.from + scene.durationInFrames - 1, last);
+      const tile = tiles.at(-1);
+      // Two cues so close to the end of their scene that they are looked at on one frame share its tile.
+      if (tile && tile.frame === shown) tile.label = `${tile.label} ${cues.join(' ')}`;
+      else tiles.push({frame: shown, label: [scene.id, ...cues].join(' ')});
+    }
+  });
+  return tiles;
 }
 
 /** What `npm run yts -- stills` is asked for: its options as the command line parsed them. */
-export type StillsRequest = {language: Language; frames?: number[]; template?: TemplateId; captions?: boolean};
+export type StillsRequest = {
+  language: Language;
+  frames?: number[];
+  template?: TemplateId;
+  captions?: boolean;
+  /** The format previewed: the topic's 59-second storyboard unless another is named. */
+  format?: FormatId;
+  /** Draw contact sheets instead of one picture a frame: the frames asked for, or one after every cue, a dozen to a sheet. */
+  sheet?: boolean;
+};
 
 export type StillsDeps = {
   renderStills: (props: RenderProps, frames: number[], outputDir: string) => Promise<string[]>;
+  /** Draws contact sheets (`renderSheets` in src/render/render.ts). Only `--sheet` asks for it. */
+  renderSheets?: (props: RenderProps, tiles: readonly SheetTile[], outputDir: string) => Promise<string[]>;
   /** Where each line the command prints goes. */
   log: (line: string) => void;
 };
@@ -73,14 +150,22 @@ export type StillsDeps = {
  * line hands its options over as they are, so `--captions` and `--template` reach previewOf. Returns the files drawn.
  */
 export async function stills(topicId: string, request: StillsRequest, config: Config, episode: number | null, deps: StillsDeps): Promise<string[]> {
-  const {props, warnings, timing, reason, folder} = previewOf(topicId, request.language, config, {template: request.template, captions: request.captions, episode});
+  const {storyboard, props, warnings, timing, reason, folder, sheets} = previewOf(topicId, request.language, config, {template: request.template, captions: request.captions, episode, format: request.format});
   for (const warning of warnings) deps.log(`warning: ${warning}`);
   for (const scene of props.scenes) {
     const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
     deps.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
   }
-  const frames = request.frames ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
-  const files = await deps.renderStills(props, frames, folder);
+  let files: string[];
+  if (request.sheet) {
+    if (!deps.renderSheets) throw new Error('Contact sheets were asked for, but nothing here can draw them.');
+    const tiles = sheetTiles(storyboard, props, request.frames);
+    files = await deps.renderSheets(props, tiles, sheets);
+    deps.log(`${tiles.length} frame${tiles.length === 1 ? '' : 's'} on ${files.length} sheet${files.length === 1 ? '' : 's'}${request.frames ? '' : `: one ${SHEET_FRAMES_AFTER_CUE} frames after every cue`}.`);
+  } else {
+    const frames = request.frames ?? props.scenes.map((scene) => scene.from + Math.floor(scene.durationInFrames / 2));
+    files = await deps.renderStills(props, frames, folder);
+  }
   deps.log(`Timing: ${timing.source}. ${reason}`);
   return files;
 }
@@ -93,4 +178,13 @@ export async function stills(topicId: string, request: StillsRequest, config: Co
  */
 export function checkPreviewFile(input: unknown, language: Language, config: Config): ValidationResult {
   return validateStoryboard(input, {pace: paceOf(config), voiced: voicedAlready([language], 'silent', config)});
+}
+
+/**
+ * The same check for a storyboard file of whichever version it is: a file with `schemaVersion` 2 is checked as a
+ * 3-minute Short, any other as a 59-second one. scripts/stills.ts draws frames of either.
+ */
+export function checkPreviewFileOfAnyFormat(input: unknown, language: Language, config: Config): ValidationResult<AnyStoryboard> {
+  const format: FormatId = typeof input === 'object' && input !== null && (input as {schemaVersion?: unknown}).schemaVersion === 2 ? 'short3' : 'short59';
+  return validateStoryboard<FormatId>(input, {pace: paceOf(config), voiced: voicedAlready([language], 'silent', config), format});
 }

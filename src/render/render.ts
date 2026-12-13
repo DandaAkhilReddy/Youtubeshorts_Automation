@@ -13,10 +13,12 @@ import {bundle} from '@remotion/bundler';
 import {ensureBrowser, openBrowser, renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import {shapeOf} from '../core/format';
 import type {RenderProps} from '../core/resolve';
+import type {SheetProps, SheetTile} from '../video/Sheet';
 
 export const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENTRY_POINT = path.join(PROJECT_ROOT, 'src', 'video', 'index.ts');
 const COMPOSITION_ID = 'Short';
+const SHEET_COMPOSITION_ID = 'Sheet';
 
 /** Browser builds that ship with Claude Code cloud sessions; used when present so nothing is downloaded. */
 const PREINSTALLED_HEADLESS_SHELL = '/opt/pw-browsers/chromium_headless_shell';
@@ -344,6 +346,43 @@ async function renderStillsFrom(serveUrl: string, props: RenderProps, frames: nu
       const clamped = Math.min(Math.max(0, Math.round(frame)), composition.durationInFrames - 1);
       const output = path.join(outputDir, `${prefix}-${String(clamped).padStart(4, '0')}.png`);
       await renderStill({serveUrl, composition, inputProps: props, output, frame: clamped, imageFormat: 'png', scale, puppeteerInstance: browser, overwrite: true, logLevel: 'error'});
+      outputs.push(output);
+    }
+    return outputs;
+  } finally {
+    await browser.close({silent: true});
+  }
+}
+
+/** How many tiles a contact sheet holds: four across, three down. */
+export const SHEET_GRID = {columns: 4, rows: 3} as const;
+
+/**
+ * Render frames of a video as contact sheets: a dozen to a PNG, four across and three down, each tile the video at
+ * that frame with its label and its frame number written under it (src/video/Sheet.tsx). One picture is drawn per
+ * sheet, so looking at every cue of a long storyboard takes a twelfth of the pictures. Returns the paths of the
+ * sheets, in the order of the tiles.
+ */
+export function renderSheets(props: RenderProps, tiles: readonly SheetTile[], outputDir: string, prefix = 'sheet'): Promise<string[]> {
+  return bundles.use((serveUrl) => renderSheetsFrom(serveUrl, props, tiles, outputDir, prefix));
+}
+
+async function renderSheetsFrom(serveUrl: string, props: RenderProps, tiles: readonly SheetTile[], outputDir: string, prefix: string): Promise<string[]> {
+  const {browserExecutable, chromeMode} = await readyBrowser();
+  fs.mkdirSync(outputDir, {recursive: true});
+  const last = shapeOf(props).durationInFrames - 1;
+  const held = tiles.map((tile) => ({...tile, frame: Math.min(Math.max(0, Math.round(tile.frame)), last)}));
+  const perSheet = SHEET_GRID.columns * SHEET_GRID.rows;
+  const browser = await openBrowser('chrome', {browserExecutable, chromeMode});
+  try {
+    const outputs: string[] = [];
+    for (let first = 0; first < held.length; first += perSheet) {
+      const onSheet = held.slice(first, first + perSheet);
+      // The last sheet is only as tall as the rows it has.
+      const inputProps: SheetProps = {video: props, tiles: onSheet, columns: SHEET_GRID.columns, rows: Math.ceil(onSheet.length / SHEET_GRID.columns)};
+      const composition = await selectComposition({serveUrl, id: SHEET_COMPOSITION_ID, inputProps, puppeteerInstance: browser, logLevel: 'error'});
+      const output = path.join(outputDir, `${prefix}-${String(first / perSheet + 1).padStart(2, '0')}.png`);
+      await renderStill({serveUrl, composition, inputProps, output, frame: 0, imageFormat: 'png', puppeteerInstance: browser, overwrite: true, logLevel: 'error'});
       outputs.push(output);
     }
     return outputs;
