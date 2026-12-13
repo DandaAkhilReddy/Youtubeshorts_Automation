@@ -180,6 +180,15 @@ const charsPerSecondAt = (language: Language, pace: number): number => LANGUAGE_
  * (validation is what reports a script as too long).
  */
 export function estimateTiming(storyboard: AnyStoryboard, language: Language, pace = 1): VoiceTiming {
+  return estimateTake(storyboard, language, pace).timing;
+}
+
+/**
+ * The same guess, with the plan of the take it stands for: where each scene's stretch of the guessed take sits on
+ * the timeline (`TimelinePlan`), as a recorded take has one. The lesson cuts a Short's timeline into a chapter by
+ * those stretches, in a preview as from a take.
+ */
+export function estimateTake(storyboard: AnyStoryboard, language: Language, pace = 1): {timing: VoiceTiming; plan: TimelinePlan} {
   const format = formatOf(storyboard);
   const maxVoice = maxVoiceSeconds(format);
   const cps = charsPerSecondAt(language, pace);
@@ -227,7 +236,7 @@ export function estimateTiming(storyboard: AnyStoryboard, language: Language, pa
     return {start: at(0), end: at(length), cueTimes, words};
   });
 
-  return {language, source: 'estimate', scenes};
+  return {timing: {language, source: 'estimate', scenes}, plan};
 }
 
 /** Estimated spoken length of the whole narration in seconds, pauses included, at the pace of the voice that reads it. */

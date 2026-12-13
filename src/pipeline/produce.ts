@@ -13,7 +13,6 @@
  * shape of the video: every stage is handed the length worked out for this one
  * video (`videoLengthOf`), so the picture, the sound and the gate agree on it.
  */
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
@@ -22,13 +21,13 @@ import {voicePauses} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
 import type {TemplateId} from '../core/brand';
 import {FPS} from '../core/constants';
-import {DEFAULT_FORMAT, FORMATS, longestLength, type Format, type FormatId} from '../core/format';
+import {DEFAULT_FORMAT, longestLength, type Format, type FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
-import type {AnyStoryboard, Storyboard, StoryboardOf} from '../core/storyboard';
+import type {AnyStoryboard} from '../core/storyboard';
 import {estimateTiming, formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
-import {SHORT3_RULES, formatIssues, stillStretches, type VoicedOf} from '../core/validate';
+import {SHORT3_RULES, stillStretches, type VoicedOf} from '../core/validate';
 import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
@@ -36,9 +35,10 @@ import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '..
 import {PersonaError, narrationPace, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
 import {brandFor, type Config} from './config';
-import {inspectStoryboard, missingLanguagesNote, narrationFingerprint, takeOnlyIssues, voicedNarrations, type InspectOptions, type SavedTiming} from './inspect';
+import {narrationFingerprint, takeOnlyIssues, voicedNarrations, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
-import {PATHS, outputPaths, storyboardPath} from './paths';
+import {PATHS, outputPaths} from './paths';
+import {loadStoryboard, sha256File, type LoadedStoryboard} from './storyboardFile';
 
 export type ProduceOptions = {
   topicId: string;
@@ -136,47 +136,9 @@ export type ProduceStages = {
   verifyShort: typeof verifyShort;
 };
 
-export const sha256File = (file: string): string => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-
-export type LoadedStoryboard<S extends AnyStoryboard = Storyboard> = {
-  storyboard: S;
-  /** Validator and layout warnings, and a note when configured languages are missing. */
-  warnings: string[];
-  /** Configured languages the storyboard has no narration for. */
-  missingLanguages: Language[];
-  /** SHA-256 of the file as it was read. */
-  sha256: string;
-};
-
-/**
- * Read and fully check a storyboard from content/storyboards, or the storyboard
- * of another format from where those are kept, when `options` names one
- * (content/shorts3 for the 3-minute Short).
- *
- * `languages` are the ones the channel publishes in; a storyboard that lacks
- * some of them loads, with a warning that says so. It is laid out on the
- * channel's stage unless `options` names the stage of a video drawn otherwise.
- */
-export function loadStoryboard<F extends FormatId = 'short59'>(topicId: string, languages: readonly Language[], options: InspectOptions<F> = {}): LoadedStoryboard<StoryboardOf<F>> {
-  const format: FormatId = options.format ?? DEFAULT_FORMAT;
-  const file = storyboardPath(topicId, format);
-  if (!fs.existsSync(file)) throw new Error(`No ${format === DEFAULT_FORMAT ? '' : `${FORMATS[format].name} `}storyboard for "${topicId}" at ${path.relative(PATHS.root, file)}`);
-  const bytes = fs.readFileSync(file);
-  const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), languages, options);
-  if (!inspection.ok) throw new Error(`Storyboard "${topicId}" is invalid:\n${formatIssues(inspection.issues)}`);
-  if (inspection.storyboard.topicId !== topicId) {
-    throw new Error(`Storyboard file ${topicId}.json declares topicId "${inspection.storyboard.topicId}"; they must match`);
-  }
-  const warnings = inspection.issues.map((issue) => `${issue.path}: ${issue.message}`);
-  const missing = missingLanguagesNote(inspection.missingLanguages);
-  if (missing !== null) warnings.push(missing);
-  return {
-    storyboard: inspection.storyboard,
-    warnings,
-    missingLanguages: inspection.missingLanguages,
-    sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
-  };
-}
+// Reading a storyboard from where its format keeps it, fully checked, is src/pipeline/storyboardFile.ts: the lesson,
+// which never records a voice, reads storyboards there too without loading anything that could.
+export {loadStoryboard, sha256File, type LoadedStoryboard};
 
 /**
  * Which narrations a run that makes `languages` with `voice` counts as voiced already, as they stand, so that the

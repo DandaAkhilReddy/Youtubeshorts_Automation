@@ -414,6 +414,12 @@ export type ResolveOptions = {
   brand: Brand;
   episode?: number | null;
   audioSrc?: string | null;
+  /**
+   * How long the video is, in frames, when it is not what the storyboard's format makes of its timing: a 3-minute
+   * Short played as a chapter of a lesson ends a tail after the last word it keeps, however short that leaves it
+   * (src/core/lesson.ts). Only a storyboard of version 2 can be given one.
+   */
+  frames?: number;
 };
 
 /**
@@ -446,9 +452,13 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     );
   }
 
-  // How long this video is: 1770 frames for a 59-second Short, and for a format that fits its narration, what the timing says.
+  // How long this video is: 1770 frames for a 59-second Short, and for a format that fits its narration, what the
+  // timing says, unless it is a chapter of a lesson, which is given its length.
   const format = formatOf(storyboard);
-  const totalFrames = videoLengthOf(timing, format).frames;
+  if (options.frames !== undefined && (storyboard.schemaVersion !== 2 || !Number.isInteger(options.frames) || options.frames < 1)) {
+    throw new Error(`Only a storyboard of version 2 can be given a length of its own, of a whole number of frames, not ${options.frames} (${storyboard.topicId})`);
+  }
+  const totalFrames = options.frames ?? videoLengthOf(timing, format).frames;
   const starts = sceneStarts(timing, totalFrames);
   const parts = storyboard.schemaVersion === 2 ? storyboard.parts : [];
   const resolved: AnyResolvedScene[] = storyboard.scenes.map((scene, index) => {

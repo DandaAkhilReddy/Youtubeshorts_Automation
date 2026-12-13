@@ -8,7 +8,7 @@ import {codePointLength, parseNarration, splitWords, type ParsedNarration} from 
 import {FORMATS, type Format} from '../core/format';
 import type {AnyStoryboard} from '../core/storyboard';
 import {planTimeline, takeToTimeline, type SceneTiming, type TakeSegment, type TimelinePlan, type VoiceTiming} from '../core/timing';
-import type {Alignment} from './elevenlabs';
+import type {Alignment} from './cache';
 
 /** A paragraph break between scenes gives the voice a natural beat to breathe. */
 export const SCENE_SEPARATOR = '\n\n';

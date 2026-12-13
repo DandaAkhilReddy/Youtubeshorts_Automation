@@ -41,6 +41,18 @@ export async function applyTempo(take: Float32Array, tempo: number): Promise<Flo
  */
 export function assembleVoice(take: Float32Array, plan: TimelinePlan, totalSamples: number = TOTAL_SAMPLES): Float32Array {
   const out = new Float32Array(totalSamples);
+  placeVoice(out, take, plan);
+  return out;
+}
+
+/**
+ * Copy each slice of a take that a plan places (`placements`) to its place in `out`, which is the whole track of a
+ * video: what `assembleVoice` does for a Short, and what the lesson does for each of its chapters, into one track.
+ * A slice is cut off where the track ends. Where two slices meet that are not one stretch of the take, each is faded
+ * over a few milliseconds, so that the splice never clicks.
+ */
+export function placeVoice(out: Float32Array, take: Float32Array, plan: Pick<TimelinePlan, 'placements'>): void {
+  const totalSamples = out.length;
   const pieces = plan.placements.map((placement) => {
     const sourceStart = Math.max(0, Math.round(placement.sourceStart * SAMPLE_RATE));
     const sourceEnd = Math.min(take.length, Math.round(placement.sourceEnd * SAMPLE_RATE));
@@ -64,7 +76,6 @@ export function assembleVoice(take: Float32Array, plan: TimelinePlan, totalSampl
       out[target + i] = take[sourceStart + i]! * gain;
     }
   });
-  return out;
 }
 
 /** Decode an audio file (mp3, wav, ...) to the mono float take the assembler works on. */
