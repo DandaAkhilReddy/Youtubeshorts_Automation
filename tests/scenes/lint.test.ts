@@ -361,8 +361,14 @@ describe('lintStoryboard: diagrams', () => {
       ].map(([from, to]) => Math.sign((to!.x - from!.x) * (p.y - from!.y) - (to!.y - from!.y) * (p.x - from!.x)));
       return !turns.includes(1) || !turns.includes(-1);
     };
-    for (const look of Object.values(TEMPLATES).filter((each) => each.design === 'sketch')) {
-      const width = look.stroke.width;
+    // The ink of a head depends on nothing of its look but the stroke width, so each width is checked once, for every
+    // look that draws with it: the dark board takes the whiteboard's strokes, and checking both doubled the time.
+    const sketchLooks = Object.values(TEMPLATES).filter((each) => each.design === 'sketch');
+    const byWidth = new Map<number, string[]>();
+    for (const each of sketchLooks) byWidth.set(each.stroke.width, [...(byWidth.get(each.stroke.width) ?? []), each.id]);
+    expect(byWidth.size).toBeGreaterThan(0);
+    for (const [width, ids] of byWidth) {
+      const look = {id: ids.join(', ')};
       let least = Infinity;
       for (let seed = 0; seed < 3000; seed++) {
         const tip = {x: 500, y: 900};
