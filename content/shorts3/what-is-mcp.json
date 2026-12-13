@@ -2672,7 +2672,7 @@
         ]
       },
       "narration": {
-        "en": "{that}That is {mcp}MCP. Subscribe to AgentChains for one clear concept in every video."
+        "en": "{that}That is {mcp}MCP. Subscribe to Doctor Agent Chains for one clear concept in every video."
       }
     }
   ],
@@ -2691,7 +2691,7 @@
         "tool calling",
         "LLM apps",
         "system design",
-        "AgentChains"
+        "Dr. AgentChains"
       ],
       "hashtags": [
         "#mcp",
