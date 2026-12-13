@@ -23,7 +23,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
-import {storyboardSchema, type Storyboard} from '../core/storyboard';
+import {storyboardSchema, type AnyStoryboard, type Storyboard} from '../core/storyboard';
 import type {Issue} from '../core/validate';
 import {loadAllManifests, type Manifest, type Slot} from '../schedule/manifest';
 import {reservationFor, type Schedule} from '../schedule/settings';
@@ -44,8 +44,13 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? 'null';
 }
 
-/** The fingerprint of what the video of one language is made from in a storyboard: the shared parts, and that language's narration, narrator and YouTube text. */
-export function languageFingerprint(storyboard: Storyboard, language: Language): string {
+/**
+ * The fingerprint of what the video of one language is made from in a storyboard: the shared parts, and that
+ * language's narration, narrator and YouTube text. Of either version: what a version 2 storyboard has besides (its
+ * format, its parts, the role and the part of each scene) is shared by every language and counted as such, and a
+ * version 1 storyboard, which has none of it, keeps the fingerprint it always had.
+ */
+export function languageFingerprint(storyboard: AnyStoryboard, language: Language): string {
   const {scenes, persona, youtube, ...shared} = storyboard;
   return sha256(
     canonical({

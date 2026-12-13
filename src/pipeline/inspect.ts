@@ -12,8 +12,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
+import type {FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
-import type {Storyboard} from '../core/storyboard';
+import type {AnyStoryboard, Storyboard, StoryboardOf} from '../core/storyboard';
 import {estimateSpeechSeconds, estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type VoicedOf} from '../core/validate';
 import {paceOf, withPersonaProblems} from '../tts/persona';
@@ -35,8 +36,11 @@ import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
  * Without it, those the records of their video count (`voicedNarrations`), so that no caller refuses a published
  * video's narration for a pace written after it was voiced. Making, previewing or uploading from a take of the
  * narration names it (`voicedAlready` in src/pipeline/produce.ts, `voicedWith`).
+ *
+ * `format` is the format the input is a storyboard of: the 59-second Short unless another is named
+ * (src/core/validate.ts). The 3-minute Short is drawn on the same stage, so nothing else changes with it.
  */
-export type InspectOptions = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf};
+export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
@@ -54,11 +58,14 @@ export const channelPace = (): PaceOf => paceOf(loadConfig());
  * The narrations whose video is out, as the committed records have it now: uploaded through the API
  * (content/ledger.json) or handed over to be uploaded by hand (content/manual-posts.json). Each was voiced to make
  * that video, and is voiced again only if the video is made again.
+ *
+ * Those records are of the 59-second videos, by topic. A 3-minute Short of the same topic is another narration,
+ * which they say nothing about: none of a version 2 storyboard counts as out.
  */
 export function publishedNarrations(): VoicedOf {
   const ledger = loadLedger();
   const posts = loadManualPosts();
-  return (storyboard, language) => isPublished(ledger, storyboard.topicId, language) || handedOver(posts, storyboard.topicId, language) !== undefined;
+  return (storyboard, language) => storyboard.schemaVersion === 1 && (isPublished(ledger, storyboard.topicId, language) || handedOver(posts, storyboard.topicId, language) !== undefined);
 }
 
 /**
@@ -81,7 +88,8 @@ export function voicedWith(language: Language): VoicedOf {
   return (storyboard, other) => other === language || voiced(storyboard, other);
 }
 
-export type Inspection = {
+/** What inspecting a storyboard found. `S` is the storyboard of the format it was inspected as: the 59-second one unless another is asked for. */
+export type Inspection<S extends AnyStoryboard = Storyboard> = {
   /** The validator's findings followed by the layout's, errors and warnings alike. */
   issues: Issue[];
   /** Languages the channel publishes in that this storyboard has no narration for. */
@@ -92,7 +100,7 @@ export type Inspection = {
   | {
       /** No errors: the storyboard can be saved, previewed and produced in the languages it has. */
       ok: true;
-      storyboard: Storyboard;
+      storyboard: S;
     }
   | {ok: false; storyboard: null}
 );
@@ -104,9 +112,9 @@ export type Inspection = {
  * author writes the English first and looks at the picture before translating.
  * It is reported, not refused, and it is not ready for the daily job.
  */
-export function inspectStoryboard(input: unknown, languages: readonly Language[], options: InspectOptions = {}): Inspection {
+export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown, languages: readonly Language[], options: InspectOptions<F> = {}): Inspection<StoryboardOf<F>> {
   const pace = options.pace ?? channelPace();
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations()});
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
@@ -130,7 +138,7 @@ export function inspectStoryboard(input: unknown, languages: readonly Language[]
  * the badge may be), so the take may tell them differently. A new explanation
  * asks nothing new of the author and is not reported; new advice is, alone.
  */
-export function takeOnlyIssues(storyboard: Storyboard, timing: VoiceTiming, options: InspectOptions = {}): Issue[] {
+export function takeOnlyIssues(storyboard: AnyStoryboard, timing: VoiceTiming, options: Pick<InspectOptions, 'stage' | 'pace'> = {}): Issue[] {
   const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;
   const stage = options.stage ?? channelStage();
   const pace = options.pace ?? channelPace();
@@ -199,7 +207,7 @@ const sha256 = (data: string | Buffer): string => crypto.createHash('sha256').up
  * every scene in one language, cue markers included, because moving a marker
  * changes when a step fires even if no spoken word changes.
  */
-export const narrationFingerprint = (storyboard: Storyboard, language: Language): string =>
+export const narrationFingerprint = (storyboard: Pick<AnyStoryboard, 'scenes'>, language: Language): string =>
   sha256(JSON.stringify(storyboard.scenes.map((scene) => scene.narration[language] ?? null)));
 
 /** What a narrated run saves as timing.json. */
@@ -239,7 +247,7 @@ export type VoiceNow = {
  * another narrator, voice, model or setting is spoken at another pace. In every
  * other case the timing is estimated from the text, and the reason says so.
  */
-export function previewTiming(storyboard: Storyboard, language: Language, timingFile: string, voice: VoiceNow): PreviewTiming {
+export function previewTiming(storyboard: AnyStoryboard, language: Language, timingFile: string, voice: VoiceNow): PreviewTiming {
   const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language, voice.pace), reason: `Estimated from the length of the text${voice.pace === 1 ? '' : ` at the pace of its voice (${voice.pace})`}: ${why}.`});
   if (!fs.existsSync(timingFile)) return estimate(`the ${LANGUAGE_INFO[language].name} narration has not been voiced yet`);
 

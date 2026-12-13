@@ -1,6 +1,7 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import type {TemplateId} from '../core/brand';
+import type {FormatId} from '../core/format';
 import type {Language} from '../core/languages';
 
 /** Repository root, wherever the code is run from. */
@@ -17,6 +18,8 @@ export const projectPaths = (root: string) => ({
   /** Videos of the series handed to the owner to upload by hand: each counts as published in its language. */
   manualPosts: path.join(root, 'content', 'manual-posts.json'),
   storyboards: path.join(root, 'content', 'storyboards'),
+  /** The storyboards of the 3-minute Shorts (version 2), kept apart from the 59-second ones: a topic can have one of each. */
+  shorts3: path.join(root, 'content', 'shorts3'),
   out: path.join(root, 'out'),
   /** Cached voice takes. Never committed; deleting it only costs credits to regenerate. */
   ttsCache: path.join(root, '.cache', 'tts'),
@@ -25,7 +28,11 @@ export const projectPaths = (root: string) => ({
 
 export const PATHS: Readonly<ReturnType<typeof projectPaths>> = projectPaths(ROOT);
 
-export const storyboardPath = (topicId: string): string => path.join(PATHS.storyboards, `${topicId}.json`);
+/** The folder the storyboards of a format are kept in: content/storyboards for the 59-second Short, content/shorts3 for the 3-minute one. */
+export const storyboardDir = (format: FormatId = 'short59'): string => (format === 'short3' ? PATHS.shorts3 : PATHS.storyboards);
+
+/** Where the storyboard of a topic is kept: the 59-second one unless another format is named. */
+export const storyboardPath = (topicId: string, format: FormatId = 'short59'): string => path.join(storyboardDir(format), `${topicId}.json`);
 
 /**
  * "final" is the narrated video and everything made on the way to it: the only
@@ -41,12 +48,18 @@ export type OutputKind = 'final' | 'preview' | {sample: TemplateId; captions?: b
  * A preview, and each template sample, gets a folder of its own inside it, with
  * every file a run writes, so that looking at the visuals can never replace or
  * invalidate a finished video, its captions or the record of how it was made.
+ *
+ * So does every format but the 59-second Short, whose files stay where they
+ * always were: a topic can have a 59-second video and a 3-minute one, and the
+ * 3-minute one is made in out/<topic>/<lang>/short3/, its files named after
+ * the format too, so that neither can be taken for the other.
  */
-export function outputPaths(topicId: string, language: Language, kind: OutputKind = 'final') {
-  const base = path.join(PATHS.out, topicId, language);
+export function outputPaths(topicId: string, language: Language, kind: OutputKind = 'final', format: FormatId = 'short59') {
+  const base = format === 'short59' ? path.join(PATHS.out, topicId, language) : path.join(PATHS.out, topicId, language, format);
+  const stem = format === 'short59' ? `${topicId}-${language}` : `${topicId}-${language}-${format}`;
   const sample = typeof kind === 'object' ? (kind.captions ? `${kind.sample}-captions` : kind.sample) : null;
   const dir = sample !== null ? path.join(base, 'templates', sample) : kind === 'preview' ? path.join(base, 'preview') : base;
-  const name = sample !== null ? `${topicId}-${language}.${sample}` : kind === 'preview' ? `${topicId}-${language}.preview` : `${topicId}-${language}`;
+  const name = sample !== null ? `${stem}.${sample}` : kind === 'preview' ? `${stem}.preview` : stem;
   return {
     dir,
     voice: path.join(dir, 'voice.wav'),
@@ -58,5 +71,7 @@ export function outputPaths(topicId: string, language: Language, kind: OutputKin
     captions: path.join(dir, `${name}.srt`),
     report: path.join(dir, 'report.json'),
     stills: path.join(dir, 'stills'),
+    /** Contact sheets: preview frames tiled a dozen to an image (`stills --sheet`). */
+    sheets: path.join(dir, 'sheets'),
   };
 }

@@ -1,11 +1,17 @@
 /**
- * One topic, one language -> one finished, verified 59-second MP4.
+ * One topic, one language -> one finished, verified MP4: a 59-second Short, or
+ * the video of another format when one is asked for.
  *
  *   storyboard -> voice take -> timeline -> mix -> render -> mux -> verify
  *
  * A run without a voice goes through the same stages, but everything it writes
  * lands in a preview folder of its own: only a narrated run touches the files
  * that can be published.
+ *
+ * The format decides where the storyboard is read from and where the video
+ * lands (src/pipeline/paths.ts), and the storyboard's own format decides the
+ * shape of the video: every stage is handed the length worked out for this one
+ * video (`videoLengthOf`), so the picture, the sound and the gate agree on it.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,14 +20,15 @@ import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
 import {readWavMono, writeWav} from '../audio/pcm';
 import {voicePauses} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
-import {TOTAL_SAMPLES} from '../core/constants';
 import type {TemplateId} from '../core/brand';
+import {FPS} from '../core/constants';
+import {DEFAULT_FORMAT, FORMATS, longestLength, type Format, type FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
-import type {AnyStoryboard, Storyboard} from '../core/storyboard';
-import {estimateTiming, type VoiceTiming} from '../core/timing';
-import {formatIssues, type VoicedOf} from '../core/validate';
+import type {AnyStoryboard, Storyboard, StoryboardOf} from '../core/storyboard';
+import {estimateTiming, formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
+import {SHORT3_RULES, formatIssues, stillStretches, type VoicedOf} from '../core/validate';
 import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
@@ -37,6 +44,12 @@ export type ProduceOptions = {
   topicId: string;
   language: Language;
   config: Config;
+  /**
+   * The format to make: the 59-second Short unless another is named. The topic's storyboard of that format is read
+   * (content/shorts3 for the 3-minute Short), and the video lands in a folder of its own inside the topic's
+   * (out/<topic>/<lang>/short3/), so a topic's 59-second video and its 3-minute one never replace each other.
+   */
+  format?: FormatId;
   /** Position in the series, shown in the header. */
   episode?: number | null;
   /**
@@ -103,6 +116,14 @@ export type ProduceReport = {
   template?: TemplateId;
   /** Whether captions were burned in. A report written before they could be has none: they were not. */
   burnCaptions?: boolean;
+  /** The format the video was made in. A report written before there were formats has none: that video is a 59-second Short. */
+  format?: FormatId;
+  /**
+   * The frames the video was planned to have, and the gate held it to. For a format that fits its narration it is what
+   * `verify --format <format> --frames <n>` has to be told to check the file again. A report written before there
+   * were formats has none: 1770.
+   */
+  frames?: number;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -117,8 +138,8 @@ export type ProduceStages = {
 
 export const sha256File = (file: string): string => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-export type LoadedStoryboard = {
-  storyboard: Storyboard;
+export type LoadedStoryboard<S extends AnyStoryboard = Storyboard> = {
+  storyboard: S;
   /** Validator and layout warnings, and a note when configured languages are missing. */
   warnings: string[];
   /** Configured languages the storyboard has no narration for. */
@@ -128,15 +149,18 @@ export type LoadedStoryboard = {
 };
 
 /**
- * Read and fully check a storyboard from content/storyboards.
+ * Read and fully check a storyboard from content/storyboards, or the storyboard
+ * of another format from where those are kept, when `options` names one
+ * (content/shorts3 for the 3-minute Short).
  *
  * `languages` are the ones the channel publishes in; a storyboard that lacks
  * some of them loads, with a warning that says so. It is laid out on the
  * channel's stage unless `options` names the stage of a video drawn otherwise.
  */
-export function loadStoryboard(topicId: string, languages: readonly Language[], options: InspectOptions = {}): LoadedStoryboard {
-  const file = storyboardPath(topicId);
-  if (!fs.existsSync(file)) throw new Error(`No storyboard for "${topicId}" at ${path.relative(PATHS.root, file)}`);
+export function loadStoryboard<F extends FormatId = 'short59'>(topicId: string, languages: readonly Language[], options: InspectOptions<F> = {}): LoadedStoryboard<StoryboardOf<F>> {
+  const format: FormatId = options.format ?? DEFAULT_FORMAT;
+  const file = storyboardPath(topicId, format);
+  if (!fs.existsSync(file)) throw new Error(`No ${format === DEFAULT_FORMAT ? '' : `${FORMATS[format].name} `}storyboard for "${topicId}" at ${path.relative(PATHS.root, file)}`);
   const bytes = fs.readFileSync(file);
   const inspection = inspectStoryboard(JSON.parse(bytes.toString('utf8')), languages, options);
   if (!inspection.ok) throw new Error(`Storyboard "${topicId}" is invalid:\n${formatIssues(inspection.issues)}`);
@@ -186,20 +210,25 @@ function takeRecorded(storyboard: AnyStoryboard, language: Language, config: Con
   }
 }
 
-/** The built-in background bed for a topic: its own key and chord order, generated once and reused. */
-function padFile(topicId: string): string {
-  const file = path.join(PATHS.audioCache, `pad-${topicId}.wav`);
+/**
+ * The built-in background bed for a topic: its own key and chord order, generated once and reused. It is as long
+ * as the longest video of the format, and the mix takes as much of it as a video needs: a format that fits its
+ * narration has one bed per topic, whatever length each take gives its video. The bed of a 59-second Short is kept
+ * under the name it always had; another format's is named after the format, so neither is played under the other.
+ */
+function padFile(topicId: string, format: Format): string {
+  const file = path.join(PATHS.audioCache, format.id === DEFAULT_FORMAT ? `pad-${topicId}.wav` : `pad-${topicId}-${format.id}.wav`);
   if (!fs.existsSync(file)) {
-    const [left, right] = synthPad(TOTAL_SAMPLES, seedFromText(topicId));
+    const [left, right] = synthPad(longestLength(format).samples, seedFromText(topicId));
     writeWav(file, [left, right]);
   }
   return file;
 }
 
-function musicFile(config: Config, topicId: string): string | null {
+function musicFile(config: Config, topicId: string, format: Format): string | null {
   const music = config.audio.music;
   if (music === 'none') return null;
-  if (music === 'pad') return padFile(topicId);
+  if (music === 'pad') return padFile(topicId, format);
   const file = path.isAbsolute(music) ? music : path.join(PATHS.root, music);
   if (!fs.existsSync(file)) throw new Error(`audio.music points to "${music}", which does not exist`);
   return file;
@@ -217,7 +246,8 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     throw new Error('Captions can be switched on for a template sample only. For the channel\'s own videos, set "burnCaptions" under "brand" in config/channel.json.');
   }
   const captioned = options.sample !== undefined && options.captions === true;
-  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample, ...(captioned ? {captions: true} : {})} : narrated ? 'final' : 'preview');
+  const wanted: FormatId = options.format ?? DEFAULT_FORMAT;
+  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample, ...(captioned ? {captions: true} : {})} : narrated ? 'final' : 'preview', wanted);
   // The look the video is drawn in, and so the stage its diagrams are laid out on, which the checks below use too.
   const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {}), ...(captioned ? {burnCaptions: true} : {})};
   const diagramStage = stageFor(brand);
@@ -230,13 +260,17 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   // A narration made from its recorded take is held to that take, not to the estimate (`voicedAlready`): a pace measured
   // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated.
   const voiced = voicedAlready([language], options.voice, config);
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced});
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard<FormatId>(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiced, format: wanted});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }
+  // The shape of the video is the storyboard's own: a storyboard of version 1 is a 59-second Short.
+  const format = formatOf(storyboard);
+  /** A 59-second Short is made exactly as it was before there were formats: no stage is told a length it has always known. */
+  const fixed = format.id === DEFAULT_FORMAT;
 
   // A music file that cannot be used has to be found out now, before a voice-over is paid for.
-  const music = musicFile(config, topicId);
+  const music = musicFile(config, topicId, format);
   if (music !== null) await run.checkMusic(music);
 
   let timing: VoiceTiming;
@@ -251,8 +285,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   } else {
     // At the pace of the voice that will read it, as validate estimated it.
     timing = estimateTiming(storyboard, language, narrationPace(config, storyboard, language));
-    writeWav(out.voice, [new Float32Array(TOTAL_SAMPLES)]);
   }
+  // How long this video is, to the frame: 59 s, or in a format that fits its narration, a tail after the last word of this timing.
+  const length = videoLengthOf(timing, format);
+  if (!narrated) writeWav(out.voice, [new Float32Array(length.samples)]);
   // Which take it is, so that a preview keeps this timing only while the same take would be recorded.
   const takeKey = narrated ? narrationTakeKey(storyboard, language, config) : null;
   const savedTiming: SavedTiming & {narration: NarrationResult['stats'] | null} = {
@@ -267,14 +303,24 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   let mix: MixReport | null = null;
   if (!narrated && music === null) {
     // Nothing to normalise: write silence of the exact length.
-    writeWav(out.mix, [new Float32Array(TOTAL_SAMPLES), new Float32Array(TOTAL_SAMPLES)]);
+    writeWav(out.mix, [new Float32Array(length.samples), new Float32Array(length.samples)]);
   } else {
-    mix = await run.mixTrack({voice: out.voice, music, musicGainDb: config.audio.musicGainDb, targetLufs: config.audio.targetLufs, output: out.mix});
+    mix = await run.mixTrack({voice: out.voice, music, musicGainDb: config.audio.musicGainDb, targetLufs: config.audio.targetLufs, output: out.mix, ...(fixed ? {} : {totalSamples: length.samples})});
     if (mix.normalization !== 'linear') warnings.push('Loudness had to be set with dynamic compression instead of a plain gain; check the mix by ear.');
   }
 
   stage('render');
   const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null});
+  if (narrated && storyboard.schemaVersion === 2) {
+    // The storyboard was held to a picture that never stands long by the estimate. This is how long it stands with the take.
+    for (const stretch of stillStretches(props)) {
+      // To a tenth of a second, as validate counts it.
+      const seconds = Math.round(((stretch.to - stretch.from) / FPS) * 10) / 10;
+      if (seconds > SHORT3_RULES.still.warningSeconds) {
+        warnings.push(`scenes[${stretch.scene}].visual: with the recorded ${LANGUAGE_INFO[language].name} voice, nothing new is drawn for ${seconds.toFixed(1)} s from ${(stretch.from / FPS).toFixed(1)} s, in scene "${storyboard.scenes[stretch.scene]!.id}".`);
+      }
+    }
+  }
   fs.writeFileSync(out.props, JSON.stringify(props));
   await run.renderShort(props, out.silentVideo, {
     concurrency: options.concurrency ?? null,
@@ -282,19 +328,21 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   });
 
   stage('mux');
-  await run.muxShort(out.silentVideo, out.mix, out.video);
+  if (fixed) await run.muxShort(out.silentVideo, out.mix, out.video);
+  else await run.muxShort(out.silentVideo, out.mix, out.video, length);
 
   let captions: string | null = null;
   if (timing.source === 'tts') {
     // A line of the caption track comes up as its voice comes back after a pause, which the voice track knows better than the alignment.
     const voice = readWavMono(out.voice);
-    fs.writeFileSync(out.captions, buildSrt(timing, voice === null ? [] : voicePauses(voice)));
+    fs.writeFileSync(out.captions, buildSrt(timing, voice === null ? [] : voicePauses(voice), length.seconds));
     captions = out.captions;
   }
 
   stage('verify');
-  // A preview has no narration to measure, so only the structural checks apply to it.
-  const verify = await run.verifyShort(out.video, {deep: narrated});
+  // A preview has no narration to measure, so only the structural checks apply to it. A video of a format that fits
+  // its narration is held to the frames planned for it here, exactly, and to the limits of its format.
+  const verify = await run.verifyShort(out.video, fixed ? {deep: narrated} : {deep: narrated, format: format.id, frames: length.frames});
   const report: ProduceReport = {
     verify,
     narration: narration?.stats ?? null,
@@ -305,6 +353,8 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     videoSha256: sha256File(out.video),
     template: brand.template,
     burnCaptions: brand.burnCaptions,
+    format: format.id,
+    frames: length.frames,
   };
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);

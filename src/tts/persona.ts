@@ -21,7 +21,7 @@
  */
 import {z} from 'zod';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
-import {idSchema, type Storyboard} from '../core/storyboard';
+import {idSchema, type AnyStoryboard, type Storyboard} from '../core/storyboard';
 import type {PaceOf} from '../core/timing';
 import type {Issue, VoicedOf} from '../core/validate';
 import {TONE_IDS, type ToneId} from '../llm/tone';
@@ -456,7 +456,7 @@ export function personaProblems(config: Config, storyboard: Pick<Storyboard, 'pe
  * records' (`publishedNarrations`), uploads in the ledger and videos handed over
  * to be uploaded by hand, as the length estimate takes them.
  */
-export function withPersonaProblems(inspection: Inspection, config: Config, published: VoicedOf): Inspection {
+export function withPersonaProblems<S extends AnyStoryboard = Storyboard>(inspection: Inspection<S>, config: Config, published: VoicedOf): Inspection<S> {
   if (!inspection.ok) return inspection;
   const {storyboard} = inspection;
   const problems = personaProblems(config, storyboard, LANGUAGES.filter((language) => published(storyboard, language)));
