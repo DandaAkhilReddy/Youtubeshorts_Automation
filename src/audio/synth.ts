@@ -38,18 +38,29 @@ export function seedFromText(text: string): number {
   return hash;
 }
 
+/** How many chords the bed of a 59-second Short plays: each lasts about seven seconds. */
+const CHORDS_IN_59_S = 8;
+
+/**
+ * How many chords a bed of `samples` plays. Eight for a 59-second Short and for anything shorter, as it always
+ * was. A longer bed keeps the pace of that one, a chord about every seven seconds, and plays as many as its length
+ * holds, so a 3-minute video is not eight chords stretched to twenty seconds each.
+ */
+export const padChords = (samples: number): number => Math.max(CHORDS_IN_59_S, Math.round((samples * CHORDS_IN_59_S) / TOTAL_SAMPLES));
+
 /** Returns [left, right], each exactly `samples` long, peaking around -12 dBFS. */
 export function synthPad(samples = TOTAL_SAMPLES, seed = 59): [Float32Array, Float32Array] {
   const left = new Float32Array(samples);
   const right = new Float32Array(samples);
   const random = seeded(seed);
-  const chordSamples = Math.floor(samples / 8);
+  const slots = padChords(samples);
+  const chordSamples = Math.floor(samples / slots);
   const fade = Math.floor(chordSamples * 0.35);
   const transpose = TRANSPOSITIONS[seed % TRANSPOSITIONS.length]!;
   const rotation = (seed >>> 3) % CHORDS.length;
   const backwards = ((seed >>> 5) & 1) === 1;
 
-  for (let slot = 0; slot < 8; slot++) {
+  for (let slot = 0; slot < slots; slot++) {
     const position = backwards ? CHORDS.length - 1 - (slot % CHORDS.length) : slot % CHORDS.length;
     const chord = CHORDS[(position + rotation) % CHORDS.length]!.map((note) => note + transpose);
     const slotStart = slot * chordSamples;

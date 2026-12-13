@@ -4,9 +4,15 @@
  * Checks the finished file, not the intentions of the code that made it:
  * exactly 1770 frames at 30 fps, 1080x1920, durations of exactly 59.000 s, and
  * an audio track that actually contains sound all the way through.
+ *
+ * Those are the numbers of the 59-second Short, which is what a file is held
+ * to unless another format is named. A format that fits its narration is held
+ * as exactly to the frames planned for that one video, and to the limits of the
+ * format besides: a 3-minute Short is never longer than 179.000 s.
  */
 import {ffmpegVerbose, ffprobeJson, run, FFMPEG} from '../audio/ffmpeg';
-import {DURATION_SECONDS, FPS, HEIGHT, SAMPLE_RATE, TOTAL_FRAMES, WIDTH} from '../core/constants';
+import {DURATION_SECONDS, FPS, SAMPLE_RATE} from '../core/constants';
+import {FORMATS, longestLength, shortestLength, type FormatId} from '../core/format';
 
 export type Check = {name: string; ok: boolean; expected: string; actual: string};
 
@@ -43,7 +49,30 @@ type Probe = {format: {duration?: string; start_time?: string; format_name?: str
 /** Tolerance for "exactly 59 seconds": half a millisecond, far below one frame (33 ms). */
 const DURATION_TOLERANCE = 0.0005;
 
-export async function verifyShort(file: string, options: {deep?: boolean} = {}): Promise<VerifyReport> {
+/**
+ * The share of a video its sound has to reach before it may fall silent for good: 40 s of a 59-second Short. A
+ * video of another length is held to the same share of its own.
+ */
+const SOUND_REACHES = 40 / DURATION_SECONDS;
+
+export type VerifyOptions = {
+  /** Decode every frame and listen to the whole track too: loudness, peaks, and sound that reaches the end. */
+  deep?: boolean;
+  /** The format the file is held to: the 59-second Short unless another is named. */
+  format?: FormatId;
+  /**
+   * The frames planned for this one video, which it must have exactly, in a format that fits its narration
+   * (`videoLength` in src/core/format.ts). A format of a fixed length has its own, and this is not asked. Without
+   * it, such a file is only held to a length of whole frames inside its format's limits.
+   */
+  frames?: number;
+};
+
+/** A length in seconds as the checks write it: "59.000 s". */
+const written = (seconds: number): string => `${Number.isInteger(seconds) ? `${seconds}.000` : seconds.toFixed(3)} s`;
+
+export async function verifyShort(file: string, options: VerifyOptions = {}): Promise<VerifyReport> {
+  const format = FORMATS[options.format ?? 'short59'];
   const probe = await ffprobeJson<Probe>([
     '-count_packets',
     '-show_entries',
@@ -59,19 +88,32 @@ export async function verifyShort(file: string, options: {deep?: boolean} = {}):
   const near = (value: string | undefined, target: number): boolean => Math.abs(Number(value) - target) <= DURATION_TOLERANCE;
 
   const formatDuration = Number(probe.format.duration);
-  check('container duration', near(probe.format.duration, DURATION_SECONDS), `${DURATION_SECONDS}.000 s`, `${formatDuration.toFixed(6)} s`);
+  const frames = Number(video?.nb_read_packets ?? video?.nb_frames ?? 0);
+  // The frames this file must have, and so how long it must be: the format's own when its length is fixed, the
+  // frames planned for this video when it fits its narration. Without a plan, the frames the file has stand in,
+  // which still holds every duration to that whole number of frames.
+  const totalFrames = format.length.kind === 'exact' ? longestLength(format).frames : (options.frames ?? frames);
+  const totalSeconds = totalFrames / FPS;
+  const exactly = written(totalSeconds);
+  check('container duration', near(probe.format.duration, totalSeconds), exactly, `${formatDuration.toFixed(6)} s`);
   check('container start', Number(probe.format.start_time ?? 0) === 0, '0', probe.format.start_time);
+  if (format.length.kind === 'fitted') {
+    // The limits of the format, held on the file itself: whatever was planned, a Short past its limit is not a Short.
+    const least = shortestLength(format);
+    const most = longestLength(format);
+    check('length limit', formatDuration <= most.seconds + DURATION_TOLERANCE && frames <= most.frames, `at most ${written(most.seconds)}`, `${formatDuration.toFixed(6)} s`);
+    check('least length', formatDuration >= least.seconds - DURATION_TOLERANCE && frames >= least.frames, `at least ${written(least.seconds)}`, `${formatDuration.toFixed(6)} s`);
+  }
 
   check('video stream', video !== undefined, 'present', video ? 'present' : 'missing');
-  const frames = Number(video?.nb_read_packets ?? video?.nb_frames ?? 0);
   if (video) {
-    check('video frames', frames === TOTAL_FRAMES, String(TOTAL_FRAMES), frames);
+    check('video frames', frames === totalFrames, String(totalFrames), frames);
     check('frame rate', video.r_frame_rate === `${FPS}/1` && video.avg_frame_rate === `${FPS}/1`, `${FPS}/1`, `${video.r_frame_rate} (avg ${video.avg_frame_rate})`);
-    check('resolution', video.width === WIDTH && video.height === HEIGHT, `${WIDTH}x${HEIGHT}`, `${video.width}x${video.height}`);
+    check('resolution', video.width === format.width && video.height === format.height, `${format.width}x${format.height}`, `${video.width}x${video.height}`);
     check('video codec', video.codec_name === 'h264', 'h264', video.codec_name);
     check('pixel format', video.pix_fmt === 'yuv420p', 'yuv420p', video.pix_fmt);
     check('colour space', video.color_space === 'bt709', 'bt709', video.color_space);
-    check('video duration', near(video.duration, DURATION_SECONDS), `${DURATION_SECONDS}.000 s`, `${Number(video.duration).toFixed(6)} s`);
+    check('video duration', near(video.duration, totalSeconds), exactly, `${Number(video.duration).toFixed(6)} s`);
     check('video start', Number(video.start_time ?? 0) === 0, '0', video.start_time);
   }
 
@@ -81,7 +123,7 @@ export async function verifyShort(file: string, options: {deep?: boolean} = {}):
     check('audio sample rate', audio.sample_rate === String(SAMPLE_RATE), String(SAMPLE_RATE), audio.sample_rate);
     check('audio channels', audio.channels === 2, '2', audio.channels);
     const audioDuration = Number(audio.duration);
-    check('audio duration', audioDuration <= DURATION_SECONDS + DURATION_TOLERANCE && audioDuration >= DURATION_SECONDS - 0.03, `${DURATION_SECONDS}.000 s`, `${audioDuration.toFixed(6)} s`);
+    check('audio duration', audioDuration <= totalSeconds + DURATION_TOLERANCE && audioDuration >= totalSeconds - 0.03, exactly, `${audioDuration.toFixed(6)} s`);
     check('audio start', Number(audio.start_time ?? 0) === 0, '0', audio.start_time);
   }
 
@@ -91,7 +133,7 @@ export async function verifyShort(file: string, options: {deep?: boolean} = {}):
     // Decode every frame: catches a file whose headers claim more than it holds.
     const decoded = await ffprobeJson<{streams: Array<{nb_read_frames?: string}>}>(['-select_streams', 'v:0', '-count_frames', '-show_entries', 'stream=nb_read_frames', file]);
     const decodedFrames = Number(decoded.streams[0]?.nb_read_frames ?? 0);
-    check('decoded frames', decodedFrames === TOTAL_FRAMES, String(TOTAL_FRAMES), decodedFrames);
+    check('decoded frames', decodedFrames === totalFrames, String(totalFrames), decodedFrames);
 
     const {stderr} = await ffmpegVerbose(['-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-']);
     const summary = stderr.slice(stderr.lastIndexOf('Summary:'));
@@ -101,7 +143,8 @@ export async function verifyShort(file: string, options: {deep?: boolean} = {}):
     check('true peak', truePeakDb <= -0.5, 'at most -0.5 dBFS', `${truePeakDb} dBFS`);
 
     // The sound must reach deep into the video. A track that goes quiet early means
-    // the audio was cut somewhere, even if every duration above reads 59 s.
+    // the audio was cut somewhere, even if every duration above reads 59 s. How deep
+    // is a share of the video's own length: 40 s of 59, and as much of a longer one.
     // This listens to the finished mix, where a music bed plays to the end whether or
     // not anyone is speaking, so it says nothing about the narration. The voice is
     // checked on its own before it is mixed: see voiceTrackProblem in src/tts/narrate.ts.
@@ -111,9 +154,10 @@ export async function verifyShort(file: string, options: {deep?: boolean} = {}):
     // The last silence is "trailing" when it runs to the end of the file; ffmpeg may or may not print its end.
     const lastStart = starts[starts.length - 1];
     const lastEnd = ends.length === starts.length ? ends[ends.length - 1] : undefined;
-    const runsToEnd = lastStart !== undefined && (lastEnd === undefined || lastEnd >= DURATION_SECONDS - 0.3);
-    const trailingSilenceFrom = runsToEnd ? lastStart : DURATION_SECONDS;
-    check('audio reaches the end', trailingSilenceFrom >= 40, 'sound until at least 40 s', `${trailingSilenceFrom.toFixed(1)} s`);
+    const runsToEnd = lastStart !== undefined && (lastEnd === undefined || lastEnd >= totalSeconds - 0.3);
+    const trailingSilenceFrom = runsToEnd ? lastStart : totalSeconds;
+    const reach = format.length.kind === 'exact' ? 40 : Math.ceil(SOUND_REACHES * totalSeconds);
+    check('audio reaches the end', trailingSilenceFrom >= reach, `sound until at least ${reach} s`, `${trailingSilenceFrom.toFixed(1)} s`);
   }
 
   return {

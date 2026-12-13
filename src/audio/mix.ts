@@ -1,16 +1,17 @@
 /**
- * Voice (+ optional music bed) -> one stereo track of exactly 59 s at broadcast
- * loudness. The recipe was measured on this ffmpeg build: premix to a float WAV,
- * measure it in a separate run, then apply loudnorm as a pure gain.
+ * Voice (+ optional music bed) -> one stereo track of exactly the length of its
+ * video (59 s unless another is given) at broadcast loudness. The recipe was
+ * measured on this ffmpeg build: premix to a float WAV, measure it in a separate
+ * run, then apply loudnorm as a pure gain.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {DURATION_SECONDS, SAMPLE_RATE, TOTAL_SAMPLES} from '../core/constants';
+import {SAMPLE_RATE, TOTAL_SAMPLES} from '../core/constants';
 import {ffmpeg, ffmpegVerbose, ffprobeJson} from './ffmpeg';
 
 export type MixOptions = {
-  /** Mono or stereo voice track, already laid out on the 59 s timeline. */
+  /** Mono or stereo voice track, already laid out on the timeline of the video. */
   voice: string;
   /** Background bed; looped if shorter than the video. Null for voice only. */
   music: string | null;
@@ -19,6 +20,8 @@ export type MixOptions = {
   /** Integrated loudness target. YouTube plays back around -14 LUFS. */
   targetLufs: number;
   output: string;
+  /** The length of the video in samples, which the track is made exactly: a 59-second Short's unless given. */
+  totalSamples?: number;
 };
 
 export type MixReport = {
@@ -41,8 +44,9 @@ type LoudnormStats = {
 };
 
 const FORMAT = `aformat=sample_fmts=fltp:sample_rates=${SAMPLE_RATE}:channel_layouts=stereo`;
-const EXACT = `apad=whole_len=${TOTAL_SAMPLES},atrim=end_sample=${TOTAL_SAMPLES}`;
 const TRUE_PEAK = -1;
+/** How long the bed takes to fade out at the end of a video, in seconds. */
+const MUSIC_FADE_OUT_S = 1.5;
 
 /** loudnorm prints its measurements as the last JSON object on stderr. */
 function parseLoudnorm(stderr: string): LoudnormStats {
@@ -86,18 +90,21 @@ export async function checkMusic(file: string): Promise<void> {
 
 export async function mixTrack(options: MixOptions): Promise<MixReport> {
   if (options.music) await checkMusic(options.music);
+  const totalSamples = options.totalSamples ?? TOTAL_SAMPLES;
+  const exact = `apad=whole_len=${totalSamples},atrim=end_sample=${totalSamples}`;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-mix-'));
   try {
     let premix = path.join(dir, 'premix.wav');
-    const voiceChain = `[0:a]aresample=${SAMPLE_RATE}:resampler=soxr,${FORMAT},highpass=f=70,${EXACT}`;
+    const voiceChain = `[0:a]aresample=${SAMPLE_RATE}:resampler=soxr,${FORMAT},highpass=f=70,${exact}`;
 
     if (options.music) {
-      const fadeOutStart = DURATION_SECONDS - 1.5;
+      // The bed fades out over the last second and a half of the video, however long the video is.
+      const fadeOutStart = totalSamples / SAMPLE_RATE - MUSIC_FADE_OUT_S;
       const graph = [
         `${voiceChain},asplit=2[vox][sc]`,
-        `[1:a]aresample=${SAMPLE_RATE}:resampler=soxr,${FORMAT},atrim=end_sample=${TOTAL_SAMPLES},volume=${options.musicGainDb}dB,afade=t=in:st=0:d=0.5,afade=t=out:st=${fadeOutStart}:d=1.5[bed]`,
+        `[1:a]aresample=${SAMPLE_RATE}:resampler=soxr,${FORMAT},atrim=end_sample=${totalSamples},volume=${options.musicGainDb}dB,afade=t=in:st=0:d=0.5,afade=t=out:st=${fadeOutStart}:d=${MUSIC_FADE_OUT_S}[bed]`,
         '[bed][sc]sidechaincompress=threshold=0.03:ratio=4:attack=15:release=400:knee=4:detection=rms:link=average[duck]',
-        `[vox][duck]amix=inputs=2:normalize=0:duration=first:dropout_transition=0,${FORMAT},atrim=end_sample=${TOTAL_SAMPLES}[premix]`,
+        `[vox][duck]amix=inputs=2:normalize=0:duration=first:dropout_transition=0,${FORMAT},atrim=end_sample=${totalSamples}[premix]`,
       ].join(';');
       await ffmpeg(['-i', options.voice, '-stream_loop', '-1', '-i', options.music, '-filter_complex', graph, '-map', '[premix]', '-c:a', 'pcm_f32le', premix]);
     } else {
@@ -114,7 +121,7 @@ export async function mixTrack(options: MixOptions): Promise<MixReport> {
       const gain = options.targetLufs - Number(stats.input_i);
       if (Number(stats.input_tp) + gain <= TRUE_PEAK - 0.05) break;
       const limited = path.join(dir, `limited-${attempt}.wav`);
-      await ffmpeg(['-i', premix, '-af', `${FORMAT},volume=${gain.toFixed(2)}dB,alimiter=limit=-2dB:level=false:attack=5:release=80:latency=1,atrim=end_sample=${TOTAL_SAMPLES}`, '-c:a', 'pcm_f32le', limited]);
+      await ffmpeg(['-i', premix, '-af', `${FORMAT},volume=${gain.toFixed(2)}dB,alimiter=limit=-2dB:level=false:attack=5:release=80:latency=1,atrim=end_sample=${totalSamples}`, '-c:a', 'pcm_f32le', limited]);
       premix = limited;
       stats = await measure(premix, options.targetLufs);
     }
@@ -125,15 +132,15 @@ export async function mixTrack(options: MixOptions): Promise<MixReport> {
     fs.mkdirSync(path.dirname(options.output), {recursive: true});
     const {stderr} = await ffmpegVerbose([
       '-i', premix,
-      '-af', `${FORMAT},${normalise},aresample=${SAMPLE_RATE}:resampler=soxr,${FORMAT},${EXACT}`,
+      '-af', `${FORMAT},${normalise},aresample=${SAMPLE_RATE}:resampler=soxr,${FORMAT},${exact}`,
       '-ar', String(SAMPLE_RATE), '-ac', '2', '-c:a', 'pcm_s16le', options.output,
     ]);
     const result = parseLoudnorm(stderr);
 
     const probe = await ffprobeJson<{streams: Array<{duration_ts?: number; sample_rate?: string}>}>(['-show_entries', 'stream=duration_ts,sample_rate', options.output]);
     const samples = probe.streams[0]?.duration_ts ?? 0;
-    if (samples !== TOTAL_SAMPLES || probe.streams[0]?.sample_rate !== String(SAMPLE_RATE)) {
-      throw new Error(`Mixed track has ${samples} samples at ${probe.streams[0]?.sample_rate} Hz; expected exactly ${TOTAL_SAMPLES} at ${SAMPLE_RATE} Hz`);
+    if (samples !== totalSamples || probe.streams[0]?.sample_rate !== String(SAMPLE_RATE)) {
+      throw new Error(`Mixed track has ${samples} samples at ${probe.streams[0]?.sample_rate} Hz; expected exactly ${totalSamples} at ${SAMPLE_RATE} Hz`);
     }
 
     return {
