@@ -45,5 +45,9 @@ export const sketch: Look = {
   // which casts no shadow; these chips are only what the first design's pieces would make of the look.
   chips: {round: 0.7, border: 1.1, borderColor: null, drop: 0, fill: 'plain'},
   stroke: {width: 4, head: 1.25},
+  // Yellow sticky notes and a highlighter of the same yellow, the one colour on the board that is not a marker's.
+  paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
+  highlighter: {color: '#FFE45E', strength: 0.88},
+  ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
   motion: {bounce: false, entrance: 'fade', packet: 'dot'},
 };

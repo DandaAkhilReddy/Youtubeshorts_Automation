@@ -5,12 +5,6 @@ import {CAPTIONS, hexToRgba, theme} from '../../theme';
 import type {CaptionsProps} from '../types';
 import {captionStates, layoutCaptions, pageWritten, type CaptionLayout, type CaptionWordState, type PlacedWord} from './captions';
 import {boilOf, handHighlight} from './hand';
-import {STICKY} from './Sticky';
-
-/** The highlighter: the yellow of the sticky notes, the one colour on the board that is not a marker's. */
-const HIGHLIGHTER = STICKY;
-/** How strong the highlighter is: a little of the board shows through it, as it does through real highlighter ink. */
-const HIGHLIGHTER_INK = 0.88;
 /** Words still to be said are written in this share of the ink: lighter, and still easy to read ahead. */
 const NEXT_INK = 0.5;
 
@@ -100,11 +94,12 @@ const Word: React.FC<{word: PlacedWord; state: CaptionWordState; layout: Caption
             width: `calc(100% + ${(2 * layout.reach).toFixed(1)}px)`,
             height: layout.band.height,
             overflow: 'visible',
-            opacity: HIGHLIGHTER_INK * state.strength,
+            // A little of the board shows through it, as it does through real highlighter ink (`highlighter` of the look).
+            opacity: theme.highlighter.strength * state.strength,
             clipPath: state.drawn >= 0.999 ? undefined : `inset(-10px ${((1 - state.drawn) * 100).toFixed(2)}% -10px -10px)`,
           }}
         >
-          <path d={handHighlight(across, layout.band.height, {seed, boil, slant: layout.band.height * 0.32, bow: 1.8, jitter: 1.3})} fill={HIGHLIGHTER} />
+          <path d={handHighlight(across, layout.band.height, {seed, boil, slant: layout.band.height * 0.32, bow: 1.8, jitter: 1.3})} fill={theme.highlighter.color} />
         </svg>
       ) : null}
       <span

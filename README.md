@@ -106,6 +106,7 @@ The `sketch` header is on the board from the first frame to the last, so whichev
 | `sunset` | Plum-to-orange evening sky, dark rounded cards with warm colours, bouncy pop-ins and glowing dots |
 | `terminal` | Black screen with scan lines, sharp-cornered boxes in phosphor green, amber and red that flicker on, messages as square blocks |
 | `sketch` | A whiteboard: boxes and arrows drawn in marker that draw themselves in and keep boiling slightly, highlighter washes, handwritten labels, the hook and the end card on sticky notes |
+| `blackboard` | The whiteboard drawing on a dark slate board: the same hand-drawn boxes, arrows and handwriting in light chalky ink, colours lightened to read on the dark, a faint dot grid, the hook and the end card on paper notes |
 
 To compare them on a real video:
 

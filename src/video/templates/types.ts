@@ -83,6 +83,24 @@ export type Look = {
   glow: number;
 
   /**
+   * Paper pressed onto the picture, in a design that draws it (the sticky notes of the "sketch" hook, end card and
+   * language tag): its colour, the ink written on it, the coloured marker written on it (the end card's handle), and
+   * the colour of the shadow under its lifted edge, as "r, g, b". All hex but the shadow. On a light board the paper
+   * can lift off with a soft shadow; on a dark one the shadow is black and barely there.
+   */
+  paper: {fill: string; ink: string; mark: string; shadowRgb: string; shadow: number};
+  /**
+   * The highlighter pulled across the word being said in burned-in captions, as hex, and how strong it is laid on
+   * (0 to 1). `text` is read through it, so `text` has to stay readable on it mixed into the background.
+   */
+  highlighter: {color: string; strength: number};
+  /**
+   * The ground of a design that draws one: how strong its printed dot grid is (0 to 1, of `neutral`), and the grey,
+   * as hex, of the eraser marks it shows faintly, with how strong the strongest of them is.
+   */
+  ground: {grain: number; residue: string; smudge: number};
+
+  /**
    * The colour that leads in this look: the series label, the hook, the progress line, the end card.
    * Null leaves it to the channel's own accent (`brand.accent`).
    */

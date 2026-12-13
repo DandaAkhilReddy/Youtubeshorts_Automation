@@ -10,7 +10,7 @@ import {canDraw, fitFontSize, textWidth} from '../../kit/text';
 import {HEADER, theme} from '../../theme';
 import {faceFor, type SetFace} from './faces';
 import {boilOf, handCurve, handRing, revealPattern} from './hand';
-import {STICKY} from './Sticky';
+import {paperShadow} from './Sticky';
 
 /** Largest size of the title. */
 const TITLE_MAX = 92;
@@ -229,9 +229,9 @@ const LanguageTag: React.FC<{tag: NonNullable<SketchHeaderLayout['tag']>}> = ({t
   const cy = tag.y + tag.h / 2;
   return (
     <g transform={`rotate(${tag.tilt.toFixed(2)} ${cx.toFixed(1)} ${cy.toFixed(1)})`}>
-      <rect x={tag.x + 2} y={tag.y + 4} width={tag.w - 4} height={tag.h} rx={3} fill="rgba(60, 50, 0, 0.2)" />
-      <rect x={tag.x} y={tag.y} width={tag.w} height={tag.h} rx={3} fill={STICKY} />
-      <text x={cx} y={cy + tag.middle * tag.size} textAnchor="middle" fontFamily={tag.face.family} fontWeight={tag.face.weight} fontSize={tag.size} fill={theme.text}>
+      <rect x={tag.x + 2} y={tag.y + 4} width={tag.w - 4} height={tag.h} rx={3} fill={paperShadow(0.2)} />
+      <rect x={tag.x} y={tag.y} width={tag.w} height={tag.h} rx={3} fill={theme.paper.fill} />
+      <text x={cx} y={cy + tag.middle * tag.size} textAnchor="middle" fontFamily={tag.face.family} fontWeight={tag.face.weight} fontSize={tag.size} fill={theme.paper.ink}>
         {tag.text}
       </text>
     </g>

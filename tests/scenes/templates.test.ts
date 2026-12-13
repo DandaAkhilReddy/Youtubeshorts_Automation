@@ -16,7 +16,7 @@ import {entrance} from '../../src/video/kit/entrance';
 import {canDraw, textWidth} from '../../src/video/kit/text';
 import {TEMPLATES} from '../../src/video/templates';
 import {midnight} from '../../src/video/templates/midnight';
-import {labelInk, labelSurfaces} from '../../src/video/templates/surfaces';
+import {labelInk, labelSurfaces, mix} from '../../src/video/templates/surfaces';
 import {COLOR_HEX, accentColor, applyTemplate, borderStrength, cardFill, shadowColor, theme} from '../../src/video/theme';
 
 afterEach(() => applyTemplate(DEFAULT_BRAND.template));
@@ -68,6 +68,14 @@ describe('templates', () => {
         for (const name of NAMES) expect(look.colors[name], name).toMatch(HEX);
         for (const key of ['bg', 'bgSoft', 'panel', 'panelTop', 'chip', 'neutral', 'text', 'textDim', 'textCalm', 'onColor', 'spark'] as const) expect(look[key], key).toMatch(HEX);
         expect(look.shadowRgb).toMatch(/^\d{1,3}, \d{1,3}, \d{1,3}$/);
+        for (const key of ['fill', 'ink', 'mark'] as const) expect(look.paper[key], `paper.${key}`).toMatch(HEX);
+        expect(look.paper.shadowRgb).toMatch(/^\d{1,3}, \d{1,3}, \d{1,3}$/);
+        expect(look.highlighter.color).toMatch(HEX);
+        expect(look.ground.residue).toMatch(HEX);
+        for (const share of [look.paper.shadow, look.highlighter.strength, look.ground.grain, look.ground.smudge]) {
+          expect(share).toBeGreaterThanOrEqual(0);
+          expect(share).toBeLessThanOrEqual(1);
+        }
         expect(look.title.length).toBeGreaterThan(2);
         expect(look.about.length).toBeGreaterThan(20);
       });
@@ -78,6 +86,15 @@ describe('templates', () => {
           expect(contrast(look.text, surface), `text on ${surface}`).toBeGreaterThanOrEqual(7);
           expect(contrast(look.textCalm, surface), `calm text on ${surface}`).toBeGreaterThanOrEqual(4.5);
           expect(contrast(look.textDim, surface), `dim text on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+        // What is written on paper notes (the hook, the end card, the language tag): its ink and its coloured marker.
+        expect(contrast(look.paper.ink, look.paper.fill), 'ink on paper').toBeGreaterThanOrEqual(7);
+        expect(contrast(look.paper.mark, look.paper.fill), 'marker on paper').toBeGreaterThanOrEqual(4.5);
+        // A caption word under the highlighter, as it is laid over the board. Only the design that draws one is held
+        // to it: the first design marks the word being said in its own way.
+        for (const surface of look.design === 'sketch' ? [look.bg, look.bgSoft] : []) {
+          const marked = mix(surface, look.highlighter.color, look.highlighter.strength);
+          expect(contrast(look.text, marked), `text under the highlighter on ${surface}`).toBeGreaterThanOrEqual(4.5);
         }
         // The label of a box, on whatever this look writes it on, for a box of every colour.
         for (const name of NAMES) {

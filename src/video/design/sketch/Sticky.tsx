@@ -1,8 +1,8 @@
 import React from 'react';
 import {theme} from '../../theme';
 
-/** The yellow of a sticky note: the one colour of the board that is not a marker's. */
-export const STICKY = '#FFE45E';
+/** The shadow under a note's lifted bottom edge, in the look's own paper shadow. */
+export const paperShadow = (alpha: number): string => `rgba(${theme.paper.shadowRgb}, ${Number((alpha * theme.paper.shadow).toFixed(3))})`;
 
 /** The tallest the hook or the end card may be once tilted, in px: notes about the diagram share their strip. */
 export const STRIP_HEIGHT = 120;
@@ -14,17 +14,18 @@ export function tiltFor(width: number, height: number, most: number): number {
 }
 
 /**
- * A sticky note pressed onto the board: flat yellow paper with square corners and ink writing, its bottom edge
- * lifted a little off the board, which is all the shadow it casts. The hook and the end card are written on one.
+ * A sticky note pressed onto the board: flat paper (`paper` of the look) with square corners and ink writing, its
+ * bottom edge lifted a little off the board, which is all the shadow it casts. The hook and the end card are
+ * written on one.
  */
 export const StickyNote: React.FC<{style: React.CSSProperties; children: React.ReactNode}> = ({style, children}) => (
   <div
     style={{
       position: 'absolute',
-      background: STICKY,
-      color: theme.text,
+      background: theme.paper.fill,
+      color: theme.paper.ink,
       borderRadius: 3,
-      boxShadow: '0 1px 1px rgba(60, 50, 0, 0.18), 0 16px 14px -12px rgba(60, 50, 0, 0.42)',
+      boxShadow: `0 1px 1px ${paperShadow(0.18)}, 0 16px 14px -12px ${paperShadow(0.42)}`,
       whiteSpace: 'nowrap',
       ...style,
     }}

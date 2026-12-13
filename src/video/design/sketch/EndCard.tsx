@@ -3,7 +3,7 @@ import {useCurrentFrame} from 'remotion';
 import {END_CARD_DELAY, type EndCardProps} from '../../chrome/EndCard';
 import {clamp01, pop} from '../../kit/anim';
 import {textWidth} from '../../kit/text';
-import {calloutCentre, type Rect} from '../../theme';
+import {calloutCentre, theme, type Rect} from '../../theme';
 import {faceFor} from './faces';
 import {StickyNote, tiltFor} from './Sticky';
 
@@ -22,9 +22,10 @@ export function stickyEndScale(line: string, handle: string | null, stage: Rect)
 
 /**
  * The end card: a second sticky note, pressed on at the opposite slant to the first once the narration has
- * finished, with the channel's line in ink and its handle in blue marker. The diagram stays on the board behind it.
+ * finished, with the channel's line in ink and its handle in the look's coloured marker for paper. The diagram stays
+ * on the board behind it.
  */
-export const SketchEndCard: React.FC<EndCardProps> = ({from, line, handle, accent, stage}) => {
+export const SketchEndCard: React.FC<EndCardProps> = ({from, line, handle, stage}) => {
   const frame = useCurrentFrame();
   const appear = pop(frame, from + END_CARD_DELAY);
   if (appear <= 0.01) return null;
@@ -49,7 +50,7 @@ export const SketchEndCard: React.FC<EndCardProps> = ({from, line, handle, accen
       }}
     >
       <span style={{fontFamily: lineFace.family, fontWeight: lineFace.weight, fontSize: LINE_SIZE, lineHeight: 1.2}}>{line}</span>
-      {handle && handleFace ? <span style={{fontFamily: handleFace.family, fontWeight: handleFace.weight, fontSize: HANDLE_SIZE, lineHeight: 1.2, color: accent}}>{handle}</span> : null}
+      {handle && handleFace ? <span style={{fontFamily: handleFace.family, fontWeight: handleFace.weight, fontSize: HANDLE_SIZE, lineHeight: 1.2, color: theme.paper.mark}}>{handle}</span> : null}
     </StickyNote>
   );
 };
