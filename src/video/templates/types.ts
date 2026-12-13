@@ -157,5 +157,34 @@ export type Look = {
     entrance: 'pop' | 'rise' | 'fade' | 'wipe' | 'snap';
     /** The shape of a travelling message. */
     packet: 'dot' | 'ring' | 'square';
+    /**
+     * How long the movements of a 3-minute Short take in this look. A look that names none moves as a 59-second
+     * Short does (`STEADY_TEMPO` in tempo.ts), and a 59-second Short moves that way in every look: its storyboards
+     * were written, timed and checked against those numbers.
+     */
+    tempo?: Tempo;
   };
+};
+
+/**
+ * How long movements take, in frames at 30 a second, and how they are eased. A tempo changes how a thing moves
+ * between two moments, never the moments: a message still sets off on its cue and lands when it always did, so
+ * the layout checks and the timeline hold in every tempo.
+ */
+export type Tempo = {
+  /** Frames a line takes to be drawn in, easing out: an arrow, the outline of a card or a panel, a line of code. */
+  draw: number;
+  /** How a message crosses an arrow: "eased" sets off and lands softly, "linear" keeps one speed all the way. */
+  travel: 'eased' | 'linear';
+  /**
+   * Frames a message fades in over as it sets off, and out over as it lands. 0 is the first design's way: it comes
+   * in over the first sixth of its way and lands whole.
+   */
+  travelFade: number;
+  /** A pulse step: frames its ring rises over, holds, and falls over. With no hold and equal sides it is one swell. */
+  pulse: {rise: number; hold: number; fall: number};
+  /** Frames a number takes to count up. */
+  count: number;
+  /** A scene change: frames the old picture takes to leave, frames the stage is empty, frames the new one takes to come in. */
+  change: {leave: number; empty: number; enter: number};
 };

@@ -8,7 +8,8 @@ import {sunset} from './sunset';
 import {terminal} from './terminal';
 import type {Look} from './types';
 
-export type {DesignId, Face, Look} from './types';
+export type {DesignId, Face, Look, Tempo} from './types';
+export {STEADY_TEMPO, changeFrames} from './tempo';
 
 /** Every look a channel can choose with `brand.template` in config/channel.json. */
 export const TEMPLATES: Record<TemplateId, Look> = {midnight, blueprint, paper, sunset, terminal, sketch, blackboard};

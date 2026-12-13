@@ -49,5 +49,14 @@ export const sketch: Look = {
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
   highlighter: {color: '#FFE45E', strength: 0.88},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
-  motion: {bounce: false, entrance: 'fade', packet: 'dot'},
+  motion: {
+    bounce: false,
+    entrance: 'fade',
+    packet: 'dot',
+    // A 3-minute Short on the board moves as the hand-drawn explainers it was studied from do: a line takes 20
+    // frames to draw and eases out, a message keeps one speed and fades over 3 frames at each end, a pulse rises for
+    // 16 frames, holds for 6 and falls for 16, a number counts up over 72, and a scene is wiped in 8 frames, the
+    // board stays empty for 3 and the next picture comes in over 15: 26 in all, within the 27 a change may take.
+    tempo: {draw: 20, travel: 'linear', travelFade: 3, pulse: {rise: 16, hold: 6, fall: 16}, count: 72, change: {leave: 8, empty: 3, enter: 15}},
+  },
 };

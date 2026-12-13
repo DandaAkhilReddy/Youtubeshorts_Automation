@@ -1,7 +1,8 @@
 import type {TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
+import type {FormatId} from '../core/format';
 import type {ColorName, NodeKind} from '../core/storyboard';
-import {TEMPLATES, type Look} from './templates';
+import {STEADY_TEMPO, TEMPLATES, type Look, type Tempo} from './templates';
 
 /**
  * The look in use. It starts as the default template and is switched, in place,
@@ -17,9 +18,17 @@ export type Theme = Look & {
   fail: string;
   fontLatin: string;
   fontMono: string;
+  /** How long the movements of the video being drawn take: the look's own for a 3-minute Short, the steady one otherwise. */
+  tempo: Tempo;
 };
 
-const themeOf = (look: Look): Theme => ({
+/**
+ * The tempo a video of a format is drawn at in a look. A 59-second Short moves the same way in every look, as it
+ * always has; a 3-minute Short moves at the tempo its look names, or the same steady way when it names none.
+ */
+export const tempoOf = (look: Look, format: FormatId | undefined): Tempo => (format === 'short3' ? (look.motion.tempo ?? STEADY_TEMPO) : STEADY_TEMPO);
+
+const themeOf = (look: Look, format?: FormatId): Theme => ({
   ...look,
   colors: {...look.colors},
   card: {...look.card},
@@ -30,15 +39,19 @@ const themeOf = (look: Look): Theme => ({
   fail: look.colors.red,
   fontLatin: '"Anek Latin", sans-serif',
   fontMono: '"JetBrains Mono", monospace',
+  tempo: tempoOf(look, format),
 });
 
 export const theme: Theme = themeOf(TEMPLATES.midnight);
 
-/** Switch to a template. Idempotent, and a name that is not a template selects the default one. */
-export function applyTemplate(id: TemplateId | undefined): void {
+/**
+ * Switch to a template, for a video of a format (a 59-second Short when none is named). Idempotent, and a name that
+ * is not a template selects the default one.
+ */
+export function applyTemplate(id: TemplateId | undefined, format?: FormatId): void {
   const look = (id !== undefined && TEMPLATES[id]) || TEMPLATES.midnight;
   Object.assign(COLOR_HEX, look.colors);
-  Object.assign(theme, themeOf(look));
+  Object.assign(theme, themeOf(look, format));
 }
 
 /** The fill of a card in the template in use: its panel gradient, a little see-through when cards are drawn as outlines. */

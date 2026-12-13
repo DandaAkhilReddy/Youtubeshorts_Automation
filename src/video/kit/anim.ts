@@ -49,3 +49,34 @@ export const shake = (frame: number, start: number, duration = 14): number => {
   const t = (frame - start) / duration;
   return t <= 0 || t >= 1 ? 0 : Math.sin(t * Math.PI * 6) * (1 - t);
 };
+
+/**
+ * A pulse that rises, holds and falls: 0 before `start`, up to 1 over `rise` frames easing out, 1 for `hold`
+ * frames, and back to 0 over `fall` frames easing in. With no hold and equal sides it is `bell`, one swell up and
+ * down, which is what a pulse was before it could hold.
+ */
+export const swell = (frame: number, start: number, shape: {rise: number; hold: number; fall: number}): number => {
+  if (shape.hold === 0 && shape.rise === shape.fall) return bell(frame, start, 2 * shape.rise);
+  const t = frame - start;
+  if (t <= 0 || t >= shape.rise + shape.hold + shape.fall) return 0;
+  if (t < shape.rise) return easeOut(t / shape.rise);
+  if (t <= shape.rise + shape.hold) return 1;
+  return 1 - easeIn((t - shape.rise - shape.hold) / shape.fall);
+};
+
+/**
+ * The curve browsers call "ease", cubic-bezier(0.25, 0.1, 0.25, 1): quick off the mark and a long way coming to
+ * rest. `t` from 0 to 1 gives 0 to 1. Solved by halving, which is exact enough for a frame and the same everywhere.
+ */
+export const cssEase = (t: number): number => {
+  const x = clamp01(t);
+  const at = (a: number, b: number, s: number): number => 3 * a * s * (1 - s) * (1 - s) + 3 * b * s * s * (1 - s) + s * s * s;
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 24; i++) {
+    const mid = (low + high) / 2;
+    if (at(0.25, 0.25, mid) < x) low = mid;
+    else high = mid;
+  }
+  return at(0.1, 1, (low + high) / 2);
+};

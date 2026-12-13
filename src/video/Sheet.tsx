@@ -55,7 +55,7 @@ export function tilePlace(index: number, sheet: Pick<SheetProps, 'video' | 'colu
 
 export const Sheet: React.FC<SheetProps> = ({video, tiles, columns, rows}) => {
   // The sheet is in the colours of the video's template: its ground, and its text for the labels.
-  applyTemplate(video.brand.template);
+  applyTemplate(video.brand.template, video.format);
   const shape = shapeOf(video);
   const {scale, tile} = sheetLayout({video, columns, rows});
   return (

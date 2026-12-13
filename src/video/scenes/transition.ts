@@ -4,6 +4,7 @@
  * that knows when it starts to leave can make sure its last move is over by then.
  */
 import {easeOut, ramp} from '../kit/anim';
+import {STEADY_TEMPO, type Tempo} from '../templates';
 
 export const ENTER_FRAMES = 10;
 export const EXIT_FRAMES = 8;
@@ -38,10 +39,18 @@ export type SceneFade = {
   additive: boolean;
 };
 
-/** Opacity and offset of a scene at one of its frames. A scene that is continued is asked about frames past its end too. */
-export function sceneFade(frame: number, durationInFrames: number, role: SceneRole): SceneFade {
-  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : easeOut(ramp(frame, 0, ENTER_FRAMES));
-  const exit = role.isLast ? 0 : role.continues ? ramp(frame, durationInFrames, CARRY_FRAMES) : easeOut(ramp(frame, durationInFrames - EXIT_FRAMES, EXIT_FRAMES));
+/**
+ * Opacity and offset of a scene at one of its frames. A scene that is continued is asked about frames past its end too.
+ *
+ * `change` is how long a change of picture takes in the tempo of the video (`Tempo.change`): the old picture leaves
+ * over its last frames, the stage may stay empty for a few, and the new one comes in. Left out, it is the steady
+ * tempo of a 59-second Short, `EXIT_FRAMES` out and `ENTER_FRAMES` in with nothing between. A picture never takes
+ * longer to leave than `EXIT_FRAMES`: the last moves of a scene are timed to be over by then.
+ */
+export function sceneFade(frame: number, durationInFrames: number, role: SceneRole, change: Tempo['change'] = STEADY_TEMPO.change): SceneFade {
+  const leave = Math.min(EXIT_FRAMES, change.leave);
+  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : easeOut(ramp(frame, change.empty, change.enter));
+  const exit = role.isLast ? 0 : role.continues ? ramp(frame, durationInFrames, CARRY_FRAMES) : easeOut(ramp(frame, durationInFrames - leave, leave));
   return {
     opacity: enter * (1 - exit),
     slide: (role.carried ? 0 : (1 - enter) * 26) - (role.continues ? 0 : exit * 18),
