@@ -7,7 +7,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import {ElevenLabsClient, ElevenLabsError} from '@elevenlabs/elevenlabs-js';
+import {ElevenLabsClient, ElevenLabsError, ElevenLabsTimeoutError} from '@elevenlabs/elevenlabs-js';
 import type {Language} from '../core/languages';
 
 export type Alignment = {
@@ -81,8 +81,28 @@ export function elevenLabs(): ElevenLabsClient {
  */
 export const takeTimeoutSeconds = (characters: number): number => Math.max(REQUEST_TIMEOUT_S, Math.ceil(characters / 5));
 
-/** Turn an SDK error into one line that says what to do about it. */
-export function describeElevenLabsError(error: unknown): string {
+/**
+ * What the owner is told when the request for a take ended without an answer the service can be held to: it may
+ * have recorded the take, and charged for it, before the answer was lost, and nothing of it was kept here.
+ */
+export const TAKE_MAY_BE_BILLED =
+  'The take may have been recorded and charged although nothing of it was kept. Run `npm run yts -- credits` and compare it with what was left before, then produce again: the request was not sent a second time.';
+
+/** Whether a failed request may have been carried out all the same: given up waiting, or answered 408 or 5xx. */
+function mayHaveBeenCarriedOut(error: unknown): boolean {
+  if (error instanceof ElevenLabsTimeoutError) return true;
+  if (!(error instanceof ElevenLabsError)) return false;
+  const status = error.statusCode ?? 0;
+  return status === 408 || status >= 500;
+}
+
+/**
+ * Turn an SDK error into one line that says what to do about it. For the request of a take (`take`), an error
+ * after which the take may exist and be paid for says so.
+ */
+export function describeElevenLabsError(error: unknown, options: {take?: boolean} = {}): string {
+  const billed = options.take && mayHaveBeenCarriedOut(error) ? `\n  ${TAKE_MAY_BE_BILLED}` : '';
+  if (error instanceof ElevenLabsTimeoutError) return `ElevenLabs did not answer in time: ${error.message}${billed}`;
   if (!(error instanceof ElevenLabsError)) return error instanceof Error ? error.message : String(error);
   const body = error.body as {detail?: unknown} | undefined;
   const detail = Array.isArray(body?.detail) ? body.detail[0] : body?.detail;
@@ -97,7 +117,7 @@ export function describeElevenLabsError(error: unknown): string {
     429: 'ElevenLabs is rate limiting. Wait a minute and retry.',
   };
   const status = error.statusCode ?? 0;
-  return `ElevenLabs ${status} ${code}: ${message}${hint[status] ? `\n  ${hint[status]}` : ''}`;
+  return `ElevenLabs ${status} ${code}: ${message}${hint[status] ? `\n  ${hint[status]}` : ''}${billed}`;
 }
 
 /**
@@ -124,8 +144,15 @@ export function findCachedTake(request: TtsRequest, cacheDir: string): TtsTake |
   return {audioFile, alignment, creditsCharged: null, requestId: null, cached: true};
 }
 
-/** Generate speech, or return the cached take for an identical request. */
-export async function synthesize(request: TtsRequest, cacheDir: string): Promise<TtsTake> {
+/**
+ * Generate speech, or return the cached take for an identical request.
+ *
+ * The request is sent once and never again by the SDK (`maxRetries: 0`): a take is one post of the whole
+ * narration, charged when the service records it, and an answer of 408 or 5xx can come after that. Sent again it
+ * could be charged up to three times with nothing kept in between. `service` is the client to ask; tests hand one
+ * whose fetch is a fake.
+ */
+export async function synthesize(request: TtsRequest, cacheDir: string, service?: ElevenLabsClient): Promise<TtsTake> {
   const cached = findCachedTake(request, cacheDir);
   if (cached) return cached;
   const dir = path.join(cacheDir, takeCacheKey(request));
@@ -134,7 +161,7 @@ export async function synthesize(request: TtsRequest, cacheDir: string): Promise
 
   let response;
   try {
-    response = await elevenLabs()
+    response = await (service ?? elevenLabs())
       .textToSpeech.convertWithTimestamps(
         request.voiceId,
         {
@@ -150,11 +177,11 @@ export async function synthesize(request: TtsRequest, cacheDir: string): Promise
             ...(request.speed !== undefined ? {speed: request.speed} : {}),
           },
         },
-        {timeoutInSeconds: takeTimeoutSeconds(Array.from(request.text).length)},
+        {timeoutInSeconds: takeTimeoutSeconds(Array.from(request.text).length), maxRetries: 0},
       )
       .withRawResponse();
   } catch (error) {
-    throw new Error(describeElevenLabsError(error), {cause: error});
+    throw new Error(describeElevenLabsError(error, {take: true}), {cause: error});
   }
 
   const {audioBase64, alignment: raw} = response.data;
