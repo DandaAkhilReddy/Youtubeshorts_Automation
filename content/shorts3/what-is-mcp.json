@@ -111,7 +111,6 @@
               "chat",
               "you"
             ],
-            "label": "a poem",
             "color": "amber",
             "outcome": "ok"
           },
@@ -830,6 +829,15 @@
             ]
           },
           {
+            "at": "what",
+            "do": "highlight",
+            "ids": [
+              "chat>db",
+              "editor>db"
+            ],
+            "color": "red"
+          },
+          {
             "at": "conn",
             "do": "hide",
             "ids": [
@@ -903,7 +911,7 @@
         ]
       },
       "narration": {
-        "en": "{part}Part two, what MCP is. Instead of a {conn}connector per app, put {one}one program in {front}front of the {orders}orders database: a {server}server. {every}Every app {talks}talks to it in {way}one {agreed}agreed way."
+        "en": "{part}Part two, {what}what MCP is. Instead of a {conn}connector per app, put {one}one program in {front}front of the {orders}orders database: a {server}server. {every}Every app {talks}talks to it in {way}one {agreed}agreed way."
       }
     },
     {
@@ -2501,26 +2509,26 @@
         "cards": [
           {
             "part": "problem",
-            "at": "t1",
+            "at": "k1",
             "takeaway": "No link, only custom code",
-            "takeawayAt": "k1"
+            "takeawayAt": "t1"
           },
           {
             "part": "what",
-            "at": "t2",
+            "at": "k2",
             "takeaway": "One standard, built once",
-            "takeawayAt": "k2"
+            "takeawayAt": "t2"
           },
           {
             "part": "how",
-            "at": "t3",
+            "at": "k3",
             "takeaway": "List, pick, call",
-            "takeawayAt": "k3"
+            "takeawayAt": "t3"
           }
         ]
       },
       "narration": {
-        "en": "So why could your app not find that {k1}order? One: nothing connected it to your {t1}database, and custom connectors pile up. {k2}Two: MCP is one open standard, so each {t2}server is built once. Three: the server {k3}lists its tools, the model picks one, {t3}the app calls it."
+        "en": "So why could your app not find that order? {k1}One: nothing connected it to your database, and {t1}custom connectors pile up. {k2}Two: MCP is one open standard, {t2}so each server is built once. {k3}Three: the server lists its tools, the {t3}model picks one, the app calls it."
       }
     },
     {
