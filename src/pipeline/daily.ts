@@ -14,6 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import {FORMATS, FORMAT_IDS, formatFor} from '../core/format';
 import {DEFAULT_BRAND, type TemplateId} from '../core/brand';
 import {IDEAL_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
@@ -95,6 +96,8 @@ export type Published = {
  */
 export function unpublishableReason(topicId: string, language: Language, template?: TemplateId, burnCaptions?: boolean): string | null {
   const out = outputPaths(topicId, language);
+  const otherFormat = otherFormatReason(topicId, language);
+  if (otherFormat !== null) return otherFormat;
   if (!fs.existsSync(out.video)) return 'there is no finished video';
   let report: Partial<ProduceReport>;
   try {
@@ -122,6 +125,33 @@ export function unpublishableReason(topicId: string, language: Language, templat
     return burned
       ? 'the video has the narration burned in as captions, and the channel has them off now (brand.burnCaptions is false)'
       : 'the video has no burned-in captions, and the channel burns them in now (brand.burnCaptions is true)';
+  }
+  return null;
+}
+
+/**
+ * Why the video of a topic cannot be uploaded because of its format, or null when its format is no reason. Upload
+ * knows the 59-second Short only: it reads the 59-second storyboard for the title and description, numbers the
+ * video in the 59-second series and holds the file to exactly 59.000 s. So a video its report says was made in
+ * another format is refused, wherever it lies, and so is a topic whose only finished video is a 3-minute Short:
+ * producing "again" there would make, and pay for, a 59-second video nobody asked for.
+ */
+export function otherFormatReason(topicId: string, language: Language): string | null {
+  const byHand = 'Upload does not know that format yet (it would check, title and number it as a 59-second Short), so the owner uploads these by hand for now';
+  const out = outputPaths(topicId, language);
+  try {
+    const report = JSON.parse(fs.readFileSync(out.report, 'utf8')) as Partial<ProduceReport>;
+    if (report.format !== undefined && report.format !== 'short59') {
+      return `${relative(out.report)} says the video next to it is a ${formatFor(report.format)?.name ?? `"${String(report.format)}" video`}, not a 59-second Short. ${byHand}`;
+    }
+  } catch {
+    // No report to read: the checks after this one say so.
+  }
+  if (fs.existsSync(out.video)) return null;
+  for (const format of FORMAT_IDS) {
+    if (format === 'short59') continue;
+    const other = outputPaths(topicId, language, 'final', format);
+    if (fs.existsSync(other.video)) return `the finished video of this topic is a ${FORMATS[format].name} (${relative(other.video)}). ${byHand}`;
   }
   return null;
 }
@@ -163,6 +193,9 @@ export async function publishShort(options: PublishOptions, deps: Partial<Publis
   const {topicId, language, config, privacyStatus} = options;
   const now = options.now ?? deps.youtube?.now ?? (() => new Date());
   const out = outputPaths(topicId, language);
+  // Before anything else: a video in a format upload does not know is not helped by producing it again.
+  const otherFormat = otherFormatReason(topicId, language);
+  if (otherFormat !== null) throw new Error(`Refusing to upload "${topicId}" in ${languageName(language)}: ${otherFormat}. Nothing was sent.`);
   const reason = unpublishableReason(topicId, language, config.brand.template, config.brand.burnCaptions);
   if (reason !== null) {
     throw new Error(

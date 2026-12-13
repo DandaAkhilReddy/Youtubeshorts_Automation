@@ -236,6 +236,17 @@ describe('runPublish', () => {
       expect(summary.failures[0]!.message).toMatch(/fails verification[\s\S]*container duration/);
     });
 
+    it('a file as long as a 3-minute Short, saying that the publish job does not post that format', async () => {
+      makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+      const summary = await publish({deps: {verifyShort: async (file) => ({ok: false, file, checks: [{name: 'container duration', ok: false, expected: '59.000 s', actual: '167.966667 s'}], durationSeconds: 167.966667, frames: 5039, integratedLufs: null, truePeakDb: null})}});
+      expect(inserts()).toEqual([]);
+      expect(summary.failures[0]!.message).toMatch(/fails verification[\s\S]*container duration[\s\S]*It is 168\.0 s long\. If it is a 3-minute Short: the publish job posts 59-second Shorts only[\s\S]*the owner uploads those by hand for now/);
+      // A file a little off 59 s is a broken 59-second Short, and is not called anything else.
+      makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
+      const short = await publish({deps: {verifyShort: async (file) => ({ok: false, file, checks: [{name: 'container duration', ok: false, expected: '59.000 s', actual: '58.900000 s'}], durationSeconds: 58.9, frames: 1767, integratedLufs: null, truePeakDb: null})}});
+      expect(short.failures[0]!.message).not.toMatch(/3-minute Short/);
+    });
+
     it('a video whose storyboard changed after it was made', async () => {
       makeWeek(config, [{topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved'}]);
       const edited = sampleStoryboard();

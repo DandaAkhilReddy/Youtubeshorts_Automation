@@ -39,6 +39,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {FORMATS, longestLength} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {formatReport, verifyShort} from '../render/verify';
 import {POSTED, isPosted, listWeeks, slotFile, type Folder, type Manifest, type Slot} from '../schedule/manifest';
@@ -577,7 +578,14 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
         }
         const report = await deps.verifyShort(video, {deep: true});
         if (!report.ok) {
-          refuse(`the file fails verification and is not uploaded:\n${formatReport(report)}`);
+          // A file far longer than 59 s is most likely a 3-minute Short put in Approved by hand: say what it is.
+          const long = report.durationSeconds > longestLength(FORMATS.short59).seconds + 1;
+          refuse(
+            `the file fails verification and is not uploaded:\n${formatReport(report)}` +
+              (long
+                ? `\nIt is ${report.durationSeconds.toFixed(1)} s long. If it is a 3-minute Short: the publish job posts 59-second Shorts only and does not know that format yet, so the owner uploads those by hand for now. Take it out of Approved.`
+                : ''),
+          );
           continue;
         }
 

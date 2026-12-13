@@ -182,6 +182,66 @@ describe('publishShort', () => {
   });
 });
 
+describe('publishShort and a 3-minute Short', () => {
+  const long = () => outputPaths(TOPIC, 'te', 'final', 'short3');
+  /** A finished 3-minute Short of the topic, as produce leaves it: in its own folder, its report naming the format. */
+  const makeLong = (): void => {
+    const short = outputPaths(TOPIC, 'te');
+    fs.mkdirSync(long().dir, {recursive: true});
+    fs.copyFileSync(short.video, long().video);
+    const report = JSON.parse(fs.readFileSync(short.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(long().report, JSON.stringify({...report, format: 'short3', frames: 5039}));
+  };
+
+  it('refuses a topic whose only finished video is a 3-minute Short, and does not say to produce it again', async () => {
+    makeLong();
+    fs.rmSync(outputPaths(TOPIC, 'te').video);
+    fs.rmSync(outputPaths(TOPIC, 'te').report);
+    const refusal = await publish().then(
+      () => null,
+      (error: Error) => error.message,
+    );
+    expect(refusal).toMatch(/^Refusing to upload "load-balancing" in Telugu: the finished video of this topic is a 3-minute Short \(out\/load-balancing\/te\/short3\/load-balancing-te-short3\.mp4\)\. Upload does not know that format yet/);
+    expect(refusal).toMatch(/the owner uploads these by hand for now\. Nothing was sent\.$/);
+    expect(refusal).not.toMatch(/Produce it again|npm run yts -- produce/);
+    expect(unpublishableReason(TOPIC, 'te')).toMatch(/is a 3-minute Short/);
+    nothingWasSent();
+  });
+
+  it('refuses a video whose report says it is a 3-minute Short, wherever it lies, before it is verified as a 59-second one', async () => {
+    const out = outputPaths(TOPIC, 'te');
+    const report = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    fs.writeFileSync(out.report, JSON.stringify({...report, format: 'short3'}));
+    let verified = 0;
+    deps.verifyShort = async (file) => {
+      verified++;
+      return fakeStages().stages.verifyShort(file);
+    };
+    await expect(publish()).rejects.toThrow(/report\.json says the video next to it is a 3-minute Short, not a 59-second Short\. Upload does not know that format yet[\s\S]*Nothing was sent\./);
+    expect(verified).toBe(0);
+    nothingWasSent();
+  });
+
+  it('still uploads the 59-second video of a topic that has a 3-minute Short too, and never the 3-minute file', async () => {
+    makeLong();
+    fs.writeFileSync(long().video, 'the 3-minute file');
+    const {publication} = await publish();
+    expect(publication.videoId).toBe(NEW_VIDEO_ID);
+    expect(youtube.state.videoBodies[0]).toEqual(fs.readFileSync(outputPaths(TOPIC, 'te').video));
+  });
+
+  it('takes a report that names the 59-second format, or none, as it always did', async () => {
+    const out = outputPaths(TOPIC, 'te');
+    const report = JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport;
+    expect(report.format).toBe('short59');
+    expect(unpublishableReason(TOPIC, 'te', CHANNEL_TEMPLATE)).toBeNull();
+    // A report written before there were formats names none: that video is a 59-second Short.
+    const {format: _format, ...older} = report;
+    fs.writeFileSync(out.report, JSON.stringify(older));
+    expect(unpublishableReason(TOPIC, 'te', CHANNEL_TEMPLATE)).toBeNull();
+  });
+});
+
 describe('publishShort and a cloned voice', () => {
   const sentLabel = (): boolean | null | undefined => youtube.state.inserted?.requestBody.status?.containsSyntheticMedia;
   const recordClone = (clonedVoice: boolean): void => {
