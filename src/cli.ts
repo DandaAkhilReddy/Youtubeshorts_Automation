@@ -260,13 +260,19 @@ program
   .argument('<file>', 'path to an MP4')
   .option('--quick', 'skip decoding the whole file and measuring loudness')
   .option('--format <format>', 'the format the file is held to: short59 (the default), or short3, a 3-minute Short of 150 to 179 s', parseFormat, 'short59')
-  .option('--frames <n>', 'with --format short3: the frames planned for this video ("frames" in its report.json), which it must have exactly', parseFrameCount)
+  .option('--frames <n>', 'with --format short3: the frames planned for this video, which it must have exactly; left out, "frames" of the report.json beside the file', parseFrameCount)
   .action(async (file: string, options: {quick?: boolean; format: FormatId; frames?: number}) => {
     // Said rather than ignored: a 59-second Short is held to its own 1770 frames whatever is asked.
     if (options.format === 'short59' && options.frames !== undefined) throw new Error('--frames goes with --format short3. A 59-second Short always has 1770 frames.');
-    const {formatReport, verifyShort} = await import('./render/verify');
-    const report = await verifyShort(file, options.format === 'short59' ? {deep: !options.quick} : {deep: !options.quick, format: options.format, ...(options.frames !== undefined ? {frames: options.frames} : {})});
+    const {formatReport, plannedFramesBeside, verifyShort} = await import('./render/verify');
+    // A 3-minute Short is as long as its narration, so only its run knows its frames: asked for none, they are read
+    // from the run's record beside the file, and when there is none it is said that the count was not held to a plan.
+    const recorded = options.format !== 'short59' && options.frames === undefined ? plannedFramesBeside(file, options.format) : null;
+    const frames = options.frames ?? recorded ?? undefined;
+    const report = await verifyShort(file, options.format === 'short59' ? {deep: !options.quick} : {deep: !options.quick, format: options.format, ...(frames !== undefined ? {frames} : {})});
     console.log(formatReport(report));
+    if (recorded !== null) console.log(`Held to the ${recorded} frames planned in the report.json beside it.`);
+    else if (options.format !== 'short59' && frames === undefined) console.log('The number of frames was NOT checked against a plan: there is no report.json of this format beside the file. Pass --frames <n>.');
     if (!report.ok) process.exitCode = 1;
   });
 

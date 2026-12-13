@@ -710,10 +710,22 @@ const FAILURE_WORDS_NATIVE: Partial<Record<Language, readonly string[]>> = {
   te: ['లేదు', 'కాదు', 'తప్పు'],
 };
 
-/** The first sentence of some spoken text: up to its first full stop, question mark, exclamation mark or danda that ends a word. */
+/** Short forms written with a full stop that does not end a sentence: "e.g. for your tools", "REST vs. MCP". */
+const ABBREVIATION = /(?:^|[\s("'\u2018\u201C])(?:e\.g|i\.e|vs|cf|mr|mrs|ms|dr)\.$/iu;
+
+/**
+ * The first sentence of some spoken text: up to its first full stop, question mark, exclamation mark or danda that
+ * ends a word. The full stop of a short form ("e.g.", "i.e.", "vs.") in the middle of the text does not end it.
+ */
 export function firstSentence(text: string): string {
-  const match = /^.*?[.?!\u0964]+(?=["'\u2019\u201D)\]]*(?:\s|$))["'\u2019\u201D)\]]*/su.exec(text);
-  return (match ? match[0] : text).trim();
+  const end = /[.?!\u0964]+(?=["'\u2019\u201D)\]]*(?:\s|$))["'\u2019\u201D)\]]*/gsu;
+  for (let match = end.exec(text); match; match = end.exec(text)) {
+    const upTo = text.slice(0, match.index + match[0].length);
+    const more = text.slice(upTo.length).trim().length > 0;
+    if (more && match[0] === '.' && ABBREVIATION.test(upTo)) continue;
+    return upTo.trim();
+  }
+  return text.trim();
 }
 
 /**

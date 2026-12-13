@@ -10,6 +10,8 @@
  * as exactly to the frames planned for that one video, and to the limits of the
  * format besides: a 3-minute Short is never longer than 179.000 s.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import {ffmpegVerbose, ffprobeJson, run, FFMPEG} from '../audio/ffmpeg';
 import {DURATION_SECONDS, FPS, SAMPLE_RATE} from '../core/constants';
 import {FORMATS, longestLength, shortestLength, type FormatId} from '../core/format';
@@ -176,3 +178,20 @@ export const formatReport = (report: VerifyReport): string =>
     `${report.ok ? 'PASS' : 'FAIL'} ${report.file}`,
     ...report.checks.map((c) => `  ${c.ok ? 'ok  ' : 'FAIL'} ${c.name}: ${c.actual}${c.ok ? '' : ` (expected ${c.expected})`}`),
   ].join('\n');
+
+/**
+ * The frames a run planned for a video of a format, from the report.json it wrote in the same folder: what a format
+ * that fits its narration has to be held to, when the caller names no count. Null when there is no such record, it
+ * is of another format, or it names no whole number of frames. It reads the record only; it decides no check.
+ */
+export function plannedFramesBeside(file: string, format: FormatId): number | null {
+  const report = path.join(path.dirname(file), 'report.json');
+  if (!fs.existsSync(report)) return null;
+  try {
+    const recorded = JSON.parse(fs.readFileSync(report, 'utf8')) as {format?: unknown; frames?: unknown};
+    if (recorded.format !== format) return null;
+    return typeof recorded.frames === 'number' && Number.isInteger(recorded.frames) && recorded.frames > 0 ? recorded.frames : null;
+  } catch {
+    return null;
+  }
+}
