@@ -43,8 +43,8 @@ import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
  * (src/core/validate.ts). The 3-minute Short is drawn on the same stage, so nothing else changes with it.
  *
  * `series` is what the narration of the channel's 3-minute Shorts says the same way in every video, which their
- * opening and ending are held to (src/core/validate.ts). Without it, the channel's (`channelSeries`), for the same
- * reason as the stage.
+ * opening and ending are held to (src/core/validate.ts). Without it, the channel's (`channelSeries`) for a 3-minute
+ * Short, for the same reason as the stage; a 59-second storyboard is never held to it.
  */
 export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand};
 
@@ -134,7 +134,9 @@ export type Inspection<S extends AnyStoryboard = Storyboard> = {
  */
 export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown, languages: readonly Language[], options: InspectOptions<F> = {}): Inspection<StoryboardOf<F>> {
   const pace = options.pace ?? channelPace();
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series: options.series ?? channelSeries()});
+  // Only a 3-minute Short is held to the series: the check of a 59-second storyboard reads nothing more for it.
+  const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
