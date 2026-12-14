@@ -11,8 +11,8 @@
  * every storyboard in content/storyboards: `storyboardSchema` and `Storyboard`
  * are that version, unchanged. Version 2 is the 3-minute Short, kept in
  * content/shorts3: the same pictures and narration, in scenes that each play a
- * role in the video's template, grouped into numbered parts (see the end of
- * this file). `anyStoryboardSchema` reads either, by its `schemaVersion`.
+ * role in the video's template, grouped into parts (see the end of this file).
+ * `anyStoryboardSchema` reads either, by its `schemaVersion`.
  *
  * This file must stay free of Node APIs: it is bundled into the browser by
  * Remotion as well as imported by the pipeline.
@@ -405,15 +405,20 @@ export type YoutubeMeta = z.infer<typeof youtubeMetaSchema>;
 
 /**
  * What a scene is for in the template every 3-minute Short follows, in the order the template has them: the `hook`
- * that opens on a question or a failure, the `agenda` that names the parts, the `teach` scenes of each part, one
- * `subscribe` line about fifty seconds in, the `recap` of the parts, the `next` line that leads into the next
- * topic, and the `outro` that asks to subscribe. src/core/validate.ts holds a storyboard to that order.
+ * that asks the question the video answers, the `teach` scenes that answer it a step at a time, one `subscribe` line
+ * about fifty seconds in, the `why` scene that asks the hook's question back, the `recap` that answers it, the `next`
+ * line that leads into the next topic, and the `outro` that asks to subscribe. The `agenda`, which named the parts
+ * after the hook, is in the storyboards made before the template of 14 December 2026, as their second scene.
+ * src/core/validate.ts holds a storyboard to that order.
  */
-export const SCENE_ROLES = ['hook', 'agenda', 'teach', 'subscribe', 'recap', 'next', 'outro'] as const;
+export const SCENE_ROLES = ['hook', 'agenda', 'teach', 'subscribe', 'why', 'recap', 'next', 'outro'] as const;
 export const sceneRoleSchema = z.enum(SCENE_ROLES);
 export type SceneRole = (typeof SCENE_ROLES)[number];
 
-/** A numbered section of a 3-minute Short: the header names the one being taught, the agenda and the recap list them all. */
+/**
+ * A section of a 3-minute Short: the header's chapter line names the one being taught, by its title and never by a
+ * number, and the cards of an `agenda` or a `recap` (older storyboards) list them all.
+ */
 export const partSchema = z.strictObject({
   id: idSchema,
   /** A few plain English words, drawn on screen. */
@@ -561,9 +566,18 @@ export const storyboardV2Schema = z.strictObject({
   /** The format of the video. One for now; a storyboard of version 1 names none and is a 59-second Short. */
   format: z.literal('short3'),
   ...head,
-  /** The numbered sections of the video, in the order they are taught. */
+  /** The sections of the video, in the order they are taught. */
   parts: z.array(partSchema).min(2).max(4),
-  /** The fewest the template can be told in is eight: a hook, an agenda, a scene for each of two parts, and the four that close it. */
+  /**
+   * The words the video teaches, as its narration says them ("server", "protocol", "MCP"): ten at most. A series asks
+   * its hook in words a viewer already has, so the hook's question says none of them, and a teach scene says every one
+   * (src/core/validate.ts). Nothing draws them.
+   */
+  terms: z.array(z.string().min(1).max(24)).max(10).optional(),
+  /**
+   * The fewest the template can be told in is eight: a hook, a scene for each of two parts, the subscribe scene, and the
+   * four that close it (why, recap, next and outro).
+   */
   scenes: z.array(sceneV2Schema).min(8).max(28),
   youtube: youtubeSchema,
 });

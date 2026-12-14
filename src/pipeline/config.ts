@@ -39,13 +39,15 @@ export const configSchema = z.strictObject({
     /**
      * The channel's name as the narration says it, in words, so that the voice cannot misread it: "Doctor Agent Chains"
      * for Dr.AgentChains. Every 3-minute Short ends asking to subscribe to it (`SpokenBrand` in src/core/brand.ts).
-     * Optional: a channel with neither this nor `subscribeLine` holds its 3-minute Shorts to no series.
+     * Optional: a channel with none of this, `hookLine` and `subscribeLine` holds its 3-minute Shorts to no series.
      */
     spokenName: z
       .string()
       .max(40)
       .regex(/^[\p{L}\p{N}]+(?:[ '-][\p{L}\p{N}]+)*$/u, 'the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Agent Chains", not "Dr.AgentChains"')
       .optional(),
+    /** The line every hook of a 3-minute Short says right after its question, word for word: "Want to know how? Here's how." Optional. */
+    hookLine: z.string().min(1).max(80).optional(),
     /** The line the subscribe scene of every 3-minute Short says, word for word: "If this is helping, tap subscribe." Optional. */
     subscribeLine: z.string().min(1).max(80).optional(),
     /**
@@ -133,7 +135,7 @@ export function loadConfig(file: string = PATHS.config): Config {
  * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any.
  */
 export const brandFor = (config: Config, language: Language): Brand => {
-  const {spokenName: _spokenName, subscribeLine: _subscribeLine, cast, ...look} = config.brand;
+  const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, cast, ...look} = config.brand;
   // The cast is handed over only when the channel has one: without it the brand is key for key what it always was.
   return {...look, ...(cast ? {cast} : {}), handle: config.youtube.channels[language].handle};
 };
@@ -142,4 +144,4 @@ export const brandFor = (config: Config, language: Language): Brand => {
 export const castOf = (config: Config): CastSetting | undefined => config.brand.cast || undefined;
 
 /** What the channel's narration says the same way in every 3-minute Short (`SpokenBrand` in src/core/brand.ts). */
-export const spokenBrandOf = (config: Config): SpokenBrand => ({spokenName: config.brand.spokenName, subscribeLine: config.brand.subscribeLine});
+export const spokenBrandOf = (config: Config): SpokenBrand => ({spokenName: config.brand.spokenName, hookLine: config.brand.hookLine, subscribeLine: config.brand.subscribeLine});

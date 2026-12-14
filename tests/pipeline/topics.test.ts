@@ -2,11 +2,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, onTestFinished} from 'vitest';
+import {storyboardV2Schema} from '../../src/core/storyboard';
 import {configSchema, loadConfig} from '../../src/pipeline/config';
-import {PATHS, ROOT, projectPaths} from '../../src/pipeline/paths';
+import {publishedNarrations, spokenFingerprint, voicedNarrations} from '../../src/pipeline/inspect';
+import {PATHS, ROOT, projectPaths, storyboardPath} from '../../src/pipeline/paths';
 import {
   episodeNumber,
   episodeOf,
+  handedOver,
+  handedOverSpoken,
   isCovered,
   isPublished,
   lessonEpisode,
@@ -85,6 +89,34 @@ describe('nextTopic', () => {
     expect(isPublished({published: []}, 'first', 'en')).toBe(false);
   });
 
+  it('counts a post for the format it was made in only: a 3-minute Short handed over does not cover the 59-second topic', () => {
+    const short3: ManualPost = {date: '2026-12-13', topicId: 'first', language: 'en', episode: 1, title: 'First in 3 minutes', format: 'short3'};
+    expect(nextTopic(curriculum, {published: []}, ['en'], [], [short3])?.id).toBe('first');
+    expect(isCovered({published: []}, [], 'first', 'en', [short3])).toBe(false);
+    expect(handedOver([short3], 'first', 'en')).toBeUndefined();
+    expect(handedOver([short3], 'first', 'en', 'short59')).toBeUndefined();
+    expect(handedOver([short3], 'first', 'en', 'short3')).toBe(short3);
+    // A post without a format is a 59-second Short, as every post was before there were formats.
+    const short59: ManualPost = {date: '2026-11-30', topicId: 'first', language: 'en', episode: 1, title: 'First explained in 59 seconds'};
+    expect(handedOver([short59], 'first', 'en')).toBe(short59);
+    expect(handedOver([short59], 'first', 'en', 'short3')).toBeUndefined();
+    expect(handedOver([short59, short3], 'first', 'hi', 'short3')).toBeUndefined();
+  });
+
+  it('finds the 3-minute Short of a topic handed over with the words it says, among the posts of a topic remade since', () => {
+    const OLD = 'a'.repeat(64);
+    const NEW = 'b'.repeat(64);
+    const first: ManualPost = {date: '2026-12-13', topicId: 'first', language: 'en', episode: 1, title: 'First in 3 minutes', format: 'short3', spokenSha256: OLD};
+    const remade: ManualPost = {...first, date: '2026-12-20', title: 'First, remade', spokenSha256: NEW};
+    expect(handedOverSpoken([first, remade], 'first', 'en', OLD)).toBe(first);
+    expect(handedOverSpoken([first, remade], 'first', 'en', NEW)).toBe(remade);
+    expect(handedOverSpoken([first, remade], 'first', 'en', 'c'.repeat(64))).toBeUndefined();
+    expect(handedOverSpoken([first, remade], 'first', 'hi', OLD)).toBeUndefined();
+    expect(handedOverSpoken([first], 'second', 'en', OLD)).toBeUndefined();
+    // Only a post of a 3-minute Short says what its take said.
+    expect(handedOverSpoken([{...first, format: undefined}], 'first', 'en', OLD)).toBeUndefined();
+  });
+
   it('returns null when everything is published', () => {
     const ledger: Ledger = {published: curriculum.topics.map((t) => published(t.id, 'en'))};
     expect(nextTopic(curriculum, ledger, ['en'])).toBeNull();
@@ -122,14 +154,47 @@ describe('ledger and curriculum files', () => {
     // A misspelt field is refused rather than read as a post without it.
     fs.writeFileSync(file, JSON.stringify({posts: [{...posts[0], topicID: 'first'}]}));
     expect(() => loadManualPosts(file)).toThrow(/content\/manual-posts\.json must look like/);
+    // A 3-minute Short records the words its take says, as a SHA-256 in hex; anything else is refused.
+    const spoken = [{...short3[1]!, spokenSha256: '27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3'}];
+    fs.writeFileSync(file, JSON.stringify({posts: spoken}));
+    expect(loadManualPosts(file)).toEqual(spoken);
+    for (const spokenSha256 of ['27668a1d', 'X'.repeat(64), '27668A1D6E2F42D37485F43BF46D3B3CBCFB229FA86770D2D530583C235B9EB3']) {
+      fs.writeFileSync(file, JSON.stringify({posts: [{...spoken[0], spokenSha256}]}));
+      expect(() => loadManualPosts(file), spokenSha256).toThrow(/content\/manual-posts\.json must look like .*posts\.0\.spokenSha256/);
+    }
   });
 
   it('lists in content/manual-posts.json only topics of their series, once per language and format, each at the episode number its header shows', () => {
     const committed = loadManualPosts();
     // A 59-second Short is numbered by the curriculum, a 3-minute Short by the lessons.
     for (const post of committed) expect(episodeOf(post.topicId, post.format), `${post.topicId} in ${post.language} (${post.format ?? 'short59'})`).toBe(post.episode);
-    const keys = committed.map((post) => `${post.topicId}/${post.language}/${post.format ?? 'short59'}`);
+    // A 3-minute Short remade is handed over again, with the words of its new take: once per narration.
+    const keys = committed.map((post) => `${post.topicId}/${post.language}/${post.format ?? 'short59'}/${post.spokenSha256 ?? ''}`);
     expect(new Set(keys).size).toBe(keys.length);
+    // Only a 3-minute Short records the words of its take, and every one handed over does.
+    for (const post of committed) expect(post.spokenSha256 !== undefined, `${post.topicId} in ${post.language} (${post.format ?? 'short59'})`).toBe(post.format === 'short3');
+  });
+
+  it('records the words of the three 3-minute Shorts handed over on 13 December, which their storyboards say, so they count as voiced', () => {
+    // As the template of 14 December computed them, from the storyboards whose take keys the delivered videos were made with.
+    const HANDED_OVER: Record<string, string> = {
+      'what-is-mcp': '27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3',
+      'mcp-host-client-server': '1cf6bb80ffdb88ea002988d67a97071d851c027ea0c122281df081296bc57856',
+      'mcp-tool-call-flow': '43e6ec81a1f1f5f53375301698d9afe5f26fe5ecb7cc6c1aacbba2114a249d88',
+    };
+    const posts = loadManualPosts().filter((post) => post.format === 'short3' && post.date === '2026-12-13');
+    expect(Object.fromEntries(posts.map((post) => [post.topicId, post.spokenSha256]))).toEqual(HANDED_OVER);
+    const published = publishedNarrations();
+    const voiced = voicedNarrations(published);
+    for (const [topic, spoken] of Object.entries(HANDED_OVER)) {
+      // Video 1 was remade on 14 December; the storyboard it was handed over with is kept as a fixture.
+      const file = topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : storyboardPath(topic, 'short3');
+      const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+      expect(spokenFingerprint(board, 'en'), topic).toBe(spoken);
+      expect(published(board, 'en'), topic).toBe(true);
+      expect(voiced(board, 'en'), topic).toBe(true);
+      expect(voiced(board, 'hi'), topic).toBe(false);
+    }
   });
 
   it('round-trips the ledger and treats a missing file as empty', () => {

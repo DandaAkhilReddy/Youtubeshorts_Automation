@@ -91,7 +91,8 @@
       "language": "en",
       "episode": 1,
       "title": "What is MCP? The Model Context Protocol in 3 minutes",
-      "format": "short3"
+      "format": "short3",
+      "spokenSha256": "27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3"
     },
     {
       "date": "2026-12-13",
@@ -99,7 +100,8 @@
       "language": "en",
       "episode": 2,
       "title": "MCP host, client and server in 3 minutes: who sees your chat?",
-      "format": "short3"
+      "format": "short3",
+      "spokenSha256": "1cf6bb80ffdb88ea002988d67a97071d851c027ea0c122281df081296bc57856"
     },
     {
       "date": "2026-12-13",
@@ -107,7 +109,17 @@
       "language": "en",
       "episode": 3,
       "title": "How an MCP Tool Call Flows, Hop by Hop, in 3 minutes",
-      "format": "short3"
+      "format": "short3",
+      "spokenSha256": "43e6ec81a1f1f5f53375301698d9afe5f26fe5ecb7cc6c1aacbba2114a249d88"
+    },
+    {
+      "date": "2026-12-14",
+      "topicId": "what-is-mcp",
+      "language": "en",
+      "episode": 1,
+      "title": "Can an AI that only writes words find a real order? | What is MCP in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "7da06ce2446a16826ef2784968e48884c25b7591d1bbd10d2318fc2571bc6941"
     }
   ]
 }

@@ -93,7 +93,11 @@ const ownVideosSchema = z.strictObject({videos: z.array(ownVideoSchema)});
  * A video of the series handed to the owner, who uploads it to YouTube by hand: how a channel runs while the
  * pipeline does not upload to it. Recorded in content/manual-posts.json, apart from the ledger: nothing was uploaded
  * through the API, so the publish job has nothing to check or change, and the workflows never write this file. Its
- * topic is published in its language all the same, and the series never makes it there again.
+ * topic is published in its language and format all the same, and the series never makes it there again.
+ *
+ * A 3-minute Short is remade when its template changes, so its topic may be handed over again in the same language:
+ * each such post records the words its take was recorded from (`spokenSha256`), and the one whose words a storyboard
+ * says now is the one it was voiced as (`publishedNarrations` in src/pipeline/inspect.ts).
  */
 export const manualPostSchema = z.strictObject({
   /** The day it was handed over, YYYY-MM-DD. */
@@ -106,6 +110,12 @@ export const manualPostSchema = z.strictObject({
   title: z.string().min(1),
   /** The format it was made in. A record without one is a 59-second Short, as every record was before there were formats. */
   format: z.enum(FORMAT_IDS).optional(),
+  /**
+   * For a 3-minute Short: the fingerprint of the narration its take was recorded from, as spoken (`spokenFingerprint`
+   * in src/pipeline/inspect.ts: the words of every scene, cue markers left out), as the report.json of the run that
+   * made it records it. A storyboard whose narration says these words now is that video's, and counts as voiced.
+   */
+  spokenSha256: z.string().regex(/^[0-9a-f]{64}$/, 'the SHA-256 of the spoken narration, as 64 lowercase hex digits (spokenSha256 in the report.json of the run that made the video)').optional(),
 });
 export type ManualPost = z.infer<typeof manualPostSchema>;
 const manualPostsSchema = z.strictObject({about: z.string().optional(), posts: z.array(manualPostSchema)});
@@ -196,9 +206,20 @@ export function loadManualPosts(file: string = PATHS.manualPosts): ManualPost[] 
   return parsed.data.posts;
 }
 
-/** The video of a topic handed over to be uploaded by hand in a language, if there is one. */
-export const handedOver = (posts: readonly ManualPost[], topicId: string, language: Language): ManualPost | undefined =>
-  posts.find((post) => post.topicId === topicId && post.language === language);
+/**
+ * The video of a topic handed over to be uploaded by hand in a language and a format (the 59-second Short unless
+ * another is named), if there is one. A post of one format says nothing about a video of the other: a 3-minute Short
+ * and a 59-second Short of the same topic are two videos.
+ */
+export const handedOver = (posts: readonly ManualPost[], topicId: string, language: Language, format: FormatId = 'short59'): ManualPost | undefined =>
+  posts.find((post) => post.topicId === topicId && post.language === language && (post.format ?? 'short59') === format);
+
+/**
+ * The 3-minute Short of a topic handed over in a language whose take was recorded from these spoken words
+ * (`spokenSha256`), if there is one: of the posts of a topic remade since, the one of the narration as it is now.
+ */
+export const handedOverSpoken = (posts: readonly ManualPost[], topicId: string, language: Language, spokenSha256: string): ManualPost | undefined =>
+  posts.find((post) => post.topicId === topicId && post.language === language && post.format === 'short3' && post.spokenSha256 === spokenSha256);
 
 /**
  * Whether a topic needs no video of the series in a language: the series published one there (through the API, or

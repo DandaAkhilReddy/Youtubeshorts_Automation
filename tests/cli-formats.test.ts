@@ -68,13 +68,19 @@ describe('validate --format short3', () => {
     expect(run.status).toBe(1);
   });
 
-  it("holds them to the opening and ending of the channel's series, as config/channel.json has it", () => {
-    // The channel the tests are written for has no spoken name and no subscribe line: the fixture passed above.
+  it("holds them to the template of the channel's series, as config/channel.json has it", () => {
+    // The channel the tests are written for has no spoken name, hook line or subscribe line: the fixture passed above.
     writeLong();
-    project.writeConfig({...project.config, brand: {...project.config.brand, spokenName: 'Doctor Agent Chains', subscribeLine: 'If this is helping, tap subscribe.'}});
+    project.writeConfig({...project.config, brand: {...project.config.brand, spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'}});
     const run = yts('validate', '--format', 'short3');
     expect(run.output).toMatch(/^FAIL load-balancing$/m);
-    expect(run.output).toMatch(/^ {5}WARNING scenes\[4\]\.narration\.en: the subscribe scene says "If this is making sense so far, tap subscribe\. It keeps these videos coming\."; every video of the series says the channel's line/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[4\]\.narration\.en: the subscribe scene says "If this is making sense so far, tap subscribe\. It keeps these videos coming\."; every video of the series says the channel's line/m);
+    // The rules of the template: the hook's question and line, no agenda, a why scene, no part read aloud.
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[0\]\.narration\.en: the hook ends ".*"\. Every video of the series asks its question and then says the channel's hook line/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[0\]\.narration\.en: the hook opens with "Why"/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[1\]\.role: an agenda reads the plan aloud before anything is shown/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes: there is no why scene/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[2\]\.narration\.en: "Part one" names a part of the video/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[11\]\.narration\.en: the next scene does not end on a question mark/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro opens with "That was load balancing in three minutes\."/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say "Subscribe to Doctor Agent Chains"/m);

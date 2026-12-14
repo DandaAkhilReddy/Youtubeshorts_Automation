@@ -15,16 +15,17 @@ import type {SpokenBrand} from '../core/brand';
 import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
 import type {FormatId, VideoFormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
-import type {AnyStoryboard, Storyboard, StoryboardOf} from '../core/storyboard';
+import {parseNarration} from '../core/narration';
+import {storyboardV2Schema, type AnyStoryboard, type Storyboard, type StoryboardOf} from '../core/storyboard';
 import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type VoiceTiming} from '../core/timing';
-import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type VoicedOf} from '../core/validate';
+import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
 import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
 import {castOf, loadConfig, spokenBrandOf} from './config';
-import {storyboardPath} from './paths';
-import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
+import {PATHS, storyboardPath} from './paths';
+import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, loadManualPosts} from './topics';
 
 /**
  * How a storyboard is checked. `stage` is the stage its video draws diagrams on. Without it, the channel's
@@ -43,10 +44,14 @@ import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
  * (src/core/validate.ts). The 3-minute Short is drawn on the same stage, so nothing else changes with it.
  *
  * `series` is what the narration of the channel's 3-minute Shorts says the same way in every video, which their
- * opening and ending are held to (src/core/validate.ts). Without it, the channel's (`channelSeries`) for a 3-minute
- * Short, for the same reason as the stage; a 59-second storyboard is never held to it.
+ * template is held to (src/core/validate.ts). Without it, the channel's (`channelSeries`) for a 3-minute Short, for the
+ * same reason as the stage; a 59-second storyboard is never held to it.
+ *
+ * `previousNext` is the question the episode before each 3-minute Short left open, which the hook of a series asks
+ * back. Without it, the series' as content/lessons.json and content/shorts3 have it (`channelPreviousNext`), for a
+ * 3-minute Short.
  */
-export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand};
+export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand; previousNext?: PreviousNextOf};
 
 /**
  * The stage the channel's videos of a format draw diagrams on, as config/channel.json has it now: shorter when the
@@ -74,34 +79,67 @@ export const channelPace = (): PaceOf => paceOf(loadConfig());
 
 /**
  * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
- * now (`brand.spokenName`, `brand.subscribeLine`): a channel with either is a series, whose storyboards open and end the
- * same way (src/core/validate.ts).
+ * now (`brand.spokenName`, `brand.hookLine`, `brand.subscribeLine`): a channel with any of them is a series, whose
+ * storyboards open and end the same way (src/core/validate.ts).
  */
 export const channelSeries = (): SpokenBrand => spokenBrandOf(loadConfig());
+
+/**
+ * The question the episode before each 3-minute Short left open, as the project has it now: the English narration,
+ * cue markers left out, of the next scene of the topic before it in the lessons' topics laid end to end
+ * (content/lessons.json), read from that topic's storyboard in content/shorts3. None for the first episode, a topic no
+ * lesson lists, or an episode before whose storyboard is not there or not readable: its hook is then held to no episode
+ * before, and the storyboard of that one is checked on its own.
+ */
+export function channelPreviousNext(): PreviousNextOf {
+  return (storyboard) => {
+    try {
+      if (!fs.existsSync(PATHS.lessons)) return undefined;
+      const topics = loadLessons().lessons.flatMap((lesson) => lesson.topics);
+      const at = topics.indexOf(storyboard.topicId);
+      if (at < 1) return undefined;
+      const file = storyboardPath(topics[at - 1]!, 'short3');
+      if (!fs.existsSync(file)) return undefined;
+      const before = storyboardV2Schema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const next = before.success ? before.data.scenes.find((scene) => scene.role === 'next') : undefined;
+      return next === undefined ? undefined : parseNarration(next.narration.en).text;
+    } catch {
+      return undefined;
+    }
+  };
+}
 
 /**
  * The narrations whose video is out, as the committed records have it now: uploaded through the API
  * (content/ledger.json) or handed over to be uploaded by hand (content/manual-posts.json). Each was voiced to make
  * that video, and is voiced again only if the video is made again.
  *
- * Those records are of the 59-second videos, by topic. A 3-minute Short of the same topic is another narration,
- * which they say nothing about: none of a version 2 storyboard counts as out.
+ * A record counts for the storyboard of its own format only. The 59-second ones are by topic: the ledger and a post
+ * without a format. A 3-minute Short counts as out when a post of its format, topic and language records the words
+ * its take was recorded from (`spokenSha256`) and the storyboard says those words now (`spokenFingerprint`): a narration
+ * changed since is a new one, held to every check like any narration still to be voiced, while a cue marker moved
+ * since re-times a step and is still the same take.
  */
 export function publishedNarrations(): VoicedOf {
   const ledger = loadLedger();
   const posts = loadManualPosts();
-  return (storyboard, language) => storyboard.schemaVersion === 1 && (isPublished(ledger, storyboard.topicId, language) || handedOver(posts, storyboard.topicId, language) !== undefined);
+  return (storyboard, language) => {
+    if (storyboard.schemaVersion === 1) return isPublished(ledger, storyboard.topicId, language) || handedOver(posts, storyboard.topicId, language) !== undefined;
+    const spoken = spokenFingerprint(storyboard, language);
+    return spoken !== null && handedOverSpoken(posts, storyboard.topicId, language, spoken) !== undefined;
+  };
 }
 
 /**
  * The narrations voiced as they stand, as far as those records can tell: the published ones (`published`) that fit
- * at their language's own rate. The records keep no copy of the text, so a narration edited after its video went out
- * looks published too. What a voiced narration may be forgiven is an overrun the pace of its voice makes, a pace
- * measured after it was voiced; one too long even at its language's own rate was not made so by any pace, is most
- * likely such an edit, and is held to the estimate like any narration still to be voiced.
+ * at their language's own rate. The records of a 59-second video keep no copy of the text, so a narration edited
+ * after its video went out looks published too. What a voiced narration may be forgiven is an overrun the pace of its
+ * voice makes, a pace measured after it was voiced; one too long even at its language's own rate was not made so by
+ * any pace, is most likely such an edit, and is held to the estimate like any narration still to be voiced. A 3-minute
+ * Short is not held to that 59-second length: its post records the words its take was made from, which is proof enough.
  */
 export function voicedNarrations(published: VoicedOf = publishedNarrations()): VoicedOf {
-  return (storyboard, language) => published(storyboard, language) && estimateSpeechSeconds(storyboard, language) <= MAX_VOICE_S * MAX_TEMPO;
+  return (storyboard, language) => published(storyboard, language) && (storyboard.schemaVersion === 2 || estimateSpeechSeconds(storyboard, language) <= MAX_VOICE_S * MAX_TEMPO);
 }
 
 /**
@@ -141,7 +179,8 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
   const pace = options.pace ?? channelPace();
   // Only a 3-minute Short is held to the series: the check of a 59-second storyboard reads nothing more for it.
   const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series});
+  const previousNext = options.previousNext ?? (options.format === 'short3' ? channelPreviousNext() : undefined);
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
@@ -237,6 +276,19 @@ const sha256 = (data: string | Buffer): string => crypto.createHash('sha256').up
  */
 export const narrationFingerprint = (storyboard: Pick<AnyStoryboard, 'scenes'>, language: Language): string =>
   sha256(JSON.stringify(storyboard.scenes.map((scene) => scene.narration[language] ?? null)));
+
+/**
+ * Identifies the narration a take says, as it is spoken: the words of every scene in one language, cue markers left
+ * out (`sha256(JSON.stringify(scenes.map((scene) => parseNarration(scene.narration[language]).text)))`). Moving a
+ * marker re-times a step without a new take and keeps it; changing a word, or moving one across scenes, does not.
+ * A 3-minute Short handed over records it (`spokenSha256` in content/manual-posts.json, from the run's report.json).
+ * Null when a scene has no narration in the language: no take says it.
+ */
+export function spokenFingerprint(storyboard: Pick<AnyStoryboard, 'scenes'>, language: Language): string | null {
+  const spoken = storyboard.scenes.map((scene) => scene.narration[language]);
+  if (spoken.some((raw) => raw === undefined)) return null;
+  return sha256(JSON.stringify(spoken.map((raw) => parseNarration(raw!).text)));
+}
 
 /** What a narrated run saves as timing.json. */
 export type SavedTiming = {
