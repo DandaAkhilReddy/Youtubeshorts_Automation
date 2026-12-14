@@ -10,7 +10,7 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
  * moves or retimes them. `placeholder` is a plain stand-in of clean shapes, for seeing and testing the engine; the
  * finished designs are added beside it.
  */
-export const CAST_DESIGN_IDS = ['placeholder'] as const;
+export const CAST_DESIGN_IDS = ['placeholder', 'storybook'] as const;
 export type CastDesignId = (typeof CAST_DESIGN_IDS)[number];
 
 /** The channel's recurring characters, and the design they are drawn in. */

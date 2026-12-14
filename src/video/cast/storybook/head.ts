@@ -1,0 +1,840 @@
+/**
+ * The doctor's head in the storybook finish: a small 3D model (a sphere for the skull, a patch of bare skin with
+ * relief for the face, a shell of fur round it) that a turn and a nod rotate, every feature projected from it. The
+ * eyes, brows, lids and mouth act from the face's numbers; the mouth takes the lip sync's shape and opening.
+ *
+ * Head-local coordinates: origin at the neck pivot, the skull's centre at (0, -HEAD.HC), y down, rig units.
+ * Pure markup from numbers; no ids, no references, no filters (see kit.ts).
+ */
+import type {MouthShape} from '../types';
+import {
+  type V,
+  type V3,
+  RAD,
+  DEG,
+  P,
+  add,
+  asFx,
+  bandClip,
+  bezierPts,
+  clamp,
+  clipConvex,
+  clamp01,
+  ellipsePts,
+  furShape,
+  fx,
+  gauss,
+  glow,
+  hull,
+  insidePoly,
+  len,
+  lerp,
+  lock,
+  mul,
+  perp,
+  polyD,
+  rings,
+  rnd,
+  spline,
+  smooth,
+  srnd,
+  strandD,
+  sub,
+  unit,
+} from './kit';
+import {ACC, EYE, FUR, SKIN} from './palette';
+
+export const HEAD = {R: 126, HC: 150, FUR: 27, EYE_U: 18.5, EYE_V: 3, EYE_R: 25} as const;
+
+/**
+ * The numbers a face is made of, so that faces blend: brow lift (the soft fur brow lifts about 18 units at 1), knit
+ * (the inner ends drawn together and down), worry (the inner ends up), the upper lid's opening (1 round and open, more
+ * is wide; always an arch), the lower lid (0 round, rising into a smiling arc; held well short of closing), the mouth's
+ * corners, pupil size, ears back, the cheeks' blush, and how much higher one brow is than the other (a curious look).
+ */
+export type Face = {brow: number; knit: number; worry: number; top: number; bottom: number; smile: number; pupil: number; ears: number; blush: number; asym: number};
+
+export type HeadPose = {
+  /** -1..1, a quarter turn each way (+ faces screen-right). */
+  turn: number;
+  /** Degrees, + looks up (the model's own sense). */
+  nod: number;
+  look: {x: number; y: number};
+  /** A blink: 0 open, 1 shut. */
+  lid: number;
+  face: Face;
+  mouth: {shape: MouthShape; open: number};
+  /** The crown's five locks, their swing in degrees; the fur tips' sway. */
+  tufts: number[];
+  sway: V;
+  /** 0: the shades up on the crown. */
+  shades: number;
+  lod: number;
+};
+
+/** Extra depth of the face's relief at (u, v) in degrees: eyes set in under the brow, a short muzzle, a small nose. */
+export function relief(u: number, v: number): number {
+  const au = Math.abs(u);
+  return (
+    4 +
+    27 * gauss(u / 22, (v - 30) / 13.5) +
+    7 * gauss(u / 7, (v - 9) / 9) +
+    8 * gauss(u / 8, (v - 20) / 4.5) +
+    5 * gauss(u / 16, (v - 28.5) / 4) +
+    -4 * gauss(u / 17, (v - 34.5) / 2.2) +
+    4 * gauss(u / 12, (v - 38.5) / 3) +
+    8 * gauss(u / 12, (v - 47) / 5.5) +
+    10 * gauss((au - 18) / 15, (v + 12) / 6.5) +
+    -13 * gauss((au - 18.5) / 10, (v - 3) / 10) +
+    4 * gauss((au - 33) / 9, (v - 14) / 9)
+  );
+}
+
+/** Half-width (degrees of longitude) of the bare face at latitude v; 0 outside it. */
+export function faceHalf(v: number): number {
+  if (v < -27 || v > 58) return 0;
+  const top = 44 * Math.sqrt(clamp01((v + 27) / 11));
+  let side: number;
+  if (v < 16) side = 44;
+  else if (v < 42) side = lerp(44, 31, (v - 16) / 26);
+  else side = 31 * Math.sqrt(clamp01((58 - v) / 16));
+  return Math.min(top, side);
+}
+const faceMask = (u: number, v: number): number => smooth(-5, 5, faceHalf(v) - Math.abs(u)) * smooth(-30, -24, v) * (1 - smooth(55, 61, v));
+/** How thick the fur grows at (u, v): cheek ruffs and chin fluff are fuller, the crown a little. */
+const furDepth = (u: number, v: number): number => {
+  const au = Math.abs(u);
+  return 1 + 0.75 * gauss((au - 72) / 24, (v - 26) / 22) + 0.3 * gauss(u / 50, (v - 74) / 16) + 0.12 * smooth(-35, -75, v);
+};
+
+/** The head's projector: (u, v, extra depth, radius) to [x, y, z] in head-local coordinates (z toward the viewer). */
+export type Projector = ((u: number, v: number, extra?: number, r?: number) => V3) & {limb: (a: number) => V; th: number; turn: number};
+
+export function headProjector(turn: number, nod: number, jaw = 0): Projector {
+  const th = turn * 90 * RAD;
+  const ph = nod * RAD;
+  const ct = Math.cos(th);
+  const st = Math.sin(th);
+  const cp = Math.cos(ph);
+  const sp = Math.sin(ph);
+  const pr = (u: number, v: number, extra = 0, r: number = HEAD.R): V3 => {
+    const U = u * RAD;
+    const Vv = v * RAD;
+    const X = r * Math.cos(Vv) * Math.sin(U);
+    let Y = r * Math.sin(Vv);
+    const Z = r * Math.cos(Vv) * Math.cos(U) + extra;
+    if (jaw && v > 28) Y += jaw * smooth(28, 42, v) * (1 - smooth(70, 100, Math.abs(u)));
+    const x1 = X * ct + Z * st;
+    const z1 = -X * st + Z * ct;
+    const y2 = Y * cp - z1 * sp;
+    const z2 = Y * sp + z1 * cp;
+    return [x1, y2 - HEAD.HC, z2];
+  };
+  // (u, v) of the skull point that shows on the silhouette at image angle a (radians, 0 = +x, clockwise).
+  const limb = (a: number): V => {
+    const cx = Math.cos(a);
+    const cy = Math.sin(a);
+    const Y = cy * cp;
+    const z1 = -cy * sp;
+    const X = cx * ct - z1 * st;
+    const Z = cx * st + z1 * ct;
+    return [Math.atan2(X, Z) * DEG, Math.asin(clamp(Y, -1, 1)) * DEG];
+  };
+  return Object.assign(pr, {limb, th, turn});
+}
+
+/** The visible outline of the bare face: for each latitude, its leftmost and rightmost visible points. */
+function faceOutline(pr: Projector): V[] {
+  const right: V3[] = [];
+  const left: V3[] = [];
+  const thd = pr.th * DEG;
+  const rows = 44;
+  for (let k = 0; k <= rows; k++) {
+    const v = lerp(-27, 58, k / rows);
+    const hw = Math.max(0.01, faceHalf(v));
+    const us: number[] = [];
+    for (let i = 0; i <= 16; i++) us.push(-hw + (2 * hw * i) / 16);
+    for (const lu of [90 - thd, -90 - thd]) if (lu > -hw && lu < hw) us.push(lu);
+    let lo: V3 | null = null;
+    let hi: V3 | null = null;
+    for (const u of us) {
+      const p = pr(u, v, relief(u, v));
+      if (p[2] < -0.5) continue;
+      if (!lo || p[0] < lo[0]) lo = p;
+      if (!hi || p[0] > hi[0]) hi = p;
+    }
+    if (lo && hi) {
+      left.push(lo);
+      right.push(hi);
+    }
+  }
+  return right.concat(left.reverse()).map((p): V => [p[0], p[1]]);
+}
+
+/** The silhouette of the furry head, as a dense contour with its fur depth. */
+function headSilhouette(pr: Projector, furScale = 1): Array<{a: number; u: number; v: number; depth: number}> {
+  const out: Array<{a: number; u: number; v: number; depth: number}> = [];
+  const N = 96;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const [u, v] = pr.limb(a);
+    const depth = HEAD.FUR * furScale * furDepth(u, v) * (1 - faceMask(u, v));
+    out.push({a, u, v, depth});
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ parts
+
+function headEar(pr: Projector, side: number, ex: Face): {z: number; svg: string; at: V} {
+  // The ear sits at eye level on the side of the skull and faces a little forward.
+  const u = side * 84;
+  const v = 1;
+  const root = pr(u, v, 0, HEAD.R * 0.97);
+  const th = pr.th;
+  const faceOn = Math.cos((u - side * 30) * RAD + th);
+  const outX = Math.sin(u * RAD + th);
+  if (faceOn < -0.05 && root[2] < 0) return {z: root[2], svg: '', at: [root[0], root[1]]};
+  const w = 54 * clamp(0.4 + 0.6 * Math.max(Math.abs(outX) * 0.9, faceOn), 0.4, 1.05);
+  const cx = root[0] + Math.sign(outX || side) * 24 * Math.abs(outX) - Math.sin(th) * 12;
+  const flat = ex.ears;
+  const cy = root[1] - 4 + flat * 4;
+  const sx = (w / 54) * (side < 0 ? -1 : 1) * (outX < -0.05 && side > 0 ? -1 : 1);
+  const r = (side < 0 ? 1 : -1) * flat * 14;
+  // The ear, drawn facing +x: a rounded shell with a slight point at the upper back.
+  const shell = spline([[-16, -30], [4, -36], [22, -30, 0.7], [27, -14], [25, 6], [16, 26], [2, 33], [-12, 26], [-18, 6]]);
+  const inner = spline([[-8, -20], [6, -25], [17, -16], [17, 2], [9, 18], [-2, 22], [-8, 10]]);
+  let s = `<g transform="translate(${fx(cx)} ${fx(cy)}) rotate(${fx(r)}) scale(${fx(sx)} 1)">`;
+  s += `<path d="${shell}" fill="${SKIN.ear}" stroke="#B67165" stroke-width="2.6" stroke-linejoin="round"/>`;
+  s += glow([5, -12], 20, 22, SKIN.light, 0.75);
+  s += `<path d="${inner}" fill="${SKIN.earIn}"/>`;
+  s += glow([3, 2], 11, 15, '#B9695F', 0.6);
+  s += `<path d="M-6,-14 Q10,-22 14,-6 Q16,8 6,16" fill="none" stroke="#B0645A" stroke-width="2" stroke-linecap="round" opacity="0.7"/>`;
+  s += `<path d="M18,-24 Q26,-12 23,4" fill="none" stroke="#F7D4C8" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>`;
+  s += `</g>`;
+  return {z: root[2], svg: s, at: [cx, cy]};
+}
+
+/** Fine strands across the edge of the bare face, so skin blends into fur. */
+function faceFringe(pr: Projector, seed: string): string {
+  let dark = '';
+  let cream = '';
+  let i = 0;
+  for (let side = -1; side <= 1; side += 2) {
+    for (let k = 0; k <= 16; k++) {
+      i++;
+      const v = lerp(-24, 6, k / 16) + srnd(i, seed) * 1.2;
+      const hw = faceHalf(v);
+      if (hw < 4) continue;
+      const up = smooth(-6, -22, v);
+      const du = side * ((1 - up) * 9 + up * 3.5);
+      const dv = -up * 9 + (1 - up) * 2 + smooth(30, 55, v) * 3;
+      const u = side * hw;
+      const b = pr(u - du * 0.45, v - dv * 0.45, relief(u, v) * 0.6, HEAD.R + 1);
+      if (b[2] < 14) continue;
+      const t = pr(u + du * (0.8 + 0.5 * rnd(i, `${seed}1`)), v + dv * (0.8 + 0.4 * rnd(i, `${seed}2`)), 0, HEAD.R + HEAD.FUR * 0.4);
+      const d = strandD([b[0], b[1]], [t[0], t[1]], 2.4 + 1.4 * rnd(i, `${seed}3`), srnd(i, `${seed}4`) * 0.16);
+      if (v > 2) cream += d;
+      else dark += d;
+    }
+  }
+  // Along the hairline's arc: fine, uneven hairs fanning up and out from a parting at the widow's peak.
+  for (let k = 0; k <= 26; k++) {
+    i++;
+    const u = lerp(-38, 38, k / 26) + srnd(i, seed) * 1.6;
+    const v = -27 + 10 * Math.pow(Math.abs(u) / 44, 2);
+    const b = pr(u, v + 1.5 + 1.5 * rnd(i, `${seed}5`), relief(u, v) * 0.5, HEAD.R + 1);
+    if (b[2] < 14) continue;
+    const lv = 4 + 6 * rnd(i, `${seed}1`);
+    const t = pr(u * 1.04 + Math.sign(u) * (1.5 + 2 * rnd(i, `${seed}6`)), v - lv, 0, HEAD.R + HEAD.FUR * 0.35);
+    dark += strandD([b[0], b[1]], [t[0], t[1]], 2.2 + 1.3 * rnd(i, `${seed}3`), srnd(i, `${seed}4`) * 0.2);
+  }
+  return `<path d="${dark}" fill="${FUR.light}" opacity="0.8"/><path d="${cream}" fill="${FUR.cream}" opacity="0.85"/>`;
+}
+
+/** Locks of fur on the crown, temples and back of the head, following the coat's flow away from the face; kept inside the head's outline. */
+function headTexture(pr: Projector, seed: string, sway: V, outline: readonly V[]): string {
+  let dark = '';
+  let light = '';
+  let i = 0;
+  for (let row = 0; row < 8; row++) {
+    const v = lerp(-80, 62, row / 7);
+    const count = Math.round(lerp(5, 13, Math.cos(v * RAD)));
+    for (let c = 0; c < count; c++) {
+      i++;
+      const u = lerp(-165, 165, (c + 0.5) / count) + srnd(i, seed) * 10 + (row % 2) * 9;
+      const vv = v + srnd(i, `${seed}1`) * 6;
+      if (faceHalf(vv) + 14 > Math.abs(u) && vv > -34 && vv < 64) continue;
+      const depth = furDepth(u, vv);
+      const b = pr(u, vv, 0, HEAD.R + HEAD.FUR * 0.3 * depth);
+      if (b[2] < 26) continue;
+      const fu = Math.sign(u) * (7 + 4 * rnd(i, `${seed}2`));
+      const fv = vv < -28 ? -7 - 3 * rnd(i, `${seed}3`) : 5 + 4 * rnd(i, `${seed}3`);
+      const t = pr(u + fu, vv + fv, 0, HEAD.R + HEAD.FUR * 0.75 * depth);
+      const dir = add(sub(t, b), mul(sway, 0.15));
+      const L = len(sub(t, b)) * (2.1 + 0.6 * rnd(i, `${seed}4`));
+      // The texture lies on the head: a lock that would reach past its outline is left out.
+      if (!insidePoly(add([b[0], b[1]], mul(unit(dir), L * 1.15)), outline)) continue;
+      const d = lock([b[0], b[1]], dir, L, 2, 2.6, `${seed}${i}`, 10, srnd(i, `${seed}5`) * 0.2);
+      if (rnd(i, `${seed}6`) < 0.5) dark += d;
+      else light += d;
+    }
+  }
+  return `<path d="${dark}" fill="${FUR.root}" opacity="0.16"/><path d="${light}" fill="${FUR.tip}" opacity="0.26"/>`;
+}
+
+/**
+ * The cheek ruffs and chin fluff: fuller, lighter fur that frames the face into a soft heart. Cream by the face,
+ * fading into the head's own fur toward the outside (rings of falling opacity round the face's middle).
+ */
+function cheekRuffs(pr: Projector, seed: string, sway: V, lod: number): string {
+  let s = '';
+  const R = HEAD.R;
+  const fc = pr(0, 18, relief(0, 18));
+  const centre: V = [fc[0], fc[1]];
+  const build = (pts: Array<[number, number, number]>, key: string, inner: (t: number) => number): string => {
+    const proj = pts.map(([u, v, k]) => pr(u, v, k < 0.05 ? relief(u, v) * 0.5 : 0, R + HEAD.FUR * k));
+    const vis = proj.filter((p) => p[2] > 6).length / proj.length;
+    if (vis < 0.35) return '';
+    const c: V[] = proj.map((p) => [p[0] + sway[0] * 0.3, p[1] + sway[1] * 0.3]);
+    let far = 1;
+    for (const p of c) far = Math.max(far, len(sub(p, centre)));
+    // The ruff's body: rings round the face, opaque near it and fading outward.
+    const dense = c;
+    let body = '';
+    for (const [share, alpha] of [
+      [0.95, 0.28],
+      [0.86, 0.32],
+      [0.76, 0.42],
+      [0.62, 0.75],
+    ] as const) {
+      const cut = clipConvex(dense, ellipsePts(centre[0], centre[1], far * share, far * share, 40));
+      if (cut.length >= 3) body += `<path d="${polyD(cut)}" fill="${FUR.cream}" opacity="${alpha}"/>`;
+    }
+    // Its edge: fine strands, cream by the face, and none where the ruff has turned away.
+    const strands = furShape(c, {
+      seed: `${seed}${key}`,
+      fill: 'none',
+      deep: null,
+      tip: '#EFE3D1',
+      gap: 4.6,
+      len: 18,
+      width: 3.8,
+      clump: 2,
+      spread: 12,
+      bend: 0.16,
+      vary: 0.3,
+      per: 4,
+      litAlpha: 0.25,
+      strandFill: FUR.cream,
+      strandAlpha: 0.6,
+      lod: Math.min(lod, 1.3),
+      lenAt: (t) => {
+        const q = proj[Math.floor(t * proj.length) % proj.length]!;
+        return q[2] < 4 ? 0 : inner(t);
+      },
+      flow: () => [0, 0.35],
+    });
+    return body + strands;
+  };
+  for (let side = -1; side <= 1; side += 2) {
+    const pts: Array<[number, number, number]> = [];
+    for (let v = 0; v <= 50; v += 5) pts.push([side * (faceHalf(v) - 1), v, 0.02]);
+    pts.push([side * 14, 57, 0.15]);
+    pts.push([side * 30, 62, 0.55]);
+    for (let v = 50; v >= 2; v -= 6) pts.push([side * (faceHalf(v) + 24 + 6 * Math.sin(v * 0.11)), v + 4, 0.6]);
+    pts.push([side * (faceHalf(0) + 12), -3, 0.3]);
+    if (side < 0) pts.reverse();
+    s += build(pts, side < 0 ? 'L' : 'R', (t) => 0.5 + 0.6 * smooth(0.25, 0.5, t));
+  }
+  const chin: Array<[number, number, number]> = [];
+  for (let u = -26; u <= 26; u += 6.5) chin.push([u, 53 + 4 * (1 - Math.abs(u) / 26), 0.05]);
+  for (let u = 30; u >= -30; u -= 7.5) chin.push([u, 64 + 3 * (1 - Math.abs(u) / 30), 0.6]);
+  s += build(chin, 'C', (t) => (t < 0.45 ? 0.35 : 0.9));
+  return s;
+}
+
+/** One eye: socket shading, the opening, an iris with depth, the lid's shadow, catchlights, lid lines. */
+function headEye(pr: Projector, side: number, ex: Face, look: {x: number; y: number}, lid: number): string {
+  const u = side * HEAD.EYE_U;
+  const v = HEAD.EYE_V;
+  const c = pr(u, v, relief(u, v));
+  const th = pr.th;
+  let k = Math.cos(u * 0.62 * RAD + th);
+  const near = side * pr.turn <= 0;
+  if (near) k = Math.max(k, 0.44 * smooth(-0.2, 0.25, c[2] / HEAD.R));
+  if (k < 0.06 || c[2] < 4) return '';
+  const R = HEAD.EYE_R;
+  const rx = R * k;
+  const ry = R * 1.02;
+  const blink = clamp01(lid);
+  // The lower lid: round at 0; rising, an upward arc (a smiling squint). The upper lid: always an arch; only a blink
+  // lowers it past the middle.
+  const b = clamp(ex.bottom, 0, 1.4);
+  const sq = Math.pow(clamp01(b / 1.25), 1.3);
+  const top = lerp(ex.top - 0.06 * sq, -0.62, blink);
+  const bot = (1 - 1.95 * sq) * (1 - 0.1 * blink);
+  const cx = c[0];
+  const cy = c[1];
+  const K = 0.5523;
+  const cornerY = cy + ry * (0.04 - 0.16 * sq);
+  const L: V = [cx - rx, cornerY];
+  const Rr: V = [cx + rx, cornerY];
+  const tY = cy - ry * top;
+  const bY = cy + ry * bot;
+  const upperD =
+    `M${P(L)}C${fx(L[0])},${fx(cornerY + K * (tY - cornerY))} ${fx(cx - K * rx)},${fx(tY)} ${fx(cx)},${fx(tY)}` +
+    `C${fx(cx + K * rx)},${fx(tY)} ${fx(Rr[0])},${fx(cornerY + K * (tY - cornerY))} ${P(Rr)}`;
+  const openD =
+    upperD +
+    `C${fx(Rr[0])},${fx(cornerY + K * (bY - cornerY))} ${fx(cx + K * rx)},${fx(bY)} ${fx(cx)},${fx(bY)}` +
+    `C${fx(cx - K * rx)},${fx(bY)} ${fx(L[0])},${fx(cornerY + K * (bY - cornerY))} ${P(L)}Z`;
+  // The two lids as functions of x: the opening is what lies between them.
+  const lidCurve = (y: number): V[] =>
+    bezierPts(L, [L[0], cornerY + K * (y - cornerY)], [cx - K * rx, y], [cx, y], 12).concat(bezierPts([cx, y], [cx + K * rx, y], [Rr[0], cornerY + K * (y - cornerY)], Rr, 12).slice(1));
+  const upper = asFx(lidCurve(tY));
+  const lower = asFx(lidCurve(bY));
+  let s = '';
+  // The socket: a faint rosy hollow round the eye (kept the face's pink: dark sockets read as unwell).
+  s += glow([cx, cy - 1], rx * 1.55 + 4, ry * 1.45, '#D28C82', 0.16);
+  s += glow([cx, cy + ry * 1.05], rx * 1.2, ry * 0.5, '#D3887D', 0.1);
+  const closed = top <= -0.35 || bY <= tY + ry * 0.1;
+  if (!closed) {
+    const ix = cx + clamp(look.x, -1, 1) * rx * 0.36;
+    const iy = cy + clamp(look.y, -1, 1) * ry * 0.26;
+    const ri = ry * 0.84;
+    const rix = ri * k;
+    const pupil = ri * 0.43 * ex.pupil;
+    const inside = (poly: V[]): string => bandClip(poly, upper, lower);
+    s += `<path d="${openD}" fill="${EYE.ball}"/>`;
+    // The iris: rings from a dark edge through amber and the warm brown to the pupil, lit from below and to the right.
+    const focus: V = [ix + rix * 0.2, iy + ri * 0.44];
+    let iris = '';
+    for (const [share, color] of [
+      [1, '#2A160C'],
+      [0.93, EYE.amber],
+      [0.85, '#A36A35'],
+      [0.77, EYE.rim],
+      [0.66, '#6B4222'],
+      [0.55, EYE.iris],
+      [0.44, '#2A1710'],
+    ] as const) {
+      const at = [lerp(focus[0], ix, share), lerp(focus[1], iy, share)] as V;
+      const d = inside(ellipsePts(at[0], at[1], rix * share, ri * share, 28));
+      if (d) iris += `<path d="${d}" fill="${color}"/>`;
+    }
+    s += iris;
+    const pd = inside(ellipsePts(ix, iy, pupil * k, pupil, 24));
+    if (pd) s += `<path d="${pd}" fill="${EYE.pupil}"/>`;
+    // The upper lid's shadow on the eye, deepest under the lid.
+    const box: V[] = [
+      [cx - rx - 2, cy - ry - 4],
+      [cx + rx + 2, cy - ry - 4],
+      [cx + rx + 2, cy + ry + 4],
+      [cx - rx - 2, cy + ry + 4],
+    ];
+    const depth = cy + ry * 0.35 - tY;
+    for (const [share, alpha] of [
+      [1, 0.1],
+      [0.62, 0.16],
+      [0.32, 0.3],
+    ] as const) {
+      const shadowBottom = upper.map((p): V => [p[0], p[1] + depth * share]);
+      const d = bandClip(box, upper, asFx(shadowBottom.map((p): V => [p[0], Math.min(p[1], lowerAt(lower, p[0]))])));
+      if (d) s += `<path d="${d}" fill="#000000" opacity="${alpha}"/>`;
+    }
+    // Catchlights: a soft window up and to the light, a small spark, a bounce below.
+    const shine = inside(ellipsePts(ix - rix * 0.34, iy - ri * 0.38, ri * 0.27 * k + 0.6, ri * 0.22, 18, -20));
+    if (shine) s += `<path d="${shine}" fill="#FFFFFF" opacity="0.95"/>`;
+    const spark = inside(ellipsePts(ix - rix * 0.06, iy - ri * 0.52, ri * 0.07, ri * 0.07, 10));
+    if (spark) s += `<path d="${spark}" fill="#FFFFFF" opacity="0.8"/>`;
+    const bounce = inside(ellipsePts(ix + rix * 0.36, iy + ri * 0.36, ri * 0.1 * k + 0.4, ri * 0.08, 10));
+    if (bounce) s += `<path d="${bounce}" fill="#FFE9D2" opacity="0.7"/>`;
+    // The wet line of the lower lid.
+    const wl = (y: number): number => cornerY + 0.86 * (y - cornerY);
+    if (bY > tY + ry * 0.4) s += `<path d="M${fx(cx - rx * 0.8)},${fx(wl(cornerY + ry * 0.3 * bot))} Q${fx(cx)},${fx(bY + (bot > 0 ? -1 : 1))} ${fx(cx + rx * 0.8)},${fx(wl(cornerY + ry * 0.3 * bot))}" fill="none" stroke="#F3D3CC" stroke-width="1.8" opacity="0.5"/>`;
+    // The upper lid's edge (an arch, never flat), and its fold above.
+    s += `<path d="${upperD}" fill="none" stroke="${EYE.lid}" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="M${fx(cx - rx * 0.92)},${fx(tY + ry * 0.12)} Q${fx(cx)},${fx(tY - ry * 0.44)} ${fx(cx + rx * 0.92)},${fx(tY + ry * 0.12)}" fill="none" stroke="#B96E63" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>`;
+    // The lower lid's edge; risen in a smile, the cheek bunches up under it in a soft crease.
+    s += `<path d="M${fx(cx - rx * 0.86)},${fx(lerp(cornerY, bY, 0.55))} Q${fx(cx)},${fx(bY + 2.5)} ${fx(cx + rx * 0.86)},${fx(lerp(cornerY, bY, 0.55))}" fill="none" stroke="#A65D53" stroke-width="2" stroke-linecap="round" opacity="${fx(0.45 + 0.3 * sq)}"/>`;
+    if (sq > 0.05) s += `<path d="M${fx(cx - rx * 0.95)},${fx(cornerY + ry * 0.42)} Q${fx(cx)},${fx(bY + ry * 0.5)} ${fx(cx + rx * 0.95)},${fx(cornerY + ry * 0.42)}" fill="none" stroke="#C27B70" stroke-width="2.4" stroke-linecap="round" opacity="${fx(0.55 * Math.min(1, sq * 1.6))}"/>`;
+  } else {
+    // Shut by a blink: a soft downward curve, the lashes' line.
+    s += `<path d="M${fx(cx - rx)},${fx(cy + ry * 0.05)} Q${fx(cx)},${fx(cy + ry * 0.42)} ${fx(cx + rx)},${fx(cy + ry * 0.05)}" fill="none" stroke="${EYE.lid}" stroke-width="5" stroke-linecap="round"/>`;
+    s += `<path d="M${fx(cx - rx * 0.7)},${fx(cy - ry * 0.45)} Q${fx(cx)},${fx(cy - ry * 0.75)} ${fx(cx + rx * 0.7)},${fx(cy - ry * 0.45)}" fill="none" stroke="#B96E63" stroke-width="2" stroke-linecap="round" opacity="0.5"/>`;
+  }
+  // The crease under the eye.
+  s += `<path d="M${fx(cx - rx * 0.75)},${fx(cy + ry * 1.3)} Q${fx(cx)},${fx(cy + ry * 1.52)} ${fx(cx + rx * 0.7)},${fx(cy + ry * 1.27)}" fill="none" stroke="#C47E73" stroke-width="1.6" stroke-linecap="round" opacity="0.4"/>`;
+  return s;
+}
+const lowerAt = (lower: readonly V[], x: number): number => {
+  let best = lower[0]!;
+  for (const p of lower) if (Math.abs(p[0] - x) < Math.abs(best[0] - x)) best = p;
+  return best[1];
+};
+
+/** The brows: a soft ridge of lit skin, and over it a short fringe of darker fur that does most of the acting. */
+function headBrows(pr: Projector, ex: Face): string {
+  let s = '';
+  let strands = '';
+  let tips = '';
+  const knit = ex.knit;
+  const worry = ex.worry;
+  for (let side = -1; side <= 1; side += 2) {
+    // Fuller and with a wider range than the reference sheet's, so that the brows act at phone size. A curious look
+    // lifts the brow on the side he turns to and lowers the other a little.
+    const raise = ex.brow + ex.asym * (side * (pr.turn >= 0 ? 1 : -1) > 0 ? 0.45 : -0.2);
+    const uv: V[] = [
+      [side * (7.5 + 4.5 * knit), -12 - raise * 10 + knit * 7 - worry * 11],
+      [side * 18.5, -16.5 - raise * 11 + knit * 2.5 - worry * 3],
+      [side * 31, -11.5 - raise * 8.5 - knit * 1.6 + worry * 4.5],
+    ];
+    const q = uv.map(([u, v]) => pr(u, v, relief(u, v) + 2));
+    if (q[0]![2] < 8 || q[1]![2] < 8) continue;
+    const outerSeen = q[2]![2] > 4;
+    const ctrl: V = [2 * q[1]![0] - (q[0]![0] + q[2]![0]) / 2, 2 * q[1]![1] - (q[0]![1] + q[2]![1]) / 2];
+    const end = outerSeen ? q[2]! : q[1]!;
+    const at = (t: number): V => {
+      const a = (1 - t) * (1 - t);
+      const b2 = 2 * t * (1 - t);
+      const c2 = t * t;
+      return [a * q[0]![0] + b2 * ctrl[0] + c2 * end[0], a * q[0]![1] + b2 * ctrl[1] + c2 * end[1]];
+    };
+    const N = 8;
+    const top: V[] = [];
+    const bot: V[] = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const p = at(t);
+      const d = unit(sub(at(Math.min(1, t + 0.05)), at(Math.max(0, t - 0.05))));
+      let n = perp(d);
+      if (n[1] > 0) n = mul(n, -1);
+      const th = lerp(16, 7, Math.pow(t, 1.1)) * (0.88 + 0.12 * Math.sin(Math.PI * t));
+      top.push(add(p, mul(n, th * 0.55)));
+      bot.push(add(p, mul(n, -th * 0.45)));
+      if (i < N) {
+        const dirH = unit(add(mul(d, 0.9), mul(n, 0.75)));
+        const r0 = add(p, mul(n, -th * 0.3));
+        strands += strandD(r0, add(r0, mul(dirH, 10 + 3 * rnd(i, `brow${side}`))), 3.6, srnd(i, `browc${side}`) * 0.18);
+        if (i % 2 === 0) tips += strandD(add(p, mul(n, th * 0.1)), add(p, add(mul(dirH, 8), mul(n, th * 0.45))), 2.2, 0.1);
+      }
+    }
+    s += glow([q[1]![0], q[1]![1] + 11], Math.abs(end[0] - q[0]![0]) * 0.75 + 4, 10, '#FAD8CC', 0.75);
+    s += `<path d="${spline(top.concat(bot.reverse()))}" fill="#5A3F30" opacity="0.97"/>`;
+  }
+  s += `<path d="${strands}" fill="#4E3628" opacity="0.75"/><path d="${tips}" fill="#B89A7E" opacity="0.45"/>`;
+  return s;
+}
+
+/**
+ * The mouth, by shape and opening (the lip sync's), the corners set by the face. Never teeth: for a macaque a
+ * bared-teeth grin is fear.
+ */
+function headMouth(pr: Projector, ex: Face, mouth: {shape: MouthShape; open: number}): string {
+  const c = pr(0, 34.5, relief(0, 34.5));
+  if (c[2] < 4) return '';
+  const cl = pr(-19, 33, relief(-19, 33));
+  const cr = pr(19, 33, relief(19, 33));
+  const hwL = cl[2] > 0 ? c[0] - cl[0] : 4;
+  const hwR = cr[2] > 0 ? cr[0] - c[0] : 4;
+  const open = clamp01(mouth.open);
+  const shape = mouth.shape;
+  const smile = ex.smile;
+  const cx = c[0];
+  const cy = c[1];
+  const span = hwL + hwR;
+  let s = '';
+  const up = smile * (smile < 0 ? 13 : 7);
+  const lipLine = (y0: number, curve: number): string =>
+    `M${fx(cx - hwL)},${fx(y0 - up)} Q${fx(cx - hwL * 0.45)},${fx(y0 + curve)} ${fx(cx)},${fx(y0 + curve * 0.9)} Q${fx(cx + hwR * 0.45)},${fx(y0 + curve)} ${fx(cx + hwR)},${fx(y0 - up)}`;
+  // The upper lip's soft shadow (a long upper lip, a big gap to the nose).
+  s += glow([cx, cy - 10], span * 0.42, 7, '#C77B70', 0.25);
+  if (shape === 'closed' || shape === 'smile' || open < 0.08) {
+    s += `<path d="${lipLine(cy, 3 + smile * 1.5)}" fill="none" stroke="#7B3D37" stroke-width="4.6" stroke-linecap="round"/>`;
+    s += `<path d="M${fx(cx - hwL * 0.5)},${fx(cy + 8)} Q${fx(cx)},${fx(cy + 12)} ${fx(cx + hwR * 0.5)},${fx(cy + 8)}" fill="none" stroke="#F5C6BA" stroke-width="3" stroke-linecap="round" opacity="0.75"/>`;
+    if (smile > 0.3) {
+      const a = fx(Math.min(0.75, 0.3 + 0.4 * smile));
+      s += `<path d="M${fx(cx - hwL - 4)},${fx(cy - up - 4)} q-3,4 0,8" fill="none" stroke="#B5685E" stroke-width="2.2" stroke-linecap="round" opacity="${a}"/>`;
+      s += `<path d="M${fx(cx + hwR + 4)},${fx(cy - up - 4)} q3,4 0,8" fill="none" stroke="#B5685E" stroke-width="2.2" stroke-linecap="round" opacity="${a}"/>`;
+    }
+    return s;
+  }
+  // An open mouth: dark inside, tongue low, lips round the edge.
+  let w: number;
+  let h: number;
+  if (shape === 'oo') {
+    w = span * 0.24;
+    h = 10 + 22 * open;
+  } else if (shape === 'ee') {
+    w = span * 0.44;
+    h = 5 + 13 * open;
+  } else if (shape === 'half') {
+    w = span * 0.34;
+    h = 7 + 22 * open;
+  } else {
+    w = span * 0.4;
+    h = 12 + 40 * open;
+  }
+  const mx = cx + (hwR - hwL) * 0.25;
+  const top = cy - 4 - (shape === 'oo' ? 3 : 0);
+  const bot = top + h;
+  const lift = smile * 3;
+  const cornerY = top + h * 0.35 - lift;
+  const tl: V = [mx - w, cornerY];
+  const tr: V = [mx + w, cornerY];
+  const d =
+    `M${P(tl)}` +
+    `C${fx(mx - w * 0.8)},${fx(top - 1)} ${fx(mx - w * 0.4)},${fx(top - 1.5)} ${fx(mx)},${fx(top)}` +
+    `C${fx(mx + w * 0.4)},${fx(top - 1.5)} ${fx(mx + w * 0.8)},${fx(top - 1)} ${P(tr)}` +
+    `C${fx(mx + w)},${fx(bot)} ${fx(mx + w * 0.45)},${fx(bot + 1)} ${fx(mx)},${fx(bot + 1)}` +
+    `C${fx(mx - w * 0.45)},${fx(bot + 1)} ${fx(mx - w)},${fx(bot)} ${P(tl)}Z`;
+  const upper = asFx(bezierPts(tl, [mx - w * 0.8, top - 1], [mx - w * 0.4, top - 1.5], [mx, top], 10).concat(bezierPts([mx, top], [mx + w * 0.4, top - 1.5], [mx + w * 0.8, top - 1], tr, 10).slice(1)));
+  const lower = asFx(bezierPts(tr, [mx + w, bot], [mx + w * 0.45, bot + 1], [mx, bot + 1], 10).concat(bezierPts([mx, bot + 1], [mx - w * 0.45, bot + 1], [mx - w, bot], tl, 10).slice(1)));
+  s += `<path d="${d}" fill="${SKIN.mouth}"/>`;
+  const tongue = bandClip(ellipsePts(mx, bot + 1 - h * 0.1, w * 0.7, h * 0.34 + 1, 24), upper, lower);
+  if (tongue) s += `<path d="${tongue}" fill="${SKIN.tongue}"/>`;
+  const wet = bandClip(ellipsePts(mx - w * 0.15, bot - h * 0.22, w * 0.25, h * 0.1 + 0.5, 16), upper, lower);
+  if (wet) s += `<path d="${wet}" fill="#E9929A" opacity="0.55"/>`;
+  const roof = bandClip(ellipsePts(mx, top - 1, w * 1.1, h * 0.2 + 1, 24), upper, lower);
+  if (roof) s += `<path d="${roof}" fill="#2A1012" opacity="0.6"/>`;
+  const lw = shape === 'oo' ? 5.4 : 3.6;
+  s += `<path d="${d}" fill="none" stroke="${SKIN.lip}" stroke-width="${lw}" stroke-linejoin="round"/>`;
+  s += `<path d="M${fx(mx - w * 0.55)},${fx(bot + 4.5)} Q${fx(mx)},${fx(bot + 8)} ${fx(mx + w * 0.55)},${fx(bot + 4.5)}" fill="none" stroke="#F5C6BA" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>`;
+  if (smile > 0.45) {
+    // Dimples of the cheeks at the corners.
+    s += `<path d="M${fx(mx - w - 5)},${fx(cornerY - 5)} q-3,5 1,10 M${fx(mx + w + 5)},${fx(cornerY - 5)} q3,5 -1,10" fill="none" stroke="#B5685E" stroke-width="2.2" stroke-linecap="round" opacity="${fx(0.6 * smooth(0.45, 0.9, smile))}"/>`;
+  }
+  return s;
+}
+
+/** The nose: a small flat pad with two narrow, close-set slits pointing down and forward. */
+function headNose(pr: Projector): string {
+  const c = pr(0, 20, relief(0, 20));
+  if (c[2] < 2) return '';
+  let s = glow([c[0], c[1] - 7], 12, 8, '#F7D0C4', 0.7);
+  for (let side = -1; side <= 1; side += 2) {
+    const a = pr(side * 2.6, 19, relief(side * 2.6, 19));
+    const b = pr(side * 5.6, 22.5, relief(side * 5.6, 22.5));
+    if (a[2] < 2) continue;
+    s += `<path d="M${P(a)} Q${fx((a[0] + b[0]) / 2 + side * 0.5)},${fx((a[1] + b[1]) / 2 - 1)} ${P(b)}" fill="none" stroke="#6B3631" stroke-width="3.4" stroke-linecap="round"/>`;
+  }
+  return s;
+}
+
+// ------------------------------------------------------------------------------------------------ the head
+
+/**
+ * The doctor's head, in head-local coordinates, in two layers: the back (the far ear, the furry head, the crown and
+ * the shades up on it) and the front (the bare face, its ruffs and features, the near ear). A hand raised beside his
+ * head goes between them: over the fur at the side of his head, never over his face.
+ */
+export function drawHead(h: HeadPose): {back: string; front: string} {
+  const ex = h.face;
+  const mouth = h.mouth;
+  const open = clamp01(mouth.open) * (mouth.shape === 'closed' || mouth.shape === 'smile' ? 0 : 1);
+  const jaw = open * ({oo: 10, ee: 5, half: 11, open: 17}[mouth.shape as 'oo' | 'ee' | 'half' | 'open'] ?? 17);
+  const pr = headProjector(clamp(h.turn, -1, 1), h.nod, jaw);
+  const sway = h.sway;
+  const seed = 'dr-head';
+  const R = HEAD.R;
+  const lod = h.lod;
+  let back = '';
+
+  // Ears: the far one behind the head, the near one in front (with fur over its root).
+  const earL = headEar(pr, -1, ex);
+  const earR = headEar(pr, 1, ex);
+  const front = [earL, earR].filter((e) => e.svg && e.z > 0.32 * R);
+  const behind = [earL, earR].filter((e) => e.svg && e.z <= 0.32 * R);
+  for (const e of behind) back += e.svg;
+
+  // The furry head: a coat round the skull (none on the face), strands over its edge, light from the upper left.
+  const sil = headSilhouette(pr);
+  const contour: V[] = sil.filter((_, i) => i % 2 === 0).map((p): V => [Math.cos(p.a) * (R + p.depth * 0.55), Math.sin(p.a) * (R + p.depth * 0.55) - HEAD.HC]);
+  const outline = hull(contour);
+  const depthAt = (t: number): number => sil[Math.round(t * sil.length) % sil.length]!.depth;
+  const fc = pr(0, 12, 0);
+  const shading =
+    rings([fc[0] * 0.8, fc[1] + 14], R * 1.42, [
+      [1, FUR.root],
+      [0.84, FUR.deep],
+      [0.6, FUR.mid],
+      [0.36, FUR.tip],
+      [0, FUR.cream],
+    ], outline, 22) +
+    glow([-R * 0.55, -HEAD.HC - R * 0.6], R * 0.95, R * 0.72, '#F6E8D6', 0.5, -25, outline) +
+    glow([R * 0.7, -HEAD.HC + R * 0.5], R * 0.95, R * 0.72, '#3E2C22', 0.4, -25, outline) +
+    headTexture(pr, seed, sway, contour);
+  back += furShape(contour, {
+    seed: `${seed}c`,
+    fill: FUR.root,
+    strandFill: FUR.deep,
+    deep: FUR.root,
+    tip: FUR.tip,
+    gap: 7.5,
+    len: HEAD.FUR * 0.82,
+    width: 5.4,
+    spread: 7,
+    bend: 0.16,
+    clump: 3,
+    vary: 0.22,
+    curl: 0,
+    lod,
+    lenAt: (t) => clamp01(depthAt(t) / HEAD.FUR - 0.05) * (0.85 + 0.3 * clamp01(depthAt(t) / HEAD.FUR - 1)),
+    flow: () => [sway[0] * 0.012, 0.42 + sway[1] * 0.012],
+    litAlpha: 0.65,
+    shading,
+  });
+  back += drawCrown(pr, h, sway);
+
+  // The bare face: skin modelled with soft spots of colour, then fine hairs growing across its edge.
+  const faceOutlinePts = faceOutline(pr);
+  const faceD = spline(faceOutlinePts);
+  const faceHull = hull(faceOutlinePts);
+  const nose = pr(0, 18, relief(0, 18));
+  let s = `<path d="${faceD}" fill="#DC9A8C"/>`;
+  s += rings([nose[0], nose[1] - 10], 120, [
+    [1, '#DC9A8C'],
+    [0.55, SKIN.face],
+    [0, '#F0BCAE'],
+  ], faceHull, 8);
+  const brow = pr(0, -12, relief(0, -12));
+  const muz = pr(0, 30, relief(0, 30));
+  s += glow([brow[0] - 16, brow[1] - 12], 72, 26, '#FCE0D6', 0.75, 0, faceHull);
+  s += glow([muz[0] - 6, muz[1] - 4], 44, 30, '#F7CCBF', 0.65, 0, faceHull);
+  // The cheeks: rosy, rosier as he smiles.
+  for (const sd of [-1, 1]) {
+    const ck = pr(sd * 31, 19, relief(sd * 31, 19));
+    if (ck[2] > 10) s += glow([ck[0], ck[1]], 25 * Math.max(0.3, ck[2] / R), 17, '#E08A7F', 0.36 + 0.3 * ex.blush, 0, faceHull);
+  }
+  const hl = pr(0, -24, relief(0, -24));
+  s += glow([hl[0], hl[1] - 4], 80, 12, FUR.light, 0.55, 0, faceHull);
+  const shade = pr(36, 30, 0);
+  s += glow([shade[0] + 18, shade[1] + 8], 70, 70, '#A85F55', 0.32, 0, faceHull);
+  const under = pr(0, 54, relief(0, 54));
+  s += glow([under[0], under[1] + 8], 46, 14, '#B4685E', 0.4, 0, faceHull);
+  s += faceFringe(pr, `${seed}f`);
+  s += cheekRuffs(pr, `${seed}r`, sway, lod);
+  // Widow's peak: the forehead fur dips into the hairline.
+  const wp = pr(0, -30, 0, R + 6);
+  const wpt = pr(0, -20, relief(0, -20), R + 4);
+  if (wp[2] > 10) s += `<path d="${lock([wp[0], wp[1]], sub(wpt, wp), len(sub(wpt, wp)), 5, 3.6, 'wp', 30, 0)}" fill="${FUR.light}"/>`;
+
+  // Features.
+  s += headBrows(pr, ex);
+  s += headEye(pr, -1, ex, h.look, h.lid);
+  s += headEye(pr, 1, ex, h.look, h.lid);
+  s += headNose(pr);
+  for (const sd of [-1, 1]) {
+    const a = pr(sd * 7, 23, relief(sd * 7, 23));
+    const b = pr(sd * 15, 31, relief(sd * 15, 31));
+    if (a[2] > 8 && b[2] > 8) s += `<path d="M${P(a)} Q${fx(lerp(a[0], b[0], 0.5) + sd * 3)},${fx(lerp(a[1], b[1], 0.5))} ${P(b)}" fill="none" stroke="#C27B70" stroke-width="1.5" stroke-linecap="round" opacity="${fx(0.35 + 0.25 * clamp01(ex.smile))}"/>`;
+  }
+  if (ex.knit > 0.05) {
+    const m = pr(0, -16, relief(0, -16));
+    s += `<path d="M${fx(m[0] - 6)},${fx(m[1] + 2)} q6,-3 12,0 M${fx(m[0] - 4)},${fx(m[1] - 4)} q4,-2 8,0" fill="none" stroke="#B5695F" stroke-width="1.6" stroke-linecap="round" opacity="${fx(Math.min(0.7, 0.6 * ex.knit))}"/>`;
+  }
+  s += headMouth(pr, ex, mouth);
+  const chin = pr(0, 45, relief(0, 45));
+  if (chin[2] > 6) s += `<path d="M${fx(chin[0] - 9)},${fx(chin[1])} Q${fx(chin[0])},${fx(chin[1] + 4)} ${fx(chin[0] + 9)},${fx(chin[1])}" fill="none" stroke="#C27B70" stroke-width="1.4" stroke-linecap="round" opacity="0.4"/>`;
+
+  // The near ear, over the side fur, its root hidden by a collar of fur.
+  for (const e of front) {
+    s += e.svg;
+    const sideX = e.at[0] < pr(0, 0)[0] ? 1 : -1;
+    let collar = '';
+    for (let i = 0; i < 4; i++) {
+      const b: V = [e.at[0] + sideX * (20 + 4 * rnd(i, 'col')), e.at[1] + lerp(-20, 24, i / 3)];
+      collar += lock(b, [sideX * 0.25, 1], 22, 3, 3.6, `col${i}`, 26, 0.1);
+    }
+    s += `<path d="${collar}" fill="${FUR.light}" opacity="0.9"/>`;
+  }
+  return {back, front: s};
+}
+
+/** The unruly crown (a bed-head of soft locks) and the pixel shades up on it. */
+function drawCrown(pr: Projector, h: HeadPose, sway: V): string {
+  const R = HEAD.R;
+  const t = h.tufts;
+  // [u, v, length, angle, curl]
+  const specs: Array<[number, number, number, number, number]> = [
+    [-16, -63, 34, -30, 0.2],
+    [-5, -73, 42, -10, 0.16],
+    [7, -71, 38, 16, -0.18],
+    [17, -61, 30, 38, -0.2],
+    [-27, -53, 24, -48, 0.16],
+  ];
+  let backD = '';
+  let foreD = '';
+  let tipD = '';
+  specs.forEach(([u, v, l, a, c], i) => {
+    const b = pr(u, v, 0, R + HEAD.FUR * 0.4);
+    if (b[2] < -50) return;
+    const ang = a + (t[i % t.length] ?? 0);
+    const dir: V = [Math.sin(ang * RAD) + sway[0] * 0.01, -Math.cos(ang * RAD) + sway[1] * 0.006];
+    const d = lock([b[0], b[1]], dir, l, 9, 5.4, `crown${i}`, 52, c);
+    if (i % 2) backD += d;
+    else foreD += d;
+    tipD += lock(add([b[0], b[1]], mul(unit(dir), l * 0.25)), dir, l * 0.7, 3, 3.2, `crownt${i}`, 20, c);
+  });
+  let s = `<path d="${backD}" fill="${FUR.deep}"/>`;
+  s += `<path d="${foreD}" fill="${FUR.mid}"/><path d="${tipD}" fill="${FUR.tip}" opacity="0.6"/>`;
+  const sh = clamp01(h.shades);
+  s += drawShades(pr, sh);
+  if (sh < 0.5) {
+    // One small lock over the frame's edge, so the shades sit in the fur.
+    const b = pr(-21, -50, 0, R + HEAD.FUR * 0.55);
+    if (b[2] > 0) s += `<path d="${lock([b[0], b[1]], [-0.35, -1], 24, 4, 3.6, 'crownover', 30, 0.2)}" fill="${FUR.light}" opacity="0.95"/>`;
+  }
+  return s;
+}
+
+/** Black pixel shades: pushed up on the crown (0), down on the eyes (1). */
+function drawShades(pr: Projector, k: number): string {
+  const v = lerp(-50, 2, k);
+  const c = pr(0, v, k > 0.6 ? relief(0, v) * 0.6 + 8 : 6, HEAD.R + lerp(HEAD.FUR * 0.66, 3, smooth(0.35, 0.9, k)));
+  if (c[2] < -60) return '';
+  const th = pr.th;
+  const kx = clamp(Math.cos(th), 0.15, 1) * lerp(0.8, 1, smooth(0.2, 0.9, k));
+  const ky = lerp(0.62, 1, smooth(0.1, 0.9, k));
+  const px = lerp(12, 13.4, smooth(0.3, 0.9, k));
+  const rows: Array<Array<[number, number]>> = [
+    [[0, 24]],
+    [
+      [0, 10],
+      [14, 24],
+    ],
+    [
+      [1, 10],
+      [14, 23],
+    ],
+    [
+      [2, 9],
+      [15, 22],
+    ],
+    [
+      [3, 8],
+      [16, 21],
+    ],
+  ];
+  const W = 24 * px;
+  const H = rows.length * px;
+  let blocks = '';
+  rows.forEach((segs, r) => {
+    for (const sg of segs) blocks += `<rect x="${fx(sg[0] * px - W / 2)}" y="${fx(r * px - H / 2)}" width="${fx((sg[1] - sg[0]) * px + 0.6)}" height="${fx(px + 0.6)}"/>`;
+  });
+  const glints = [
+    [2, 1],
+    [3, 2],
+    [16, 1],
+    [17, 2],
+  ]
+    .map(([gx, gy]) => `<rect x="${fx(gx! * px - W / 2)}" y="${fx(gy! * px - H / 2)}" width="${fx(px)}" height="${fx(px)}"/>`)
+    .join('');
+  const tilt = lerp(-5, 0, k);
+  let s = `<g transform="translate(${fx(c[0])} ${fx(c[1])}) rotate(${fx(tilt)}) scale(${fx(kx)} ${fx(ky)})">`;
+  s += `<g fill="${ACC.shades}">${blocks}</g><g fill="#FFFFFF">${glints}</g>`;
+  s += `<rect x="${fx(-W / 2)}" y="${fx(-H / 2)}" width="${fx(W)}" height="2.4" fill="${ACC.shadesHi}"/>`;
+  s += `</g>`;
+  return s;
+}

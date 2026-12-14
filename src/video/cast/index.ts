@@ -5,9 +5,10 @@
  */
 import type {CastDesignId} from '../../core/brand';
 import {placeholder} from './placeholder';
+import {storybook} from './storybook';
 import type {CastDesign} from './types';
 
-export const CASTS: Record<CastDesignId, CastDesign> = {placeholder};
+export const CASTS: Record<CastDesignId, CastDesign> = {placeholder, storybook};
 
 /** The design of an id. */
 export const castDesign = (id: CastDesignId): CastDesign => CASTS[id];
