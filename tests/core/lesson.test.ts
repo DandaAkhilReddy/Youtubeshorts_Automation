@@ -9,7 +9,7 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS, videoLength} from '../../src/core/format';
-import {CARD_FRAMES, CHAPTER_TAIL_S, LessonTooLongError, chapterMarks, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource} from '../../src/core/lesson';
+import {CARD_FRAMES, CHAPTER_TAIL_S, LessonTooLongError, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource} from '../../src/core/lesson';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {SCENE_ROLES, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTake} from '../../src/core/timing';
@@ -188,6 +188,30 @@ describe('planning a lesson', () => {
     const text = lessonCues(alone).map((cue) => cue.text).join(' ');
     expect(text.match(/tap subscribe/g)).toHaveLength(1);
     expect(text.match(/Subscribe to Doctor Agent Chains/g)).toHaveLength(1);
+  });
+
+  it('lists where each chapter joins its take to something else than the take has there, and only there', () => {
+    const splices = plan.chapters.map((chapter, index) => chapterSplices(chapter, sources[index]!));
+    expect(splices.map((list) => list.map((splice) => splice.why))).toEqual([
+      ['where it leaves out "next", "outro"'],
+      ['where it leaves out "ask"', 'where it leaves out "ask"', 'where it leaves out "next", "outro"'],
+      ['where it leaves out "ask"', 'where it leaves out "ask"'],
+    ]);
+    // Each is where the take is cut: the end of the stretch before what is left out, the start of the one after it.
+    const recap = (storyboard: StoryboardV2): number => storyboard.scenes.findIndex((scene) => scene.role === 'recap');
+    expect(splices[0]![0]!.take).toBe(sources[0]!.plan.placements[recap(MCP)]!.sourceEnd);
+    const ask = MCP.scenes.findIndex((scene) => scene.role === 'subscribe');
+    expect(splices[2]!.map((splice) => splice.take)).toEqual([sources[2]!.plan.placements[ask - 1]!.sourceEnd, sources[2]!.plan.placements[ask + 1]!.sourceStart]);
+    // A Short played whole has none: its own first and last cuts are its Short's.
+    expect(chapterSplices(planLesson([source(MCP)]).chapters[0]!, source(MCP))).toEqual([]);
+    // A take that goes on past the end of its chapter is cut there, which is a splice too.
+    const long = source(MCP);
+    const close = MCP.scenes.length - 1;
+    long.plan = {placements: long.plan.placements.map((placement, index) => (index === close ? {...placement, sourceEnd: placement.sourceEnd + 5} : placement))};
+    const [chapter] = planLesson([long]).chapters;
+    const cut = chapterSplices(chapter!, long);
+    expect(cut).toEqual([{take: chapter!.placements.at(-1)!.sourceEnd, why: 'where the chapter ends while its take goes on'}]);
+    expect(cut[0]!.take).toBeLessThan(long.plan.placements[close]!.sourceEnd);
   });
 
   it('refuses a lesson longer than its cap, and one in two languages', () => {
