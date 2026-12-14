@@ -47,8 +47,13 @@ export type CastState = {
   order: 'plush-behind' | 'hug';
   doctor: DoctorState;
   plush: PlushState;
-  /** A prop of the moment, drawn by the design: the knotted cable of the opening gag, in the plush's lap (off by default). */
-  prop: {kind: 'cable'; knot: number; at: Point} | null;
+  /**
+   * A prop of the moment. 'subscribe': the small subscribe as a button standing in the lane, which the doctor walks to
+   * and taps (the video draws it with its own subscribe piece, in `box`, `frame` frames into a window of
+   * `durationInFrames`, without the piece's own hand). 'cable': the knotted cable of the opening gag, in the plush's
+   * lap (off by default).
+   */
+  prop: {kind: 'subscribe'; box: Box; frame: number; durationInFrames: number} | {kind: 'cable'; knot: number; at: Point} | null;
 };
 
 export type DoctorState = {
@@ -56,7 +61,11 @@ export type DoctorState = {
   at: Point;
   scale: number;
   facing: number;
-  /** The head relative to the body: turn -1..1, nod in degrees (+ down), tilt in degrees (+ clockwise). */
+  /**
+   * The head relative to the body: turn -1..1, nod in degrees (+ down), tilt in degrees (+ clockwise). The face's turn
+   * from the viewer is `facing + head.turn`: a design draws the face at that sum, never adds the facing twice. While he
+   * speaks the engine keeps that sum within `SPEAKING_YAW` (acting.ts), so the mouth is always seen.
+   */
   head: {turn: number; nod: number; tilt: number};
   /** Torso pitch (+ forward) and side bend, in degrees; the breath (0..1, the chest's rise); shoulder lift in px (+ up). */
   lean: number;
@@ -88,6 +97,12 @@ export type ArmState = {
   z: 'front' | 'back';
   /** Contact squash of the hand, 0..1 (a tap landing, a grip closing). */
   squash: number;
+  /**
+   * For a pointing hand, the point its index finger aims at (the centre of the box it names): the design turns the
+   * hand so the finger lies on the line from the fingertip to it. Null for every other hand. A 'point' is drawn as an
+   * index finger out and the other fingers curled, the thumb tucked over them: never an L, never horns.
+   */
+  aim: Point | null;
 };
 
 export type LegState = {
@@ -180,4 +195,10 @@ export type CastDesign = {
   reach: (state: CastState) => Box;
   /** The box the doctor's ink reaches, and the plush's, apart: the tests hold them clear of every box on the board. */
   reachOf: (state: CastState) => {doctor: Box; plush: Box};
+  /**
+   * The opening of the doctor's mouth as it is drawn for a state, in px of the frame (no height when it is closed).
+   * The tests hold an opening of 0.3 to at least 8 px and one of 0.5 to at least 16 px at the size the engine draws
+   * him, so that speech reads on a phone.
+   */
+  mouthOf: (state: CastState) => {w: number; h: number};
 };

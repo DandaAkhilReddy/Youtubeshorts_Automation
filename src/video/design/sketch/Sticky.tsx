@@ -4,6 +4,9 @@ import {theme} from '../../theme';
 /** The shadow under a note's lifted bottom edge, in the look's own paper shadow. */
 export const paperShadow = (alpha: number): string => `rgba(${theme.paper.shadowRgb}, ${Number((alpha * theme.paper.shadow).toFixed(3))})`;
 
+/** How far a note's shadow reaches under the bottom edge of its paper, in px (the second shadow below: 16 down, 12 in, 14 of blur). */
+export const SHADOW_BELOW = 18;
+
 /** The tallest the hook or the end card may be once tilted, in px: notes about the diagram share their strip. */
 export const STRIP_HEIGHT = 120;
 

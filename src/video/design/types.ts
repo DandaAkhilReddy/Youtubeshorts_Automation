@@ -392,6 +392,11 @@ export type SubscribeProps = {
   seed: number;
   /** It stays whole to the last frame of its window instead of going before it: the one a video ends on. */
   hold?: boolean;
+  /**
+   * False: it draws no hand of its own, and its bell and button fill the box between them. The channel's cast presses
+   * the button in its lane (src/video/cast), so the drawn hand would be a second one.
+   */
+  hand?: boolean;
 };
 
 /**

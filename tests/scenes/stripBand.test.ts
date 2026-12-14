@@ -8,6 +8,7 @@ import {describe, expect, it} from 'vitest';
 import {subscribeBox} from '../../src/video/chrome/Subscribe';
 import {HOOK_FRAMES} from '../../src/video/chrome/Hook';
 import {sketchHookPlace} from '../../src/video/design/sketch/Hook';
+import {SHADOW_BELOW} from '../../src/video/design/sketch/Sticky';
 import {noteBox} from '../../src/video/scenes/diagram/layout';
 import {CAST_LANE, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, STRIP_REACH, calloutCentre, type Rect} from '../../src/video/theme';
 
@@ -44,6 +45,19 @@ describe('the strip under the stage', () => {
       expect(small.cy - small.h / 2).toBeGreaterThanOrEqual(band.top);
     });
   }
+
+  it("keeps the hook's note and its shadow in the band when the cast stands under it, on every frame", () => {
+    const band = {top: calloutCentre(STAGE_WITH_CAST).y - STRIP_REACH, bottom: calloutCentre(STAGE_WITH_CAST).y + STRIP_REACH};
+    for (const text of [...HOOKS, 'Can an AI that only writes words find a real order?']) {
+      for (let frame = 0; frame < HOOK_FRAMES; frame++) {
+        const ys = sketchHookPlace(text, STAGE_WITH_CAST, frame, true).corners.map((corner) => corner.y);
+        expect(Math.max(...ys) + SHADOW_BELOW, `${text} at frame ${frame}`).toBeLessThanOrEqual(band.bottom);
+        expect(Math.min(...ys), `${text} at frame ${frame}`).toBeGreaterThanOrEqual(band.top);
+      }
+    }
+    // Without the cast the hook is where it always was.
+    expect(sketchHookPlace(HOOKS[1]!, STAGE_WITH_CAST, 0)).toEqual(sketchHookPlace(HOOKS[1]!, STAGE_WITH_CAST, 0, false));
+  });
 
   it("ends above the cast's lane on the stage the cast leaves", () => {
     expect(calloutCentre(STAGE_WITH_CAST).y + STRIP_REACH).toBeLessThan(CAST_LANE.y);

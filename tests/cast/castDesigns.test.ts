@@ -15,6 +15,8 @@ import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
+import {PALETTE} from '../../src/video/cast/placeholder/Cast';
+import {pointHand, poseDoctor} from '../../src/video/cast/placeholder/rig';
 import {castAt} from '../../src/video/cast/engine';
 import type {CastState, Expression, HandShape, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
@@ -28,6 +30,7 @@ const BANNED: string[] = JSON.parse(
   ).toString('utf8'),
 );
 
+const placeholder = CASTS.placeholder;
 const EXPRESSIONS: Expression[] = ['happy', 'joy', 'proud', 'surprised', 'curious', 'worried', 'content', 'cool'];
 const MOUTHS: MouthShape[] = ['closed', 'half', 'open', 'oo', 'ee', 'smile'];
 const HANDS: HandShape[] = ['rest', 'point', 'open', 'wave', 'thumbsUp', 'grip', 'fist', 'pinch'];
@@ -87,10 +90,59 @@ describe.each(CAST_DESIGN_IDS)('the cast design "%s"', (id) => {
     for (const expression of EXPRESSIONS) {
       const state = {...base, doctor: {...base.doctor, face: {...base.doctor.face, blink: 0, expression: {[expression]: 0.6}}}};
       const markup = renderToStaticMarkup(React.createElement('svg', {}, React.createElement(design.Cast, {state})));
-      // The eyes are drawn the same: no lid comes down without a blink.
-      const eyes = (text: string): string[] => text.match(/<circle[^>]*r="(?:5\.9|6\.2|10)[^>]*>/g) ?? [];
+      // The eyes are drawn the same: no lid comes down without a blink. They are the circles an eye's size.
+      const eyes = (text: string): string[] => (text.match(/<circle[^>]*>/g) ?? []).filter((circle) => {
+        const r = Number(/\sr="([\d.]+)"/.exec(circle)?.[1] ?? 0);
+        return r >= 5 && r <= 11;
+      });
+      expect(eyes(open).length, expression).toBeGreaterThanOrEqual(4);
       expect(eyes(markup).length, expression).toBe(eyes(open).length);
     }
+  });
+});
+
+describe.each(CAST_DESIGN_IDS)('the mouth of the cast design "%s"', (id) => {
+  const design = CASTS[id];
+
+  it('draws an opening that reads on a phone at the size the engine draws him: 0.3 at least 8 px, 0.5 at least 16 px, shut at 0', () => {
+    const base = castAt(plan, design.rig, 1000);
+    const drawn = (shape: MouthShape, open: number) => design.mouthOf({...base, doctor: {...base.doctor, face: {...base.doctor.face, mouth: {shape, open}}}});
+    for (const shape of ['half', 'open', 'oo', 'ee'] as const) {
+      expect(drawn(shape, 0.3).h, shape).toBeGreaterThanOrEqual(8);
+      expect(drawn(shape, 0.5).h, shape).toBeGreaterThanOrEqual(16);
+      expect(drawn(shape, 1).h, shape).toBeGreaterThan(drawn(shape, 0.5).h);
+    }
+    expect(drawn('closed', 0).h).toBe(0);
+    expect(drawn('smile', 0).h).toBe(0);
+  });
+});
+
+describe('the placeholder design', () => {
+  it('points with the index finger alone, its tip where the arm ends, turned to what it aims at', () => {
+    const base = castAt(plan, placeholder.rig, 1000);
+    const aim = {x: base.doctor.at.x + 300, y: base.doctor.at.y - 700};
+    const arm = {...base.doctor.arms.R, shape: 'point' as const, target: {x: base.doctor.at.x + 70, y: base.doctor.at.y - 190}, unroll: {upper: 1, fore: 1, hand: 1}, aim};
+    const rest = {...base.doctor.arms.L, shape: 'rest' as const, target: null, unroll: {upper: 0, fore: 0, hand: 0}, aim: null};
+    const state = {...base, doctor: {...base.doctor, arms: {L: rest, R: arm}}};
+    const pose = poseDoctor(state);
+    const hand = pointHand(pose.arms.R, pose.scale, aim);
+    // The finger lies on the line from its tip to what it aims at.
+    const toAim = Math.atan2(aim.x - hand.tip.x, aim.y - hand.tip.y);
+    const finger = Math.atan2(hand.tip.x - hand.knuckle.x, hand.tip.y - hand.knuckle.y);
+    expect(Math.abs(Math.atan2(Math.sin(toAim - finger), Math.cos(toAim - finger)))).toBeLessThan(0.01);
+    // One finger: the point draws one straight stroke from the knuckle to the tip (outline and fill), and no fan of fingers.
+    const markup = renderToStaticMarkup(React.createElement('svg', {}, React.createElement(placeholder.Cast, {state})));
+    const strokes = markup.match(/<path d="M[\d.,-]+ L[\d.,-]+"[^>]*>/g) ?? [];
+    expect(strokes.length).toBe(2);
+  });
+
+  it('keeps the plush softer than the board: none of its colours as saturated as the diagram\'s highlights', () => {
+    const saturation = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+      const max = Math.max(r, g, b);
+      return max === 0 ? 0 : (max - Math.min(r, g, b)) / max;
+    };
+    for (const key of ['plush', 'plushTip', 'plushDark', 'plushLine', 'plushFace', 'plushMuzzle', 'plushMitt'] as const) expect(saturation(PALETTE[key]), key).toBeLessThanOrEqual(0.45);
   });
 });
 

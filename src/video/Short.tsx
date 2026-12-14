@@ -103,11 +103,12 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
       </AbsoluteFill>
       {/* The cast, over the scenes and under the strip's pieces, in its lane. */}
       {lane ? <CastLayer props={props} stage={stage} lane={lane} /> : null}
-      {props.hook ? <Hook text={props.hook} accent={accent} stage={stage} /> : null}
+      {props.hook ? <Hook text={props.hook} accent={accent} stage={stage} {...(lane ? {castBelow: true} : {})} /> : null}
       {props.captions.length > 0 ? <Captions pages={props.captions} language={props.language} accent={accent} /> : null}
-      {subscribe.map((window, index) => (
-        <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />
-      ))}
+      {/* With the cast, the small one stands in its lane as a button the doctor presses (cast/CastLayer.tsx). */}
+      {subscribe.map((window, index) =>
+        lane && window.size === 'small' ? null : <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />,
+      )}
       {format.endCard ? <EndCard from={props.voiceEndFrame} line={props.brand.endCard} handle={props.brand.handle} accent={accent} stage={stage} /> : null}
     </>
   );

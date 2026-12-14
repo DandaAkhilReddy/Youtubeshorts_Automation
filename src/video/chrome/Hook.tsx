@@ -12,7 +12,11 @@ export const HOOK_FRAMES = 76;
  * first second of a Short decides whether it gets watched, and leaves as soon as
  * the diagram starts doing the talking.
  */
-export type HookProps = {text: string; accent: string; stage: Rect};
+/**
+ * `castBelow`: the channel's cast stands just under the strip (src/video/cast), so nothing of the hook, its shadow
+ * included, may reach past the strip's band.
+ */
+export type HookProps = {text: string; accent: string; stage: Rect; castBelow?: boolean};
 
 export const Hook: React.FC<HookProps> = ({text, accent, stage}) => {
   const frame = useCurrentFrame();
