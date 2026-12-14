@@ -9,7 +9,8 @@ import './fonts.gen';
 import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
 import {CARRY_FRAMES} from './scenes/transition';
-import {accentColor, applyTemplate, stageFor, type Rect} from './theme';
+import {CastLayer} from './cast/CastLayer';
+import {accentColor, applyTemplate, castLaneFor, stageFor, type Rect} from './theme';
 
 /**
  * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
@@ -69,6 +70,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   const {Hook, Captions, EndCard} = design();
   const accent = accentColor(props.brand.accent);
   const stage = stageFor(props.brand, props.format);
+  // Where the channel's cast is drawn, in a video that draws it.
+  const lane = castLaneFor(props.brand, props.format);
   const lastIndex = props.scenes.length - 1;
   // When the board changes: what each scene carries on, when the strip is taken, when a card covers the stage, which
   // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
@@ -98,6 +101,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
           </Sequence>
         ))}
       </AbsoluteFill>
+      {/* The cast, over the scenes and under the strip's pieces, in its lane. */}
+      {lane ? <CastLayer props={props} stage={stage} lane={lane} /> : null}
       {props.hook ? <Hook text={props.hook} accent={accent} stage={stage} /> : null}
       {props.captions.length > 0 ? <Captions pages={props.captions} language={props.language} accent={accent} /> : null}
       {subscribe.map((window, index) => (
