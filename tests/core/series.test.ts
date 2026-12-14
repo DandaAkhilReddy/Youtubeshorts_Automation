@@ -976,6 +976,35 @@ describe('the outro', () => {
     expect(outroOf("Want to know? next video: host, client, server. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
   });
 
+  it('names what the plan of the series has next: the next video, or after the last video of a day the next day by its title (an error, a warning once voiced)', () => {
+    const video: CheckOptions = {comesNext: () => ({kind: 'video'})};
+    const day: CheckOptions = {comesNext: () => ({kind: 'lesson', title: 'MCP, on the wire'})};
+    const naming = (next: string): string => `Want to know? ${next} Subscribe to Doctor Punch so you don't miss it.`;
+    // As the plan has it: the title as the voice says it, in any case, with or without its commas or quotes.
+    expect(outroOf(naming('Next video: where the seconds go.'), video)).toEqual([]);
+    for (const title of ['MCP, on the wire', 'MCP on the wire', 'mcp on the wire', '“MCP on the wire”']) expect(outroOf(naming(`Next lesson: ${title}.`), day), title).toEqual([]);
+    // Another kind of thing next than the plan has.
+    expect(outroOf(naming('Next lesson: MCP on the wire.'), video)).toEqual([
+      'error: the outro says "Next lesson: MCP on the wire.", but the video after this one in content/lessons.json is of the same day: the series names it, "Next video: [the next topic]."',
+    ]);
+    const LAST = 'but this is the last video of its day in content/lessons.json: the series names the next day\'s lesson by its title, "Next lesson: MCP, on the wire."';
+    expect(outroOf(naming('Next video: how models use tools.'), day)).toEqual([`error: the outro says "Next video: how models use tools.", ${LAST}`]);
+    expect(outroOf(naming('Next video: how models use tools.'), {...day, voiced: () => true})).toEqual([`warning: the outro says "Next video: how models use tools.", ${LAST}${VOICED}`]);
+    // Another lesson than the plan has next.
+    expect(outroOf(naming('Next lesson: MCP over the wire.'), day)).toEqual([
+      'error: the outro names the next lesson "MCP over the wire", which content/lessons.json calls "MCP, on the wire": the series names it by that title, "Next lesson: MCP, on the wire."',
+    ]);
+    // "Next episode:" is told once, with what the plan has next.
+    expect(outroOf(naming('Next episode: MCP on the wire.'), day)).toEqual([
+      'error: the outro says "Next episode: MCP on the wire.": this is the last video of its day in content/lessons.json, and the series names the next day\'s lesson by its title: "Next lesson: MCP, on the wire."',
+    ]);
+    expect(outroOf(naming('Next episode: hosts.'), video)).toEqual(['error: the outro says "Next episode: hosts.": the series names the next video, "Next video: [the next topic]."']);
+    // With nothing planned next, as for a topic no day lists, the line alone.
+    expect(outroOf(naming('Next lesson: anything at all.'), {comesNext: () => undefined})).toEqual([]);
+    // Hindi and Telugu say "Next lesson" in their own words, which are not held to the plan.
+    expect(inOwnWords('hi', 'जानना है? अगला video: host, client, server. Doctor Punch को subscribe करें, ताकि कुछ miss न हो।', day)).toEqual([]);
+  });
+
   it('is held to none of the line when it says nothing: that it has no words is the finding', () => {
     expect(outroOf('').filter((line) => !/outro is spoken in/.test(line))).toEqual(['error: narration has no spoken text']);
   });

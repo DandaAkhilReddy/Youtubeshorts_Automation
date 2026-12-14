@@ -3,20 +3,29 @@
  * videos, whose videos 2 and 3 have no storyboard yet, then the days planned before 14 December. Nothing that reads the
  * plan refuses for a topic still to be written: the episode numbers, the question the episode before left open, the
  * check of a storyboard of the day. The lesson command refuses that one day only, naming what is missing
- * (tests/pipeline/lesson.test.ts). Read from the committed plan and storyboards, and the owner's channel.
+ * (tests/pipeline/lesson.test.ts). The outro of each video names what the plan has after it: the next video of its
+ * day, or after the last, the next day by its title. Read from the committed plan and storyboards, and the owner's
+ * channel.
  */
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {parseNarration} from '../../src/core/narration';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
-import {SHORT3_RULES} from '../../src/core/validate';
-import {channelPreviousNext, inspectStoryboard} from '../../src/pipeline/inspect';
+import {SHORT3_RULES, type Issue} from '../../src/core/validate';
+import {channelComesNext, channelPreviousNext, inspectStoryboard} from '../../src/pipeline/inspect';
 import {storyboardPath} from '../../src/pipeline/paths';
 import {episodeOf, loadLessons} from '../../src/pipeline/topics';
 
 const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
 /** Video 1 remade on the template, which passes the series with nothing to say: a storyboard to check as any topic of the day. */
 const model = (): StoryboardV2 => read('tests/fixtures/shorts3/the-template.json');
+/** The model with an outro that says `next` between the channel's ask and its close. */
+function ending(next: string): StoryboardV2 {
+  const board = model();
+  const at = board.scenes.findIndex((scene) => scene.role === 'outro');
+  board.scenes[at]!.narration.en = `{next}Want to know? ${next} Subscribe to Doctor Punch so you don't miss it.`;
+  return board;
+}
 const written = (topic: string): boolean => fs.existsSync(storyboardPath(topic, 'short3'));
 
 describe('the days of the series as content/lessons.json plans them', () => {
@@ -53,8 +62,46 @@ describe('the days of the series as content/lessons.json plans them', () => {
 
   it('let a storyboard of the MCP day be checked while the video before it is not written', () => {
     // As video 3 would be checked before video 2 exists: held to the series as the channel has it, and to nothing else.
-    const inspection = inspectStoryboard({...model(), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3'});
+    // The last video of the day, it names the next day by its title.
+    const inspection = inspectStoryboard({...ending(`Next lesson: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3'});
     expect(inspection.ok).toBe(true);
     expect(inspection.issues).toEqual([]);
+  }, 60_000);
+
+  it('say what comes after each video, which its outro names: the next video of its day, or after the last, the next day by its title', () => {
+    const comesNext = channelComesNext();
+    const asTopic = (topicId: string) => comesNext({...model(), topicId});
+    expect(asTopic('what-is-mcp')).toEqual({kind: 'video'});
+    expect(asTopic('mcp-call-network')).toEqual({kind: 'video'});
+    expect(asTopic('mcp-call-hardware')).toEqual({kind: 'lesson', title: 'MCP on the wire'});
+    expect(asTopic('mcp-json-rpc')).toEqual({kind: 'video'});
+    expect(asTopic('mcp-initialize-handshake')).toEqual({kind: 'lesson', title: 'Building tools'});
+    // Nothing is planned after the last video of the last day, nor after a topic no day lists.
+    expect(asTopic(lessons.lessons.at(-1)!.topics.at(-1)!)).toBeUndefined();
+    expect(asTopic('mcp-host-client-server')).toBeUndefined();
+  });
+
+  it('hold an outro to what the plan has next, an error for a new narration: the last video of a day names the next day by its title', () => {
+    const title = lessons.lessons[1]!.title;
+    /** What the channel's checks find in the outro of the model, as a video of the day, saying `next` after the ask. */
+    const outroOf = (topicId: string, next: string): string[] => {
+      const board = {...ending(next), topicId};
+      const at = `scenes[${board.scenes.findIndex((scene) => scene.role === 'outro')}].narration.en`;
+      const found: Issue[] = inspectStoryboard(board, ['en'], {format: 'short3'}).issues;
+      return found.filter((issue) => issue.path === at).map((issue) => `${issue.level}: ${issue.message}`);
+    };
+    expect(outroOf('mcp-call-network', 'Next video: inside the hardware.')).toEqual([]);
+    expect(outroOf('mcp-call-hardware', `Next lesson: ${title}.`)).toEqual([]);
+    expect(outroOf('mcp-call-hardware', 'Next video: how models use tools.')).toEqual([
+      `error: the outro says "Next video: how models use tools.", but this is the last video of its day in content/lessons.json: the series names the next day's lesson by its title, "Next lesson: ${title}."`,
+    ]);
+    expect(outroOf('mcp-call-hardware', 'Next lesson: a title nobody planned.')).toEqual([
+      `error: the outro names the next lesson "a title nobody planned", which content/lessons.json calls "${title}": the series names it by that title, "Next lesson: ${title}."`,
+    ]);
+    expect(outroOf('mcp-call-network', `Next lesson: ${title}.`)).toEqual([
+      `error: the outro says "Next lesson: ${title}.", but the video after this one in content/lessons.json is of the same day: the series names it, "Next video: [the next topic]."`,
+    ]);
+    // A topic no day lists names what it will.
+    expect(outroOf('not-in-a-day', 'Next lesson: a title nobody planned.')).toEqual([]);
   }, 60_000);
 });

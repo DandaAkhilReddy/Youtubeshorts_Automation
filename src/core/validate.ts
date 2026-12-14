@@ -443,6 +443,18 @@ export type VoicedOf = (storyboard: AnyStoryboard, language: Language) => boolea
  */
 export type PreviousNextOf = (storyboard: StoryboardV2) => string | undefined;
 
+/**
+ * What comes after a 3-minute Short in the plan of its series, which its outro names: another video of its day, or,
+ * after the last video of a day, the next day's lesson, by its title.
+ */
+export type ComesNext = {kind: 'video'} | {kind: 'lesson'; title: string};
+
+/**
+ * What comes after a 3-minute Short in the plan of its series (`ComesNext`). Undefined for a topic no day lists, or the
+ * last video of the last day planned: nothing is known to come next, and its outro is held to the series' line alone.
+ */
+export type ComesNextOf = (storyboard: StoryboardV2) => ComesNext | undefined;
+
 /** How a storyboard is checked. */
 export type CheckOptions = {
   /**
@@ -473,6 +485,13 @@ export type CheckOptions = {
    * (`channelPreviousNext`), from content/lessons.json and content/shorts3.
    */
   previousNext?: PreviousNextOf;
+  /**
+   * What comes after each 3-minute Short in the plan of the series, which the outro of a series names (`checkOutro`):
+   * "Next video:" after a video of a day but its last, and after the last, "Next lesson:" and the next day's title.
+   * Without it, an outro is held to the series' line alone. src/pipeline/inspect.ts gives the channel's
+   * (`channelComesNext`), from content/lessons.json.
+   */
+  comesNext?: ComesNextOf;
 };
 
 /** Semantic checks on a storyboard, of either version, that already matches its schema. */
@@ -1045,6 +1064,9 @@ export function sentencesOf(text: string): string[] {
  */
 export const asSaid = (text: string): string => text.replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"').replace(/\s+/gu, ' ').trim();
 
+/** Whether two texts say the same words, in any case and whatever is between them: "MCP, end to end" is "mcp end to end". */
+const sameWords = (one: string, other: string): boolean => wordsOf(asSaid(one).toLowerCase()).join(' ') === wordsOf(asSaid(other).toLowerCase()).join(' ');
+
 /** What a short form says in full: "here's" is "here is". */
 const FULL_FORMS: Readonly<Record<string, string>> = {s: 'is', re: 'are', ll: 'will', ve: 'have', d: 'would', m: 'am'};
 /** The words of a text as said, in lower case, each short form in full. */
@@ -1259,9 +1281,9 @@ function sayFindings(findings: readonly RuleFinding[], voiced: boolean, of: 'nar
  * voice says them (`asSaid`), and a hook line said another way is told as that alone (`soundsLike`). The why scene
  * asks the hook back in one short question, and the recap answers it in a few plain sentences. The next scene ends on
  * the open question the next video's hook asks back, and the outro answers it with the channel's ask, names the next
- * video and asks to subscribe to the channel by the name the voice says (`checkOutro`). How long the outro is spoken
- * for goes by the estimate, and is checked with the others that do, in `checkShort3Narration`; what the template asks
- * of the scenes as a whole is `checkSeriesShape`.
+ * video, or the next day's lesson, as the plan of the series has it, and asks to subscribe to the channel by the name
+ * the voice says (`checkOutro`). How long the outro is spoken for goes by the estimate, and is checked with the others
+ * that do, in `checkShort3Narration`; what the template asks of the scenes as a whole is `checkSeriesShape`.
  *
  * Hindi and Telugu narration says these lines in words of its own, so there only what does not hang on English words
  * is checked: the hook's question mark, its opening (in the English words code-mixed narration uses and a few plain
@@ -1282,7 +1304,7 @@ function checkSeries(
   spoken: readonly string[],
   series: SpokenBrand,
   voiced: {is: boolean; level: Issue['level']; since: string},
-  context: {pace: number; previousNext: string | undefined},
+  context: {pace: number; previousNext: string | undefined; comesNext: ComesNext | undefined},
   add: AddIssue,
 ): void {
   const indexOf = (role: StoryboardV2['scenes'][number]['role']): number => storyboard.scenes.findIndex((scene) => scene.role === role);
@@ -1467,7 +1489,7 @@ function checkSeries(
   }
 
   const outro = indexOf('outro');
-  if (outro >= 0) checkOutro(spoken[outro]!, where(outro), english, series, find, add);
+  if (outro >= 0) checkOutro(spoken[outro]!, where(outro), english, series, context.comesNext, find, add);
 
   // Scene by scene: no plan read aloud, no part numbered, no list counted, no look back, no sentence too long to hear once.
   storyboard.scenes.forEach((scene, index) => {
@@ -1598,6 +1620,11 @@ type Find = (rule: string, level: RuleFinding['level'], path: string, message: s
  * "Subscribe to [brand.spokenName] so you don't miss it." (`outroClose`), with the channel's name as the voice says it;
  * and nothing else: "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
  *
+ * What comes next is what the plan of the series has next (`comesNext`, from content/lessons.json): "Next video:" after
+ * a video of a day but its last, and after the last, "Next lesson:" and the next day's title, as the plan writes it, in
+ * any case and with or without its commas. A topic no day lists, and the last video of the last day planned, are held to
+ * the line alone.
+ *
  * The ask, "Next video", "Next lesson" and the close are English words, which Hindi and Telugu say in their own, so
  * there only the channel's name is looked for, written as it is, in Latin letters. How long the outro is spoken for goes
  * by the estimate, in `checkShort3Narration`.
@@ -1605,9 +1632,10 @@ type Find = (rule: string, level: RuleFinding['level'], path: string, message: s
  * An outro that says nothing of what comes next was wrong before the ask too, and is an error whether or not it is
  * voiced, as is one that opens on something else when the channel has no ask. Every other rule of it is an error for a
  * narration still to be voiced and a warning for one voiced already (`sayFindings`): the outros handed over said "Next
- * episode:", named the channel by the name it had then and asked to "follow the series", before the ask.
+ * episode:", named the channel by the name it had then and asked to "follow the series", before the ask, and a plan
+ * re-made after a video was voiced may have another day next.
  */
-function checkOutro(text: string, path: string, english: boolean, series: SpokenBrand, find: Find, add: AddIssue): void {
+function checkOutro(text: string, path: string, english: boolean, series: SpokenBrand, comesNext: ComesNext | undefined, find: Find, add: AddIssue): void {
   // An outro with no words is said to have none where its narration is checked, and has nothing to hold to the line.
   if (text.trim().length === 0) return;
   const name = series.spokenName;
@@ -1637,7 +1665,14 @@ function checkOutro(text: string, path: string, english: boolean, series: Spoken
     const [said, kind, rest] = SAYS_NEXT.exec(sentences[at]!)!;
     const named = kind!.toLowerCase();
     if (named === 'episode') {
-      find('outro-next', 'voiced', path, `the outro says "${said}": the series names the next video, "Next video: [the next topic].", or, ${lesson}`);
+      // What to say instead: what the plan has next, when it places the video.
+      const instead =
+        comesNext === undefined
+          ? `the series names the next video, "Next video: [the next topic].", or, ${lesson}`
+          : comesNext.kind === 'video'
+            ? 'the series names the next video, "Next video: [the next topic]."'
+            : `this is the last video of its day in content/lessons.json, and the series names the next day's lesson by its title: "Next lesson: ${comesNext.title}."`;
+      find('outro-next', 'voiced', path, `the outro says "${said}": ${instead}`);
     }
     const topic = rest!.replace(/[.!?\u2026]+["'\u2019\u201D)\]]*$/u, '').trim();
     const characters = codePointLength(topic);
@@ -1646,6 +1681,16 @@ function checkOutro(text: string, path: string, english: boolean, series: Spoken
       find('outro-topic', 'voiced', path, `the outro says "${said}" and names nothing: name the next ${named === 'lesson' ? 'lesson' : 'video'} in a few plain words, ${most} characters at most.`);
     } else if (characters > most) {
       find('outro-topic', 'voiced', path, `the outro names the next ${named === 'lesson' ? 'lesson' : 'video'} in ${characters} characters ("${topic}"); the series names it in ${most} or fewer, in a few plain words. Cut about ${characters - most}.`);
+    }
+    // What comes next as the plan of the series has it: another video of the day, or the next day's lesson by its title.
+    if (comesNext !== undefined && named !== 'episode') {
+      if (comesNext.kind === 'video' && named === 'lesson') {
+        find('outro-plan', 'voiced', path, `the outro says "${said}", but the video after this one in content/lessons.json is of the same day: the series names it, "Next video: [the next topic]."`);
+      } else if (comesNext.kind === 'lesson' && named === 'video') {
+        find('outro-plan', 'voiced', path, `the outro says "${said}", but this is the last video of its day in content/lessons.json: the series names the next day's lesson by its title, "Next lesson: ${comesNext.title}."`);
+      } else if (comesNext.kind === 'lesson' && characters > 0 && !sameWords(topic, comesNext.title)) {
+        find('outro-plan', 'voiced', path, `the outro names the next lesson "${topic}", which content/lessons.json calls "${comesNext.title}": the series names it by that title, "Next lesson: ${comesNext.title}."`);
+      }
     }
   }
 
@@ -1805,7 +1850,9 @@ function checkShort3Narration(
   }
   if (series) {
     const previousNext = language === 'en' ? options.previousNext?.(storyboard) : undefined;
-    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, previousNext}, add);
+    // "Next video" and "Next lesson" are English words, which Hindi and Telugu say in their own.
+    const comesNext = language === 'en' ? options.comesNext?.(storyboard) : undefined;
+    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, previousNext, comesNext}, add);
   }
 
   const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pace) + format.tailSeconds;

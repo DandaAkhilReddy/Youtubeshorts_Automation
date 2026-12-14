@@ -18,7 +18,7 @@ import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardV2Schema, type AnyStoryboard, type Storyboard, type StoryboardOf} from '../core/storyboard';
 import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type VoiceTiming} from '../core/timing';
-import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
+import {formatIssues, storyboardLanguages, validateStoryboard, type ComesNextOf, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
 import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
@@ -50,8 +50,20 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, load
  * `previousNext` is the question the episode before each 3-minute Short left open, which the hook of a series asks
  * back. Without it, the series' as content/lessons.json and content/shorts3 have it (`channelPreviousNext`), for a
  * 3-minute Short.
+ *
+ * `comesNext` is what comes after each 3-minute Short in the plan of the series, which the outro of a series names: the
+ * next video, or the next day's lesson by its title. Without it, the series' as content/lessons.json has it
+ * (`channelComesNext`), for a 3-minute Short.
  */
-export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand; previousNext?: PreviousNextOf};
+export type InspectOptions<F extends FormatId = 'short59'> = {
+  stage?: Rect;
+  pace?: PaceOf;
+  voiced?: VoicedOf;
+  format?: F;
+  series?: SpokenBrand;
+  previousNext?: PreviousNextOf;
+  comesNext?: ComesNextOf;
+};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
@@ -98,6 +110,29 @@ export function channelPreviousNext(): PreviousNextOf {
       const before = storyboardV2Schema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
       const next = before.success ? before.data.scenes.find((scene) => scene.role === 'next') : undefined;
       return next === undefined ? undefined : parseNarration(next.narration.en).text;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+/**
+ * What comes after each 3-minute Short in the plan of the series, as content/lessons.json has it now: another video of
+ * its day, or after the last video of a day, the next day's lesson by its title, which the outro names. None for a topic
+ * no day lists, the last video of the last day, or a plan that is not there or not readable: its outro is then held to
+ * the series' line alone.
+ */
+export function channelComesNext(): ComesNextOf {
+  return (storyboard) => {
+    try {
+      if (!fs.existsSync(PATHS.lessons)) return undefined;
+      const {lessons} = loadLessons();
+      const day = lessons.findIndex((lesson) => lesson.topics.includes(storyboard.topicId));
+      if (day < 0) return undefined;
+      const {topics} = lessons[day]!;
+      if (topics.indexOf(storyboard.topicId) < topics.length - 1) return {kind: 'video'};
+      const next = lessons[day + 1];
+      return next === undefined ? undefined : {kind: 'lesson', title: next.title};
     } catch {
       return undefined;
     }
@@ -175,7 +210,8 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
   // Only a 3-minute Short is held to the series: the check of a 59-second storyboard reads nothing more for it.
   const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
   const previousNext = options.previousNext ?? (options.format === 'short3' ? channelPreviousNext() : undefined);
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext});
+  const comesNext = options.comesNext ?? (options.format === 'short3' ? channelComesNext() : undefined);
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext, comesNext});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.

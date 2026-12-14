@@ -157,6 +157,7 @@ describe('short3Guide', () => {
       `| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`,
       '| The outro opens with `brand.outroAsk`, word for word: "Want to know?" (English) | error, a warning once voiced |',
       '| Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson\'s title]."; not "Next episode:" (English) | error, a warning once voiced |',
+      '| What comes next is what `content/lessons.json` has next: "Next video:" after a video of a lesson but its last; after the last, "Next lesson:" and the next lesson\'s title, in any case (English) | error, a warning once voiced |',
       '| An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |',
       `| It names a topic after "Next video:" or "Next lesson:", of at most ${outroTopicChars} characters (English) | error, a warning once voiced |`,
       '| The outro says the phrase "Subscribe to Doctor Punch": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |',

@@ -557,7 +557,7 @@ The outro turns the open question into a promise, names the next video and asks 
 After the last video of a lesson it names the next lesson instead: "Want to know? Next lesson: [the next lesson's title]. Subscribe to Doctor Punch so you don't miss it."
 
 - **"Want to know?"** (`brand.outroAsk`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
-- **"Next video: [the next topic]."** The topic of the video after this one in `content/lessons.json`, in a few plain words the viewer can repeat, at most 22 characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the next lesson's title. Never "Next episode:".
+- **"Next video: [the next topic]."** The topic of the video after this one in `content/lessons.json`, in a few plain words the viewer can repeat, at most 22 characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the title of the next lesson in `content/lessons.json`, as it is written there. `validate` holds the outro to that plan: "Next lesson:" and that title after the last video of a lesson, "Next video:" after any other. Never "Next episode:".
 - **"Subscribe to Doctor Punch so you don't miss it."**, word for word, with the channel's name as the voice says it, `brand.spokenName`: "Doctor Punch", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
@@ -634,6 +634,7 @@ In Hindi and Telugu the narrator says the hook line, the subscribe line and the 
 | The next scene is 55 to 70 spoken characters | warning; an error under 45 or over 80 (a warning once voiced) |
 | The outro opens with `brand.outroAsk`, word for word: "Want to know?" (English) | error, a warning once voiced |
 | Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson's title]."; not "Next episode:" (English) | error, a warning once voiced |
+| What comes next is what `content/lessons.json` has next: "Next video:" after a video of a lesson but its last; after the last, "Next lesson:" and the next lesson's title, in any case (English) | error, a warning once voiced |
 | An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
 | It names a topic after "Next video:" or "Next lesson:", of at most 22 characters (English) | error, a warning once voiced |
 | The outro says the phrase "Subscribe to Doctor Punch": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |

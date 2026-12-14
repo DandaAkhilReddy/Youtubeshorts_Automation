@@ -2,8 +2,9 @@
  * A 3-minute storyboard is held to the template of its channel's series (`series` in src/core/validate.ts) by every
  * check of a topic's storyboard: the series of config/channel.json (brand.spokenName, brand.hookLine,
  * brand.subscribeLine, brand.outroAsk) when the caller names none, as with the stage, and that of the config handed to produce and to a
- * preview; and to the question the episode before left open, as content/lessons.json and content/shorts3 have it. A
- * channel without those settings holds its storyboards to the template of a 3-minute Short alone, as before.
+ * preview; to the question the episode before left open, as content/lessons.json and content/shorts3 have it; and to
+ * what comes after it, as content/lessons.json has it, which its outro names. A channel without those settings holds
+ * its storyboards to the template of a 3-minute Short alone, as before.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Issue} from '../../src/core/validate';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import type {Config} from '../../src/pipeline/config';
-import {inspectStoryboard} from '../../src/pipeline/inspect';
+import {inspectStoryboard, type InspectOptions} from '../../src/pipeline/inspect';
 import {PATHS, ROOT, storyboardPath} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort} from '../../src/pipeline/produce';
 import {checkPreviewFileOfAnyFormat, previewOf} from '../../src/pipeline/stills';
@@ -134,6 +135,33 @@ describe('the question the episode before left open', () => {
     expect(askedBack({...video1(), topicId: 'third-topic'})).toEqual([]);
     // A caller may name it, as for the series.
     expect(inspectStoryboard(second, ['en'], {format: 'short3', previousNext: () => undefined}).issues).toEqual([]);
+  });
+});
+
+describe('what comes after a video in the plan of the series', () => {
+  const PLAN = /^error: the outro says "Next video: [^"]+", but this is the last video of its day in content\/lessons\.json: the series names the next day's lesson by its title, "Next lesson: Day two\."$/;
+  /** What the check of a topic's storyboard finds in its outro. */
+  const outroFindings = (board: StoryboardV2, options: Pick<InspectOptions<'short3'>, 'comesNext'> = {}): string[] => {
+    const at = `scenes[${board.scenes.findIndex((scene) => scene.role === 'outro')}].narration.en`;
+    return inspectStoryboard(board, ['en'], {format: 'short3', ...options}).issues.filter((issue) => issue.path === at).map((issue) => `${issue.level}: ${issue.message}`);
+  };
+
+  it('is read from content/lessons.json, for the outro to name, and a caller may name it', () => {
+    project.writeConfig(asSeries(project.config));
+    // Video 1 remade, whose outro names the next video, as the last video of a day.
+    const last = {...video1(), topicId: 'third-topic'};
+    // No lessons: nothing is known to come next.
+    expect(outroFindings(last)).toEqual([]);
+    const days = [
+      {id: 'day-one', title: 'Day one', topics: ['what-is-mcp', 'second-topic', 'third-topic']},
+      {id: 'day-two', title: 'Day two', topics: ['fourth-topic', 'fifth-topic', 'sixth-topic']},
+    ];
+    fs.writeFileSync(PATHS.lessons, JSON.stringify({lessons: days}));
+    expect(outroFindings(last)).toEqual([expect.stringMatching(PLAN)]);
+    expect(outroFindings(video1())).toEqual([]);
+    // A caller may name it, as for the series.
+    expect(outroFindings(last, {comesNext: () => undefined})).toEqual([]);
+    expect(outroFindings(video1(), {comesNext: () => ({kind: 'lesson', title: 'Day two'})})).toEqual([expect.stringMatching(PLAN)]);
   });
 });
 
