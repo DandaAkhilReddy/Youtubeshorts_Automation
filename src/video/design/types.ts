@@ -407,11 +407,12 @@ export type BackdropProps = {accent: string; frame?: {width: number; height: num
 /**
  * The rail of a lesson, filling `box` (`RAIL` in theme.ts): the channel's mark small at its top, the lesson's title
  * written large with a line under it that grows with the lesson (as a Short's title is underlined), the chapters as a
- * list (each with its number and title, the one being taught marked, those that are over ticked), under the list the
- * part line of the chapter on the board as its Short's header writes it (its progress marks, and "2 · What MCP is"
- * while that part is taught, its topic otherwise), and the channel's second mark low at its bottom. A design lays
- * these out inside the box itself, as it lays out its header, and keeps every line at one size whichever chapter or
- * part is on: nothing on the rail moves or changes size as the lesson goes on.
+ * list (each with its number and title, the one being taught marked, those that are over ticked), under the title of
+ * the chapter on the board its part line as its Short's header writes it under its own title (its progress marks,
+ * and "2 · What MCP is" while that part is taught, its topic otherwise), and the channel's second mark low at its
+ * bottom. A design lays these out inside the box itself, as it lays out its header, and keeps every line at one size
+ * whichever chapter or part is on: nothing on the rail moves or changes size as the lesson goes on, and nothing on it
+ * is louder than the board beside it.
  */
 export type RailProps = {
   box: Rect;

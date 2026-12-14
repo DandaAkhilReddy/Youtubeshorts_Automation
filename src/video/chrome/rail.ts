@@ -4,12 +4,11 @@
  * The rail at the right of a lesson's frame carries what a Short's header carries, for the whole lesson: its title
  * (underlined, the line growing with the lesson), its chapters, and the part of the chapter being taught. A chapter
  * is the one being taught from its card on (from the first frame for the first chapter), until the next card: it is
- * marked, with a highlighter pulled across its title, and lets go of the mark over as many frames as any highlight
- * takes to go (`BoardMotion.highlight`), the first chapter as much as the others. Once it is over it is ticked, as
- * the recap board ticks a part.
- * Under the list, the chapter on the board writes its parts as its Short's header writes them (`sectionsAt`): a
- * progress mark for each part, and the part being taught, "2 · What MCP is". That line is the chapter's own, so it
- * fades out as the chapter ends and the next chapter's fades in after its card.
+ * marked as its card comes, and lets go of the mark over as many frames as any highlight takes to go
+ * (`BoardMotion.highlight`), the first chapter as much as the others. Once it is over it is ticked, as the recap
+ * board ticks a part. Under its title, the chapter on the board writes its parts as its Short's header writes them
+ * under its own (`sectionsAt`): a progress mark for each part, and the part being taught, "2 · What MCP is". That
+ * line is the chapter's own, so it fades out as the chapter ends and the next chapter's fades in after its card.
  *
  * Pure: a function of the lesson, the frame and the tempo, so any frame can be drawn without the ones before it.
  */
@@ -45,8 +44,6 @@ export type RailChapterState = {
   over: boolean;
   /** 0 to 1: how much it is marked as the chapter being taught. */
   current: number;
-  /** 0 to 1: how far the highlighter has been pulled across its title. */
-  sweep: number;
   /** 0 to 1: how much of its tick is drawn. */
   ticked: number;
   /** On a board a tick is not drawn in: it fades in and grows to its size (`BoardMotion.tick`). */
@@ -86,7 +83,6 @@ export function railAt(chapters: readonly RailChapter[], frame: number, totalFra
   const board = tempo.board;
   const rise = board?.highlight.rise ?? tempo.draw;
   const fall = board?.highlight.fall ?? tempo.draw;
-  const sweepFrames = board?.sweep.frames ?? tempo.draw;
   const last = chapters.length - 1;
   const states = chapters.map((chapter, index): RailChapterState => {
     // The first chapter is marked from the first frame, whole, as the header's lines are; the others as their card
@@ -94,13 +90,12 @@ export function railAt(chapters: readonly RailChapter[], frame: number, totalFra
     const on = chapter.start <= 0 ? 1 : clamp01(easeOut(ramp(frame, chapter.start, rise)));
     const off = index === last ? 0 : easeInOut(ramp(frame, chapter.end, fall));
     const current = frame < chapter.start ? 0 : clamp01(on - off);
-    const sweep = frame < chapter.start || current <= 0 ? 0 : chapter.start <= 0 ? 1 : easeInOut(ramp(frame, chapter.start, sweepFrames));
     // A chapter is ticked as it ends: as the next card comes. The last is never over while the lesson lasts.
-    if (index === last || frame < chapter.end) return {over: false, current, sweep, ticked: 0, ...(board ? {tick: {scale: 1, opacity: 0}} : {})};
-    if (!board) return {over: true, current, sweep, ticked: clamp01(ramp(frame, chapter.end, RAIL_TICK_FRAMES))};
+    if (index === last || frame < chapter.end) return {over: false, current, ticked: 0, ...(board ? {tick: {scale: 1, opacity: 0}} : {})};
+    if (!board) return {over: true, current, ticked: clamp01(ramp(frame, chapter.end, RAIL_TICK_FRAMES))};
     const tickAt = chapter.end + board.tick.delay;
     const tick = frame < tickAt ? {scale: 1, opacity: 0} : {scale: board.tick.from + (1 - board.tick.from) * clamp01((frame - tickAt + 1) / board.tick.grow), opacity: clamp01((frame - tickAt + 1) / board.tick.fade)};
-    return {over: true, current, sweep, ticked: frame < tickAt ? 0 : 1, tick};
+    return {over: true, current, ticked: frame < tickAt ? 0 : 1, tick};
   });
 
   // The part line is the chapter's that is on the board, from its first frame to its last; none during a card.

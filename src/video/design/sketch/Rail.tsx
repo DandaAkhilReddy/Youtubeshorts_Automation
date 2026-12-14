@@ -3,11 +3,12 @@ import {useCurrentFrame} from 'remotion';
 import {clamp01} from '../../kit/anim';
 import {makeCurve, type Point} from '../../kit/geometry';
 import {fitFontSize, textWidth} from '../../kit/text';
+import {mix} from '../../templates/surfaces';
 import {theme} from '../../theme';
 import type {RailProps} from '../types';
 import {faceFor, type SetFace} from './faces';
-import {FooterInk, sketchFooterLayout, type SketchFooterLayout} from './Footer';
-import {boilOf, drawn, handCurve, handHighlight, handRing, revealPattern} from './hand';
+import {FooterInk, sketchFooterLayout, sketchFooterWidth, type SketchFooterLayout} from './Footer';
+import {boilOf, drawn, handCurve, handRing, revealPattern} from './hand';
 import {LATIN_MIDDLE, LineWritten, PART_MARK, PART_MARK_GAP, PART_MARKS_GAP, PartMark, SECTION_UNDER} from './Header';
 import {MarkInk} from './Writing';
 
@@ -21,9 +22,13 @@ const TITLE_TOP = 66;
 /** The underline of a short title still runs this share of the way across: it is the lesson's progress line. */
 const UNDER_LEAST = 0.62;
 const UNDER_WIDTH = 6;
-/** The chapters: how far under the title's line the list starts, and how tall a row is. */
-const LIST_GAP = 66;
-const ROW = 94;
+/**
+ * The chapters: how far under the title's line the list starts, and the most room a row takes: its title, and under
+ * it the part line of the chapter while it is on the board, as a Short's header writes its section line under its
+ * title. A lesson of more chapters than three gives each a little less, so the list ends above the foot.
+ */
+const LIST_GAP = 100;
+const ROW_MOST = 170;
 /** The ring round a chapter's number, and the number in it as a share of the ring. */
 const RING = 60;
 const RING_STROKE = 4;
@@ -35,24 +40,33 @@ const TICK = 54;
 const TICK_GAP = 24;
 /** The tick's ring and its strokes, as the recap card draws them. */
 const TICK_INK = {ringWidth: 3.4, arm: 0.5, ink: {share: 0.2, least: 3.4}} as const;
-/** The highlighter over the title being taught: how far it reaches past each end, and how tall it is in em. */
-const SWEEP = {reach: 10, height: 1.02, room: 6} as const;
-/** The part line under the list: how far under the last row it is, and the most it is written. */
-const PART_GAP = 58;
-const PART_MOST = 36;
-/** The foot of the rail, where the channel's second mark is signed. */
+/**
+ * The part line under a chapter's title: from the middle of the title down to its own middle, the most it is
+ * written, and how far its marker line can bend under the line it is drawn on (its bow and its jitter).
+ */
+const PART_DROP = 56;
+const PART_MOST = 32;
+const PART_UNDER_BEND = 3;
+/** The foot of the rail, where the channel's second mark is signed, and the least room kept above it. */
 const FOOT_HEIGHT = 50;
+const FOOT_ROOM = 40;
 
 export type SketchRailLayout = {
   mark: {size: number; baseline: number; face: SetFace} | null;
   title: {size: number; baseline: number; width: number; face: SetFace};
   under: {from: Point; to: Point};
-  /** One row per chapter: the ring's centre, where its title starts, and the tick's centre. */
-  rows: Array<{cy: number; ring: Point; titleX: number; tick: Point}>;
+  /**
+   * One row per chapter: the middle of its title line, the ring's centre, where its title starts, the tick's centre,
+   * and the baseline of its part line, which is written under its title while the chapter is on the board.
+   */
+  rows: Array<{cy: number; ring: Point; titleX: number; tick: Point; partBaseline: number}>;
   /** The chapters' titles, at one size: the one the longest fits. */
   chapter: {size: number; face: SetFace; widths: number[]};
-  /** The part line: its baseline, its size, where the marks start and where the words start. */
-  part: {baseline: number; size: number; marksX: number; textX: number};
+  /** The part lines of every chapter: their size, where the marks start, and where the words start, under the titles. */
+  part: {size: number; marksX: number; textX: number};
+  /** How far the ink of a part line reaches under its baseline: its marker line, its width and its bow. */
+  partDown: number;
+  /** The channel's second mark, signed from the left edge of the rail as everything above it starts. */
   foot: {top: number; layout: SketchFooterLayout} | null;
 };
 
@@ -82,29 +96,39 @@ export function sketchRailLayout(p: Pick<RailProps, 'box' | 'title' | 'watermark
   const widths = titles.map((title) => textWidth(title, chapterSize, chapterFace.metrics));
   // The ticks stand in a column just after the longest title, where the eye that reads a title finds its tick.
   const tickX = Math.min(width - TICK / 2 - 2, titleX + Math.max(0, ...widths) + TICK_GAP + TICK / 2);
-  const listTop = underY + LIST_GAP;
-  const rows = p.chapters.map((_, index) => {
-    const cy = listTop + index * ROW + ROW / 2;
-    return {cy, ring: {x: RING / 2 + 2, y: cy}, titleX, tick: {x: tickX, y: cy}};
-  });
 
-  // The part line: as many marks as the chapter with the most parts has, and every line of every chapter at one size.
+  // The part lines, written under the titles as a Short's header writes its section line under its title: the words
+  // where the titles start, the progress marks before them under the ring (as many as the chapter with the most
+  // parts has), and every line of every chapter at one size.
   const most = Math.max(0, ...p.chapters.map((chapter) => chapter.sections.length));
   const marksW = most * PART_MARK + Math.max(0, most - 1) * PART_MARK_GAP;
-  const textX = most > 0 ? marksW + PART_MARKS_GAP : 0;
+  const textX = most > 0 ? Math.max(titleX, 2 + marksW + PART_MARKS_GAP) : titleX;
+  const marksX = textX - PART_MARKS_GAP - marksW;
   const lines = p.chapters.flatMap((chapter) => [...chapter.sections.map((section) => section.title), ...(chapter.topic ? [chapter.topic] : [])]);
   const partSize = lines.length > 0 ? Math.min(PART_MOST, ...lines.map((line) => fitFontSize(line, width - textX - SECTION_UNDER.after - 4, PART_MOST, faceFor(line, 'latin').metrics))) : PART_MOST;
-  const partBaseline = listTop + p.chapters.length * ROW + PART_GAP;
+  const partDown = SECTION_UNDER.drop * partSize + SECTION_UNDER.width / 2 + PART_UNDER_BEND;
 
-  const footLayout = p.footer ? sketchFooterLayout(p.footer, {width, height: FOOT_HEIGHT}) : null;
+  // As much room as a row may take, and less where the list would otherwise reach the foot.
+  const listTop = underY + LIST_GAP;
+  const footTop = height - FOOT_HEIGHT;
+  const below = PART_DROP + LATIN_MIDDLE * partSize + partDown;
+  const pitch = Math.min(ROW_MOST, (footTop - FOOT_ROOM - listTop - RING / 2 - below) / Math.max(1, p.chapters.length - 1));
+  const rows = p.chapters.map((_, index) => {
+    const cy = listTop + RING / 2 + index * pitch;
+    return {cy, ring: {x: RING / 2 + 2, y: cy}, titleX, tick: {x: tickX, y: cy}, partBaseline: cy + PART_DROP + LATIN_MIDDLE * partSize};
+  });
+
+  // Signed from the left edge, where the mark, the title and the list start: in a line just wide enough for it.
+  const footLayout = p.footer ? sketchFooterLayout(p.footer, {width: Math.min(width, sketchFooterWidth(p.footer)), height: FOOT_HEIGHT}) : null;
   return {
     mark,
     title: {size: titleSize, baseline, width: titleWidth, face: titleFace},
     under,
     rows,
     chapter: {size: chapterSize, face: chapterFace, widths},
-    part: {baseline: partBaseline, size: partSize, marksX: 2, textX},
-    foot: footLayout ? {top: height - FOOT_HEIGHT, layout: footLayout} : null,
+    part: {size: partSize, marksX, textX},
+    partDown,
+    foot: footLayout ? {top: footTop, layout: footLayout} : null,
   };
 }
 
@@ -112,9 +136,10 @@ export function sketchRailLayout(p: Pick<RailProps, 'box' | 'title' | 'watermark
  * The rail of a lesson on the whiteboard, written by hand like a Short's header: the channel's mark small and grey
  * at the top; the lesson's title large, with a marker line under it that is drawn from left to right over the whole
  * lesson; the chapters as a list, each number circled, the one being taught circled in the colour the video leads
- * with and its title swept with the highlighter, those that are over ticked in green as the recap ticks them, those
- * still to come in grey; under the list the part line of the chapter on the board, as its Short's header writes it;
- * and the channel's second mark signed at the foot. Nothing on it moves: it is written in, ticked or wiped in place.
+ * with and its title in the board's ink, those that are over ticked in green as the recap ticks them, those still to
+ * come in grey; under the title of the chapter on the board its part line, as its Short's header writes it under its
+ * own title; and the channel's second mark signed at the foot. Nothing on it moves: it is written in, ticked, wiped
+ * or turned from grey to ink in place, and nothing on it is louder than the board beside it.
  */
 export const SketchRail: React.FC<RailProps> = ({box, title, watermark, footer, chapters, state, accent, seed}) => {
   const frame = useCurrentFrame();
@@ -155,19 +180,12 @@ export const SketchRail: React.FC<RailProps> = ({box, title, watermark, footer, 
         const half = RING / 2 - RING_STROKE / 2 - 1;
         const ring = handRing(row.ring, half / 1.12, {seed: rowSeed, boil, turns: 1.1, open: 0.08});
         const size = layout.chapter.size;
-        const across = layout.chapter.widths[index]! + 2 * SWEEP.reach;
-        const band = SWEEP.height * size;
         const titleY = row.cy + LATIN_MIDDLE * size;
-        // Grey while still to come, ink once reached; the one being taught in the leading colour, which fades in and out.
+        // Grey while still to come, ink once reached; the one being taught circled in the leading colour, which fades in and out.
         const ink = done ? theme.text : theme.textDim;
         const tickHalf = TICK / 2;
         return (
           <g key={`chapter-${index}`}>
-            {now.sweep > 0.001 ? (
-              <svg x={row.titleX - SWEEP.reach} y={row.cy - band / 2 - SWEEP.room} width={across * clamp01(now.sweep)} height={band + 2 * SWEEP.room} overflow="hidden" opacity={Number((theme.highlighter.strength * clamp01(now.current)).toFixed(4))}>
-                <path transform={`translate(0 ${SWEEP.room})`} d={handHighlight(across, band, {seed: rowSeed + 17, boil, slant: band * 0.32, bow: 1.8, jitter: 1.3})} fill={theme.highlighter.color} />
-              </svg>
-            ) : null}
             <g opacity={Number((1 - clamp01(now.current)).toFixed(4))}>
               <path d={ring.d} fill="none" stroke={ink} strokeWidth={RING_STROKE} strokeLinecap="round" />
               <ChapterNumber text={chapter.number} at={row.ring} size={NUMBER * RING} color={ink} />
@@ -178,7 +196,8 @@ export const SketchRail: React.FC<RailProps> = ({box, title, watermark, footer, 
                 <ChapterNumber text={chapter.number} at={row.ring} size={NUMBER * RING} color={accent} />
               </g>
             ) : null}
-            <text x={row.titleX} y={titleY} fontFamily={layout.chapter.face.family} fontWeight={layout.chapter.face.weight} fontSize={size} fill={now.current > 0.5 || done ? theme.text : theme.textDim}>
+            {/* From grey to ink as it is marked, the way its ring turns, and ink from then on. */}
+            <text x={row.titleX} y={titleY} fontFamily={layout.chapter.face.family} fontWeight={layout.chapter.face.weight} fontSize={size} fill={mix(theme.textDim, theme.text, done ? 1 : clamp01(now.current))}>
               {chapter.title}
             </text>
             {now.tick && now.tick.opacity > 0.001 ? (
@@ -195,7 +214,9 @@ export const SketchRail: React.FC<RailProps> = ({box, title, watermark, footer, 
         );
       })}
 
-      {part && shown ? <PartLine chapter={shown} state={part.state} opacity={part.opacity} layout={layout.part} accent={accent} seed={seed + 1000 * (part.chapter + 1)} boil={boil} /> : null}
+      {part && shown ? (
+        <PartLine chapter={shown} state={part.state} opacity={part.opacity} layout={{...layout.part, baseline: layout.rows[part.chapter]!.partBaseline}} accent={accent} seed={seed + 1000 * (part.chapter + 1)} boil={boil} />
+      ) : null}
 
       {layout.foot && footer ? (
         <g transform={`translate(0 ${layout.foot.top})`}>
@@ -217,15 +238,15 @@ const ChapterNumber: React.FC<{text: string; at: Point; size: number; color: str
 };
 
 /**
- * The part line of the chapter on the board, as its Short's header writes it: a progress mark for each part, filled
- * once its part is done, and the part being taught written in after them with a marker line under it; the topic of
- * the chapter while none is.
+ * The part line of the chapter on the board, under its title, as its Short's header writes it under its own: a
+ * progress mark for each part, filled once its part is done, and the part being taught written in after them with
+ * a marker line under it; the topic of the chapter while none is.
  */
 const PartLine: React.FC<{
   chapter: RailProps['chapters'][number];
   state: NonNullable<RailProps['state']['part']>['state'];
   opacity: number;
-  layout: SketchRailLayout['part'];
+  layout: SketchRailLayout['part'] & {baseline: number};
   accent: string;
   seed: number;
   boil: number;

@@ -61,6 +61,15 @@ export function sketchFooterLayout(text: string, line: {width: number; height: n
   };
 }
 
+/**
+ * How wide a line has to be to hold a footer at its largest, dashes and all: laid out in a line of this width
+ * (`sketchFooterLayout`), its first dash starts at the line's left edge.
+ */
+export function sketchFooterWidth(text: string): number {
+  const face = faceFor(text, 'latin');
+  return Math.ceil(textWidth(text, FOOTER_MOST, face.metrics) + 2 * (DASH + DASH_GAP) + 2 * DASH_WIDTH);
+}
+
 /** How far the ink of a footer dash can reach past its two ends, either way: half its width and its bend. */
 export const FOOTER_DASH_REACH = DASH_WIDTH / 2 + DASH_BEND;
 

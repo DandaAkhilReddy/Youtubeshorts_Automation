@@ -141,7 +141,6 @@ describe('the rail', () => {
   it('marks the chapter being taught from its card on, and ticks one once it is over', () => {
     const at = (frame: number) => railAt(chapters, frame, props.durationInFrames, BOARD_TEMPO);
     expect(at(0).chapters.map((chapter) => chapter.current)).toEqual([1, 0, 0]);
-    expect(at(0).chapters[0]!.sweep).toBe(1);
     // A tick on a board: 5 frames after the chapter ends it fades in over 8 and grows from 63% over 3.
     const end = middle.card!.from;
     // It is over from the first frame of the next card: written in the board's ink from then, not grey.
@@ -169,7 +168,6 @@ describe('the rail', () => {
       expect(before, `chapter ${index + 1}`).toBe(0);
     }
     expect(at(end + 40).chapters.map((chapter) => chapter.current)).toEqual([0, 1, 0]);
-    expect(at(end + 40).chapters[1]!.sweep).toBe(1);
     // The last chapter is never ticked while the lesson lasts.
     expect(at(props.durationInFrames - 1).chapters[2]).toMatchObject({current: 1, ticked: 0});
     expect(at(props.durationInFrames - 1).progress).toBe(1);
@@ -192,15 +190,73 @@ describe('the rail', () => {
     const layout = sketchRailLayout({box: RAIL, title: props.title, watermark: brand.watermark, footer: brand.footer, chapters});
     expect(layout.title.width).toBeLessThanOrEqual(RAIL.width);
     expect(layout.rows).toHaveLength(3);
-    for (const row of layout.rows) {
-      expect(row.tick.x + 27).toBeLessThanOrEqual(RAIL.width);
-      expect(row.cy).toBeLessThan(layout.part.baseline);
-    }
-    expect(layout.part.baseline).toBeLessThan(layout.foot!.top);
-    expect(layout.foot!.top + 50).toBe(RAIL.height);
+    for (const row of layout.rows) expect(row.tick.x + 27).toBeLessThanOrEqual(RAIL.width);
     // Every chapter title at one size, and every part line of every chapter at one size.
     expect(new Set(layout.chapter.widths.map(() => layout.chapter.size)).size).toBe(1);
     expect(layout.part.size).toBeGreaterThan(20);
+    expect(layout.foot!.top + 50).toBe(RAIL.height);
+  });
+
+  it('writes the part line of a chapter under its own title, as a Short\'s header does, and signs the foot from the left', () => {
+    applyTemplate('sketch', 'short3');
+    for (const count of [2, 3, 5]) {
+      const listed = Array.from({length: count}, (_, index) => ({...chapters[index % chapters.length]!, number: String(index + 1)}));
+      const layout = sketchRailLayout({box: RAIL, title: props.title, watermark: brand.watermark, footer: brand.footer, chapters: listed});
+      layout.rows.forEach((row, index) => {
+        const titleBaseline = row.cy + 0.36 * layout.chapter.size;
+        const partMiddle = row.partBaseline - 0.36 * layout.part.size;
+        // Under its own title, and nearer to it than to the title of the row after it.
+        expect(row.partBaseline, `${count} chapters, row ${index + 1}`).toBeGreaterThan(titleBaseline + layout.part.size / 2);
+        const next = layout.rows[index + 1];
+        if (next) {
+          expect(partMiddle - row.cy, `${count} chapters, row ${index + 1}`).toBeLessThan(next.cy - partMiddle);
+          expect(row.partBaseline + layout.partDown, `${count} chapters, row ${index + 1}`).toBeLessThan(next.cy - 30 - 10);
+        }
+      });
+      // The lowest part line ends well above the foot, however many chapters the lesson has.
+      expect(layout.rows.at(-1)!.partBaseline + layout.partDown, `${count} chapters`).toBeLessThanOrEqual(layout.foot!.top - 40 + 1e-9);
+    }
+    const layout = sketchRailLayout({box: RAIL, title: props.title, watermark: brand.watermark, footer: brand.footer, chapters});
+    // Its words start where the chapters' titles start, its progress marks before them, under the ring.
+    expect(layout.part.textX).toBe(layout.rows[0]!.titleX);
+    expect(layout.part.marksX + 3 * 18 + 2 * 8 + 14).toBe(layout.part.textX);
+    expect(layout.part.marksX).toBeGreaterThanOrEqual(0);
+    // The foot is signed from the rail's left edge, where everything above it starts, not in the middle of the rail.
+    const foot = layout.foot!.layout;
+    expect(foot.dashes[0]!.from.x).toBeGreaterThanOrEqual(0);
+    expect(foot.dashes[0]!.from.x).toBeLessThan(6);
+    expect(foot.dashes[1]!.to.x).toBeLessThan(RAIL.width / 2);
+  });
+
+  it('turns a chapter\'s title from grey to ink as it is marked, never in one frame, and lays no highlighter on the rail', () => {
+    applyTemplate('sketch', 'short3');
+    const {Rail} = DESIGNS.sketch;
+    const rail = (frame: number): string => {
+      clock.frame = frame;
+      return renderToStaticMarkup(React.createElement(Rail, {box: RAIL, title: props.title, watermark: brand.watermark, footer: brand.footer, chapters, state: railAt(chapters, frame, props.durationInFrames, BOARD_TEMPO), accent: '#1E5ED0', seed: 7}));
+    };
+    const titleX = sketchRailLayout({box: RAIL, title: props.title, watermark: brand.watermark, footer: brand.footer, chapters}).rows[1]!.titleX;
+    const fillOf = (html: string): [number, number, number] => {
+      const found = html.match(new RegExp(`<text x="${titleX}"[^>]*fill="(#[0-9A-F]{6})">Load Balancing</text>`));
+      expect(found, 'the title of chapter 2 on the rail').not.toBeNull();
+      const hex = found![1]!;
+      return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
+    };
+    const start = middle.card!.from;
+    expect(fillOf(rail(start - 1))).toEqual([0x4b, 0x56, 0x63]);
+    let before = fillOf(rail(start - 1));
+    const changed = new Set<string>();
+    for (let frame = start; frame <= start + BOARD_TEMPO.board!.highlight.rise + 2; frame++) {
+      const now = fillOf(rail(frame));
+      for (let channel = 0; channel < 3; channel++) expect(Math.abs(now[channel]! - before[channel]!), `frame ${frame}`).toBeLessThanOrEqual(10);
+      changed.add(now.join());
+      before = now;
+    }
+    expect(before).toEqual([0x1d, 0x22, 0x28]);
+    expect(changed.size).toBeGreaterThan(8);
+    // The chapter being taught is marked by its ring and its ink, and its part line under it: no highlighter band
+    // competes with the board for the minutes it is taught.
+    for (const frame of [0, 400, start + 30, middle.from + 600, last.from + 100]) expect(rail(frame), `frame ${frame}`).not.toContain(theme.highlighter.color);
   });
 
   it('is drawn by every design, as is the card between chapters', () => {
