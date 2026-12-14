@@ -496,8 +496,8 @@ describe('scene change', () => {
 
 describe('section line', () => {
   const sections = [
-    {title: '1 · One server breaks', from: 300, to: 900},
-    {title: '2 · Share the load', from: 900, to: 1500},
+    {title: 'One server breaks', from: 300, to: 900},
+    {title: 'Share the load', from: 900, to: 1500},
   ];
   const state = (frame: number) => sectionsAt(sections, frame, tempo);
 

@@ -6,9 +6,9 @@
  * is the one being taught from its card on (from the first frame for the first chapter), until the next card: it is
  * marked as its card comes, and lets go of the mark over as many frames as any highlight takes to go
  * (`BoardMotion.highlight`), the first chapter as much as the others. Once it is over it is ticked, as the recap
- * board ticks a part. Under its title, the chapter on the board writes its parts as its Short's header writes them
- * under its own (`sectionsAt`): a progress mark for each part, and the part being taught, "2 · What MCP is". That
- * line is the chapter's own, so it fades out as the chapter ends and the next chapter's fades in after its card.
+ * board ticks a part. Under its title, the chapter on the board writes the part being taught as its Short's header
+ * writes it under its own (`sectionsAt`), by the part's title alone: "One plug for every app". That line is the
+ * chapter's own, so it fades out as the chapter ends and the next chapter's fades in after its card.
  *
  * Pure: a function of the lesson, the frame and the tempo, so any frame can be drawn without the ones before it.
  */
@@ -28,7 +28,7 @@ export type RailChapter = {
   title: string;
   /** What the part line says while none of its parts is taught: its kicker, as its Short's header writes it. */
   topic: string | null;
-  /** Its parts as the part line writes them ("1 · The problem"), each with its frames, counted from the chapter's first. */
+  /** Its parts as the part line writes them ("Out of reach"), each with its frames, counted from the chapter's first. */
   sections: HeaderSection[];
   /** The frame of the lesson it becomes the one being taught (its card's first, or 0), and the frame it stops. */
   start: number;
@@ -50,7 +50,7 @@ export type RailChapterState = {
   tick?: {scale: number; opacity: number};
 };
 
-/** The part line under the list at a frame: whose it is, how strong, and its sections and marks as a header has them. */
+/** The part line under the list at a frame: whose it is, how strong, and its sections as a header has them. */
 export type RailPart = {chapter: number; opacity: number; state: SectionsState};
 
 export type RailState = {

@@ -127,13 +127,13 @@ describe('the lesson composition', () => {
 describe('the rail', () => {
   const chapters = railChapters(props.chapters, props.durationInFrames);
 
-  it('lists every chapter, and each one\'s parts as its Short\'s header writes them', () => {
+  it('lists every chapter, and each one\'s parts as its Short\'s header writes them: by their titles, with no number', () => {
     expect(chapters.map((chapter) => [chapter.number, chapter.title, chapter.topic])).toEqual([
       ['1', 'What Is MCP?', 'MCP'],
       ['2', 'Load Balancing', 'Scaling'],
       ['3', 'What Is MCP?', 'MCP'],
     ]);
-    expect(chapters[0]!.sections.map((section) => section.title)).toEqual(['1 · The problem', '2 · What MCP is', '3 · How it works']);
+    expect(chapters[0]!.sections.map((section) => section.title)).toEqual(['The problem', 'What MCP is', 'How it works']);
     expect(chapters.map((chapter) => chapter.start)).toEqual([0, middle.card!.from, last.card!.from]);
     expect(chapters.map((chapter) => chapter.end)).toEqual([middle.card!.from, last.card!.from, props.durationInFrames]);
   });
@@ -217,10 +217,9 @@ describe('the rail', () => {
       expect(layout.rows.at(-1)!.partBaseline + layout.partDown, `${count} chapters`).toBeLessThanOrEqual(layout.foot!.top - 40 + 1e-9);
     }
     const layout = sketchRailLayout({box: RAIL, title: props.title, watermark: brand.watermark, footer: brand.footer, chapters});
-    // Its words start where the chapters' titles start, its progress marks before them, under the ring.
+    // Its words start where the chapters' titles start, with nothing before them that counts the parts.
     expect(layout.part.textX).toBe(layout.rows[0]!.titleX);
-    expect(layout.part.marksX + 3 * 18 + 2 * 8 + 14).toBe(layout.part.textX);
-    expect(layout.part.marksX).toBeGreaterThanOrEqual(0);
+    expect(Object.keys(layout.part)).toEqual(['size', 'textX']);
     // The foot is signed from the rail's left edge, where everything above it starts, not in the middle of the rail.
     const foot = layout.foot!.layout;
     expect(foot.dashes[0]!.from.x).toBeGreaterThanOrEqual(0);

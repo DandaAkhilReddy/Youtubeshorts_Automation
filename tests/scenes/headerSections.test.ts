@@ -1,7 +1,8 @@
 /**
- * The header of a video with parts (a 3-minute Short): which frames each part has, what the section line and the
- * progress marks look like at a frame, and where the Sketch header puts them. A video without parts is handed no
- * sections, and its header is laid out and drawn as it always was.
+ * The header of a video with parts (a 3-minute Short): which frames each part has, what the section line looks like
+ * at a frame, and where the Sketch header puts it. The line names the part by its title alone, and nothing in the
+ * header counts the parts. A video without parts is handed no sections, and its header is laid out and drawn as it
+ * always was.
  */
 import fs from 'node:fs';
 import React from 'react';
@@ -13,8 +14,8 @@ import {resolveStoryboard} from '../../src/core/resolve';
 import {sectionTitle, sectionsOf} from '../../src/core/sections';
 import {storyboardSchema, storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
-import {MARK_FILL, SECTION_UNDER_AFTER, SECTION_WRITE, sectionsAt, type HeaderSection} from '../../src/video/chrome/sections';
-import {PART_MARK, SketchHeader, sketchHeaderLayout} from '../../src/video/design/sketch/Header';
+import {SECTION_UNDER_AFTER, SECTION_WRITE, sectionsAt, type HeaderSection} from '../../src/video/chrome/sections';
+import {SketchHeader, sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {STEADY_TEMPO, TEMPLATES, type Tempo} from '../../src/video/templates';
 import {textWidth} from '../../src/video/kit/text';
 import {HEADER, accentColor, applyTemplate, tempoOf} from '../../src/video/theme';
@@ -86,15 +87,16 @@ describe('the sections of a video', () => {
     expect(sectionsOf(plain.scenes, [])).toEqual([]);
   });
 
-  it('writes a section as the number of its part and its title', () => {
-    expect(sectionTitle({number: 2, title: 'Share the load'})).toBe('2 · Share the load');
+  it('writes a section as the title of its part alone: the video never counts its parts', () => {
+    expect(sectionTitle({title: 'Share the load'})).toBe('Share the load');
+    for (const section of sections) expect(sectionTitle(section)).toBe(section.title);
   });
 });
 
 describe('the section line at a frame', () => {
   const sections: HeaderSection[] = [
-    {title: '1 · First', from: 300, to: 900},
-    {title: '2 · Second', from: 900, to: 1500},
+    {title: 'First', from: 300, to: 900},
+    {title: 'Second', from: 900, to: 1500},
   ];
   const {leave, empty} = TEMPO.change;
 
@@ -135,15 +137,8 @@ describe('the section line at a frame', () => {
     }
   });
 
-  it('fills the mark of a part when the part is done, and marks the one being taught', () => {
-    const at = (frame: number) => sectionsAt(sections, frame, TEMPO).marks;
-    expect(at(0)).toEqual([{fill: 0, current: false}, {fill: 0, current: false}]);
-    expect(at(600)).toEqual([{fill: 0, current: true}, {fill: 0, current: false}]);
-    expect(at(900)[0]).toEqual({fill: 0, current: false});
-    expect(at(900)[1]).toEqual({fill: 0, current: true});
-    expect(at(900 + MARK_FILL / 2)[0]!.fill).toBeGreaterThan(0.5);
-    expect(at(900 + MARK_FILL)[0]!.fill).toBe(1);
-    expect(at(1700)).toEqual([{fill: 1, current: false}, {fill: 1, current: false}]);
+  it('counts nothing: at any frame it is the topic and the line of each part, and no mark for how many are done', () => {
+    for (const frame of [0, 600, 905, 1700]) expect(Object.keys(sectionsAt(sections, frame, TEMPO))).toEqual(['topic', 'lines']);
   });
 
   it('is a pure function of the frame, at any tempo', () => {
@@ -160,7 +155,7 @@ const curriculum = JSON.parse(fs.readFileSync('content/curriculum.json', 'utf8')
 const MARK = 'AkhilReddyDanda';
 /** Part titles as long as the schema lets them be (22 characters), and short ones. */
 const PART_TITLES = ['WWWWWWWWWWWWWWWWWWWWWW', 'Why one server breaks', 'Tools', 'Skip a sick server now'];
-const sectionsFor = (count: number): HeaderSection[] => PART_TITLES.slice(0, count).map((title, index) => ({title: sectionTitle({number: index + 1, title}), from: 300 * (index + 1), to: 300 * (index + 2)}));
+const sectionsFor = (count: number): HeaderSection[] => PART_TITLES.slice(0, count).map((title, index) => ({title: sectionTitle({title}), from: 300 * (index + 1), to: 300 * (index + 2)}));
 const CASES: Array<{title: string; kicker: string | null; episode: number | null}> = [
   ...curriculum.topics.map((topic, index) => ({title: topic.title, kicker: topic.kicker, episode: index + 1})),
   // A title of a 3-minute Short is at most 28 characters long, and its topic 24.
@@ -170,7 +165,7 @@ const CASES: Array<{title: string; kicker: string | null; episode: number | null
 ];
 
 describe('the Sketch header of a video with parts', () => {
-  it('keeps the marks, the section lines, the language tag and the mark apart and on the board, whatever the titles', () => {
+  it('keeps the section lines, the language tag and the mark apart and on the board, whatever the titles', () => {
     for (const c of CASES) {
       for (const language of LANGUAGES) {
         for (const count of [2, 3, 4]) {
@@ -178,29 +173,20 @@ describe('the Sketch header of a video with parts', () => {
           const sections = sectionsFor(count);
           const layout = sketchHeaderLayout({...c, watermark: MARK, language, sections});
           expect(layout.sections).toHaveLength(count);
-          expect(layout.marks).toHaveLength(count);
           expect(layout.mark, what).not.toBeNull();
           const markLeft = layout.mark!.right - layout.mark!.width;
           const rightOfLines = layout.tag ? layout.tag.x - 8 : markLeft - 12;
 
-          // The marks: inside the header, in a row, clear of the ring over them and of what is written after them.
-          const first = layout.marks[0]!;
-          const last = layout.marks[count - 1]!;
-          expect(first.cx - first.r, what).toBeGreaterThanOrEqual(0);
-          for (let index = 1; index < count; index++) expect(layout.marks[index]!.cx - layout.marks[index - 1]!.cx, what).toBeGreaterThan(PART_MARK);
-          if (layout.number) expect(first.cy - first.r, what).toBeGreaterThanOrEqual(layout.number.cy + 42 + 6);
-          expect(first.cy + first.r, what).toBeLessThanOrEqual(HEADER.height);
-
           for (const section of layout.sections) {
             // Written where the topic is, at its size, and no wider than it was measured.
-            expect(section.x, what).toBeGreaterThanOrEqual(last.cx + last.r + 10);
+            expect(section.x, what).toBe(layout.title.x + 2);
             expect(section.width, what).toBeCloseTo(textWidth(section.text, layout.line.size, section.face.metrics), 5);
             expect(section.x + section.width, what).toBeLessThan(rightOfLines);
             // The marker underline: under the words, inside the header, and short of the tag or the mark.
             expect(section.under.from.y, what).toBeGreaterThan(layout.line.baseline);
             expect(Math.max(section.under.from.y, section.under.to.y) + 6, what).toBeLessThanOrEqual(HEADER.height);
             expect(section.under.to.x, what).toBeLessThan(layout.tag ? layout.tag.x : markLeft);
-            expect(section.under.from.x, what).toBeGreaterThan(last.cx + last.r);
+            expect(section.under.from.x, what).toBeGreaterThanOrEqual(0);
           }
           if (layout.topic) {
             expect(layout.topic.x, what).toBe(layout.sections[0]!.x);
@@ -216,7 +202,7 @@ describe('the Sketch header of a video with parts', () => {
   });
 
   it('fits ordinary part titles at the full size of the topic line', () => {
-    const sections = ['One server breaks', 'Share the load', 'Skip a sick server'].map((title, index) => ({title: sectionTitle({number: index + 1, title}), from: 300 * (index + 1), to: 300 * (index + 2)}));
+    const sections = ['One server breaks', 'Share the load', 'Skip a sick server'].map((title, index) => ({title: sectionTitle({title}), from: 300 * (index + 1), to: 300 * (index + 2)}));
     const layout = sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scaling', episode: 1, watermark: MARK, language: 'en', sections});
     expect(layout.line.size).toBe(34);
     expect(layout.mark!.size).toBe(28);
@@ -232,18 +218,20 @@ describe('the Sketch header of a video with parts', () => {
     expect(layout.sections.every((section) => section.under.from.y > layout.line.baseline)).toBe(true);
   });
 
-  it('puts the marks under the ring of the episode number, and at the start of the line when there is none', () => {
-    const sections = sectionsFor(3);
-    const numbered = sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scaling', episode: 1, watermark: MARK, language: 'en', sections});
-    const middle = (numbered.marks[0]!.cx + numbered.marks[2]!.cx) / 2;
-    expect(middle).toBeCloseTo(numbered.number!.cx, 5);
-    // The line still starts where the title does: the marks have the room under the ring.
-    expect(numbered.sections[0]!.x).toBe(numbered.title.x + 2);
-
-    const bare = sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scaling', episode: null, watermark: MARK, language: 'en', sections});
-    expect(bare.number).toBeNull();
-    expect(bare.marks[0]!.cx - bare.marks[0]!.r).toBeCloseTo(4, 5);
-    expect(bare.sections[0]!.x).toBeGreaterThan(bare.marks[2]!.cx + bare.marks[2]!.r + 10);
+  it('starts the section line where the title starts, or at the start of the line without an episode number, and makes room for no marks', () => {
+    const titles = ['Out of reach', 'One plug for every app', 'Follow order 42'];
+    const sections = titles.map((title, index) => ({title: sectionTitle({title}), from: 300 * (index + 1), to: 300 * (index + 2)}));
+    for (const episode of [1, null]) {
+      const given = {title: 'What Is MCP?', kicker: 'MCP', episode, watermark: MARK, language: 'en' as const};
+      const parted = sketchHeaderLayout({...given, sections});
+      const plain = sketchHeaderLayout(given);
+      expect(parted.sections.map((section) => section.text)).toEqual(titles);
+      // Where the topic is, at the height and size it has on a video without parts: nothing before it, nothing under the ring.
+      for (const section of parted.sections) expect(section.x).toBe(plain.topic!.x);
+      expect(parted.line).toEqual(plain.line);
+      expect(parted.number).toEqual(plain.number);
+    }
+    expect(sketchHeaderLayout({title: 'What Is MCP?', kicker: 'MCP', episode: null, watermark: MARK, language: 'en', sections}).sections[0]!.x).toBe(2);
   });
 
   it('lays out a video without parts exactly as before', () => {
@@ -251,7 +239,6 @@ describe('the Sketch header of a video with parts', () => {
       for (const language of LANGUAGES) {
         const plain = sketchHeaderLayout({...c, watermark: MARK, language});
         expect(plain.sections).toEqual([]);
-        expect(plain.marks).toEqual([]);
         expect(sketchHeaderLayout({...c, watermark: MARK, language, sections: []})).toEqual(plain);
       }
     }
@@ -277,29 +264,29 @@ describe('the Sketch header as it is drawn', () => {
     for (const template of ['sketch', 'blackboard'] as const) {
       expect(texts(draw(0, sections, template))).toEqual(['1', 'Load Balancing', 'Scaling', MARK]);
       const inFirst = sections[0]!.from + 200;
-      expect(texts(draw(inFirst, sections, template))).toEqual(['1', 'Load Balancing', '1 · One server breaks', MARK]);
+      expect(texts(draw(inFirst, sections, template))).toEqual(['1', 'Load Balancing', 'One server breaks', MARK]);
       const inSecond = sections[1]!.from + 200;
-      expect(texts(draw(inSecond, sections, template))).toEqual(['1', 'Load Balancing', '2 · Share the load', MARK]);
+      expect(texts(draw(inSecond, sections, template))).toEqual(['1', 'Load Balancing', 'Share the load', MARK]);
       expect(texts(draw(sections[2]!.to + 200, sections, template))).toEqual(['1', 'Load Balancing', 'Scaling', MARK]);
     }
   });
 
-  it('draws a ring for each part, fills the ones that are done, and underlines the section line', () => {
+  it('draws no mark for the parts, whatever the frame, and underlines the section line while a part is taught', () => {
     const count = (html: string, pattern: RegExp): number => [...html.matchAll(pattern)].length;
-    const rings = /stroke-width="3" stroke-linecap="round"/g;
+    // The ring of a part's mark was drawn 3 wide and filled with a circle; the episode number's ring is 5 wide.
+    const marks = /stroke-width="3" stroke-linecap="round"/g;
     const fills = /<circle /g;
+    const numberRing = /stroke-width="5" stroke-linecap="round"/g;
     const underline = /stroke-width="4" stroke-linecap="round"/g;
-    const start = draw(0, sections);
-    expect(count(start, rings)).toBe(3);
-    expect(count(start, fills)).toBe(0);
-    expect(count(start, underline)).toBe(0);
-    const second = draw(sections[1]!.from + 200, sections);
-    expect(count(second, rings)).toBe(3);
-    expect(count(second, fills)).toBe(1);
-    expect(count(second, underline)).toBe(1);
-    const end = draw(sections[2]!.to + 200, sections);
-    expect(count(end, fills)).toBe(3);
-    expect(count(end, underline)).toBe(0);
+    for (const frame of [0, sections[0]!.from + 200, sections[1]!.from + 200, sections[2]!.to + 200]) {
+      const html = draw(frame, sections);
+      expect(count(html, marks), `frame ${frame}`).toBe(0);
+      expect(count(html, fills), `frame ${frame}`).toBe(0);
+      expect(count(html, numberRing), `frame ${frame}`).toBe(1);
+    }
+    expect(count(draw(0, sections), underline)).toBe(0);
+    expect(count(draw(sections[1]!.from + 200, sections), underline)).toBe(1);
+    expect(count(draw(sections[2]!.to + 200, sections), underline)).toBe(0);
   });
 
   it('draws the header of a video without parts as it always did, whatever the frame', () => {
