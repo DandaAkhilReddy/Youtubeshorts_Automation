@@ -1009,21 +1009,28 @@ describe('the outro', () => {
     expect(outroOf('').filter((line) => !/outro is spoken in/.test(line))).toEqual(['error: narration has no spoken text']);
   });
 
-  it('names a topic of at most 22 characters: an error, a warning once voiced', () => {
-    expect(SHORT3_RULES.series.outroTopicChars).toBe(22);
+  it('names a topic of at most 23 characters after "Next video:" and 22 after "Next lesson:", a character longer: an error, a warning once voiced', () => {
+    expect(SHORT3_RULES.series.outroTopicChars).toEqual({video: 23, lesson: 22});
     const naming = (topic: string, next = 'video'): string => `Want to know? Next ${next}: ${topic}. Subscribe to Doctor Punch so you don't miss it.`;
+    // As many as the line keeps inside the outro's time, 98 spoken characters: 6.9 s at the owner's pace.
+    expect(Array.from('where every second goes')).toHaveLength(23);
+    expect(outroOf(naming('where every second goes'))).toEqual([]);
     expect(Array.from('host, client or server')).toHaveLength(22);
-    expect(outroOf(naming('host, client or server'))).toEqual([]);
-    const LONG = 'the outro names the next video in 23 characters ("hosts, client or server"); the series names it in 22 or fewer, in a few plain words. Cut about 1.';
-    expect(outroOf(naming('hosts, client or server'))).toEqual([`error: ${LONG}`]);
-    expect(outroOf(naming('hosts, client or server'), {voiced: () => true})).toEqual([`warning: ${LONG}${VOICED}`]);
+    expect(outroOf(naming('host, client or server', 'lesson'))).toEqual([]);
+    // One more is said in more than the outro's time as well.
+    const TIME = /^warning: the outro is spoken in 7\.0s/;
+    const VIDEO = 'the outro names the next video in 24 characters ("where every seconds goes"); the series names it in 23 or fewer, in a few plain words. Cut about 1.';
+    expect(outroOf(naming('where every seconds goes'))).toEqual([`error: ${VIDEO}`, expect.stringMatching(TIME)]);
+    const LESSON = 'the outro names the next lesson in 23 characters ("hosts, client or server"); the series names it in 22 or fewer, in a few plain words. Cut about 1.';
+    expect(outroOf(naming('hosts, client or server', 'lesson'))).toEqual([`error: ${LESSON}`, expect.stringMatching(TIME)]);
+    expect(matching(check(saying('outro', naming('hosts, client or server', 'lesson')), {voiced: () => true}), path('outro'), /names the next/)).toEqual([`warning: ${LESSON}${VOICED}`]);
     expect(outroOf(naming('the whole MCP specification', 'lesson'))).toEqual([
       'error: the outro names the next lesson in 27 characters ("the whole MCP specification"); the series names it in 22 or fewer, in a few plain words. Cut about 5.',
       expect.stringMatching(/^warning: the outro is spoken in 7\.2s/),
     ]);
     // A colon and nothing after it names nothing.
     expect(matching(check(saying('outro', "Want to know? Next video:. Subscribe to Doctor Punch so you don't miss it.")), path('outro'), /names nothing/)).toEqual([
-      'error: the outro says "Next video:." and names nothing: name the next video in a few plain words, 22 characters at most.',
+      'error: the outro says "Next video:." and names nothing: name the next video in a few plain words, 23 characters at most.',
     ]);
   });
 
@@ -1095,7 +1102,7 @@ describe('the outro', () => {
     expect(SHORT3_RULES.series.outroSeconds).toEqual({min: 5.8, max: 6.9});
     // Video 1's, at the English rate (6.0 s) and at the owner's pace (6.7 s).
     for (const pace of [1, PACE]) expect(at(check(video(), {pace: () => pace}), path('outro')), `pace ${pace}`).toEqual([]);
-    // The line with a topic of 7 to 22 characters, at the owner's pace.
+    // The line with a topic of 7 to 23 characters, or 6 to 22 after "Next lesson:", at the owner's pace.
     expect(outroOf("Want to know? Next video: tracing. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
     expect(outroOf("Want to know? Next lesson: host, client or server. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
     expect(outroOf("Want to know? Next video: MCP. Subscribe to Doctor Punch so you don't miss it.")).toEqual([

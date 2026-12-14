@@ -159,7 +159,7 @@ describe('short3Guide', () => {
       '| Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson\'s title]."; not "Next episode:" (English) | error, a warning once voiced |',
       '| What comes next is what `content/lessons.json` has next: "Next video:" after a video of a lesson but its last; after the last, "Next lesson:" and the next lesson\'s title, in any case (English) | error, a warning once voiced |',
       '| An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |',
-      `| It names a topic after "Next video:" or "Next lesson:", of at most ${outroTopicChars} characters (English) | error, a warning once voiced |`,
+      `| It names a topic of at most ${outroTopicChars.video} characters after "Next video:", and of at most ${outroTopicChars.lesson} after "Next lesson:" (English) | error, a warning once voiced |`,
       '| The outro says the phrase "Subscribe to Doctor Punch": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |',
       '| It ends on "Subscribe to Doctor Punch so you don\'t miss it.", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |',
     ]) {
@@ -189,25 +189,32 @@ describe('short3Guide', () => {
     expect(guide).not.toMatch(/AgentChains|Agent Chains|AkhilReddyDanda/);
   });
 
-  it("gives the topics the outro can name: the line with them is inside the window validate holds it to, at the voice's pace", () => {
+  it("gives the topics the outro can name: the line with them is inside the window validate holds it to, at the voice's pace, and the longest validate takes is the longest that is", () => {
     const pace = (): number => GUIDE3_PACE;
     const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
-    const {least, most} = outroTopics(rate);
-    expect([least, most]).toEqual([7, SHORT3_RULES.series.outroTopicChars]);
-    expect(guide).toContain(`the line with a topic of ${least} to ${most} characters`);
+    const topics = outroTopics(rate);
+    // "Next lesson:" is a character longer than "Next video:", so it names a character fewer.
+    expect(topics).toEqual({video: {least: 7, most: 23}, lesson: {least: 6, most: 22}});
+    expect(SHORT3_RULES.series.outroTopicChars).toEqual({video: topics.video.most, lesson: topics.lesson.most});
+    expect(guide).toContain('the line with a topic of 7 to 23 characters, or 6 to 22 after "Next lesson:"');
     /** What validate says of video 1's outro naming a topic of `count` characters. */
-    const outroWith = (count: number, next = 'video'): string[] => {
+    const outroWith = (count: number, next: 'video' | 'lesson'): string[] => {
       const board = remade();
       const at = board.scenes.findIndex((scene) => scene.role === 'outro');
       board.scenes[at]!.narration.en = `{next}${outroLine(GUIDE3_CHANNEL, `Next ${next}: ${'t'.repeat(count)}.`)}`;
       return validateStoryboard(board, {format: 'short3', pace, series: GUIDE3_CHANNEL}).issues.filter((issue) => issue.path === `scenes[${at}].narration.en`).map((issue) => issue.message);
     };
-    for (const next of ['video', 'lesson']) {
+    for (const next of ['video', 'lesson'] as const) {
+      const {least, most} = topics[next];
       expect(outroWith(least, next), `${next}: ${least}`).toEqual([]);
       expect(outroWith(most, next), `${next}: ${most}`).toEqual([]);
+      // One character fewer is said in less than the window, and one more in more than it, which is where validate stops taking the topic.
+      expect(outroWith(least - 1, next), `${next}: ${least - 1}`).toEqual([expect.stringMatching(/^the outro is spoken in 5\.7s .* Add about 2 characters\.$/)]);
+      expect(outroWith(most + 1, next), `${next}: ${most + 1}`).toEqual([
+        expect.stringMatching(new RegExp(`^the outro names the next ${next} in ${most + 1} characters .* the series names it in ${most} or fewer`)),
+        expect.stringMatching(/^the outro is spoken in 7\.0s/),
+      ]);
     }
-    expect(outroWith(least - 1)).toEqual([expect.stringMatching(/^the outro is spoken in 5\.7s .* Add about 2 characters\.$/)]);
-    expect(outroWith(most + 1, 'lesson')).toEqual([expect.stringMatching(/^the outro names the next lesson in 23 characters/), expect.stringMatching(/^the outro is spoken in 7\.0s/)]);
   });
 
   it('quotes video 1 remade scene by scene, as its storyboard says it, and shows its hook and recap as it draws them', () => {

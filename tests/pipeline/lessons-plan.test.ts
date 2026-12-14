@@ -43,7 +43,7 @@ describe('the days of the series as content/lessons.json plans them', () => {
   });
 
   it('give every day after the first a title the outro of the day before can name, "Next lesson: [title]."', () => {
-    for (const lesson of lessons.lessons.slice(1)) expect(Array.from(lesson.title).length, lesson.title).toBeLessThanOrEqual(SHORT3_RULES.series.outroTopicChars);
+    for (const lesson of lessons.lessons.slice(1)) expect(Array.from(lesson.title).length, lesson.title).toBeLessThanOrEqual(SHORT3_RULES.series.outroTopicChars.lesson);
   });
 
   it('hold a hook to the question the episode before left open only where that episode is written', () => {

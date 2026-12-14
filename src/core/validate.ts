@@ -688,11 +688,16 @@ export const SHORT3_RULES = {
     /**
      * How long the outro is spoken for, as estimated, over the full subscribe card: a warning outside. The window of
      * the owner's line ("Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.")
-     * with a topic of 7 to 22 characters, 82 to 98 spoken characters, at the pace of the channel's English voice (0.9).
+     * with a topic of 7 to 23 characters (6 to 22 after "Next lesson:"), 82 to 98 spoken characters, at the pace of the
+     * channel's English voice (0.9).
      */
     outroSeconds: {min: 5.8, max: 6.9},
-    /** The most characters of the topic the outro names after "Next video:" or "Next lesson:", in English. */
-    outroTopicChars: 22,
+    /**
+     * The most characters of the topic the outro names after "Next video:" and after "Next lesson:", in English: the most
+     * that keeps the owner's line inside `outroSeconds`, 98 spoken characters at the pace of the channel's English
+     * voice. "Next lesson:" is a character longer, so the title it names is a character shorter.
+     */
+    outroTopicChars: {video: 23, lesson: 22},
   },
 } as const;
 
@@ -1676,7 +1681,8 @@ function checkOutro(text: string, path: string, english: boolean, series: Spoken
     }
     const topic = rest!.replace(/[.!?\u2026]+["'\u2019\u201D)\]]*$/u, '').trim();
     const characters = codePointLength(topic);
-    const most = SHORT3_RULES.series.outroTopicChars;
+    // As many as the line keeps inside the outro's time: "Next lesson:" is a character longer than "Next video:".
+    const most = SHORT3_RULES.series.outroTopicChars[named === 'lesson' ? 'lesson' : 'video'];
     if (characters === 0) {
       find('outro-topic', 'voiced', path, `the outro says "${said}" and names nothing: name the next ${named === 'lesson' ? 'lesson' : 'video'} in a few plain words, ${most} characters at most.`);
     } else if (characters > most) {

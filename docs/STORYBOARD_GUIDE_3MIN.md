@@ -557,11 +557,11 @@ The outro turns the open question into a promise, names the next video and asks 
 After the last video of a lesson it names the next lesson instead: "Want to know? Next lesson: [the next lesson's title]. Subscribe to Doctor Punch so you don't miss it."
 
 - **"Want to know?"** (`brand.outroAsk`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
-- **"Next video: [the next topic]."** The topic of the video after this one in `content/lessons.json`, in a few plain words the viewer can repeat, at most 22 characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the title of the next lesson in `content/lessons.json`, as it is written there. `validate` holds the outro to that plan: "Next lesson:" and that title after the last video of a lesson, "Next video:" after any other. Never "Next episode:".
+- **"Next video: [the next topic]."** The topic of the video after this one in `content/lessons.json`, in a few plain words the viewer can repeat, at most 23 characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the title of the next lesson in `content/lessons.json`, as it is written there, at most 22 characters: "Next lesson:" is a character longer. `validate` holds the outro to that plan: "Next lesson:" and that title after the last video of a lesson, "Next video:" after any other. Never "Next episode:".
 - **"Subscribe to Doctor Punch so you don't miss it."**, word for word, with the channel's name as the voice says it, `brand.spokenName`: "Doctor Punch", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
-It is spoken for 5.8 to 6.9 s at the voice's pace, over the full subscribe card: the line with a topic of 7 to 22 characters. Video 1: "Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."
+It is spoken for 5.8 to 6.9 s at the voice's pace, over the full subscribe card: the line with a topic of 7 to 23 characters, or 6 to 22 after "Next lesson:". Video 1: "Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."
 
 ### 8.6 The lines of the series
 
@@ -636,7 +636,7 @@ In Hindi and Telugu the narrator says the hook line, the subscribe line and the 
 | Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson's title]."; not "Next episode:" (English) | error, a warning once voiced |
 | What comes next is what `content/lessons.json` has next: "Next video:" after a video of a lesson but its last; after the last, "Next lesson:" and the next lesson's title, in any case (English) | error, a warning once voiced |
 | An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
-| It names a topic after "Next video:" or "Next lesson:", of at most 22 characters (English) | error, a warning once voiced |
+| It names a topic of at most 23 characters after "Next video:", and of at most 22 after "Next lesson:" (English) | error, a warning once voiced |
 | The outro says the phrase "Subscribe to Doctor Punch": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |
 | It ends on "Subscribe to Doctor Punch so you don't miss it.", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |
 | The outro is estimated at 5.8 to 6.9 s | warning |
@@ -667,7 +667,7 @@ The numbers are for the channel's recorded English voice, which reads about 14.2
 | The recap | 140 to 260 characters |
 | The next scene | 55 to 70 characters |
 | The outro is spoken for | at least 4.5 s: about 64 characters; 5.8 to 6.9 s in a series |
-| The topic the outro names | at most 22 characters |
+| The topic the outro names | at most 23 characters after "Next video:", 22 after "Next lesson:" |
 | Any sentence | at most 16 words |
 | The picture stands without a step | never over 4 s (an error); 3 to 4 s is a warning |
 
@@ -996,7 +996,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Every `teach` scene names its part; parts are taught in order, each in one run, named like chapter labels.
 - [ ] The subscribe line starts 0:40 to 1:05, right after the fix has been shown, and a re-hook question follows it.
 - [ ] A `why` scene asks the hook back; the `recap` answers it in three or four sentences over the story's picture, with no numbers.
-- [ ] The next scene is a cliffhanger of 55 to 70 characters that ends on a question mark; the outro is "Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.", or names the next lesson after the last video of one, its topic at most 22 characters.
+- [ ] The next scene is a cliffhanger of 55 to 70 characters that ends on a question mark; the outro is "Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.", or names the next lesson after the last video of one, its topic at most 23 characters (22 for a lesson's title).
 - [ ] 2150 to 2350 spoken characters; the outro is spoken for 4.5 s or more.
 - [ ] Every scene has a step at `"@start"` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a `show`.

@@ -247,14 +247,17 @@ export const GUIDE3_HOOK_MIN_CHARS = 95;
 export const GUIDE3_SUBSCRIBE_AIM = {min: 50, max: 60} as const;
 
 /**
- * The topics the outro's line can name and stay inside the window `validate` holds it to at a voice's rate, in
- * characters as it says them: from the fewest, as the outro's time is said to a tenth of a second, to the most
- * `validate` takes (`SHORT3_RULES.series.outroTopicChars`).
+ * The topics the outro's line can name after "Next video:" and after "Next lesson:", and stay inside the window
+ * `validate` holds it to at a voice's rate, in characters as it says them: from the fewest, as the outro's time is said
+ * to a tenth of a second, to the most `validate` takes (`SHORT3_RULES.series.outroTopicChars`).
  */
-export function outroTopics(rate: number): {least: number; most: number} {
+export function outroTopics(rate: number): Record<'video' | 'lesson', {least: number; most: number}> {
   const {outroSeconds, outroTopicChars} = SHORT3_RULES.series;
-  const without = Array.from(outroLine(GUIDE3_CHANNEL, 'Next video: .')).length;
-  return {least: Math.ceil((outroSeconds.min - 0.05) * rate) - without, most: outroTopicChars};
+  const range = (kind: 'video' | 'lesson'): {least: number; most: number} => {
+    const without = Array.from(outroLine(GUIDE3_CHANNEL, `Next ${kind}: .`)).length;
+    return {least: Math.ceil((outroSeconds.min - 0.05) * rate) - without, most: outroTopicChars[kind]};
+  };
+  return {video: range('video'), lesson: range('lesson')};
 }
 
 /** The lines of the series every video has in its place, by the role of the scene that says them: video 1's. */
@@ -308,6 +311,7 @@ export function short3Guide(): string {
   const {narrationChars, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
   const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds, outroTopicChars} = SHORT3_RULES.series;
   const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
+  const topics = outroTopics(rate);
   const at = (seconds: number): number => Math.round((seconds * rate) / 10) * 10;
   const hookMost = Math.floor(hookSeconds * rate);
   const {spokenName, hookLine, subscribeLine, outroAsk} = GUIDE3_CHANNEL;
@@ -597,11 +601,11 @@ The outro turns the open question into a promise, names the next video and asks 
 After the last video of a lesson it names the next lesson instead: "${outroLine(GUIDE3_CHANNEL, "Next lesson: [the next lesson's title].")}"
 
 - **"${outroAsk}"** (\`brand.outroAsk\`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
-- **"Next video: [the next topic]."** The topic of the video after this one in \`content/lessons.json\`, in a few plain words the viewer can repeat, at most ${outroTopicChars} characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the title of the next lesson in \`content/lessons.json\`, as it is written there. \`validate\` holds the outro to that plan: "Next lesson:" and that title after the last video of a lesson, "Next video:" after any other. Never "Next episode:".
+- **"Next video: [the next topic]."** The topic of the video after this one in \`content/lessons.json\`, in a few plain words the viewer can repeat, at most ${outroTopicChars.video} characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the title of the next lesson in \`content/lessons.json\`, as it is written there, at most ${outroTopicChars.lesson} characters: "Next lesson:" is a character longer. \`validate\` holds the outro to that plan: "Next lesson:" and that title after the last video of a lesson, "Next video:" after any other. Never "Next episode:".
 - **"${close}"**, word for word, with the channel's name as the voice says it, \`brand.spokenName\`: "${spokenName}", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
-It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the voice's pace, over the full subscribe card: the line with a topic of ${outroTopics(rate).least} to ${outroTopicChars} characters. Video 1: "${GUIDE3_SERIES.outro}"
+It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the voice's pace, over the full subscribe card: the line with a topic of ${topics.video.least} to ${topics.video.most} characters, or ${topics.lesson.least} to ${topics.lesson.most} after "Next lesson:". Video 1: "${GUIDE3_SERIES.outro}"
 
 ### 8.6 The lines of the series
 
@@ -676,7 +680,7 @@ In Hindi and Telugu the narrator says the hook line, the subscribe line and the 
 | Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson's title]."; not "Next episode:" (English) | error, a warning once voiced |
 | What comes next is what \`content/lessons.json\` has next: "Next video:" after a video of a lesson but its last; after the last, "Next lesson:" and the next lesson's title, in any case (English) | error, a warning once voiced |
 | An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
-| It names a topic after "Next video:" or "Next lesson:", of at most ${outroTopicChars} characters (English) | error, a warning once voiced |
+| It names a topic of at most ${outroTopicChars.video} characters after "Next video:", and of at most ${outroTopicChars.lesson} after "Next lesson:" (English) | error, a warning once voiced |
 | The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error, a warning once voiced |
 | It ends on "${close}", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |
 | The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |
@@ -707,7 +711,7 @@ The numbers are for the channel's recorded English voice, which reads about ${ra
 | The recap | ${recapChars.min} to ${recapChars.max} characters |
 | The next scene | ${nextChars.warning.min} to ${nextChars.warning.max} characters |
 | The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * rate)} characters; ${outroSeconds.min} to ${outroSeconds.max} s in a series |
-| The topic the outro names | at most ${outroTopicChars} characters |
+| The topic the outro names | at most ${outroTopicChars.video} characters after "Next video:", ${outroTopicChars.lesson} after "Next lesson:" |
 | Any sentence | at most ${sentenceWords} words |
 | The picture stands without a step | never over ${still.errorSeconds} s (an error); ${still.warningSeconds} to ${still.errorSeconds} s is a warning |
 
@@ -823,7 +827,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run, named like chapter labels.
 - [ ] The subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}, right after the fix has been shown, and a re-hook question follows it.
 - [ ] A \`why\` scene asks the hook back; the \`recap\` answers it in three or four sentences over the story's picture, with no numbers.
-- [ ] The next scene is a cliffhanger of ${nextChars.warning.min} to ${nextChars.warning.max} characters that ends on a question mark; the outro is "${outroLine(GUIDE3_CHANNEL)}", or names the next lesson after the last video of one, its topic at most ${outroTopicChars} characters.
+- [ ] The next scene is a cliffhanger of ${nextChars.warning.min} to ${nextChars.warning.max} characters that ends on a question mark; the outro is "${outroLine(GUIDE3_CHANNEL)}", or names the next lesson after the last video of one, its topic at most ${outroTopicChars.video} characters (${outroTopicChars.lesson} for a lesson's title).
 - [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the outro is spoken for ${minOutroSeconds} s or more.
 - [ ] Every scene has a step at \`"@start"\` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a \`show\`.
