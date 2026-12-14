@@ -20,7 +20,13 @@ import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 /** Video 1, remade on the template. */
 const TEMPLATE = 'tests/fixtures/shorts3/the-template.json';
 /** The three videos handed over on 13 December, in the order of the series, before the template. */
-const HANDED_OVER = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flow'].map((topic) => `content/shorts3/${topic}.json`);
+/**
+ * The three Shorts handed over on 13 December, as they were recorded. Video 1 was remade on 14 December, so its handed-over
+ * storyboard is kept as a fixture; videos 2 and 3 are still the repository's own.
+ */
+const HANDED_OVER = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flow'].map((topic) =>
+  topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : `content/shorts3/${topic}.json`,
+);
 const HOOK_LINE = "Want to know how? Here's how.";
 const SERIES: SpokenBrand = {spokenName: 'Doctor Agent Chains', hookLine: HOOK_LINE, subscribeLine: 'If this is helping, tap subscribe.'};
 /** The pace of the owner's English voice, as config/channel.json has it. */

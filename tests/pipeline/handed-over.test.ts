@@ -10,11 +10,14 @@ import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import type {SpokenBrand} from '../../src/core/brand';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
-import {inspectStoryboard} from '../../src/pipeline/inspect';
+import {inspectStoryboard, spokenFingerprint} from '../../src/pipeline/inspect';
+import {loadManualPosts} from '../../src/pipeline/topics';
 
 const SERIES: SpokenBrand = {spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'};
 const TOPICS = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flow'];
-const read = (topic: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(`content/shorts3/${topic}.json`, 'utf8')));
+/** Where each handed-over storyboard is kept: video 1 was remade on 14 December, so its handed-over version is a fixture. */
+const fileOf = (topic: string): string => (topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : `content/shorts3/${topic}.json`);
+const read = (topic: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(fileOf(topic), 'utf8')));
 const inspect = (board: StoryboardV2) => inspectStoryboard(board, ['en'], {format: 'short3', series: SERIES});
 
 describe('the 3-minute Shorts handed over before the template', () => {
@@ -54,5 +57,26 @@ describe('the 3-minute Shorts handed over before the template', () => {
     const inspection = inspect(board);
     expect(inspection.ok).toBe(true);
     expect(inspection.issues.filter((issue) => issue.level === 'error')).toEqual([]);
+  }, 60_000);
+});
+
+describe('video 1, remade on the template of 14 December', () => {
+  const remade = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+
+  it('is a new narration: the words the 13 December post records are not the words it says', () => {
+    const post = loadManualPosts().find((each) => each.topicId === 'what-is-mcp' && each.format === 'short3' && each.date === '2026-12-13');
+    expect(post?.spokenSha256).toBeDefined();
+    expect(spokenFingerprint(remade(), 'en')).not.toBe(post!.spokenSha256);
+    expect(spokenFingerprint(read('what-is-mcp'), 'en')).toBe(post!.spokenSha256);
+  });
+
+  it('passes every rule of the template with nothing to say', () => {
+    const inspection = inspect(remade());
+    expect(inspection.ok).toBe(true);
+    expect(inspection.issues.filter((issue) => issue.level === 'error')).toEqual([]);
+    const said = inspection.issues.map((issue) => issue.message);
+    for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /counts the parts/, /names a part/, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/]) {
+      expect(said.filter((message) => rule.test(message)), String(rule)).toEqual([]);
+    }
   }, 60_000);
 });

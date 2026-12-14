@@ -187,7 +187,9 @@ describe('ledger and curriculum files', () => {
     const published = publishedNarrations();
     const voiced = voicedNarrations(published);
     for (const [topic, spoken] of Object.entries(HANDED_OVER)) {
-      const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(storyboardPath(topic, 'short3'), 'utf8')));
+      // Video 1 was remade on 14 December; the storyboard it was handed over with is kept as a fixture.
+      const file = topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : storyboardPath(topic, 'short3');
+      const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
       expect(spokenFingerprint(board, 'en'), topic).toBe(spoken);
       expect(published(board, 'en'), topic).toBe(true);
       expect(voiced(board, 'en'), topic).toBe(true);
