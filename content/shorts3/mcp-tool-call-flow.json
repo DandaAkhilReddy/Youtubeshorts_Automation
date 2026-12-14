@@ -2488,19 +2488,20 @@
             ]
           },
           {
-            "at": "client",
-            "do": "pulse",
-            "ids": [
-              "so",
-              "sg",
-              "sf"
-            ]
-          },
-          {
-            "at": "client",
+            "at": "not",
             "do": "note",
             "text": "A tool, yes. The client? No.",
             "color": "slate"
+          },
+          {
+            "at": "client",
+            "do": "highlight",
+            "ids": [
+              "chat>so",
+              "chat>sg",
+              "chat>sf"
+            ],
+            "color": "cyan"
           }
         ]
       },
@@ -2517,7 +2518,7 @@
           {
             "part": "before",
             "at": "k1",
-            "takeaway": "Clients get tool lists first",
+            "takeaway": "Each client gets a tools list",
             "takeawayAt": "t1"
           },
           {
