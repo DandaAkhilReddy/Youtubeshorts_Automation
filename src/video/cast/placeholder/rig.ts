@@ -82,10 +82,13 @@ function armPose(side: Side, shoulder: Point, arm: ArmState, scale: number): Arm
     const b = ik2(shoulder, arm.target, upperLength, foreLength, -1);
     const out = side === 'R' ? 1 : -1;
     const pick = arm.elbow === 'out' ? (a.mid.x * out > b.mid.x * out ? a : b) : a.mid.y > b.mid.y ? a : b;
-    // Raised the long way round only outward: a right arm sweeps up through its right side, never across the body.
+    // A raised arm goes up the long way round only outward: a right arm sweeps up through its right side, never across
+    // the body. A hand sent low, by his side, takes the short way.
     let targetUpper = pick.a1;
-    if (side === 'R' && targetUpper < REST.upper.R - 20) targetUpper += 360;
-    if (side === 'L' && targetUpper > REST.upper.L + 20) targetUpper -= 360;
+    if (Math.abs(targetUpper) > 100) {
+      if (side === 'R' && targetUpper < 0) targetUpper += 360;
+      if (side === 'L' && targetUpper > 0) targetUpper -= 360;
+    }
     const targetFore = targetUpper + angleDelta(pick.a1, pick.end);
     upper = REST.upper[side] + arm.unroll.upper * (targetUpper - REST.upper[side]);
     const restBend = REST.fore[side] - REST.upper[side];

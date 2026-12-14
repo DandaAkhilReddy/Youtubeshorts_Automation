@@ -473,6 +473,8 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
     const phrase = group ?? `${what} ${from}`;
     if (check && (!fits('doctor', from, until + out, phrase) || until + out + HOLD > outroStart - 40)) return false;
     take('doctor', what, from, at + 1, phrase);
+    // The pose is held to `until`: nothing else moves him meanwhile.
+    if (until > at + 1) take('doctor', `${what} hold`, at + 1, until, phrase);
     arms[arm].push({from, at, pose, curve: 'sine'});
     take('doctor', `${what} out`, until, until + out, phrase);
     if (arm === 'L' && Math.abs(xAt(until) - g.homeX) < 12) {
@@ -591,6 +593,11 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
     avoidBlink.push([cross - 2, cross + 10]);
   }
 
+  // The why: a scene of that role, or the one question asked just before the recap. He thinks it over, a hand at his chin.
+  const recapIndex = plan.scenes.findIndex((scene) => scene.role === 'recap');
+  const whyScene = plan.scenes.find(
+    (scene) => (scene.role as string | undefined) === 'why' || (recapIndex > 0 && scene.index === recapIndex - 1 && sentencesOf(scene).length === 1 && sentencesOf(scene)[0]!.end === '?'),
+  );
   // ================================================================ 5. moves and points at the primary foci
   const foci: ActingPlan['foci'] = [];
   let lastStrike = -Infinity;
@@ -609,11 +616,32 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
       return;
     }
   };
+  /** Home in a window, if he is away and a walk fits there: on the empty board before the why, for one. */
+  const goHomeWithin = (from: number, by: number, why: string): Walk | null => {
+    if (Math.abs(xAt(from) - g.homeX) <= 24) return null;
+    const frames = walkFrames(Math.abs(xAt(from) - g.homeX));
+    for (let s = Math.max(from, lastWalkEnd() + HOLD); s + frames <= by; s++) {
+      if (inFlight(s, s + frames) || !fits('doctor', s, s + frames)) continue;
+      return placeWalk(s, g.homeX, why);
+    }
+    return null;
+  };
+  let homeForWhy: Walk | null = null;
+  let whyDone = !whyScene;
   for (let i = 0; i < primaries.length; i++) {
     const beat = primaries[i]!;
     const target = pointTarget(beat);
     if (!target) continue;
     const F = beat.frame;
+    // The why is thought over at home: he goes home as the board empties before it, and neither walks nor points in it.
+    if (whyScene && !whyDone && F >= whyScene.from - 30) {
+      whyDone = true;
+      homeForWhy = goHomeWithin(Math.max(lastNamed + 20, whyScene.from - 60), whyScene.from + 24, 'home for the why');
+    }
+    if (whyScene && F >= whyScene.from && F < whyScene.to) {
+      gaze.push({from: F - LOOK_LEAD, look: {kind: 'point', at: centreOf(target.box)}});
+      continue;
+    }
     restBetween(lastNamed, F - 45);
     lastNamed = F;
     const aim = centreOf(target.box);
@@ -693,6 +721,7 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
     plushLooks.push({from: F + 6, look: {kind: 'point', at: aim}});
   }
 
+  if (whyScene && !whyDone) homeForWhy = goHomeWithin(Math.max(lastNamed + 20, whyScene.from - 60), whyScene.from + 24, 'home for the why');
   // The last stretch before the outro: home if nothing is named for a while.
   restBetween(lastNamed, Math.min(outroStart, last - 30) - 15);
 
@@ -771,15 +800,10 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
   }
 
   // ================================================================ 7. questions to the viewer, the why, the recap's pride
-  // The why: a scene of that role, or the one question asked just before the recap. He thinks it over, a hand at his chin.
-  const recapIndex = plan.scenes.findIndex((scene) => scene.role === 'recap');
-  const whyScene = plan.scenes.find(
-    (scene) => (scene.role as string | undefined) === 'why' || (recapIndex > 0 && scene.index === recapIndex - 1 && sentencesOf(scene).length === 1 && sentencesOf(scene)[0]!.end === '?'),
-  );
   if (whyScene) {
     const said = sentencesOf(whyScene);
     const lastWord = said.length > 0 ? wordFrame(said[said.length - 1]!.last) : whyScene.speech[1];
-    const start = whyScene.from + 4;
+    const start = Math.max(whyScene.from + 4, (homeForWhy?.e ?? 0) + 6);
     faces.push({from: start, ...FACES.thinking!, frames: 12});
     faces.push({from: whyScene.speech[1] + 12, ...(ROLE_FACE[sceneAt(whyScene.speech[1] + 12).role ?? 'teach'] ?? ROLE_FACE.teach!), frames: 12});
     // His eyes go up and away, toward his plush, then come back to the board, and to the viewer on the last word.
@@ -787,7 +811,7 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
     gaze.push({from: start + 20, look: {kind: 'viewer'}});
     gaze.push({from: lastWord - 2, look: {kind: 'viewer'}});
     brow.push({at: lastWord - 2, rise: 4, hold: 10, fall: 10, amount: 0.4});
-    gesture(free, start, start + 12, whyScene.speech[1] + 12, 12, {reach: body_(36, -80), unroll: 1, shape: 'fist'}, 'thinking');
+    gesture(free, start, start + 12, whyScene.speech[1] + 12, 12, {reach: body_(14, -70), unroll: 1, shape: 'fist'}, 'thinking');
     plushMoves.push({kind: 'tilt', from: start + 6, to: whyScene.speech[1] + 6});
   }
   for (const sentence of sentences) {
