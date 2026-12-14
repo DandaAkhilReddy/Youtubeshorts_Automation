@@ -35,7 +35,7 @@ import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '..
 import {PersonaError, narrationPace, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
 import {brandFor, spokenBrandOf, type Config} from './config';
-import {narrationFingerprint, takeOnlyIssues, voicedNarrations, type SavedTiming} from './inspect';
+import {narrationFingerprint, spokenFingerprint, takeOnlyIssues, voicedNarrations, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths} from './paths';
 import {loadStoryboard, sha256File, type LoadedStoryboard} from './storyboardFile';
@@ -124,6 +124,11 @@ export type ProduceReport = {
    * were formats has none: 1770.
    */
   frames?: number;
+  /**
+   * For a 3-minute Short with its voice: the narration its take says, as spoken (`spokenFingerprint`). Handing the
+   * video over records it in content/manual-posts.json, which then counts that narration as voiced.
+   */
+  spokenSha256?: string;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -305,6 +310,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   // A preview has no narration to measure, so only the structural checks apply to it. A video of a format that fits
   // its narration is held to the frames planned for it here, exactly, and to the limits of its format.
   const verify = await run.verifyShort(out.video, fixed ? {deep: narrated} : {deep: narrated, format: format.id, frames: length.frames});
+  const spoken = narrated && storyboard.schemaVersion === 2 ? spokenFingerprint(storyboard, language) : null;
   const report: ProduceReport = {
     verify,
     narration: narration?.stats ?? null,
@@ -317,6 +323,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     burnCaptions: brand.burnCaptions,
     format: format.id,
     frames: length.frames,
+    ...(spoken !== null ? {spokenSha256: spoken} : {}),
   };
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);

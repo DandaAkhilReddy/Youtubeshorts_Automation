@@ -13,7 +13,7 @@ import type {RenderProps} from '../../src/core/resolve';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {unpublishableReason} from '../../src/pipeline/daily';
-import {inspectStoryboard, publishedNarrations} from '../../src/pipeline/inspect';
+import {inspectStoryboard, publishedNarrations, spokenFingerprint, voicedNarrations} from '../../src/pipeline/inspect';
 import {languageFingerprint} from '../../src/pipeline/madeFrom';
 import {PATHS, ROOT, outputPaths, storyboardDir, storyboardPath} from '../../src/pipeline/paths';
 import {loadStoryboard, produceShort, sha256File, type ProduceReport, type ProduceStages} from '../../src/pipeline/produce';
@@ -114,6 +114,98 @@ describe('where the storyboards of a format are kept', () => {
     expect(inspection.issues.filter((issue) => issue.level === 'error').map((issue) => issue.path)).toEqual(['narration.en', 'scenes[7].visual']);
     // Told that it is voiced, the same check only warns: so it matters that the records do not say so.
     expect(inspectStoryboard(tooLong, ['en'], {format: 'short3', voiced: () => true}).ok).toBe(true);
+  });
+});
+
+describe('a 3-minute Short handed over', () => {
+  /** The posts of content/manual-posts.json, in the project. */
+  const handOver = (...posts: object[]): void => fs.writeFileSync(PATHS.manualPosts, JSON.stringify({about: 'Handed over to be uploaded by hand.', posts}));
+  const post = (spokenSha256: string | null, format: string | undefined = 'short3') => ({
+    date: '2026-12-13',
+    topicId: TOPIC,
+    language: 'en',
+    episode: 1,
+    title: 'Load Balancing in 3 minutes',
+    ...(format !== undefined ? {format} : {}),
+    ...(spokenSha256 !== null ? {spokenSha256} : {}),
+  });
+
+  it('is identified by the words it says, with the cue markers left out', () => {
+    const board = longStoryboard();
+    const spoken = spokenFingerprint(board, 'en');
+    expect(spoken).toMatch(/^[0-9a-f]{64}$/);
+    // A marker moved, added or taken out leaves the words, and so the take, as they were.
+    const moved = longStoryboard();
+    moved.scenes[2]!.narration.en = `{early}${moved.scenes[2]!.narration.en}`;
+    expect(spokenFingerprint(moved, 'en')).toBe(spoken);
+    // A word changed, or moved across scenes, makes another narration.
+    const changed = longStoryboard();
+    changed.scenes[2]!.narration.en = `${changed.scenes[2]!.narration.en} Really.`;
+    expect(spokenFingerprint(changed, 'en')).not.toBe(spoken);
+    const across = longStoryboard();
+    const [last, ...rest] = across.scenes[2]!.narration.en.split(' ').reverse();
+    across.scenes[2]!.narration.en = rest.reverse().join(' ');
+    across.scenes[3]!.narration.en = `${last} ${across.scenes[3]!.narration.en}`;
+    expect(spokenFingerprint(across, 'en')).not.toBe(spoken);
+    // A language a scene has no narration in has no take.
+    expect(spokenFingerprint(board, 'hi')).toBeNull();
+  });
+
+  it('counts as voiced when a post of its format records the words it says now, and as a new narration once they change', () => {
+    const board = longStoryboard();
+    const spoken = spokenFingerprint(board, 'en')!;
+    handOver(post(spoken));
+    expect(publishedNarrations()(board, 'en')).toBe(true);
+    // Not held to the length of a 59-second take, which a 3-minute narration is three times over.
+    expect(voicedNarrations()(board, 'en')).toBe(true);
+    // Nor in a language it was not handed over in.
+    expect(publishedNarrations()(board, 'hi')).toBe(false);
+    // A cue marker moved since re-times a step: the same take, still voiced.
+    const moved = longStoryboard();
+    const raw = moved.scenes[3]!.narration.en;
+    const first = raw.match(/\{[a-z][a-z0-9_-]*\}/)![0];
+    moved.scenes[3]!.narration.en = `${first}${raw.replace(first, '')}`;
+    expect(spokenFingerprint(moved, 'en')).toBe(spoken);
+    expect(voicedNarrations()(moved, 'en')).toBe(true);
+    // One word changed: a narration still to be voiced.
+    const changed = longStoryboard();
+    changed.scenes[3]!.narration.en = `${changed.scenes[3]!.narration.en} Really.`;
+    expect(publishedNarrations()(changed, 'en')).toBe(false);
+    expect(voicedNarrations()(changed, 'en')).toBe(false);
+  });
+
+  it('counts for the 3-minute storyboard only, as a 59-second post counts for the 59-second one only', () => {
+    handOver(post(spokenFingerprint(longStoryboard(), 'en')));
+    expect(publishedNarrations()(longStoryboard(), 'en')).toBe(true);
+    expect(publishedNarrations()(sampleStoryboard(), 'en')).toBe(false);
+    // A 3-minute post without the words of its take, as the first ones were recorded, makes nothing voiced.
+    handOver(post(null));
+    expect(publishedNarrations()(longStoryboard(), 'en')).toBe(false);
+    // A post of a topic remade: the one of the words it says now counts, whichever comes first.
+    handOver(post('0'.repeat(64)), post(spokenFingerprint(longStoryboard(), 'en')));
+    expect(publishedNarrations()(longStoryboard(), 'en')).toBe(true);
+  });
+
+  it('makes what the estimate finds warnings, as for any narration voiced already', () => {
+    const tooLong = longStoryboard();
+    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(3)}`;
+    expect(inspectStoryboard(tooLong, ['en'], {format: 'short3'}).ok).toBe(false);
+    handOver(post(spokenFingerprint(tooLong, 'en')));
+    const voiced = inspectStoryboard(tooLong, ['en'], {format: 'short3'});
+    expect(voiced.ok).toBe(true);
+    expect(voiced.issues.filter((issue) => issue.path === 'narration.en').map((issue) => issue.level)).toEqual(['warning']);
+  });
+
+  it('is recorded from the report of the run that made it: a run with a voice writes the words it says, a silent one none', async () => {
+    await long('cached');
+    const report = JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', 'final', 'short3').report, 'utf8')) as ProduceReport;
+    expect(report.spokenSha256).toBe(spokenFingerprint(longStoryboard(), 'en'));
+    await long('silent');
+    const preview = JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', 'preview', 'short3').report, 'utf8')) as ProduceReport;
+    expect(preview).not.toHaveProperty('spokenSha256');
+    // A 59-second Short records none: its posts go by topic.
+    await short('cached');
+    expect(JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en').report, 'utf8'))).not.toHaveProperty('spokenSha256');
   });
 });
 
