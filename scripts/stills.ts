@@ -64,7 +64,7 @@ console.log(`Template: ${brand.template}${template ? '' : ", the channel's (conf
 // Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
 // It is laid out on the stage these frames are drawn on, the shorter one when captions are burned in, and played at
 // the tempo they are drawn at.
-const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand), pace: paceOf(config), tempo: tempoOf(TEMPLATES[brand.template], formatOf(result.storyboard).id)});
+const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand, formatOf(result.storyboard).id), pace: paceOf(config), tempo: tempoOf(TEMPLATES[brand.template], formatOf(result.storyboard).id)});
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
 const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language, narrationPace(config, result.storyboard, language)), {brand, episode: 1});
 for (const scene of props.scenes) {

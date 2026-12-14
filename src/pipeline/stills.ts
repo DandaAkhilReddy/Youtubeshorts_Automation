@@ -58,8 +58,8 @@ export type Preview = {
 
 export function previewOf(topicId: string, language: Language, config: Config, options: PreviewOptions): Preview {
   const brand = {...brandFor(config, language), ...(options.template ? {template: options.template} : {}), ...(options.captions ? {burnCaptions: true} : {})};
-  const stage = stageFor(brand);
   const format: FormatId = options.format ?? 'short59';
+  const stage = stageFor(brand, format);
   // Nothing is voiced for a preview: a narration with a recorded take is held to that take, as a run would hold it.
   const {storyboard, warnings} = loadStoryboard<FormatId>(topicId, config.languages, {stage, pace: paceOf(config), voiced: voicedAlready([language], 'silent', config), format, series: spokenBrandOf(config)});
   const out = outputPaths(topicId, language, 'final', format);

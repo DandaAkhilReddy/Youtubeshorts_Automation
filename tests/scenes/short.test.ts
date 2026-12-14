@@ -51,7 +51,7 @@ describe('the video, as Short draws it', () => {
       const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
       const runs = sceneRuns(
         props.scenes.map((scene) => scene.visual),
-        stageFor(props.brand),
+        stageFor(props.brand, props.format),
       );
       props.scenes.forEach((scene, index) => {
         if (!runs[index]!.carried) return;

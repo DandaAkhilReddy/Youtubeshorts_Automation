@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
-import {DEFAULT_BRAND} from '../../src/core/brand';
+import {CAST_DESIGN_IDS, DEFAULT_BRAND} from '../../src/core/brand';
 import type {Language} from '../../src/core/languages';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardSchema} from '../../src/core/storyboard';
@@ -46,6 +46,18 @@ describe('a 59-second Short, after formats and storyboard version 2', () => {
     // No key of the new format: no format, no frame, no length, no parts, no subscribe windows.
     expect(Object.keys(props)).toEqual(KEYS);
     for (const scene of props.scenes) expect(Object.keys(scene)).toEqual(['id', 'from', 'durationInFrames', 'speechStart', 'speechEnd', 'visual']);
+  });
+
+  it('is resolved as before when the channel has a cast: a 59-second Short never draws it', () => {
+    for (const {topic, language, pace, captions, props: propsBefore} of CASES.filter((entry) => !entry.captions)) {
+      const storyboard = storyboardOf(topic);
+      const props = resolveStoryboard(storyboard, estimateTiming(storyboard, language, pace), {
+        brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai', footer: 'AgentChains', burnCaptions: captions, cast: {design: CAST_DESIGN_IDS[0]}},
+        episode: 7,
+      });
+      expect(sha(JSON.stringify(props)), `${topic} ${language}`).toBe(propsBefore);
+      expect(Object.keys(props)).toEqual(KEYS);
+    }
   });
 
   it('keeps the fingerprint a made video records of its storyboard', () => {

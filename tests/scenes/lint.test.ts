@@ -7,7 +7,7 @@ import type {ResolvedDiagram} from '../../src/core/resolve';
 import type {Storyboard} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard, type Issue} from '../../src/core/validate';
-import {loadConfig} from '../../src/pipeline/config';
+import {brandFor, loadConfig} from '../../src/pipeline/config';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design/sketch/Wire';
 import {badgeBox, fitCardText} from '../../src/video/kit/card';
@@ -1564,7 +1564,7 @@ describe('lintStoryboard: a note against the header', () => {
 describe('lintStoryboard: the storyboards in the repository', () => {
   const dir = path.resolve(__dirname, '../../content/storyboards');
   // Laid out on the stage the channel's videos are drawn on, as `validate` lays them out: shorter if it burns captions in.
-  const stage = stageFor(loadConfig().brand);
+  const stage = stageFor(brandFor(loadConfig(), 'en'), 'short59');
   for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
     it(`${file} has nothing to report, in any of its languages`, () => {
       const result = validateStoryboard(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));

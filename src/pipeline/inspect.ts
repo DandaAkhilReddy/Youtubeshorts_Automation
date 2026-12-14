@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type {SpokenBrand} from '../core/brand';
 import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
-import type {FormatId} from '../core/format';
+import type {FormatId, VideoFormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import type {AnyStoryboard, Storyboard, StoryboardOf} from '../core/storyboard';
 import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type VoiceTiming} from '../core/timing';
@@ -22,7 +22,7 @@ import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
-import {loadConfig, spokenBrandOf} from './config';
+import {castOf, loadConfig, spokenBrandOf} from './config';
 import {storyboardPath} from './paths';
 import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
 
@@ -49,10 +49,15 @@ import {handedOver, isPublished, loadLedger, loadManualPosts} from './topics';
 export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand};
 
 /**
- * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
- * burns captions in (`stageFor` in src/video/theme.ts, which the renderer uses too).
+ * The stage the channel's videos of a format draw diagrams on, as config/channel.json has it now: shorter when the
+ * channel burns captions in, or when it has a cast and the format draws it (`stageFor` in src/video/theme.ts, which
+ * the renderer uses too). The format is the storyboard's own, so a 59-second Short is never checked on the stage the
+ * cast leaves.
  */
-export const channelStage = (): Rect => stageFor(loadConfig().brand);
+export const channelStage = (format: VideoFormatId | undefined): Rect => {
+  const config = loadConfig();
+  return stageFor({burnCaptions: config.brand.burnCaptions, cast: castOf(config)}, format);
+};
 
 /**
  * The tempo the channel's look draws a storyboard's video at, as config/channel.json has it now: that of its
@@ -140,7 +145,7 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(), pace, tempo: channelTempo(validated.storyboard)})];
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(formatOf(validated.storyboard).id), pace, tempo: channelTempo(validated.storyboard)})];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
@@ -162,7 +167,7 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
  */
 export function takeOnlyIssues(storyboard: AnyStoryboard, timing: VoiceTiming, options: Pick<InspectOptions, 'stage' | 'pace'> = {}): Issue[] {
   const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;
-  const stage = options.stage ?? channelStage();
+  const stage = options.stage ?? channelStage(formatOf(storyboard).id);
   const pace = options.pace ?? channelPace();
   // The estimate the author was shown: at the pace of the voice that reads the language.
   const tempo = channelTempo(storyboard);

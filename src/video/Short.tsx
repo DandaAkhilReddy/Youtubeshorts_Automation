@@ -70,7 +70,7 @@ export const Short: React.FC<RenderProps> = (props) => {
 export const ShortBoard: React.FC<RenderProps> = (props) => {
   const {Hook, Captions, EndCard} = design();
   const accent = accentColor(props.brand.accent);
-  const stage = stageFor(props.brand);
+  const stage = stageFor(props.brand, props.format);
   const lastIndex = props.scenes.length - 1;
   // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
   // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.

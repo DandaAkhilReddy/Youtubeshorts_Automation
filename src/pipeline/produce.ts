@@ -212,7 +212,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample, ...(captioned ? {captions: true} : {})} : narrated ? 'final' : 'preview', wanted);
   // The look the video is drawn in, and so the stage its diagrams are laid out on, which the checks below use too.
   const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {}), ...(captioned ? {burnCaptions: true} : {})};
-  const diagramStage = stageFor(brand);
+  const diagramStage = stageFor(brand, wanted);
   fs.mkdirSync(out.dir, {recursive: true});
   // A run that stops halfway must not leave the previous video looking like the result of this one.
   // The report goes first: without it nothing in the folder can be published.

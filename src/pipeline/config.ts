@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {z} from 'zod';
-import {TEMPLATE_IDS, type Brand, type SpokenBrand} from '../core/brand';
+import {CAST_DESIGN_IDS, TEMPLATE_IDS, type Brand, type CastSetting, type SpokenBrand} from '../core/brand';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
 import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
@@ -18,6 +18,10 @@ const channelSchema = z.strictObject({
 
 /** What `audio.targetLufs` may be. YouTube plays Shorts back at about -14 LUFS. */
 export const TARGET_LUFS_RANGE = {min: -16, max: -13} as const;
+
+/** Why the cast and burned-in captions are never on together, for the config and for every override that would turn both on. */
+export const CAST_WITH_CAPTIONS =
+  'brand.cast and brand.burnCaptions cannot both be on: the captions are written where the cast stands (CAPTIONS, y 1304 to 1454, is inside the cast\'s lane). Turn one off.';
 
 export const configSchema = z.strictObject({
   brand: z.strictObject({
@@ -44,6 +48,16 @@ export const configSchema = z.strictObject({
       .optional(),
     /** The line the subscribe scene of every 3-minute Short says, word for word: "If this is helping, tap subscribe." Optional. */
     subscribeLine: z.string().min(1).max(80).optional(),
+    /**
+     * The channel's recurring characters, and the design they are drawn in (`CastSetting` in src/core/brand.ts):
+     * {"design": "<id>"} draws them in every 3-minute Short and lesson, on a shorter stage; false, or no key, draws
+     * none. Never together with burned-in captions, which are written where the cast stands.
+     */
+    cast: z.union([z.literal(false), z.strictObject({design: z.enum(CAST_DESIGN_IDS)})]).optional(),
+  }).superRefine((brand, context) => {
+    if (brand.cast && brand.burnCaptions) {
+      context.addIssue({code: 'custom', path: ['cast'], message: CAST_WITH_CAPTIONS});
+    }
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),
@@ -119,9 +133,13 @@ export function loadConfig(file: string = PATHS.config): Config {
  * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any.
  */
 export const brandFor = (config: Config, language: Language): Brand => {
-  const {spokenName: _spokenName, subscribeLine: _subscribeLine, ...look} = config.brand;
-  return {...look, handle: config.youtube.channels[language].handle};
+  const {spokenName: _spokenName, subscribeLine: _subscribeLine, cast, ...look} = config.brand;
+  // The cast is handed over only when the channel has one: without it the brand is key for key what it always was.
+  return {...look, ...(cast ? {cast} : {}), handle: config.youtube.channels[language].handle};
 };
+
+/** The channel's cast, when it has one: `false` in config/channel.json, and no key, both mean none. */
+export const castOf = (config: Config): CastSetting | undefined => config.brand.cast || undefined;
 
 /** What the channel's narration says the same way in every 3-minute Short (`SpokenBrand` in src/core/brand.ts). */
 export const spokenBrandOf = (config: Config): SpokenBrand => ({spokenName: config.brand.spokenName, subscribeLine: config.brand.subscribeLine});

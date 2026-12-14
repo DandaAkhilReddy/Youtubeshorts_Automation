@@ -541,8 +541,9 @@ describe('whiteboard captions: drawing a page', () => {
 
 describe('the stage of a channel that burns captions in', () => {
   it('is the shorter one, which leaves the strip for the captions', () => {
-    expect(stageFor({burnCaptions: false})).toBe(STAGE);
-    expect(stageFor({burnCaptions: true})).toBe(STAGE_WITH_CAPTIONS);
+    expect(stageFor({burnCaptions: false}, undefined)).toBe(STAGE);
+    expect(stageFor({burnCaptions: true}, undefined)).toBe(STAGE_WITH_CAPTIONS);
+    expect(stageFor({burnCaptions: true}, 'short3')).toBe(STAGE_WITH_CAPTIONS);
     expect(STAGE_WITH_CAPTIONS.y + STAGE_WITH_CAPTIONS.height).toBeLessThan(CAPTIONS.y);
     expect(CAPTIONS.x).toBeGreaterThan(STAGE.x);
     expect(CAPTIONS.x + CAPTIONS.width).toBeLessThan(STAGE.x + STAGE.width);

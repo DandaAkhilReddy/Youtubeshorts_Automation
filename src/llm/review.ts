@@ -11,7 +11,7 @@ import {MAX_SCENE_GAP_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S} from '../core/constants
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
-import {ESTIMATED_PAUSE_S, estimateTiming, type PaceOf} from '../core/timing';
+import {ESTIMATED_PAUSE_S, estimateTiming, formatOf, type PaceOf} from '../core/timing';
 import {resolveStoryboard, sceneStartSeconds, type ResolvedScene} from '../core/resolve';
 import {checkStoryboard, sceneCueRefs, storyboardLanguages, validateStoryboard} from '../core/validate';
 import {channelPace, channelStage} from '../pipeline/inspect';
@@ -755,7 +755,7 @@ export function reviewStoryboard(candidate: unknown, options: ReviewOptions): Re
 
   // Timing can only be estimated for a storyboard whose cues all resolve.
   if (validatorPassed) {
-    const stage = options.stage ?? channelStage();
+    const stage = options.stage ?? channelStage(formatOf(storyboard).id);
     // Every storyboard is narrated in English, which the picture is written from; another language is measured against it.
     // Each language's clock runs at the pace of the voice that reads it, on the stage the video draws on.
     const englishClocks = sceneClocks(storyboard, 'en', stage, pace);
