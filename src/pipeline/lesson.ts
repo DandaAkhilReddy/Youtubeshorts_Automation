@@ -450,7 +450,7 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
   const verify = await run.verifyShort(out.video, {deep: narrated, format: 'lesson', frames: plan.length.frames});
 
   const marks = chapterMarks(plan);
-  const chapterList = chapterListProblem(marks);
+  const chapterList = chapterListProblem(marks, plan.length.seconds);
   if (chapterList !== null) warnings.push(`YouTube will make no chapters of this video: ${chapterList}.`);
   const clone = chapters.some((chapter) => speaksInClone(config, chapter.storyboard, language));
   fs.writeFileSync(
@@ -540,13 +540,14 @@ export function lessonPostText(input: PostInput): string {
     input.language,
   );
   const minutes = `${Math.floor(input.seconds / 60)}:${String(Math.floor(input.seconds % 60)).padStart(2, '0')}`;
+  const chapterList = chapterListProblem(input.marks, input.seconds);
   const upload = input.narrated
     ? [
         `- Altered content: ${input.clone ? 'Yes (the voice is an AI clone of yours).' : 'No.'}`,
         `- Subtitles: upload the .srt file with the same name${input.captions ? ` (${LANGUAGE_INFO[input.language].name})` : ''}.`,
         '- Audience: not made for kids.',
         `- It is ${minutes} long and widescreen (1920x1080): an ordinary video, not a Short.`,
-        `- Chapters: YouTube makes them from the times in the description${chapterListProblem(input.marks) === null ? '' : ` (not for this one: ${chapterListProblem(input.marks)})`}.`,
+        `- Chapters: YouTube makes them from the times in the description${chapterList === null ? '' : ` (not for this one: ${chapterList})`}.`,
         ...(input.own ? [] : ['- This lesson was made of other topics than its own (--topics): a trial, not the lesson to post.']),
       ]
     : ['- This is a preview without a voice. It is not for upload.'];

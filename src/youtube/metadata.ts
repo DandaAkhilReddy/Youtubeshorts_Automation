@@ -278,12 +278,16 @@ export type LessonMetadataInput = {
 /** The fewest chapters YouTube makes a chapter list of, and the least each may last. */
 export const YOUTUBE_CHAPTERS = {least: 3, seconds: 10} as const;
 
-/** Why YouTube would make no chapter list of these times, or null when it would. */
-export function chapterListProblem(chapters: readonly LessonChapterMark[]): string | null {
+/**
+ * Why YouTube would make no chapter list of these times in a video of `videoSeconds`, or null when it would: every
+ * chapter, the last as much as the others, has to last `YOUTUBE_CHAPTERS.seconds` at least.
+ */
+export function chapterListProblem(chapters: readonly LessonChapterMark[], videoSeconds: number): string | null {
   if (chapters.length < YOUTUBE_CHAPTERS.least) return `YouTube makes a chapter list of ${YOUTUBE_CHAPTERS.least} chapters or more; this has ${chapters.length}`;
   if (chapters[0]!.seconds !== 0) return 'the first chapter does not start at 0:00';
-  for (let i = 1; i < chapters.length; i++) {
-    if (chapters[i]!.seconds - chapters[i - 1]!.seconds < YOUTUBE_CHAPTERS.seconds) return `chapter ${i} lasts less than ${YOUTUBE_CHAPTERS.seconds} s`;
+  const ends = [...chapters.slice(1).map((chapter) => chapter.seconds), videoSeconds];
+  for (let i = 0; i < chapters.length; i++) {
+    if (ends[i]! - chapters[i]!.seconds < YOUTUBE_CHAPTERS.seconds) return `chapter ${i + 1} lasts less than ${YOUTUBE_CHAPTERS.seconds} s`;
   }
   return null;
 }

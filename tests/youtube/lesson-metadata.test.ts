@@ -24,15 +24,19 @@ describe('the YouTube text of a lesson', () => {
     expect(meta.chapterLines).toEqual(['0:00 What Is MCP?', '2:47 Host, Client, Server', '5:34 How a Tool Call Flows']);
     expect(meta.description).toContain('\n\nChapters\n0:00 What Is MCP?\n2:47 Host, Client, Server\n5:34 How a Tool Call Flows\n\n');
     expect(meta.description).toContain('Episodes 1, 2 and 3 of the series, as one lesson.');
-    expect(chapterListProblem(chapters)).toBeNull();
+    expect(chapterListProblem(chapters, 500)).toBeNull();
     expect(checkVideoMetadata(meta)).toEqual([]);
   });
 
-  it('says when YouTube would make no chapters: fewer than three, a first not at 0:00, or one under ten seconds', () => {
+  it('says when YouTube would make no chapters: fewer than three, a first not at 0:00, or one under ten seconds, the last too', () => {
     expect(YOUTUBE_CHAPTERS).toEqual({least: 3, seconds: 10});
-    expect(chapterListProblem(chapters.slice(0, 2))).toMatch(/3 chapters or more; this has 2/);
-    expect(chapterListProblem([{seconds: 2, title: 'a'}, ...chapters.slice(1)])).toMatch(/does not start at 0:00/);
-    expect(chapterListProblem([chapters[0]!, {seconds: 9, title: 'b'}, chapters[2]!])).toMatch(/chapter 1 lasts less than 10 s/);
+    expect(chapterListProblem(chapters.slice(0, 2), 500)).toMatch(/3 chapters or more; this has 2/);
+    expect(chapterListProblem([{seconds: 2, title: 'a'}, ...chapters.slice(1)], 500)).toMatch(/does not start at 0:00/);
+    expect(chapterListProblem([chapters[0]!, {seconds: 9, title: 'b'}, chapters[2]!], 500)).toMatch(/chapter 1 lasts less than 10 s/);
+    expect(chapterListProblem([chapters[0]!, {seconds: 167, title: 'b'}, {seconds: 175, title: 'c'}], 500)).toMatch(/chapter 2 lasts less than 10 s/);
+    // The last chapter lasts until the video ends, and has to last ten seconds too.
+    expect(chapterListProblem(chapters, 343.9)).toMatch(/chapter 3 lasts less than 10 s/);
+    expect(chapterListProblem(chapters, 344)).toBeNull();
     expect(['0:00', '0:09', '9:59', '10:00', '1:00:00'].map((_, i) => chapterStamp([0, 9, 599, 600, 3600][i]!))).toEqual(['0:00', '0:09', '9:59', '10:00', '1:00:00']);
   });
 
