@@ -92,6 +92,22 @@
       "episode": 1,
       "title": "What is MCP? The Model Context Protocol in 3 minutes",
       "format": "short3"
+    },
+    {
+      "date": "2026-12-13",
+      "topicId": "mcp-host-client-server",
+      "language": "en",
+      "episode": 2,
+      "title": "MCP host, client and server in 3 minutes: who sees your chat?",
+      "format": "short3"
+    },
+    {
+      "date": "2026-12-13",
+      "topicId": "mcp-tool-call-flow",
+      "language": "en",
+      "episode": 3,
+      "title": "How an MCP Tool Call Flows, Hop by Hop, in 3 minutes",
+      "format": "short3"
     }
   ]
 }
