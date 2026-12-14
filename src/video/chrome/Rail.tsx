@@ -55,7 +55,7 @@ export const Rail: React.FC<RailProps> = ({box, title, watermark, footer, chapte
               >
                 {chapter.number}
               </div>
-              <div style={{flex: 1, fontFamily: theme.fontLatin, fontWeight: 700, fontSize: chapterSize, color: on > 0.5 || ticked > 0 ? theme.text : theme.textDim, whiteSpace: 'nowrap'}}>{chapter.title}</div>
+              <div style={{flex: 1, fontFamily: theme.fontLatin, fontWeight: 700, fontSize: chapterSize, color: on > 0.5 || now.over ? theme.text : theme.textDim, whiteSpace: 'nowrap'}}>{chapter.title}</div>
               <svg width={44} height={44} viewBox="0 0 44 44" style={{opacity: clamp01(ticked)}}>
                 <path d="M 8 23 L 18 33 L 36 11" fill="none" stroke={theme.ok} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
               </svg>

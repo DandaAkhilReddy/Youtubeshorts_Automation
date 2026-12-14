@@ -39,6 +39,8 @@ export type RailChapter = {
 
 /** A chapter of the list at a frame. */
 export type RailChapterState = {
+  /** Whether it is over: taught, and ticked or about to be. */
+  over: boolean;
   /** 0 to 1: how much it is marked as the chapter being taught. */
   current: number;
   /** 0 to 1: how far the highlighter has been pulled across its title. */
@@ -91,11 +93,11 @@ export function railAt(chapters: readonly RailChapter[], frame: number, totalFra
     const current = frame < chapter.start ? 0 : clamp01(on - off);
     const sweep = frame < chapter.start || current <= 0 ? 0 : chapter.start <= 0 ? 1 : easeInOut(ramp(frame, chapter.start, sweepFrames));
     // A chapter is ticked as it ends: as the next card comes. The last is never over while the lesson lasts.
-    if (index === last || frame < chapter.end) return {current, sweep, ticked: 0, ...(board ? {tick: {scale: 1, opacity: 0}} : {})};
-    if (!board) return {current, sweep, ticked: clamp01(ramp(frame, chapter.end, RAIL_TICK_FRAMES))};
+    if (index === last || frame < chapter.end) return {over: false, current, sweep, ticked: 0, ...(board ? {tick: {scale: 1, opacity: 0}} : {})};
+    if (!board) return {over: true, current, sweep, ticked: clamp01(ramp(frame, chapter.end, RAIL_TICK_FRAMES))};
     const tickAt = chapter.end + board.tick.delay;
     const tick = frame < tickAt ? {scale: 1, opacity: 0} : {scale: board.tick.from + (1 - board.tick.from) * clamp01((frame - tickAt + 1) / board.tick.grow), opacity: clamp01((frame - tickAt + 1) / board.tick.fade)};
-    return {current, sweep, ticked: frame < tickAt ? 0 : 1, tick};
+    return {over: true, current, sweep, ticked: frame < tickAt ? 0 : 1, tick};
   });
 
   // The part line is the chapter's that is on the board, from its first frame to its last; none during a card.

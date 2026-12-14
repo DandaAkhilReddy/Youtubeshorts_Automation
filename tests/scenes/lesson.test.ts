@@ -144,6 +144,10 @@ describe('the rail', () => {
     expect(at(0).chapters[0]!.sweep).toBe(1);
     // A tick on a board: 5 frames after the chapter ends it fades in over 8 and grows from 63% over 3.
     const end = middle.card!.from;
+    // It is over from the first frame of the next card: written in the board's ink from then, not grey.
+    expect(at(end - 1).chapters[0]!.over).toBe(false);
+    expect(at(end).chapters[0]!.over).toBe(true);
+    expect(at(end).chapters[1]!.over).toBe(false);
     expect(at(end - 1).chapters[0]!.tick).toEqual({scale: 1, opacity: 0});
     expect(at(end + 4).chapters[0]!.tick!.opacity).toBe(0);
     expect(at(end + 5).chapters[0]!.tick).toEqual({scale: 0.63 + 0.37 / 3, opacity: 1 / 8});
