@@ -4,7 +4,9 @@
  * The rail at the right of a lesson's frame carries what a Short's header carries, for the whole lesson: its title
  * (underlined, the line growing with the lesson), its chapters, and the part of the chapter being taught. A chapter
  * is the one being taught from its card on (from the first frame for the first chapter), until the next card: it is
- * marked, with a highlighter pulled across its title. Once it is over it is ticked, as the recap board ticks a part.
+ * marked, with a highlighter pulled across its title, and lets go of the mark over as many frames as any highlight
+ * takes to go (`BoardMotion.highlight`), the first chapter as much as the others. Once it is over it is ticked, as
+ * the recap board ticks a part.
  * Under the list, the chapter on the board writes its parts as its Short's header writes them (`sectionsAt`): a
  * progress mark for each part, and the part being taught, "2 · What MCP is". That line is the chapter's own, so it
  * fades out as the chapter ends and the next chapter's fades in after its card.
@@ -87,8 +89,9 @@ export function railAt(chapters: readonly RailChapter[], frame: number, totalFra
   const sweepFrames = board?.sweep.frames ?? tempo.draw;
   const last = chapters.length - 1;
   const states = chapters.map((chapter, index): RailChapterState => {
-    // The first chapter is marked from the first frame, whole, as the header's lines are; the others as their card comes.
-    const on = chapter.start <= 0 ? (frame < chapter.end ? 1 : 0) : clamp01(easeOut(ramp(frame, chapter.start, rise)));
+    // The first chapter is marked from the first frame, whole, as the header's lines are; the others as their card
+    // comes. Every chapter but the last lets go from its end over `fall` frames, the first one too.
+    const on = chapter.start <= 0 ? 1 : clamp01(easeOut(ramp(frame, chapter.start, rise)));
     const off = index === last ? 0 : easeInOut(ramp(frame, chapter.end, fall));
     const current = frame < chapter.start ? 0 : clamp01(on - off);
     const sweep = frame < chapter.start || current <= 0 ? 0 : chapter.start <= 0 ? 1 : easeInOut(ramp(frame, chapter.start, sweepFrames));

@@ -152,7 +152,22 @@ describe('the rail', () => {
     expect(at(end + 4).chapters[0]!.tick!.opacity).toBe(0);
     expect(at(end + 5).chapters[0]!.tick).toEqual({scale: 0.63 + 0.37 / 3, opacity: 1 / 8});
     expect(at(end + 40).chapters[0]!.tick).toEqual({scale: 1, opacity: 1});
-    // As the card comes, the next chapter is marked and the one before lets go.
+    // As the card comes, the next chapter is marked and the one before lets go: over the frames a highlight takes to
+    // go, the first chapter as much as the others, never in one frame.
+    for (const [index, ends] of [[0, end], [1, last.card!.from]] as const) {
+      expect(at(ends - 1).chapters[index]!.current, `chapter ${index + 1}`).toBe(1);
+      expect(at(ends).chapters[index]!.current, `chapter ${index + 1}`).toBe(1);
+      const halfway = at(ends + 7).chapters[index]!.current;
+      expect(halfway, `chapter ${index + 1}`).toBeGreaterThan(0);
+      expect(halfway, `chapter ${index + 1}`).toBeLessThan(1);
+      let before = 1;
+      for (let frame = ends; frame <= ends + BOARD_TEMPO.board!.highlight.fall; frame++) {
+        const now = at(frame).chapters[index]!.current;
+        expect(before - now, `chapter ${index + 1} at ${frame}`).toBeLessThan(0.2);
+        before = now;
+      }
+      expect(before, `chapter ${index + 1}`).toBe(0);
+    }
     expect(at(end + 40).chapters.map((chapter) => chapter.current)).toEqual([0, 1, 0]);
     expect(at(end + 40).chapters[1]!.sweep).toBe(1);
     // The last chapter is never ticked while the lesson lasts.
