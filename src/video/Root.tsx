@@ -1,12 +1,15 @@
 import React from 'react';
 import {Composition} from 'remotion';
+import lessonDemo from '../../content/shorts3/what-is-mcp.json';
 import demo from '../../content/storyboards/load-balancing.json';
 import {DEFAULT_BRAND} from '../core/brand';
 import {FPS, HEIGHT, TOTAL_FRAMES, WIDTH} from '../core/constants';
 import {shapeOf} from '../core/format';
+import {lessonProps, planLesson, type LessonProps} from '../core/lesson';
 import {resolveStoryboard, type RenderProps} from '../core/resolve';
-import {storyboardSchema} from '../core/storyboard';
-import {estimateTiming} from '../core/timing';
+import {storyboardSchema, storyboardV2Schema} from '../core/storyboard';
+import {estimateTake, estimateTiming} from '../core/timing';
+import {Lesson} from './Lesson';
 import {Sheet, sheetLayout, type SheetProps} from './Sheet';
 import {Short} from './Short';
 
@@ -42,10 +45,28 @@ export const sheetMetadata = (props: SheetProps): {width: number; height: number
   return {width, height, durationInFrames: shapeOf(props.video).durationInFrames};
 };
 
+/** What Remotion Studio shows of a lesson: the committed 3-minute storyboard twice, as two chapters, with estimated timing. */
+const lessonDemoStoryboard = storyboardV2Schema.parse(lessonDemo);
+const lessonDemoSource = {storyboard: lessonDemoStoryboard, ...estimateTake(lessonDemoStoryboard, 'en')};
+const defaultLesson: LessonProps = lessonProps(planLesson([lessonDemoSource, lessonDemoSource]), [lessonDemoSource, lessonDemoSource], {
+  lessonId: 'mcp-big-picture',
+  title: 'MCP, the big picture',
+  brand: DEFAULT_BRAND,
+});
+
+/** The size and the length the "Lesson" composition takes for some props: always what they say. */
+export const lessonMetadata = (props: LessonProps): {width: number; height: number; durationInFrames: number} => {
+  const {width, height, durationInFrames} = shapeOf(props);
+  return {width, height, durationInFrames};
+};
+
 /**
- * One composition draws every format. It is a 59-second Short, 1080x1920 and 1770 frames, unless the props it is
+ * One composition draws every Short. It is a 59-second Short, 1080x1920 and 1770 frames, unless the props it is
  * handed say otherwise: a video of another format carries its frame and its length in its props (`shapeOf`), and
  * the composition takes its size and its length from them.
+ *
+ * "Lesson" draws the long widescreen video of a day, 1920x1080, as long as its props say: its chapters are Shorts,
+ * each drawn by the same board as a Short (src/video/Lesson.tsx).
  *
  * "Sheet" is not a video: it is one picture of frames of a video side by side (`stills --sheet`), as large as the
  * tiles it is handed need (`sheetMetadata`).
@@ -61,6 +82,16 @@ export const RemotionRoot: React.FC = () => (
       durationInFrames={TOTAL_FRAMES}
       defaultProps={defaultProps}
       calculateMetadata={({props}) => shortMetadata(props)}
+    />
+    <Composition
+      id="Lesson"
+      component={Lesson}
+      width={lessonMetadata(defaultLesson).width}
+      height={lessonMetadata(defaultLesson).height}
+      fps={FPS}
+      durationInFrames={lessonMetadata(defaultLesson).durationInFrames}
+      defaultProps={defaultLesson}
+      calculateMetadata={({props}) => lessonMetadata(props)}
     />
     <Composition
       id="Sheet"

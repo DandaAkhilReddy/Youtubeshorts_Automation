@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {applyTempo, assembleVoice, decodeTake} from '../audio/assemble';
-import {lastAudibleSample, writeWav} from '../audio/pcm';
+import {writeWav} from '../audio/pcm';
+import {voiceTrackProblem} from '../audio/quiet';
 import {MIN_VOICE_S, SAMPLE_RATE} from '../core/constants';
 import {shortestLength} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
@@ -15,8 +16,9 @@ import type {AnyStoryboard} from '../core/storyboard';
 import {formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import {PATHS} from '../pipeline/paths';
+import {narrationRequest} from './cache';
 import {creditStatus, findCachedTake, synthesize, takeCacheKey, type TtsRequest, type TtsTake} from './elevenlabs';
-import {PersonaError, storyboardNarrator, type Narrator} from './persona';
+import {PersonaError, storyboardNarrator} from './persona';
 import {buildNarrationScript, timingFromAlignment} from './take';
 
 export type NarrationResult = {
@@ -80,56 +82,8 @@ export class IncompleteTakeError extends Error {
   }
 }
 
-/** How far before the end of the last word the sound may stop: a trailing consonant can fade below the threshold. */
-const END_TOLERANCE_S = 1;
-
-const seconds = (value: number): string => `${value.toFixed(1)} s`;
-
-/**
- * What is wrong with an assembled voice track, or null when it holds the whole
- * narration: every scene must have sound in the stretch where it is spoken, and
- * the sound must last until about the end of the last word.
- *
- * This is the only point where the voice can be checked on its own. Once the
- * music bed is mixed under it, a track whose narration stops early is as loud
- * and as long as a complete one.
- */
-export function voiceTrackProblem(track: Float32Array, scenes: ReadonlyArray<{start: number; end: number}>): string | null {
-  const lastAudible = lastAudibleSample(track);
-  if (lastAudible < 0) return 'the voice track is silent';
-  for (const [index, scene] of scenes.entries()) {
-    const from = Math.max(0, Math.round(scene.start * SAMPLE_RATE));
-    const to = Math.min(track.length, Math.round(scene.end * SAMPLE_RATE));
-    if (lastAudibleSample(track.subarray(from, to)) < 0) {
-      return `scene ${index + 1} of ${scenes.length} should be spoken from ${seconds(scene.start)} to ${seconds(scene.end)}, but the voice is silent there`;
-    }
-  }
-  const voiceEnd = scenes[scenes.length - 1]?.end ?? 0;
-  const soundEnd = (lastAudible + 1) / SAMPLE_RATE;
-  if (soundEnd < voiceEnd - END_TOLERANCE_S) {
-    return `the voice stops at ${seconds(soundEnd)}, but the narration should run until ${seconds(voiceEnd)}`;
-  }
-  return null;
-}
-
-/**
- * The request a narration is recorded with: the voice and settings of the
- * narrator the storyboard names for the language. It is also what a recorded
- * take is found by, so another narrator never reuses this one's take.
- */
-function takeRequest(text: string, language: Language, narrator: Narrator, config: Config): TtsRequest {
-  return {
-    text,
-    voiceId: narrator.voice.id,
-    modelId: config.voice.model,
-    language,
-    stability: narrator.settings.stability,
-    similarityBoost: narrator.settings.similarityBoost,
-    ...(narrator.settings.style !== undefined ? {style: narrator.settings.style} : {}),
-    ...(narrator.settings.speed !== undefined ? {speed: narrator.settings.speed} : {}),
-    seed: config.voice.seed,
-  };
-}
+// The check of an assembled voice track lives with the other checks of silence, where the lesson uses it too.
+export {voiceTrackProblem};
 
 /**
  * What the voice-over of a storyboard costs in one language: about one credit
@@ -140,7 +94,7 @@ function takeRequest(text: string, language: Language, narrator: Narrator, confi
 export function narrationCost(storyboard: AnyStoryboard, language: Language, config: Config, cacheDir: string = PATHS.ttsCache): {characters: number; recorded: boolean} {
   const narrator = storyboardNarrator(config, storyboard, language);
   const script = buildNarrationScript(storyboard, language);
-  return {characters: codePointLength(script.text), recorded: findCachedTake(takeRequest(script.text, language, narrator, config), cacheDir) !== null};
+  return {characters: codePointLength(script.text), recorded: findCachedTake(narrationRequest(script.text, language, narrator, config), cacheDir) !== null};
 }
 
 /**
@@ -153,7 +107,7 @@ export function narrationCost(storyboard: AnyStoryboard, language: Language, con
 export function narrationTakeKey(storyboard: AnyStoryboard, language: Language, config: Config): string | null {
   try {
     const narrator = storyboardNarrator(config, storyboard, language);
-    return takeCacheKey(takeRequest(buildNarrationScript(storyboard, language).text, language, narrator, config));
+    return takeCacheKey(narrationRequest(buildNarrationScript(storyboard, language).text, language, narrator, config));
   } catch (error) {
     if (error instanceof PersonaError) return null;
     throw error;
@@ -177,7 +131,7 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
   const service: VoiceService = {findCachedTake, synthesize, creditStatus, ...options.service};
   const warnings: string[] = [];
 
-  const request = takeRequest(script.text, language, narrator, config);
+  const request = narrationRequest(script.text, language, narrator, config);
   const take = await synthesizeWithBudget(service, request, cacheDir, characters, options.cachedOnly ?? false);
   const samples = await decodeTake(take.audioFile);
   const takeSeconds = samples.length / SAMPLE_RATE;

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import {z} from 'zod';
 import {FORMAT_IDS, type FormatId} from '../core/format';
 import {LANGUAGES, type Language} from '../core/languages';
-import {VISUAL_TYPES} from '../core/storyboard';
+import {VISUAL_TYPES, youtubeMetaSchema} from '../core/storyboard';
 import {PATHS} from './paths';
 
 export const topicSchema = z.strictObject({
@@ -47,6 +47,12 @@ export const lessonSchema = z.strictObject({
   title: z.string().min(1).max(60),
   /** The day's three topics, in the order they are taught. Each is the file name of its storyboard in content/shorts3. */
   topics: z.array(z.string().regex(TOPIC_ID)).length(3),
+  /**
+   * The YouTube text of the day's long video (`yts lesson`), per language, as a storyboard has its own. Without it, a
+   * title, a description, tags and hashtags are made from the lesson's title and its chapters' Shorts. The chapter
+   * list is never written here: it is made from where the chapters start.
+   */
+  youtube: z.strictObject({en: youtubeMetaSchema, hi: youtubeMetaSchema.optional(), te: youtubeMetaSchema.optional()}).optional(),
 });
 export type Lesson = z.infer<typeof lessonSchema>;
 

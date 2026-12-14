@@ -11,7 +11,8 @@
  *    count and a tag containing a space costs two more (YouTube quotes it).
  */
 import {LANGUAGE_INFO, type Language} from '../core/languages';
-import type {Storyboard} from '../core/storyboard';
+import {chapterStamp} from '../core/lesson';
+import type {Storyboard, YoutubeMeta} from '../core/storyboard';
 import {DEFAULT_PERSONA} from '../tts/persona';
 
 export const YOUTUBE_LIMITS = {
@@ -258,4 +259,65 @@ export function checkVideoMetadata(metadata: VideoMetadata): string[] {
   }
 
   return problems;
+}
+
+/** A chapter of a lesson as its post text lists it: where it starts, in whole seconds of the video, and its title. */
+export type LessonChapterMark = {seconds: number; title: string};
+
+/** What the post text of a lesson is made from. */
+export type LessonMetadataInput = {
+  /** The lesson's title, and its own YouTube text when content/lessons.json gives one for the language. */
+  title: string;
+  youtube?: YoutubeMeta;
+  /** Its chapters, in order, each with its Short's storyboard. The first starts at 0. */
+  chapters: ReadonlyArray<LessonChapterMark & {storyboard: Pick<Storyboard, 'youtube' | 'persona'>}>;
+  /** The episode number of each chapter's Short, where it has one. */
+  episodes?: ReadonlyArray<number | null>;
+};
+
+/** The fewest chapters YouTube makes a chapter list of, and the least each may last. */
+export const YOUTUBE_CHAPTERS = {least: 3, seconds: 10} as const;
+
+/**
+ * Why YouTube would make no chapter list of these times in a video of `videoSeconds`, or null when it would: every
+ * chapter, the last as much as the others, has to last `YOUTUBE_CHAPTERS.seconds` at least.
+ */
+export function chapterListProblem(chapters: readonly LessonChapterMark[], videoSeconds: number): string | null {
+  if (chapters.length < YOUTUBE_CHAPTERS.least) return `YouTube makes a chapter list of ${YOUTUBE_CHAPTERS.least} chapters or more; this has ${chapters.length}`;
+  if (chapters[0]!.seconds !== 0) return 'the first chapter does not start at 0:00';
+  const ends = [...chapters.slice(1).map((chapter) => chapter.seconds), videoSeconds];
+  for (let i = 0; i < chapters.length; i++) {
+    if (ends[i]! - chapters[i]!.seconds < YOUTUBE_CHAPTERS.seconds) return `chapter ${i + 1} lasts less than ${YOUTUBE_CHAPTERS.seconds} s`;
+  }
+  return null;
+}
+
+/** "1, 2 and 3". */
+const listed = (items: readonly string[]): string => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+
+/**
+ * The title, description and tags of a lesson's long video, within the limits YouTube documents, as
+ * `buildVideoMetadata` makes them for a Short. The description carries the chapter list, one line per chapter at its
+ * start ("0:00 What Is MCP?"), from which YouTube makes the video's chapters; the lesson's own text, or one made from
+ * its title, goes before it, and the episodes it joins and the hashtags after it. Without a text of its own, its tags
+ * and hashtags are those of its chapters' Shorts, in order.
+ */
+export function buildLessonMetadata(input: LessonMetadataInput, language: Language): VideoMetadata & {chapterLines: string[]} {
+  const own = input.youtube;
+  const title = shorten(cleanTitle(own?.title ?? '') || cleanTitle(`${input.title}: ${input.chapters.length} topics in one lesson`) || LAST_RESORT_TITLE, YOUTUBE_LIMITS.titleChars, codeUnits);
+  const chapterLines = input.chapters.map((chapter) => `${chapterStamp(chapter.seconds)} ${cleanTitle(chapter.title)}`);
+  const episodes = [...new Set((input.episodes ?? []).filter((episode): episode is number => episode !== null && Number.isInteger(episode) && episode > 0))];
+  // A lesson is a long video, not a Short: what its chapters' Shorts say of being one is left out.
+  const notShort = (word: string): boolean => !/^#?shorts?$/i.test(word.trim());
+  const hashtags = cleanHashtags((own?.hashtags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.hashtags ?? [])).filter(notShort), '').slice(0, 5);
+  const footer = [
+    ['Chapters', ...chapterLines].join('\n'),
+    ...(episodes.length > 1 ? [`Episodes ${listed(episodes.map(String))} of the series, as one lesson.`] : []),
+    ...(hashtags.length > 0 ? [hashtags.join(' ')] : []),
+  ].join('\n\n');
+  const body = cleanDescription(own?.description ?? `${input.title}: ${input.chapters.length} topics in one lesson, one after another, each explained with an animated diagram.`);
+  const separator = '\n\n';
+  const description = [shorten(body, YOUTUBE_LIMITS.descriptionBytes - utf8Bytes(footer) - utf8Bytes(separator), utf8Bytes), footer].filter((part) => part.length > 0).join(separator);
+  const tags = cleanTags((own?.tags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.tags ?? [])).filter(notShort));
+  return {title, description, tags, chapterLines};
 }

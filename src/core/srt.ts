@@ -1113,7 +1113,10 @@ export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = [], vi
  * the length of the video in seconds when it is not a 59-second Short: no cue stays up past the end of its video.
  */
 export function buildSrt(timing: VoiceTiming, pauses: readonly Pause[] = [], videoSeconds: number = DURATION_SECONDS): string {
-  return buildCues(timing, pauses, videoSeconds)
-    .map((cue, index) => `${index + 1}\n${stamp(cue.start)} --> ${stamp(cue.end)}\n${cue.text}\n`)
-    .join('\n');
+  return srtText(buildCues(timing, pauses, videoSeconds));
+}
+
+/** Cues as a SubRip file: numbered from 1 in the order given, each with its times to the millisecond. */
+export function srtText(cues: readonly SrtCue[]): string {
+  return cues.map((cue, index) => `${index + 1}\n${stamp(cue.start)} --> ${stamp(cue.end)}\n${cue.text}\n`).join('\n');
 }

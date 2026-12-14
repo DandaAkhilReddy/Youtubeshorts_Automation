@@ -22,33 +22,13 @@ export const Short: React.FC<RenderProps> = (props) => {
   // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template,
   // and the tempo it gives a video of this format.
   applyTemplate(props.brand.template, props.format);
-  // The design of that template draws the backdrop, the header, the hook, the captions and the end card; the scenes ask it for the rest.
-  const {Defs, Backdrop, Header, Hook, Captions, EndCard, Footer} = design();
+  // The design of that template draws the backdrop and the header; what is on the stage is the board's (ShortBoard).
+  const {Defs, Backdrop, Header, Footer} = design();
   const accent = accentColor(props.brand.accent);
-  const stage = stageFor(props.brand);
-  const lastIndex = props.scenes.length - 1;
-  // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
-  // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
-  const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
   // A video with parts says in its header which of them is being taught: each part with the frames it has.
   const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
   const format = formatFor(props.format);
-  // The strip under the stage is shared: the hook has it at the start, the end card (in a format that has one) from
-  // the last word on. A small subscribe animation is in that strip too, so it is kept to the frames the others leave it.
-  const stripEnd = format.endCard ? props.voiceEndFrame + END_CARD_DELAY : Infinity;
-  const subscribe = useMemo(() => subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: stripEnd}), [props.subscribe, props.hook, stripEnd]);
-  // It takes the strip for its window.
-  const taken: Array<[number, number]> = [
-    ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
-    ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
-    ...(format.endCard ? [[stripEnd, Infinity] as [number, number]] : []),
-  ];
-  // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
-  // comes, so that nothing shows through the card or pokes out round it.
-  const covers = subscribe.filter((window) => window.size === 'full');
-  // The scenes that open a part of the video, or its recap: the first teach scene of each part, and the recap.
-  const opens = useMemo(() => partOpenings(props.scenes), [props.scenes]);
 
   return (
     <AbsoluteFill>
@@ -75,6 +55,46 @@ export const Short: React.FC<RenderProps> = (props) => {
         // Only a video with parts hands any over: the header of a 59-second Short is given what it always was.
         {...(sections.length > 0 ? {sections} : {})}
       />
+      <ShortBoard {...props} />
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * What a Short draws on its stage and in the strip under it, in px of its 1080x1920 frame: the scenes, the hook line,
+ * burned-in captions, the subscribe animations and the end card. Everything but the backdrop, the header and the
+ * footer. A lesson draws the very same board for each of its chapters, scaled into the left of its frame
+ * (src/video/Lesson.tsx), so whatever a Short draws there is drawn the same in the lesson. It draws in the template
+ * that is in use: the video that holds it applies its own first.
+ */
+export const ShortBoard: React.FC<RenderProps> = (props) => {
+  const {Hook, Captions, EndCard} = design();
+  const accent = accentColor(props.brand.accent);
+  const stage = stageFor(props.brand);
+  const lastIndex = props.scenes.length - 1;
+  // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
+  // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
+  const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
+  // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
+  const format = formatFor(props.format);
+  // The strip under the stage is shared: the hook has it at the start, the end card (in a format that has one) from
+  // the last word on. A small subscribe animation is in that strip too, so it is kept to the frames the others leave it.
+  const stripEnd = format.endCard ? props.voiceEndFrame + END_CARD_DELAY : Infinity;
+  const subscribe = useMemo(() => subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: stripEnd}), [props.subscribe, props.hook, stripEnd]);
+  // It takes the strip for its window.
+  const taken: Array<[number, number]> = [
+    ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
+    ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
+    ...(format.endCard ? [[stripEnd, Infinity] as [number, number]] : []),
+  ];
+  // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
+  // comes, so that nothing shows through the card or pokes out round it.
+  const covers = subscribe.filter((window) => window.size === 'full');
+  // The scenes that open a part of the video, or its recap: the first teach scene of each part, and the recap.
+  const opens = useMemo(() => partOpenings(props.scenes), [props.scenes]);
+
+  return (
+    <>
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate'}}>
         {props.scenes.map((scene, index) => (
@@ -101,7 +121,7 @@ export const Short: React.FC<RenderProps> = (props) => {
         <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />
       ))}
       {format.endCard ? <EndCard from={props.voiceEndFrame} line={props.brand.endCard} handle={props.brand.handle} accent={accent} stage={stage} /> : null}
-    </AbsoluteFill>
+    </>
   );
 };
 

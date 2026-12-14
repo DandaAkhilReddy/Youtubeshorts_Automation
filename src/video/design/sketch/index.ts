@@ -2,6 +2,7 @@ import {classic} from '../classic';
 import type {Design} from '../types';
 import {SketchBackdrop} from './Backdrop';
 import {SketchCaptions} from './Captions';
+import {SketchChapterCard} from './ChapterCard';
 import {SketchCodeBand, SketchCodeLine, SketchCodePanel} from './Code';
 import {SketchEndCard} from './EndCard';
 import {SketchFooter} from './Footer';
@@ -14,6 +15,7 @@ import {sketchInk} from './ink';
 import {SketchCommitMarker, SketchLaneName, SketchLogCell, SketchLogMiss, SketchLogTape, SketchReadPointer} from './Log';
 import {SketchPacket} from './Packet';
 import {SketchPartCard} from './PartCard';
+import {SketchRail} from './Rail';
 import {SketchKeyLabel, SketchTally} from './Ring';
 import {SketchFailMark, SketchSequenceArrow} from './SequenceArrow';
 import {SketchShell} from './Shell';
@@ -31,8 +33,9 @@ import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessage
  * (SequenceArrow.tsx). Burned-in captions are written in ink under the diagram, with a highlighter pulled across
  * the word being said (Captions.tsx). The channel's second mark is signed at the bottom of the board (Footer.tsx), and
  * a hand-drawn finger taps a Subscribe button where a video asks for it (Subscribe.tsx). A 3-minute Short adds the
- * cards of its agenda and recap (PartCard.tsx) and a panel of code with a highlighter band (Code.tsx). The hand
- * itself is in hand.ts.
+ * cards of its agenda and recap (PartCard.tsx) and a panel of code with a highlighter band (Code.tsx). A lesson adds
+ * the rail at the right of its frame, written like the header (Rail.tsx), and the card between two chapters, a
+ * number circled and a title written on the board (ChapterCard.tsx). The hand itself is in hand.ts.
  */
 export const sketch: Design = {
   ...classic,
@@ -74,4 +77,6 @@ export const sketch: Design = {
   CodePanel: SketchCodePanel,
   CodeBand: SketchCodeBand,
   CodeLine: SketchCodeLine,
+  Rail: SketchRail,
+  ChapterCard: SketchChapterCard,
 };

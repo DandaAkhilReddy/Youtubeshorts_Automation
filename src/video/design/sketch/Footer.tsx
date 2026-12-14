@@ -32,16 +32,17 @@ export type SketchFooterLayout = {
 /**
  * Where the footer goes in the footer line (`FOOTER`), in that line's own coordinates: the words in the board's
  * handwriting, centred, as large as `FOOTER_MOST` and never wider than the line leaves them after its dashes, and a
- * short dash either side. Null when even `FOOTER_LEAST` would not fit, which a 24-character mark never needs.
+ * short dash either side. Null when even `FOOTER_LEAST` would not fit, which a 24-character mark never needs. A line
+ * of another size (`line`, the foot of a lesson's rail) is laid out the same way.
  */
-export function sketchFooterLayout(text: string): SketchFooterLayout | null {
+export function sketchFooterLayout(text: string, line: {width: number; height: number} = FOOTER): SketchFooterLayout | null {
   const face = faceFor(text, 'latin');
-  const room = FOOTER.width - 2 * (DASH + DASH_GAP) - 2 * DASH_WIDTH;
+  const room = line.width - 2 * (DASH + DASH_GAP) - 2 * DASH_WIDTH;
   const size = Math.min(FOOTER_MOST, fitFontSize(text, room, FOOTER_MOST, face.metrics));
   if (size < FOOTER_LEAST) return null;
   const width = textWidth(text, size, face.metrics);
-  const cx = FOOTER.width / 2;
-  const middle = FOOTER.height / 2;
+  const cx = line.width / 2;
+  const middle = line.height / 2;
   const baseline = middle + MIDDLE * size;
   const reach = inkReach([text], face.metrics);
   const left = cx - width / 2 - DASH_GAP;
@@ -60,6 +61,15 @@ export function sketchFooterLayout(text: string): SketchFooterLayout | null {
   };
 }
 
+/**
+ * How wide a line has to be to hold a footer at its largest, dashes and all: laid out in a line of this width
+ * (`sketchFooterLayout`), its first dash starts at the line's left edge.
+ */
+export function sketchFooterWidth(text: string): number {
+  const face = faceFor(text, 'latin');
+  return Math.ceil(textWidth(text, FOOTER_MOST, face.metrics) + 2 * (DASH + DASH_GAP) + 2 * DASH_WIDTH);
+}
+
 /** How far the ink of a footer dash can reach past its two ends, either way: half its width and its bend. */
 export const FOOTER_DASH_REACH = DASH_WIDTH / 2 + DASH_BEND;
 
@@ -70,15 +80,24 @@ export const FOOTER_DASH_REACH = DASH_WIDTH / 2 + DASH_BEND;
 export const SketchFooter: React.FC<FooterProps> = ({text}) => {
   const layout = sketchFooterLayout(text);
   if (!layout) return null;
-  const seed = seedOf(text);
   return (
     <svg width={FOOTER.width} height={FOOTER.height} viewBox={`0 0 ${FOOTER.width} ${FOOTER.height}`} style={{position: 'absolute', left: FOOTER.x, top: FOOTER.y}}>
+      <FooterInk text={text} layout={layout} />
+    </svg>
+  );
+};
+
+/** The words and the two dashes of a footer laid out by `sketchFooterLayout`, in the coordinates of its line. SVG. */
+export const FooterInk: React.FC<{text: string; layout: SketchFooterLayout}> = ({text, layout}) => {
+  const seed = seedOf(text);
+  return (
+    <>
       {layout.dashes.map((dash, index) => (
         <path key={index} d={handDash(dash.from, dash.to, (unit(seed, index) * 2 - 1) * DASH_BEND)} fill="none" stroke={theme.neutral} strokeWidth={DASH_WIDTH} strokeLinecap="round" />
       ))}
       <text x={layout.cx} y={layout.baseline} textAnchor="middle" fontFamily={layout.face.family} fontWeight={layout.face.weight} fontSize={layout.size} fill={theme.textDim}>
         {text}
       </text>
-    </svg>
+    </>
   );
 };

@@ -6,6 +6,7 @@ import type {Design} from './types';
 
 export type {
   ArrowLabelProps,
+  BackdropProps,
   BadgeProps,
   CaptionsProps,
   CardIconProps,
@@ -13,6 +14,7 @@ export type {
   CardLineProps,
   CardShellProps,
   CardState,
+  ChapterCardProps,
   CodeBandProps,
   CodeLineProps,
   CodePanelProps,
@@ -31,6 +33,7 @@ export type {
   NoteProps,
   PacketProps,
   PartCardProps,
+  RailProps,
   ReadPointerProps,
   SequenceArrowProps,
   SequenceLabelProps,

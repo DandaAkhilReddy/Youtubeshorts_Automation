@@ -10,7 +10,7 @@
  * assembler and the animation timing, so the two can never drift apart.
  */
 import {MAX_TEMPO} from './constants';
-import {FORMATS, longestLength, maxVoiceSeconds, videoLength, type Format, type VideoLength} from './format';
+import {FORMATS, longestLength, maxVoiceSeconds, videoLength, type Format, type ShortFormat, type VideoLength} from './format';
 import {LANGUAGE_INFO, type Language} from './languages';
 import {codePointLength, parseNarration, splitWords} from './narration';
 import {formatIdOf, type AnyStoryboard, type Storyboard} from './storyboard';
@@ -160,7 +160,7 @@ export const ESTIMATED_PAUSE_S = 0.35;
 export type PaceOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language) => number;
 
 /** The format a storyboard's video is made in, with its numbers: the 59-second Short for a storyboard of version 1. */
-export const formatOf = (storyboard: Parameters<typeof formatIdOf>[0]): Format => FORMATS[formatIdOf(storyboard)];
+export const formatOf = (storyboard: Parameters<typeof formatIdOf>[0]): ShortFormat => FORMATS[formatIdOf(storyboard)];
 
 /**
  * How long the video of a timing is in a format (`videoLength` in src/core/format.ts): the format's own length when
@@ -180,6 +180,15 @@ const charsPerSecondAt = (language: Language, pace: number): number => LANGUAGE_
  * (validation is what reports a script as too long).
  */
 export function estimateTiming(storyboard: AnyStoryboard, language: Language, pace = 1): VoiceTiming {
+  return estimateTake(storyboard, language, pace).timing;
+}
+
+/**
+ * The same guess, with the plan of the take it stands for: where each scene's stretch of the guessed take sits on
+ * the timeline (`TimelinePlan`), as a recorded take has one. The lesson cuts a Short's timeline into a chapter by
+ * those stretches, in a preview as from a take.
+ */
+export function estimateTake(storyboard: AnyStoryboard, language: Language, pace = 1): {timing: VoiceTiming; plan: TimelinePlan} {
   const format = formatOf(storyboard);
   const maxVoice = maxVoiceSeconds(format);
   const cps = charsPerSecondAt(language, pace);
@@ -227,7 +236,7 @@ export function estimateTiming(storyboard: AnyStoryboard, language: Language, pa
     return {start: at(0), end: at(length), cueTimes, words};
   });
 
-  return {language, source: 'estimate', scenes};
+  return {timing: {language, source: 'estimate', scenes}, plan};
 }
 
 /** Estimated spoken length of the whole narration in seconds, pauses included, at the pace of the voice that reads it. */

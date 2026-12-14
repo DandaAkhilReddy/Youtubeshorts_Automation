@@ -47,15 +47,15 @@ const LINE_DROP = 18;
 /** From the middle of the underline down to the top of the tag: the line's bow and half its width, and the tag's tilt. */
 const TAG_CLEAR = 16;
 /** How far above its baseline the middle of a handwritten name sits, in em: about half a capital. */
-const LATIN_MIDDLE = 0.36;
+export const LATIN_MIDDLE = 0.36;
 /** A progress mark, one for each part of a video that has parts: how wide it is, and the room between two. */
 export const PART_MARK = 18;
-const PART_MARK_GAP = 8;
+export const PART_MARK_GAP = 8;
 /** Between the last progress mark and what is written after it, and between the marks and the ring over them. */
-const PART_MARKS_GAP = 14;
+export const PART_MARKS_GAP = 14;
 const PART_MARKS_CLEAR = 10;
 /** The marker underline of a section line: how far under the baseline it runs, in em, and how far past the two ends. */
-const SECTION_UNDER = {drop: 0.3, before: 2, after: 8, width: 4} as const;
+export const SECTION_UNDER = {drop: 0.3, before: 2, after: 8, width: 4} as const;
 /** Room a line that is being written keeps round its letters, beside them and above and below its baseline in em. */
 const WRITING_ROOM = {side: 6, up: 1.05, down: 0.4} as const;
 
@@ -324,7 +324,7 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
  * parts, or the line of one of its sections. A nested <svg> shows only what is inside its own box, so widening
  * that box uncovers the line.
  */
-const LineWritten: React.FC<{text: string; x: number; baseline: number; size: number; face: SetFace; color: string; state: SectionLine}> = ({text, x, baseline, size, face, color, state}) => {
+export const LineWritten: React.FC<{text: string; x: number; baseline: number; size: number; face: SetFace; color: string; state: SectionLine}> = ({text, x, baseline, size, face, color, state}) => {
   if (state.opacity <= 0.001 || state.written <= 0.001) return null;
   const width = textWidth(text, size, face.metrics) + 2 * WRITING_ROOM.side;
   const up = WRITING_ROOM.up * size;
@@ -341,7 +341,7 @@ const LineWritten: React.FC<{text: string; x: number; baseline: number; size: nu
  * The progress mark of one part: a small ring, grey while its part is still to come, in the video's colour while it
  * is taught, and filled in once it is done.
  */
-const PartMark: React.FC<{place: {cx: number; cy: number; r: number}; state: {fill: number; current: boolean}; accent: string; seed: number; boil: number}> = ({place, state, accent, seed, boil}) => {
+export const PartMark: React.FC<{place: {cx: number; cy: number; r: number}; state: {fill: number; current: boolean}; accent: string; seed: number; boil: number}> = ({place, state, accent, seed, boil}) => {
   const reached = state.current || state.fill > 0.001;
   // The largest ring whose stroke, opened out a little as it is drawn, stays inside the mark's square.
   const ring = handRing({x: place.cx, y: place.cy}, (place.r - 1.5) / 1.1, {seed, boil, turns: 1.08, open: 0.06});

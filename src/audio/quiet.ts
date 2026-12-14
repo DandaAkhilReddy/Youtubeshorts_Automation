@@ -10,6 +10,7 @@
  */
 import {SAMPLE_RATE} from '../core/constants';
 import type {TakeSegment} from '../core/timing';
+import {lastAudibleSample} from './pcm';
 
 const WINDOW = Math.round(0.02 * SAMPLE_RATE);
 const HOP = Math.round(0.005 * SAMPLE_RATE);
@@ -115,4 +116,57 @@ export function voicePauses(samples: Float32Array): QuietRun[] {
   if (loud.length === 0) return quietRuns(samples, 0, end);
   loud.sort((a, b) => a - b);
   return quietRuns(samples, 0, end, toDb(loud[Math.floor(loud.length / 2)]!) - UNHEARD_DB);
+}
+
+/**
+ * How far either side of a place where a lesson joins two stretches of a take (src/core/lesson.ts `chapterSplices`)
+ * the take has to be silent, and how quiet silent is: nothing audible, as `lastAudibleSample` hears it.
+ */
+export const SPLICE_REACH_S = 0.02;
+export const SPLICE_QUIET_DB = -50;
+/** The level reported for digital silence, which has none. */
+const SILENCE_DB = -120;
+
+/**
+ * The loudest sample of a take within `reach` seconds either side of a point, in dBFS: whether a cut there would cut
+ * a sound short. `SILENCE_DB` where there is nothing at all.
+ */
+export function peakAround(samples: Float32Array, seconds: number, reach = SPLICE_REACH_S): number {
+  const from = Math.max(0, Math.round((seconds - reach) * SAMPLE_RATE));
+  const to = Math.min(samples.length, Math.round((seconds + reach) * SAMPLE_RATE));
+  let peak = 0;
+  for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(samples[i]!));
+  return peak <= 0 ? SILENCE_DB : Math.max(SILENCE_DB, 20 * Math.log10(peak));
+}
+
+/** How far before the end of the last word the sound may stop: a trailing consonant can fade below the threshold. */
+const END_TOLERANCE_S = 1;
+
+const seconds = (value: number): string => `${value.toFixed(1)} s`;
+
+/**
+ * What is wrong with an assembled voice track, or null when it holds the whole
+ * narration: every scene must have sound in the stretch where it is spoken, and
+ * the sound must last until about the end of the last word.
+ *
+ * This is the only point where the voice can be checked on its own. Once the
+ * music bed is mixed under it, a track whose narration stops early is as loud
+ * and as long as a complete one.
+ */
+export function voiceTrackProblem(track: Float32Array, scenes: ReadonlyArray<{start: number; end: number}>): string | null {
+  const lastAudible = lastAudibleSample(track);
+  if (lastAudible < 0) return 'the voice track is silent';
+  for (const [index, scene] of scenes.entries()) {
+    const from = Math.max(0, Math.round(scene.start * SAMPLE_RATE));
+    const to = Math.min(track.length, Math.round(scene.end * SAMPLE_RATE));
+    if (lastAudibleSample(track.subarray(from, to)) < 0) {
+      return `scene ${index + 1} of ${scenes.length} should be spoken from ${seconds(scene.start)} to ${seconds(scene.end)}, but the voice is silent there`;
+    }
+  }
+  const voiceEnd = scenes[scenes.length - 1]?.end ?? 0;
+  const soundEnd = (lastAudible + 1) / SAMPLE_RATE;
+  if (soundEnd < voiceEnd - END_TOLERANCE_S) {
+    return `the voice stops at ${seconds(soundEnd)}, but the narration should run until ${seconds(voiceEnd)}`;
+  }
+  return null;
 }

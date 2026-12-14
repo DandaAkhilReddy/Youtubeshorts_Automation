@@ -15,6 +15,7 @@ import type {NodeKind} from '../../core/storyboard';
 import type {EndCardProps} from '../chrome/EndCard';
 import type {HeaderProps} from '../chrome/Header';
 import type {HookProps} from '../chrome/Hook';
+import type {RailChapter, RailState} from '../chrome/rail';
 import type {Entrance} from '../kit/entrance';
 import type {Box, Curve, Point} from '../kit/geometry';
 import type {CellState} from '../scenes/log/state';
@@ -393,10 +394,61 @@ export type SubscribeProps = {
   hold?: boolean;
 };
 
+/**
+ * The ground behind everything, filling the frame: a Short's (1080x1920) unless `frame` says otherwise, as a lesson's
+ * (1920x1080) does. A design that marks its ground places those marks for the frame it fills.
+ */
+export type BackdropProps = {accent: string; frame?: {width: number; height: number}};
+
+// What only a lesson draws (src/video/Lesson.tsx): the rail at the right of its frame, and the card between two
+// chapters on its board. Each is handed its place and its state, worked out by the shared code (chrome/rail.ts,
+// `cardFrames` in src/video/Lesson.tsx), and draws them. HTML or SVG.
+
+/**
+ * The rail of a lesson, filling `box` (`RAIL` in theme.ts): the channel's mark small at its top, the lesson's title
+ * written large with a line under it that grows with the lesson (as a Short's title is underlined), the chapters as a
+ * list (each with its number and title, the one being taught marked, those that are over ticked), under the title of
+ * the chapter on the board its part line as its Short's header writes it under its own title (its progress marks,
+ * and "2 · What MCP is" while that part is taught, its topic otherwise), and the channel's second mark low at its
+ * bottom. A design lays these out inside the box itself, as it lays out its header, and keeps every line at one size
+ * whichever chapter or part is on: nothing on the rail moves or changes size as the lesson goes on, and nothing on it
+ * is louder than the board beside it.
+ */
+export type RailProps = {
+  box: Rect;
+  title: string;
+  /** The channel's mark (`brand.watermark`) and its second mark (`brand.footer`); null draws none. */
+  watermark: string | null;
+  footer: string | null;
+  /** Every chapter as the list has it, with the part lines and topic of each, whichever is on the board now. */
+  chapters: readonly RailChapter[];
+  /** What is marked, ticked and written at this frame. */
+  state: RailState;
+  /** The colour that leads in the video. */
+  accent: string;
+  seed: number;
+};
+
+/**
+ * The card between two chapters of a lesson, on its board: the number of the chapter that follows, and its title,
+ * drawn in over the first frames of the card and taken off over its last, so the board is clean when the chapter
+ * starts. `box` is the stage of the board, in px of a Short's frame (the board is drawn as a Short's, scaled), and
+ * `frame` how far into the card it is, of `durationInFrames`.
+ */
+export type ChapterCardProps = {
+  box: Rect;
+  number: string;
+  title: string;
+  frame: number;
+  durationInFrames: number;
+  accent: string;
+  seed: number;
+};
+
 export type Design = {
   /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
   Defs: React.FC | null;
-  Backdrop: React.FC<{accent: string}>;
+  Backdrop: React.FC<BackdropProps>;
   Header: React.FC<HeaderProps>;
   Hook: React.FC<HookProps>;
   EndCard: React.FC<EndCardProps>;
@@ -459,4 +511,8 @@ export type Design = {
   CodePanel: React.FC<CodePanelProps>;
   CodeBand: React.FC<CodeBandProps>;
   CodeLine: React.FC<CodeLineProps>;
+
+  /** The rail at the right of a lesson, and the card between two of its chapters. */
+  Rail: React.FC<RailProps>;
+  ChapterCard: React.FC<ChapterCardProps>;
 };
