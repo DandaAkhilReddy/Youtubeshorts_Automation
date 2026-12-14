@@ -10,8 +10,9 @@
  * and what follows a scene left out moves up by exactly the stretch of the take that scene had.
  *
  * Between two chapters there is a card of two seconds with no voice, which names the chapter that follows. Every
- * chapter but the last ends on a whole second, so that every card, and so every chapter's start on YouTube's
- * chapter list, is a whole second of the video, to the frame.
+ * chapter but the last ends a breath after its last word (`CHAPTER_TAIL_S`), on a whole second, so that every card,
+ * and so every chapter's start on YouTube's chapter list, is a whole second of the video, to the frame; the last ends
+ * a Short's tail after its close, as its Short does.
  *
  * How long the lesson is, and where each chapter and card goes in it, is worked out here, once (`planLesson`), to a
  * whole number of frames: the voice, the mix, the picture, the captions, the chapter list and the gate all take it
@@ -30,6 +31,13 @@ export const LESSON = FORMATS.lesson;
 
 /** How long the card between two chapters is: two seconds, a whole number of them. */
 export const CARD_FRAMES = 2 * FPS;
+
+/**
+ * How long a chapter before a card goes on after its last word, at least: a breath, then its board is wiped for the
+ * card, on the next whole second. The card is the pause between two chapters, so a chapter does not hold its last
+ * picture still for the tail a Short ends on (`tailSeconds` of the format), which the last chapter keeps for its close.
+ */
+export const CHAPTER_TAIL_S = 0.8;
 
 /** The least a chapter of YouTube's chapter list may last, in seconds. A chapter of a lesson is far longer. */
 export const YOUTUBE_CHAPTER_LEAST_S = 10;
@@ -139,9 +147,9 @@ export class LessonTooLongError extends Error {
 
 /**
  * Where everything goes in a lesson made of these Shorts, in this order. Each chapter keeps the scenes `keepsScene`
- * says, cut and closed up as `cutChapter` does, and lasts from the lead-in before its first word to a tail after
- * its last (the lesson format's, which are the Short's), rounded up to a whole second for every chapter but the
- * last. A card of `CARD_FRAMES` goes before every chapter but the first.
+ * says, cut and closed up as `cutChapter` does, and lasts from the lead-in before its first word (the lesson format's,
+ * which is the Short's) to a tail after its last: `CHAPTER_TAIL_S` rounded up to a whole second for every chapter but
+ * the last, and the Short's own tail for the last. A card of `CARD_FRAMES` goes before every chapter but the first.
  */
 export function planLesson(sources: readonly ChapterSource[]): LessonPlan {
   if (sources.length === 0) throw new Error('A lesson has at least one chapter');
@@ -157,9 +165,10 @@ export function planLesson(sources: readonly ChapterSource[]): LessonPlan {
     const cut = cutChapter(source.timing, source.plan, keeps);
     const last = index === sources.length - 1;
     // As `videoLength` fits a video to its narration: the first whole frame at or after a tail past its last word.
+    // Before a card, a breath of a tail, and the first whole second after it.
     const lastWord = cut.timing.scenes[cut.timing.scenes.length - 1]!.end;
-    const natural = Math.ceil((lastWord + LESSON.tailSeconds) * FPS - 1e-6);
-    const durationInFrames = last ? natural : Math.ceil(natural / FPS) * FPS;
+    const ends = (tail: number): number => Math.ceil((lastWord + tail) * FPS - 1e-6);
+    const durationInFrames = last ? ends(LESSON.tailSeconds) : Math.ceil(ends(CHAPTER_TAIL_S) / FPS) * FPS;
     const card = index === 0 ? null : {from: cursor, durationInFrames: CARD_FRAMES};
     if (card) cursor += card.durationInFrames;
     const from = cursor;

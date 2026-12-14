@@ -9,7 +9,7 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS, videoLength} from '../../src/core/format';
-import {CARD_FRAMES, LessonTooLongError, chapterMarks, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource} from '../../src/core/lesson';
+import {CARD_FRAMES, CHAPTER_TAIL_S, LessonTooLongError, chapterMarks, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource} from '../../src/core/lesson';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {SCENE_ROLES, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTake} from '../../src/core/timing';
@@ -111,17 +111,25 @@ describe('planning a lesson', () => {
     expect(CARD_FRAMES).toBe(60);
   });
 
-  it('ends a chapter a tail after its last word: on the next whole second before a card, on the next frame at the end', () => {
+  it('ends a chapter a breath after its last word on the next whole second before a card, and the last a Short\'s tail after its close', () => {
+    expect(CHAPTER_TAIL_S).toBe(0.8);
     for (const chapter of plan.chapters) {
       const lastWord = chapter.timing.scenes.at(-1)!.end;
-      const natural = videoLength(FORMATS.lesson, lastWord).frames;
-      expect(natural).toBe(Math.ceil((lastWord + 1.5) * FPS - 1e-6));
-      if (chapter === last) expect(chapter.durationInFrames).toBe(natural);
-      else {
-        expect(chapter.durationInFrames % FPS).toBe(0);
-        expect(chapter.durationInFrames - natural).toBeGreaterThanOrEqual(0);
-        expect(chapter.durationInFrames - natural).toBeLessThan(FPS);
+      if (chapter === last) {
+        // The last ends as its Short does: the tail of a fitted video, on the next frame.
+        const natural = videoLength(FORMATS.lesson, lastWord).frames;
+        expect(natural).toBe(Math.ceil((lastWord + 1.5) * FPS - 1e-6));
+        expect(chapter.durationInFrames).toBe(natural);
+        continue;
       }
+      // Before a card, the card is the pause: a breath after the last word, then the first whole second.
+      const breath = Math.ceil((lastWord + CHAPTER_TAIL_S) * FPS - 1e-6);
+      expect(chapter.durationInFrames % FPS).toBe(0);
+      expect(chapter.durationInFrames - breath).toBeGreaterThanOrEqual(0);
+      expect(chapter.durationInFrames - breath).toBeLessThan(FPS);
+      // So its last picture stands still for less than two seconds after the voice, its wipe included.
+      expect(chapter.durationInFrames / FPS - lastWord).toBeLessThan(CHAPTER_TAIL_S + 1);
+      expect(chapter.durationInFrames / FPS - lastWord).toBeGreaterThanOrEqual(CHAPTER_TAIL_S - 1e-9);
     }
   });
 
