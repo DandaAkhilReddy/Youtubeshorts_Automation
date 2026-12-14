@@ -6,7 +6,8 @@
  *
  * A lesson never records a voice, and cannot. It finds each chapter's take where its Short left it
  * (src/tts/cache.ts, which reads files and nothing else), and refuses, before anything is written or rendered,
- * when a chapter has none, or one recorded for other words. Nothing this module loads can reach the voice
+ * when a chapter has none, or one recorded for other words, or when a take is not silent where the lesson would
+ * join it to another stretch of itself. Nothing this module loads can reach the voice
  * service: not src/tts/narrate.ts, not src/tts/elevenlabs.ts, not the voice service's SDK
  * (tests/pipeline/lesson.test.ts walks its imports to hold it to that). A preview without a voice (`silent`) is timed
  * from the text, as a Short's preview is.
@@ -19,13 +20,13 @@ import path from 'node:path';
 import {applyTempo, decodeTake, placeVoice} from '../audio/assemble';
 import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
 import {writeWav} from '../audio/pcm';
-import {voicePauses, voiceTrackProblem} from '../audio/quiet';
+import {SPLICE_QUIET_DB, SPLICE_REACH_S, peakAround, voicePauses, voiceTrackProblem} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
 import type {TemplateId} from '../core/brand';
 import {FPS, SAMPLE_RATE} from '../core/constants';
 import {FORMATS} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
-import {chapterMarks, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource, type LessonPlan, type LessonProps} from '../core/lesson';
+import {chapterMarks, chapterSplices, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource, type LessonPlan, type LessonProps} from '../core/lesson';
 import {resolveStoryboard} from '../core/resolve';
 import {srtText} from '../core/srt';
 import type {AnyStoryboard, StoryboardV2} from '../core/storyboard';
@@ -96,6 +97,11 @@ export type LessonReportChapter = {
   dropped: string[];
   /** The take its voice was cut from: its key in .cache/tts, and how it was laid out. Null in a preview. */
   take: {key: string; folder: string; characters: number; tempo: number; approximate: boolean} | null;
+  /**
+   * Where it cuts its take and joins it to something else than the take has there (`chapterSplices`), in seconds of
+   * the take, with the loudest the take is within 20 ms of each, which is never above -50 dBFS. None in a preview.
+   */
+  splices: Array<{take: number; why: string; peakDb: number}>;
 };
 
 /** What a run records next to its lesson as report.json. */
@@ -144,6 +150,21 @@ export class LessonTakeError extends Error {
         '  Nothing was rendered. A free preview of the lesson without a voice is made with --silent.',
     );
     this.name = 'LessonTakeError';
+  }
+}
+
+/**
+ * A lesson whose takes are not silent where it would join them: a scene left out with no pause round it in its take,
+ * so that the cut would fall inside a sound, which its Short, playing the take through, never cuts.
+ */
+export class LessonCutError extends Error {
+  constructor(readonly problems: readonly string[]) {
+    super(
+      `A lesson cuts its chapters' takes only where they are silent, and ${problems.length === 1 ? 'one cut' : `${problems.length} cuts`} would fall where a take still sounds:\n` +
+        `${problems.map((problem) => `  - ${problem}`).join('\n')}\n` +
+        `  A cut needs ${SPLICE_QUIET_DB} dBFS or quieter within ${SPLICE_REACH_S * 1000} ms either side. Its Short plays that stretch of its take through and is not affected. Nothing was rendered.`,
+    );
+    this.name = 'LessonCutError';
   }
 }
 
@@ -354,6 +375,15 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
   }
   const sources: ChapterSource[] = chapters.map((chapter, index) => takes[index]?.source ?? {storyboard: chapter.storyboard, ...estimateTake(chapter.storyboard, language, narrationPace(config, chapter.storyboard, language))});
   const plan = planLesson(sources);
+  // Every place a chapter joins its take to something else than the take has there is silent in the take, or nothing is made.
+  const splices = plan.chapters.map((chapter, index) => {
+    const take = takes[index];
+    return take ? chapterSplices(chapter, take.source).map((splice) => ({...splice, peakDb: peakAround(take.samples, splice.take)})) : [];
+  });
+  const loud = splices.flatMap((list, index) =>
+    list.filter((splice) => splice.peakDb > SPLICE_QUIET_DB).map((splice) => `chapter ${index + 1} (${plan.chapters[index]!.topicId}), ${splice.why}: its take is at ${splice.peakDb.toFixed(0)} dBFS within ${SPLICE_REACH_S * 1000} ms of ${splice.take.toFixed(2)} s.`),
+  );
+  if (loud.length > 0) throw new LessonCutError(loud);
   const lessons = loadLessons();
   const episodes = chapters.map((chapter) => lessonEpisode(lessons, chapter.storyboard.topicId));
   const props = lessonProps(plan, sources, {lessonId, title: lesson.title, brand, episodes});
@@ -461,6 +491,7 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
         kept: chapter.kept,
         dropped: chapter.dropped,
         take: take ? {key: take.key, folder: take.folder, characters: take.characters, tempo: take.tempo, approximate: take.approximate} : null,
+        splices: splices[index]!.map((splice) => ({take: Number(splice.take.toFixed(3)), why: splice.why, peakDb: Number(splice.peakDb.toFixed(1))})),
       };
     }),
     verify,

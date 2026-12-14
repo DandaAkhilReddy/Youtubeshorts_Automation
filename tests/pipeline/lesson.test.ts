@@ -13,7 +13,7 @@ import {readWavMono, writeWav} from '../../src/audio/pcm';
 import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import type {LessonProps} from '../../src/core/lesson';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
-import {LessonTakeError, lessonPaths, produceLesson, type LessonReport, type LessonStages} from '../../src/pipeline/lesson';
+import {LessonCutError, LessonTakeError, lessonPaths, produceLesson, type LessonReport, type LessonStages} from '../../src/pipeline/lesson';
 import {PATHS, ROOT} from '../../src/pipeline/paths';
 import {narrationRequest, takeCacheKey, type Alignment} from '../../src/tts/cache';
 import {storyboardNarrator} from '../../src/tts/persona';
@@ -86,8 +86,10 @@ function stagesFor(): {stages: LessonStages; calls: string[]; handed: {mix: unkn
 /**
  * Leave in the take cache what a produce run of a Short leaves there: its narration, said at `cps` characters a
  * second with a pause between scenes, as a tone while it speaks, with its alignment and the request it was made for.
+ * `words` records the take as made for other words; `runOn` names a scene whose voice runs on into the next one,
+ * through the pause the alignment still has between them.
  */
-function record(short: StoryboardV2, cps: number, words?: string): string {
+function record(short: StoryboardV2, cps: number, {words, runOn}: {words?: string; runOn?: string} = {}): string {
   const config = project.config;
   const script = buildNarrationScript(short, 'en');
   const request = narrationRequest(script.text, 'en', storyboardNarrator(config, short, 'en'), config);
@@ -102,9 +104,11 @@ function record(short: StoryboardV2, cps: number, words?: string): string {
     ends.push(clock);
   });
   const track = new Float32Array(Math.round((clock + 0.4) * SAMPLE_RATE));
-  for (const scene of script.scenes) {
-    for (let i = Math.round(starts[scene.start]! * SAMPLE_RATE); i < Math.round(ends[scene.end - 1]! * SAMPLE_RATE); i++) track[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
-  }
+  script.scenes.forEach((scene, index) => {
+    const next = script.scenes[index + 1];
+    const until = short.scenes[index]!.id === runOn && next ? starts[next.start]! : ends[scene.end - 1]!;
+    for (let i = Math.round(starts[scene.start]! * SAMPLE_RATE); i < Math.round(until * SAMPLE_RATE); i++) track[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+  });
   const folder = path.join(PATHS.ttsCache, takeCacheKey(request));
   // A WAV is read as a take as an MP3 is: ffmpeg reads what the bytes are.
   writeWav(path.join(folder, 'take.mp3'), [track]);
@@ -143,7 +147,7 @@ describe('a lesson and the takes it is cut from', () => {
 
   it('refuses a take that was recorded for other words', async () => {
     for (const short of SHORTS) record(short, 14);
-    record(SHORTS[1]!, 14, 'Other words than the narration has now.');
+    record(SHORTS[1]!, 14, {words: 'Other words than the narration has now.'});
     const {stages, calls} = stagesFor();
     await expect(made('cached', stages)).rejects.toThrow(/chapter 2 \(every-picture\): the take in .* was recorded for other words/);
     expect(calls).toEqual([]);
@@ -158,6 +162,30 @@ describe('a lesson and the takes it is cut from', () => {
     await expect(made('cached', stages)).rejects.toThrow(/chapter 3 \(load-balancing-again\): no take is recorded/);
     expect(calls).toEqual([]);
   });
+
+  it('refuses, before anything is written or rendered, a take that still sounds where a scene it leaves out is cut', async () => {
+    for (const short of SHORTS.slice(0, 2)) record(short, 14);
+    // The third chapter leaves its subscribe line out, and in its take that line runs on into the next scene.
+    record(SHORTS[2]!, 14, {runOn: 'ask'});
+    const {stages, calls} = stagesFor();
+    let thrown: unknown;
+    try {
+      await made('cached', stages);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(LessonCutError);
+    const message = (thrown as Error).message;
+    expect(message).toMatch(/only where they are silent, and one cut would fall where a take still sounds/);
+    expect(message).toMatch(/chapter 3 \(load-balancing-again\), where it leaves out "ask": its take is at -\d+ dBFS within 20 ms of \d+\.\d\d s\./);
+    expect(message).not.toContain('chapter 1');
+    expect(message).toContain('Nothing was rendered');
+    expect(calls).toEqual([]);
+    expect(fs.existsSync(path.join(PATHS.out, 'lessons'))).toBe(false);
+    // The same Short as the first chapter, where it keeps the line, is no trouble: its take plays through there.
+    const {stages: again} = stagesFor();
+    await expect(made('cached', again, {topics: ['load-balancing-again']})).resolves.toMatchObject({plan: {chapters: [{dropped: []}]}});
+  }, 60_000);
 
   it('cannot reach the voice service: nothing it loads is the code that records a take', () => {
     // Every module the lesson's code loads, followed through its imports. A type-only import loads nothing.
@@ -265,6 +293,15 @@ describe.skipIf(!hasFfmpeg)('a lesson made from its recorded takes', () => {
       [2, 'every-picture', ['ask', 'next', 'outro']],
       [3, 'load-balancing-again', ['ask']],
     ]);
+    // Where each chapter joins its take to something else than the take has there, the take is silent: after the
+    // recap where the first leaves its close out, round the subscribe line the second and third leave out, and after
+    // the second's recap.
+    expect(report.chapters.map((chapter) => chapter.splices.map((splice) => splice.why))).toEqual([
+      ['where it leaves out "next", "outro"'],
+      ['where it leaves out "ask"', 'where it leaves out "ask"', 'where it leaves out "next", "outro"'],
+      ['where it leaves out "ask"', 'where it leaves out "ask"'],
+    ]);
+    for (const chapter of report.chapters) for (const splice of chapter.splices) expect(splice.peakDb).toBeLessThanOrEqual(-50);
     report.chapters.forEach((chapter, index) => {
       expect(chapter.take!.folder).toBe(path.relative(PATHS.root, folders[index]!));
       expect(chapter.take!.key).toBe(path.basename(folders[index]!));

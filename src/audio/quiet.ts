@@ -118,6 +118,27 @@ export function voicePauses(samples: Float32Array): QuietRun[] {
   return quietRuns(samples, 0, end, toDb(loud[Math.floor(loud.length / 2)]!) - UNHEARD_DB);
 }
 
+/**
+ * How far either side of a place where a lesson joins two stretches of a take (src/core/lesson.ts `chapterSplices`)
+ * the take has to be silent, and how quiet silent is: nothing audible, as `lastAudibleSample` hears it.
+ */
+export const SPLICE_REACH_S = 0.02;
+export const SPLICE_QUIET_DB = -50;
+/** The level reported for digital silence, which has none. */
+const SILENCE_DB = -120;
+
+/**
+ * The loudest sample of a take within `reach` seconds either side of a point, in dBFS: whether a cut there would cut
+ * a sound short. `SILENCE_DB` where there is nothing at all.
+ */
+export function peakAround(samples: Float32Array, seconds: number, reach = SPLICE_REACH_S): number {
+  const from = Math.max(0, Math.round((seconds - reach) * SAMPLE_RATE));
+  const to = Math.min(samples.length, Math.round((seconds + reach) * SAMPLE_RATE));
+  let peak = 0;
+  for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(samples[i]!));
+  return peak <= 0 ? SILENCE_DB : Math.max(SILENCE_DB, 20 * Math.log10(peak));
+}
+
 /** How far before the end of the last word the sound may stop: a trailing consonant can fade below the threshold. */
 const END_TOLERANCE_S = 1;
 

@@ -197,6 +197,42 @@ export function planLesson(sources: readonly ChapterSource[]): LessonPlan {
   return {chapters, length: lengthOf(cursor)};
 }
 
+/** A place where a chapter cuts its take and joins it to something else than what follows in the take. */
+export type ChapterSplice = {
+  /** Where the take is cut, in seconds of the take as its plan laid it out (`ChapterSource.plan`). */
+  take: number;
+  /** What the cut is for: the scenes left out there, or the end of the chapter. */
+  why: string;
+};
+
+/**
+ * Where a chapter cuts its take with something else before or after the cut than the take has there: on either side
+ * of the scenes it leaves out, and where it ends while its take goes on. Its Short plays its take through at every
+ * one of these places, so only the lesson can cut a sound short there, and the lesson is made only where the take
+ * is silent at all of them (src/pipeline/lesson.ts). The Short's own first and last cuts are not among them.
+ */
+export function chapterSplices(chapter: PlannedChapter, source: ChapterSource): ChapterSplice[] {
+  const ids = source.storyboard.scenes.map((scene) => scene.id);
+  const own = source.plan.placements;
+  const kept = chapter.keeps.flatMap((keep, index) => (keep ? [index] : []));
+  const leftOut = (from: number, to: number): string => `where it leaves out ${ids.slice(from, to).map((id) => `"${id}"`).join(', ')}`;
+  const splices: ChapterSplice[] = [];
+  chapter.placements.forEach((placement, at) => {
+    const scene = kept[at]!;
+    const before = at === 0 ? -1 : kept[at - 1]!;
+    if (scene - before <= 1) return;
+    // Scenes left out before this one: the take is cut after the scene before them, and again where this one starts.
+    if (at > 0) splices.push({take: chapter.placements[at - 1]!.sourceEnd, why: leftOut(before + 1, scene)});
+    splices.push({take: placement.sourceStart, why: leftOut(before + 1, scene)});
+  });
+  const last = chapter.placements.length - 1;
+  const scene = kept[last]!;
+  const placement = chapter.placements[last]!;
+  if (scene < own.length - 1) splices.push({take: placement.sourceEnd, why: leftOut(scene + 1, own.length)});
+  else if (placement.sourceEnd < own[scene]!.sourceEnd - 1e-9) splices.push({take: placement.sourceEnd, why: 'where the chapter ends while its take goes on'});
+  return splices;
+}
+
 /** Where a chapter's stretches of take go in the whole lesson: its own placements, moved to its first frame. */
 export const lessonPlacements = (chapter: PlannedChapter): Placement[] =>
   chapter.placements.map((placement) => ({...placement, timelineStart: placement.timelineStart + chapter.from / FPS}));
