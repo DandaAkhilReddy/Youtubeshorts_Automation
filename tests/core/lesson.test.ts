@@ -258,10 +258,10 @@ describe('planning a lesson', () => {
 describe('what a lesson is drawn from', () => {
   const sources = [source(MCP), source(BALANCING), source(MCP, 0.95)];
   const plan = planLesson(sources);
-  const props = lessonProps(plan, sources, {lessonId: 'mcp-big-picture', title: 'MCP, the big picture', brand, episodes: [1, null, 1]});
+  const props = lessonProps(plan, sources, {lessonId: 'mcp-end-to-end', title: 'MCP, end to end', brand, episodes: [1, null, 1]});
 
   it('is a widescreen video of the planned frames, its chapters each a Short of its own length', () => {
-    expect(props).toMatchObject({format: 'lesson', width: 1920, height: 1080, durationInFrames: plan.length.frames, lessonId: 'mcp-big-picture', title: 'MCP, the big picture', language: 'en'});
+    expect(props).toMatchObject({format: 'lesson', width: 1920, height: 1080, durationInFrames: plan.length.frames, lessonId: 'mcp-end-to-end', title: 'MCP, end to end', language: 'en'});
     props.chapters.forEach((chapter, index) => {
       const planned = plan.chapters[index]!;
       expect(chapter).toMatchObject({number: planned.number, topicId: planned.topicId, title: planned.title, card: planned.card, from: planned.from, durationInFrames: planned.durationInFrames});

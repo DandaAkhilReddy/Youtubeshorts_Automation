@@ -45,7 +45,7 @@ const sources: ChapterSource[] = [MCP, BALANCING, MCP].map((storyboard) => ({sto
 const plan = planLesson(sources);
 /** The channel's look and marks, as config/channel.json has them: one mark, at the foot, and none at the top. */
 const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: null, footer: 'agentchains.ai'};
-const props = lessonProps(plan, sources, {lessonId: 'mcp-big-picture', title: 'MCP, the big picture', brand});
+const props = lessonProps(plan, sources, {lessonId: 'mcp-end-to-end', title: 'MCP, end to end', brand});
 const [first, middle, last] = props.chapters as [(typeof props.chapters)[0], (typeof props.chapters)[0], (typeof props.chapters)[0]];
 
 const draw = (frame: number, shown = props): string => {
@@ -269,7 +269,7 @@ describe('the rail', () => {
       expect(typeof design.ChapterCard, id).toBe('function');
       for (const frame of [0, middle.card!.from + 20, last.from + 100]) {
         const html = draw(frame, {...props, brand: {...brand, template: id}});
-        expect(html, `${id} at ${frame}`).toContain('MCP, the big picture');
+        expect(html, `${id} at ${frame}`).toContain('MCP, end to end');
         // The channel's one mark, at the rail's foot, and nothing written above the title.
         expect(html.split('agentchains.ai').length - 1, `${id} at ${frame}`).toBe(1);
         expect(html, `${id} at ${frame}`).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor/);

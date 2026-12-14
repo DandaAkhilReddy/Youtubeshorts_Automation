@@ -20,7 +20,7 @@ const chapters = [
 
 describe('the YouTube text of a lesson', () => {
   it('lists the chapters at their starts, the first at 0:00, from which YouTube makes the video\'s chapters', () => {
-    const meta = buildLessonMetadata({title: 'MCP, the big picture', chapters, episodes: [1, 2, 3]}, 'en');
+    const meta = buildLessonMetadata({title: 'MCP, end to end', chapters, episodes: [1, 2, 3]}, 'en');
     expect(meta.chapterLines).toEqual(['0:00 What Is MCP?', '2:47 Host, Client, Server', '5:34 How a Tool Call Flows']);
     expect(meta.description).toContain('\n\nChapters\n0:00 What Is MCP?\n2:47 Host, Client, Server\n5:34 How a Tool Call Flows\n\n');
     expect(meta.description).toContain('Episodes 1, 2 and 3 of the series, as one lesson.');
@@ -42,12 +42,12 @@ describe('the YouTube text of a lesson', () => {
 
   it('takes the lesson\'s own text when it has one, and keeps the title within 100 characters', () => {
     const youtube = {
-      title: 'MCP, the big picture: what MCP is, host, client, server, and how a tool call flows',
-      description: 'What MCP is, who is the host, the client and the server, and how one tool call flows, in one lesson.',
+      title: 'What is MCP, end to end: the idea, where the seconds go, and the hardware under one call',
+      description: 'What MCP is, where the seconds of one MCP call go on the network, and what the hardware under it does, in one lesson.',
       tags: ['MCP', 'Model Context Protocol', 'Dr. Punch'],
       hashtags: ['#mcp', '#aiagents'],
     };
-    const meta = buildLessonMetadata({title: 'MCP, the big picture', youtube, chapters}, 'en');
+    const meta = buildLessonMetadata({title: 'MCP, end to end', youtube, chapters}, 'en');
     expect(meta.title).toBe(youtube.title);
     expect(meta.title.length).toBeLessThanOrEqual(YOUTUBE_LIMITS.titleChars);
     expect(meta.description.startsWith(`${youtube.description}\n\nChapters\n0:00 What Is MCP?`)).toBe(true);
@@ -59,9 +59,9 @@ describe('the YouTube text of a lesson', () => {
   });
 
   it('without a text of its own, makes one from the lesson\'s title and its chapters\' tags and hashtags', () => {
-    const meta = buildLessonMetadata({title: 'MCP, the big picture', chapters}, 'en');
-    expect(meta.title).toBe('MCP, the big picture: 3 topics in one lesson');
-    expect(meta.description.startsWith('MCP, the big picture: 3 topics in one lesson, one after another, each explained with an animated diagram.\n\nChapters\n')).toBe(true);
+    const meta = buildLessonMetadata({title: 'MCP, end to end', chapters}, 'en');
+    expect(meta.title).toBe('MCP, end to end: 3 topics in one lesson');
+    expect(meta.description.startsWith('MCP, end to end: 3 topics in one lesson, one after another, each explained with an animated diagram.\n\nChapters\n')).toBe(true);
     // The chapters' tags, each once, within the 500 characters of the list.
     expect(meta.tags).toEqual(expect.arrayContaining(['MCP', 'Model Context Protocol', 'what is MCP']));
     // The channel by the name it has now, as its Shorts are tagged, never by the one it had before 14 December.
@@ -80,7 +80,7 @@ describe('the YouTube text of a lesson', () => {
   });
 
   it('is what content/lessons.json can give a lesson: the YouTube text of a storyboard, per language', () => {
-    const lesson = {id: 'mcp-big-picture', title: 'MCP, the big picture', topics: ['a1', 'b1', 'c1']};
+    const lesson = {id: 'mcp-end-to-end', title: 'MCP, end to end', topics: ['a1', 'b1', 'c1']};
     expect(lessonSchema.safeParse(lesson).success).toBe(true);
     expect(lessonSchema.safeParse({...lesson, youtube: {en: {title: 't', description: 'd', tags: [], hashtags: []}}}).success).toBe(true);
     expect(lessonSchema.safeParse({...lesson, youtube: {en: {title: 't'.repeat(96), description: 'd', tags: [], hashtags: []}}}).success).toBe(false);
