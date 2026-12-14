@@ -82,9 +82,11 @@ describe('the days of the series as content/lessons.json plans them', () => {
     const asTopic = (topicId: string) => comesNext({...model(), topicId});
     expect(asTopic('what-is-mcp')).toEqual({kind: 'video'});
     expect(asTopic('mcp-call-network')).toEqual({kind: 'video'});
-    expect(asTopic('mcp-call-hardware')).toEqual({kind: 'lesson', title: 'MCP on the wire'});
-    expect(asTopic('mcp-json-rpc')).toEqual({kind: 'video'});
-    expect(asTopic('mcp-initialize-handshake')).toEqual({kind: 'lesson', title: 'Building tools'});
+    expect(asTopic('mcp-call-hardware')).toEqual({kind: 'lesson', title: lessons.lessons[1]!.title});
+    // The days after it, by their place, as they are re-planned.
+    const [second, third] = [lessons.lessons[1]!, lessons.lessons[2]!];
+    expect(asTopic(second.topics[0]!)).toEqual({kind: 'video'});
+    expect(asTopic(second.topics[2]!)).toEqual({kind: 'lesson', title: third.title});
     // Nothing is planned after the last video of the last day, nor after a topic no day lists.
     expect(asTopic(lessons.lessons.at(-1)!.topics.at(-1)!)).toBeUndefined();
     expect(asTopic('mcp-host-client-server')).toBeUndefined();
