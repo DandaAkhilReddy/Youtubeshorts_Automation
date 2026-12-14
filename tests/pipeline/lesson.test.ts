@@ -417,6 +417,17 @@ describe('a lesson without a voice, or of other topics', () => {
     expect(result.plan.chapters.map((chapter) => chapter.dropped)).toEqual([['next', 'outro'], ['ask']]);
   }, 60_000);
 
+  it('makes a lesson of one Short, that Short whole, and says YouTube makes no chapter list of it', async () => {
+    const {stages, handed} = stagesFor();
+    const result = await made('silent', stages, {topics: ['every-picture']});
+    expect(result.plan.chapters.map((chapter) => [chapter.topicId, chapter.card, chapter.dropped])).toEqual([['every-picture', null, []]]);
+    expect(handed.render[0]!.durationInFrames).toBe(result.plan.length.frames);
+    expect(handed.render[0]!.chapters).toHaveLength(1);
+    const post = fs.readFileSync(result.post!, 'utf8');
+    expect(post).toContain('Chapters\n0:00 ');
+    expect(result.warnings).toContain('YouTube will make no chapters of this video: YouTube makes a chapter list of 3 chapters or more; this has 1.');
+  });
+
   it('only draws the frames asked for, and writes nothing else', async () => {
     const {stages, calls, handed} = stagesFor();
     const result = await made('silent', stages, {frames: [0, 120, 999_999]});

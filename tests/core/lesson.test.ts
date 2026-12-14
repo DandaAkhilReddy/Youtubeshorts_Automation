@@ -169,6 +169,27 @@ describe('planning a lesson', () => {
     expect(['0:00', '2:47', '10:05', '1:02:05'].map((stamp, i) => chapterStamp([0, 167, 605, 3725][i]!))).toEqual(['0:00', '2:47', '10:05', '1:02:05']);
   });
 
+  it('makes a lesson of one Short that Short whole: no card, every scene, its own timing and its own length', () => {
+    const one = source(MCP);
+    const alone = planLesson([one]);
+    expect(alone.chapters).toHaveLength(1);
+    const chapter = alone.chapters[0]!;
+    expect(chapter).toMatchObject({number: 1, card: null, from: 0, dropped: [], kept: MCP.scenes.map((scene) => scene.id)});
+    // Nothing is cut or moved: its words and its stretches of take are where its Short has them.
+    expect(chapter.timing).toEqual(one.timing);
+    expect(chapter.placements).toEqual(one.plan.placements);
+    // It ends as its Short does, a tail after its last word on the next frame, not on a whole second.
+    const lastWord = one.timing.scenes.at(-1)!.end;
+    expect(alone.length).toEqual(videoLength(FORMATS.lesson, lastWord));
+    expect(alone.length.frames).toBe(videoLength(FORMATS.short3, lastWord).frames);
+    expect(chapter.durationInFrames).toBe(alone.length.frames);
+    expect(chapterMarks(alone)).toEqual([{seconds: 0, title: 'What Is MCP?'}]);
+    // The subscribe line and the close are both its own, said once each.
+    const text = lessonCues(alone).map((cue) => cue.text).join(' ');
+    expect(text.match(/tap subscribe/g)).toHaveLength(1);
+    expect(text.match(/Subscribe to Doctor Agent Chains/g)).toHaveLength(1);
+  });
+
   it('refuses a lesson longer than its cap, and one in two languages', () => {
     let thrown: unknown;
     try {
