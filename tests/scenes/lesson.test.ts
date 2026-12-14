@@ -14,7 +14,7 @@ import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTake} from '../../src/core/timing';
 import {railAt, railChapters} from '../../src/video/chrome/rail';
 import {DESIGNS} from '../../src/video/design';
-import {sketchChapterCardLayout} from '../../src/video/design/sketch/ChapterCard';
+import {sketchChapterCardAt, sketchChapterCardLayout} from '../../src/video/design/sketch/ChapterCard';
 import {sketchRailLayout} from '../../src/video/design/sketch/Rail';
 import {Lesson} from '../../src/video/Lesson';
 import {lessonMetadata, shortMetadata} from '../../src/video/Root';
@@ -290,5 +290,28 @@ describe('the card between two chapters', () => {
     expect(at(59)).toBe('');
     expect(at(30)).toContain('Host, Client, Server');
     expect(theme.tempo.change.leave).toBe(11);
+  });
+
+  it('stands whole for most of a second of its two before it is wiped, its title clear of the ring', () => {
+    applyTemplate('sketch', 'short3');
+    const tempo = theme.tempo;
+    const frames = Array.from({length: 60}, (_, frame) => ({frame, ...sketchChapterCardAt(frame, 60, tempo)}));
+    const whole = frames.filter((at) => at.ring >= 0.999 && at.number >= 0.999 && at.title >= 0.999 && at.line >= 0.999 && at.shown >= 0.999);
+    // Every part of it is drawn by frame 26, and it stands whole until the wipe that clears the board for the chapter.
+    expect(whole[0]!.frame).toBeLessThanOrEqual(26);
+    expect(whole.at(-1)!.frame).toBe(60 - tempo.change.leave);
+    expect(whole.length).toBeGreaterThanOrEqual(22);
+    // The title is written whole sooner still, and stands a second before the wipe.
+    const written = frames.filter((at) => at.title >= 0.999 && at.shown >= 0.999);
+    expect(written.length).toBeGreaterThanOrEqual(30);
+    // Nothing is drawn before the card starts, and the number and the title come in while the ring is drawn.
+    expect(frames[0]).toMatchObject({ring: 0, number: 0, title: 0, line: 0, shown: 1});
+    expect(frames.find((at) => at.title > 0)!.frame).toBeLessThan(frames.find((at) => at.ring >= 0.999)!.frame);
+    // The ring's foot stands clear of the title's capitals: about four tenths of an em between them.
+    for (const title of ['Host, Client, Server', 'How a Tool Call Flows', 'MCP']) {
+      const layout = sketchChapterCardLayout(STAGE, title);
+      expect(layout.baseline - (layout.ring.y + 115), title).toBeGreaterThanOrEqual(1.1 * layout.size);
+      expect(layout.under.to.y + 6, title).toBeLessThan(STAGE.y + STAGE.height);
+    }
   });
 });
