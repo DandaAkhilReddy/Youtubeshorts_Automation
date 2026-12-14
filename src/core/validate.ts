@@ -643,28 +643,47 @@ export const SHORT3_RULES = {
 const NAMES_59_SECONDS = /\b59[\s-]?(?:s|secs?|seconds?)\b/i;
 
 /** The order of the roles, as a message names it. */
-const ROLE_ORDER = 'hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro';
+const ROLE_ORDER = 'hook, the teach scenes with one subscribe scene among them, why, recap, next, outro';
 
 /**
- * The template of a 3-minute Short, as far as the order of its scenes says it: each role in its place, one scene to
- * ask for a subscription mid-way, and every part taught, in order, each in one run of scenes.
+ * The template of a 3-minute Short, as far as the order of its scenes says it: the hook first; then the teach scenes,
+ * with one scene among them that asks for a subscription mid-way; the why scene, which asks the hook's question back,
+ * right before the recap; and the recap, the next scene and the outro to close. Every part is taught, in order, each
+ * in one run of scenes.
+ *
+ * The why scene is the template's since 14 December 2026, and the storyboards voiced before have none, so here it may
+ * be left out; the agenda that named the parts after the hook was dropped then, and may still be the second scene of
+ * those. A series holds a storyboard to the template as it is now: a why scene and no agenda (`checkSeriesShape`).
  */
 function checkTemplate(storyboard: StoryboardV2, add: (level: Issue['level'], p: string, m: string) => void): void {
   const {scenes, parts} = storyboard;
   const last = scenes.length - 1;
   const fixed = new Map<number, {role: StoryboardV2['scenes'][number]['role']; where: string}>([
     [0, {role: 'hook', where: 'the first scene'}],
-    [1, {role: 'agenda', where: 'the second scene'}],
     [last - 2, {role: 'recap', where: 'the third scene from the end'}],
     [last - 1, {role: 'next', where: 'the scene before the last'}],
     [last, {role: 'outro', where: 'the last scene'}],
   ]);
   scenes.forEach((scene, index) => {
+    const path = `scenes[${index}].role`;
     const place = fixed.get(index);
     if (place !== undefined) {
-      if (scene.role !== place.role) add('error', `scenes[${index}].role`, `${place.where} of a 3-minute Short is its ${place.role}, not a "${scene.role}" scene. The order is: ${ROLE_ORDER}.`);
-    } else if (scene.role !== 'teach' && scene.role !== 'subscribe') {
-      add('error', `scenes[${index}].role`, `a "${scene.role}" scene cannot come here: between the agenda and the recap there are only teach scenes and the one subscribe scene. The order is: ${ROLE_ORDER}.`);
+      if (scene.role !== place.role) add('error', path, `${place.where} of a 3-minute Short is its ${place.role}, not a "${scene.role}" scene. The order is: ${ROLE_ORDER}.`);
+      return;
+    }
+    switch (scene.role) {
+      case 'teach':
+      case 'subscribe':
+        return;
+      case 'why':
+        if (index !== last - 3) add('error', path, `the why scene comes right before the recap: it asks the hook's question back, and the recap answers it. The order is: ${ROLE_ORDER}.`);
+        return;
+      case 'agenda':
+        // An older storyboard's, which named the parts right after the hook.
+        if (index !== 1) add('error', path, `an agenda scene can only be the second scene, right after the hook, as in the storyboards made before it was dropped. The order is: ${ROLE_ORDER}.`);
+        return;
+      default:
+        add('error', path, `a "${scene.role}" scene cannot come here: after the hook there are only teach scenes and the one subscribe scene, then the why scene right before the recap. The order is: ${ROLE_ORDER}.`);
     }
   });
   const asks = scenes.flatMap((scene, index) => (scene.role === 'subscribe' ? [index] : []));

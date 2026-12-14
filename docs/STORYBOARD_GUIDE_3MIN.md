@@ -41,7 +41,7 @@ Two fixtures are valid models of the pictures and the budget: `tests/fixtures/sh
 
 - `topicId`, `title`, `kicker`, `hook`, `persona` and `youtube` are as in version 1.
 - `parts`: each is `{id, title}`. The title is at most 22 plain Latin characters. It is drawn on the agenda and recap cards and, as "1 · title", under the header while that part is taught.
-- `scenes`: each is `{id, role, part?, visual, narration}`. `role` is one of `hook`, `agenda`, `teach`, `subscribe`, `recap`, `next`, `outro`. `visual` is one of `diagram`, `sequence`, `ring`, `log`, `agenda`, `recap`, `code`.
+- `scenes`: each is `{id, role, part?, visual, narration}`. `role` is one of `hook`, `agenda`, `teach`, `subscribe`, `why`, `recap`, `next`, `outro`. `visual` is one of `diagram`, `sequence`, `ring`, `log`, `agenda`, `recap`, `code`.
 - The episode number in the header comes from `content/lessons.json`, by `topicId`. A topic that is not listed there has none.
 - The YouTube text must not call the video a 59-second one: `validate` warns on "59 seconds", "59s" and "59-second".
 
