@@ -2,8 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, onTestFinished} from 'vitest';
+import {storyboardV2Schema} from '../../src/core/storyboard';
 import {configSchema, loadConfig} from '../../src/pipeline/config';
-import {PATHS, ROOT, projectPaths} from '../../src/pipeline/paths';
+import {publishedNarrations, spokenFingerprint, voicedNarrations} from '../../src/pipeline/inspect';
+import {PATHS, ROOT, projectPaths, storyboardPath} from '../../src/pipeline/paths';
 import {
   episodeNumber,
   episodeOf,
@@ -169,6 +171,28 @@ describe('ledger and curriculum files', () => {
     // A 3-minute Short remade is handed over again, with the words of its new take: once per narration.
     const keys = committed.map((post) => `${post.topicId}/${post.language}/${post.format ?? 'short59'}/${post.spokenSha256 ?? ''}`);
     expect(new Set(keys).size).toBe(keys.length);
+    // Only a 3-minute Short records the words of its take, and every one handed over does.
+    for (const post of committed) expect(post.spokenSha256 !== undefined, `${post.topicId} in ${post.language} (${post.format ?? 'short59'})`).toBe(post.format === 'short3');
+  });
+
+  it('records the words of the three 3-minute Shorts handed over on 13 December, which their storyboards say, so they count as voiced', () => {
+    // As the template of 14 December computed them, from the storyboards whose take keys the delivered videos were made with.
+    const HANDED_OVER: Record<string, string> = {
+      'what-is-mcp': '27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3',
+      'mcp-host-client-server': '1cf6bb80ffdb88ea002988d67a97071d851c027ea0c122281df081296bc57856',
+      'mcp-tool-call-flow': '43e6ec81a1f1f5f53375301698d9afe5f26fe5ecb7cc6c1aacbba2114a249d88',
+    };
+    const posts = loadManualPosts().filter((post) => post.format === 'short3' && post.date === '2026-12-13');
+    expect(Object.fromEntries(posts.map((post) => [post.topicId, post.spokenSha256]))).toEqual(HANDED_OVER);
+    const published = publishedNarrations();
+    const voiced = voicedNarrations(published);
+    for (const [topic, spoken] of Object.entries(HANDED_OVER)) {
+      const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(storyboardPath(topic, 'short3'), 'utf8')));
+      expect(spokenFingerprint(board, 'en'), topic).toBe(spoken);
+      expect(published(board, 'en'), topic).toBe(true);
+      expect(voiced(board, 'en'), topic).toBe(true);
+      expect(voiced(board, 'hi'), topic).toBe(false);
+    }
   });
 
   it('round-trips the ledger and treats a missing file as empty', () => {
