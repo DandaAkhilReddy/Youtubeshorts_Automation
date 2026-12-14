@@ -64,6 +64,9 @@ describe('the YouTube text of a lesson', () => {
     expect(meta.description.startsWith('MCP, the big picture: 3 topics in one lesson, one after another, each explained with an animated diagram.\n\nChapters\n')).toBe(true);
     // The chapters' tags, each once, within the 500 characters of the list.
     expect(meta.tags).toEqual(expect.arrayContaining(['MCP', 'Model Context Protocol', 'what is MCP']));
+    // The channel by the name it has now, as its Shorts are tagged, never by the one it had before 14 December.
+    expect(meta.tags).toContain('Dr. Punch');
+    expect(meta.tags.join(', ')).not.toMatch(/agent ?chains/i);
     expect(new Set(meta.tags.map((tag) => tag.toLowerCase())).size).toBe(meta.tags.length);
     expect(countTagCharacters(meta.tags)).toBeLessThanOrEqual(YOUTUBE_LIMITS.tagChars);
     expect(utf8Bytes(meta.description)).toBeLessThanOrEqual(YOUTUBE_LIMITS.descriptionBytes);

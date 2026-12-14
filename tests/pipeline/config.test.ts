@@ -66,6 +66,19 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
     expect(settings.match(/agentchains/gi)).toEqual(['agentchains']);
   });
 
+  it('are what the YouTube text of every storyboard and lesson calls the channel: none names it as it was named before', () => {
+    /** The name before 14 December, written or said ("Dr. AgentChains", "Doctor Agent Chains"), and the owner's: never the web address. */
+    const before = /agent ?chains(?!\.ai)|akhil ?reddy ?danda/i;
+    const files = ['content/storyboards', 'content/shorts3'].flatMap((dir) => fs.readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => `${dir}/${name}`));
+    expect(files.length).toBeGreaterThan(3);
+    for (const file of files) {
+      const {youtube} = JSON.parse(fs.readFileSync(file, 'utf8')) as {youtube: unknown};
+      expect(JSON.stringify(youtube), file).not.toMatch(before);
+    }
+    const {lessons} = JSON.parse(fs.readFileSync('content/lessons.json', 'utf8')) as {lessons: Array<{id: string}>};
+    for (const lesson of lessons) expect(JSON.stringify(lesson), lesson.id).not.toMatch(before);
+  });
+
   it('are optional: a config without them loads, and has none', () => {
     const config = withoutThem();
     expect(config.brand.spokenName).toBeUndefined();

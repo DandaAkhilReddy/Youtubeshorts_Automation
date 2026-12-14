@@ -3,17 +3,20 @@
  * over on 14 December. Their posts in content/manual-posts.json record the words their takes said (`spokenSha256`), so
  * their narrations count as voiced, and the template of 14 December and the series' ending, which they were made
  * before, find only warnings in them, each rule once: they keep validating, so CI stays green, until the owner asks for
- * a remake. One spoken word changed makes a narration a new one, held to every rule of the template as an error. The
- * checks read the committed posts and lessons, and the owner's series as a caller names it.
+ * a remake. One spoken word changed makes a narration a new one, held to every rule of the template as an error. Their
+ * YouTube text, which no take says, names the channel Dr. Punch; their narration keeps the name they were voiced with.
+ * The checks read the committed posts and lessons, and the owner's series as a caller names it.
  */
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import type {SpokenBrand} from '../../src/core/brand';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {inspectStoryboard, spokenFingerprint} from '../../src/pipeline/inspect';
-import {loadManualPosts} from '../../src/pipeline/topics';
+import {handedOverSpoken, loadManualPosts} from '../../src/pipeline/topics';
 
 const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
+/** The channel's name before 14 December, written or said ("Dr. AgentChains", "Doctor Agent Chains"), and the owner's: never its web address. */
+const OLD_NAME = /agent ?chains(?!\.ai)|akhil ?reddy ?danda/i;
 /** What the series' ending finds in an outro voiced before it: "Next episode:" or "Next lesson:", and the name the channel had then. */
 const ENDING = [/^the outro opens with "Next (episode|lesson): /, /^the outro does not say "Subscribe to Doctor Punch"\. /];
 const TOPICS = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flow'];
@@ -53,6 +56,23 @@ describe('the 3-minute Shorts handed over before the template', () => {
       }
     }
   }, 60_000);
+
+  it('name the channel as it is named now in their YouTube text, which no take says: only their narration keeps the name they were voiced with', () => {
+    const posts = loadManualPosts();
+    for (const topic of TOPICS) {
+      // Video 1 as handed over on 13 December, and as remade and handed over on 14 December.
+      for (const file of new Set([fileOf(topic), `content/shorts3/${topic}.json`])) {
+        const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+        const {scenes, ...rest} = board;
+        const unspoken = JSON.stringify([rest, scenes.map(({narration: _narration, ...scene}) => scene)]);
+        expect(unspoken, file).not.toMatch(OLD_NAME);
+        expect(board.youtube.en!.tags, file).toContain('Dr. Punch');
+        expect(scenes.map((scene) => scene.narration.en).join(' '), file).toMatch(OLD_NAME);
+        // The words the post records, so the narration still counts as voiced.
+        expect(handedOverSpoken(posts, topic, 'en', spokenFingerprint(board, 'en')!), file).toBeDefined();
+      }
+    }
+  });
 
   it('stay voiced when a cue marker moves, which re-times a step and keeps the take', () => {
     const board = read('mcp-host-client-server');
