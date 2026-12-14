@@ -13,12 +13,12 @@ import {LIT_HEAD, barbs, headLength, headSideReach} from '../../src/video/design
 import {badgeBox, fitCardText} from '../../src/video/kit/card';
 import {angleOn, arrowHeadCorners, distanceToSegment, route, segmentDistance, type Point} from '../../src/video/kit/geometry';
 import {unit} from '../../src/video/kit/seed';
-import {HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
+import {CAST_STAGE_ROWS, HEADER_BOTTOM, lintStoryboard} from '../../src/video/lint';
 import {ARROW_HEAD, layoutDiagram, noteBox} from '../../src/video/scenes/diagram/layout';
 import {HEAD_REACH, headInk, headStrokeEnds, inkDistance} from '../../src/video/scenes/diagram/overlaps';
 import {computeDiagramState} from '../../src/video/scenes/diagram/state';
 import {TEMPLATES} from '../../src/video/templates';
-import {HEADER, STAGE, STAGE_WITH_CAPTIONS, applyTemplate, stageFor} from '../../src/video/theme';
+import {HEADER, STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST, applyTemplate, stageFor} from '../../src/video/theme';
 
 type Visual = Storyboard['scenes'][number]['visual'];
 
@@ -1621,6 +1621,17 @@ describe('lintStoryboard: on the stage of a channel that burns captions in', () 
 
   // The channel's storyboards are held to the stage it draws on (above), never to one it does not: a storyboard
   // that is right for the channel must not be refused because of captions it does not burn in.
+  it('says that the stage the cast leaves holds three rows, on that stage alone', () => {
+    const rows = [['a'], ['b'], ['c'], ['d']];
+    const picture = around({type: 'diagram', rows, nodes: rows.flat().map((id) => ({id, kind: 'server', label: id.toUpperCase()}))});
+    const said = (stage: typeof STAGE): string[] => lintStoryboard(picture, {stage}).filter((issue) => /the stage the cast leaves/.test(issue.message)).map((issue) => `${issue.path}: ${issue.message}`);
+    expect(said(STAGE_WITH_CAST)).toEqual([`scenes[0].visual.rows: the stage the cast leaves has room for ${CAST_STAGE_ROWS} rows at a size that reads, and this picture has 4. Lay it out in ${CAST_STAGE_ROWS} rows.`]);
+    expect(said(STAGE)).toEqual([]);
+    expect(said(STAGE_WITH_CAPTIONS)).toEqual([]);
+    const three = around({type: 'diagram', rows: rows.slice(0, 3), nodes: rows.slice(0, 3).flat().map((id) => ({id, kind: 'server', label: id.toUpperCase()}))});
+    expect(lintStoryboard(three, {stage: STAGE_WITH_CAST}).filter((issue) => /the stage the cast leaves/.test(issue.message))).toEqual([]);
+  });
+
   it('refuses on the shorter stage a picture the full stage holds', () => {
     const ids = Array.from({length: 9}, (_, index) => `n${index}`);
     const circle = around({type: 'diagram', layout: 'circle', rows: [ids.slice(0, 4), ids.slice(4, 8), ids.slice(8)], nodes: ids.map((id, index) => ({id, kind: 'server', label: `Node ${index + 1}`}))});
@@ -1642,6 +1653,7 @@ describe('lintStoryboard: on the stage of a channel that burns captions in', () 
     for (const [stage, most] of [
       [STAGE, 10],
       [STAGE_WITH_CAPTIONS, 8],
+      [STAGE_WITH_CAST, 5],
     ] as const) {
       const found = new Map<number, string | undefined>();
       const crowded = (count: number): string | undefined => {
