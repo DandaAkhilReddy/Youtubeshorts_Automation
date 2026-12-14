@@ -180,13 +180,14 @@ export const GUIDE3_DIAGRAM: SceneV2 = {
 
 /**
  * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
- * (`brand.spokenName`, `brand.hookLine`, `brand.subscribeLine`): the lines the guide asks for. tests/llm/guide3.test.ts
- * fails when the config says otherwise.
+ * (`brand.spokenName`, `brand.hookLine`, `brand.subscribeLine`, `brand.outroAsk`): the lines the guide asks for.
+ * tests/llm/guide3.test.ts fails when the config says otherwise.
  */
 export const GUIDE3_CHANNEL = {
   spokenName: 'Doctor Agent Chains',
   hookLine: "Want to know how? Here's how.",
   subscribeLine: 'If this is helping, tap subscribe.',
+  outroAsk: 'Want to know?',
 } as const satisfies Required<SpokenBrand>;
 
 /**

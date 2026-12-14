@@ -460,9 +460,10 @@ export type CheckOptions = {
   voiced?: VoicedOf;
   /**
    * What the narration of the channel's 3-minute Shorts says the same way in every video: its name as the voice says
-   * it, the line every hook ends on, and its subscribe line (`SpokenBrand` in src/core/brand.ts). A channel with any of
-   * them is a series, and a version 2 storyboard is held to the template its videos share (`checkSeries`). Without it,
-   * or with none of the settings, a storyboard is held to the template of a 3-minute Short alone.
+   * it, the line every hook ends on, its subscribe line and the line every outro opens with (`SpokenBrand` in
+   * src/core/brand.ts). A channel with any of them is a series, and a version 2 storyboard is held to the template its
+   * videos share (`checkSeries`). Without it, or with none of the settings, a storyboard is held to the template of a
+   * 3-minute Short alone.
    * src/pipeline/inspect.ts gives the channel's (`channelSeries`).
    */
   series?: SpokenBrand;
@@ -818,9 +819,9 @@ export function opensOnAStake(sentence: string, language: Language = 'en'): bool
 // The series: how every 3-minute Short of a channel opens and ends
 // ---------------------------------------------------------------------------
 
-/** Whether a channel's settings make its 3-minute Shorts a series: it has a spoken name, a hook line or a subscribe line. */
+/** Whether a channel's settings make its 3-minute Shorts a series: it has a spoken name, a hook line, a subscribe line or an outro ask. */
 export const isSeries = (series: SpokenBrand | undefined): series is SpokenBrand =>
-  series !== undefined && (series.spokenName !== undefined || series.hookLine !== undefined || series.subscribeLine !== undefined);
+  series !== undefined && (series.spokenName !== undefined || series.hookLine !== undefined || series.subscribeLine !== undefined || series.outroAsk !== undefined);
 
 /**
  * Around a match, a Latin letter or a digit would make it part of a longer word. A Devanagari or Telugu ending that

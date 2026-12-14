@@ -84,14 +84,15 @@ const openedWith = (issues: readonly Issue[], where: string): string[] => at(iss
 const matching = (issues: readonly Issue[], where: string, pattern: RegExp): string[] => at(issues, where).filter((line) => pattern.test(line));
 
 describe('the series of a channel', () => {
-  it('is a channel with a spoken name, a hook line or a subscribe line', () => {
+  it('is a channel with a spoken name, a hook line, a subscribe line or an outro ask', () => {
     expect(isSeries(undefined)).toBe(false);
     expect(isSeries({})).toBe(false);
     expect(isSeries({spokenName: undefined, subscribeLine: undefined})).toBe(false);
     expect(isSeries({spokenName: 'Doctor Agent Chains'})).toBe(true);
     expect(isSeries({subscribeLine: 'If this is helping, tap subscribe.'})).toBe(true);
     expect(isSeries({hookLine: "Want to know how? Here's how."})).toBe(true);
-    expect(isSeries({spokenName: undefined, hookLine: undefined, subscribeLine: undefined})).toBe(false);
+    expect(isSeries({outroAsk: 'Want to know?'})).toBe(true);
+    expect(isSeries({spokenName: undefined, hookLine: undefined, subscribeLine: undefined, outroAsk: undefined})).toBe(false);
     expect(isSeries(SERIES)).toBe(true);
   });
 

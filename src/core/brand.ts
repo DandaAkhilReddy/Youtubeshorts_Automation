@@ -31,11 +31,12 @@ export type Brand = {
 
 /**
  * What the narration of a channel's 3-minute Shorts says the same way in every video, so that the videos of a day read
- * as one series: the channel's name as the voice says it, the line every hook ends on, and the line that asks to
- * subscribe mid-way. All are optional (`brand.spokenName`, `brand.hookLine` and `brand.subscribeLine` in
- * config/channel.json). A channel with any of them is a series, whose videos open and end the same way, and
- * src/core/validate.ts holds its storyboards to that; a channel with none is held to the template of a 3-minute Short
- * alone. Nothing here is drawn, so the renderer is not handed it: it is no part of `Brand`.
+ * as one series: the channel's name as the voice says it, the line every hook ends on, the line that asks to subscribe
+ * mid-way, and the line every outro opens with. All are optional (`brand.spokenName`, `brand.hookLine`,
+ * `brand.subscribeLine` and `brand.outroAsk` in config/channel.json). A channel with any of them is a series, whose
+ * videos open and end the same way, and src/core/validate.ts holds its storyboards to that; a channel with none is held
+ * to the template of a 3-minute Short alone. Nothing here is drawn, so the renderer is not handed it: it is no part of
+ * `Brand`.
  */
 export type SpokenBrand = {
   /**
@@ -50,6 +51,12 @@ export type SpokenBrand = {
   hookLine?: string;
   /** The line the subscribe scene of every video says, word for word: "If this is helping, tap subscribe." */
   subscribeLine?: string;
+  /**
+   * The line every outro opens with, word for word, right after the open question the next scene ends on: "Want to
+   * know?". It turns that question into a promise of the next video, which the outro then names, before it asks to
+   * subscribe to the channel by its spoken name.
+   */
+  outroAsk?: string;
 };
 
 export const DEFAULT_BRAND: Brand = {

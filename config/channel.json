@@ -8,7 +8,8 @@
     "footer": "agentchains.ai",
     "spokenName": "Doctor Agent Chains",
     "hookLine": "Want to know how? Here's how.",
-    "subscribeLine": "If this is helping, tap subscribe."
+    "subscribeLine": "If this is helping, tap subscribe.",
+    "outroAsk": "Want to know?"
   },
   "languages": [
     "en"

@@ -50,14 +50,15 @@ describe('brand.watermark and brand.footer', () => {
   });
 });
 
-describe('brand.spokenName, brand.hookLine and brand.subscribeLine', () => {
-  const OWNERS = {spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'};
+describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroAsk', () => {
+  const OWNERS = {spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
+  const NONE = {spokenName: undefined, hookLine: undefined, subscribeLine: undefined, outroAsk: undefined};
   const withoutThem = (): Config => {
-    const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, ...brand} = shipped.brand;
+    const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, ...brand} = shipped.brand;
     return configSchema.parse({...shipped, brand});
   };
 
-  it("are the channel's name as the voice says it, its hook line and its subscribe line, as the owner chose them", () => {
+  it("are the channel's name as the voice says it, its hook line, its subscribe line and its outro ask, as the owner chose them", () => {
     expect(spokenBrandOf(shipped)).toEqual(OWNERS);
   });
 
@@ -66,10 +67,12 @@ describe('brand.spokenName, brand.hookLine and brand.subscribeLine', () => {
     expect(config.brand.spokenName).toBeUndefined();
     expect(config.brand.hookLine).toBeUndefined();
     expect(config.brand.subscribeLine).toBeUndefined();
+    expect(config.brand.outroAsk).toBeUndefined();
     expect(JSON.parse(JSON.stringify(spokenBrandOf(config)))).toEqual({});
     // Each one alone is a setting of its own.
-    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, subscribeLine: OWNERS.subscribeLine}}))).toEqual({spokenName: undefined, hookLine: undefined, subscribeLine: OWNERS.subscribeLine});
-    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, hookLine: OWNERS.hookLine}}))).toEqual({spokenName: undefined, hookLine: OWNERS.hookLine, subscribeLine: undefined});
+    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, subscribeLine: OWNERS.subscribeLine}}))).toEqual({...NONE, subscribeLine: OWNERS.subscribeLine});
+    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, hookLine: OWNERS.hookLine}}))).toEqual({...NONE, hookLine: OWNERS.hookLine});
+    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, outroAsk: OWNERS.outroAsk}}))).toEqual({...NONE, outroAsk: OWNERS.outroAsk});
   });
 
   it('are not drawn: the brand the renderer is handed is the same with them and without them', () => {
@@ -77,6 +80,7 @@ describe('brand.spokenName, brand.hookLine and brand.subscribeLine', () => {
     expect(drawn).not.toHaveProperty('spokenName');
     expect(drawn).not.toHaveProperty('hookLine');
     expect(drawn).not.toHaveProperty('subscribeLine');
+    expect(drawn).not.toHaveProperty('outroAsk');
     expect(drawn).toEqual(brandFor(withoutThem(), 'en'));
     expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'handle']);
   });
@@ -92,12 +96,14 @@ describe('brand.spokenName, brand.hookLine and brand.subscribeLine', () => {
     expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, subscribeLine: ''}}).success).toBe(false);
   });
 
-  it('take a hook line as they take the subscribe line: some words, at most 80 characters', () => {
-    const lined = (hookLine: string): boolean => configSchema.safeParse({...shipped, brand: {...shipped.brand, hookLine}}).success;
-    expect(lined(OWNERS.hookLine)).toBe(true);
-    expect(lined('x'.repeat(80))).toBe(true);
-    expect(lined('')).toBe(false);
-    expect(lined('x'.repeat(81))).toBe(false);
+  it('take a hook line and an outro ask as they take the subscribe line: some words, at most 80 characters', () => {
+    for (const key of ['hookLine', 'outroAsk'] as const) {
+      const lined = (line: string): boolean => configSchema.safeParse({...shipped, brand: {...shipped.brand, [key]: line}}).success;
+      expect(lined(OWNERS[key]), key).toBe(true);
+      expect(lined('x'.repeat(80)), key).toBe(true);
+      expect(lined(''), key).toBe(false);
+      expect(lined('x'.repeat(81)), key).toBe(false);
+    }
   });
 });
 

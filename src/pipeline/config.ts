@@ -35,7 +35,8 @@ export const configSchema = z.strictObject({
     /**
      * The channel's name as the narration says it, in words, so that the voice cannot misread it: "Doctor Agent Chains"
      * for Dr.AgentChains. Every 3-minute Short ends asking to subscribe to it (`SpokenBrand` in src/core/brand.ts).
-     * Optional: a channel with none of this, `hookLine` and `subscribeLine` holds its 3-minute Shorts to no series.
+     * Optional: a channel with none of this, `hookLine`, `subscribeLine` and `outroAsk` holds its 3-minute Shorts to no
+     * series.
      */
     spokenName: z
       .string()
@@ -46,6 +47,8 @@ export const configSchema = z.strictObject({
     hookLine: z.string().min(1).max(80).optional(),
     /** The line the subscribe scene of every 3-minute Short says, word for word: "If this is helping, tap subscribe." Optional. */
     subscribeLine: z.string().min(1).max(80).optional(),
+    /** The line every outro of a 3-minute Short opens with, word for word, after the next scene's open question: "Want to know?". Optional. */
+    outroAsk: z.string().min(1).max(80).optional(),
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),
@@ -121,9 +124,14 @@ export function loadConfig(file: string = PATHS.config): Config {
  * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any.
  */
 export const brandFor = (config: Config, language: Language): Brand => {
-  const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, ...look} = config.brand;
+  const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, ...look} = config.brand;
   return {...look, handle: config.youtube.channels[language].handle};
 };
 
 /** What the channel's narration says the same way in every 3-minute Short (`SpokenBrand` in src/core/brand.ts). */
-export const spokenBrandOf = (config: Config): SpokenBrand => ({spokenName: config.brand.spokenName, hookLine: config.brand.hookLine, subscribeLine: config.brand.subscribeLine});
+export const spokenBrandOf = (config: Config): SpokenBrand => ({
+  spokenName: config.brand.spokenName,
+  hookLine: config.brand.hookLine,
+  subscribeLine: config.brand.subscribeLine,
+  outroAsk: config.brand.outroAsk,
+});

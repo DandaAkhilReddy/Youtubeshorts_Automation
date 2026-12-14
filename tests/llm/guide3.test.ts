@@ -155,13 +155,14 @@ describe('short3Guide', () => {
     for (const setting of ['`brand.spokenName`', '`brand.hookLine`', '`brand.subscribeLine`', '`spokenSha256`']) expect(guide).toContain(setting);
   });
 
-  it("asks for the channel's name, hook line and subscribe line as config/channel.json has them", () => {
+  it("asks for the channel's name, hook line, subscribe line and outro ask as config/channel.json has them", () => {
     // The shipped config, not the test channel: the guide is written for the owner's channel.
-    const {brand} = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {spokenName?: string; hookLine?: string; subscribeLine?: string}};
-    expect(GUIDE3_CHANNEL, 'brand.spokenName, brand.hookLine or brand.subscribeLine changed: set GUIDE3_CHANNEL in src/llm/guide3.ts to them, then run npm run guide').toEqual({
+    const {brand} = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {spokenName?: string; hookLine?: string; subscribeLine?: string; outroAsk?: string}};
+    expect(GUIDE3_CHANNEL, 'brand.spokenName, brand.hookLine, brand.subscribeLine or brand.outroAsk changed: set GUIDE3_CHANNEL in src/llm/guide3.ts to them, then run npm run guide').toEqual({
       spokenName: brand.spokenName,
       hookLine: brand.hookLine,
       subscribeLine: brand.subscribeLine,
+      outroAsk: brand.outroAsk,
     });
     expect(guide).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);
     expect(guide).toContain(`The channel's line, word for word: "${GUIDE3_CHANNEL.subscribeLine}"`);
