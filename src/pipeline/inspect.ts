@@ -16,16 +16,16 @@ import {MAX_TEMPO, MAX_VOICE_S} from '../core/constants';
 import type {FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
-import type {AnyStoryboard, Storyboard, StoryboardOf} from '../core/storyboard';
+import {storyboardV2Schema, type AnyStoryboard, type Storyboard, type StoryboardOf} from '../core/storyboard';
 import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type VoiceTiming} from '../core/timing';
-import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type VoicedOf} from '../core/validate';
+import {formatIssues, storyboardLanguages, validateStoryboard, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
 import {paceOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
 import {loadConfig, spokenBrandOf} from './config';
-import {storyboardPath} from './paths';
-import {handedOver, handedOverSpoken, isPublished, loadLedger, loadManualPosts} from './topics';
+import {PATHS, storyboardPath} from './paths';
+import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, loadManualPosts} from './topics';
 
 /**
  * How a storyboard is checked. `stage` is the stage its video draws diagrams on. Without it, the channel's
@@ -44,10 +44,14 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadManualPosts} 
  * (src/core/validate.ts). The 3-minute Short is drawn on the same stage, so nothing else changes with it.
  *
  * `series` is what the narration of the channel's 3-minute Shorts says the same way in every video, which their
- * opening and ending are held to (src/core/validate.ts). Without it, the channel's (`channelSeries`) for a 3-minute
- * Short, for the same reason as the stage; a 59-second storyboard is never held to it.
+ * template is held to (src/core/validate.ts). Without it, the channel's (`channelSeries`) for a 3-minute Short, for the
+ * same reason as the stage; a 59-second storyboard is never held to it.
+ *
+ * `previousNext` is the question the episode before each 3-minute Short left open, which the hook of a series asks
+ * back. Without it, the series' as content/lessons.json and content/shorts3 have it (`channelPreviousNext`), for a
+ * 3-minute Short.
  */
-export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand};
+export type InspectOptions<F extends FormatId = 'short59'> = {stage?: Rect; pace?: PaceOf; voiced?: VoicedOf; format?: F; series?: SpokenBrand; previousNext?: PreviousNextOf};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
@@ -74,6 +78,31 @@ export const channelPace = (): PaceOf => paceOf(loadConfig());
  * storyboards open and end the same way (src/core/validate.ts).
  */
 export const channelSeries = (): SpokenBrand => spokenBrandOf(loadConfig());
+
+/**
+ * The question the episode before each 3-minute Short left open, as the project has it now: the English narration,
+ * cue markers left out, of the next scene of the topic before it in the lessons' topics laid end to end
+ * (content/lessons.json), read from that topic's storyboard in content/shorts3. None for the first episode, a topic no
+ * lesson lists, or an episode before whose storyboard is not there or not readable: its hook is then held to no episode
+ * before, and the storyboard of that one is checked on its own.
+ */
+export function channelPreviousNext(): PreviousNextOf {
+  return (storyboard) => {
+    try {
+      if (!fs.existsSync(PATHS.lessons)) return undefined;
+      const topics = loadLessons().lessons.flatMap((lesson) => lesson.topics);
+      const at = topics.indexOf(storyboard.topicId);
+      if (at < 1) return undefined;
+      const file = storyboardPath(topics[at - 1]!, 'short3');
+      if (!fs.existsSync(file)) return undefined;
+      const before = storyboardV2Schema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+      const next = before.success ? before.data.scenes.find((scene) => scene.role === 'next') : undefined;
+      return next === undefined ? undefined : parseNarration(next.narration.en).text;
+    } catch {
+      return undefined;
+    }
+  };
+}
 
 /**
  * The narrations whose video is out, as the committed records have it now: uploaded through the API
@@ -145,7 +174,8 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
   const pace = options.pace ?? channelPace();
   // Only a 3-minute Short is held to the series: the check of a 59-second storyboard reads nothing more for it.
   const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series});
+  const previousNext = options.previousNext ?? (options.format === 'short3' ? channelPreviousNext() : undefined);
+  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.

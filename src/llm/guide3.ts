@@ -175,7 +175,7 @@ ${line('subscribe')}
 ${line('next')}
 ${line('outro')}
 
-- **The hook asks back the open question.** Its first sentence is a question of at most ${hookQuestionWords} words: the one the \`next\` scene of the episode before left open, asked as if for the first time. Never open with "last time", a greeting or a welcome, the channel's name or an episode number, even after whom it speaks to ("Guys, last time..."): a viewer who comes from the feed must never feel behind. Words of the running example are its own: "Why can episode one of your show stream at once...?" opens on the question.
+- **The hook asks back the open question.** Its first sentence is a question of at most ${hookQuestionWords.warning} words: the one the \`next\` scene of the episode before left open, asked as if for the first time. Never open with "last time", a greeting or a welcome, the channel's name or an episode number, even after whom it speaks to ("Guys, last time..."): a viewer who comes from the feed must never feel behind. Words of the running example are its own: "Why can episode one of your show stream at once...?" opens on the question.
 - **The next scene is the open loop.** What the running example just did, the twist the next episode explains, and a short question to end on. It ends on a question mark, and the next video's hook asks it back.
 - **The outro says what comes next, then asks to subscribe** to the channel by the name the voice says: "${spokenName}", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
 - **In Hindi and Telugu** the narrator says these lines in their own words, and the channel's name as it is, in Latin letters.
@@ -185,7 +185,7 @@ What \`validate --format short3\` checks of it:
 | Check | Level |
 |---|---|
 | The hook's first sentence is a question: it ends on a question mark | error |
-| The hook's first sentence has at most ${hookQuestionWords} words (English) | warning |
+| The hook's first sentence has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} |
 | The hook does not open with a greeting, the episode before ("last time", "in the last episode"), the channel's name or an episode number; the name counts anywhere in the first sentence | error |
 | The subscribe scene says \`brand.subscribeLine\` word for word (English) | warning |
 | The next scene ends on a question mark | error |
@@ -407,7 +407,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Scenes are in the template's order: hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro.
 - [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run.
 - [ ] The hook's first sentence is a question or names a failure.
-- [ ] The series' lines follow section 4: a hook whose first sentence is its question, in ${SHORT3_RULES.series.hookQuestionWords} words or fewer, and opens on nothing else; the channel's subscribe line; a next scene of ${SHORT3_RULES.series.nextChars.warning.min} to ${SHORT3_RULES.series.nextChars.warning.max} characters that ends on a question mark; an outro that starts "Next episode:" or "Next lesson:" and ends "Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series."
+- [ ] The series' lines follow section 4: a hook whose first sentence is its question, in ${SHORT3_RULES.series.hookQuestionWords.warning} words or fewer, and opens on nothing else; the channel's subscribe line; a next scene of ${SHORT3_RULES.series.nextChars.warning.min} to ${SHORT3_RULES.series.nextChars.warning.max} characters that ends on a question mark; an outro that starts "Next episode:" or "Next lesson:" and ends "Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series."
 - [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}; the outro is spoken for ${minOutroSeconds} s or more.
 - [ ] Every scene has a step at \`"@start"\` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a \`show\`.

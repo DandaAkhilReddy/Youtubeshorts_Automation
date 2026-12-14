@@ -11,6 +11,7 @@ import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS, videoLength} from '../../src/core/format';
 import {CARD_FRAMES, CHAPTER_TAIL_S, LessonTooLongError, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource} from '../../src/core/lesson';
 import {resolveStoryboard} from '../../src/core/resolve';
+import {sectionsOf} from '../../src/core/sections';
 import {SCENE_ROLES, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTake} from '../../src/core/timing';
 
@@ -31,6 +32,32 @@ describe('what a chapter keeps of its Short', () => {
     }
     // A lesson of one chapter is that Short whole.
     for (const role of SCENE_ROLES) expect(keepsScene(role, 0, 1), role).toBe(true);
+  });
+});
+
+describe('a lesson of Shorts made on the template of 14 December', () => {
+  /** Video 1 remade: no agenda, and a why scene right before the recap. */
+  const REMADE = read('tests/fixtures/shorts3/the-template.json');
+  const why = REMADE.scenes.find((scene) => scene.role === 'why')!.id;
+
+  it('keeps the why scene in every chapter, as it keeps a teach scene, and is made of Shorts without an agenda', () => {
+    expect(REMADE.scenes.some((scene) => scene.role === 'agenda')).toBe(false);
+    for (const chapter of [0, 1, 2]) expect(keepsScene('why', chapter, 3), `chapter ${chapter}`).toBe(true);
+    const sources = [source(REMADE), source(BALANCING), source({...REMADE, topicId: 'what-is-mcp-again'})];
+    const plan = planLesson(sources);
+    expect(plan.chapters[0]!.kept).toContain(why);
+    expect(plan.chapters[2]!.kept).toContain(why);
+    // Left out, as in every lesson: the subscribe line after the first chapter, the next line and the outro before the last.
+    expect(plan.chapters[0]!.dropped).toEqual(ids(REMADE, ['next', 'outro']));
+    expect(plan.chapters[2]!.dropped).toEqual(ids(REMADE, ['subscribe']));
+    // Drawn as its Short draws it: the last part is taught until the why scene, which asks the hook back.
+    const props = lessonProps(plan, sources, {lessonId: 'remade', title: 'MCP, remade', brand});
+    for (const index of [0, 2]) {
+      const video = props.chapters[index]!.video;
+      const sections = sectionsOf(video.scenes, video.parts);
+      expect(sections.map((section) => section.title)).toEqual(['Out of reach', 'One plug for every app', 'Follow order 42']);
+      expect(sections.at(-1)!.to).toBe(video.scenes.find((scene) => scene.id === why)!.from);
+    }
   });
 });
 

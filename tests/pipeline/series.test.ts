@@ -1,8 +1,9 @@
 /**
- * A 3-minute storyboard is held to the opening and ending of its channel's series (`series` in src/core/validate.ts)
- * by every check of a topic's storyboard: the series of config/channel.json (brand.spokenName, brand.subscribeLine)
- * when the caller names none, as with the stage, and that of the config handed to produce and to a preview. A channel
- * without those settings holds its storyboards to the template of a 3-minute Short alone, as before.
+ * A 3-minute storyboard is held to the template of its channel's series (`series` in src/core/validate.ts) by every
+ * check of a topic's storyboard: the series of config/channel.json (brand.spokenName, brand.hookLine,
+ * brand.subscribeLine) when the caller names none, as with the stage, and that of the config handed to produce and to a
+ * preview; and to the question the episode before left open, as content/lessons.json and content/shorts3 have it. A
+ * channel without those settings holds its storyboards to the template of a 3-minute Short alone, as before.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,16 +22,38 @@ import {TOPIC, fakeStages, scratchProject, type ScratchProject} from './project'
 vi.mock('../../src/video/lint', () => ({lintStoryboard: vi.fn((): Issue[] => []), lintIssues: vi.fn((): LintIssue[] => [])}));
 
 const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')));
-/** A 3-minute storyboard older than the series: its subscribe line, next scene and outro are its own. */
+/** A 3-minute storyboard older than the series: its hook, its agenda, its part lines, its recap, its subscribe line, next scene and outro are its own. */
 const fixture = (): StoryboardV2 => read(`tests/fixtures/shorts3/${TOPIC}.json`);
-/** Video 1, which opens and ends as the series does. */
-const video1 = (): StoryboardV2 => read('content/shorts3/what-is-mcp.json');
+/** Video 1 remade on the template, which passes it with nothing to say. */
+const video1 = (): StoryboardV2 => read('tests/fixtures/shorts3/the-template.json');
 
 /**
  * What is found in the narration of the scenes, as "level path": in the fixture and in video 1, only what the series
- * finds (the subscribe line, the next scene and the outro of the fixture).
+ * finds (in the fixture: its hook, its agenda, its part lines, its long sentences, its recap, its subscribe line, its
+ * next scene and its outro).
  */
-const SERIES_FINDINGS = ['warning scenes[4].narration.en', 'error scenes[11].narration.en', 'error scenes[11].narration.en', 'error scenes[12].narration.en', 'error scenes[12].narration.en'];
+const SERIES_FINDINGS = [
+  'error scenes[4].narration.en',
+  'error scenes[11].narration.en',
+  'error scenes[11].narration.en',
+  'error scenes[12].narration.en',
+  'error scenes[12].narration.en',
+  'error scenes[0].narration.en',
+  'error scenes[0].narration.en',
+  'error scenes[0].narration.en',
+  'warning scenes[0].narration.en',
+  'error scenes[1].narration.en',
+  'error scenes[1].narration.en',
+  'error scenes[2].narration.en',
+  'warning scenes[3].narration.en',
+  'error scenes[5].narration.en',
+  'warning scenes[5].narration.en',
+  'warning scenes[6].narration.en',
+  'warning scenes[7].narration.en',
+  'error scenes[8].narration.en',
+  'error scenes[10].narration.en',
+  'warning scenes[11].narration.en',
+];
 const seriesFindings = (issues: readonly Issue[]): string[] => issues.filter((issue) => /^scenes\[\d+\]\.narration\./.test(issue.path)).map((issue) => `${issue.level} ${issue.path}`);
 
 let project: ScratchProject;
@@ -43,7 +66,7 @@ beforeEach(() => {
 afterEach(() => project.remove());
 
 /** The channel with the owner's settings: a series. */
-const asSeries = (config: Config): Config => ({...config, brand: {...config.brand, spokenName: 'Doctor Agent Chains', subscribeLine: 'If this is helping, tap subscribe.'}});
+const asSeries = (config: Config): Config => ({...config, brand: {...config.brand, spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'}});
 
 describe('a check of a 3-minute storyboard', () => {
   it("holds it to the channel's series when the caller names none, as config/channel.json has it now", () => {
@@ -53,10 +76,10 @@ describe('a check of a 3-minute storyboard', () => {
     const held = inspectStoryboard(fixture(), ['en'], {format: 'short3'});
     expect(held.ok).toBe(false);
     expect(seriesFindings(held.issues)).toEqual(SERIES_FINDINGS);
-    // Video 1 ends as the series does.
+    // Video 1 remade follows the template.
     const first = inspectStoryboard(video1(), ['en'], {format: 'short3'});
     expect(first.ok).toBe(true);
-    expect(seriesFindings(first.issues)).toEqual([]);
+    expect(first.issues).toEqual([]);
   });
 
   it('holds it to the series a caller names, whatever the channel says', () => {
@@ -70,6 +93,42 @@ describe('a check of a 3-minute storyboard', () => {
     project.writeConfig(asSeries(project.config));
     const short = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'storyboards', `${TOPIC}.json`), 'utf8'));
     expect(inspectStoryboard(short, ['en']).issues).toEqual(inspectStoryboard(short, ['en'], {series: {}}).issues);
+  });
+});
+
+describe('the question the episode before left open', () => {
+  const ASK_BACK = /^warning: the hook's question shares no word with the question the episode before left open/;
+  const askedBack = (board: StoryboardV2): string[] =>
+    inspectStoryboard(board, ['en'], {format: 'short3'}).issues.filter((issue) => issue.path === 'scenes[0].narration.en').map((issue) => `${issue.level}: ${issue.message}`).filter((line) => ASK_BACK.test(line));
+  /** Video 1 remade, as the episode before, its next scene saying `next`. */
+  const writeBefore = (next: string): void => {
+    const before = video1();
+    const at = before.scenes.findIndex((scene) => scene.role === 'next');
+    before.scenes[at]!.narration.en = next;
+    fs.writeFileSync(storyboardPath(before.topicId, 'short3'), JSON.stringify(before));
+  };
+
+  it('is read from content/lessons.json and the storyboard of the topic before, for the hook to ask back', () => {
+    project.writeConfig(asSeries(project.config));
+    const second = {...video1(), topicId: 'second-topic'};
+    // No lessons: no episode before.
+    writeBefore('Send two calls at once: which result is which?');
+    expect(askedBack(second)).toEqual([]);
+    fs.writeFileSync(PATHS.lessons, JSON.stringify({lessons: [{id: 'day-one', title: 'Day one', topics: ['what-is-mcp', 'second-topic', 'third-topic']}]}));
+    // The episode before left open a question the hook shares no word with.
+    expect(askedBack(second)).toEqual([
+      'warning: the hook\'s question shares no word with the question the episode before left open ("Send two calls at once: which result is which?"): ask that question back, as if for the first time.',
+    ]);
+    // One it shares a word with ("order"), cue markers and all.
+    writeBefore('{srv}The server found order forty two, but never saw your whole chat. {how}How?');
+    expect(askedBack(second)).toEqual([]);
+    // The first episode has none, nor has a topic no lesson lists, nor one whose episode before has no storyboard yet.
+    writeBefore('Send two calls at once: which result is which?');
+    expect(askedBack(video1())).toEqual([]);
+    expect(askedBack({...video1(), topicId: 'not-in-a-lesson'})).toEqual([]);
+    expect(askedBack({...video1(), topicId: 'third-topic'})).toEqual([]);
+    // A caller may name it, as for the series.
+    expect(inspectStoryboard(second, ['en'], {format: 'short3', previousNext: () => undefined}).issues).toEqual([]);
   });
 });
 

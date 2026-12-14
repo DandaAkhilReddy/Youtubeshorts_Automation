@@ -51,9 +51,9 @@ describe('short3Guide', () => {
   it("gives the series' opening and ending with the numbers its checks hold them to", () => {
     expect(guide).toContain('## 4. The series: one opening, one ending');
     const {hookQuestionWords, nextChars, outroSeconds} = SHORT3_RULES.series;
-    expect(guide).toContain(`a question of at most ${hookQuestionWords} words`);
+    expect(guide).toContain(`a question of at most ${hookQuestionWords.warning} words`);
     expect(guide).toContain("| The hook's first sentence is a question: it ends on a question mark | error |");
-    expect(guide).toContain(`| The hook's first sentence has at most ${hookQuestionWords} words (English) | warning |`);
+    expect(guide).toContain(`| The hook's first sentence has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} |`);
     expect(guide).toContain(`| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max}`);
     expect(guide).toContain(`| \`outro\` | ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card |`);
     expect(guide).toContain(`| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`);
