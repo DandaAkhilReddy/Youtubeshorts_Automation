@@ -59,7 +59,7 @@ export type Activity = {
   waiting: number;
   /** A message has just reached it. */
   receiving: number;
-  /** An answer it was waiting for has reached it, or a message brought it a tick. */
+  /** A message brought it a tick (an `ok` outcome), as the answer it was waiting for may. */
   happy: number;
   /** It is down, or a message it sent was lost or turned away. */
   worried: number;

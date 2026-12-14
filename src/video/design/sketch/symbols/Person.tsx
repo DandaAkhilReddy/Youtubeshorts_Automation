@@ -3,20 +3,25 @@ import {clamp01} from '../../../kit/anim';
 import type {Point} from '../../../kit/geometry';
 import {unit} from '../../../kit/seed';
 import {COLOR_HEX, theme} from '../../../theme';
-import {handRim, smooth} from '../hand';
+import {ROOM_SLACK, handRim, smooth} from '../hand';
 import {CLEAR, tone} from '../Shell';
 import {circleRim} from './rim';
-import type {PersonPlace, SymbolContext} from './kinds';
+import {torsoTop, type PersonPlace, type SymbolContext} from './kinds';
 import type {Palette} from './Symbol';
 
 /*
  * A person on the whiteboard: a head on the shoulders the shell drew (its torso is the symbol's outline, the label
- * written across its chest), drawn with the same markers. It is alive: it breathes and sways a little while nothing
- * happens, leans in and talks with a hand when it sends, frowns beside a running hourglass while it waits for an answer, looks up
- * with a hand raised when a message reaches it, throws both hands up when the answer it waited for arrives, and holds
- * its face when something it asked for fails or it is down. All of it is drawn from the frame and what the box is
- * doing (`Activity`), counted on twos as a hand-drawn character moves, and none of it leaves the box or comes near
- * the text: the head sits in the room above the label, the hands in the corners beside it.
+ * written across its chest), drawn with the same markers, and two arms that come up from behind its shoulders. It is
+ * alive: it breathes and sways a little while nothing happens, leans in and talks with a hand up when it sends,
+ * frowns beside a running hourglass while it waits for an answer, looks up with a hand raised when a message reaches
+ * it, throws both arms up when a message brings it a tick (as the answer it waited for may), and holds its face when
+ * something it asked for fails or it is down. All of it is drawn from the frame and what the box is doing (`Activity`), counted on twos as a
+ * hand-drawn character moves, and none of it leaves the box or comes near the text: the head sits in the room above
+ * the label, the arms and hands in the corners beside it.
+ *
+ * It is drawn in two layers. Its arms go behind its body (`PersonArms`, under the wash, so the body hides where they
+ * start, and an arm that is coming up shows only as much of itself as has come out from behind the shoulder); its
+ * head, its face and what floats by it go in front (`PersonFigure`).
  */
 
 const f = (n: number): string => n.toFixed(1);
@@ -40,52 +45,66 @@ export function poseOf(c: SymbolContext): Pose {
 }
 
 /** The face it pulls: the strongest of what it is doing, or its resting smile. */
-type Face = 'rest' | 'talk' | 'wait' | 'notice' | 'cheer' | 'worry';
-const faceOf = (pose: Pose): Face => {
+export type Face = 'rest' | 'talk' | 'wait' | 'notice' | 'cheer' | 'worry';
+export const faceOf = (pose: Pose): Face => {
   const ranked: Array<[Face, number]> = [['worry', pose.worry * 1.2], ['cheer', pose.cheer * 1.1], ['notice', pose.notice], ['talk', pose.talk], ['wait', pose.wait * 0.9]];
   const [face, strength] = ranked.reduce((best, entry) => (entry[1] > best[1] ? entry : best), ['rest', 0.3] as [Face, number]);
   return strength > 0.3 ? face : 'rest';
 };
 
-/** A hand drawn where an arm ends: where it is, where its elbow is, and how far it is raised (0: at the shoulder, not drawn). */
-type Arm = {shoulder: Point; elbow: Point; hand: Point; raised: number};
-
-/**
- * Where its arms are. Each pose puts the hands in the corners of the box beside the head, above the shoulders; an
- * arm comes out of the shoulder as the pose comes in and goes back into it as it goes.
- */
-function armsOf(c: SymbolContext, p: PersonPlace, pose: Pose): Arm[] {
-  const i = c.inset;
-  const hand = handSize(p);
-  const gap = Math.max(4, c.w / 2 - p.r - (i + hand + 3));
-  const top = i + hand + 2;
-  const wiggle = Math.sin((c.t / 12) * Math.PI * 2);
-  return [-1, 1].map((side) => {
-    // An arm comes out of the line of the shoulders, over the label, never beside it.
-    const shoulder = {x: c.w / 2 + side * (p.r + 0.55 * (c.w / 2 - p.r - p.side)), y: Math.min(p.shoulders + p.drop * 0.6, c.top - CLEAR - c.border - 1)};
-    const poses: Array<{weight: number; hand: Point; elbow: Point}> = [];
-    // Talking: the hand on the side it sends to comes up beside its face, open.
-    if (side === pose.way && pose.talk > 0) poses.push({weight: pose.talk, hand: {x: p.hx + side * (p.r + 0.5 * gap), y: p.hy + 0.05 * p.r}, elbow: {x: shoulder.x + side * 2, y: (shoulder.y + p.hy) / 2 + 0.25 * p.r}});
-    // A message reaches it: a hand up on the side it came from.
-    if (side === pose.way && pose.notice > 0) poses.push({weight: pose.notice, hand: {x: p.hx + side * (p.r + 0.38 * gap), y: p.hy - 0.25 * p.r}, elbow: {x: shoulder.x + side * 1, y: (shoulder.y + p.hy) / 2 + 0.2 * p.r}});
-    // The answer it waited for: both hands up.
-    if (pose.cheer > 0) poses.push({weight: pose.cheer, hand: {x: p.hx + side * (p.r + 0.62 * gap) + side * wiggle * 1.2, y: Math.max(top, p.hy - 0.95 * p.r)}, elbow: {x: shoulder.x + side * 1.5, y: (shoulder.y + p.hy) / 2}});
-    // Worried: both hands to its cheeks.
-    if (pose.worry > 0) poses.push({weight: pose.worry, hand: {x: p.hx + side * (p.r * 1.02 + hand), y: p.hy + 0.28 * p.r}, elbow: {x: p.hx + side * (p.r + 0.62 * gap), y: p.shoulders - 0.05 * (p.shoulders - p.hy)}});
-    const raised = clamp01(poses.reduce((sum, entry) => sum + entry.weight, 0));
-    if (raised < 0.02) return {shoulder, elbow: shoulder, hand: shoulder, raised: 0};
-    const total = poses.reduce((sum, entry) => sum + entry.weight, 0);
-    const blend = (pick: (entry: (typeof poses)[number]) => Point): Point => ({x: poses.reduce((s, e) => s + pick(e).x * e.weight, 0) / total, y: poses.reduce((s, e) => s + pick(e).y * e.weight, 0) / total});
-    const handAt = blend((e) => e.hand);
-    const elbowAt = blend((e) => e.elbow);
-    // It comes out of the shoulder as the pose comes in, and never leaves the box or reaches the text.
-    const keepIn = (q: Point): Point => ({x: clamp(q.x, i + hand + 2, c.w - i - hand - 2), y: clamp(q.y, top, Math.min(c.top - CLEAR - hand - 2, shoulder.y))});
-    return {shoulder, elbow: keepIn(mixPoint(shoulder, elbowAt, raised)), hand: keepIn(mixPoint(shoulder, handAt, raised)), raised};
-  });
+/** How thick a person's arms are drawn and how large its hands, in proportion to its head, and how wide the marker's line round them is. */
+export function armSize(c: SymbolContext, p: PersonPlace): {sleeve: number; hand: number; line: number} {
+  const line = c.border * 0.95 * 0.85;
+  return {sleeve: clamp(0.26 * p.r, 2.4, 12), hand: clamp(0.27 * p.r, 2.6, 12), line};
 }
 
-/** How large a hand is. */
-const handSize = (p: PersonPlace): number => clamp(0.24 * p.r, 2.6, 8.5);
+/**
+ * One arm: where it starts behind the shoulder (`root`), the point its curve bends towards (`elbow`), where its hand
+ * is, and how far it is raised (0: down behind the body, where nothing of it shows and it is not drawn).
+ */
+export type Arm = {root: Point; elbow: Point; hand: Point; raised: number};
+
+/**
+ * Where its arms are. Each pose puts the hands in the corners of the box beside the head, above the shoulders; an arm
+ * comes up from behind the shoulder as the pose comes in and goes back behind it as it goes. Everything of an arm,
+ * its whole width and its hand, stays inside the box and `CLEAR` px above the text: its curve bends towards its elbow
+ * without passing it, so it stays between its root, its elbow and its hand, which are each held there.
+ */
+export function armsOf(c: SymbolContext, p: PersonPlace, pose: Pose): Arm[] {
+  const {sleeve, hand, line} = armSize(c, p);
+  const outer = sleeve / 2 + line;
+  const reach = hand + line / 2;
+  // Nothing of an arm comes lower than this: `CLEAR` px of clean board over the text, and the board's slack.
+  const roof = c.top - CLEAR - ROOM_SLACK - 0.4;
+  const within = (q: Point, half: number): Point => ({x: clamp(q.x, half + 0.8, c.w - half - 0.8), y: clamp(q.y, half + 0.8, Math.max(half + 0.8, roof - half))});
+  const t = c.t;
+  // The hand that talks moves with the words; the hands of joy wave.
+  const gesture = Math.sin((t / 16) * Math.PI * 2);
+  const wave = Math.sin((t / 12) * Math.PI * 2);
+  return [-1, 1].map((side) => {
+    const x = p.hx + side * (p.r + 0.55 * (c.w / 2 - p.r - p.side));
+    // It starts under the outline of the shoulder, where the body hides it.
+    const root = within({x, y: torsoTop(c, p, x) + outer + 3}, outer);
+    const poses: Array<{weight: number; hand: Point; elbow: Point}> = [];
+    const out = (k: number): number => root.x + side * k;
+    // Talking: the hand on the side it sends to is raised beside its head, open, and moves as it speaks.
+    if (side === pose.way && pose.talk > 0) poses.push({weight: pose.talk, hand: {x: p.hx + side * (p.r + 2.1 * hand + 7), y: p.hy - 0.42 * p.r + 0.06 * p.r * gesture}, elbow: {x: out(1.3 * hand + 8), y: (root.y + p.hy) / 2 + 0.15 * p.r}});
+    // A message reaches it: a hand up on the side it came from.
+    if (side === pose.way && pose.notice > 0) poses.push({weight: pose.notice, hand: {x: p.hx + side * (p.r + 1.45 * hand + 3), y: p.hy - 0.4 * p.r}, elbow: {x: out(0.9 * hand + 4), y: (root.y + p.hy) / 2}});
+    // A tick, as on the answer it waited for: both arms up, the hands waving.
+    if (pose.cheer > 0) poses.push({weight: pose.cheer, hand: {x: p.hx + side * (p.r + 1.7 * hand + 4 + 1.5 * wave), y: reach + 1}, elbow: {x: out(hand + 6), y: (root.y + reach) / 2 + 0.1 * p.r}});
+    // Worried: both hands to the sides of its face.
+    if (pose.worry > 0) poses.push({weight: pose.worry, hand: {x: p.hx + side * (p.r + 0.55 * hand), y: p.hy + 0.22 * p.r}, elbow: {x: out(0.6 * hand + 2), y: root.y - 0.45 * (root.y - p.hy)}});
+    const total = poses.reduce((sum, entry) => sum + entry.weight, 0);
+    const raised = clamp01(total);
+    if (raised < 0.02) return {root, elbow: root, hand: root, raised: 0};
+    const blend = (pick: (entry: (typeof poses)[number]) => Point): Point => ({x: poses.reduce((s, e) => s + pick(e).x * e.weight, 0) / total, y: poses.reduce((s, e) => s + pick(e).y * e.weight, 0) / total});
+    const handAt = within(blend((e) => e.hand), reach);
+    const elbowAt = within(blend((e) => e.elbow), outer);
+    // It comes up from behind the shoulder as the pose comes in.
+    return {root, elbow: within(mixPoint(root, elbowAt, raised), outer), hand: within(mixPoint(root, handAt, raised), reach), raised};
+  });
+}
 
 /** Its hair, in one of four styles, drawn from its seed: points of a filled shape over the top of its head. */
 function hairOf(seed: number, hx: number, hy: number, r: number): {shapes: Point[][]; dark: boolean} {
@@ -145,7 +164,35 @@ const Hourglass: React.FC<{at: Point; height: number; ink: string; sand: string;
   );
 };
 
-/** A person's head, face, hair and hands, over the torso its shell drew. */
+/**
+ * A person's arms, drawn behind its body: each a sleeve of its shirt (`sleeve`, the wash of its box a shade deeper,
+ * as a sleeve behind the body is) outlined in its box's marker, from behind the shoulder to a round hand. Only an arm
+ * that is raised is drawn.
+ */
+export const PersonArms: React.FC<{c: SymbolContext; place: PersonPlace; palette: Palette; sleeve: string; opacity: number}> = ({c, place, palette, sleeve, opacity}) => {
+  const arms = armsOf(c, place, poseOf(c));
+  if (arms.every((arm) => arm.raised <= 0)) return null;
+  const size = armSize(c, place);
+  const wobble = (k: number): number => signed(c.seed + 71 * (c.boil + 1), k) * 0.3;
+  return (
+    <g opacity={opacity}>
+      {arms.map((arm, k) => {
+        if (arm.raised <= 0) return null;
+        // Bent towards its elbow, from behind the shoulder to the hand.
+        const d = `M ${f(arm.root.x)} ${f(arm.root.y)} Q ${f(arm.elbow.x + wobble(2 * k))} ${f(arm.elbow.y + wobble(2 * k + 1))} ${f(arm.hand.x)} ${f(arm.hand.y)}`;
+        return (
+          <g key={k}>
+            <path d={d} fill="none" stroke={palette.box} strokeWidth={(size.sleeve + 2 * size.line).toFixed(2)} strokeLinecap="round" />
+            <path d={d} fill="none" stroke={sleeve} strokeWidth={size.sleeve.toFixed(2)} strokeLinecap="round" />
+            <circle cx={f(arm.hand.x)} cy={f(arm.hand.y)} r={f(size.hand)} fill={theme.panel} stroke={palette.box} strokeWidth={size.line.toFixed(2)} />
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+/** A person's head, face and hair, and the hourglass or the strokes of joy by it, over the body its shell drew. */
 export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palette: Palette; opacity: number}> = ({c, place, palette, opacity}) => {
   const p = place;
   const pose = poseOf(c);
@@ -161,21 +208,19 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
   const dx = pose.way * 2.2 * pose.talk + 1.1 * pose.worry * Math.sin((t / 6) * 2 * Math.PI);
   const dy = -breath + 1.2 * pose.wait - 1.2 * pose.notice - 1.2 * pose.cheer * Math.abs(Math.sin((t / 20) * 2 * Math.PI));
 
-  const arms = armsOf(c, p, pose);
-  const hand = handSize(p);
   const head = handRim(circleRim({x: p.hx, y: p.hy}, p.r, p.r, 14), {seed: seed + 51, boil, start: 0.62 + 0.1 * unit(seed, 47), overshoot: 12, drift: -1.2, bow: 0.7, jitter: 0.45});
   const hair = hairOf(seed, p.hx, p.hy, p.r);
   const hairInk = hair.dark ? theme.text : palette.own;
   const hairFill = hair.dark ? tone(theme.panel, theme.text, 0.82) : tone(theme.panel, palette.own, 0.7);
   const width = border * 0.95;
-  const wobble = (k: number): number => signed(seed + 71 * (boil + 1), k) * 0.35;
 
   // Where it looks: at what it talks to, aside at its hourglass while it waits, up to what reached it.
   const look = face === 'talk' ? {x: pose.way, y: 0} : face === 'wait' ? {x: -pose.way * 0.9, y: -0.35} : face === 'notice' ? {x: pose.way * 0.6, y: -0.6} : {x: 0.25 * Math.sin(t / 53), y: 0};
-  const eye = {rx: Math.max(1.3, 0.085 * p.r), ry: Math.max(1.7, 0.115 * p.r)};
+  const eye = {rx: Math.max(1.3, 0.095 * p.r), ry: Math.max(1.7, 0.125 * p.r)};
   const eyeY = p.hy - 0.02 * p.r + look.y * 0.08 * p.r;
   const eyes = [-1, 1].map((side) => ({x: p.hx + side * 0.36 * p.r + look.x * 0.1 * p.r, y: eyeY}));
-  const blink = face !== 'cheer' && face !== 'worry' && (c.frame + Math.floor(unit(seed, 48) * 130)) % 131 < 3;
+  // It blinks for two drawings every 132 frames, as it does everything, on twos.
+  const blink = face !== 'cheer' && face !== 'worry' && (t + 2 * Math.floor(unit(seed, 48) * 65)) % 132 < 4;
   const mouthY = p.hy + 0.4 * p.r;
   const talking = face === 'talk' && Math.floor(t / 4) % 2 === 0;
 
@@ -210,15 +255,13 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
       ) : blink ? (
         <path key={k} d={`M ${f(e.x - eye.rx * 1.3)} ${f(e.y)} L ${f(e.x + eye.rx * 1.3)} ${f(e.y)}`} stroke={pen} strokeWidth={width * 0.7} strokeLinecap="round" />
       ) : (
-        <ellipse key={k} cx={f(e.x)} cy={f(e.y)} rx={f(eye.rx * (face === 'notice' ? 1.2 : 1))} ry={f(eye.ry * (face === 'notice' ? 1.25 : 1))} fill={pen} />
+        <g key={k}>
+          <ellipse cx={f(e.x)} cy={f(e.y)} rx={f(eye.rx * (face === 'notice' ? 1.2 : 1))} ry={f(eye.ry * (face === 'notice' ? 1.25 : 1))} fill={pen} />
+          {/* A glint of the board's white in each eye, where it is large enough to hold one. */}
+          {eye.rx >= 2.4 ? <circle cx={f(e.x + eye.rx * 0.32)} cy={f(e.y - eye.ry * 0.36)} r={f(eye.rx * 0.34)} fill={theme.panel} /> : null}
+        </g>
       ),
     );
-
-  const armPath = (arm: Arm): string => {
-    // A smooth arm from the shoulder through the elbow to the hand.
-    const control = {x: 2 * arm.elbow.x - (arm.shoulder.x + arm.hand.x) / 2, y: 2 * arm.elbow.y - (arm.shoulder.y + arm.hand.y) / 2};
-    return `M ${f(arm.shoulder.x + wobble(1))} ${f(arm.shoulder.y + wobble(2))} Q ${f(control.x)} ${f(control.y)} ${f(arm.hand.x)} ${f(arm.hand.y)}`;
-  };
 
   // Waiting: an hourglass in the corner above the shoulder that faces away from what it waits for.
   const glassRoom = {height: Math.min(1.7 * p.r, p.shoulders - c.inset - width - 5, 64), x: p.hx - pose.way * (p.r + Math.max(10, 0.5 * (c.w / 2 - p.r - c.inset)))};
@@ -230,21 +273,13 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
   return (
     <g opacity={opacity}>
       {hourglass}
-      {arms.map((arm, k) =>
-        arm.raised > 0 ? (
-          <g key={`arm${k}`}>
-            <path d={armPath(arm)} fill="none" stroke={ink} strokeWidth={width * 1.05} strokeLinecap="round" />
-            <circle cx={f(arm.hand.x)} cy={f(arm.hand.y)} r={f(hand)} fill={theme.panel} stroke={ink} strokeWidth={width * 0.85} />
-          </g>
-        ) : null,
-      )}
       <g transform={`translate(${f(dx)} ${f(dy)}) rotate(${tilt.toFixed(2)} ${f(p.hx)} ${f(p.shoulders)})`}>
         <circle cx={f(p.hx)} cy={f(p.hy)} r={f(p.r)} fill={theme.panel} />
         {hair.shapes.map((shape, k) => (
           <path key={`hair${k}`} d={smooth(shape, true)} fill={hairFill} stroke={hairInk} strokeWidth={width * 0.7} strokeLinejoin="round" />
         ))}
         <path d={head.d} fill="none" stroke={ink} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
-        {face === 'cheer' ? [-1, 1].map((side) => <ellipse key={`blush${side}`} cx={f(p.hx + side * 0.56 * p.r)} cy={f(p.hy + 0.2 * p.r)} rx={f(0.16 * p.r)} ry={f(0.09 * p.r)} fill={tone(theme.panel, COLOR_HEX.pink, 0.35)} />) : null}
+        {face === 'cheer' || face === 'rest' || face === 'talk' ? [-1, 1].map((side) => <ellipse key={`blush${side}`} cx={f(p.hx + side * 0.56 * p.r)} cy={f(p.hy + 0.22 * p.r)} rx={f(0.15 * p.r)} ry={f(0.085 * p.r)} fill={tone(theme.panel, COLOR_HEX.pink, face === 'cheer' ? 0.35 : 0.18)} />) : null}
         {eyesOf()}
         {brows()}
         {mouth()}

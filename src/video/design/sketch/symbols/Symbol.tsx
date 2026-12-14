@@ -8,7 +8,7 @@ import {IDLE, type CardShellProps} from '../../types';
 import {ROOM_SLACK, boilOf, drawn, handLoop, handPatchRim, handRim, hatch, smooth, type Room, type Stroke} from '../hand';
 import {CLEAR, FIRST_PASS, Flicks, HIT_RING, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from '../Shell';
 import {headRing, personPlace, type Ink, type Mark, type SymbolContext, type SymbolDef} from './kinds';
-import {PersonFigure} from './Person';
+import {PersonArms, PersonFigure} from './Person';
 
 /** The boxes the ink of the text of a box reaches: what NodeCard hands as `text.ink`, without the square of an icon it does not draw. */
 export const textInkOf = (text: CardShellProps['text']): Box[] => text.ink.filter((box) => box.w > 0 && box.h > 0);
@@ -127,6 +127,30 @@ function smoothSample(points: readonly Point[], closed: boolean): Point[] {
 }
 
 /**
+ * The two passes of the marker round a symbol, as its shell draws them on this boil: round the symbol's own outline
+ * (`SymbolDef.outline`), the second further in, both making way for the text (`keep`, the boxes `keepOut` makes of
+ * it) as the whiteboard's box does.
+ */
+export function symbolPasses(c: SymbolContext, def: SymbolDef, keep: readonly Box[]): {first: Stroke; second: Stroke} {
+  const {w, h, seed, boil, border} = c;
+  const room = (half: number): Room => ({w, h, keep, clear: CLEAR, half});
+  const start = unit(seed, 1) * 0.3 - 0.08;
+  const first = handRim(def.outline(c, c.inset), {overshoot: FIRST_PASS.overshoot, drift: FIRST_PASS.drift, lead: FIRST_PASS.lead, bow: FIRST_PASS.bow, bowOut: FIRST_PASS.bowOut, jitter: FIRST_PASS.jitter, seed, boil, start, room: room((border * FIRST_PASS.width) / 2)});
+  const second = handRim(def.outline(c, c.inset + c.gap), {
+    overshoot: SECOND_PASS.overshoot,
+    drift: SECOND_PASS.drift,
+    lead: SECOND_PASS.lead,
+    bow: SECOND_PASS.bow,
+    jitter: SECOND_PASS.jitter,
+    seed: seed + 7,
+    boil,
+    start: start + 0.42 + 0.16 * unit(seed, 2),
+    room: room((border * (SECOND_PASS.width + SECOND_LIT)) / 2),
+  });
+  return {first, second};
+}
+
+/**
  * A box drawn as the symbol of its kind (kinds.ts). Everything the whiteboard's box does, it does to its symbol: the
  * two passes of the marker run round the symbol's outline and make way for the text, the highlighter wash fills it,
  * a highlight goes over the second pass in its colour and underlines the text where there is room, a hit scribbles a
@@ -153,19 +177,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   const textOnly = {...text, ink: c.text};
   const keep = keepOut(w, h, textOnly, border);
   const room = (half: number): Room => ({w, h, keep, clear: CLEAR, half});
-  const start = unit(seed, 1) * 0.3 - 0.08;
-  const first = handRim(def.outline(c, c.inset), {overshoot: FIRST_PASS.overshoot, drift: FIRST_PASS.drift, lead: FIRST_PASS.lead, bow: FIRST_PASS.bow, bowOut: FIRST_PASS.bowOut, jitter: FIRST_PASS.jitter, seed, boil, start, room: room((border * FIRST_PASS.width) / 2)});
-  const second = handRim(def.outline(c, c.inset + c.gap), {
-    overshoot: SECOND_PASS.overshoot,
-    drift: SECOND_PASS.drift,
-    lead: SECOND_PASS.lead,
-    bow: SECOND_PASS.bow,
-    jitter: SECOND_PASS.jitter,
-    seed: seed + 7,
-    boil,
-    start: start + 0.42 + 0.16 * unit(seed, 2),
-    room: room((border * (SECOND_PASS.width + SECOND_LIT)) / 2),
-  });
+  const {first, second} = symbolPasses(c, def, keep);
 
   // Drawn in as a box is: the outline first, the second pass after it, the wash with them, what is inside a moment later.
   const enter = theme.tempo.board?.enter;
@@ -181,6 +193,8 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   const silhouette = def.outline(c, WASH.inset);
   const patch = handPatchRim(silhouette, {seed, boil, shift, jitter: WASH.jitter});
   const secondInk = lit > 0.01 ? tone(ink, glowColor, lit) : ink;
+  // A person: its arms go behind its body, its head in front of it (Person.tsx).
+  const person = def.character === 'person' ? personPlace(c) : null;
 
   const strokeOf = (stroke: Stroke, part: number, width: number, colour: string, opacity: number, key: string): React.ReactNode =>
     part > 0.002 ? <path key={key} d={stroke.d} fill="none" stroke={colour} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" opacity={opacity} {...drawn(stroke, part)} /> : null;
@@ -188,7 +202,6 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
     (list ?? []).map((mark, k) => <MarkPath key={`${offset}-${k}`} mark={mark} c={c} keep={keep} palette={palette} index={offset + k} />);
 
   // The ring of a hit: round a person's head, or in the part of the symbol its label is written on.
-  const person = def.character === 'person' ? personPlace(c) : null;
   const ringing = pulse > 0.01 || ping !== undefined;
   let ring: {stroke: Stroke; centre: Point; dx: number; dy: number} | null = null;
   if (ringing && person) {
@@ -218,6 +231,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
           </clipPath>
         </defs>
         <g opacity={inkIn * fade}>{marksOf(def.behind?.(c), 0)}</g>
+        {person ? <PersonArms c={c} place={person} palette={palette} sleeve={tone(wash, ink, 0.12)} opacity={inkIn * fade} /> : null}
         {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * dimTo(clamp01(dim), 0.45)} /> : null}
         <g opacity={inkIn * fade}>{marksOf(def.under?.(c), 100)}</g>
         {down > 0.01 && !person ? <g clipPath={`url(#${clipId})`}>{strokeOf(hatch(w, h, {seed, boil, spacing: 16, margin: 9}), clamp01(down * 1.25), 3.4, theme.fail, 0.6 * fade, 'hatch')}</g> : null}

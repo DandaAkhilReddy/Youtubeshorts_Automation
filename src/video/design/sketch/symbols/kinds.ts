@@ -1093,6 +1093,17 @@ export function personPlace(c: SymbolContext): PersonPlace {
   return {hx: c.w / 2, hy, r, shoulders, drop, side, round};
 }
 
+/**
+ * How high the top of a person's body is at `x`, from the top of the box: on the line from its neck down to the
+ * corner of its shoulder, where its first pass runs (the round of the shoulder only lowers it there).
+ */
+export function torsoTop(c: SymbolContext, p: PersonPlace, x: number): number {
+  const neck = {x: p.hx + Math.sign(x - p.hx) * 0.5 * p.r, y: p.hy + 0.45 * p.r};
+  if (Math.abs(x - p.hx) <= 0.5 * p.r) return neck.y;
+  const corner = {x: x < p.hx ? p.side : c.w - p.side, y: p.shoulders + p.drop};
+  return neck.y + clamp((x - neck.x) / (corner.x - neck.x), 0, 1) * (corner.y - neck.y);
+}
+
 /** The smallest head a person is drawn with: smaller, and its box stays a plain box. */
 export const LEAST_HEAD = 7;
 

@@ -77,7 +77,7 @@ export const ACTING = {
   sendFall: 10,
   /** A message reaching it: how its reaction rises, holds and falls. */
   receive: {rise: 3, hold: 16, fall: 12},
-  /** The answer it waited for, or a tick: joy that rises, holds and falls. */
+  /** A tick, as on the answer it waited for: joy that rises, holds and falls. */
   joy: {rise: 4, hold: 42, fall: 14},
   /** A message of its own lost or turned away: worry that rises, holds and falls. */
   worry: {rise: 4, hold: 40, fall: 14},
@@ -654,17 +654,22 @@ type Hop = {from: string; to: string; start: number; arrival: number; origin: st
  * What every box is doing at `frame`, from every message of the scene, those still to come included (a box waits
  * only for an answer that does come): it sends from just before its message sets off until it lands; it receives as
  * one reaches it; it waits from when its message has landed until a message reaches it, if one does in this scene or
- * a later one (`visual.waiting`, which the resolver hands over from scene to scene); it is glad when that answer, or a
- * tick, reaches it; it is worried while it is down and when a message of its own is lost or turned away; and it is
- * busy between getting a message and sending one on. Pure, like the rest of the state.
+ * a later one (`visual.waiting`, which the resolver hands over from scene to scene); it is glad when a message brings
+ * it a tick (an `ok` outcome), as the answer it waited for may; it is worried while it is down and when a message of
+ * its own is lost or turned away; and it is busy between getting a message and sending one on. Pure, like the rest of
+ * the state.
+ *
+ * A box acts on twos, as a hand-drawn character moves: what it is doing is worked out at `frame` rounded down to an
+ * even number, so a person holds each drawing of what it does for two frames.
  */
 function activityOf(
   visual: ResolvedDiagram,
-  frame: number,
+  exact: number,
   wayOf: (stepFrame: number, path: readonly string[], burst: number, gap: number) => Way,
   burstGapOf: (stepFrame: number, hops: number, count: number) => number,
   isDownAt: (id: string, at: number) => boolean,
 ): (id: string, failed: number) => NodeActivity {
+  const frame = Math.floor(exact / 2) * 2;
   const hops: Hop[] = [];
   for (const s of visual.steps) {
     const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
@@ -731,11 +736,9 @@ function activityOf(
     for (const event of events) {
       if (event.at > frame) break;
       if (event.out) pending = {since: event.at, other: event.other};
-      else if (pending) {
-        // The answer it waited for.
-        happy = Math.max(happy, swell(frame, event.at, ACTING.joy));
-        pending = null;
-      }
+      // The answer it waited for ends its wait. It looks up at it as at any message; it is glad only if it brings a
+      // tick (above), as the answer video 1's customer waits for does: an answer may be a question back ("allow?").
+      else pending = null;
     }
     let waiting = 0;
     if (pending && (events.some((event) => !event.out && event.at > frame) || waitingAtEnd.has(id))) {
