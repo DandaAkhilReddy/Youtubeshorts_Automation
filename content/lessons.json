@@ -1,28 +1,30 @@
 {
+  "about": "The days of the 3-minute series, in order: each is three Shorts and the long lesson made of them, and gives its topics their episode numbers. Since 14 December a day is one concept: video 1 explains it, video 2 its network layer (where the seconds go: latency, reliability, scaling), video 3 its hardware layer (radio, towers, fiber, chips, encryption). The MCP day is planned that way; the storyboards of its videos 2 and 3 are not written yet. The days after it are the plan made before 14 December, kept in order, more MCP before how models use tools: each is re-planned as a concept day before its videos are written. mcp-host-client-server and mcp-tool-call-flow, handed over on 13 December as episodes 2 and 3, are in no day now.",
   "lessons": [
     {
-      "id": "mcp-big-picture",
-      "title": "MCP, the big picture",
+      "id": "mcp-end-to-end",
+      "title": "MCP, end to end",
       "topics": [
         "what-is-mcp",
-        "mcp-host-client-server",
-        "mcp-tool-call-flow"
+        "mcp-call-network",
+        "mcp-call-hardware"
       ],
       "youtube": {
         "en": {
-          "title": "MCP, the big picture: what MCP is, host, client, server, and how a tool call flows",
-          "description": "What MCP (the Model Context Protocol) is and why AI apps need it, who the host, the client and the server are, and how a tool call flows: one lesson in three parts, topic by topic, each explained with an animated diagram.",
+          "title": "What is MCP, end to end: the idea, where the seconds go, and the hardware",
+          "description": "What MCP (the Model Context Protocol) is and why AI apps need it, then where the seconds of one MCP call go on the network, and what the hardware under it does: one concept a day, in three videos, each explained with an animated diagram.",
           "tags": [
             "MCP",
             "Model Context Protocol",
             "MCP explained",
-            "MCP host",
-            "MCP client",
+            "what is MCP",
             "MCP server",
-            "tool calling",
+            "latency",
+            "how the internet works",
             "AI agents",
-            "LLM apps",
-            "Dr. AgentChains"
+            "tool calling",
+            "system design",
+            "Dr. Punch"
           ],
           "hashtags": [
             "#mcp",

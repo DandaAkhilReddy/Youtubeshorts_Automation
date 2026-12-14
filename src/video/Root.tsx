@@ -49,8 +49,8 @@ export const sheetMetadata = (props: SheetProps): {width: number; height: number
 const lessonDemoStoryboard = storyboardV2Schema.parse(lessonDemo);
 const lessonDemoSource = {storyboard: lessonDemoStoryboard, ...estimateTake(lessonDemoStoryboard, 'en')};
 const defaultLesson: LessonProps = lessonProps(planLesson([lessonDemoSource, lessonDemoSource]), [lessonDemoSource, lessonDemoSource], {
-  lessonId: 'mcp-big-picture',
-  title: 'MCP, the big picture',
+  lessonId: 'mcp-end-to-end',
+  title: 'MCP, end to end',
   brand: DEFAULT_BRAND,
 });
 

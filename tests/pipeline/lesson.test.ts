@@ -447,3 +447,40 @@ describe('a lesson without a voice, or of other topics', () => {
     expect(fs.existsSync(lessonPaths(LESSON.id, 'preview').report)).toBe(false);
   });
 });
+
+describe('the MCP day as content/lessons.json plans it, before its videos 2 and 3 are written', () => {
+  beforeEach(() => {
+    project = scratchProject();
+    project.config.audio.music = 'none';
+    fs.mkdirSync(PATHS.shorts3, {recursive: true});
+    fs.copyFileSync(path.join(ROOT, 'content', 'lessons.json'), PATHS.lessons);
+    // Video 1, the only one of the day written yet, as the template's model has it.
+    fs.copyFileSync(path.join(ROOT, 'tests', 'fixtures', 'shorts3', 'the-template.json'), path.join(PATHS.shorts3, 'what-is-mcp.json'));
+  });
+  afterEach(() => project.remove());
+
+  const day = (stages: LessonStages, extra: {topics?: string[]; frames?: number[]} = {}) =>
+    produceLesson({lessonId: 'mcp-end-to-end', language: 'en', config: project.config, voice: 'silent', ...extra}, stages);
+
+  it('refuses before anything is written or rendered, naming the first video with no storyboard and how to try the day without it', async () => {
+    const {stages, calls} = stagesFor();
+    await expect(day(stages)).rejects.toThrow(
+      'No 3-minute Short storyboard for "mcp-call-network" at content/shorts3/mcp-call-network.json. To try the lesson before all of its storyboards exist, name the ones to make it of with --topics.',
+    );
+    expect(calls).toEqual([]);
+    expect(fs.existsSync(path.join(PATHS.out, 'lessons'))).toBe(false);
+  });
+
+  it('is tried with the Shorts that are written, and keeps no other day from being made', async () => {
+    const {stages, calls} = stagesFor();
+    const result = await day(stages, {topics: ['what-is-mcp'], frames: [0]});
+    expect(result.plan.chapters.map((chapter) => chapter.topicId)).toEqual(['what-is-mcp']);
+    expect(calls).toEqual(['stills']);
+    // A day whose Shorts are all written is made beside it, as it would be without it.
+    const plan = JSON.parse(fs.readFileSync(PATHS.lessons, 'utf8')) as {lessons: unknown[]};
+    fs.writeFileSync(PATHS.lessons, JSON.stringify({...plan, lessons: [...plan.lessons, LESSON]}));
+    for (const short of SHORTS) fs.writeFileSync(path.join(PATHS.shorts3, `${short.topicId}.json`), JSON.stringify(short));
+    const other = await made('silent', stagesFor().stages, {frames: [0]});
+    expect(other.plan.chapters.map((chapter) => chapter.topicId)).toEqual(LESSON.topics);
+  });
+});

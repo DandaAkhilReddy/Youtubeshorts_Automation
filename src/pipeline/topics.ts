@@ -40,7 +40,10 @@ const TOPIC_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /**
  * A day of the 3-minute series: three topics, each a 3-minute Short, that together make the day's long lesson.
- * content/lessons.json lists the days in order.
+ * content/lessons.json lists the days in order. Since 14 December a day is one concept: video 1 explains it, video 2
+ * its network layer, video 3 its hardware layer. A day may name a topic whose storyboard is not written yet: its place,
+ * and so its episode number, is kept for it, the hook of the episode after it is held to no question left open
+ * (`channelPreviousNext` in src/pipeline/inspect.ts), and `lesson` refuses that day until it is written.
  */
 export const lessonSchema = z.strictObject({
   id: z.string().regex(TOPIC_ID),
@@ -56,7 +59,11 @@ export const lessonSchema = z.strictObject({
 });
 export type Lesson = z.infer<typeof lessonSchema>;
 
-export const lessonsSchema = z.strictObject({lessons: z.array(lessonSchema).min(1)});
+export const lessonsSchema = z.strictObject({
+  /** What the plan of the days is, for whoever plans or writes them: read by nobody else. */
+  about: z.string().optional(),
+  lessons: z.array(lessonSchema).min(1),
+});
 export type Lessons = z.infer<typeof lessonsSchema>;
 
 const publicationSchema = z.strictObject({

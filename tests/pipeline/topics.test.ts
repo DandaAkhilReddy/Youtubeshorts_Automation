@@ -166,8 +166,15 @@ describe('ledger and curriculum files', () => {
 
   it('lists in content/manual-posts.json only topics of their series, once per language and format, each at the episode number its header shows', () => {
     const committed = loadManualPosts();
-    // A 59-second Short is numbered by the curriculum, a 3-minute Short by the lessons.
-    for (const post of committed) expect(episodeOf(post.topicId, post.format), `${post.topicId} in ${post.language} (${post.format ?? 'short59'})`).toBe(post.episode);
+    // A 59-second Short is numbered by the curriculum, a 3-minute Short by the lessons. A 3-minute Short handed over
+    // before its day was re-planned keeps the number its header showed: its topic is in no day now, and has none.
+    const replanned: string[] = [];
+    for (const post of committed) {
+      const now = episodeOf(post.topicId, post.format);
+      if (now === null && post.format === 'short3') replanned.push(`${post.topicId} ${post.episode}`);
+      else expect(now, `${post.topicId} in ${post.language} (${post.format ?? 'short59'})`).toBe(post.episode);
+    }
+    expect(replanned).toEqual(['mcp-host-client-server 2', 'mcp-tool-call-flow 3']);
     // A 3-minute Short remade is handed over again, with the words of its new take: once per narration.
     const keys = committed.map((post) => `${post.topicId}/${post.language}/${post.format ?? 'short59'}/${post.spokenSha256 ?? ''}`);
     expect(new Set(keys).size).toBe(keys.length);
@@ -255,8 +262,10 @@ describe('the lessons of the 3-minute series', () => {
     expect(lessonEpisode(lessons, 'day-one')).toBeNull();
   });
 
-  it('are days of exactly three topics, each with an id and a title', () => {
+  it('are days of exactly three topics, each with an id and a title, and may say what their plan is', () => {
     expect(lessonsSchema.safeParse(lessons).success).toBe(true);
+    expect(lessonsSchema.safeParse({about: 'One concept a day.', ...lessons}).success).toBe(true);
+    expect(lessonsSchema.safeParse({about: 3, ...lessons}).success).toBe(false);
     const day = lessons.lessons[0]!;
     for (const broken of [
       {lessons: []},
@@ -279,10 +288,10 @@ describe('the lessons of the 3-minute series', () => {
     expect(() => loadLessons(write({lessons: [{id: 'day-one', title: 'Day one', topics: ['alpha']}]}))).toThrow(/content\/lessons\.json must look like .*exactly three topic ids/);
   });
 
-  it('are the eight days the series starts with, 24 topics, "What is MCP?" first', () => {
+  it('are the MCP day, one concept in three videos, then the seven days planned before it, 24 topics, "What is MCP?" first', () => {
     const committed = loadLessons(path.join(ROOT, 'content', 'lessons.json'));
     expect(committed.lessons.map((lesson) => [lesson.id, lesson.title])).toEqual([
-      ['mcp-big-picture', 'MCP, the big picture'],
+      ['mcp-end-to-end', 'MCP, end to end'],
       ['mcp-on-the-wire', 'MCP on the wire'],
       ['building-tools', 'Building tools'],
       ['beyond-the-happy-path', 'Beyond the happy path'],
@@ -292,9 +301,10 @@ describe('the lessons of the 3-minute series', () => {
       ['evals-in-practice', 'Evals in practice'],
     ]);
     expect(committed.lessons.flatMap((lesson) => lesson.topics)).toEqual([
+      // The concept, its network layer ("Where the Seconds Go") and its hardware layer ("Inside the Hardware").
       'what-is-mcp',
-      'mcp-host-client-server',
-      'mcp-tool-call-flow',
+      'mcp-call-network',
+      'mcp-call-hardware',
       'mcp-json-rpc',
       'mcp-transports',
       'mcp-initialize-handshake',
@@ -318,8 +328,16 @@ describe('the lessons of the 3-minute series', () => {
       'evals-in-ci',
     ]);
     expect(lessonEpisode(committed, 'what-is-mcp')).toBe(1);
+    expect(lessonEpisode(committed, 'mcp-call-network')).toBe(2);
+    expect(lessonEpisode(committed, 'mcp-call-hardware')).toBe(3);
     expect(lessonEpisode(committed, 'mcp-json-rpc')).toBe(4);
     expect(lessonEpisode(committed, 'evals-in-ci')).toBe(24);
+    // Videos 2 and 3 of the plan before, handed over on 13 December, are in no day now.
+    expect(lessonEpisode(committed, 'mcp-host-client-server')).toBeNull();
+    expect(lessonEpisode(committed, 'mcp-tool-call-flow')).toBeNull();
+    // The days after the first are re-planned as concept days before they are written, and the file says so.
+    expect(committed.about).toMatch(/video 1 explains it, video 2 its network layer .*, video 3 its hardware layer/);
+    expect(committed.about).toMatch(/re-planned as a concept day before its videos are written/);
   });
 
   it('number a 3-minute Short, and the curriculum a 59-second one: each series counts on its own', () => {
