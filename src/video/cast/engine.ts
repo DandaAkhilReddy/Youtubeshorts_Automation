@@ -164,10 +164,13 @@ function resolve(reach: Reach, side: Side, at: {x: number; y: number}, rig: Cast
       const clear = (rig.doctor.head.r + 9) * scale;
       // Directions as angles from straight down, + toward +x: the arm turns toward the horizontal on its own side.
       const outward = side === 'R' ? 90 : -90;
-      const start = (Math.atan2(reach.at.x - shoulder.x, reach.at.y - shoulder.y) * 180) / Math.PI;
+      const aimed = (Math.atan2(reach.at.x - shoulder.x, reach.at.y - shoulder.y) * 180) / Math.PI;
+      // Straight up reads as a hand raised, not a point: up there, the arm goes up on a clear diagonal, outward.
+      const start = Math.abs(angleDelta(aimed, 180)) < 22 ? 180 + (side === 'R' ? -22 : 22) : aimed;
       // The hand clears the head; the arm may pass beside it, as a hand raised by the head does.
       const clears = (tip: Point): boolean => Math.hypot(tip.x - head.x, tip.y - head.y) >= clear;
-      let tip = fingertip(shoulder, reach.at, length);
+      const along = (degrees: number): Point => ({x: shoulder.x + 0.94 * length * Math.sin((degrees * Math.PI) / 180), y: shoulder.y + 0.94 * length * Math.cos((degrees * Math.PI) / 180)});
+      let tip = start === aimed ? fingertip(shoulder, reach.at, length) : along(start);
       for (let step = 1; step <= 30 && !clears(tip); step++) {
         const turn = Math.sign(angleDelta(start, outward)) * Math.min(step * 3, Math.abs(angleDelta(start, outward)));
         const angle = ((start + turn) * Math.PI) / 180;
@@ -330,7 +333,17 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
       const swing = oscillate(f, {start: wave.from, end: wave.to, frequency: 2, amplitude: 1, fadeIn: 6, fadeOut: 2});
       if (target) target = {x: target.x + 16 * swing, y: target.y + 3 * Math.abs(swing)};
     }
-    // Away from home both hands hang relaxed, swinging a little with the breath.
+    // A hand at rest swings as he walks, forward with the far foot: his arms are part of the walk.
+    if (!target && walk && Math.abs(now.unroll) < 0.05) {
+      const dir = Math.sign(walk.x1 - walk.x0);
+      const into = clamp01((f - walk.s) / 6) * clamp01((walk.e - f) / 8);
+      const stride = walk.strides.find((entry) => f >= entry.from && f < entry.to);
+      const phase = stride ? (stride.foot === side ? -1 : 1) * Math.sin(Math.PI * ((f - stride.from) / (stride.to - stride.from))) : 0;
+      const shoulder = {x: x + rig.doctor.shoulder[side].x * D, y: pelvis.y + rig.doctor.shoulder[side].y * D};
+      const length = (rig.doctor.arm.upper + rig.doctor.arm.fore + rig.doctor.arm.hand) * D;
+      target = {x: shoulder.x + (side === 'R' ? 10 : -10) + dir * 16 * phase * into, y: shoulder.y + 0.9 * length - 6 * Math.abs(phase) * into};
+      return {target: inLane(target, 26), unroll: {upper: into, fore: into, hand: into}, shape: 'rest', elbow: 'down', z: 'front', squash: 0};
+    }
     return {
       target: inLane(target, 26),
       unroll: {upper: now.unroll, fore: fore.unroll, hand: hand.unroll},

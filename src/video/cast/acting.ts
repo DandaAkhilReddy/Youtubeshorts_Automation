@@ -442,7 +442,11 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
       keys.push({from: frame, at: settle, pose: {reach: aimed, unroll: 1, shape: 'point'}, curve: 'out'});
       // The body dips and coils away on the wind-up, and rises onto the toes for a box straight up.
       body.push({at: start, rise: POINT.windup, hold: 1, fall: strike + 4, amount: 1, rise_px: -3, bend: arm === 'R' ? -3 : 3});
-      if (reachUp) body.push({at: frame - strike, rise: strike, hold: (options.hold ?? 30) - 4, fall: 10, amount: 1, rise_px: 4});
+      // Up there: onto his toes, his head tipped back.
+      if (reachUp) {
+        body.push({at: frame - strike, rise: strike, hold: (options.hold ?? 30) - 4, fall: 10, amount: 1, rise_px: 4});
+        nods.push({at: frame - strike, rise: strike, hold: (options.hold ?? 30) - 4, fall: 10, amount: -6});
+      }
       points.push({frame, arm, aim, beat});
       options.then?.(arm);
     };
@@ -767,8 +771,28 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
   }
 
   // ================================================================ 7. questions to the viewer, the why, the recap's pride
+  // The why: a scene of that role, or the one question asked just before the recap. He thinks it over, a hand at his chin.
+  const recapIndex = plan.scenes.findIndex((scene) => scene.role === 'recap');
+  const whyScene = plan.scenes.find(
+    (scene) => (scene.role as string | undefined) === 'why' || (recapIndex > 0 && scene.index === recapIndex - 1 && sentencesOf(scene).length === 1 && sentencesOf(scene)[0]!.end === '?'),
+  );
+  if (whyScene) {
+    const said = sentencesOf(whyScene);
+    const lastWord = said.length > 0 ? wordFrame(said[said.length - 1]!.last) : whyScene.speech[1];
+    const start = whyScene.from + 4;
+    faces.push({from: start, ...FACES.thinking!, frames: 12});
+    faces.push({from: whyScene.speech[1] + 12, ...(ROLE_FACE[sceneAt(whyScene.speech[1] + 12).role ?? 'teach'] ?? ROLE_FACE.teach!), frames: 12});
+    // His eyes go up and away, toward his plush, then come back to the board, and to the viewer on the last word.
+    gaze.push({from: start, look: {kind: 'point', at: {x: g.seatX, y: g.lane.y - 260}}});
+    gaze.push({from: start + 20, look: {kind: 'viewer'}});
+    gaze.push({from: lastWord - 2, look: {kind: 'viewer'}});
+    brow.push({at: lastWord - 2, rise: 4, hold: 10, fall: 10, amount: 0.4});
+    gesture(free, start, start + 12, whyScene.speech[1] + 12, 12, {reach: body_(36, -80), unroll: 1, shape: 'fist'}, 'thinking');
+    plushMoves.push({kind: 'tilt', from: start + 6, to: whyScene.speech[1] + 6});
+  }
   for (const sentence of sentences) {
     if (sentence.end !== '?' || sentence.from < (hookScene?.to ?? 0) || sentence.from >= outroStart) continue;
+    if (whyScene && sentence.from >= whyScene.from && sentence.from < whyScene.to) continue;
     const lastWord = wordFrame(sentence.last);
     gaze.push({from: lastWord - 4, look: {kind: 'viewer'}});
     faces.push({from: lastWord - 2, ...FACES.curious!, frames: 6});
@@ -842,8 +866,10 @@ export function planActing(plan: BoardPlan, rig: CastRig): ActingPlan {
       gaze.push({from: beat.until + 1, look: {kind: 'point', at: first ? centreOf(first.box) : {x: g.homeX, y: g.eyesY}}});
       plushLooks.push({from: beat.frame + 8, look: {kind: 'head', beat, fallback: first ? centreOf(first.box) : {x: g.homeX, y: g.eyesY}}});
     } else if (first && first.kind === 'strip' && beat.does === 'note') {
-      // A note in the strip: a glance up at it, just above his head.
+      // A note in the strip: a glance up at it, and an open palm toward it, up beside his head and inside the lane.
       gaze.push({from: beat.frame - LOOK_LEAD, look: {kind: 'point', at: centreOf(first.box)}});
+      const toward = centreOf(first.box).x >= xAt(beat.frame) ? 1 : -1;
+      if (toward > 0) gesture(free, beat.frame - 3, beat.frame + 8, beat.frame + 30, 12, {reach: body_(76, -150), unroll: 0.9, shape: 'open'}, 'present');
     } else if (first && (beat.does === 'show' || beat.does === 'pulse' || beat.does === 'badge' || beat.does === 'card' || beat.does === 'cards' || beat.does === 'sweep' || beat.does === 'tag' || beat.does === 'takeaway' || beat.does === 'message' || beat.does === 'store')) {
       gaze.push({from: beat.frame - LOOK_LEAD, look: {kind: 'point', at: centreOf(first.box)}});
     }
