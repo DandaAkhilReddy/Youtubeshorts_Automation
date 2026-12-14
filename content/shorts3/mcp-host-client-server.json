@@ -53,8 +53,7 @@
             "id": "oc",
             "kind": "gateway",
             "label": "Client",
-            "color": "cyan",
-            "hidden": true
+            "color": "slate"
           },
           {
             "id": "os",
@@ -64,10 +63,6 @@
           }
         ],
         "edges": [
-          {
-            "from": "model",
-            "to": "os"
-          },
           {
             "from": "model",
             "to": "oc"
@@ -91,14 +86,6 @@
         ],
         "steps": [
           {
-            "at": "@start",
-            "do": "highlight",
-            "ids": [
-              "model>os"
-            ],
-            "color": "cyan"
-          },
-          {
             "at": "q",
             "do": "pulse",
             "ids": [
@@ -110,6 +97,7 @@
             "do": "send",
             "path": [
               "model",
+              "oc",
               "os"
             ],
             "label": "find_order 42",
@@ -120,6 +108,7 @@
             "do": "send",
             "path": [
               "os",
+              "oc",
               "model"
             ],
             "label": "shipped",
@@ -164,17 +153,9 @@
           },
           {
             "at": "client",
-            "do": "hide",
-            "ids": [
-              "model>os"
-            ]
-          },
-          {
-            "at": "client",
-            "do": "show",
-            "ids": [
-              "oc"
-            ]
+            "do": "set",
+            "id": "oc",
+            "color": "cyan"
           },
           {
             "at": "client",
@@ -413,7 +394,7 @@
         ]
       },
       "narration": {
-        "en": "{part}Part one, {hs}host and {srv}server. MCP, the {proto}Model Context Protocol, is {agreed}the agreed way AI apps {reach}reach outside tools. It has {three}three roles."
+        "en": "{part}Part one, {hs}host and {srv}server. MCP, the {proto}Model Context Protocol, is {agreed}the agreed way for AI apps to {reach}reach outside tools. It has {three}three roles."
       }
     },
     {
@@ -793,6 +774,12 @@
             "ids": [
               "os"
             ],
+            "color": "cyan"
+          },
+          {
+            "at": "prog",
+            "do": "note",
+            "text": "separate program",
             "color": "cyan"
           },
           {
@@ -1406,6 +1393,12 @@
           },
           {
             "at": "servers",
+            "do": "note",
+            "text": "servers: orders, GitHub, files",
+            "color": "cyan"
+          },
+          {
+            "at": "clients",
             "do": "highlight",
             "ids": [
               "gc",
@@ -1413,15 +1406,6 @@
               "fc"
             ],
             "color": "cyan"
-          },
-          {
-            "at": "clients",
-            "do": "pulse",
-            "ids": [
-              "gc",
-              "oc",
-              "fc"
-            ]
           },
           {
             "at": "apart",
@@ -2322,7 +2306,7 @@
           {
             "at": "other",
             "do": "note",
-            "text": "servers can't see each other",
+            "text": "not what GitHub got",
             "color": "green"
           }
         ]
@@ -2662,6 +2646,13 @@
           },
           {
             "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "stays here",
+            "color": "green"
+          },
+          {
+            "at": "@start",
             "do": "set",
             "id": "fs",
             "sub": "hostile?",
@@ -2691,6 +2682,12 @@
             "ids": [
               "chat"
             ]
+          },
+          {
+            "at": "putting",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
           },
           {
             "at": "inacall",
@@ -2961,7 +2958,7 @@
             "part": "client",
             "at": "each",
             "takeaway": "Each client: one server",
-            "takeawayAt": "helper"
+            "takeawayAt": "srv"
           },
           {
             "part": "sees",
@@ -2972,7 +2969,7 @@
         ]
       },
       "narration": {
-        "en": "One: {host}the host is your app; it {keeps}keeps your whole chat. Two: it creates {each}one client for each server, {helper}a helper for that server alone. Three: {gets}each server gets {only}only the calls meant for it."
+        "en": "One: {host}the host is your app; it {keeps}keeps your whole chat. {each}Two: it creates one client for each {srv}server, a helper for that server alone. {gets}Three: each server gets {only}only the calls meant for it."
       }
     },
     {
