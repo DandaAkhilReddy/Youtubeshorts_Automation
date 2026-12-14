@@ -271,9 +271,13 @@ function findTakes(chapters: readonly LoadedChapter[], options: LessonOptions): 
       return null;
     }
     const take = findCachedTake(request, PATHS.ttsCache);
-    const make = `npm run yts -- produce ${chapter.storyboard.topicId} --format short3 -l ${language}`;
     if (!take) {
-      problems.push(`${where}: no take is recorded for its ${LANGUAGE_INFO[language].name} narration as it is now (it was edited since its take, or it was never recorded). Its Short records one: ${make}, about ${Array.from(script.text).length} credits.`);
+      // Only a 3-minute Short of content/shorts3 records a take, and `produce` records that file, not one named by path.
+      const own = path.resolve(chapter.file) === path.resolve(PATHS.shorts3, `${chapter.storyboard.topicId}.json`);
+      const make = own
+        ? `Its Short records one: npm run yts -- produce ${chapter.storyboard.topicId} --format short3 -l ${language}, about ${Array.from(script.text).length} credits.`
+        : `It was made from ${shown(chapter.file)}, which is not a storyboard of content/shorts3, and only those are recorded (by making their Short), so no command records this one. Try the lesson without a voice (--silent).`;
+      problems.push(`${where}: no take is recorded for its ${LANGUAGE_INFO[language].name} narration as it is now (it was edited since its take, or it was never recorded). ${make}`);
       return null;
     }
     const record = path.join(path.dirname(take.audioFile), 'request.json');

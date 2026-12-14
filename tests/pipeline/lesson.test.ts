@@ -383,6 +383,30 @@ describe('a lesson without a voice, or of other topics', () => {
     expect(report.chapters[1]!.storyboard).toBe(file);
   });
 
+  it('names no command that records a chapter made from a storyboard file, which no command records', async () => {
+    const {stages, calls} = stagesFor();
+    // A file of the same topic as a storyboard of content/shorts3: making that Short would record the other file.
+    const file = path.join(ROOT, 'tests', 'fixtures', 'shorts3', 'every-picture.json');
+    let thrown: unknown;
+    try {
+      await made('cached', stages, {topics: [file, 'load-balancing']});
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(LessonTakeError);
+    const message = (thrown as Error).message;
+    expect(message).toContain(`chapter 1 (every-picture): no take is recorded for its English narration as it is now`);
+    expect(message).toContain(`It was made from ${file}, which is not a storyboard of content/shorts3`);
+    expect(message).toContain('Try the lesson without a voice (--silent)');
+    expect(message).not.toContain('produce every-picture');
+    // The topic of content/shorts3 is still told how its take is recorded.
+    expect(message).toContain('chapter 2 (load-balancing)');
+    expect(message).toContain('npm run yts -- produce load-balancing --format short3 -l en');
+    // So is a chapter named by the path of its own storyboard in content/shorts3, which is the one produce records.
+    await expect(made('cached', stages, {topics: [path.join(PATHS.shorts3, 'every-picture.json')]})).rejects.toThrow(/npm run yts -- produce every-picture --format short3 -l en/);
+    expect(calls).toEqual([]);
+  });
+
   it('puts a voiced lesson of other topics in a folder of its own, where it never stands for the lesson', async () => {
     record(SHORTS[0]!, 16);
     const {stages} = stagesFor();
