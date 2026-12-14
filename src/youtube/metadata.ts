@@ -303,7 +303,9 @@ export function buildLessonMetadata(input: LessonMetadataInput, language: Langua
   const title = shorten(cleanTitle(own?.title ?? '') || cleanTitle(`${input.title}: ${input.chapters.length} topics in one lesson`) || LAST_RESORT_TITLE, YOUTUBE_LIMITS.titleChars, codeUnits);
   const chapterLines = input.chapters.map((chapter) => `${chapterStamp(chapter.seconds)} ${cleanTitle(chapter.title)}`);
   const episodes = [...new Set((input.episodes ?? []).filter((episode): episode is number => episode !== null && Number.isInteger(episode) && episode > 0))];
-  const hashtags = cleanHashtags(own?.hashtags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.hashtags ?? []), '').slice(0, 5);
+  // A lesson is a long video, not a Short: what its chapters' Shorts say of being one is left out.
+  const notShort = (word: string): boolean => !/^#?shorts?$/i.test(word.trim());
+  const hashtags = cleanHashtags((own?.hashtags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.hashtags ?? [])).filter(notShort), '').slice(0, 5);
   const footer = [
     ['Chapters', ...chapterLines].join('\n'),
     ...(episodes.length > 1 ? [`Episodes ${listed(episodes.map(String))} of the series, as one lesson.`] : []),
@@ -312,6 +314,6 @@ export function buildLessonMetadata(input: LessonMetadataInput, language: Langua
   const body = cleanDescription(own?.description ?? `${input.title}: ${input.chapters.length} topics in one lesson, one after another, each explained with an animated diagram.`);
   const separator = '\n\n';
   const description = [shorten(body, YOUTUBE_LIMITS.descriptionBytes - utf8Bytes(footer) - utf8Bytes(separator), utf8Bytes), footer].filter((part) => part.length > 0).join(separator);
-  const tags = cleanTags(own?.tags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.tags ?? []));
+  const tags = cleanTags((own?.tags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.tags ?? [])).filter(notShort));
   return {title, description, tags, chapterLines};
 }

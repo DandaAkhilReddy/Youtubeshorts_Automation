@@ -64,6 +64,10 @@ describe('the YouTube text of a lesson', () => {
     expect(countTagCharacters(meta.tags)).toBeLessThanOrEqual(YOUTUBE_LIMITS.tagChars);
     expect(utf8Bytes(meta.description)).toBeLessThanOrEqual(YOUTUBE_LIMITS.descriptionBytes);
     expect(meta.description.match(/#\w+/g)!.length).toBeLessThanOrEqual(5);
+    // A long video is no Short: the chapters' "#shorts" is not passed on, nor a tag that says so.
+    expect(BALANCING.youtube.en!.hashtags).toContain('#shorts');
+    expect(meta.description).not.toMatch(/#shorts/i);
+    expect(meta.tags.map((tag) => tag.toLowerCase())).not.toContain('shorts');
     // A lesson made of one Short twice (a trial) joins one episode: it says nothing of episodes.
     expect(buildLessonMetadata({title: 'x', chapters, episodes: [1, 1, null]}, 'en').description).not.toContain('Episodes');
   });

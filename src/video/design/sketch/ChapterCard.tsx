@@ -7,10 +7,16 @@ import type {ChapterCardProps} from '../types';
 import {faceFor} from './faces';
 import {boilOf, drawn, handCurve, handRing} from './hand';
 
-/** The ring round the number: how wide, how heavy, and the number in it as a share of its width. */
+/**
+ * The ring round the number: how wide, how heavy, and the number in it as a share of its width; and how far past one
+ * turn the marker runs and how much it opens out as it goes, less than on a small ring, where an overlap this large
+ * would read as a second stroke.
+ */
 const RING = 230;
 const RING_STROKE = 6;
 const NUMBER = 0.52;
+const RING_TURNS = 1.04;
+const RING_OPEN = 0.04;
 /** The title under it: as large as this, and smaller only to fit the stage with this much room each side. */
 const TITLE_MOST = 96;
 const TITLE_LEAST = 48;
@@ -54,7 +60,7 @@ export const SketchChapterCard: React.FC<ChapterCardProps> = ({box, number, titl
   const leave = tempo.change.leave;
   const shown = 1 - ramp(frame, durationInFrames - leave, leave - 1);
   if (shown <= 0.001) return null;
-  const ring = handRing(layout.ring, (RING / 2 - RING_STROKE) / 1.12, {seed: seed + 3, boil, turns: 1.1, open: 0.08});
+  const ring = handRing(layout.ring, (RING / 2 - RING_STROKE) / (1 + RING_OPEN), {seed: seed + 3, boil, turns: RING_TURNS, open: RING_OPEN});
   const numberFace = faceFor(number, 'heavy');
   const numberSize = NUMBER * RING;
   const written = clamp01(ramp(frame, TITLE_FROM, TITLE_FRAMES));
@@ -81,6 +87,8 @@ export const SketchChapterCard: React.FC<ChapterCardProps> = ({box, number, titl
       >
         {number}
       </text>
+      {/* Drawn before the title, so that where the line runs under a descender the letter stays whole. */}
+      {lineDrawn > 0.001 ? <path d={under.d} fill="none" stroke={accent} strokeWidth={UNDER_WIDTH} strokeLinecap="round" {...drawn(under, lineDrawn)} /> : null}
       {written > 0.001 ? (
         // Written in from its first letter: a nested <svg> shows only what is inside its own box, so widening it uncovers the line.
         <svg x={left - room.side} y={layout.baseline - room.up} width={written >= 0.999 ? layout.width + 2 * room.side + layout.size : (layout.width + 2 * room.side) * written} height={room.up + room.down} overflow="hidden">
@@ -89,7 +97,6 @@ export const SketchChapterCard: React.FC<ChapterCardProps> = ({box, number, titl
           </text>
         </svg>
       ) : null}
-      {lineDrawn > 0.001 ? <path d={under.d} fill="none" stroke={accent} strokeWidth={UNDER_WIDTH} strokeLinecap="round" {...drawn(under, lineDrawn)} /> : null}
     </svg>
   );
 };
