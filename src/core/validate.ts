@@ -860,12 +860,16 @@ const LEAD_INS = [
 ];
 const LEADING = new RegExp(`^["'\\u2018\\u201C(\\[]*\\s*(?:(?:${LEAD_INS.join('|')})${WORD_END}[,!]?\\s+)*`, 'iu');
 
+/** Numbers in words, one to ten or twelve, in English, Hindi and Telugu, each list from one up. */
+const NUMBER_WORDS_EN = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const NUMBER_WORDS_NATIVE = [
+  ['एक', 'दो', 'तीन', 'चार', 'पांच', 'पाँच', 'छह', 'छः', 'सात', 'आठ', 'नौ', 'दस'],
+  ['ఒకటి', 'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది', 'పది'],
+];
 /** A number as narration says it, in English, Hindi or Telugu: "2", "two", "दो", "రెండు". */
-const NUMBERS = [
-  ...['\\p{Nd}+', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],
-  ...['एक', 'दो', 'तीन', 'चार', 'पांच', 'पाँच', 'छह', 'छः', 'सात', 'आठ', 'नौ', 'दस'],
-  ...['ఒకటి', 'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది', 'పది'],
-].join('|');
+const NUMBERS = ['\\p{Nd}+', ...NUMBER_WORDS_EN, ...NUMBER_WORDS_NATIVE.flat()].join('|');
+/** A number of two or more, which is what counts parts: "three parts", "2 parts", "दो parts"; "one part" counts nothing. */
+const MANY = ['(?!0*1(?!\\p{Nd}))\\p{Nd}+', ...NUMBER_WORDS_EN.slice(1), ...NUMBER_WORDS_NATIVE.flatMap((words) => words.slice(1))].join('|');
 /** A place in an order: "3rd", "second", "दूसरे", "రెండో". */
 const ORDINALS = [
   ...['\\p{Nd}+(?:st|nd|rd|th)', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'],
@@ -1011,6 +1015,32 @@ export function sentencesOf(text: string): string[] {
   return sentences;
 }
 
+/**
+ * Text as a voice says it, to compare it with a line of the channel (`brand.hookLine`, `brand.subscribeLine`):
+ * typographic quotes and apostrophes as plain ones ("Here’s" is "Here's"), and single spaces.
+ */
+export const asSaid = (text: string): string => text.replace(/[‘’]/gu, "'").replace(/[“”]/gu, '"').replace(/\s+/gu, ' ').trim();
+
+/** What a short form says in full: "here's" is "here is". */
+const FULL_FORMS: Readonly<Record<string, string>> = {s: 'is', re: 'are', ll: 'will', ve: 'have', d: 'would', m: 'am'};
+/** The words of a text as said, in lower case, each short form in full. */
+const fullWords = (text: string): string[] =>
+  wordsOf(asSaid(text).toLowerCase()).flatMap((word) => {
+    const short = /^(.+)'(s|re|ll|ve|d|m)$/u.exec(word);
+    return short ? [short[1]!, FULL_FORMS[short[2]!]!] : [word];
+  });
+
+/**
+ * Whether a sentence is a line of the channel said another way, not a sentence of its own: half its words or more are
+ * the line's. "Here is how.", "here's how!" and "Want to know?" are the hook line said another way; "MCP does." and
+ * "Let's go." are sentences more.
+ */
+export const soundsLike = (sentence: string, line: string): boolean => {
+  const words = fullWords(sentence);
+  const its = new Set(fullWords(line));
+  return words.length > 0 && words.filter((word) => its.has(word)).length * 2 >= words.length;
+};
+
 /** Small words, which say nothing of what a sentence is about (`contentWords`). */
 const SMALL_WORDS = new Set(
   (
@@ -1060,20 +1090,70 @@ const spokenWords = (pattern: string): string => `${WORD_START}(?:${pattern})${W
 const PART_WORDS = ['part', 'chapter', 'section', 'पार्ट', 'भाग', 'పార్ట్', 'భాగం'].join('|');
 
 /**
+ * A part word and a number after it: "Part two", "part 2", "chapter three", "पार्ट 2", "భాగం 2", "भाग एक". Not "part
+ * number 42", which is a shop's. A number in words of Hindi or Telugu is taken only where `numbersAPart` says.
+ */
+const PART_NUMBER = new RegExp(
+  `${WORD_START}(?:${PART_WORDS})\\s*(?:(?:\\p{Nd}+|${NUMBER_WORDS_EN.join('|')})${WORD_END}|(?<native>${NUMBER_WORDS_NATIVE.flat().join('|')}))`,
+  'giu',
+);
+/**
+ * What closes the phrase "part N" after a number in words of Hindi or Telugu, which numbers a part there: a colon or a
+ * dash ("भाग एक: ..."), a Hindi postposition ("भाग दो में"), or a Telugu case ending, on its own or joined to the number
+ * ("పార్ట్ రెండు లో", "పార్ట్ రెండులో"; not "భాగం పదిలంగా", "the part, safely").
+ */
+const CLOSES_A_PART = /^(?:\s*[:–—]|\s+(?:में|का|की|के|से|को|पर|तक)(?![\p{L}\p{M}])|\s*(?:లో|లోని|కి|కు|ని|ను|తో|నుంచి|నుండి|వరకు)(?![\p{L}\p{M}]))/u;
+/** A pause or the end after it, where the phrase ends its clause: "भाग तीन।", "భాగం మూడు,". */
+const ENDS_A_CLAUSE = /^\s*(?:$|[,.!?;।"'’”)\]])/u;
+/** What precedes a phrase that opens its sentence: the start, after a few words that lead in ("अब", "so") and an opening quote. */
+const OPENS_A_SENTENCE = /(?:^|[.!?:।]\s+)["'‘“(]*\s*(?:(?:अब|तो|चलो|ओके|अच्छा|ఇప్పుడు|సో|సరే|ఓకే|మరి|అయితే|now|so|okay|ok)[,!]?\s+)*$/iu;
+
+/**
+ * Whether a part word and a number after it number a part of the video. In English the number always does ("Part two
+ * is about the client"). A number in words of Hindi or Telugu says something of what follows it too: "एक" is also "a",
+ * "दो" also "give", "ఒకటి" also "one of". There it numbers a part only where it closes the phrase, before a colon or a
+ * postposition ("भाग एक: ...", "भाग दो में", "పార్ట్ రెండులో"), or where the phrase opens its sentence and ends a clause
+ * ("भाग दो।", "अब भाग दो, ..."). Not in "Request का पहला भाग एक method है" ("the first part of a request is a method"),
+ * "ఈ భాగం రెండు పనులు చేస్తుంది" ("this part does two jobs"), "मुझे इसका एक भाग दो।" ("give me a part of it") or "ఇది కూడా
+ * ముఖ్యమైన భాగం ఒకటి." ("this is an important part too").
+ */
+function numbersAPart(match: RegExpMatchArray, text: string): boolean {
+  if (match.groups?.native === undefined) return true;
+  const after = text.slice(match.index! + match[0].length);
+  if (CLOSES_A_PART.test(after)) return true;
+  return ENDS_A_CLAUSE.test(after) && OPENS_A_SENTENCE.test(text.slice(0, match.index));
+}
+
+/** Nouns that "video" names a kind of: "in this video game", "in today's video call" are not about the video. */
+const VIDEO_THINGS = '(?!\\s+(?:games?|calls?|chats?|players?|files?|clips?|streams?|feeds?|cameras?|editors?|frames?|links?|formats?|codecs?|recordings?|conferences?|cards?)(?![\\p{L}\\p{N}]))';
+
+/**
  * Words that read the video's plan aloud or count its parts, each with what it does (a rule of the series: an error,
  * a warning once voiced). They are English words, which code-mixed Hindi and Telugu narration uses too, and the
  * words for a part in those two scripts, with a number in any of the three. Content that has parts says so in other
- * words ("a URL has three parts" is a warning at most, `PLAN_WORDS`).
+ * words ("a URL has three parts" is a warning at most, `PLAN_WORDS`), and "one part of it" counts nothing.
+ *
+ * In order: where two overlap, the first is said. `accept` turns down a match its pattern finds, and `advice` replaces
+ * the advice every other one gives (`PLAN_ADVICE`).
  */
-const SPOKEN_PLAN: ReadonlyArray<{what: string; pattern: RegExp; sentenceStart?: true}> = [
-  // "Part one", "part 2", "chapter three", "पार्ट 2", "భాగం 2", "भाग एक".
-  {what: 'names a part of the video', pattern: new RegExp(spokenWords(`(?:${PART_WORDS})\\s*(?:#|no\\.?|number)?\\s*(?:${NUMBERS})`), 'giu')},
-  // "Three parts: ..." and "Three parts. ...": the number of parts before a colon, or opening a sentence.
-  {what: 'counts the parts of the video', pattern: new RegExp(`${WORD_START}(?:${NUMBERS})\\s+parts?\\s*:`, 'giu')},
-  {what: 'counts the parts of the video', pattern: new RegExp(`^["'\\u2018\\u201C(]?\\s*(?:${NUMBERS})\\s+parts?${WORD_END}`, 'iu'), sentenceStart: true},
+const SPOKEN_PLAN: ReadonlyArray<{what: string; pattern: RegExp; sentenceStart?: true; accept?: (match: RegExpMatchArray, text: string) => boolean; advice?: string}> = [
+  {what: 'names a part of the video', pattern: PART_NUMBER, accept: numbersAPart},
+  // "Three parts." and "Three parts: ...": a count of parts that opens a sentence and stands alone, as a plan does. "Two
+  // parts make up each request" counts what a request is made of (`PLAN_WORDS`).
+  {
+    what: 'counts the parts of the video',
+    pattern: new RegExp(`^["'\\u2018\\u201C(]?\\s*(?:${MANY})\\s+parts(?:\\s*:|(?=\\s*(?:$|[.!?;\\u0964\\u2013\\u2014"'\\u2019\\u201D)\\]])))`, 'iu'),
+    sentenceStart: true,
+  },
+  // "... has three parts: ...": a count before what it counts, as the plan was read aloud, whatever has the parts.
+  {
+    what: 'counts parts before it says what they are, as a plan read aloud does',
+    pattern: new RegExp(`${WORD_START}(?:${MANY})\\s+parts\\s*:`, 'giu'),
+    advice: 'Never count the parts of the video. Of a thing that has parts, say them without the count: "Each tool has a name and an input."',
+  },
   {
     what: 'talks about the video instead of its subject',
-    pattern: new RegExp(spokenWords("in\\s+(?:this|today['\\u2019]s)\\s+video|this\\s+video\\s+(?:has|covers|is\\s+in)|today,?\\s+(?:we['\\u2019]ll|we\\s+will|I['\\u2019]ll|I\\s+will|we['\\u2019]re\\s+going)"), 'giu'),
+    pattern: new RegExp(spokenWords(`in\\s+(?:this|today['\\u2019]s)\\s+video${VIDEO_THINGS}|this\\s+video\\s+(?:has|covers|is\\s+in)|today,?\\s+(?:we['\\u2019]ll|we\\s+will|I['\\u2019]ll|I\\s+will|we['\\u2019]re\\s+going)`), 'giu'),
   },
   {what: 'counts what is left to say', pattern: new RegExp(spokenWords(`(?:${NUMBERS})\\s+things\\s+to\\s+(?:keep|remember|know)`), 'giu')},
 ];
@@ -1082,7 +1162,7 @@ const PLAN_ADVICE =
 
 /** Words that sound like a plan or an ending, in English (a rule of the series: a warning), and what to do instead. */
 const PLAN_WORDS: ReadonlyArray<{pattern: RegExp; advice: (said: string) => string}> = [
-  ...[spokenWords(`(?:${NUMBERS})\\s+parts?`), spokenWords('(?:first|second|third|fourth|fifth|last|final|next)\\s+part')].map((pattern) => ({
+  ...[spokenWords(`(?:${MANY})\\s+parts`), spokenWords('(?:first|second|third|fourth|fifth|last|final|next)\\s+part')].map((pattern) => ({
     pattern: new RegExp(pattern, 'giu'),
     advice: (said: string): string =>
       `"${said}" sounds like a part of the video. Say what happens instead, and let the header's chapter line show where we are. (Content that has parts can say "the start of the address".)`,
@@ -1151,11 +1231,12 @@ function sayFindings(findings: readonly RuleFinding[], voiced: boolean, of: 'nar
  * channel's name or an episode's number, and the written hook line says the same question, in six words or fewer.
  * Nothing in the narration reads a plan aloud, numbers a part or counts what is left ("Part two", "Three parts:", "in
  * this video", "One: ... Two: ..."), and no sentence runs over 16 words. The subscribe line is the channel's, word
- * for word, and a teach scene after it asks a question again (the re-hook). The why scene asks the hook back in one
- * short question, and the recap answers it in a few plain sentences. The next scene ends on the open question the next
- * video's hook asks back, and the outro says what comes next and asks to subscribe to the channel by the name the
- * voice says. How long the outro is spoken for goes by the estimate, and is checked with the others that do, in
- * `checkShort3Narration`; what the template asks of the scenes as a whole is `checkSeriesShape`.
+ * for word, and a teach scene after it asks a question again (the re-hook). The channel's lines are compared as the
+ * voice says them (`asSaid`), and a hook line said another way is told as that alone (`soundsLike`). The why scene
+ * asks the hook back in one short question, and the recap answers it in a few plain sentences. The next scene ends on
+ * the open question the next video's hook asks back, and the outro says what comes next and asks to subscribe to the
+ * channel by the name the voice says. How long the outro is spoken for goes by the estimate, and is checked with the
+ * others that do, in `checkShort3Narration`; what the template asks of the scenes as a whole is `checkSeriesShape`.
  *
  * Hindi and Telugu narration says these lines in words of its own, so there only what does not hang on English words
  * is checked: the hook's question mark, its opening (in the English words code-mixed narration uses and a few plain
@@ -1187,7 +1268,7 @@ function checkSeries(
     findings.push({rule, level, path, message});
   };
   const since = voiced.is ? VOICED_ALREADY : '';
-  const hookLine = series.hookLine?.replace(/\s+/gu, ' ').trim();
+  const hookLine = series.hookLine === undefined ? undefined : asSaid(series.hookLine);
 
   const hook = indexOf('hook');
   /** The hook's question: its first sentence. */
@@ -1234,14 +1315,28 @@ function checkSeries(
 
     // The question, then the hook line, and nothing else: a sentence more answers the question before the picture does.
     const rest = text.slice(first.length).trim();
-    const endsOnLine = hookLine !== undefined && (rest === hookLine || rest.endsWith(` ${hookLine}`));
+    /** The sentences after the question, and those of the hook line, which the hook says as a run of them, word for word. */
+    const after = sentencesOf(rest);
+    const line = hookLine === undefined ? [] : sentencesOf(hookLine);
+    const lineAt = hookLine === undefined ? -1 : after.findIndex((_, index) => line.every((sentence, offset) => asSaid(after[index + offset] ?? '') === sentence));
+    const more = (said: string): string =>
+      `the hook says more than its question and the hook line ("${said}"). A sentence between them answers the question before the picture does: move it into the first teach scene.`;
     if (english && hookLine !== undefined) {
-      if (!endsOnLine) {
-        find('hook-line', 'voiced', where(hook), `the hook ends "${rest || first}". Every video of the series asks its question and then says the channel's hook line, word for word (brand.hookLine): "${hookLine}"`);
-      }
-      const more = endsOnLine ? rest.slice(0, rest.length - hookLine.length).trim() : rest;
-      if (more.length > 0) {
-        find('hook-shape', 'voiced', where(hook), `the hook says more than its question and the hook line ("${more}"). A sentence between them answers the question before the picture does: move it into the first teach scene.`);
+      if (lineAt >= 0) {
+        const between = after.slice(0, lineAt).join(' ');
+        const beyond = after.slice(lineAt + line.length).join(' ');
+        if (between.length > 0) find('hook-shape', 'voiced', where(hook), more(between));
+        if (beyond.length > 0) {
+          find('hook-shape', 'voiced', where(hook), `the hook says more after the hook line ("${beyond}"). It ends on "${line.at(-1)}", where the picture turns to the answer: move the rest into the first teach scene.`);
+        }
+      } else {
+        // The line said another way ("Here is how.", "here's how!") is what the hook ends on, not a sentence more.
+        let from = after.length;
+        while (from > 0 && soundsLike(after[from - 1]!, hookLine)) from -= 1;
+        const ending = after.slice(from).join(' ') || rest || first;
+        find('hook-line', 'voiced', where(hook), `the hook ends "${ending}". Every video of the series asks its question and then says the channel's hook line, word for word (brand.hookLine): "${hookLine}"`);
+        const others = after.filter((sentence) => !soundsLike(sentence, hookLine));
+        if (others.length > 0) find('hook-shape', 'voiced', where(hook), more(others.join(' ')));
       }
     } else {
       const count = sentencesOf(text).length;
@@ -1281,13 +1376,23 @@ function checkSeries(
     if (seconds > rules.hookSeconds) {
       find('hook-length', 'warning', where(hook), `the hook is estimated at ${seconds.toFixed(1)} s (${characters} characters), over the ${rules.hookSeconds} s the series gives it: the first teaching sentence should start by 10 s.`);
     }
-    // The picture turns as the voice promises the answer: a step on a word of the hook line's last sentence.
-    if (english && hookLine !== undefined && endsOnLine) {
-      const last = sentencesOf(hookLine).at(-1)!;
-      const from = characters - codePointLength(last);
+    // The picture turns as the voice promises the answer: a step on a word of the hook line's last sentence, where it is said.
+    if (english && hookLine !== undefined && lineAt >= 0) {
+      const last = line.at(-1)!;
+      const index = lineAt + line.length - 1;
+      // Where each sentence after the question starts in the hook (the rest ends where the hook does).
+      let cursor = text.length - rest.length;
+      const starts = after.map((sentence) => {
+        const at = text.indexOf(sentence, cursor);
+        cursor = at + sentence.length;
+        return at;
+      });
+      // In characters as the cue markers count them, from the first word of that sentence to its end.
+      const from = codePointLength(text.slice(0, starts[index]!));
+      const to = from + codePointLength(after[index]!);
       const scene = storyboard.scenes[hook]!;
       const used = new Set(sceneCueRefs(scene).map((ref) => ref.at));
-      const lands = Object.entries(parseNarration(scene.narration[language]!).cues).some(([id, offset]) => used.has(id) && offset >= from && offset < characters);
+      const lands = Object.entries(parseNarration(scene.narration[language]!).cues).some(([id, offset]) => used.has(id) && offset >= from && offset < to);
       if (!lands) {
         const said = last.replace(/[.!?]+$/u, '');
         find('hook-turn', 'warning', where(hook), `no step lands on "${said}": the picture turns there, as the voice promises the answer. Cue a step on "${wordsOf(last)[0] ?? said}" (dim the rest, highlight where the answer starts).`);
@@ -1309,10 +1414,11 @@ function checkSeries(
   }
 
   const ask = indexOf('subscribe');
-  // The channel's line is its English one; Hindi and Telugu say it in the narrator's words, which no setting holds.
+  // The channel's line is its English one; Hindi and Telugu say it in the narrator's words, which no setting holds. It is
+  // compared as it is said: a typographic apostrophe is the same apostrophe to the voice.
   if (english && ask >= 0 && series.subscribeLine !== undefined) {
-    const line = series.subscribeLine.replace(/\s+/gu, ' ').trim();
-    if (spoken[ask] !== line) add(voiced.level, where(ask), `the subscribe scene says "${spoken[ask]}"; every video of the series says the channel's line (brand.subscribeLine), word for word: "${line}"${since}`);
+    const line = asSaid(series.subscribeLine);
+    if (asSaid(spoken[ask]!) !== line) add(voiced.level, where(ask), `the subscribe scene says "${spoken[ask]}"; every video of the series says the channel's line (brand.subscribeLine), word for word: "${line}"${since}`);
   }
 
   const next = indexOf('next');
@@ -1376,21 +1482,23 @@ function checkSeries(
     const overlaps = (from: number, to: number): boolean => taken.some(([a, b]) => from < b && to > a);
     // An episode's number the hook opens with is said once, as that.
     const from = index === hook && openedOnNumber ? (starts[0] ?? 0) + (sentences[0]?.length ?? 0) : 0;
-    const plans: Array<{at: number; said: string; what: string}> = [];
-    const plan = (at: number, said: string, what: string): void => {
+    const plans: Array<{at: number; said: string; what: string; advice: string}> = [];
+    const plan = (at: number, said: string, what: string, advice: string): void => {
       if (at < from || overlaps(at, at + said.length)) return;
       taken.push([at, at + said.length]);
-      plans.push({at, said: said.replace(/^["'‘“(\s]+/u, '').trim(), what});
+      plans.push({at, said: said.replace(/^["'‘“(\s]+/u, '').trim(), what, advice});
     };
-    for (const {what, pattern, sentenceStart} of SPOKEN_PLAN) {
+    for (const {what, pattern, sentenceStart, accept, advice = PLAN_ADVICE} of SPOKEN_PLAN) {
       if (sentenceStart) {
         sentences.forEach((sentence, s) => {
           const match = pattern.exec(sentence);
-          if (match) plan(starts[s]! + match.index, match[0], what);
+          if (match && (accept?.(match, sentence) ?? true)) plan(starts[s]! + match.index, match[0], what, advice);
         });
-      } else for (const match of text.matchAll(pattern)) plan(match.index, match[0], what);
+      } else {
+        for (const match of text.matchAll(pattern)) if (accept?.(match, text) ?? true) plan(match.index, match[0], what, advice);
+      }
     }
-    for (const {said, what} of plans.sort((a, b) => a.at - b.at)) find('plan', 'voiced', path, `"${said}" ${what}. ${PLAN_ADVICE}`);
+    for (const {said, what, advice} of plans.sort((a, b) => a.at - b.at)) find('plan', 'voiced', path, `"${said}" ${what}. ${advice}`);
     if (english) {
       for (const {pattern, advice} of PLAN_WORDS) {
         for (const match of text.matchAll(pattern)) {
@@ -1486,7 +1594,7 @@ function checkSeries(
  */
 function checkSeriesShape(storyboard: StoryboardV2, series: SpokenBrand, voiced: boolean, add: AddIssue): void {
   const findings: RuleFinding[] = [];
-  const promise = series.hookLine === undefined ? undefined : sentencesOf(series.hookLine.replace(/\s+/gu, ' ').trim()).at(-1);
+  const promise = series.hookLine === undefined ? undefined : sentencesOf(asSaid(series.hookLine)).at(-1);
   storyboard.scenes.forEach((scene, index) => {
     if (scene.role === 'agenda') {
       findings.push({

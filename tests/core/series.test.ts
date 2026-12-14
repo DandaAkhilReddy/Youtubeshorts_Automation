@@ -13,7 +13,7 @@ import type {SpokenBrand} from '../../src/core/brand';
 import type {Language} from '../../src/core/languages';
 import {codePointLength, parseNarration} from '../../src/core/narration';
 import {storyboardV2Schema, type RecapVisual, type SceneRole, type StoryboardV2} from '../../src/core/storyboard';
-import {SHORT3_RULES, checkStoryboard, contentWords, isSeries, openingOf, sentencesOf, validateStoryboard, wordsOf, type CheckOptions, type Issue} from '../../src/core/validate';
+import {SHORT3_RULES, asSaid, checkStoryboard, contentWords, isSeries, openingOf, sentencesOf, soundsLike, validateStoryboard, wordsOf, type CheckOptions, type Issue} from '../../src/core/validate';
 import {lintStoryboard} from '../../src/video/lint';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 
@@ -178,6 +178,16 @@ describe('the videos handed over before the template', () => {
         expect.stringMatching(/Every video of the series asks its question and then says the channel's hook line, word for word \(brand\.hookLine\): "Want to know how\? Here's how\."/),
       ]);
     });
+  });
+
+  it('keep their scenes when a narration in another language is added: the new words are held to every rule, the shared scenes are not', () => {
+    const board = alsoIn('hi', storyboardV2Schema.parse(read(HANDED_OVER[0]!)));
+    const result = validateStoryboard(board, {format: 'short3', pace: () => PACE, series: SERIES, voiced: (_, language) => language === 'en'});
+    const found = (pattern: RegExp): string[] => result.issues.filter((issue) => pattern.test(issue.message)).map((issue) => `${issue.level} ${issue.path}`);
+    // Hindi is not voiced: its "Part one" and the rest are errors, while the English take's are warnings.
+    expect(found(/names a part of the video|counts the parts of the video/)).toEqual(['warning scenes[1].narration.en', 'error scenes[1].narration.hi', 'error scenes[2].narration.hi', 'error scenes[5].narration.hi', 'error scenes[11].narration.hi']);
+    // The scenes are the English take's too: changing them would mean recording it again.
+    expect(found(/^an agenda reads the plan aloud|^there is no why scene/)).toEqual(['warning scenes[1].role', 'warning scenes']);
   });
 
   it('are held to every rule of the template, as errors, as soon as they are not voiced as they stand', () => {
@@ -401,6 +411,38 @@ describe('the hook', () => {
     expect(at(check(hookedAs(`${QUESTION} Nothing connects the two. MCP does. Here is how.`), {series: {spokenName: SERIES.spokenName}}), path('hook'))).toEqual([expect.stringMatching(/^error: the hook says 4 sentences: /)]);
   });
 
+  it('hears the hook line as the voice says it: told once when said another way, and what comes after it quoted alone', () => {
+    const LINE = `Every video of the series asks its question and then says the channel's hook line, word for word (brand.hookLine): "${HOOK_LINE}"`;
+    const MORE = (more: string): string => `the hook says more than its question and the hook line ("${more}"). A sentence between them answers the question before the picture does: move it into the first teach scene.`;
+    const AFTER = (more: string): string => `the hook says more after the hook line ("${more}"). It ends on "Here's how.", where the picture turns to the answer: move the rest into the first teach scene.`;
+    const TURN = 'warning: no step lands on "Here\'s how": the picture turns there, as the voice promises the answer. Cue a step on "Here\'s" (dim the rest, highlight where the answer starts).';
+    /** The hook asking video 1's question, then `rest` with its markers: the steps of the question before its first word. */
+    const hookOf = (rest: string): StoryboardV2 => {
+      const board = video();
+      board.scenes[0]!.narration.en = `{can}{writes}{find}{db}${QUESTION} ${rest}`;
+      return board;
+    };
+    const said = (rest: string, options: CheckOptions = {}): string[] => at(check(hookOf(rest), options), path('hook'));
+    // A typographic apostrophe is the one the voice says, in the hook line and in the subscribe line.
+    expect(said('{want}Want to know how? {here}Here’s how.')).toEqual([]);
+    expect(said('{want}Want to know how? {here}Here’s how.', {series: {...SERIES, hookLine: 'Want to know how? Here’s how.'}})).toEqual([]);
+    // The line said another way is what the hook ends on, and that is all that is said of it.
+    for (const other of ['Want to know how? {here}Here is how.', "want to know how? {here}here's how.", "Want to know how? {here}Here's how!", 'Want to know? {here}Here’s how.']) {
+      const ending = parseNarration(other).text;
+      expect(said(`{want}${other}`), other).toEqual([`error: the hook ends "${ending}". ${LINE}`]);
+      expect(said(`{want}${other}`, {voiced: () => true}), other).toEqual([`warning: the hook ends "${ending}". ${LINE}${VOICED}`]);
+    }
+    // A sentence of its own as well is said apart, as a sentence more.
+    expect(said('MCP does. {want}Want to know how? {here}Here is how.')).toEqual([`error: the hook ends "Want to know how? Here is how.". ${LINE}`, `error: ${MORE('MCP does.')}`]);
+    expect(said("{want}Want to know how? {here}Let's go.")).toEqual([`error: the hook ends "Want to know how? Let's go.". ${LINE}`, `error: ${MORE("Let's go.")}`]);
+    // Words after the line, quoted alone; the step that turns the picture lands on the line where it is said.
+    expect(said("{want}Want to know how? {here}Here's how. Let's go.")).toEqual([`error: ${AFTER("Let's go.")}`]);
+    expect(said("{want}Want to know how? Here's how. {here}Let's go. It is easy.")).toEqual([`error: ${AFTER("Let's go. It is easy.")}`, TURN]);
+    expect(said("It can. {want}Want to know how? {here}Here's how. Let's go.", {voiced: () => true})).toEqual([
+      `warning: ${MORE('It can.')} 1 more place of this narration does the same.${VOICED}`,
+    ]);
+  });
+
   it('asks whether something can be done, never "Why": an error, a warning once voiced; "How" is a warning', () => {
     const WHY = `the hook opens with "Why": a why question starts a lecture, and "Want to know how?" cannot follow it. Ask whether something that sounds impossible can be done: ${FORMULA}`;
     expect(at(check(hooked('Why can an AI that only writes words find a real order?')), path('hook'))).toEqual([`error: ${WHY}`]);
@@ -539,15 +581,59 @@ describe('the scenes', () => {
     ] as const) {
       expect(errorsAt(check(sayingIn('model', text, language, alsoIn(language)), {pace: () => 1}), pathOf('model', language)), text).toEqual([`error: "${said}" names a part of the video. ${PLAN}`]);
     }
-    // What has a part without numbering one, and counts content rather than the video.
+    // What has a part without numbering one, and counts content rather than the video: one part is no count, a product's
+    // part number is no part of the video, and a video game is not this video.
     for (const text of [
       `Part of the request is the order number. ${MODEL}`,
       `The first step: the app asks. ${MODEL}`,
       `Two apps, three systems: six connectors. ${MODEL}`,
       `Every section of the reply is short. ${MODEL}`,
       `This video player streams fine. ${MODEL}`,
+      `One part of each request is its name. ${MODEL}`,
+      `That is one part of it. ${MODEL}`,
+      `Only 1 part of the order is late. ${MODEL}`,
+      `Keep one parts list for the shop. ${MODEL}`,
+      `Take two part numbers from the list. ${MODEL}`,
+      `Say it is part number 42 in your shop. ${MODEL}`,
+      `It works like in this video game. ${MODEL}`,
+      `In today's video call, the app asks. ${MODEL}`,
     ]) {
       expect(at(check(sayingIn('model', text)), pathOf('model')), text).toEqual([]);
+    }
+    // A count before a colon counts the parts before saying them, whatever has them: said as that, with what to do.
+    expect(errorsAt(check(sayingIn('model', `Each tool has two parts: a name and an input. ${MODEL}`)), pathOf('model'))).toEqual([
+      'error: "two parts:" counts parts before it says what they are, as a plan read aloud does. Never count the parts of the video. Of a thing that has parts, say them without the count: "Each tool has a name and an input."',
+    ]);
+    // A count of parts that opens a sentence and goes on to say what they do is content: a warning (the next test).
+    expect(errorsAt(check(sayingIn('model', `Two parts make up each request. ${MODEL}`)), pathOf('model'))).toEqual([]);
+    expect(errorsAt(check(sayingIn('model', `Three parts, one order. ${MODEL}`)), pathOf('model'))).toEqual([]);
+    // A number in words of Hindi or Telugu numbers a part where it closes the phrase, before a colon or a postposition or
+    // with a case ending joined to it, or where the phrase opens its sentence and ends a clause.
+    for (const [language, text, said] of [
+      ['hi', 'भाग एक में हर AI chat app में एक model है।', 'भाग एक'],
+      ['hi', 'अब भाग दो, हर AI chat app में एक model है।', 'भाग दो'],
+      ['hi', 'भाग दो। हर AI chat app में एक model है।', 'भाग दो'],
+      ['hi', 'भाग तीन। हर AI chat app में एक model है।', 'भाग तीन'],
+      ['te', 'పార్ట్ రెండులో ప్రతి AI chat app లో ఒక model ఉంది.', 'పార్ట్ రెండు'],
+      ['te', 'భాగం ఒకటి. ప్రతి AI chat app లో ఒక model ఉంది.', 'భాగం ఒకటి'],
+    ] as const) {
+      expect(errorsAt(check(sayingIn('model', text, language, alsoIn(language)), {pace: () => 1}), pathOf('model', language)), text).toEqual([`error: "${said}" names a part of the video. ${PLAN}`]);
+    }
+    // Where it goes on to say what the part is or does, it is a number or an article of what follows, not a part's.
+    for (const [language, text] of [
+      ['hi', 'Request का पहला भाग एक method है।'],
+      ['hi', 'इसका पहला part एक JSON object है।'],
+      ['hi', 'हर पार्ट एक server से बात करता है।'],
+      ['hi', 'इसका भाग तीन lines का है।'],
+      ['hi', 'मुझे इसका एक भाग दो।'],
+      ['hi', 'भाग दोनों जरूरी हैं।'],
+      ['hi', 'दो parts मिलकर एक request बनाते हैं।'],
+      ['te', 'ఈ భాగం రెండు పనులు చేస్తుంది.'],
+      ['te', 'ఇందులో ముఖ్యమైన భాగం ఒకటి ఉంది.'],
+      ['te', 'ఇది కూడా ముఖ్యమైన భాగం ఒకటి.'],
+      ['te', 'ఈ భాగం పదిలంగా ఉంది.'],
+    ] as const) {
+      expect(errorsAt(check(sayingIn('model', text, language, alsoIn(language)), {pace: () => 1}), pathOf('model', language)), text).toEqual([]);
     }
     // Voiced: a warning, once, with how many more places do the same.
     const many = sayingIn('connector', 'Part two. So someone writes a connector.', 'en', sayingIn('model', `Part one. ${MODEL}`));
@@ -562,6 +648,7 @@ describe('the scenes', () => {
     const END = (said: string): string => `warning: "${said}" tells the viewer the video is ending, and they take it as their cue to leave: ask the hook back instead.`;
     const cases: Array<[string, string]> = [
       [`An address has three parts. ${MODEL}`, PART('three parts')],
+      [`Two parts make up each request. ${MODEL}`, PART('Two parts')],
       [`The first part of the address is the scheme. ${MODEL}`, PART('first part')],
       [`Let's start with the model. ${MODEL}`, `warning: "Let's start" announces the story instead of telling it: start with its first step.`],
       [`So, to recap, the model writes. ${MODEL}`, END('to recap')],
@@ -628,6 +715,10 @@ describe('the scenes', () => {
     expect(sentencesOf('यह server क्यों गिरता है? फिर देखो।')).toEqual(['यह server क्यों गिरता है?', 'फिर देखो।']);
     expect(sentencesOf('')).toEqual([]);
     expect([...contentWords("It's the AI's words: orders, finding, writes, found.")]).toEqual(['word', 'order', 'find', 'writ', 'found']);
+    // A line of the channel is compared as it is said, and a sentence that is mostly its words is it said another way.
+    expect(asSaid(' Here’s  “how”. ')).toBe('Here\'s "how".');
+    for (const sentence of ['Here is how.', "here's how!", 'Want to know?', 'How?']) expect(soundsLike(sentence, HOOK_LINE), sentence).toBe(true);
+    for (const sentence of ['MCP does.', "Let's go.", 'It can.', 'Here is how it all works out.', '']) expect(soundsLike(sentence, HOOK_LINE), sentence).toBe(false);
   });
 });
 
@@ -717,6 +808,16 @@ describe('the subscribe scene', () => {
     expect(at(check(saying('subscribe', 'अगर ये helpful लग रहा है, तो subscribe कर दो।', 'hi', alsoIn('hi')), {pace: () => 1}), path('subscribe', 'hi'))).toEqual([]);
     // A channel without a subscribe line holds it to none.
     expect(at(check(saying('subscribe', 'If this helps, hit subscribe.'), {series: {spokenName: SERIES.spokenName}}), path('subscribe'))).toEqual([]);
+    // As the voice says it: a typographic apostrophe is a plain one, on either side; a capital is not.
+    for (const [line, spoken] of [
+      ["If it's helping, tap subscribe.", 'If it’s helping, tap subscribe.'],
+      ['If it’s helping, tap subscribe.', "If it's helping, tap subscribe."],
+    ]) {
+      expect(at(check(saying('subscribe', spoken!), {series: {...SERIES, subscribeLine: line}}), path('subscribe')), spoken).toEqual([]);
+    }
+    expect(at(check(saying('subscribe', "if it's helping, tap subscribe."), {series: {...SERIES, subscribeLine: "If it's helping, tap subscribe."}}), path('subscribe'))).toEqual([
+      'error: the subscribe scene says "if it\'s helping, tap subscribe."; every video of the series says the channel\'s line (brand.subscribeLine), word for word: "If it\'s helping, tap subscribe."',
+    ]);
   });
 });
 
