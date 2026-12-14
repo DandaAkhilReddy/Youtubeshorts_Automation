@@ -1,6 +1,8 @@
 /**
  * The guide to the storyboard of a 3-minute Short (src/llm/guide3.ts): the file in docs is what it writes, its
- * numbers are the template's, and what it shows as an example is a scene the schema takes.
+ * numbers are the template's, it teaches the template of 14 December 2026 and none of what that removed, what it
+ * quotes of video 1 remade is what the storyboard of it says, and what it shows as an example is a scene the schema
+ * takes.
  */
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
@@ -9,11 +11,14 @@ import {parseNarration} from '../../src/core/narration';
 import {SCENE_ROLES, VISUAL_V2_TYPES, codeStepSchema, cuedOf, sceneV2Schema, storyboardV2Schema} from '../../src/core/storyboard';
 import {SHORT3_RULES} from '../../src/core/validate';
 import {storyboardGuide} from '../../src/llm/guide';
-import {GUIDE3_AGENDA, GUIDE3_CHANNEL, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_RECAP, GUIDE3_SERIES, short3Guide} from '../../src/llm/guide3';
+import {GUIDE3_AGENDA, GUIDE3_CHANNEL, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_FLOW, GUIDE3_HOOK, GUIDE3_RECAP, GUIDE3_SERIES, short3Guide} from '../../src/llm/guide3';
 import {GUIDE3_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {useTestChannel} from '../pipeline/project';
 
 useTestChannel();
+
+/** Video 1 remade on the template: the guide's model. */
+const remade = () => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/the-template.json', 'utf8')));
 
 describe('short3Guide', () => {
   const guide = short3Guide();
@@ -25,7 +30,7 @@ describe('short3Guide', () => {
 
   it('is a chapter of its own: the guide the 59-second storyboards are written from says nothing of it', () => {
     const first = storyboardGuide();
-    for (const word of ['schemaVersion 2', 'short3', '`agenda`', '`recap`', 'content/shorts3']) expect(first, word).not.toContain(word);
+    for (const word of ['schemaVersion 2', 'short3', '`agenda`', '`recap`', 'content/shorts3', '`why`', 'hookLine']) expect(first, word).not.toContain(word);
   });
 
   it('names every role, every picture and every step of the pictures only it has', () => {
@@ -34,6 +39,7 @@ describe('short3Guide', () => {
     for (const option of codeStepSchema.options) expect(guide).toContain(`| \`${option.shape.do.value}\` |`);
     expect(guide).toContain('**`count`.**');
     expect(guide).toContain('**`build`.**');
+    expect(guide).toContain('- `terms`: the words the video teaches');
   });
 
   it("states the template's numbers as they are", () => {
@@ -45,22 +51,56 @@ describe('short3Guide', () => {
     expect(guide).toContain(`never over ${still.errorSeconds} s`);
     const length = FORMATS.short3.length;
     expect(length.kind === 'fitted' && guide.includes(`${length.minSeconds} to ${length.maxSeconds} s`)).toBe(true);
-    expect(guide).not.toMatch(/undefined|NaN/);
+    expect(guide).not.toMatch(/undefined|NaN|\[object Object\]/);
   });
 
-  it("gives the series' opening and ending with the numbers its checks hold them to", () => {
-    expect(guide).toContain('## 4. The series: one opening, one ending');
-    const {hookQuestionWords, nextChars, outroSeconds} = SHORT3_RULES.series;
-    expect(guide).toContain(`a question of at most ${hookQuestionWords.warning} words`);
-    expect(guide).toContain("| The hook's first sentence is a question: it ends on a question mark | error |");
-    expect(guide).toContain(`| The hook's first sentence has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} |`);
-    expect(guide).toContain(`| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max}`);
-    expect(guide).toContain(`| \`outro\` | ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card |`);
-    expect(guide).toContain(`| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`);
-    for (const setting of ['`brand.spokenName`', '`brand.subscribeLine`']) expect(guide).toContain(setting);
+  it('teaches the template of 14 December: one question, the hook line, the scenes in their order, and what it removed only as what never to say', () => {
+    for (const heading of ['## 3. The template: one question, one answer', '### 3.2 The order of the scenes', '## 4. Video 1, scene by scene', '## 5. The hook', '### 5.1 The formula', '## 6. Moving between ideas, with no numbers', '## 7. Plain words', '### 8.1 The why scene', '### 8.2 The recap, without counting', '### 8.4 The next scene', '### 8.5 The outro', '## 9. What `validate --format short3` checks']) {
+      expect(guide, heading).toContain(heading);
+    }
+    expect(guide).toContain('> **[Can] + [something the viewer already uses or knows] + [doing something that sounds impossible for it]?**');
+    expect(guide).toContain(`> **${GUIDE3_CHANNEL.hookLine}**`);
+    expect(guide).toContain('There is **no `agenda` scene**');
+    expect(guide).toContain('**Never say:**');
+    // The old template's lines, nowhere as an instruction or an example to follow.
+    const lines = guide.split('\n');
+    for (const old of ['Three parts:', 'Three parts.', 'Part one,', 'Three things to keep', 'Why can [the running example]', 'Nothing connects the two. MCP does.', 'One: ']) {
+      for (const line of lines.filter((candidate) => candidate.includes(old))) {
+        expect(/^\*\*Never say:\*\*|^- Anything between the question|^\| No list read aloud/.test(line), `"${old}" is in the guide as something to say: ${line}`).toBe(true);
+      }
+    }
+    expect(guide).not.toMatch(/"Three parts: \[part one\]/);
+    // The cards stay for the storyboards made before.
+    expect(guide).toContain('## 14. `agenda` and `recap` cards: older storyboards only');
   });
 
-  it("asks for the channel's name and subscribe line as config/channel.json has them", () => {
+  it('gives what validate checks, at the levels it checks them, with the numbers its rules hold', () => {
+    const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds} = SHORT3_RULES.series;
+    for (const row of [
+      "| The hook's first sentence is a question: it ends on a question mark | error |",
+      '| The hook ends with `brand.hookLine`, word for word (English) | error, a warning once voiced |',
+      '| The hook is its question and the hook line, nothing else (English); at most three sentences (Hindi, Telugu) | error, a warning once voiced |',
+      '| The question does not open with "Why" (English) | error, a warning once voiced |',
+      '| The question does not open with "How" (English) | warning |',
+      `| The question has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} (a warning once voiced) |`,
+      `| The hook is estimated at ${hookSeconds} s or less: about 130 characters in English | warning |`,
+      `| The written hook line (\`hook\`) shares a word with the spoken question and has at most ${writtenHookWords} words | warning |`,
+      '| No `agenda` scene | error, a warning once voiced |',
+      '| A `why` scene, right before the recap | error, a warning once voiced |',
+      '| The why scene is one sentence that ends on a question mark | error |',
+      `| The why scene is ${whyChars.min} to ${whyChars.max} characters, and shares at least two words with the hook's question (English) | warning |`,
+      `| The recap opens on an answer, not a question, and is ${recapChars.min} to ${recapChars.max} characters (English) | warning |`,
+      `| No sentence over ${sentenceWords} words, past the hook (English) | warning |`,
+      '| The subscribe scene says `brand.subscribeLine` word for word (English) | error, a warning once voiced |',
+      `| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max} (a warning once voiced) |`,
+      `| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`,
+    ]) {
+      expect(guide, row).toContain(row);
+    }
+    for (const setting of ['`brand.spokenName`', '`brand.hookLine`', '`brand.subscribeLine`', '`spokenSha256`']) expect(guide).toContain(setting);
+  });
+
+  it("asks for the channel's name, hook line and subscribe line as config/channel.json has them", () => {
     // The shipped config, not the test channel: the guide is written for the owner's channel.
     const {brand} = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {spokenName?: string; hookLine?: string; subscribeLine?: string}};
     expect(GUIDE3_CHANNEL, 'brand.spokenName, brand.hookLine or brand.subscribeLine changed: set GUIDE3_CHANNEL in src/llm/guide3.ts to them, then run npm run guide').toEqual({
@@ -71,21 +111,27 @@ describe('short3Guide', () => {
     expect(guide).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);
     expect(guide).toContain(`The channel's line, word for word: "${GUIDE3_CHANNEL.subscribeLine}"`);
     // Video 1 says them.
+    expect(GUIDE3_SERIES.hook.endsWith(` ${GUIDE3_CHANNEL.hookLine}`)).toBe(true);
     expect(GUIDE3_SERIES.subscribe).toBe(GUIDE3_CHANNEL.subscribeLine);
     expect(GUIDE3_SERIES.outro).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);
   });
 
-  it("shows video 1's lines as video 1 speaks them", () => {
-    const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
-    for (const [role, line] of Object.entries(GUIDE3_SERIES)) {
-      const scene = board.scenes.find((candidate) => candidate.role === role);
-      expect(scene && parseNarration(scene.narration.en).text, role).toBe(line);
-      expect(guide).toContain(`| \`${role}\` | ${line} |`);
+  it('quotes video 1 remade scene by scene, as its storyboard says it, and shows its hook and recap as it draws them', () => {
+    const board = remade();
+    expect(GUIDE3_FLOW.map((scene) => scene.id)).toEqual(board.scenes.map((scene) => scene.id));
+    for (const entry of GUIDE3_FLOW) {
+      const scene = board.scenes.find((candidate) => candidate.id === entry.id)!;
+      expect(scene.role, entry.id).toBe(entry.role);
+      expect(parseNarration(scene.narration.en).text, entry.id).toBe(entry.says);
+      expect(guide).toContain(`| \`${entry.id}\` | \`${entry.role}\` | ${entry.does} | ${entry.says} |`);
     }
+    for (const [role, line] of Object.entries(GUIDE3_SERIES)) expect(guide, role).toContain(`| \`${role}\` | ${line} |`);
+    expect(GUIDE3_HOOK).toEqual(board.scenes.find((scene) => scene.id === 'hook'));
+    expect(GUIDE3_RECAP).toEqual(board.scenes.find((scene) => scene.id === 'recap'));
   });
 
   it('shows scenes the schema takes, whose every cue is a marker of the narration', () => {
-    for (const scene of [GUIDE3_AGENDA, GUIDE3_RECAP, GUIDE3_CODE, GUIDE3_DIAGRAM]) {
+    for (const scene of [GUIDE3_HOOK, GUIDE3_RECAP, GUIDE3_AGENDA, GUIDE3_CODE, GUIDE3_DIAGRAM]) {
       expect(sceneV2Schema.safeParse(scene).success, scene.id).toBe(true);
       const markers = new Set(Object.keys(parseNarration(scene.narration.en).cues));
       const cued = cuedOf(scene.visual);
@@ -93,5 +139,7 @@ describe('short3Guide', () => {
       for (const {at} of cued) if (at !== '@start') expect(markers.has(at), `${scene.id}: ${at}`).toBe(true);
       expect(guide).toContain(JSON.stringify(scene, null, 2));
     }
+    // The example of the cards older storyboards have does not read the plan aloud either.
+    expect(parseNarration(GUIDE3_AGENDA.narration.en).text).not.toMatch(/parts|part one/i);
   });
 });
