@@ -64,6 +64,8 @@ describe('the YouTube text of a lesson', () => {
     expect(countTagCharacters(meta.tags)).toBeLessThanOrEqual(YOUTUBE_LIMITS.tagChars);
     expect(utf8Bytes(meta.description)).toBeLessThanOrEqual(YOUTUBE_LIMITS.descriptionBytes);
     expect(meta.description.match(/#\w+/g)!.length).toBeLessThanOrEqual(5);
+    // A lesson made of one Short twice (a trial) joins one episode: it says nothing of episodes.
+    expect(buildLessonMetadata({title: 'x', chapters, episodes: [1, 1, null]}, 'en').description).not.toContain('Episodes');
   });
 
   it('is what content/lessons.json can give a lesson: the YouTube text of a storyboard, per language', () => {

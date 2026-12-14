@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {ffmpegVerbose, ffprobeJson, run, FFMPEG} from '../audio/ffmpeg';
+import {DEFAULT_TIMEOUT_MS, ffmpegVerbose, ffprobeJson, run, FFMPEG} from '../audio/ffmpeg';
 import {DURATION_SECONDS, FPS, SAMPLE_RATE} from '../core/constants';
 import {FORMATS, longestLength, shortestLength, type VideoFormatId} from '../core/format';
 
@@ -134,12 +134,14 @@ export async function verifyShort(file: string, options: VerifyOptions = {}): Pr
   let integratedLufs: number | null = null;
   let truePeakDb: number | null = null;
   if (options.deep && audio && video) {
+    // Each pass reads the whole file. A Short's take seconds; a lesson of many minutes is given a second for each of its own.
+    const long = {timeoutMs: Math.max(DEFAULT_TIMEOUT_MS, totalSeconds * 1000)};
     // Decode every frame: catches a file whose headers claim more than it holds.
-    const decoded = await ffprobeJson<{streams: Array<{nb_read_frames?: string}>}>(['-select_streams', 'v:0', '-count_frames', '-show_entries', 'stream=nb_read_frames', file]);
+    const decoded = await ffprobeJson<{streams: Array<{nb_read_frames?: string}>}>(['-select_streams', 'v:0', '-count_frames', '-show_entries', 'stream=nb_read_frames', file], long);
     const decodedFrames = Number(decoded.streams[0]?.nb_read_frames ?? 0);
     check('decoded frames', decodedFrames === totalFrames, String(totalFrames), decodedFrames);
 
-    const {stderr} = await ffmpegVerbose(['-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-']);
+    const {stderr} = await ffmpegVerbose(['-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-'], long);
     const summary = stderr.slice(stderr.lastIndexOf('Summary:'));
     integratedLufs = Number(/I:\s*(-?[\d.]+) LUFS/.exec(summary)?.[1] ?? NaN);
     truePeakDb = Number(/Peak:\s*(-?[\d.]+) dBFS/.exec(summary)?.[1] ?? NaN);
@@ -152,7 +154,7 @@ export async function verifyShort(file: string, options: VerifyOptions = {}): Pr
     // This listens to the finished mix, where a music bed plays to the end whether or
     // not anyone is speaking, so it says nothing about the narration. The voice is
     // checked on its own before it is mixed: see voiceTrackProblem in src/tts/narrate.ts.
-    const silence = await run(FFMPEG, ['-hide_banner', '-nostdin', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'silencedetect=noise=-45dB:d=0.5', '-f', 'null', '-']);
+    const silence = await run(FFMPEG, ['-hide_banner', '-nostdin', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'silencedetect=noise=-45dB:d=0.5', '-f', 'null', '-'], undefined, long);
     const starts = [...silence.stderr.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Number(m[1]));
     const ends = [...silence.stderr.matchAll(/silence_end: (-?[\d.]+)/g)].map((m) => Number(m[1]));
     // The last silence is "trailing" when it runs to the end of the file; ffmpeg may or may not print its end.

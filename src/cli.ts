@@ -268,7 +268,7 @@ program
   .option('--frames <n>', 'with --format short3 or lesson: the frames planned for this video, which it must have exactly; left out, "frames" of the report.json beside the file', parseFrameCount)
   .action(async (file: string, options: {quick?: boolean; format: VideoFormatId; frames?: number}) => {
     // Said rather than ignored: a 59-second Short is held to its own 1770 frames whatever is asked.
-    if (options.format === 'short59' && options.frames !== undefined) throw new Error('--frames goes with --format short3 or lesson. A 59-second Short always has 1770 frames.');
+    if (options.format === 'short59' && options.frames !== undefined) throw new Error('--frames goes with --format short3. A 59-second Short always has 1770 frames. A lesson takes it too, with --format lesson.');
     const {formatReport, plannedFramesBeside, verifyShort} = await import('./render/verify');
     // A 3-minute Short is as long as its narration, so only its run knows its frames: asked for none, they are read
     // from the run's record beside the file, and when there is none it is said that the count was not held to a plan.

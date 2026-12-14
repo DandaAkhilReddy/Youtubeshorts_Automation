@@ -302,7 +302,7 @@ export function buildLessonMetadata(input: LessonMetadataInput, language: Langua
   const own = input.youtube;
   const title = shorten(cleanTitle(own?.title ?? '') || cleanTitle(`${input.title}: ${input.chapters.length} topics in one lesson`) || LAST_RESORT_TITLE, YOUTUBE_LIMITS.titleChars, codeUnits);
   const chapterLines = input.chapters.map((chapter) => `${chapterStamp(chapter.seconds)} ${cleanTitle(chapter.title)}`);
-  const episodes = (input.episodes ?? []).filter((episode): episode is number => episode !== null && Number.isInteger(episode) && episode > 0);
+  const episodes = [...new Set((input.episodes ?? []).filter((episode): episode is number => episode !== null && Number.isInteger(episode) && episode > 0))];
   const hashtags = cleanHashtags(own?.hashtags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.hashtags ?? []), '').slice(0, 5);
   const footer = [
     ['Chapters', ...chapterLines].join('\n'),
