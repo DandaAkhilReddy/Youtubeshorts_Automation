@@ -1580,7 +1580,7 @@
           {
             "at": "not",
             "do": "note",
-            "text": "3 servers, not 6 custom links",
+            "text": "3 servers, built once",
             "color": "green"
           }
         ]
@@ -1680,10 +1680,6 @@
           },
           {
             "at": "shared",
-            "do": "clear"
-          },
-          {
-            "at": "shared",
             "do": "broadcast",
             "from": "chat",
             "to": [
@@ -1706,31 +1702,31 @@
           },
           {
             "at": "protocol",
-            "do": "highlight",
-            "ids": [
-              "chat>sg",
-              "chat>srv",
-              "chat>sf",
-              "helper>sg",
-              "helper>srv",
-              "helper>sf"
-            ],
-            "color": "cyan"
-          },
-          {
-            "at": "protocol",
             "do": "note",
             "text": "protocol = an agreed way to talk",
             "color": "cyan"
           },
           {
             "at": "mcp",
-            "do": "pulse",
-            "ids": [
+            "do": "broadcast",
+            "from": "chat",
+            "to": [
               "sg",
               "srv",
               "sf"
-            ]
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "mcp",
+            "do": "broadcast",
+            "from": "helper",
+            "to": [
+              "sg",
+              "srv",
+              "sf"
+            ],
+            "color": "amber"
           },
           {
             "at": "full",
@@ -1884,7 +1880,7 @@
             "color": "blue"
           },
           {
-            "at": "servers",
+            "at": "switch",
             "do": "broadcast",
             "from": "helper",
             "to": [
@@ -1927,7 +1923,7 @@
         ]
       },
       "narration": {
-        "en": "Its {rules}rules are public, and {many}many AI apps speak it. {switch}Switch between them, and {servers}your servers {working}keep working."
+        "en": "Its {rules}rules are public, and {many}many AI apps speak it. {switch}Switch between them, and {working}your servers keep working."
       }
     },
     {
@@ -2256,7 +2252,7 @@
           "\"description\": \"Find one order\",",
           "\"inputSchema\": {\"type\":\"object\",",
           " \"properties\": {",
-          " \"order_number\": {\"type\":\"string\"}",
+          "  \"order_number\":{\"type\":\"string\"}",
           " }, \"required\": [\"order_number\"]}"
         ],
         "steps": [
@@ -3090,14 +3086,6 @@
         ],
         "steps": [
           {
-            "at": "@start",
-            "do": "highlight",
-            "ids": [
-              "chat>srv"
-            ],
-            "color": "cyan"
-          },
-          {
             "at": "wrote",
             "do": "hide",
             "ids": [
@@ -3152,19 +3140,11 @@
             "outcome": "ok"
           },
           {
-            "at": "that",
+            "at": "built",
             "do": "pulse",
             "ids": [
               "srv"
             ]
-          },
-          {
-            "at": "built",
-            "do": "highlight",
-            "ids": [
-              "srv"
-            ],
-            "color": "cyan"
           },
           {
             "at": "helper",
@@ -3179,14 +3159,6 @@
             "ids": [
               "helper>srv"
             ]
-          },
-          {
-            "at": "too",
-            "do": "highlight",
-            "ids": [
-              "helper>srv"
-            ],
-            "color": "cyan"
           },
           {
             "at": "dot",
@@ -3205,15 +3177,17 @@
           },
           {
             "at": "mcp",
-            "do": "pulse",
+            "do": "highlight",
             "ids": [
-              "srv"
-            ]
+              "chat>srv",
+              "helper>srv"
+            ],
+            "color": "cyan"
           }
         ]
       },
       "narration": {
-        "en": "{wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. {that}That server is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP."
+        "en": "{wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. That server {that}is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP."
       }
     },
     {
