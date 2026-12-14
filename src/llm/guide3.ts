@@ -9,6 +9,7 @@
  * pointed at here. The numbers come from the template's rules and the schemas, so they cannot drift from them.
  */
 import {z} from 'zod';
+import type {SpokenBrand} from '../core/brand';
 import {FORMATS} from '../core/format';
 import {LANGUAGE_INFO} from '../core/languages';
 import {
@@ -120,6 +121,13 @@ export const GUIDE3_DIAGRAM: SceneV2 = {
 };
 
 /**
+ * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
+ * (`brand.spokenName`, `brand.subscribeLine`): the lines the guide asks for. tests/llm/guide3.test.ts fails when the
+ * config says otherwise.
+ */
+export const GUIDE3_CHANNEL = {spokenName: 'Doctor Agent Chains', subscribeLine: 'If this is helping, tap subscribe.'} as const satisfies Required<SpokenBrand>;
+
+/**
  * The opening and ending of video 1, What Is MCP? (content/shorts3/what-is-mcp.json), as it is spoken: the series'
  * example of each of its lines, by the role of the scene that says it.
  */
@@ -139,18 +147,19 @@ export const GUIDE3_SERIES = {
 function seriesChapter(): string {
   const {hookQuestionWords, nextChars, outroSeconds} = SHORT3_RULES.series;
   const {warning, error} = nextChars;
+  const {spokenName, subscribeLine} = GUIDE3_CHANNEL;
   const line = (role: keyof typeof GUIDE3_SERIES): string => `| \`${role}\` | ${GUIDE3_SERIES[role]} |`;
   return `## 4. The series: one opening, one ending
 
-Every 3-minute Short opens and ends the same way, so that the three videos of a day read as one series and each ending makes the viewer curious about the next. The channel's name as the voice says it and its subscribe line are settings: \`brand.spokenName\` and \`brand.subscribeLine\` in \`config/channel.json\`. A channel that has either is a series, and \`validate --format short3\` holds every storyboard to this section, as \`stills\` and \`produce\` do before they draw or spend anything. Video 1, \`content/shorts3/what-is-mcp.json\`, is the model.
+Every 3-minute Short opens and ends the same way, so that the three videos of a day read as one series and each ending makes the viewer curious about the next. The channel's name as the voice says it and its subscribe line are settings: \`brand.spokenName\` and \`brand.subscribeLine\` in \`config/channel.json\`. A channel that has either is a series, and \`validate --format short3\` holds every storyboard to the checks the last table of this section lists, as \`stills\` and \`produce\` do before they draw or spend anything. The rest of the template (how long the hook and the agenda are, the open question's one to eight words, the next topic's 22 characters) is for the writer to keep. Video 1, \`content/shorts3/what-is-mcp.json\`, is the model.
 
 | Scene | How long | What it says |
 |---|---|---|
 | \`hook\` | 8 to 10 s: 115 to 140 spoken characters | Three sentences: "Why can [the running example] [what already works], but [not / never] [what today's video closes]? [The cause, six words or fewer.] [Today's concept named as the answer, six words or fewer.]" |
 | \`agenda\` | about 5.5 s | "Three parts: [part one], [part two], and [part three]." |
-| \`subscribe\` | the line | The channel's line, word for word: "${GUIDE3_SERIES.subscribe}" |
+| \`subscribe\` | the line | The channel's line, word for word: "${subscribeLine}" |
 | \`next\` | 4 to 5 s: ${warning.min} to ${warning.max} spoken characters | "[What the running example just did, and the twist the next episode explains.] [The open question, one to eight words]?" |
-| \`outro\` | ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card | "Next episode: [the next topic, at most 22 characters]. Subscribe to Doctor Agent Chains to follow the series." After the last video of a lesson: "Next lesson: [the next lesson's title]. Subscribe to Doctor Agent Chains to follow the series." |
+| \`outro\` | ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card | "Next episode: [the next topic, at most 22 characters]. Subscribe to ${spokenName} to follow the series." After the last video of a lesson: "Next lesson: [the next lesson's title]. Subscribe to ${spokenName} to follow the series." |
 
 Video 1 says, with its cue markers left out:
 
@@ -162,25 +171,26 @@ ${line('subscribe')}
 ${line('next')}
 ${line('outro')}
 
-- **The hook asks back the open question.** Its first sentence is a question of at most ${hookQuestionWords} words: the one the \`next\` scene of the episode before left open, asked as if for the first time. Never open with "last time", a greeting or a welcome, the channel's name or an episode number: a viewer who comes from the feed must never feel behind.
+- **The hook asks back the open question.** Its first sentence is a question of at most ${hookQuestionWords} words: the one the \`next\` scene of the episode before left open, asked as if for the first time. Never open with "last time", a greeting or a welcome, the channel's name or an episode number, even after whom it speaks to ("Guys, last time..."): a viewer who comes from the feed must never feel behind. Words of the running example are its own: "Why can episode one of your show stream at once...?" opens on the question.
 - **The next scene is the open loop.** What the running example just did, the twist the next episode explains, and a short question to end on. It ends on a question mark, and the next video's hook asks it back.
-- **The outro says what comes next, then asks to subscribe** to the channel by the name the voice says: "Doctor Agent Chains", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
+- **The outro says what comes next, then asks to subscribe** to the channel by the name the voice says: "${spokenName}", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
 - **In Hindi and Telugu** the narrator says these lines in their own words, and the channel's name as it is, in Latin letters.
 
 What \`validate --format short3\` checks of it:
 
 | Check | Level |
 |---|---|
+| The hook's first sentence is a question: it ends on a question mark | error |
 | The hook's first sentence has at most ${hookQuestionWords} words (English) | warning |
-| The hook does not open with a greeting, the episode before ("last time", "in the last episode"), the channel's name or an episode number | error |
+| The hook does not open with a greeting, the episode before ("last time", "in the last episode"), the channel's name or an episode number; the name counts anywhere in the first sentence | error |
 | The subscribe scene says \`brand.subscribeLine\` word for word (English) | warning |
 | The next scene ends on a question mark | error |
 | The next scene is ${warning.min} to ${warning.max} spoken characters | warning; an error under ${error.min} or over ${error.max} (a warning once the narration is voiced) |
 | The outro starts with "Next episode:" or "Next lesson:" (English) | error |
-| The outro says "Subscribe to" and \`brand.spokenName\` (English); in Hindi and Telugu, it says \`brand.spokenName\` | error |
+| The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error |
 | The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |
 
-Hindi and Telugu are checked for what does not hang on English words: the opening (the English words code-mixed narration uses, and a few plain words of their own), the channel's name, and the next scene's question mark and length.
+Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and its opening (the English words code-mixed narration uses, and a few plain words of their own), the channel's name, the next scene's question mark and length, and how long the outro is.
 
 `;
 }
@@ -269,7 +279,7 @@ Rules of the order:
 - Every \`teach\` scene names its \`part\`. The \`subscribe\` scene may name one, to keep that part's picture on the board. No other role may.
 - Parts are taught in the order of \`parts\`, each in one unbroken run of scenes, each by at least one \`teach\` scene.
 - There is exactly one \`subscribe\` scene, and it is among the \`teach\` scenes.
-- **The first sentence of the hook** ends in a question mark, or has a word for a failure (crash, fails, wrong, never, can't and the like). When unsure, ask a question. In the series it is the question itself (section 4).
+- **The first sentence of the hook** ends in a question mark, or has a word for a failure (crash, fails, wrong, never, can't and the like). When unsure, ask a question. In a series it is a question (section 4).
 - **The outro's picture is not seen.** The full subscribe card comes on the outro's first word and stays to the last frame; the picture under it is cleared. Do not put anything the viewer has to read in the outro's picture. Give it a step at \`"@start"\` all the same.
 - A small subscribe button is tapped in the strip under the picture during the \`subscribe\` scene. The picture stays.
 
@@ -392,7 +402,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Scenes are in the template's order: hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro.
 - [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run.
 - [ ] The hook's first sentence is a question or names a failure.
-- [ ] The series' lines follow section 4: a hook that asks its question in ${SHORT3_RULES.series.hookQuestionWords} words or fewer and opens on nothing else; the channel's subscribe line; a next scene of ${SHORT3_RULES.series.nextChars.warning.min} to ${SHORT3_RULES.series.nextChars.warning.max} characters that ends on a question mark; an outro that starts "Next episode:" or "Next lesson:" and ends "Subscribe to Doctor Agent Chains to follow the series."
+- [ ] The series' lines follow section 4: a hook whose first sentence is its question, in ${SHORT3_RULES.series.hookQuestionWords} words or fewer, and opens on nothing else; the channel's subscribe line; a next scene of ${SHORT3_RULES.series.nextChars.warning.min} to ${SHORT3_RULES.series.nextChars.warning.max} characters that ends on a question mark; an outro that starts "Next episode:" or "Next lesson:" and ends "Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series."
 - [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}; the outro is spoken for ${minOutroSeconds} s or more.
 - [ ] Every scene has a step at \`"@start"\` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a \`show\`.

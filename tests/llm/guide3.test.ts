@@ -9,7 +9,7 @@ import {parseNarration} from '../../src/core/narration';
 import {SCENE_ROLES, VISUAL_V2_TYPES, codeStepSchema, cuedOf, sceneV2Schema, storyboardV2Schema} from '../../src/core/storyboard';
 import {SHORT3_RULES} from '../../src/core/validate';
 import {storyboardGuide} from '../../src/llm/guide';
-import {GUIDE3_AGENDA, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_RECAP, GUIDE3_SERIES, short3Guide} from '../../src/llm/guide3';
+import {GUIDE3_AGENDA, GUIDE3_CHANNEL, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_RECAP, GUIDE3_SERIES, short3Guide} from '../../src/llm/guide3';
 import {GUIDE3_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {useTestChannel} from '../pipeline/project';
 
@@ -52,11 +52,26 @@ describe('short3Guide', () => {
     expect(guide).toContain('## 4. The series: one opening, one ending');
     const {hookQuestionWords, nextChars, outroSeconds} = SHORT3_RULES.series;
     expect(guide).toContain(`a question of at most ${hookQuestionWords} words`);
+    expect(guide).toContain("| The hook's first sentence is a question: it ends on a question mark | error |");
     expect(guide).toContain(`| The hook's first sentence has at most ${hookQuestionWords} words (English) | warning |`);
     expect(guide).toContain(`| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max}`);
     expect(guide).toContain(`| \`outro\` | ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card |`);
     expect(guide).toContain(`| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`);
     for (const setting of ['`brand.spokenName`', '`brand.subscribeLine`']) expect(guide).toContain(setting);
+  });
+
+  it("asks for the channel's name and subscribe line as config/channel.json has them", () => {
+    // The shipped config, not the test channel: the guide is written for the owner's channel.
+    const {brand} = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {spokenName?: string; subscribeLine?: string}};
+    expect(GUIDE3_CHANNEL, 'brand.spokenName or brand.subscribeLine changed: set GUIDE3_CHANNEL in src/llm/guide3.ts to them, then run npm run guide').toEqual({
+      spokenName: brand.spokenName,
+      subscribeLine: brand.subscribeLine,
+    });
+    expect(guide).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);
+    expect(guide).toContain(`The channel's line, word for word: "${GUIDE3_CHANNEL.subscribeLine}"`);
+    // Video 1 says them.
+    expect(GUIDE3_SERIES.subscribe).toBe(GUIDE3_CHANNEL.subscribeLine);
+    expect(GUIDE3_SERIES.outro).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);
   });
 
   it("shows video 1's lines as video 1 speaks them", () => {

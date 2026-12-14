@@ -749,8 +749,8 @@ export function firstSentence(text: string): string {
   return text.trim();
 }
 
-/** Text that ends on a question mark, with whatever closing quote or bracket after it. */
-const ENDS_ON_A_QUESTION = /[?\uFF1F]["'\u2019\u201D)\]]*$/u;
+/** Text that ends on a question mark, with an exclamation mark ("How?!") or a closing quote or bracket after it. */
+const ENDS_ON_A_QUESTION = /[?\uFF1F][!\uFF01]*["'\u2019\u201D)\]]*$/u;
 
 /**
  * Whether a sentence opens a video on a stake: it asks a question, or it names a failure, which is to say it has a
@@ -779,60 +779,135 @@ const NOT_AFTER_A_LETTER = '(?<![\\p{Script=Latin}\\p{N}])';
 const NOT_BEFORE_A_LETTER = '(?![\\p{Script=Latin}\\p{N}])';
 const latinWords = (pattern: string): string => `${NOT_AFTER_A_LETTER}(?:${pattern})${NOT_BEFORE_A_LETTER}`;
 
-const NUMBERS = '\\p{Nd}+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve';
-const ORDINALS = '\\p{Nd}+(?:st|nd|rd|th)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth';
+/**
+ * Where a word of a hook's opening ends: no Latin letter, digit or vowel sign follows it, and no hyphen that joins it to
+ * another word ("Part two-phase"). An ending of another script joined to it may follow ("episodeमें", "వీడియోలో"), but
+ * a word never ends inside a syllable ("पिछली बार" is not the start of "पिछली बारिश").
+ */
+const WORD_END = '(?![\\p{Script=Latin}\\p{N}\\p{M}]|-[\\p{L}\\p{N}])';
+/**
+ * Where a phrase ends: the end of the opening, a mark that ends a phrase or a closing quote or bracket, but no hyphen that
+ * joins a word ("Hi-fi").
+ */
+const PAUSE = '\\s*(?:$|[,!.?:;\\u0964\\u2013\\u2014"\'\\u2019\\u201D)\\]]|-(?![\\p{L}\\p{N}]))';
+
+/** Whom a hook may speak to before it says anything: "Guys,", "Friends,", "दोस्तों,", "ఫ్రెండ్స్,". */
+const VOCATIVES = ['everyone', 'everybody', 'friends', 'guys', 'folks', "y['\\u2019]?all", 'दोस्तों', 'दोस्तो', 'मित्रों', 'साथियों', 'ఫ్రెండ్స్', 'మిత్రులారా'];
 
 /**
- * What a hook may not open with, in English words, which code-mixed Hindi and Telugu narration uses too, each looked
- * for in the opening of the hook (`openingOf`). A greeting or a welcome, as its first word ("Hey everyone", but not
- * "Why does your welcome email" or "Hello world apps"). The episode before, which a viewer from the feed has not seen:
- * "Last time", "Previously" as its first word, the last episode or lesson, and "in the last video" ("Remember the last
- * time your app crashed" and "the previous video segment" are no episode). And an episode's number ("Episode two",
- * "the 3rd episode", "एपिसोड 2").
+ * Words a hook may start on before it says anything, which its opening leaves out with an opening quote or bracket
+ * before them: "So,", "Okay,", "Oh", "Well", whom it speaks to ("Guys,", "Okay everyone,"), and a few plain words of
+ * Hindi and Telugu that do the same.
+ */
+const LEAD_INS = [
+  ...['so', 'and', 'now', 'ok', 'okay', 'well', 'alright', 'all\\s+right', 'right', 'oh', 'but', 'hm+', 'um+', 'uh+'],
+  ...VOCATIVES,
+  // "So", "okay", "come on", "remember?".
+  ...['तो', 'अच्छा', 'चलो', 'ओके', 'याद\\s+है', 'याद\\s+करो', 'याद\\s+कीजिए'],
+  // "So", "okay", "then", "remember?".
+  ...['సో', 'సరే', 'ఓకే', 'అయితే', 'మరి', 'గుర్తుందా'],
+];
+const LEADING = new RegExp(`^["'\\u2018\\u201C(\\[]*\\s*(?:(?:${LEAD_INS.join('|')})${WORD_END}[,!]?\\s+)*`, 'iu');
+
+/** A number as narration says it, in English, Hindi or Telugu: "2", "two", "दो", "రెండు". */
+const NUMBERS = [
+  ...['\\p{Nd}+', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],
+  ...['एक', 'दो', 'तीन', 'चार', 'पांच', 'पाँच', 'छह', 'छः', 'सात', 'आठ', 'नौ', 'दस'],
+  ...['ఒకటి', 'రెండు', 'మూడు', 'నాలుగు', 'ఐదు', 'ఆరు', 'ఏడు', 'ఎనిమిది', 'తొమ్మిది', 'పది'],
+].join('|');
+/** A place in an order: "3rd", "second", "दूसरे", "రెండో". */
+const ORDINALS = [
+  ...['\\p{Nd}+(?:st|nd|rd|th)', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'],
+  ...['पहले', 'पहला', 'पहली', 'दूसरे', 'दूसरा', 'दूसरी', 'तीसरे', 'तीसरा', 'तीसरी', 'चौथे', 'चौथा', 'चौथी'],
+  ...['మొదటి', 'రెండో', 'రెండవ', 'మూడో', 'మూడవ', 'నాలుగో', 'నాలుగవ'],
+].join('|');
+/** What a series is made of, as a viewer looks back at it: "episode", "video", "एपिसोड", "వీడియో". */
+const EPISODES = ['episode', 'lesson', 'video', 'एपिसोड', 'वीडियो', 'ఎపిసోడ్', 'వీడియో'].join('|');
+/** What a series is made of, as it is numbered: an episode, and a part or a chapter too ("Part two", "పార్ట్ 2", not "First part of the request"). */
+const NUMBERED = [EPISODES, 'part', 'chapter', 'पार्ट', 'పార్ట్'].join('|');
+/** The one before: "last", "previous". */
+const LAST = '(?:very\\s+)?(?:last|previous|earlier|prior)';
+/**
+ * The last episode, lesson or video, after "in", "on" or "from", or on its own: "in the last episode", "in last
+ * video", "last video" ("At the last video frame" and "After the last episode aired" are no look back).
+ */
+const LAST_EPISODE = `(?:(?:in|on|from)\\s+(?:(?:the|our|my|this|that)\\s+)?)?${LAST}\\s+(?:${EPISODES})s?`;
+/** "Hi" or "Welcome" greets before a pause or whom it greets ("Hi everyone", "Hey,", "Welcome back"), not in "Welcome emails" or "Hey Siri". */
+const GREETED = `(?=${PAUSE}|\\s+(?:back|again|aboard|to|and|there|all|${VOCATIVES.join('|')})${WORD_END})`;
+
+/**
+ * What a hook may not open with, each looked for at the start of its opening (`openingOf`), after the words it may
+ * start on before it says anything. A question that opens on its running example ("Why can the last episode of your
+ * show load at once ...?") opens with none of them, whatever words it has after.
+ *
+ * A greeting or a welcome ("Hey everyone", "Welcome back", "नमस्ते", "హలో"). The episode before, which a viewer from
+ * the feed has not seen: "Last time", "Previously,", the last episode, lesson or video, yesterday's video, and the
+ * narrator's look back ("We asked last time", "हमने पिछली बार", "మనం గత సారి"). And an episode's number ("Episode two",
+ * "In our 3rd episode", "Part two", "एपिसोड दो", "రెండో episode"). The English words count in every language, as
+ * code-mixed Hindi and Telugu narration uses them, and so do a few plain words of Hindi and Telugu: a hook that greets
+ * or looks back in other words is not caught here, and is still read by a person.
  */
 const OPENERS: ReadonlyArray<{what: string; pattern: RegExp}> = [
-  {what: 'a greeting', pattern: new RegExp(`^(?:hi|hello(?![\\s,]+world)|hey|hiya|howdy|greetings|welcome|good (?:morning|afternoon|evening)|namaste|namaskar(?:am)?)${NOT_BEFORE_A_LETTER}`, 'iu')},
+  // Words that greet before a pause or whom they greet, and words that only greet.
+  {what: 'a greeting', pattern: new RegExp(`^(?:hi|hello|hey|welcome|good\\s+(?:morning|afternoon|evening))${GREETED}|^(?:hiya|howdy|greetings|namaste|namaskar(?:am)?)${WORD_END}`, 'iu')},
+  // "Namaste", "namaskar", "hello", "hi", "welcome", "you are welcome (again)".
+  {what: 'a greeting', pattern: new RegExp(`^(?:नमस्ते|नमस्कार|हेलो|हैलो|हाय|वेलकम|(?:आपका|आप\\s+सबका|आप\\s+सभी\\s+का)\\s+(?:फिर\\s+से\\s+)?स्वागत|स्वागत)${WORD_END}`, 'iu')},
+  // "Namaskaram", "namaste", "hello", "hi", "welcome", "welcome to you".
+  {what: 'a greeting', pattern: new RegExp(`^(?:నమస్కారం|నమస్కారాలు|నమస్తే|హలో|హాయ్|వెల్\\u200C?కమ్|(?:మీకు\\s+)?స్వాగతం)${WORD_END}`, 'iu')},
   {
     what: 'the episode before',
     pattern: new RegExp(
-      `^previously${NOT_BEFORE_A_LETTER}|(?<!\\bthe\\s+)${latinWords('last time')}|${latinWords('(?:last|previous|earlier) (?:episode|lesson)')}|${latinWords('(?:in|from|on) (?:the|our|my|this) (?:last|previous|earlier) video')}`,
+      [
+        // "Last time", "Remember last time", but not "Remember the last time your app crashed" or "After last time's outage".
+        `^(?:(?:remember|recall),?\\s+)?last\\s+time${WORD_END}`,
+        // "Previously,", "Previously on", "Earlier, we": not "Previously cached pages".
+        `^previously(?=${PAUSE}|\\s+(?:on|in|we|I|you|here)${WORD_END})`,
+        `^earlier(?=,?\\s+(?:on|we|I)${WORD_END})`,
+        // "In the last episode", "Remember the previous lesson", "Our last video", "Last video,": not "The last video you watched".
+        `^(?:(?:remember|recall),?\\s+(?:(?:the|our|my|that)\\s+)?|(?:our|my)\\s+)?${LAST_EPISODE}${WORD_END}`,
+        // "In yesterday's video", "Yesterday we asked": not "Yesterday's backup".
+        `^(?:(?:in|from|on)\\s+)?yesterday['\\u2019]s\\s+(?:${EPISODES}|question)s?${WORD_END}`,
+        `^yesterday,?\\s+(?:we|I)${WORD_END}`,
+        // The narrator's look back: "We asked last time", "As I said in the last episode", "As we saw previously,". Not
+        // "We cache the last time a user logged in" or "We store your previously cached pages".
+        `^(?:(?:as|like)\\s+)?(?:we|I)(?:\\s+[\\p{L}'\\u2019]+){0,3}?\\s+(?<!\\bthe\\s+)(?:last\\s+time|${LAST_EPISODE}|previously(?=${PAUSE}))${WORD_END}`,
+      ].join('|'),
       'iu',
     ),
   },
-  {what: 'an episode number', pattern: new RegExp(`${latinWords(`(?:episode|एपिसोड|ఎపిసోడ్)\\s*(?:#\\s*)?(?:${NUMBERS})`)}|${latinWords(`(?:${ORDINALS})\\s+episode`)}`, 'iu')},
+  {
+    what: 'the episode before',
+    pattern: new RegExp(
+      [
+        // "Last time" and the last episode or video, on their own or after "we" or "I"; "yesterday's video".
+        `^(?:(?:जैसा\\s+)?(?:हमने|हम|मैंने)(?:\\s+\\S+){0,2}?\\s+)?(?:पिछली|पिछले|पिछला|लास्ट)\\s*(?:बार|टाइम|time|(?:${EPISODES})s?)${WORD_END}`,
+        `^कल\\s+(?:के|की|का|वाले|वाली)\\s+(?:${EPISODES})${WORD_END}`,
+        // The same, with "last time" said four ways, with and without the space.
+        `^(?:(?:మనం|మేము|నేను)(?:\\s+\\S+){0,2}?\\s+)?(?:గత|పోయిన|క్రితం|లాస్ట్)\\s*(?:సారి|టైమ్|టైం|time|(?:${EPISODES})s?)${WORD_END}`,
+        `^నిన్నటి\\s*(?:${EPISODES})${WORD_END}`,
+      ].join('|'),
+      'iu',
+    ),
+  },
+  {
+    what: 'an episode number',
+    pattern: new RegExp(
+      `^(?:(?:in|from|on|for|of|this\\s+is|it['\\u2019]s|here['\\u2019]s)\\s+(?:(?:the|our|my|this|today['\\u2019]s)\\s+)?|(?:our|my|today['\\u2019]s)\\s+)?(?:(?:${NUMBERED}|ep\\.?)\\s*(?:#|no\\.?|number)?\\s*(?:${NUMBERS})|(?:${ORDINALS})\\s+(?:${EPISODES}))${WORD_END}`,
+      'iu',
+    ),
+  },
 ];
 
-/**
- * The same in a few plain words of Hindi and Telugu, as `FAILURE_WORDS_NATIVE` knows a few: a hook that greets or looks
- * back in other words of its own is not caught here, and is still read by a person.
- */
-const OPENERS_NATIVE: Partial<Record<Language, ReadonlyArray<{what: string; words: readonly string[]}>>> = {
-  hi: [
-    // "Namaste", "namaskar", "welcome".
-    {what: 'a greeting', words: ['नमस्ते', 'नमस्कार', 'स्वागत']},
-    // "Last time"; the last episode or video.
-    {what: 'the episode before', words: ['पिछली बार', 'पिछले episode', 'पिछले एपिसोड', 'पिछले video', 'पिछले वीडियो']},
-  ],
-  te: [
-    // "Namaskaram", "namaste", "welcome".
-    {what: 'a greeting', words: ['నమస్కారం', 'నమస్తే', 'స్వాగతం']},
-    // "Last time", said two ways, with and without the space; the last episode or video.
-    {what: 'the episode before', words: ['గత సారి', 'గతసారి', 'పోయిన సారి', 'పోయినసారి', 'గత episode', 'గత ఎపిసోడ్', 'గత video', 'గత వీడియో']},
-  ],
-};
-
-/** The most words of a hook's first sentence that are its opening. */
-const OPENING_WORDS = 5;
-/** Words a sentence may start on before it says anything: "So, last time", "Okay, welcome back", "Oh hi". */
-const FILLERS = /^(?:(?:so|and|now|ok|okay|well|alright|right|oh)(?![\p{Script=Latin}\p{N}])[,!]?\s+)+/iu;
+/** The most words of a hook's first sentence that are its opening: as many as the longest thing it may not open with. */
+const OPENING_WORDS = 8;
 
 /**
- * The words a hook opens with: those of its first sentence, after a word it may start on before it says anything
- * ("So,"), up to the first comma, colon, semicolon or dash, and five at most.
+ * The words a hook opens with: those of its first sentence after an opening quote and the words it may start on before
+ * it says anything ("So,", "Guys,", "Okay everyone,"), eight at most. What a hook may not open with is looked for at
+ * their start.
  */
 export function openingOf(sentence: string): string {
-  const clause = sentence.trim().replace(FILLERS, '').split(/[,;:\u2013\u2014]|\s-\s/u)[0] ?? '';
-  return clause.trim().split(/\s+/u).slice(0, OPENING_WORDS).join(' ');
+  return sentence.trim().replace(LEADING, '').split(/\s+/u).slice(0, OPENING_WORDS).join(' ');
 }
 
 /** Titles a voice says in full that are often written short: the spoken name "Doctor Agent Chains" is written "Dr. AgentChains". */
@@ -864,17 +939,18 @@ const listed = (things: readonly string[]): string => (things.length < 2 ? thing
 
 /**
  * The opening and ending every 3-minute Short of a series shares, in one language (`SpokenBrand` in src/core/brand.ts;
- * the template is the owner's, and docs/STORYBOARD_GUIDE_3MIN.md gives it): a hook that asks its question at once and
- * never greets, looks back at the episode before, or names the channel or an episode; the channel's subscribe line; a
- * next scene that ends on the open question the next video's hook asks back; and an outro that says what comes next and
- * asks to subscribe to the channel by the name the voice says. How long the outro is spoken for goes by the estimate,
- * and is checked with the others that do, in `checkShort3Narration`.
+ * the template is the owner's, and docs/STORYBOARD_GUIDE_3MIN.md gives it): a hook whose first sentence is its question,
+ * the one the next scene of the episode before left open, and that never opens with a greeting, the episode before, the
+ * channel's name or an episode's number; the channel's subscribe line; a next scene that ends on the open question the
+ * next video's hook asks back; and an outro that says what comes next and asks to subscribe to the channel by the name
+ * the voice says. How long the outro is spoken for goes by the estimate, and is checked with the others that do, in
+ * `checkShort3Narration`.
  *
  * Hindi and Telugu narration says these lines in words of its own, so there only what does not hang on English words
- * is checked: the opening, in the English words code-mixed narration uses and a few plain words of its own; the
- * channel's name, which every language writes in Latin letters as the voice says it; and the next scene, by its
- * question mark and its length. The number of words in the hook's question, the subscribe line and the words the
- * outro begins with ("Subscribe to") are English, and are checked in English only.
+ * is checked: the hook's question mark and its opening, in the English words code-mixed narration uses and a few plain
+ * words of its own; the channel's name, which every language writes in Latin letters as the voice says it; and the next
+ * scene, by its question mark and its length. The number of words in the hook's question, the subscribe line and the
+ * words the outro begins with ("Next episode:", "Subscribe to") are English, and are checked in English only.
  *
  * What is wrong with the text is an error whether or not it is voiced, as the opening sentence is. Only the length of
  * the next scene, a budget like that of the whole narration, is a warning for a narration voiced already (`level`).
@@ -895,6 +971,10 @@ function checkSeries(
   const hook = indexOf('hook');
   if (hook >= 0) {
     const first = firstSentence(spoken[hook]!);
+    // The question the next scene of the episode before left open, asked back: a question mark in every language.
+    if (!ENDS_ON_A_QUESTION.test(first)) {
+      add('error', where(hook), `the hook opens with "${first}", which is not a question. Every video of the series opens on its question, the one the next scene of the episode before left open, asked as if for the first time: ${HOOK_QUESTION}`);
+    }
     // A sentence of Hindi has more words than its English (postpositions and auxiliaries are words of their own), and
     // one of Telugu fewer (they are joined to the word before): the count is an English one.
     const words = first.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
@@ -906,10 +986,6 @@ function checkSeries(
     for (const {what, pattern} of OPENERS) {
       const match = pattern.exec(opening);
       if (match && !found.has(what)) found.set(what, match[0]);
-    }
-    for (const {what, words: native} of OPENERS_NATIVE[language] ?? []) {
-      const word = native.find((candidate) => opening.toLowerCase().includes(candidate.toLowerCase()));
-      if (word !== undefined && !found.has(what)) found.set(what, word);
     }
     // The channel's name counts anywhere in the first sentence: it has no other meaning there.
     const name = series.spokenName === undefined ? null : writtenName(series.spokenName).exec(first);
@@ -959,7 +1035,8 @@ function checkSeries(
     const name = series.spokenName;
     if (name !== undefined) {
       if (english) {
-        if (!new RegExp(latinWords(`subscribe\\s+to\\s+${saidName(name)}`), 'iu').test(text)) {
+        // The name may be in quotes, which the voice does not say: "Subscribe to “Doctor Agent Chains” to follow the series."
+        if (!new RegExp(latinWords(`subscribe\\s+to\\s+["'\\u2018\\u201C]?${saidName(name)}["'\\u2019\\u201D]?`), 'iu').test(text)) {
           // The name written another way ("Dr. AgentChains") is what the spoken name is there to keep the voice from misreading.
           const written = writtenName(name).exec(text)?.[0];
           const misread = written !== undefined && !new RegExp(`^${saidName(name)}$`, 'iu').test(written);
@@ -1022,8 +1099,8 @@ const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${(secon
  * What the narration of a 3-minute Short is held to, in one language: its budget of characters, a video estimated
  * inside the format, an opening sentence that is a question or names a failure, the subscribe line at its time, an
  * outro long enough for its animation, and a picture that never stands still for long. And for a channel that is a
- * series (`series` in `CheckOptions`), the opening and ending its videos share (`checkSeries`), and an outro as long
- * as theirs.
+ * series (`series` in `CheckOptions`), the opening and ending its videos share (`checkSeries`), whose opening sentence
+ * is a question and not only a stake, and an outro as long as theirs.
  *
  * All of it but the opening sentence goes by an estimate, at the pace of the voice that reads the language. So for a
  * narration voiced already, whose take and not the estimate says when things happen, each is a warning (`voiced`).
@@ -1055,15 +1132,16 @@ function checkShort3Narration(
   if (characters < min) add(level, where, `${budget} Add about ${min - characters}.${sinceVoiced}`);
   else if (characters > max) add(level, where, `${budget} Cut about ${characters - max}.${sinceVoiced}`);
 
+  const series = isSeries(options.series) ? options.series : undefined;
   const first = firstSentence(spoken[0]!);
-  if (!opensOnAStake(first, language)) {
+  // A series holds its hook to more: its first sentence is a question (`checkSeries`), which is always a stake.
+  if (series === undefined && !opensOnAStake(first, language)) {
     add(
       'error',
       `scenes[0].narration.${language}`,
       `the video opens with "${first}", which neither asks a question nor names a failure. Open on the question a viewer would ask ("Why can't your AI app just use your tools?"), or on what goes wrong without the idea.`,
     );
   }
-  const series = isSeries(options.series) ? options.series : undefined;
   if (series) checkSeries(storyboard, language, spoken, series, {level, since: sinceVoiced}, add);
 
   const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pace) + format.tailSeconds;
@@ -1100,10 +1178,13 @@ function checkShort3Narration(
     const said = Math.round(close * 10) / 10;
     if (said < shortest || said > longest) {
       const off = Math.max(1, Math.ceil((said < shortest ? shortest - close : close - longest) * LANGUAGE_INFO[language].charsPerSecond * pace));
+      const line = `"Next episode: [the next topic]. Subscribe to ${series.spokenName ?? '[the channel]'} to follow the series."`;
+      // Hindi and Telugu say the line in the narrator's words, with the channel's name as it is.
+      const says = language === 'en' ? line : `the narrator's own words for ${line}`;
       add(
         'warning',
         `scenes[${outro}].narration.${language}`,
-        `the outro is spoken in ${said.toFixed(1)}s (${estimated}); the series' outro takes ${shortest} to ${longest}s, over the full subscribe card: "Next episode: [the next topic]. Subscribe to ${series.spokenName ?? '[the channel]'} to follow the series." ${said < shortest ? 'Add' : 'Cut'} about ${off} characters.`,
+        `the outro is spoken in ${said.toFixed(1)}s (${estimated}); the series' outro takes ${shortest} to ${longest}s, over the full subscribe card: ${says} ${said < shortest ? 'Add' : 'Cut'} about ${off} characters.${sinceVoiced}`,
       );
     }
   }

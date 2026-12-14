@@ -104,19 +104,57 @@ describe('the hook', () => {
     expect(at(check(hindi, {pace: () => 1}), path('hook', 'hi'))).toEqual([]);
   });
 
+  it('asks its question in its first sentence, in every language: an error, voiced or not, in place of the stake the template takes', () => {
+    const QUESTION = (first: string): string =>
+      `error: the hook opens with "${first}", which is not a question. Every video of the series opens on its question, the one the next scene of the episode before left open, asked as if for the first time: "Why can [the running example] [what already works], but not [what today's video closes]?"`;
+    // A failure is a stake the template of a 3-minute Short takes, but the series asks back a question.
+    const failure = 'Your AI chat app cannot find order forty two in your database.';
+    for (const voiced of [false, true]) expect(at(check(hooked(failure), {voiced: () => voiced}), path('hook')), `voiced: ${voiced}`).toEqual([QUESTION(failure)]);
+    // Neither a question nor a failure: what the series finds is said, and not the template's finding too.
+    const flat = 'Your AI chat app writes poems all day.';
+    expect(at(check(hooked(flat)), path('hook'))).toEqual([QUESTION(flat)]);
+    expect(at(checkStoryboard(hooked(flat), {pace: () => PACE}), path('hook'))).toEqual([expect.stringMatching(/^error: the video opens with "Your AI chat app writes poems all day\.", which neither asks a question nor names a failure\./)]);
+    // In Hindi and Telugu, by its question mark.
+    for (const [language, first] of [
+      ['hi', 'आपका AI chat app आपके database में order forty two नहीं ढूंढ सकता।'],
+      ['te', 'మీ AI chat app మీ database లో order forty two కనిపెట్టలేదు.'],
+    ] as const) {
+      expect(errorsAt(check(hooked(first, language), {pace: () => 1}), path('hook', language)), language).toEqual([QUESTION(first)]);
+    }
+    // A question ends on its question mark, with an exclamation mark or a closing quote after it.
+    for (const first of ['Why can your AI chat app write a poem, but never find order forty two?!', '"Why can your AI chat app write a poem, but not find order forty two?"']) {
+      expect(at(check(hooked(first)), path('hook')), first).toEqual([]);
+    }
+  });
+
   it('opens on its question: never on a greeting, the episode before, the channel\'s name or an episode number (an error, voiced or not)', () => {
     const OPEN = 'a viewer who comes from the feed must never feel behind. Open on the question itself: "Why can [the running example] [what already works], but not [what today\'s video closes]?"';
     const cases: Array<[string, string]> = [
       ['Welcome back, why can your AI chat app write a poem, but not find order forty two?', 'a greeting ("Welcome")'],
       ['Hey everyone, why can your AI chat app write a poem, but not find order forty two?', 'a greeting ("Hey")'],
+      ['Oh hi, why can your AI chat app write a poem, but not find order forty two?', 'a greeting ("hi")'],
+      ['Good morning, why can your AI chat app write a poem, but not find order forty two?', 'a greeting ("Good morning")'],
+      ['“Hi”, why can your AI chat app write a poem, but not find order forty two?', 'a greeting ("Hi")'],
       ['Last time we asked: why can your chat app not find order forty two?', 'the episode before ("Last time")'],
       ['Okay, so last time we asked: why can your chat app not find order forty two?', 'the episode before ("last time")'],
+      ['Remember last time we asked: why can your chat app not find order forty two?', 'the episode before ("Remember last time")'],
       ['So, previously on this channel: why can your chat app not find order forty two?', 'the episode before ("previously")'],
-      ['In the last episode, why could your chat app not find order forty two?', 'the episode before ("last episode")'],
+      ['In the last episode, why could your chat app not find order forty two?', 'the episode before ("In the last episode")'],
       ['In the last video, why could your chat app not find order forty two?', 'the episode before ("In the last video")'],
-      ['Oh hi, why can your AI chat app write a poem, but not find order forty two?', 'a greeting ("hi")'],
+      ['Last video, we asked: why can the server never see your whole chat?', 'the episode before ("Last video")'],
+      ['Our last video ended on a question: why can the server never see your whole chat?', 'the episode before ("Our last video")'],
+      ['Yesterday we asked: why can the server never see your whole chat?', 'the episode before ("Yesterday we")'],
+      ["In yesterday's video, we asked: why can the server never see your whole chat?", 'the episode before ("In yesterday\'s video")'],
+      ['We asked last time: why can the server never see your whole chat?', 'the episode before ("We asked last time")'],
       ['Episode two: why can your AI chat app write a poem, but not find order forty two?', 'an episode number ("Episode two")'],
-      ['In our 3rd episode, why can your chat app not find order forty two?', 'an episode number ("3rd episode")'],
+      ['In our 3rd episode, why can your chat app not find order forty two?', 'an episode number ("In our 3rd episode")'],
+      ['Part two of our MCP series: why can the server never see your whole chat?', 'an episode number ("Part two")'],
+      ['In part two, why can the server never see your whole chat?', 'an episode number ("In part two")'],
+      // Whom it speaks to comes before what it opens with.
+      ['Guys, last time we asked: why can the server never see your whole chat?', 'the episode before ("last time")'],
+      ['Friends, welcome back, so why can your chat app not find order forty two?', 'a greeting ("welcome")'],
+      ['Okay everyone, last time we asked why the server never sees your whole chat?', 'the episode before ("last time")'],
+      ['Everyone, in the last episode the server found order forty two, so why not the chat?', 'the episode before ("in the last episode")'],
     ];
     for (const [first, found] of cases) {
       for (const voiced of [false, true]) expect(at(check(hooked(first), {voiced: () => voiced}), path('hook')), `${first} (voiced: ${voiced})`).toEqual([`error: the hook opens with ${found}; ${OPEN}`]);
@@ -140,15 +178,29 @@ describe('the hook', () => {
     for (const first of [
       // "The last time" something happened is not the episode before.
       'Remember the last time your AI chat app could not find order forty two?',
-      // Past the first words of the sentence, or of its first clause, "last time" and "previously" are its own.
+      'We cache the last time a user logged in, so why can your chat app not see it?',
+      // Past the start of its opening, "last time" and "previously" are its own.
       'Why did your chat app find order forty two last time, but not today?',
       'Why does a previously working chat app not find order forty two?',
+      // A question that opens on a running example made of episodes: the series' own question.
+      'Why can episode one stream instantly, but never episode two?',
+      'Why can the last episode of your show load at once, but the next one stall?',
+      'Why can the first episode load at once, but never the second?',
+      "Why can last time's cache answer at once, but never today's?",
+      'The last video you watched loaded at once, so why can the next one stall?',
       // The words of the name, without the title, are no name.
       'Why can agent chains find order forty two, but your chat app cannot?',
-      // A word that only holds a greeting is none, and so is a greeting's word past the first.
+      // A word that only holds a greeting is none, nor is a greeting's word past the first, before a word it does not
+      // greet, or joined to one; nor is "Previously" before what it qualifies.
       'Why can this chat app write a poem, but not find order forty two?',
       'Why does your welcome email find order forty two, but not your chat app?',
       'Hello world apps find order forty two, so why can your chat app not?',
+      'Welcome emails arrive in a second, so why can your password reset take minutes?',
+      'Hi-fi audio streams fine, so why can your chat app not find order forty two?',
+      'Hey Siri can set a timer, so why can your chat app not find order forty two?',
+      'Previously cached pages load at once, so why can your chat app not find order forty two?',
+      // Whom it would speak to, as the subject of its question.
+      'Friends share photos at once, so why can your chat app not find order forty two?',
       // A video that is no episode.
       'Why does the previous video segment of order forty two never load?',
     ]) {
@@ -159,30 +211,52 @@ describe('the hook', () => {
   it('is held to the same in Hindi and Telugu, in the English words they use and a few plain words of their own', () => {
     const cases: Array<[Language, string, string]> = [
       ['hi', 'Hello दोस्तों, आपका chat app order forty two क्यों नहीं ढूंढ सकता?', 'a greeting ("Hello")'],
-      ['hi', 'आपका स्वागत है, आपका chat app order forty two क्यों नहीं ढूंढ सकता?', 'a greeting ("स्वागत")'],
+      ['hi', 'आपका स्वागत है, आपका chat app order forty two क्यों नहीं ढूंढ सकता?', 'a greeting ("आपका स्वागत")'],
+      ['hi', 'हेलो दोस्तों, server पूरी chat क्यों नहीं देख पाता?', 'a greeting ("हेलो")'],
+      ['hi', 'वेलकम बैक, server पूरी chat क्यों नहीं देख पाता?', 'a greeting ("वेलकम")'],
       ['hi', 'पिछली बार हमने पूछा: आपका chat app order forty two क्यों नहीं ढूंढ सकता?', 'the episode before ("पिछली बार")'],
+      ['hi', 'दोस्तों, पिछली बार हमने पूछा: server पूरी chat क्यों नहीं देख पाता?', 'the episode before ("पिछली बार")'],
+      ['hi', 'लास्ट टाइम हमने पूछा: server पूरी chat क्यों नहीं देख पाता?', 'the episode before ("लास्ट टाइम")'],
+      ['hi', 'हमने पिछली बार पूछा था: server पूरी chat क्यों नहीं देख पाता?', 'the episode before ("हमने पिछली बार")'],
       ['hi', 'Episode 2 में: आपका chat app order forty two क्यों नहीं ढूंढ सकता?', 'an episode number ("Episode 2")'],
       ['hi', 'एपिसोड 2: आपका chat app order forty two क्यों नहीं ढूंढ सकता?', 'an episode number ("एपिसोड 2")'],
+      ['hi', 'Episode दो में: server पूरी chat क्यों नहीं देख पाता?', 'an episode number ("Episode दो")'],
       ['hi', 'Doctor Agent Chains पर आज: आपका chat app order forty two क्यों नहीं ढूंढ सकता?', 'the channel\'s name ("Doctor Agent Chains")'],
       ['te', 'స్వాగతం, మీ chat app order forty two ఎందుకు కనిపెట్టలేదు?', 'a greeting ("స్వాగతం")'],
+      ['te', 'హలో ఫ్రెండ్స్, server chat ఎందుకు చూడలేదు?', 'a greeting ("హలో")'],
+      ['te', 'వెల్కమ్ బ్యాక్, server chat ఎందుకు చూడలేదు?', 'a greeting ("వెల్కమ్")'],
       ['te', 'గత సారి మనం అడిగాం: మీ chat app order forty two ఎందుకు కనిపెట్టలేదు?', 'the episode before ("గత సారి")'],
+      ['te', 'ఫ్రెండ్స్, గత సారి మనం అడిగాం: server chat ఎందుకు చూడలేదు?', 'the episode before ("గత సారి")'],
+      ['te', 'లాస్ట్ టైమ్ మనం అడిగాం: server chat ఎందుకు చూడలేదు?', 'the episode before ("లాస్ట్ టైమ్")'],
       ['te', 'Last time మనం అడిగాం: మీ chat app order forty two ఎందుకు కనిపెట్టలేదు?', 'the episode before ("Last time")'],
+      ['te', 'రెండో episodeలో: server chat ఎందుకు చూడలేదు?', 'an episode number ("రెండో episode")'],
     ];
     for (const [language, first, found] of cases) {
       const findings = errorsAt(check(hooked(first, language), {pace: () => 1}), path('hook', language));
       expect(findings, first).toEqual([expect.stringMatching(new RegExp(`^error: the hook opens with ${found.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}; `))]);
     }
-    // Their own question passes.
-    expect(at(check(hooked('आपका AI chat app poem लिख सकता है, लेकिन order forty two क्यों नहीं ढूंढ सकता?', 'hi'), {pace: () => 1}), path('hook', 'hi'))).toEqual([]);
-    expect(at(check(hooked('మీ AI chat app poem రాయగలదు, కానీ order forty two ఎందుకు కనిపెట్టలేదు?', 'te'), {pace: () => 1}), path('hook', 'te'))).toEqual([]);
+    // Their own question passes, with "last time" in it where the running example says it.
+    for (const [language, first] of [
+      ['hi', 'आपका AI chat app poem लिख सकता है, लेकिन order forty two क्यों नहीं ढूंढ सकता?'],
+      ['hi', 'आपका app पिछली बार order ढूंढ पाया, तो इस बार क्यों नहीं?'],
+      ['te', 'మీ AI chat app poem రాయగలదు, కానీ order forty two ఎందుకు కనిపెట్టలేదు?'],
+      ['te', 'మీ app గత సారి order కనిపెట్టింది, ఈ సారి ఎందుకు కనిపెట్టలేదు?'],
+    ] as const) {
+      expect(at(check(hooked(first, language), {pace: () => 1}), path('hook', language)), first).toEqual([]);
+    }
   });
 
-  it('has an opening of its first words, after a word it starts on, up to its first clause, five at most', () => {
-    expect(openingOf('Why can your AI chat app write a poem, but not find order forty two in your database?')).toBe('Why can your AI chat');
-    expect(openingOf('So, previously on this channel: why?')).toBe('previously on this channel');
+  it('has an opening of its first words, after an opening quote and the words it starts on before it says anything, eight at most', () => {
+    expect(openingOf('Why can your AI chat app write a poem, but not find order forty two in your database?')).toBe('Why can your AI chat app write a');
+    expect(openingOf('So, previously on this channel: why?')).toBe('previously on this channel: why?');
     expect(openingOf('Okay, so last time we asked why?')).toBe('last time we asked why?');
-    expect(openingOf('Hey everyone, why?')).toBe('Hey everyone');
-    expect(openingOf('Sonic waves, why?')).toBe('Sonic waves');
+    expect(openingOf('Guys, last time we asked: why?')).toBe('last time we asked: why?');
+    expect(openingOf('Okay everyone, last time we asked why?')).toBe('last time we asked why?');
+    expect(openingOf('"So, welcome back!" Why?')).toBe('welcome back!" Why?');
+    expect(openingOf('Hey everyone, why?')).toBe('Hey everyone, why?');
+    expect(openingOf('Sonic waves, why?')).toBe('Sonic waves, why?');
+    expect(openingOf('So-called experts, why?')).toBe('So-called experts, why?');
+    expect(openingOf('दोस्तों, पिछली बार हमने पूछा')).toBe('पिछली बार हमने पूछा');
     expect(openingOf('नमस्ते दोस्तों! आज')).toBe('नमस्ते दोस्तों! आज');
   });
 });
@@ -217,8 +291,10 @@ describe('the next scene', () => {
     for (const language of ['hi', 'te'] as const) {
       expect(errorsAt(check(saying('next', 'Server को order forty two मिला, पर पूरी chat नहीं दिखी।', language, alsoIn(language)), {pace: () => 1}), path('next', language)), language).toEqual([QUESTION]);
     }
-    // A closing quote after it is still a question.
+    // A closing quote after it is still a question, and so is an exclamation mark, which the voice reads as one.
     expect(at(check(saying('next', 'The server found order forty two, but never saw your chat. "How?"')), path('next'))).toEqual([]);
+    expect(at(check(saying('next', 'The server found order forty two, but never saw your chat. How?!')), path('next'))).toEqual([]);
+    expect(at(check(saying('next', 'The server found order forty two, but never saw your chat. How!')), path('next'))).toEqual([QUESTION]);
   });
 
   it('is 55 to 70 spoken characters: a warning outside, an error under 45 or over 80 (a warning once voiced)', () => {
@@ -267,6 +343,14 @@ describe('the outro', () => {
     expect(at(check(saying('outro', 'Next episode: host, client, server. Subscribe to Dr. AgentChains to follow the whole series.')), path('outro'))).toEqual([
       `error: the outro does not say "Subscribe to Doctor Agent Chains": it writes the channel's name "Dr. AgentChains", which the voice may misread. ${NAME}`,
     ]);
+    // In quotes too, which the voice does not say; written short, the name in quotes is still what it may misread.
+    for (const quoted of ['“Doctor Agent Chains”', '"Doctor Agent Chains"', "'Doctor Agent Chains'"]) {
+      const outro = `Next episode: host, client, server. Subscribe to ${quoted} to follow the series.`;
+      expect(at(check(saying('outro', outro)), path('outro')), outro).toEqual([]);
+    }
+    expect(at(check(saying('outro', 'Next episode: host, client, server. Subscribe to “Dr. AgentChains” to follow the series.')), path('outro'))).toEqual([
+      `error: the outro does not say "Subscribe to Doctor Agent Chains": it writes the channel's name "Dr. AgentChains", which the voice may misread. ${NAME}`,
+    ]);
     // In any case, anywhere in the outro.
     expect(at(check(saying('outro', 'Next episode: host, client, server. So subscribe to Doctor Agent Chains for the series.')), path('outro'))).toEqual([]);
     // Without a spoken name, the outro is held to its opening and length only.
@@ -298,5 +382,25 @@ describe('the outro', () => {
     expect(at(check(saying('outro', 'Next episode: hosts. Subscribe to Doctor Agent Chains.')), path('outro'))).toEqual([expect.stringMatching(/^error: the outro is spoken in 3\.\ds \(estimated at its voice's pace of 0\.9\); the closing subscribe animation plays over it and needs at least 4\.5s\./)]);
     // A channel that is no series is not held to it.
     expect(at(check(saying('outro', 'Next episode: hosts. Subscribe to Doctor Agent Chains for the series.'), {series: {}}), path('outro'))).toEqual([]);
+  });
+
+  it("speaks to a Hindi or Telugu narrator of their own line, and says that a voiced take decides", () => {
+    const CARD = 'the series\' outro takes 5.5 to 6.5s, over the full subscribe card:';
+    const LINE = '"Next episode: [the next topic]. Subscribe to Doctor Agent Chains to follow the series."';
+    const VOICED = ' It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.';
+    const hindi = 'अगला episode: host, client और server, तीनों एक साथ, step by step. Doctor Agent Chains को subscribe करें, series follow करने के लिए।';
+    for (const voiced of [false, true]) {
+      expect(at(check(saying('outro', hindi, 'hi', alsoIn('hi')), {pace: () => 1, voiced: () => voiced}), path('outro', 'hi')), `voiced: ${voiced}`).toEqual([
+        `warning: the outro is spoken in 9.0s (estimated, in Hindi); ${CARD} the narrator's own words for ${LINE} Cut about 37 characters.${voiced ? VOICED : ''}`,
+      ]);
+    }
+    const telugu = 'తదుపరి episode: host, client, server అన్నీ కలిపి, step by step. Doctor Agent Chainsని subscribe చేయండి, series follow అవ్వడానికి.';
+    expect(at(check(saying('outro', telugu, 'te', alsoIn('te')), {pace: () => 1}), path('outro', 'te'))).toEqual([
+      `warning: the outro is spoken in 8.9s (estimated, in Telugu); ${CARD} the narrator's own words for ${LINE} Cut about 35 characters.`,
+    ]);
+    // In English, voiced, the line itself and the note.
+    expect(at(check(saying('outro', 'Next episode: the host, the client and the server. Subscribe to Doctor Agent Chains to follow the series.'), {voiced: () => true}), path('outro'))).toEqual([
+      `warning: the outro is spoken in 7.4s (estimated at its voice's pace of 0.9); ${CARD} ${LINE} Cut about 13 characters.${VOICED}`,
+    ]);
   });
 });
