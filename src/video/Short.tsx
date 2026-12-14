@@ -3,13 +3,11 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
 import {sectionTitle, sectionsOf} from '../core/sections';
-import {subscribeBox, subscribeWindows} from './chrome/Subscribe';
-import {END_CARD_DELAY} from './chrome/EndCard';
-import {HOOK_FRAMES} from './chrome/Hook';
+import {subscribeBox} from './chrome/Subscribe';
 import {design} from './design';
 import './fonts.gen';
 import {SceneVisual} from './scenes/SceneVisual';
-import {sceneRuns} from './scenes/runs';
+import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
 import {CARRY_FRAMES} from './scenes/transition';
 import {accentColor, applyTemplate, stageFor, type Rect} from './theme';
 
@@ -72,26 +70,11 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   const accent = accentColor(props.brand.accent);
   const stage = stageFor(props.brand, props.format);
   const lastIndex = props.scenes.length - 1;
-  // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
-  // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
-  const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
+  // When the board changes: what each scene carries on, when the strip is taken, when a card covers the stage, which
+  // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
+  const {runs, subscribe, stripTaken: taken, covers, opens} = useMemo(() => shortSchedule(props, stage), [props, stage]);
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
   const format = formatFor(props.format);
-  // The strip under the stage is shared: the hook has it at the start, the end card (in a format that has one) from
-  // the last word on. A small subscribe animation is in that strip too, so it is kept to the frames the others leave it.
-  const stripEnd = format.endCard ? props.voiceEndFrame + END_CARD_DELAY : Infinity;
-  const subscribe = useMemo(() => subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: stripEnd}), [props.subscribe, props.hook, stripEnd]);
-  // It takes the strip for its window.
-  const taken: Array<[number, number]> = [
-    ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
-    ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
-    ...(format.endCard ? [[stripEnd, Infinity] as [number, number]] : []),
-  ];
-  // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
-  // comes, so that nothing shows through the card or pokes out round it.
-  const covers = subscribe.filter((window) => window.size === 'full');
-  // The scenes that open a part of the video, or its recap: the first teach scene of each part, and the recap.
-  const opens = useMemo(() => partOpenings(props.scenes), [props.scenes]);
 
   return (
     <>
@@ -125,14 +108,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   );
 };
 
-/**
- * The frame of a scene at which a card over the stage starts to cover its picture, if one does while the scene is
- * on: the first such window that reaches into the scene. A scene no card covers is handed nothing.
- */
-export function coveredFrom(covers: readonly SubscribeWindow[], from: number, durationInFrames: number): {coveredFrom?: number} {
-  const window = covers.find((cover) => cover.from < from + durationInFrames && cover.from + cover.durationInFrames > from);
-  return window ? {coveredFrom: Math.max(0, window.from - from)} : {};
-}
+// Where a card covers the stage, and which scenes open a part, are worked out with the rest of the board's schedule.
+export {coveredFrom, partOpenings};
 
 /** One subscribe animation, drawn by the design in use in its box, from the first frame of its window to the last. */
 const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: string; seed: number}> = ({window, stage, accent, seed}) => {
@@ -151,18 +128,3 @@ const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: strin
     />
   );
 };
-
-/**
- * Which scenes open a new part of a video with parts: the first teach scene of each part, and the recap. The
- * scene that asks for a subscription mid-way opens nothing, whether it names a part or not, and a video without
- * roles (a 59-second Short) has no such scene.
- */
-export function partOpenings(scenes: ReadonlyArray<{role?: string; part?: string}>): boolean[] {
-  let teaching: string | undefined;
-  return scenes.map((scene) => {
-    if (scene.role === 'recap') return true;
-    if (scene.role !== 'teach' || scene.part === teaching) return false;
-    teaching = scene.part;
-    return true;
-  });
-}
