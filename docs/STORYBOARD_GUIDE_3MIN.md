@@ -148,8 +148,8 @@ Video 1 remade, `tests/fixtures/shorts3/the-template.json`, follows the story ab
 | `answer` | `teach` | The payoff, in words anyone understands | The server finds the order in the database and sends back the result. And your AI tells you: order forty two shipped yesterday. | 127 | 2:08.0 |
 | `why` | `why` | The hook, asked back | So how did an AI that only writes words find a real order? | 58 | 2:17.3 |
 | `recap` | `recap` | The answer, in plain sentences, with no numbers | It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP. | 167 | 2:21.7 |
-| `next` | `next` | What the example just did, the twist, and the open question | The server found order forty two, but never saw your whole chat. How? | 69 | 2:33.8 |
-| `outro` | `outro` | The ask, the next video, then subscribe | Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it. | 95 | 2:39.0 |
+| `next` | `next` | What the example just did, the twist, and the open question | Order forty two came back in seconds. But where did those seconds go? | 69 | 2:33.8 |
+| `outro` | `outro` | The ask, the next video, then subscribe | Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it. | 95 | 2:39.0 |
 
 At the voice's pace it is 2,252 spoken characters and about 167 s. The question ends at about 5.2 s, the first teaching sentence starts at about 7.7 s, and the subscribe line at about 0:59.5.
 
@@ -546,7 +546,7 @@ The channel's line, word for word, as its own scene among the teach scenes: "If 
 
 ### 8.4 The next scene
 
-The cliffhanger: what the running example just did, the twist the next video explains, and a short question the viewer now wants answered: 55 to 70 spoken characters, ending on "?". Leave it open: the outro answers it only with "Want to know?" and the next video's name, and the next video's hook asks it back. Video 1: "The server found order forty two, but never saw your whole chat. How?"
+The cliffhanger: what the running example just did, the twist the next video explains, and a short question the viewer now wants answered: 55 to 70 spoken characters, ending on "?". Leave it open: the outro answers it only with "Want to know?" and the next video's name, and the next video's hook asks it back. Video 1: "Order forty two came back in seconds. But where did those seconds go?"
 
 ### 8.5 The outro
 
@@ -561,7 +561,7 @@ After the last video of a lesson it names the next lesson instead: "Want to know
 - **"Subscribe to Doctor Punch so you don't miss it."**, word for word, with the channel's name as the voice says it, `brand.spokenName`: "Doctor Punch", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
-It is spoken for 5.8 to 6.9 s at the voice's pace, over the full subscribe card: the line with a topic of 7 to 23 characters, or 6 to 22 after "Next lesson:". Video 1: "Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."
+It is spoken for 5.8 to 6.9 s at the voice's pace, over the full subscribe card: the line with a topic of 7 to 23 characters, or 6 to 22 after "Next lesson:". Video 1: "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
 
 ### 8.6 The lines of the series
 
@@ -580,8 +580,8 @@ Video 1 says, with its cue markers left out:
 | `subscribe` | If this is helping, tap subscribe. |
 | `why` | So how did an AI that only writes words find a real order? |
 | `recap` | It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP. |
-| `next` | The server found order forty two, but never saw your whole chat. How? |
-| `outro` | Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it. |
+| `next` | Order forty two came back in seconds. But where did those seconds go? |
+| `outro` | Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it. |
 
 In Hindi and Telugu the narrator says the hook line, the subscribe line and the outro in their own words, and the channel's name as it is, in Latin letters.
 

@@ -183,7 +183,9 @@ describe('short3Guide', () => {
     // Video 1 says them.
     expect(GUIDE3_SERIES.hook.endsWith(` ${GUIDE3_CHANNEL.hookLine}`)).toBe(true);
     expect(GUIDE3_SERIES.subscribe).toBe(GUIDE3_CHANNEL.subscribeLine);
-    expect(GUIDE3_SERIES.outro).toBe(`${GUIDE3_CHANNEL.outroAsk} Next video: host, client, server. ${outroClose(GUIDE3_CHANNEL.spokenName)}`);
+    // It names the video after it on the MCP day, its network layer.
+    expect(GUIDE3_SERIES.outro).toBe(`${GUIDE3_CHANNEL.outroAsk} Next video: where the seconds go. ${outroClose(GUIDE3_CHANNEL.spokenName)}`);
+    expect(GUIDE3_SERIES.next).toBe('Order forty two came back in seconds. But where did those seconds go?');
     // The channel's name as it is written is never one to say.
     expect(guide).toContain('never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr."');
     expect(guide).not.toMatch(/AgentChains|Agent Chains|AkhilReddyDanda/);

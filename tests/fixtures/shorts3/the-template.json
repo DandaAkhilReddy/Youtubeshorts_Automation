@@ -2575,14 +2575,7 @@
             ]
           },
           {
-            "at": "srv",
-            "do": "pulse",
-            "ids": [
-              "server"
-            ]
-          },
-          {
-            "at": "found",
+            "at": "order",
             "do": "send",
             "path": [
               "chat",
@@ -2592,7 +2585,7 @@
             "color": "amber"
           },
           {
-            "at": "but",
+            "at": "back",
             "do": "send",
             "path": [
               "server",
@@ -2603,18 +2596,23 @@
             "outcome": "ok"
           },
           {
-            "at": "whole",
-            "do": "send",
-            "path": [
-              "chat",
-              "server"
-            ],
-            "label": "whole chat",
-            "color": "amber",
-            "outcome": "fail"
+            "at": "secs",
+            "do": "count",
+            "id": "chat",
+            "from": 0,
+            "to": 2400,
+            "unit": "ms",
+            "color": "amber"
           },
           {
-            "at": "how",
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "chat>server"
+            ]
+          },
+          {
+            "at": "go",
             "do": "dim",
             "ids": [
               "chat",
@@ -2622,16 +2620,16 @@
             ]
           },
           {
-            "at": "how",
+            "at": "go",
             "do": "note",
-            "text": "Who keeps the chat?",
+            "text": "Where did the time go?",
             "color": "slate"
           }
         ],
         "build": true
       },
       "narration": {
-        "en": "{srv}The server {found}found order forty two, {but}but never saw your {whole}whole chat. {how}How?"
+        "en": "{order}Order forty two {back}came back {secs}in seconds. {but}But where did {go}those seconds go?"
       }
     },
     {
@@ -2690,7 +2688,7 @@
         ]
       },
       "narration": {
-        "en": "{next}Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."
+        "en": "{next}Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
       }
     }
   ],

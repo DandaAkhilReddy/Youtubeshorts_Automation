@@ -919,8 +919,8 @@ describe('the next scene', () => {
 });
 
 describe('the outro', () => {
-  /** What video 1 remade says: the channel's ask, the next video, and the close. */
-  const OUTRO = "Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it.";
+  /** What video 1 remade says: the channel's ask, the next video (the MCP day's network layer), and the close. */
+  const OUTRO = "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
   const LINE = '"Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don\'t miss it."';
   const LESSON = 'after the last video of a lesson, "Next lesson: [the next lesson\'s title]."';
   const CLOSE = "Subscribe to Doctor Punch so you don't miss it.";

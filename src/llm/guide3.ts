@@ -214,8 +214,8 @@ export const GUIDE3_FLOW: ReadonlyArray<{id: string; role: SceneRole; does: stri
   {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: 'The server finds the order in the database and sends back the result. And your AI tells you: order forty two shipped yesterday.'},
   {id: 'why', role: 'why', does: 'The hook, asked back', says: 'So how did an AI that only writes words find a real order?'},
   {id: 'recap', role: 'recap', does: 'The answer, in plain sentences, with no numbers', says: 'It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP.'},
-  {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: 'The server found order forty two, but never saw your whole chat. How?'},
-  {id: 'outro', role: 'outro', does: 'The ask, the next video, then subscribe', says: "Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."},
+  {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: 'Order forty two came back in seconds. But where did those seconds go?'},
+  {id: 'outro', role: 'outro', does: 'The ask, the next video, then subscribe', says: "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."},
 ];
 
 /**

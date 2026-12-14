@@ -38,6 +38,15 @@ describe('the days of the series as content/lessons.json plans them', () => {
     expect(lessons.lessons.slice(1).flatMap((lesson) => lesson.topics).filter(written)).toEqual([]);
   });
 
+  it("are what the guide's model of video 1 ends on: a question of where the seconds go, and the MCP day's network layer next", () => {
+    const said = (role: string): string => parseNarration(model().scenes.find((scene) => scene.role === role)!.narration.en).text;
+    // Video 1 is the first of the MCP day, and the video after it is the day's network layer, where the seconds go.
+    expect(lessons.lessons[0]!.topics.slice(0, 2)).toEqual([model().topicId, 'mcp-call-network']);
+    expect(lessons.about).toContain('video 2 its network layer (where the seconds go');
+    expect(said('next')).toMatch(/where did those seconds go\?$/);
+    expect(said('outro')).toContain('Next video: where the seconds go.');
+  });
+
   it('number every topic of them, written or not', () => {
     expect(['what-is-mcp', 'mcp-call-network', 'mcp-call-hardware', 'mcp-json-rpc'].map((topic) => episodeOf(topic, 'short3'))).toEqual([1, 2, 3, 4]);
   });
