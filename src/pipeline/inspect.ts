@@ -69,8 +69,8 @@ export const channelPace = (): PaceOf => paceOf(loadConfig());
 
 /**
  * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
- * now (`brand.spokenName`, `brand.subscribeLine`): a channel with either is a series, whose storyboards open and end the
- * same way (src/core/validate.ts).
+ * now (`brand.spokenName`, `brand.hookLine`, `brand.subscribeLine`): a channel with any of them is a series, whose
+ * storyboards open and end the same way (src/core/validate.ts).
  */
 export const channelSeries = (): SpokenBrand => spokenBrandOf(loadConfig());
 

@@ -62,9 +62,10 @@ describe('short3Guide', () => {
 
   it("asks for the channel's name and subscribe line as config/channel.json has them", () => {
     // The shipped config, not the test channel: the guide is written for the owner's channel.
-    const {brand} = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {spokenName?: string; subscribeLine?: string}};
-    expect(GUIDE3_CHANNEL, 'brand.spokenName or brand.subscribeLine changed: set GUIDE3_CHANNEL in src/llm/guide3.ts to them, then run npm run guide').toEqual({
+    const {brand} = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {spokenName?: string; hookLine?: string; subscribeLine?: string}};
+    expect(GUIDE3_CHANNEL, 'brand.spokenName, brand.hookLine or brand.subscribeLine changed: set GUIDE3_CHANNEL in src/llm/guide3.ts to them, then run npm run guide').toEqual({
       spokenName: brand.spokenName,
+      hookLine: brand.hookLine,
       subscribeLine: brand.subscribeLine,
     });
     expect(guide).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);

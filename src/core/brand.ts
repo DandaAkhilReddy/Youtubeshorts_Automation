@@ -31,11 +31,11 @@ export type Brand = {
 
 /**
  * What the narration of a channel's 3-minute Shorts says the same way in every video, so that the videos of a day read
- * as one series: the channel's name as the voice says it, and the line that asks to subscribe mid-way. Both are
- * optional (`brand.spokenName` and `brand.subscribeLine` in config/channel.json). A channel with either is a series,
- * whose videos open and end the same way, and src/core/validate.ts holds its storyboards to that; a channel with neither
- * is held to the template of a 3-minute Short alone. Nothing here is drawn, so the renderer is not handed it: it is no
- * part of `Brand`.
+ * as one series: the channel's name as the voice says it, the line every hook ends on, and the line that asks to
+ * subscribe mid-way. All are optional (`brand.spokenName`, `brand.hookLine` and `brand.subscribeLine` in
+ * config/channel.json). A channel with any of them is a series, whose videos open and end the same way, and
+ * src/core/validate.ts holds its storyboards to that; a channel with none is held to the template of a 3-minute Short
+ * alone. Nothing here is drawn, so the renderer is not handed it: it is no part of `Brand`.
  */
 export type SpokenBrand = {
   /**
@@ -43,6 +43,11 @@ export type SpokenBrand = {
    * misread at "Dr." or read as one joined word. Every outro asks to subscribe to it, and no hook names it.
    */
   spokenName?: string;
+  /**
+   * The line every hook says, word for word, right after its question: "Want to know how? Here's how." It names the
+   * gap the question opens and promises the answer, which starts on the next word.
+   */
+  hookLine?: string;
   /** The line the subscribe scene of every video says, word for word: "If this is helping, tap subscribe." */
   subscribeLine?: string;
 };

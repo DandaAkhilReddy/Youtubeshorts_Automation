@@ -43,12 +43,14 @@ const at = (issues: readonly Issue[], where: string): string[] => issues.filter(
 const errorsAt = (issues: readonly Issue[], where: string): string[] => at(issues, where).filter((line) => line.startsWith('error'));
 
 describe('the series of a channel', () => {
-  it('is a channel with a spoken name or a subscribe line', () => {
+  it('is a channel with a spoken name, a hook line or a subscribe line', () => {
     expect(isSeries(undefined)).toBe(false);
     expect(isSeries({})).toBe(false);
     expect(isSeries({spokenName: undefined, subscribeLine: undefined})).toBe(false);
     expect(isSeries({spokenName: 'Doctor Agent Chains'})).toBe(true);
     expect(isSeries({subscribeLine: 'If this is helping, tap subscribe.'})).toBe(true);
+    expect(isSeries({hookLine: "Want to know how? Here's how."})).toBe(true);
+    expect(isSeries({spokenName: undefined, hookLine: undefined, subscribeLine: undefined})).toBe(false);
     expect(isSeries(SERIES)).toBe(true);
   });
 
