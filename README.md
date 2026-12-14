@@ -149,6 +149,28 @@ That writes one sample per template to `out/load-balancing/en/templates/<name>/`
 
 A template is one file of settings in `src/video/templates/`. Its drawing code is a design in `src/video/design/`: a design is handed the place and the state of every box, line and message by the shared layout, and only decides how to draw it, so what `validate` measured holds in every design. `tests/scenes/templates.test.ts` holds every template to the same legibility rules: text against what it is written on, each colour against cards and background, red for failure and green for success.
 
+## The cast: the doctor and his plush
+
+The channel's recurring characters can act out a 3-minute Short under its diagram: the doctor walks to the side of what is being explained, points at it on the word that draws it, reacts to what lands on the board, looks at the viewer when he asks something, and speaks the narration with a mouth timed to the voice, while his plush watches, claps and cheers beside him. The cast is drawn inside the video, from the same layout and timing as the diagram, never composited over it afterwards.
+
+It is off until the owner turns it on, with `"cast": {"design": "<id>"}` under `"brand"` in `config/channel.json` (`false`, or no key, is off). Only the 3-minute Short and the lesson draw it, never the 59-second Short. A video that draws it lays its diagram out on a shorter stage, 880 x 656 px, with the cast's lane (880 x 330 px) under the strip; `validate` checks its storyboards on that stage, and says when a picture has four rows, which that stage cannot hold at a size that reads. The cast and burned-in captions are never on together: the captions are written where the cast stands. The report of a video records the design its cast was drawn in.
+
+To see it before turning it on, draw a sample with `--cast` (free; it lands in `templates/<template>-cast-<design>/` and can never be uploaded):
+
+```bash
+npm run yts -- stills what-is-mcp --format short3 -l en --cast placeholder -f 170,480,1700,4900
+npm run yts -- produce what-is-mcp --format short3 --silent -l en --cast placeholder
+npx tsx scripts/stills.ts content/shorts3/what-is-mcp.json en 170,480 out/stills --cast=placeholder
+```
+
+With `--cached` instead of `--silent`, the sample uses the recorded take, and the mouth also follows the voice track's loudness, so it shuts exactly where the voice is silent.
+
+How it is built, in `src/video/cast/` and `src/video/scenes/board.ts`:
+
+- `planBoard` turns the props into what the board shows, as data: every scene with its role and span, every step as a beat on its cue frame with the rectangles it names and the head of a travelling message, and when the strip is busy.
+- The engine (`castAt(plan, rig, frame)` in `engine.ts`, with the acting plan in `acting.ts`) gives the whole cast at a frame, as a pure function: where each figure stands, its pose, gaze, face and mouth. The lip sync is `lipsync.ts`.
+- A design (`CastDesign` in `types.ts`) draws that state and nothing else: it resolves the reaches it is handed with its own bone lengths and maps the expression weights onto its face, but never moves or retimes anything. It gives the engine its measures (`CastRig`) and the box its ink reaches (`reach`), which the tests hold inside the lane. `placeholder` is a plain stand-in of shapes; a new design goes in a folder beside it, in `CASTS` (`src/video/cast/index.ts`) and in `CAST_DESIGN_IDS` (`src/core/brand.ts`), and passes `tests/cast/castDesigns.test.ts` and `tests/cast/castEngine.test.ts` with its own rig.
+
 ## Languages and voices
 
 `config/channel.json` holds the voice per language, and under `languages` the ones the channel publishes in. For now that is English alone, narrated in the owner's own cloned voice; the Hindi and Telugu voices stay in place for their channels, which come later:

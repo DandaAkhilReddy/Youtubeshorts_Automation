@@ -8,30 +8,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {beforeAll, describe, expect, it} from 'vitest';
-import {DEFAULT_BRAND} from '../../src/core/brand';
+import {CAST_DESIGN_IDS, DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {BESIDE, HOLD, MOVE_TRIGGER, POINT_GAP, TETHER, type ActingPlan} from '../../src/video/cast/acting';
 import {actingFor, castAt} from '../../src/video/cast/engine';
 import {mouthAt} from '../../src/video/cast/lipsync';
-import {placeholder} from '../../src/video/cast/placeholder';
+import {CASTS} from '../../src/video/cast';
 import type {CastState} from '../../src/video/cast/types';
 import type {Box} from '../../src/video/kit/geometry';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
 
 const TOPICS = fs.readdirSync('content/shorts3').map((name) => path.basename(name, '.json'));
-const rig = placeholder.rig;
 
 type Played = {topic: string; props: RenderProps; plan: BoardPlan; acting: ActingPlan; states: CastState[]};
+
+describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" design', (id) => {
+const design = CASTS[id];
+const rig = design.rig;
+const placeholder = design;
 const played: Played[] = [];
 
 beforeAll(() => {
   applyTemplate('sketch', 'short3');
   for (const topic of TOPICS) {
     const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(`content/shorts3/${topic}.json`, 'utf8')));
-    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: 'placeholder'}}, episode: 1});
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: id}}, episode: 1});
     const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
     const states = Array.from({length: plan.frames}, (_, frame) => castAt(plan, rig, frame));
     played.push({topic, props, plan, acting: actingFor(plan, rig), states});
@@ -45,7 +49,7 @@ const inside = (inner: Box, outer: {x: number; y: number; width: number; height:
   inner.cy + inner.h / 2 <= outer.y + outer.height - margin;
 const overlaps = (a: Box, b: Box): boolean => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 && Math.abs(a.cy - b.cy) < (a.h + b.h) / 2;
 
-describe('the cast engine', () => {
+describe('on every committed 3-minute storyboard', () => {
   it('gives the same state for a frame whatever was asked before it, forward, backward and twice', () => {
     for (const {plan, states} of played) {
       const frames = [0, 1, 2, 57, 300, 911, plan.frames - 2, plan.frames - 1];
@@ -252,6 +256,7 @@ describe('the cast engine', () => {
     for (let frame = 0; frame < 300; frame++) castAt(fresh, rig, frame);
     expect((performance.now() - drawn) / 300).toBeLessThan(5);
   });
+});
 });
 
 describe('the cast engine source', () => {
