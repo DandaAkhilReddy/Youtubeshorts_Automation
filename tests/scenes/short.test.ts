@@ -86,8 +86,9 @@ describe('the video, as Short draws it', () => {
     // brand had `footer`: a video that asks for no subscribe animation, or for an empty list of them, and a channel
     // with no footer, draw it unchanged. Update it only on purpose, as the design fingerprints in templates.test.ts.
     // It was bc9d57c6f3def692 while the header of an English video carried a language tag. Taking the tag off is the
-    // one thing that changed it: with the tag put back, this markup hashes to that again.
-    const FINGERPRINT = '03133031ff0ebe30';
+    // one thing that changed it: with the tag put back, this markup hashes to that again. It was 03133031ff0ebe30 until
+    // the hook's note was held to the strip's band as it peels off (frame 75 is one of its last ten frames).
+    const FINGERPRINT = '0dd9919ee3d18a5b';
     const storyboard = validateStoryboard(CARRIED).storyboard!;
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai'}, episode: 1});
     const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];
