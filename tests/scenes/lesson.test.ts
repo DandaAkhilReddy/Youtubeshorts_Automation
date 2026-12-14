@@ -133,7 +133,9 @@ describe('the rail', () => {
       ['2', 'Load Balancing', 'Scaling'],
       ['3', 'What Is MCP?', 'MCP'],
     ]);
-    expect(chapters[0]!.sections.map((section) => section.title)).toEqual(['The problem', 'What MCP is', 'How it works']);
+    // The part titles come from the storyboard, so that they may be renamed: written alone, as the Short's header writes them.
+    expect(chapters[0]!.sections.map((section) => section.title)).toEqual(MCP.parts.map((part) => part.title));
+    for (const section of chapters[0]!.sections) expect(section.title).not.toMatch(/^\d/u);
     expect(chapters.map((chapter) => chapter.start)).toEqual([0, middle.card!.from, last.card!.from]);
     expect(chapters.map((chapter) => chapter.end)).toEqual([middle.card!.from, last.card!.from, props.durationInFrames]);
   });
