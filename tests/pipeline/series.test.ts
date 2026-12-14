@@ -1,7 +1,7 @@
 /**
  * A 3-minute storyboard is held to the template of its channel's series (`series` in src/core/validate.ts) by every
  * check of a topic's storyboard: the series of config/channel.json (brand.spokenName, brand.hookLine,
- * brand.subscribeLine) when the caller names none, as with the stage, and that of the config handed to produce and to a
+ * brand.subscribeLine, brand.outroAsk) when the caller names none, as with the stage, and that of the config handed to produce and to a
  * preview; and to the question the episode before left open, as content/lessons.json and content/shorts3 have it. A
  * channel without those settings holds its storyboards to the template of a 3-minute Short alone, as before.
  */
@@ -37,11 +37,12 @@ const SERIES_FINDINGS = [
   'error scenes[11].narration.en',
   'error scenes[11].narration.en',
   'error scenes[12].narration.en',
-  'error scenes[12].narration.en',
   'error scenes[0].narration.en',
   'error scenes[0].narration.en',
   'error scenes[0].narration.en',
   'warning scenes[0].narration.en',
+  'error scenes[12].narration.en',
+  'error scenes[12].narration.en',
   'error scenes[1].narration.en',
   'error scenes[1].narration.en',
   'error scenes[2].narration.en',
@@ -53,6 +54,7 @@ const SERIES_FINDINGS = [
   'error scenes[8].narration.en',
   'error scenes[10].narration.en',
   'warning scenes[11].narration.en',
+  'warning scenes[12].narration.en',
 ];
 const seriesFindings = (issues: readonly Issue[]): string[] => issues.filter((issue) => /^scenes\[\d+\]\.narration\./.test(issue.path)).map((issue) => `${issue.level} ${issue.path}`);
 
@@ -66,7 +68,10 @@ beforeEach(() => {
 afterEach(() => project.remove());
 
 /** The channel with the owner's settings: a series. */
-const asSeries = (config: Config): Config => ({...config, brand: {...config.brand, spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'}});
+const asSeries = (config: Config): Config => ({
+  ...config,
+  brand: {...config.brand, spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'},
+});
 
 describe('a check of a 3-minute storyboard', () => {
   it("holds it to the channel's series when the caller names none, as config/channel.json has it now", () => {

@@ -51,7 +51,7 @@ describe('brand.watermark and brand.footer', () => {
 });
 
 describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroAsk', () => {
-  const OWNERS = {spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
+  const OWNERS = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
   const NONE = {spokenName: undefined, hookLine: undefined, subscribeLine: undefined, outroAsk: undefined};
   const withoutThem = (): Config => {
     const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, ...brand} = shipped.brand;
@@ -60,6 +60,10 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
 
   it("are the channel's name as the voice says it, its hook line, its subscribe line and its outro ask, as the owner chose them", () => {
     expect(spokenBrandOf(shipped)).toEqual(OWNERS);
+    // Nothing of the channel's settings names it as it was named before, or names the owner: its web address stays.
+    const settings = fs.readFileSync('config/channel.json', 'utf8');
+    expect(settings).not.toMatch(/AgentChains|Agent Chains|Akhil|Reddy|Danda/);
+    expect(settings.match(/agentchains/gi)).toEqual(['agentchains']);
   });
 
   it('are optional: a config without them loads, and has none', () => {
@@ -87,11 +91,11 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
 
   it('take a name the voice cannot misread: words, one space between them, no full stop', () => {
     const named = (spokenName: string): boolean => configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName}}).success;
-    for (const name of ['Doctor Agent Chains', 'Agent-Chains', "Tim's Lab", 'Chai 2 Code']) expect(named(name), name).toBe(true);
-    for (const name of ['Dr.AgentChains', 'Dr. Agent Chains', 'Doctor  Agent Chains', ' Doctor Agent Chains', '', 'x'.repeat(41)]) expect(named(name), name).toBe(false);
-    const refused = configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName: 'Dr.AgentChains'}});
+    for (const name of ['Doctor Punch', 'Punch-Bot', "Tim's Lab", 'Chai 2 Code']) expect(named(name), name).toBe(true);
+    for (const name of ['Dr.Punch', 'Dr. Punch', 'Doctor  Punch', ' Doctor Punch', '', 'x'.repeat(41)]) expect(named(name), name).toBe(false);
+    const refused = configSchema.safeParse({...shipped, brand: {...shipped.brand, spokenName: 'Dr.Punch'}});
     expect(refused.success ? [] : refused.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)).toEqual([
-      'brand.spokenName: the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Agent Chains", not "Dr.AgentChains"',
+      'brand.spokenName: the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Punch", not "Dr.Punch"',
     ]);
     expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, subscribeLine: ''}}).success).toBe(false);
   });

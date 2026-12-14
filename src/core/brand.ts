@@ -40,8 +40,8 @@ export type Brand = {
  */
 export type SpokenBrand = {
   /**
-   * The channel's name written out as the voice says it: "Doctor Agent Chains" for Dr.AgentChains, which a voice could
-   * misread at "Dr." or read as one joined word. Every outro asks to subscribe to it, and no hook names it.
+   * The channel's name written out as the voice says it: "Doctor Punch" for Dr. Punch, which a voice could misread at
+   * "Dr.". Every outro asks to subscribe to it, and no hook names it.
    */
   spokenName?: string;
   /**

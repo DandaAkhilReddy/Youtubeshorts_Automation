@@ -1,10 +1,10 @@
 /**
- * The three 3-minute Shorts handed over on 13 December, as the repository has them. Their posts in
- * content/manual-posts.json record the words their takes said (`spokenSha256`), so their narrations count as voiced,
- * and the template of 14 December, which they were made before, finds only warnings in them, each rule once: they
- * keep validating, so CI stays green, until the owner asks for a remake. One spoken word changed makes a narration a
- * new one, held to every rule of the template as an error. The checks read the committed posts and lessons, and the
- * owner's series as a caller names it.
+ * The three 3-minute Shorts handed over on 13 December, as the repository has them, and video 1 as remade and handed
+ * over on 14 December. Their posts in content/manual-posts.json record the words their takes said (`spokenSha256`), so
+ * their narrations count as voiced, and the template of 14 December and the series' ending, which they were made
+ * before, find only warnings in them, each rule once: they keep validating, so CI stays green, until the owner asks for
+ * a remake. One spoken word changed makes a narration a new one, held to every rule of the template as an error. The
+ * checks read the committed posts and lessons, and the owner's series as a caller names it.
  */
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
@@ -13,7 +13,9 @@ import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {inspectStoryboard, spokenFingerprint} from '../../src/pipeline/inspect';
 import {loadManualPosts} from '../../src/pipeline/topics';
 
-const SERIES: SpokenBrand = {spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'};
+const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
+/** What the series' ending finds in an outro voiced before it: "Next episode:" or "Next lesson:", and the name the channel had then. */
+const ENDING = [/^the outro opens with "Next (episode|lesson): /, /^the outro does not say "Subscribe to Doctor Punch"\. /];
 const TOPICS = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flow'];
 /** Where each handed-over storyboard is kept: video 1 was remade on 14 December, so its handed-over version is a fixture. */
 const fileOf = (topic: string): string => (topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : `content/shorts3/${topic}.json`);
@@ -31,6 +33,10 @@ describe('the 3-minute Shorts handed over before the template', () => {
       for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /^"Three parts:" counts the parts of the video\. .* 3 more places of this narration do the same\./, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/]) {
         expect(said.filter((message) => rule.test(message)), `${topic}: ${rule}`).toHaveLength(1);
       }
+      // And the series' ending, which came after them: a warning for each of its rules.
+      for (const rule of ENDING) {
+        expect(inspection.issues.filter((issue) => rule.test(issue.message)).map((issue) => issue.level), `${topic}: ${rule}`).toEqual(['warning']);
+      }
     }
   }, 60_000);
 
@@ -42,7 +48,7 @@ describe('the 3-minute Shorts handed over before the template', () => {
       const inspection = inspect(board);
       expect(inspection.ok, topic).toBe(false);
       const errors = inspection.issues.filter((issue) => issue.level === 'error').map((issue) => issue.message);
-      for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /^"Three parts:" counts the parts/, /^"Part one" names a part/, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/]) {
+      for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /^"Three parts:" counts the parts/, /^"Part one" names a part/, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/, ...ENDING]) {
         expect(errors.filter((message) => rule.test(message)), `${topic}: ${rule}`).toHaveLength(1);
       }
     }
@@ -70,7 +76,7 @@ describe('video 1, remade on the template of 14 December', () => {
     expect(spokenFingerprint(read('what-is-mcp'), 'en')).toBe(post!.spokenSha256);
   });
 
-  it('passes every rule of the template with nothing to say', () => {
+  it('passes every rule of the template with nothing to say, and is told of the ending that came after it, as it is voiced, in warnings', () => {
     const inspection = inspect(remade());
     expect(inspection.ok).toBe(true);
     expect(inspection.issues.filter((issue) => issue.level === 'error')).toEqual([]);
@@ -78,5 +84,17 @@ describe('video 1, remade on the template of 14 December', () => {
     for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /counts the parts/, /names a part/, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/]) {
       expect(said.filter((message) => rule.test(message)), String(rule)).toEqual([]);
     }
+    // Its outro, "Next episode: host, client, server. Subscribe to ... to follow the series.", each rule once.
+    const outro = `scenes[${remade().scenes.findIndex((scene) => scene.role === 'outro')}].narration.en`;
+    expect(inspection.issues.filter((issue) => issue.path === outro).map((issue) => `${issue.level}: ${issue.message}`)).toEqual([
+      expect.stringMatching(/^warning: the outro opens with "Next episode: host, client, server\."; .* It is voiced already/),
+      expect.stringMatching(/^warning: the outro says "Next episode: host, client, server\.": .* It is voiced already/),
+      expect.stringMatching(/^warning: the outro does not say "Subscribe to Doctor Punch"\. .* It is voiced already/),
+    ]);
+    // One word of it changed is a new narration, held to the ending as errors.
+    const board = remade();
+    const at = board.scenes.findIndex((scene) => scene.role === 'outro');
+    board.scenes[at]!.narration.en = board.scenes[at]!.narration.en.replace('host, client, server', 'host, client, servers');
+    expect(inspect(board).issues.filter((issue) => issue.path === outro).map((issue) => issue.level)).toEqual(['error', 'error', 'error']);
   }, 60_000);
 });

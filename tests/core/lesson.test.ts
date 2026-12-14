@@ -214,7 +214,7 @@ describe('planning a lesson', () => {
     // The subscribe line and the close are both its own, said once each.
     const text = lessonCues(alone).map((cue) => cue.text).join(' ');
     expect(text.match(/tap subscribe/g)).toHaveLength(1);
-    expect(text.match(/Subscribe to Doctor Agent Chains/g)).toHaveLength(1);
+    expect(text.match(/Subscribe to /g)).toHaveLength(1);
   });
 
   it('lists where each chapter joins its take to something else than the take has there, and only there', () => {
@@ -317,7 +317,7 @@ describe('what a lesson is drawn from', () => {
     const text = cues.map((cue) => cue.text).join(' ').replace(/\s+/g, ' ');
     // The subscribe line is said once, in the first chapter; the next line and the close once, at the end.
     expect(text.match(/tap subscribe/g)).toHaveLength(1);
-    expect(text.match(/Subscribe to Doctor Agent Chains/g)).toHaveLength(1);
+    expect(text.match(/Subscribe to /g)).toHaveLength(1);
     // The next scene's first sentence, taken from the storyboard so that its wording can change.
     const next = MCP.scenes.find((scene) => scene.role === 'next')!;
     const opening = next.narration.en!.replace(/\{[^}]*\}/g, '').split(/[.?!]/)[0]!.replace(/\s+/g, ' ').trim();

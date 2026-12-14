@@ -60,7 +60,7 @@ The models:
 
 **The viewer** uses ChatGPT or Claude and has never heard the words the video teaches. They are on a phone, they did not choose this video, and they can swipe away at any second.
 
-**The promise.** The video is one answer to one question. The hook asks the question. Every scene after it moves the answer one step forward. The `why` scene asks the question back, the `recap` answers it, and the `next` scene opens the next question.
+**The promise.** The video is one answer to one question. The hook asks the question. Every scene after it moves the answer one step forward. The `why` scene asks the question back, the `recap` answers it, and the `next` scene opens the next question, which the outro promises the next video answers.
 
 **Three laws:**
 
@@ -78,7 +78,7 @@ The models:
 | fourth from the end | `why` | Asks the hook's question back, in one short question (section 8) | The hook's two sides again, the rest dimmed |
 | third from the end | `recap` | Answers it in plain sentences, with no numbers (section 8) | The story's `diagram`, replayed once |
 | second from the end | `next` | The open question the next video answers (section 8) | A small `diagram` |
-| last | `outro` | Names what comes next and asks to subscribe (section 8) | Any: the closing card covers it |
+| last | `outro` | "Want to know?", the next video's name, and the ask to subscribe (section 8) | Any: the closing card covers it |
 
 Rules of the order:
 
@@ -121,7 +121,7 @@ When each beat comes and how many scenes it takes. The times are video 1's (sect
 | Why | `why` | 2:17 to 2:21: `why` | The hook, asked back: 40 to 80 characters |
 | Recap | `recap` | 2:21 to 2:33: `recap` | The answer, in three or four sentences with no numbers, while the path replays: 140 to 260 characters |
 | Next | `next` | 2:33 to 2:38: `next` | What the example just did, the twist, a short question: 55 to 70 characters |
-| Outro | `outro` | 2:39 to 2:45: `outro` | What comes next, then subscribe: spoken for 5.5 to 6.5 s |
+| Outro | `outro` | 2:39 to 2:45: `outro` | The ask, the next video, then subscribe: spoken for 5.8 to 6.9 s |
 
 ## 4. Video 1, scene by scene
 
@@ -149,9 +149,9 @@ Video 1 remade, `tests/fixtures/shorts3/the-template.json`, follows the story ab
 | `why` | `why` | The hook, asked back | So how did an AI that only writes words find a real order? | 58 | 2:17.3 |
 | `recap` | `recap` | The answer, in plain sentences, with no numbers | It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP. | 167 | 2:21.7 |
 | `next` | `next` | What the example just did, the twist, and the open question | The server found order forty two, but never saw your whole chat. How? | 69 | 2:33.8 |
-| `outro` | `outro` | What comes next, then subscribe | Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series. | 90 | 2:39.0 |
+| `outro` | `outro` | The ask, the next video, then subscribe | Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it. | 95 | 2:39.0 |
 
-At the voice's pace it is 2,247 spoken characters and about 167 s. The question ends at about 5.2 s, the first teaching sentence starts at about 7.7 s, and the subscribe line at about 0:59.5.
+At the voice's pace it is 2,252 spoken characters and about 167 s. The question ends at about 5.2 s, the first teaching sentence starts at about 7.7 s, and the subscribe line at about 0:59.5.
 
 ## 5. The hook
 
@@ -546,11 +546,22 @@ The channel's line, word for word, as its own scene among the teach scenes: "If 
 
 ### 8.4 The next scene
 
-What the running example just did, the twist the next episode explains, and a short question: 55 to 70 spoken characters, ending on "?". The next video's hook asks it back. Video 1: "The server found order forty two, but never saw your whole chat. How?"
+The cliffhanger: what the running example just did, the twist the next video explains, and a short question the viewer now wants answered: 55 to 70 spoken characters, ending on "?". Leave it open: the outro answers it only with "Want to know?" and the next video's name, and the next video's hook asks it back. Video 1: "The server found order forty two, but never saw your whole chat. How?"
 
 ### 8.5 The outro
 
-"Next episode: [the next topic, at most 22 characters]. Subscribe to Doctor Agent Chains to follow the series." After the last video of a lesson: "Next lesson: [the next lesson's title]. Subscribe to Doctor Agent Chains to follow the series." It is spoken for 5.5 to 6.5 s, over the full subscribe card. The channel's name is written as the voice says it, `brand.spokenName`: "Doctor Agent Chains", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
+The outro turns the open question into a promise, names the next video and asks to subscribe, the same way in every video:
+
+> **Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.**
+
+After the last video of a lesson it names the next lesson instead: "Want to know? Next lesson: [the next lesson's title]. Subscribe to Doctor Punch so you don't miss it."
+
+- **"Want to know?"** (`brand.outroAsk`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
+- **"Next video: [the next topic]."** The topic of the video after this one in `content/lessons.json`, in a few plain words the viewer can repeat, at most 22 characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the next lesson's title. Never "Next episode:".
+- **"Subscribe to Doctor Punch so you don't miss it."**, word for word, with the channel's name as the voice says it, `brand.spokenName`: "Doctor Punch", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
+- Nothing else: no thanks, no "see you", no second question.
+
+It is spoken for 5.8 to 6.9 s at the voice's pace, over the full subscribe card: the line with a topic of 7 to 22 characters. Video 1: "Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."
 
 ### 8.6 The lines of the series
 
@@ -559,7 +570,7 @@ What the running example just did, the twist the next episode explains, and a sh
 | `hook`, after the question | Want to know how? Here's how. (`brand.hookLine`) |
 | `subscribe` | The channel's line, word for word: "If this is helping, tap subscribe." (`brand.subscribeLine`) |
 | `next` | Not fixed: "[What the running example just did, and the twist.] [The open question, one to eight words]?" |
-| `outro` | "Next episode: [the next topic]. Subscribe to Doctor Agent Chains to follow the series." (`brand.spokenName`) |
+| `outro` | "Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it." (`brand.outroAsk`, `brand.spokenName`) |
 
 Video 1 says, with its cue markers left out:
 
@@ -570,13 +581,13 @@ Video 1 says, with its cue markers left out:
 | `why` | So how did an AI that only writes words find a real order? |
 | `recap` | It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP. |
 | `next` | The server found order forty two, but never saw your whole chat. How? |
-| `outro` | Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series. |
+| `outro` | Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it. |
 
-In Hindi and Telugu the narrator says the hook line and the subscribe line in their own words, and the channel's name as it is, in Latin letters.
+In Hindi and Telugu the narrator says the hook line, the subscribe line and the outro in their own words, and the channel's name as it is, in Latin letters.
 
 ## 9. What `validate --format short3` checks
 
-`validate`, `stills` and `produce` hold every 3-minute storyboard to the template's order before they draw or spend anything. A channel with `brand.spokenName`, `brand.hookLine` or `brand.subscribeLine` in `config/channel.json` is a series, and every storyboard is held to the rest too.
+`validate`, `stills` and `produce` hold every 3-minute storyboard to the template's order before they draw or spend anything. A channel with `brand.spokenName`, `brand.hookLine`, `brand.subscribeLine` or `brand.outroAsk` in `config/channel.json` is a series, and every storyboard is held to the rest too.
 
 **"An error, a warning once voiced"** means an error for a new or changed narration, and a warning for one already recorded and handed over. Such a narration is told of each rule of the template once, where it is found first, with how many more places do the same: it keeps validating until the owner asks for a remake.
 
@@ -621,9 +632,13 @@ In Hindi and Telugu the narrator says the hook line and the subscribe line in th
 | The recap opens on an answer, not a question, and is 140 to 260 characters (English) | warning |
 | The next scene ends on a question mark | error |
 | The next scene is 55 to 70 spoken characters | warning; an error under 45 or over 80 (a warning once voiced) |
-| The outro starts with "Next episode:" or "Next lesson:" (English) | error |
-| The outro says the phrase "Subscribe to Doctor Agent Chains": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error |
-| The outro is estimated at 5.5 to 6.5 s | warning |
+| The outro opens with `brand.outroAsk`, word for word: "Want to know?" (English) | error, a warning once voiced |
+| Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson's title]."; not "Next episode:" (English) | error, a warning once voiced |
+| An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
+| It names a topic after "Next video:" or "Next lesson:", of at most 22 characters (English) | error, a warning once voiced |
+| The outro says the phrase "Subscribe to Doctor Punch": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |
+| It ends on "Subscribe to Doctor Punch so you don't miss it.", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |
+| The outro is estimated at 5.8 to 6.9 s | warning |
 
 The words a hook and a why scene are compared by are the ones that say what a text is about: words of three letters or more that are not small words (a, the, your, can, how, never and the like), with "-s", "-es", "-ed" and "-ing" taken off.
 
@@ -631,7 +646,7 @@ What counts, and what does not: "one part of each request" and "Two apps, three 
 
 Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and opening, its three sentences at most and its length, a part with a number in their own script or in English, a sentence that opens on a number and a colon, the why scene's question mark, the next scene's question mark and length, the channel's name in the outro, and how long the outro is. A number in their own words numbers a part only where it closes the phrase, before a colon or a postposition or with a case ending joined to it ("भाग एक:", "भाग दो में", "పార్ట్ రెండులో"), or where the phrase opens its sentence and ends a clause ("भाग दो।", "అయితే భాగం మూడు,"). So "Request का पहला भाग एक method है" ("एक" is also "a"), "ఈ భాగం రెండు పనులు చేస్తుంది" ("this part does two jobs") and "मुझे इसका एक भाग दो।" ("give me a part of it") pass.
 
-**How a narration counts as voiced.** A 3-minute Short handed over is recorded in `content/manual-posts.json` with `"format": "short3"` and `spokenSha256`, the fingerprint of its narration as spoken: the words of every scene, cue markers left out. A voiced run of `produce` writes it into its `report.json`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first.
+**How a narration counts as voiced.** A 3-minute Short handed over is recorded in `content/manual-posts.json` with `"format": "short3"` and `spokenSha256`, the fingerprint of its narration as spoken: the words of every scene, cue markers left out. A voiced run of `produce` writes it into its `report.json`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first. So is video 1 as remade and handed over on 14 December: its outro, like theirs, was voiced before the ask, says "Next episode:" and names the channel as it was named then, so each rule of the outro is a warning for it until it is remade with the line of section 8.5.
 
 The scenes are shared by every language. So where any language of a storyboard is voiced, what the template asks of the scenes as a whole (no agenda scene, a why scene, no cards) is a warning, as for a voiced narration: changing the scenes would mean recording that language again. A new narration in another language is still held to every rule of its own words.
 
@@ -650,7 +665,8 @@ The numbers are for the channel's recorded English voice, which reads about 14.2
 | The why scene | 40 to 80 characters |
 | The recap | 140 to 260 characters |
 | The next scene | 55 to 70 characters |
-| The outro is spoken for | at least 4.5 s: about 64 characters; 5.5 to 6.5 s in a series |
+| The outro is spoken for | at least 4.5 s: about 64 characters; 5.8 to 6.9 s in a series |
+| The topic the outro names | at most 22 characters |
 | Any sentence | at most 16 words |
 | The picture stands without a step | never over 4 s (an error); 3 to 4 s is a warning |
 
@@ -979,7 +995,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Every `teach` scene names its part; parts are taught in order, each in one run, named like chapter labels.
 - [ ] The subscribe line starts 0:40 to 1:05, right after the fix has been shown, and a re-hook question follows it.
 - [ ] A `why` scene asks the hook back; the `recap` answers it in three or four sentences over the story's picture, with no numbers.
-- [ ] The next scene is 55 to 70 characters and ends on a question mark; the outro starts "Next episode:" or "Next lesson:" and ends "Subscribe to Doctor Agent Chains to follow the series."
+- [ ] The next scene is a cliffhanger of 55 to 70 characters that ends on a question mark; the outro is "Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.", or names the next lesson after the last video of one, its topic at most 22 characters.
 - [ ] 2150 to 2350 spoken characters; the outro is spoken for 4.5 s or more.
 - [ ] Every scene has a step at `"@start"` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a `show`.

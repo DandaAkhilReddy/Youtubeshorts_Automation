@@ -666,8 +666,14 @@ export const SHORT3_RULES = {
     sentenceWords: 16,
     /** Spoken characters of the next scene, about 4 to 5 s: a warning outside the first range, an error outside the second. */
     nextChars: {warning: {min: 55, max: 70}, error: {min: 45, max: 80}},
-    /** How long the outro is spoken for, as estimated, over the full subscribe card: a warning outside. */
-    outroSeconds: {min: 5.5, max: 6.5},
+    /**
+     * How long the outro is spoken for, as estimated, over the full subscribe card: a warning outside. The window of
+     * the owner's line ("Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.")
+     * with a topic of 7 to 22 characters, 82 to 98 spoken characters, at the pace of the channel's English voice (0.9).
+     */
+    outroSeconds: {min: 5.8, max: 6.9},
+    /** The most characters of the topic the outro names after "Next video:" or "Next lesson:", in English. */
+    outroTopicChars: 22,
   },
 } as const;
 
@@ -966,14 +972,14 @@ export function openingOf(sentence: string): string {
   return sentence.trim().replace(LEADING, '').split(/\s+/u).slice(0, OPENING_WORDS).join(' ');
 }
 
-/** Titles a voice says in full that are often written short: the spoken name "Doctor Agent Chains" is written "Dr. AgentChains". */
+/** Titles a voice says in full that are often written short: the spoken name "Doctor Punch" is written "Dr. Punch". */
 const SHORT_TITLES: Readonly<Record<string, string>> = {doctor: 'dr', mister: 'mr', professor: 'prof', saint: 'st'};
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const nameWords = (spokenName: string): string[] => spokenName.trim().split(/\s+/u).map(escapeRegExp);
 
 /**
  * The channel's name however narration may write it, from the name the voice says: its words in any case, with or
- * without what is between them ("AgentChains"), and a title also written short ("Dr.").
+ * without what is between them ("DoctorPunch"), and a title also written short ("Dr. Punch", "Dr.Punch").
  */
 function writtenName(spokenName: string): RegExp {
   const [first = '', ...rest] = nameWords(spokenName);
@@ -984,8 +990,25 @@ function writtenName(spokenName: string): RegExp {
 /** The channel's name as the voice says it: its words as they are, in any case, with spaces between them. */
 const saidName = (spokenName: string): string => nameWords(spokenName).join('\\s+');
 
-/** What the outro of every video of a series opens with: what comes next. */
-const OUTRO_OPENS = /^["'\u2018\u201C]?next (?:episode|lesson):/iu;
+/**
+ * A sentence that says what comes next, as the outro of a series does after its ask: "Next video: [the next topic].",
+ * or after the last video of a lesson "Next lesson: [the next lesson's title]." "Next episode:" is how the outros
+ * voiced before the ask said it. The kind of thing that comes next, and the topic after the colon.
+ */
+const SAYS_NEXT = /^["'\u2018\u201C]?next\s+(video|lesson|episode)\s*:\s*(.*)$/isu;
+
+/**
+ * The words the outro of every video of a series ends on, word for word, with the channel's name as the voice says it
+ * (`brand.spokenName`): "Subscribe to Doctor Punch so you don't miss it."
+ */
+export const outroClose = (spokenName: string): string => `Subscribe to ${spokenName} so you don't miss it.`;
+
+/**
+ * The outro of every video of a series, as a writer fills it in: the channel's ask (`brand.outroAsk`), what comes next,
+ * and its close. After the last video of a lesson, `next` is the lesson: "Next lesson: [the next lesson's title]."
+ */
+export const outroLine = (series: SpokenBrand, next = 'Next video: [the next topic].'): string =>
+  [series.outroAsk, next, outroClose(series.spokenName ?? '[the channel]')].filter((part) => part !== undefined).join(' ');
 
 /** The series' question as a writer fills it in, for a message to show. */
 const HOOK_QUESTION = '"Can [something the viewer already uses] [do something that sounds impossible for it]?"';
@@ -1235,9 +1258,10 @@ function sayFindings(findings: readonly RuleFinding[], voiced: boolean, of: 'nar
  * for word, and a teach scene after it asks a question again (the re-hook). The channel's lines are compared as the
  * voice says them (`asSaid`), and a hook line said another way is told as that alone (`soundsLike`). The why scene
  * asks the hook back in one short question, and the recap answers it in a few plain sentences. The next scene ends on
- * the open question the next video's hook asks back, and the outro says what comes next and asks to subscribe to the
- * channel by the name the voice says. How long the outro is spoken for goes by the estimate, and is checked with the
- * others that do, in `checkShort3Narration`; what the template asks of the scenes as a whole is `checkSeriesShape`.
+ * the open question the next video's hook asks back, and the outro answers it with the channel's ask, names the next
+ * video and asks to subscribe to the channel by the name the voice says (`checkOutro`). How long the outro is spoken
+ * for goes by the estimate, and is checked with the others that do, in `checkShort3Narration`; what the template asks
+ * of the scenes as a whole is `checkSeriesShape`.
  *
  * Hindi and Telugu narration says these lines in words of its own, so there only what does not hang on English words
  * is checked: the hook's question mark, its opening (in the English words code-mixed narration uses and a few plain
@@ -1248,8 +1272,9 @@ function sayFindings(findings: readonly RuleFinding[], voiced: boolean, of: 'nar
  *
  * What was wrong with the text before the template of 14 December is an error whether or not it is voiced, as the
  * question mark is; the length of the next scene, the subscribe line and the hook's longest question are errors that
- * are warnings for a narration voiced already (`voiced`). So is every rule the template added, which a narration voiced
- * already, handed over before it, is told of once each (`sayFindings`), so that it keeps validating.
+ * are warnings for a narration voiced already (`voiced`). So is every rule the template added, and every rule of the
+ * outro's ask, its next video and its close, which a narration voiced already, handed over before them, is told of
+ * once each (`sayFindings`), so that it keeps validating: the channel's name among them, which it had another way.
  */
 function checkSeries(
   storyboard: StoryboardV2,
@@ -1442,31 +1467,7 @@ function checkSeries(
   }
 
   const outro = indexOf('outro');
-  if (outro >= 0) {
-    const text = spoken[outro]!;
-    // "Next episode" and "Next lesson" are English words, which Hindi and Telugu say in their own.
-    if (english && !OUTRO_OPENS.test(text)) {
-      add('error', where(outro), `the outro opens with "${firstSentence(text)}"; every video of the series opens it on what comes next: "Next episode: [the next topic]." or, after the last video of a lesson, "Next lesson: [the next lesson's title]."`);
-    }
-    const name = series.spokenName;
-    if (name !== undefined) {
-      if (english) {
-        // The name may be in quotes, which the voice does not say: "Subscribe to “Doctor Agent Chains” to follow the series."
-        if (!new RegExp(latinWords(`subscribe\\s+to\\s+["'\\u2018\\u201C]?${saidName(name)}["'\\u2019\\u201D]?`), 'iu').test(text)) {
-          // The name written another way ("Dr. AgentChains") is what the spoken name is there to keep the voice from misreading.
-          const written = writtenName(name).exec(text)?.[0];
-          const misread = written !== undefined && !new RegExp(`^${saidName(name)}$`, 'iu').test(written);
-          add(
-            'error',
-            where(outro),
-            `the outro does not say "Subscribe to ${name}"${misread ? `: it writes the channel's name "${written}", which the voice may misread` : ''}. Every video of the series ends on it, with the channel's name as the voice says it (brand.spokenName): "Subscribe to ${name} to follow the series."`,
-          );
-        }
-      } else if (!new RegExp(latinWords(saidName(name)), 'iu').test(text)) {
-        add('error', where(outro), `the outro does not name the channel as the voice says it, "${name}" (brand.spokenName): every video of the series ends asking to subscribe to it. Write the name as it is, in Latin letters.`);
-      }
-    }
-  }
+  if (outro >= 0) checkOutro(spoken[outro]!, where(outro), english, series, find, add);
 
   // Scene by scene: no plan read aloud, no part numbered, no list counted, no look back, no sentence too long to hear once.
   storyboard.scenes.forEach((scene, index) => {
@@ -1585,6 +1586,97 @@ function checkSeries(
   }
 
   sayFindings(findings, voiced.is, 'narration', add);
+}
+
+/** How `checkSeries` collects a finding of a rule of the template, to say it as `sayFindings` does. */
+type Find = (rule: string, level: RuleFinding['level'], path: string, message: string) => void;
+
+/**
+ * The outro of a series, in one language (`checkSeries`): the channel's ask (`brand.outroAsk`), word for word, which
+ * answers the open question the next scene ends on; then what comes next, "Next video: [the next topic]." or, after the
+ * last video of a lesson, "Next lesson: [the next lesson's title].", the topic in a few plain words; then the close,
+ * "Subscribe to [brand.spokenName] so you don't miss it." (`outroClose`), with the channel's name as the voice says it;
+ * and nothing else: "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
+ *
+ * The ask, "Next video", "Next lesson" and the close are English words, which Hindi and Telugu say in their own, so
+ * there only the channel's name is looked for, written as it is, in Latin letters. How long the outro is spoken for goes
+ * by the estimate, in `checkShort3Narration`.
+ *
+ * An outro that says nothing of what comes next was wrong before the ask too, and is an error whether or not it is
+ * voiced, as is one that opens on something else when the channel has no ask. Every other rule of it is an error for a
+ * narration still to be voiced and a warning for one voiced already (`sayFindings`): the outros handed over said "Next
+ * episode:", named the channel by the name it had then and asked to "follow the series", before the ask.
+ */
+function checkOutro(text: string, path: string, english: boolean, series: SpokenBrand, find: Find, add: AddIssue): void {
+  // An outro with no words is said to have none where its narration is checked, and has nothing to hold to the line.
+  if (text.trim().length === 0) return;
+  const name = series.spokenName;
+  /** The line, for a message to show: the next video's. After the last video of a lesson it names the next lesson. */
+  const line = `"${outroLine(series)}"`;
+  const lesson = 'after the last video of a lesson, "Next lesson: [the next lesson\'s title]."';
+  if (!english) {
+    if (name !== undefined && !new RegExp(latinWords(saidName(name)), 'iu').test(text)) {
+      find('outro-name', 'voiced', path, `the outro does not name the channel as the voice says it, "${name}" (brand.spokenName): every video of the series ends asking to subscribe to it. Write the name as it is, in Latin letters.`);
+    }
+    return;
+  }
+  const sentences = sentencesOf(text);
+  const ask = series.outroAsk === undefined ? [] : sentencesOf(asSaid(series.outroAsk));
+  const opens = ask.every((sentence, index) => asSaid(sentences[index] ?? '') === sentence);
+  /** The sentence that says what comes next. */
+  const at = sentences.findIndex((sentence) => SAYS_NEXT.test(sentence));
+
+  if (ask.length > 0) {
+    if (!opens) find('outro-ask', 'voiced', path, `the outro opens with "${sentences[0]}"; every video of the series opens it with the channel's ask, word for word (brand.outroAsk): ${line}`);
+    if (at < 0) add('error', path, `the outro does not say what comes next. After its ask, every video of the series names the next video: ${line} Or, ${lesson}`);
+  } else if (at !== 0) {
+    add('error', path, `the outro opens with "${sentences[0]}"; every video of the series opens it on what comes next: ${line} Or, ${lesson}`);
+  }
+
+  if (at >= 0) {
+    const [said, kind, rest] = SAYS_NEXT.exec(sentences[at]!)!;
+    const named = kind!.toLowerCase();
+    if (named === 'episode') {
+      find('outro-next', 'voiced', path, `the outro says "${said}": the series names the next video, "Next video: [the next topic].", or, ${lesson}`);
+    }
+    const topic = rest!.replace(/[.!?\u2026]+["'\u2019\u201D)\]]*$/u, '').trim();
+    const characters = codePointLength(topic);
+    const most = SHORT3_RULES.series.outroTopicChars;
+    if (characters === 0) {
+      find('outro-topic', 'voiced', path, `the outro says "${said}" and names nothing: name the next ${named === 'lesson' ? 'lesson' : 'video'} in a few plain words, ${most} characters at most.`);
+    } else if (characters > most) {
+      find('outro-topic', 'voiced', path, `the outro names the next ${named === 'lesson' ? 'lesson' : 'video'} in ${characters} characters ("${topic}"); the series names it in ${most} or fewer, in a few plain words. Cut about ${characters - most}.`);
+    }
+  }
+
+  if (name === undefined) return;
+  // The name may be in quotes, which the voice does not say: "Subscribe to “Doctor Punch” so you don't miss it."
+  const quoted = new RegExp(`["'](${saidName(name)})["']`, 'iu');
+  if (!new RegExp(latinWords(`subscribe\\s+to\\s+["'\\u2018\\u201C]?${saidName(name)}["'\\u2019\\u201D]?`), 'iu').test(text)) {
+    // The name written another way ("Dr. Punch") is what the spoken name is there to keep the voice from misreading.
+    const written = writtenName(name).exec(text)?.[0];
+    const misread = written !== undefined && !new RegExp(`^${saidName(name)}$`, 'iu').test(written);
+    find(
+      'outro-name',
+      'voiced',
+      path,
+      `the outro does not say "Subscribe to ${name}"${misread ? `: it writes the channel's name "${written}", which the voice may misread` : ''}. Every video of the series ends on it, with the channel's name as the voice says it (brand.spokenName): "${outroClose(name)}"`,
+    );
+    return;
+  }
+  const last = sentences.at(-1)!;
+  const closes = asSaid(last).replace(quoted, '$1') === outroClose(name);
+  if (!closes) {
+    find('outro-close', 'voiced', path, `the outro ends "${last}"; every video of the series ends on the same words, with the channel's name as the voice says it (brand.spokenName): "${outroClose(name)}"`);
+    return;
+  }
+  // The ask, what comes next and the close are all there, in their places: nothing else is said between them.
+  if ((ask.length === 0 || opens) && at >= 0) {
+    const more = [...sentences.slice(ask.length, at), ...sentences.slice(at + 1, -1)];
+    if (more.length > 0) {
+      find('outro-more', 'voiced', path, `the outro says more than ${ask.length > 0 ? 'its ask, ' : ''}what comes next and its close ("${more.join(' ')}"): every video of the series says exactly ${line}`);
+    }
+  }
 }
 
 /**
@@ -1750,7 +1842,7 @@ function checkShort3Narration(
     const said = Math.round(close * 10) / 10;
     if (said < shortest || said > longest) {
       const off = Math.max(1, Math.ceil((said < shortest ? shortest - close : close - longest) * LANGUAGE_INFO[language].charsPerSecond * pace));
-      const line = `"Next episode: [the next topic]. Subscribe to ${series.spokenName ?? '[the channel]'} to follow the series."`;
+      const line = `"${outroLine(series)}"`;
       // Hindi and Telugu say the line in the narrator's words, with the channel's name as it is.
       const says = language === 'en' ? line : `the narrator's own words for ${line}`;
       add(

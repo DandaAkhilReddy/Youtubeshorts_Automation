@@ -2690,7 +2690,7 @@
         ]
       },
       "narration": {
-        "en": "{next}Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series."
+        "en": "{next}Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."
       }
     }
   ],
@@ -2709,7 +2709,7 @@
         "tool calling",
         "LLM apps",
         "system design",
-        "Dr. AgentChains"
+        "Dr. Punch"
       ],
       "hashtags": [
         "#mcp",

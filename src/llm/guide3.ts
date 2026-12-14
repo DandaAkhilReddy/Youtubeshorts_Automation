@@ -27,7 +27,7 @@ import {
   type SceneV2,
 } from '../core/storyboard';
 import {ESTIMATED_PAUSE_S} from '../core/timing';
-import {SHORT3_RULES} from '../core/validate';
+import {SHORT3_RULES, outroClose, outroLine} from '../core/validate';
 
 type Json = Record<string, unknown>;
 const json = (schema: z.ZodType): Json => z.toJSONSchema(schema) as Json;
@@ -184,7 +184,7 @@ export const GUIDE3_DIAGRAM: SceneV2 = {
  * tests/llm/guide3.test.ts fails when the config says otherwise.
  */
 export const GUIDE3_CHANNEL = {
-  spokenName: 'Doctor Agent Chains',
+  spokenName: 'Doctor Punch',
   hookLine: "Want to know how? Here's how.",
   subscribeLine: 'If this is helping, tap subscribe.',
   outroAsk: 'Want to know?',
@@ -215,7 +215,7 @@ export const GUIDE3_FLOW: ReadonlyArray<{id: string; role: SceneRole; does: stri
   {id: 'why', role: 'why', does: 'The hook, asked back', says: 'So how did an AI that only writes words find a real order?'},
   {id: 'recap', role: 'recap', does: 'The answer, in plain sentences, with no numbers', says: 'It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP.'},
   {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: 'The server found order forty two, but never saw your whole chat. How?'},
-  {id: 'outro', role: 'outro', does: 'What comes next, then subscribe', says: 'Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series.'},
+  {id: 'outro', role: 'outro', does: 'The ask, the next video, then subscribe', says: "Want to know? Next video: host, client, server. Subscribe to Doctor Punch so you don't miss it."},
 ];
 
 /**
@@ -235,7 +235,7 @@ export const GUIDE3_BEATS: ReadonlyArray<{beat: string; scenes: string; does: st
   {beat: 'Why', scenes: '`why`', does: 'The hook, asked back', ids: ['why']},
   {beat: 'Recap', scenes: '`recap`', does: 'The answer, in three or four sentences with no numbers, while the path replays', ids: ['recap']},
   {beat: 'Next', scenes: '`next`', does: 'What the example just did, the twist, a short question', ids: ['next']},
-  {beat: 'Outro', scenes: '`outro`', does: 'What comes next, then subscribe', ids: ['outro']},
+  {beat: 'Outro', scenes: '`outro`', does: 'The ask, the next video, then subscribe', ids: ['outro']},
 ];
 
 /**
@@ -245,6 +245,17 @@ export const GUIDE3_BEATS: ReadonlyArray<{beat: string; scenes: string; does: st
 export const GUIDE3_HOOK_MIN_CHARS = 95;
 /** When the subscribe line is best started, inside the window `validate` holds it to: right after the first payoff. */
 export const GUIDE3_SUBSCRIBE_AIM = {min: 50, max: 60} as const;
+
+/**
+ * The topics the outro's line can name and stay inside the window `validate` holds it to at a voice's rate, in
+ * characters as it says them: from the fewest, as the outro's time is said to a tenth of a second, to the most
+ * `validate` takes (`SHORT3_RULES.series.outroTopicChars`).
+ */
+export function outroTopics(rate: number): {least: number; most: number} {
+  const {outroSeconds, outroTopicChars} = SHORT3_RULES.series;
+  const without = Array.from(outroLine(GUIDE3_CHANNEL, 'Next video: .')).length;
+  return {least: Math.ceil((outroSeconds.min - 0.05) * rate) - without, most: outroTopicChars};
+}
 
 /** The lines of the series every video has in its place, by the role of the scene that says them: video 1's. */
 export const GUIDE3_SERIES = Object.fromEntries(
@@ -295,11 +306,12 @@ export function short3Guide(): string {
   const format = FORMATS.short3;
   if (format.length.kind !== 'fitted') throw new Error('The 3-minute guide is written for a format that fits its narration');
   const {narrationChars, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
-  const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds} = SHORT3_RULES.series;
+  const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds, outroTopicChars} = SHORT3_RULES.series;
   const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
   const at = (seconds: number): number => Math.round((seconds * rate) / 10) * 10;
   const hookMost = Math.floor(hookSeconds * rate);
-  const {spokenName, hookLine, subscribeLine} = GUIDE3_CHANNEL;
+  const {spokenName, hookLine, subscribeLine, outroAsk} = GUIDE3_CHANNEL;
+  const close = outroClose(spokenName);
   const estimate = video1Estimate(rate);
   const aim = `aim for ${clock(GUIDE3_SUBSCRIBE_AIM.min)} to ${clock(GUIDE3_SUBSCRIBE_AIM.max)}`;
   /** What a beat's scenes are held to, after what it does. */
@@ -388,7 +400,7 @@ The models:
 
 **The viewer** uses ChatGPT or Claude and has never heard the words the video teaches. They are on a phone, they did not choose this video, and they can swipe away at any second.
 
-**The promise.** The video is one answer to one question. The hook asks the question. Every scene after it moves the answer one step forward. The \`why\` scene asks the question back, the \`recap\` answers it, and the \`next\` scene opens the next question.
+**The promise.** The video is one answer to one question. The hook asks the question. Every scene after it moves the answer one step forward. The \`why\` scene asks the question back, the \`recap\` answers it, and the \`next\` scene opens the next question, which the outro promises the next video answers.
 
 **Three laws:**
 
@@ -406,7 +418,7 @@ The models:
 | fourth from the end | \`why\` | Asks the hook's question back, in one short question (section 8) | The hook's two sides again, the rest dimmed |
 | third from the end | \`recap\` | Answers it in plain sentences, with no numbers (section 8) | The story's \`diagram\`, replayed once |
 | second from the end | \`next\` | The open question the next video answers (section 8) | A small \`diagram\` |
-| last | \`outro\` | Names what comes next and asks to subscribe (section 8) | Any: the closing card covers it |
+| last | \`outro\` | "${outroAsk}", the next video's name, and the ask to subscribe (section 8) | Any: the closing card covers it |
 
 Rules of the order:
 
@@ -574,11 +586,22 @@ The channel's line, word for word, as its own scene among the teach scenes: "${s
 
 ### 8.4 The next scene
 
-What the running example just did, the twist the next episode explains, and a short question: ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters, ending on "?". The next video's hook asks it back. Video 1: "${GUIDE3_SERIES.next}"
+The cliffhanger: what the running example just did, the twist the next video explains, and a short question the viewer now wants answered: ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters, ending on "?". Leave it open: the outro answers it only with "${outroAsk}" and the next video's name, and the next video's hook asks it back. Video 1: "${GUIDE3_SERIES.next}"
 
 ### 8.5 The outro
 
-"Next episode: [the next topic, at most 22 characters]. Subscribe to ${spokenName} to follow the series." After the last video of a lesson: "Next lesson: [the next lesson's title]. Subscribe to ${spokenName} to follow the series." It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card. The channel's name is written as the voice says it, \`brand.spokenName\`: "${spokenName}", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
+The outro turns the open question into a promise, names the next video and asks to subscribe, the same way in every video:
+
+> **${outroLine(GUIDE3_CHANNEL)}**
+
+After the last video of a lesson it names the next lesson instead: "${outroLine(GUIDE3_CHANNEL, "Next lesson: [the next lesson's title].")}"
+
+- **"${outroAsk}"** (\`brand.outroAsk\`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
+- **"Next video: [the next topic]."** The topic of the video after this one in \`content/lessons.json\`, in a few plain words the viewer can repeat, at most ${outroTopicChars} characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the next lesson's title. Never "Next episode:".
+- **"${close}"**, word for word, with the channel's name as the voice says it, \`brand.spokenName\`: "${spokenName}", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
+- Nothing else: no thanks, no "see you", no second question.
+
+It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the voice's pace, over the full subscribe card: the line with a topic of ${outroTopics(rate).least} to ${outroTopicChars} characters. Video 1: "${GUIDE3_SERIES.outro}"
 
 ### 8.6 The lines of the series
 
@@ -587,7 +610,7 @@ What the running example just did, the twist the next episode explains, and a sh
 | \`hook\`, after the question | ${hookLine} (\`brand.hookLine\`) |
 | \`subscribe\` | The channel's line, word for word: "${subscribeLine}" (\`brand.subscribeLine\`) |
 | \`next\` | Not fixed: "[What the running example just did, and the twist.] [The open question, one to eight words]?" |
-| \`outro\` | "Next episode: [the next topic]. Subscribe to ${spokenName} to follow the series." (\`brand.spokenName\`) |
+| \`outro\` | "${outroLine(GUIDE3_CHANNEL)}" (\`brand.outroAsk\`, \`brand.spokenName\`) |
 
 Video 1 says, with its cue markers left out:
 
@@ -600,11 +623,11 @@ ${line('recap')}
 ${line('next')}
 ${line('outro')}
 
-In Hindi and Telugu the narrator says the hook line and the subscribe line in their own words, and the channel's name as it is, in Latin letters.
+In Hindi and Telugu the narrator says the hook line, the subscribe line and the outro in their own words, and the channel's name as it is, in Latin letters.
 
 ## 9. What \`validate --format short3\` checks
 
-\`validate\`, \`stills\` and \`produce\` hold every 3-minute storyboard to the template's order before they draw or spend anything. A channel with \`brand.spokenName\`, \`brand.hookLine\` or \`brand.subscribeLine\` in \`config/channel.json\` is a series, and every storyboard is held to the rest too.
+\`validate\`, \`stills\` and \`produce\` hold every 3-minute storyboard to the template's order before they draw or spend anything. A channel with \`brand.spokenName\`, \`brand.hookLine\`, \`brand.subscribeLine\` or \`brand.outroAsk\` in \`config/channel.json\` is a series, and every storyboard is held to the rest too.
 
 **"An error, a warning once voiced"** means an error for a new or changed narration, and a warning for one already recorded and handed over. Such a narration is told of each rule of the template once, where it is found first, with how many more places do the same: it keeps validating until the owner asks for a remake.
 
@@ -649,8 +672,12 @@ In Hindi and Telugu the narrator says the hook line and the subscribe line in th
 | The recap opens on an answer, not a question, and is ${recapChars.min} to ${recapChars.max} characters (English) | warning |
 | The next scene ends on a question mark | error |
 | The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max} (a warning once voiced) |
-| The outro starts with "Next episode:" or "Next lesson:" (English) | error |
-| The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error |
+| The outro opens with \`brand.outroAsk\`, word for word: "${outroAsk}" (English) | error, a warning once voiced |
+| Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson's title]."; not "Next episode:" (English) | error, a warning once voiced |
+| An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
+| It names a topic after "Next video:" or "Next lesson:", of at most ${outroTopicChars} characters (English) | error, a warning once voiced |
+| The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error, a warning once voiced |
+| It ends on "${close}", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |
 | The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |
 
 The words a hook and a why scene are compared by are the ones that say what a text is about: words of three letters or more that are not small words (a, the, your, can, how, never and the like), with "-s", "-es", "-ed" and "-ing" taken off.
@@ -659,7 +686,7 @@ What counts, and what does not: "one part of each request" and "Two apps, three 
 
 Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and opening, its three sentences at most and its length, a part with a number in their own script or in English, a sentence that opens on a number and a colon, the why scene's question mark, the next scene's question mark and length, the channel's name in the outro, and how long the outro is. A number in their own words numbers a part only where it closes the phrase, before a colon or a postposition or with a case ending joined to it ("भाग एक:", "भाग दो में", "పార్ట్ రెండులో"), or where the phrase opens its sentence and ends a clause ("भाग दो।", "అయితే భాగం మూడు,"). So "Request का पहला भाग एक method है" ("एक" is also "a"), "ఈ భాగం రెండు పనులు చేస్తుంది" ("this part does two jobs") and "मुझे इसका एक भाग दो।" ("give me a part of it") pass.
 
-**How a narration counts as voiced.** A 3-minute Short handed over is recorded in \`content/manual-posts.json\` with \`"format": "short3"\` and \`spokenSha256\`, the fingerprint of its narration as spoken: the words of every scene, cue markers left out. A voiced run of \`produce\` writes it into its \`report.json\`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first.
+**How a narration counts as voiced.** A 3-minute Short handed over is recorded in \`content/manual-posts.json\` with \`"format": "short3"\` and \`spokenSha256\`, the fingerprint of its narration as spoken: the words of every scene, cue markers left out. A voiced run of \`produce\` writes it into its \`report.json\`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first. So is video 1 as remade and handed over on 14 December: its outro, like theirs, was voiced before the ask, says "Next episode:" and names the channel as it was named then, so each rule of the outro is a warning for it until it is remade with the line of section 8.5.
 
 The scenes are shared by every language. So where any language of a storyboard is voiced, what the template asks of the scenes as a whole (no agenda scene, a why scene, no cards) is a warning, as for a voiced narration: changing the scenes would mean recording that language again. A new narration in another language is still held to every rule of its own words.
 
@@ -679,6 +706,7 @@ The numbers are for the channel's recorded English voice, which reads about ${ra
 | The recap | ${recapChars.min} to ${recapChars.max} characters |
 | The next scene | ${nextChars.warning.min} to ${nextChars.warning.max} characters |
 | The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * rate)} characters; ${outroSeconds.min} to ${outroSeconds.max} s in a series |
+| The topic the outro names | at most ${outroTopicChars} characters |
 | Any sentence | at most ${sentenceWords} words |
 | The picture stands without a step | never over ${still.errorSeconds} s (an error); ${still.warningSeconds} to ${still.errorSeconds} s is a warning |
 
@@ -794,7 +822,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run, named like chapter labels.
 - [ ] The subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}, right after the fix has been shown, and a re-hook question follows it.
 - [ ] A \`why\` scene asks the hook back; the \`recap\` answers it in three or four sentences over the story's picture, with no numbers.
-- [ ] The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} characters and ends on a question mark; the outro starts "Next episode:" or "Next lesson:" and ends "Subscribe to ${spokenName} to follow the series."
+- [ ] The next scene is a cliffhanger of ${nextChars.warning.min} to ${nextChars.warning.max} characters that ends on a question mark; the outro is "${outroLine(GUIDE3_CHANNEL)}", or names the next lesson after the last video of one, its topic at most ${outroTopicChars} characters.
 - [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the outro is spoken for ${minOutroSeconds} s or more.
 - [ ] Every scene has a step at \`"@start"\` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a \`show\`.

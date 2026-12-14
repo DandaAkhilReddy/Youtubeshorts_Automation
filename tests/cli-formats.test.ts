@@ -71,7 +71,10 @@ describe('validate --format short3', () => {
   it("holds them to the template of the channel's series, as config/channel.json has it", () => {
     // The channel the tests are written for has no spoken name, hook line or subscribe line: the fixture passed above.
     writeLong();
-    project.writeConfig({...project.config, brand: {...project.config.brand, spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'}});
+    project.writeConfig({
+      ...project.config,
+      brand: {...project.config.brand, spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'},
+    });
     const run = yts('validate', '--format', 'short3');
     expect(run.output).toMatch(/^FAIL load-balancing$/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[4\]\.narration\.en: the subscribe scene says "If this is making sense so far, tap subscribe\. It keeps these videos coming\."; every video of the series says the channel's line/m);
@@ -82,8 +85,9 @@ describe('validate --format short3', () => {
     expect(run.output).toMatch(/^ {5}ERROR scenes: there is no why scene/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[2\]\.narration\.en: "Part one" names a part of the video/m);
     expect(run.output).toMatch(/^ {5}ERROR scenes\[11\]\.narration\.en: the next scene does not end on a question mark/m);
-    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro opens with "That was load balancing in three minutes\."/m);
-    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say "Subscribe to Doctor Agent Chains"/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro opens with "That was load balancing in three minutes\."; every video of the series opens it with the channel's ask/m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say what comes next\./m);
+    expect(run.output).toMatch(/^ {5}ERROR scenes\[12\]\.narration\.en: the outro does not say "Subscribe to Doctor Punch"/m);
     expect(run.status).toBe(1);
     // The 59-second storyboards are not held to it.
     expect(yts('validate').output).toMatch(/^ok {3}load-balancing$/m);

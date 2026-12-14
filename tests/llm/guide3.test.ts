@@ -10,7 +10,7 @@ import {FORMATS} from '../../src/core/format';
 import {parseNarration} from '../../src/core/narration';
 import {LANGUAGE_INFO} from '../../src/core/languages';
 import {SCENE_ROLES, VISUAL_V2_TYPES, codeStepSchema, cuedOf, sceneV2Schema, storyboardV2Schema} from '../../src/core/storyboard';
-import {SHORT3_RULES} from '../../src/core/validate';
+import {SHORT3_RULES, outroClose, outroLine, validateStoryboard} from '../../src/core/validate';
 import {storyboardGuide} from '../../src/llm/guide';
 import {
   GUIDE3_AGENDA,
@@ -25,6 +25,7 @@ import {
   GUIDE3_RECAP,
   GUIDE3_SERIES,
   GUIDE3_SUBSCRIBE_AIM,
+  outroTopics,
   short3Guide,
   video1Estimate,
 } from '../../src/llm/guide3';
@@ -86,6 +87,11 @@ describe('short3Guide', () => {
       }
     }
     expect(guide).not.toMatch(/"Three parts: \[part one\]/);
+    // Nor the old ending: "Next episode:" only as what not to say, or as what the outros voiced before the ask say.
+    expect(guide).not.toContain('to follow the series');
+    for (const line of lines.filter((candidate) => candidate.includes('Next episode:'))) {
+      expect(/Never "Next episode:"|not "Next episode:"|says "Next episode:" and names the channel as it was named then/.test(line), `"Next episode:" is in the guide as something to say: ${line}`).toBe(true);
+    }
     // The cards stay for the storyboards made before.
     expect(guide).toContain('## 14. `agenda` and `recap` cards: older storyboards only');
   });
@@ -102,14 +108,14 @@ describe('short3Guide', () => {
       '| Subscribe | `subscribe` | 0:59 to 1:01: `ask` | The channel\'s line, word for word. It starts between 0:40 and 1:05; aim for 0:50 to 1:00, right after the fix is shown |',
       '| Follow the example | 4 or 5 `teach` | 1:34 to 2:07: `list`, `tool`, `request`, `consent` |',
       '| Why | `why` | 2:17 to 2:21: `why` | The hook, asked back: 40 to 80 characters |',
-      '| Outro | `outro` | 2:39 to 2:45: `outro` | What comes next, then subscribe: spoken for 5.5 to 6.5 s |',
+      '| Outro | `outro` | 2:39 to 2:45: `outro` | The ask, the next video, then subscribe: spoken for 5.8 to 6.9 s |',
     ]) {
       expect(guide, row).toContain(row);
     }
     // Each scene of video 1 with its characters and its start, as the template's table of video 1 has them.
     const {scenes} = video1Estimate(LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE);
-    expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2247);
-    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.7'], ['ask', 34, '0:59.5'], ['rehook', 136, '1:24.9'], ['why', 58, '2:17.3'], ['outro', 90, '2:39.0']] as const) {
+    expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2252);
+    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.7'], ['ask', 34, '0:59.5'], ['rehook', 136, '1:24.9'], ['why', 58, '2:17.3'], ['outro', 95, '2:39.0']] as const) {
       const entry = GUIDE3_FLOW.find((scene) => scene.id === id)!;
       expect(guide, id).toContain(`| ${entry.says} | ${characters} | ${start} |`);
     }
@@ -130,7 +136,7 @@ describe('short3Guide', () => {
   });
 
   it('gives what validate checks, at the levels it checks them, with the numbers its rules hold', () => {
-    const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds} = SHORT3_RULES.series;
+    const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds, outroTopicChars} = SHORT3_RULES.series;
     for (const row of [
       "| The hook's first sentence is a question: it ends on a question mark | error |",
       '| The hook ends with `brand.hookLine`, word for word (English) | error, a warning once voiced |',
@@ -149,10 +155,16 @@ describe('short3Guide', () => {
       '| The subscribe scene says `brand.subscribeLine` word for word (English) | error, a warning once voiced |',
       `| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max} (a warning once voiced) |`,
       `| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`,
+      '| The outro opens with `brand.outroAsk`, word for word: "Want to know?" (English) | error, a warning once voiced |',
+      '| Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson\'s title]."; not "Next episode:" (English) | error, a warning once voiced |',
+      '| An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |',
+      `| It names a topic after "Next video:" or "Next lesson:", of at most ${outroTopicChars} characters (English) | error, a warning once voiced |`,
+      '| The outro says the phrase "Subscribe to Doctor Punch": `brand.spokenName` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says `brand.spokenName` | error, a warning once voiced |',
+      '| It ends on "Subscribe to Doctor Punch so you don\'t miss it.", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |',
     ]) {
       expect(guide, row).toContain(row);
     }
-    for (const setting of ['`brand.spokenName`', '`brand.hookLine`', '`brand.subscribeLine`', '`spokenSha256`']) expect(guide).toContain(setting);
+    for (const setting of ['`brand.spokenName`', '`brand.hookLine`', '`brand.subscribeLine`', '`brand.outroAsk`', '`spokenSha256`']) expect(guide).toContain(setting);
   });
 
   it("asks for the channel's name, hook line, subscribe line and outro ask as config/channel.json has them", () => {
@@ -164,12 +176,37 @@ describe('short3Guide', () => {
       subscribeLine: brand.subscribeLine,
       outroAsk: brand.outroAsk,
     });
-    expect(guide).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);
+    expect(guide).toContain(`> **${GUIDE3_CHANNEL.outroAsk} Next video: [the next topic]. Subscribe to ${GUIDE3_CHANNEL.spokenName} so you don't miss it.**`);
+    expect(outroLine(GUIDE3_CHANNEL)).toBe("Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.");
     expect(guide).toContain(`The channel's line, word for word: "${GUIDE3_CHANNEL.subscribeLine}"`);
     // Video 1 says them.
     expect(GUIDE3_SERIES.hook.endsWith(` ${GUIDE3_CHANNEL.hookLine}`)).toBe(true);
     expect(GUIDE3_SERIES.subscribe).toBe(GUIDE3_CHANNEL.subscribeLine);
-    expect(GUIDE3_SERIES.outro).toContain(`Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series.`);
+    expect(GUIDE3_SERIES.outro).toBe(`${GUIDE3_CHANNEL.outroAsk} Next video: host, client, server. ${outroClose(GUIDE3_CHANNEL.spokenName)}`);
+    // The channel's name as it is written is never one to say.
+    expect(guide).toContain('never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr."');
+    expect(guide).not.toMatch(/AgentChains|Agent Chains|AkhilReddyDanda/);
+  });
+
+  it("gives the topics the outro can name: the line with them is inside the window validate holds it to, at the voice's pace", () => {
+    const pace = (): number => GUIDE3_PACE;
+    const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
+    const {least, most} = outroTopics(rate);
+    expect([least, most]).toEqual([7, SHORT3_RULES.series.outroTopicChars]);
+    expect(guide).toContain(`the line with a topic of ${least} to ${most} characters`);
+    /** What validate says of video 1's outro naming a topic of `count` characters. */
+    const outroWith = (count: number, next = 'video'): string[] => {
+      const board = remade();
+      const at = board.scenes.findIndex((scene) => scene.role === 'outro');
+      board.scenes[at]!.narration.en = `{next}${outroLine(GUIDE3_CHANNEL, `Next ${next}: ${'t'.repeat(count)}.`)}`;
+      return validateStoryboard(board, {format: 'short3', pace, series: GUIDE3_CHANNEL}).issues.filter((issue) => issue.path === `scenes[${at}].narration.en`).map((issue) => issue.message);
+    };
+    for (const next of ['video', 'lesson']) {
+      expect(outroWith(least, next), `${next}: ${least}`).toEqual([]);
+      expect(outroWith(most, next), `${next}: ${most}`).toEqual([]);
+    }
+    expect(outroWith(least - 1)).toEqual([expect.stringMatching(/^the outro is spoken in 5\.7s .* Add about 2 characters\.$/)]);
+    expect(outroWith(most + 1, 'lesson')).toEqual([expect.stringMatching(/^the outro names the next lesson in 23 characters/), expect.stringMatching(/^the outro is spoken in 7\.0s/)]);
   });
 
   it('quotes video 1 remade scene by scene, as its storyboard says it, and shows its hook and recap as it draws them', () => {

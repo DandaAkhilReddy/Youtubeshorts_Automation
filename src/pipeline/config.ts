@@ -33,15 +33,15 @@ export const configSchema = z.strictObject({
     /** Written small at the bottom of every video by the sketch design, under the hook and end-card strip. Plain Latin characters. */
     footer: z.string().min(1).max(24).nullable().default(null),
     /**
-     * The channel's name as the narration says it, in words, so that the voice cannot misread it: "Doctor Agent Chains"
-     * for Dr.AgentChains. Every 3-minute Short ends asking to subscribe to it (`SpokenBrand` in src/core/brand.ts).
+     * The channel's name as the narration says it, in words, so that the voice cannot misread it: "Doctor Punch" for
+     * Dr. Punch. Every 3-minute Short ends asking to subscribe to it (`SpokenBrand` in src/core/brand.ts).
      * Optional: a channel with none of this, `hookLine`, `subscribeLine` and `outroAsk` holds its 3-minute Shorts to no
      * series.
      */
     spokenName: z
       .string()
       .max(40)
-      .regex(/^[\p{L}\p{N}]+(?:[ '-][\p{L}\p{N}]+)*$/u, 'the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Agent Chains", not "Dr.AgentChains"')
+      .regex(/^[\p{L}\p{N}]+(?:[ '-][\p{L}\p{N}]+)*$/u, 'the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Punch", not "Dr.Punch"')
       .optional(),
     /** The line every hook of a 3-minute Short says right after its question, word for word: "Want to know how? Here's how." Optional. */
     hookLine: z.string().min(1).max(80).optional(),
