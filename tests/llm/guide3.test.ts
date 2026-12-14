@@ -8,10 +8,26 @@ import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {FORMATS} from '../../src/core/format';
 import {parseNarration} from '../../src/core/narration';
+import {LANGUAGE_INFO} from '../../src/core/languages';
 import {SCENE_ROLES, VISUAL_V2_TYPES, codeStepSchema, cuedOf, sceneV2Schema, storyboardV2Schema} from '../../src/core/storyboard';
 import {SHORT3_RULES} from '../../src/core/validate';
 import {storyboardGuide} from '../../src/llm/guide';
-import {GUIDE3_AGENDA, GUIDE3_CHANNEL, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_FLOW, GUIDE3_HOOK, GUIDE3_RECAP, GUIDE3_SERIES, short3Guide} from '../../src/llm/guide3';
+import {
+  GUIDE3_AGENDA,
+  GUIDE3_BEATS,
+  GUIDE3_CHANNEL,
+  GUIDE3_CODE,
+  GUIDE3_DIAGRAM,
+  GUIDE3_FLOW,
+  GUIDE3_HOOK,
+  GUIDE3_HOOK_MIN_CHARS,
+  GUIDE3_PACE,
+  GUIDE3_RECAP,
+  GUIDE3_SERIES,
+  GUIDE3_SUBSCRIBE_AIM,
+  short3Guide,
+  video1Estimate,
+} from '../../src/llm/guide3';
 import {GUIDE3_DOC_PATH} from '../../src/llm/write-guide-doc';
 import {useTestChannel} from '../pipeline/project';
 
@@ -66,12 +82,51 @@ describe('short3Guide', () => {
     const lines = guide.split('\n');
     for (const old of ['Three parts:', 'Three parts.', 'Part one,', 'Three things to keep', 'Why can [the running example]', 'Nothing connects the two. MCP does.', 'One: ']) {
       for (const line of lines.filter((candidate) => candidate.includes(old))) {
-        expect(/^\*\*Never say:\*\*|^- Anything between the question|^\| No list read aloud/.test(line), `"${old}" is in the guide as something to say: ${line}`).toBe(true);
+        expect(/^\*\*Never say:\*\*|^- Anything between the question|^\| No list read aloud|^\| No plan or part read aloud/.test(line), `"${old}" is in the guide as something to say: ${line}`).toBe(true);
       }
     }
     expect(guide).not.toMatch(/"Three parts: \[part one\]/);
     // The cards stay for the storyboards made before.
     expect(guide).toContain('## 14. `agenda` and `recap` cards: older storyboards only');
+  });
+
+  it("times the story beat by beat by video 1's estimate, and gives the hook its fewest and most characters", () => {
+    // Every scene of video 1 in one beat, in order.
+    expect(GUIDE3_BEATS.flatMap((beat) => beat.ids)).toEqual(GUIDE3_FLOW.map((scene) => scene.id));
+    expect(guide).toContain('### 3.4 Beat by beat');
+    for (const row of [
+      '| Hook | `hook` | 0:00 to 0:07: `hook` | The question and the hook line: 95 to 130 characters |',
+      '| Start | 1 or 2 `teach` | 0:07 to 0:22: `model`, `shop` |',
+      // 42.0 s is 0:42, as a player shows it.
+      '| The turn | 1 or 2 `teach` | 0:42 to 0:59: `fix`, `server` |',
+      '| Subscribe | `subscribe` | 0:59 to 1:01: `ask` | The channel\'s line, word for word. It starts between 0:40 and 1:05; aim for 0:50 to 1:00, right after the fix is shown |',
+      '| Follow the example | 4 or 5 `teach` | 1:34 to 2:07: `list`, `tool`, `request`, `consent` |',
+      '| Why | `why` | 2:17 to 2:21: `why` | The hook, asked back: 40 to 80 characters |',
+      '| Outro | `outro` | 2:39 to 2:45: `outro` | What comes next, then subscribe: spoken for 5.5 to 6.5 s |',
+    ]) {
+      expect(guide, row).toContain(row);
+    }
+    // Each scene of video 1 with its characters and its start, as the template's table of video 1 has them.
+    const {scenes} = video1Estimate(LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE);
+    expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2247);
+    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.7'], ['ask', 34, '0:59.5'], ['rehook', 136, '1:24.9'], ['why', 58, '2:17.3'], ['outro', 90, '2:39.0']] as const) {
+      const entry = GUIDE3_FLOW.find((scene) => scene.id === id)!;
+      expect(guide, id).toContain(`| ${entry.says} | ${characters} | ${start} |`);
+    }
+    // The subscribe line aimed inside the window validate holds it to, where video 1 has it.
+    const {subscribeStart} = SHORT3_RULES;
+    expect(GUIDE3_SUBSCRIBE_AIM.min).toBeGreaterThanOrEqual(subscribeStart.min);
+    expect(GUIDE3_SUBSCRIBE_AIM.max).toBeLessThanOrEqual(subscribeStart.max);
+    const ask = scenes[GUIDE3_FLOW.findIndex((scene) => scene.role === 'subscribe')]!.start;
+    expect(ask).toBeGreaterThanOrEqual(GUIDE3_SUBSCRIBE_AIM.min);
+    expect(ask).toBeLessThanOrEqual(GUIDE3_SUBSCRIBE_AIM.max);
+    // The hook: the template's fewest characters, and the most the hook's time allows at the voice's pace; video 1's in between.
+    expect(GUIDE3_HOOK_MIN_CHARS).toBe(95);
+    expect(guide).toContain('| The hook | 95 to 130 characters, the question and the hook line: at most 9.2 s |');
+    expect(guide).toContain('The hook is 95 to 130 characters, the question and the hook line');
+    const hook = Array.from(GUIDE3_SERIES.hook).length;
+    expect(hook).toBeGreaterThanOrEqual(GUIDE3_HOOK_MIN_CHARS);
+    expect(hook).toBeLessThanOrEqual(130);
   });
 
   it('gives what validate checks, at the levels it checks them, with the numbers its rules hold', () => {

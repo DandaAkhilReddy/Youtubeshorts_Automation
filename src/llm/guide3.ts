@@ -217,6 +217,34 @@ export const GUIDE3_FLOW: ReadonlyArray<{id: string; role: SceneRole; does: stri
   {id: 'outro', role: 'outro', does: 'What comes next, then subscribe', says: 'Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series.'},
 ];
 
+/**
+ * The beats of the story, in order (the template, section 4.3): what each does, how many scenes of which role it takes,
+ * and the scenes of video 1 remade that play it, every scene in one beat. The guide times them by video 1's estimate.
+ */
+export const GUIDE3_BEATS: ReadonlyArray<{beat: string; scenes: string; does: string; ids: readonly string[]}> = [
+  {beat: 'Hook', scenes: '`hook`', does: 'The question and the hook line', ids: ['hook']},
+  {beat: 'Start', scenes: '1 or 2 `teach`', does: 'The limit in plain words, and the running example, anchored once', ids: ['model', 'shop']},
+  {beat: 'The obvious way', scenes: '2 `teach`', does: 'The first try, then its cost on the board. Bridges: "So ...", "Now add ..."', ids: ['connector', 'pileup']},
+  {beat: 'The turn', scenes: '1 or 2 `teach`', does: 'A question, one everyday comparison, the fix shown, then named in a word', ids: ['fix', 'server']},
+  {beat: 'Subscribe', scenes: '`subscribe`', does: "The channel's line, word for word", ids: ['ask']},
+  {beat: 'Name it', scenes: '2 or 3 `teach`', does: 'The fix at full size, its name with a gloss, why it matters', ids: ['three', 'name', 'swap']},
+  {beat: 'Re-hook', scenes: '1 `teach`', does: "The hook's limit said again, and a new question", ids: ['rehook']},
+  {beat: 'Follow the example', scenes: '4 or 5 `teach`', does: 'One hop per sentence; the value travels in the picture', ids: ['list', 'tool', 'request', 'consent']},
+  {beat: 'Payoff', scenes: '1 `teach`', does: 'The example completes, in words anyone understands', ids: ['answer']},
+  {beat: 'Why', scenes: '`why`', does: 'The hook, asked back', ids: ['why']},
+  {beat: 'Recap', scenes: '`recap`', does: 'The answer, in three or four sentences with no numbers, while the path replays', ids: ['recap']},
+  {beat: 'Next', scenes: '`next`', does: 'What the example just did, the twist, a short question', ids: ['next']},
+  {beat: 'Outro', scenes: '`outro`', does: 'What comes next, then subscribe', ids: ['outro']},
+];
+
+/**
+ * The fewest characters of a hook, by the template: a question of twelve words and the hook line. It is advice, which
+ * `validate` does not check; the most is `SHORT3_RULES.series.hookSeconds` at the voice's pace.
+ */
+export const GUIDE3_HOOK_MIN_CHARS = 95;
+/** When the subscribe line is best started, inside the window `validate` holds it to: right after the first payoff. */
+export const GUIDE3_SUBSCRIBE_AIM = {min: 50, max: 60} as const;
+
 /** The lines of the series every video has in its place, by the role of the scene that says them: video 1's. */
 export const GUIDE3_SERIES = Object.fromEntries(
   (['hook', 'subscribe', 'why', 'recap', 'next', 'outro'] as const).map((role) => [role, GUIDE3_FLOW.find((scene) => scene.role === role)!.says]),
@@ -225,9 +253,28 @@ export const GUIDE3_SERIES = Object.fromEntries(
 const block = (value: unknown): string => ['```json', JSON.stringify(value, null, 2), '```'].join('\n');
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 const tenths = (seconds: number): string => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`;
+/** A time as a player shows it, in whole seconds gone by, of the time to a tenth as the guide gives it: 7.7 s is 0:07, 42.0 s is 0:42. */
+const shown = (seconds: number): string => clock(Math.floor(Math.round(seconds * 10) / 10));
 
-/** Video 1 as the budget estimates it: its spoken characters, its length, and when its subscribe line and its first teaching sentence start. */
-function video1Estimate(rate: number): {characters: number; seconds: number; subscribe: number; firstTeach: number; question: number} {
+/** The beats of video 1, each with when it starts and ends by video 1's estimate, and its scenes. */
+function video1Beats(rate: number): Array<(typeof GUIDE3_BEATS)[number] & {start: number; end: number}> {
+  const {scenes} = video1Estimate(rate);
+  const at = (id: string): {start: number; end: number} => scenes[GUIDE3_FLOW.findIndex((scene) => scene.id === id)]!;
+  return GUIDE3_BEATS.map((beat) => ({...beat, start: at(beat.ids[0]!).start, end: at(beat.ids.at(-1)!).end}));
+}
+
+/**
+ * Video 1 as the budget estimates it: its spoken characters, its length, when its subscribe line and its first teaching
+ * sentence start, and each scene's characters, start and end, in the order of `GUIDE3_FLOW`.
+ */
+export function video1Estimate(rate: number): {
+  characters: number;
+  seconds: number;
+  subscribe: number;
+  firstTeach: number;
+  question: number;
+  scenes: Array<{characters: number; start: number; end: number}>;
+} {
   const format = FORMATS.short3;
   const lengths = GUIDE3_FLOW.map((scene) => Array.from(scene.says).length);
   const startOf = (index: number): number => format.leadInSeconds + lengths.slice(0, index).reduce((sum, length) => sum + length / rate + ESTIMATED_PAUSE_S, 0);
@@ -239,6 +286,7 @@ function video1Estimate(rate: number): {characters: number; seconds: number; sub
     subscribe: startOf(GUIDE3_FLOW.findIndex((scene) => scene.role === 'subscribe')),
     firstTeach: startOf(1),
     question: format.leadInSeconds + question / rate,
+    scenes: lengths.map((length, index) => ({characters: length, start: startOf(index), end: startOf(index) + length / rate})),
   };
 }
 
@@ -252,6 +300,19 @@ export function short3Guide(): string {
   const hookMost = Math.floor(hookSeconds * rate);
   const {spokenName, hookLine, subscribeLine} = GUIDE3_CHANNEL;
   const estimate = video1Estimate(rate);
+  const aim = `aim for ${clock(GUIDE3_SUBSCRIBE_AIM.min)} to ${clock(GUIDE3_SUBSCRIBE_AIM.max)}`;
+  /** What a beat's scenes are held to, after what it does. */
+  const held: Readonly<Record<string, string>> = {
+    Hook: `: ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters`,
+    Subscribe: `. It starts between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}; ${aim}, right after the fix is shown`,
+    Why: `: ${whyChars.min} to ${whyChars.max} characters`,
+    Recap: `: ${recapChars.min} to ${recapChars.max} characters`,
+    Next: `: ${nextChars.warning.min} to ${nextChars.warning.max} characters`,
+    Outro: `: spoken for ${outroSeconds.min} to ${outroSeconds.max} s`,
+  };
+  const beats = video1Beats(rate).map(
+    (beat) => `| ${beat.beat} | ${beat.scenes} | ${shown(beat.start)} to ${shown(beat.end)}: ${beat.ids.map((id) => `\`${id}\``).join(', ')} | ${beat.does}${held[beat.beat] ?? ''} |`,
+  );
 
   const board = props(json(storyboardV2Schema));
   const part = props(json(partSchema));
@@ -369,13 +430,21 @@ One running example, one question, and a chain of fixes. Every idea arrives as t
 8. **Payoff.** The example completes, in words anyone understands.
 9. **Why, recap, next, outro.**
 
+### 3.4 Beat by beat
+
+When each beat comes and how many scenes it takes. The times are video 1's (section 4), as the budget estimates it at the voice's pace, for a video of about ${Math.round(estimate.seconds)} s; a longer or shorter video moves them with its length, and keeps their order and the windows \`validate\` holds.
+
+| Beat | Scenes | In video 1 | What it does |
+|---|---|---|---|
+${beats.join('\n')}
+
 ## 4. Video 1, scene by scene
 
-Video 1 remade, \`tests/fixtures/shorts3/the-template.json\`, follows the story above. Its parts are "Out of reach", "One plug for every app" and "Follow order 42"; its \`terms\` are model, connector, server, protocol, MCP and tool. With its cue markers left out it says:
+Video 1 remade, \`tests/fixtures/shorts3/the-template.json\`, follows the story above. Its parts are "Out of reach", "One plug for every app" and "Follow order 42"; its \`terms\` are model, connector, server, protocol, MCP and tool. With its cue markers left out it says, with each scene's spoken characters and when it starts by the estimate:
 
-| Scene | \`role\` | What it does | Narration |
-|---|---|---|---|
-${GUIDE3_FLOW.map((scene) => `| \`${scene.id}\` | \`${scene.role}\` | ${scene.does} | ${scene.says} |`).join('\n')}
+| Scene | \`role\` | What it does | Narration | Characters | Starts |
+|---|---|---|---|---|---|
+${GUIDE3_FLOW.map((scene, index) => `| \`${scene.id}\` | \`${scene.role}\` | ${scene.does} | ${scene.says} | ${estimate.scenes[index]!.characters} | ${tenths(estimate.scenes[index]!.start)} |`).join('\n')}
 
 At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken characters and about ${Math.round(estimate.seconds)} s. The question ends at about ${estimate.question.toFixed(1)} s, the first teaching sentence starts at about ${estimate.firstTeach.toFixed(1)} s, and the subscribe line at about ${tenths(estimate.subscribe)}.
 
@@ -419,7 +488,7 @@ It is said word for word after the question, in every video: a channel setting, 
 
 ### 5.5 The first ten seconds
 
-The hook is ${hookMost} characters at most at the voice's pace (${hookSeconds} s), so the first teaching sentence starts by 10 s; video 1's is ${Array.from(GUIDE3_SERIES.hook).length}.
+The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s at the voice's pace, so the first teaching sentence starts by 10 s, and enough for a question of twelve words or more. Video 1's is ${Array.from(GUIDE3_SERIES.hook).length}.
 
 | By | Said | On screen |
 |---|---|---|
@@ -500,7 +569,7 @@ ${block(GUIDE3_RECAP)}
 
 ### 8.3 The subscribe scene
 
-The channel's line, word for word, as its own scene among the teach scenes: "${subscribeLine}" (\`brand.subscribeLine\`). Put it right after the first payoff, when the fix has been shown, starting between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}. Never before anything has been delivered.
+The channel's line, word for word, as its own scene among the teach scenes: "${subscribeLine}" (\`brand.subscribeLine\`). Put it right after the first payoff, when the fix has been shown, starting between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}; ${aim}. Never before anything has been delivered.
 
 ### 8.4 The next scene
 
@@ -565,8 +634,8 @@ In Hindi and Telugu the narrator says the hook line and the subscribe line in th
 | The written hook line (\`hook\`) shares a word with the spoken question and has at most ${writtenHookWords} words | warning |
 | No \`agenda\` scene | error, a warning once voiced |
 | No \`agenda\` cards, and no numbered \`recap\` cards: the recap replays the story's picture | warning |
-| No plan or part read aloud: a part with a number ("Part two", "part 2", "पार्ट 2", "పార్ట్ 2"), a number of parts opening a sentence or before a colon, "in this video", "this video has" or "covers", "today we'll", "three things to remember" (every scene; the English words in every language) | error, a warning once voiced |
-| No words that sound like a plan or an ending: another "[number] parts", "the first part" or "the next part", "let's start", "to recap", "in summary", "to sum up", "that's it", "that's all" (English) | warning |
+| No plan or part read aloud: a part with a number ("Part two", "part 2", "पार्ट 2", "పార్ట్ 2", "भाग एक"), a count of parts that opens a sentence and stands alone ("Three parts.", "Three parts:") or comes before a colon ("... has two parts:"), "in this video", "this video has" or "covers", "today we'll", "three things to remember" (every scene; the English words in every language) | error, a warning once voiced |
+| No words that sound like a plan or an ending: another count of parts ("Two parts make up each request"), "the first part" or "the next part", "let's start", "to recap", "in summary", "to sum up", "that's it", "that's all" (English) | warning |
 | No list read aloud: a sentence that opens on a number and a colon ("One:", "3:"), or sentences of one scene that open on successive count words ("One," then "Two,"; "First," then "Second,") | error, a warning once voiced |
 | No look back at a numbered episode past the hook ("episode one", "video 2") (English) | warning |
 | No sentence over ${sentenceWords} words, past the hook (English) | warning |
@@ -585,9 +654,13 @@ In Hindi and Telugu the narrator says the hook line and the subscribe line in th
 
 The words a hook and a why scene are compared by are the ones that say what a text is about: words of three letters or more that are not small words (a, the, your, can, how, never and the like), with "-s", "-es", "-ed" and "-ing" taken off.
 
-Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and opening, its three sentences at most and its length, a part with a number in their own script or in English, a sentence that opens on a number and a colon, the why scene's question mark, the next scene's question mark and length, the channel's name in the outro, and how long the outro is.
+What counts, and what does not: "one part of each request" and "Two apps, three systems: six connectors" count no part of the video, and "part number 42" and "in this video game" are no plan. The hook line and the subscribe line are compared as the voice says them, so a typographic apostrophe ("Here’s") is a plain one; a hook line said another way ("Here is how.", "here's how!") is told as that alone, and words after the line are quoted by themselves.
+
+Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and opening, its three sentences at most and its length, a part with a number in their own script or in English, a sentence that opens on a number and a colon, the why scene's question mark, the next scene's question mark and length, the channel's name in the outro, and how long the outro is. A number in their own words numbers a part only where it closes the phrase, before a colon or a postposition or with a case ending joined to it ("भाग एक:", "भाग दो में", "పార్ట్ రెండులో"), or where the phrase opens its sentence and ends a clause ("भाग दो।", "అయితే భాగం మూడు,"). So "Request का पहला भाग एक method है" ("एक" is also "a"), "ఈ భాగం రెండు పనులు చేస్తుంది" ("this part does two jobs") and "मुझे इसका एक भाग दो।" ("give me a part of it") pass.
 
 **How a narration counts as voiced.** A 3-minute Short handed over is recorded in \`content/manual-posts.json\` with \`"format": "short3"\` and \`spokenSha256\`, the fingerprint of its narration as spoken: the words of every scene, cue markers left out. A voiced run of \`produce\` writes it into its \`report.json\`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first.
+
+The scenes are shared by every language. So where any language of a storyboard is voiced, what the template asks of the scenes as a whole (no agenda scene, a why scene, no cards) is a warning, as for a voiced narration: changing the scenes would mean recording that language again. A new narration in another language is still held to every rule of its own words.
 
 ## 10. The budget
 
@@ -597,9 +670,9 @@ The numbers are for the channel's recorded English voice, which reads about ${ra
 |---|---|
 | Spoken characters in all (spaces counted, cue markers not) | ${narrationChars.min} to ${narrationChars.max} |
 | Estimated length | at most ${maxEstimatedSeconds} s |
-| The hook | at most ${hookSeconds} s: about ${hookMost} characters, the question and the hook line |
+| The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s |
 | The hook's question | at most ${hookQuestionWords.warning} words, never over ${hookQuestionWords.error} |
-| The subscribe line starts | between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}: about ${at(subscribeStart.min)} to ${at(subscribeStart.max)} characters in |
+| The subscribe line starts | between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}: about ${at(subscribeStart.min)} to ${at(subscribeStart.max)} characters in; ${aim} |
 | The subscribe line is spoken for | about ${minSubscribeSeconds} s or more (a warning under it) |
 | The why scene | ${whyChars.min} to ${whyChars.max} characters |
 | The recap | ${recapChars.min} to ${recapChars.max} characters |
