@@ -39,6 +39,17 @@ describe('brand.template', () => {
   });
 });
 
+describe('brand.watermark and brand.footer', () => {
+  it('are one mark, "agentchains.ai", written at the foot of every video, and none at the top, as the owner chose them', () => {
+    const drawn = brandFor(shipped, 'en');
+    expect(drawn.watermark).toBeNull();
+    expect(drawn.footer).toBe('agentchains.ai');
+    // Left out, the mark at the top is none.
+    const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: Record<string, unknown>};
+    expect(raw.brand).not.toHaveProperty('watermark');
+  });
+});
+
 describe('brand.spokenName, brand.hookLine and brand.subscribeLine', () => {
   const OWNERS = {spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'};
   const withoutThem = (): Config => {

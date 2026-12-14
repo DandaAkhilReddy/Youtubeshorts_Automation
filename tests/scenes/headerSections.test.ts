@@ -152,7 +152,8 @@ describe('the section line at a frame', () => {
 
 type Topic = {title: string; kicker: string | null};
 const curriculum = JSON.parse(fs.readFileSync('content/curriculum.json', 'utf8')) as {topics: Topic[]};
-const MARK = 'AkhilReddyDanda';
+/** A mark a channel may write in the header: the channel itself writes none there now, and its web address at the foot. */
+const MARK = 'agentchains.ai';
 /** Part titles as long as the schema lets them be (22 characters), and short ones. */
 const PART_TITLES = ['WWWWWWWWWWWWWWWWWWWWWW', 'Why one server breaks', 'Tools', 'Skip a sick server now'];
 const sectionsFor = (count: number): HeaderSection[] => PART_TITLES.slice(0, count).map((title, index) => ({title: sectionTitle({title}), from: 300 * (index + 1), to: 300 * (index + 2)}));

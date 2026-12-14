@@ -4,13 +4,17 @@
  * own start, without a browser.
  */
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import React, {type ReactNode} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterAll, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
+import {shapeOf} from '../../src/core/format';
 import {resolveStoryboard} from '../../src/core/resolve';
+import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {validateStoryboard} from '../../src/core/validate';
+import {brandFor, loadConfig} from '../../src/pipeline/config';
 import {Short} from '../../src/video/Short';
 import {sceneRuns} from '../../src/video/scenes/runs';
 import {CARRY_FRAMES} from '../../src/video/scenes/transition';
@@ -106,7 +110,7 @@ describe('the video, as Short draws it', () => {
 
   it('draws a subscribe animation only in its window, and the footer on every frame', () => {
     const storyboard = validateStoryboard(CARRIED).storyboard!;
-    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', footer: 'AgentChains'}, episode: 1});
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', footer: 'agentchains.ai'}, episode: 1});
     const shown = {...props, subscribe: [{from: 300, durationInFrames: 90, size: 'small' as const}, {from: 1620, durationInFrames: 150, size: 'full' as const}]};
     const at = (frame: number): string => {
       clock.frame = frame;
@@ -114,6 +118,24 @@ describe('the video, as Short draws it', () => {
     };
     for (const frame of [0, 299, 390, 1000, 1619]) expect(at(frame), `at ${frame}`).not.toContain('data-subscribe');
     for (const frame of [301, 340, 386, 1621, 1700, 1765]) expect(at(frame), `at ${frame}`).toContain('data-subscribe');
-    for (const frame of [0, 340, 1700]) expect(at(frame)).toContain('AgentChains');
+    for (const frame of [0, 340, 1700]) expect(at(frame)).toContain('agentchains.ai');
+  });
+});
+
+describe("the channel's marks, as config/channel.json has them", () => {
+  it('are one, "agentchains.ai", written at the foot of every frame of a 3-minute Short, with nothing at the top and no other name', () => {
+    const brand = brandFor(loadConfig(), 'en');
+    expect([brand.watermark, brand.footer]).toEqual([null, 'agentchains.ai']);
+    const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand, episode: 1});
+    const outro = props.scenes.at(-1)!;
+    // The hook with its strip, a teach scene, the subscribe line, the outro under the full card, and the last frame.
+    const ask = props.scenes[storyboard.scenes.findIndex((scene) => scene.role === 'subscribe')]!;
+    for (const frame of [0, 75, props.scenes[3]!.from + 20, ask.from + 30, outro.from + 30, shapeOf(props).durationInFrames - 1]) {
+      clock.frame = frame;
+      const html = renderToStaticMarkup(React.createElement(Short, props));
+      expect(html.split('agentchains.ai').length - 1, `at ${frame}`).toBe(1);
+      expect(html, `at ${frame}`).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
+    }
   });
 });
