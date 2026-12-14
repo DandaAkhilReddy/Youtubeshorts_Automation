@@ -19,9 +19,9 @@ import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
 import {readWavMono, writeWav} from '../audio/pcm';
 import {voicePauses} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
-import type {TemplateId} from '../core/brand';
-import {FPS} from '../core/constants';
-import {DEFAULT_FORMAT, longestLength, type Format, type FormatId} from '../core/format';
+import type {CastDesignId, TemplateId} from '../core/brand';
+import {FPS, SAMPLE_RATE} from '../core/constants';
+import {DEFAULT_FORMAT, drawsCast, longestLength, type Format, type FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
@@ -33,8 +33,9 @@ import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '../tts/narrate';
 import {PersonaError, narrationPace, paceOf} from '../tts/persona';
+import {encodeLevels, levelsOf} from '../video/cast/lipsync';
 import {stageFor} from '../video/theme';
-import {brandFor, spokenBrandOf, type Config} from './config';
+import {CAST_WITH_CAPTIONS, brandFor, spokenBrandOf, type Config} from './config';
 import {narrationFingerprint, takeOnlyIssues, voicedNarrations, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths} from './paths';
@@ -70,6 +71,12 @@ export type ProduceOptions = {
    * switching them on. It lands in a folder of its own, out/<topic>/<lang>/templates/<template>-captions/.
    */
   captions?: boolean;
+  /**
+   * With `sample`: draw the channel's cast in this design whatever the channel's brand says, so the owner can see it
+   * before turning it on. Only a 3-minute Short draws it, never with burned-in captions. It lands in a folder of its
+   * own, out/<topic>/<lang>/short3/templates/<template>-cast-<design>/.
+   */
+  cast?: CastDesignId;
   concurrency?: number | null;
   onStage?: (stage: string) => void;
   onRenderProgress?: (fraction: number) => void;
@@ -116,6 +123,8 @@ export type ProduceReport = {
   template?: TemplateId;
   /** Whether captions were burned in. A report written before they could be has none: they were not. */
   burnCaptions?: boolean;
+  /** The design the channel's cast was drawn in, or null for a video without it. A report written before there was a cast has none: it has none. */
+  cast?: CastDesignId | null;
   /** The format the video was made in. A report written before there were formats has none: that video is a 59-second Short. */
   format?: FormatId;
   /**
@@ -209,9 +218,24 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   }
   const captioned = options.sample !== undefined && options.captions === true;
   const wanted: FormatId = options.format ?? DEFAULT_FORMAT;
-  const out = outputPaths(topicId, language, options.sample !== undefined ? {sample: options.sample, ...(captioned ? {captions: true} : {})} : narrated ? 'final' : 'preview', wanted);
+  if (options.cast !== undefined) {
+    if (options.sample === undefined) throw new Error('The cast can be drawn for a sample only. For the channel\'s own videos, set "cast" under "brand" in config/channel.json.');
+    if (captioned) throw new Error(CAST_WITH_CAPTIONS);
+    if (wanted !== 'short3') throw new Error('The cast plays in 3-minute Shorts only: make the sample with --format short3.');
+  }
+  const out = outputPaths(
+    topicId,
+    language,
+    options.sample !== undefined ? {sample: options.sample, ...(captioned ? {captions: true} : {}), ...(options.cast !== undefined ? {cast: options.cast} : {})} : narrated ? 'final' : 'preview',
+    wanted,
+  );
   // The look the video is drawn in, and so the stage its diagrams are laid out on, which the checks below use too.
-  const brand = {...brandFor(config, language), ...(options.sample !== undefined ? {template: options.sample} : {}), ...(captioned ? {burnCaptions: true} : {})};
+  const brand = {
+    ...brandFor(config, language),
+    ...(options.sample !== undefined ? {template: options.sample} : {}),
+    ...(captioned ? {burnCaptions: true} : {}),
+    ...(options.cast !== undefined ? {cast: {design: options.cast}} : {}),
+  };
   const diagramStage = stageFor(brand, wanted);
   fs.mkdirSync(out.dir, {recursive: true});
   // A run that stops halfway must not leave the previous video looking like the result of this one.
@@ -272,7 +296,10 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   }
 
   stage('render');
-  const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null});
+  const resolved = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null});
+  // The cast's mouth follows the voice track itself where there is one: it shuts exactly where the voice is silent.
+  const voiceTrack = narrated && resolved.speech !== undefined ? readWavMono(out.voice) : null;
+  const props = voiceTrack !== null ? {...resolved, speechLevels: encodeLevels(levelsOf(voiceTrack, SAMPLE_RATE, FPS))} : resolved;
   if (narrated && storyboard.schemaVersion === 2) {
     // The storyboard was held to a picture that never stands long by the estimate. This is how long it stands with the take.
     for (const stretch of stillStretches(props)) {
@@ -315,6 +342,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     videoSha256: sha256File(out.video),
     template: brand.template,
     burnCaptions: brand.burnCaptions,
+    cast: drawsCast(brand, format.id) ? brand.cast!.design : null,
     format: format.id,
     frames: length.frames,
   };
