@@ -2146,6 +2146,13 @@
           },
           {
             "at": "host",
+            "do": "hide",
+            "ids": [
+              "model>so"
+            ]
+          },
+          {
+            "at": "host",
             "do": "highlight",
             "ids": [
               "chat"
@@ -2510,7 +2517,7 @@
           {
             "part": "before",
             "at": "k1",
-            "takeaway": "Clients list tools first",
+            "takeaway": "Clients get tool lists first",
             "takeawayAt": "t1"
           },
           {
