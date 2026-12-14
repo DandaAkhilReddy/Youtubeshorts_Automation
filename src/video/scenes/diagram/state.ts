@@ -63,7 +63,30 @@ export type NodeState = {
   badge: {text: string; color: string; appear: number; says?: string; pop?: {scale: number; opacity: number}} | null;
   rows: Array<{text: string; appear: number}>;
   mark: {type: 'ok' | 'fail'; strength: number} | null;
+  /** What it is doing, for a design that draws it acting (`Activity`); `toward` names the box at the other end. */
+  activity: NodeActivity;
 };
+
+/** What a box is doing at a frame (see `Activity` in design/types.ts), with the id of the box at the other end of it. */
+export type NodeActivity = {sending: number; waiting: number; receiving: number; happy: number; worried: number; busy: number; toward: string | null};
+
+/** How a box acts, in frames: how early it leans in before its message sets off, how long it reacts to one arriving. */
+export const ACTING = {
+  /** It gets ready to send this long before the message sets off, and lets go this long after it lands. */
+  sendLead: 8,
+  sendFall: 10,
+  /** A message reaching it: how its reaction rises, holds and falls. */
+  receive: {rise: 3, hold: 16, fall: 12},
+  /** The answer it waited for, or a tick: joy that rises, holds and falls. */
+  joy: {rise: 4, hold: 42, fall: 14},
+  /** A message of its own lost or turned away: worry that rises, holds and falls. */
+  worry: {rise: 4, hold: 40, fall: 14},
+  /** It starts to wait this long after its message has landed, over this many frames. */
+  waitAfter: 6,
+  waitRise: 10,
+  /** A box that sends on a message within this many frames of getting one was working on it in between. */
+  busyAtMost: 150,
+} as const;
 
 export type EdgeState = {
   key: string;
@@ -366,6 +389,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     return last;
   };
 
+  const acting = activityOf(visual, frame, (stepFrame, path, burst, gap) => wayOf(stepFrame, path, burst, gap), burstGapOf, isDownAt);
+
   const overrides = new Map<string, {label?: string; sub?: string; kind?: NodeKind; color?: string; frame: number}>();
   const badges = new Map<string, {text: string; color: string | null; frame: number; count?: Counting}>();
   const rows = new Map<string, Array<{text: string; frame: number}>>();
@@ -563,6 +588,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       badge: badge && badge.text !== '' ? {text: badge.text, color: badge.color ?? color, ...badgeAt(badge)} : null,
       rows: (rows.get(node.id) ?? []).slice(-3).map((row) => ({text: row.text, appear: pop(frame, row.frame)})),
       mark: marks.get(node.id) ?? null,
+      activity: acting(node.id, failed),
     };
   });
 
@@ -619,4 +645,103 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     .filter((note) => note.appear > 0.01);
 
   return {nodes, edges, packets, notes: noteStates, groups};
+}
+
+/** One arrow crossed by one message, when it sets off and lands, and what became of it. */
+type Hop = {from: string; to: string; start: number; arrival: number; origin: string; first: boolean; final: boolean; lost: boolean; outcome: 'ok' | 'fail' | undefined};
+
+/**
+ * What every box is doing at `frame`, from every message of the scene, those still to come included (a box waits
+ * only for an answer that does come): it sends from just before its message sets off until it lands; it receives as
+ * one reaches it; it waits from when its message has landed until a message reaches it, if one does in this scene or
+ * a later one (`visual.waiting`, which the resolver hands over from scene to scene); it is glad when that answer, or a
+ * tick, reaches it; it is worried while it is down and when a message of its own is lost or turned away; and it is
+ * busy between getting a message and sending one on. Pure, like the rest of the state.
+ */
+function activityOf(
+  visual: ResolvedDiagram,
+  frame: number,
+  wayOf: (stepFrame: number, path: readonly string[], burst: number, gap: number) => Way,
+  burstGapOf: (stepFrame: number, hops: number, count: number) => number,
+  isDownAt: (id: string, at: number) => boolean,
+): (id: string, failed: number) => NodeActivity {
+  const hops: Hop[] = [];
+  for (const s of visual.steps) {
+    const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
+    paths.forEach((path) => {
+      const count = s.do === 'send' ? (s.count ?? 1) : 1;
+      const gap = s.do === 'send' ? burstGapOf(s.frame, path.length - 1, count) : 0;
+      const way = wayOf(s.frame, path, count, gap);
+      for (let k = 0; k < count; k++) {
+        for (let hop = 0; hop < path.length - 1; hop++) {
+          const start = s.frame + k * gap + way.starts[hop]!;
+          const arrival = start + way.frames[hop]!;
+          const lost = isDownAt(path[hop + 1]!, arrival);
+          const final = hop === path.length - 2;
+          hops.push({from: path[hop]!, to: path[hop + 1]!, start, arrival, origin: path[0]!, first: hop === 0, final, lost, outcome: final && k === count - 1 && (s.do === 'send' || s.do === 'broadcast') ? s.outcome : undefined});
+          if (lost) break;
+        }
+      }
+    });
+  }
+  hops.sort((a, b) => a.start - b.start);
+  const waitingAtStart = new Set(visual.waiting?.start ?? []);
+  const waitingAtEnd = new Set(visual.waiting?.end ?? []);
+
+  return (id, failed) => {
+    let sending = 0;
+    let receiving = 0;
+    let happy = 0;
+    let worried = clamp01(failed);
+    let busy = 0;
+    let toward: {id: string; strength: number} | null = null;
+    const face = (other: string, strength: number): void => {
+      if (strength > 0.05 && strength >= (toward?.strength ?? 0)) toward = {id: other, strength};
+    };
+    // The events of waiting: its own messages landing, and messages landing on it.
+    const events: Array<{at: number; out: boolean; other: string}> = [];
+    for (const hop of hops) {
+      if (hop.from === id) {
+        const strength = frame < hop.start - ACTING.sendLead ? 0 : frame <= hop.arrival ? clamp01((frame - (hop.start - ACTING.sendLead)) / ACTING.sendLead) : clamp01(1 - (frame - hop.arrival) / ACTING.sendFall);
+        sending = Math.max(sending, strength);
+        face(hop.to, strength);
+        if (hop.from === hop.origin && hop.first) events.push({at: hop.arrival + ACTING.waitAfter, out: true, other: hop.to});
+        if (hop.lost || (hop.final && hop.outcome === 'fail')) {
+          const strength = swell(frame, hop.arrival, ACTING.worry);
+          worried = Math.max(worried, strength);
+          face(hop.to, strength);
+        }
+      }
+      // A message of its own that is lost further along, or turned away at its end.
+      if (hop.origin === id && hop.from !== id && (hop.lost || (hop.final && hop.outcome === 'fail'))) worried = Math.max(worried, swell(frame, hop.arrival, ACTING.worry));
+      if (hop.to === id && !hop.lost) {
+        const strength = swell(frame, hop.arrival, ACTING.receive);
+        receiving = Math.max(receiving, strength);
+        face(hop.from, strength);
+        events.push({at: hop.arrival, out: false, other: hop.from});
+        if (hop.final && hop.outcome === 'ok') happy = Math.max(happy, swell(frame, hop.arrival, ACTING.joy));
+        // Working on it until it sends a message on.
+        const next = hops.find((other) => other.from === id && other.start >= hop.arrival - 1);
+        if (next && next.start - hop.arrival <= ACTING.busyAtMost && frame >= hop.arrival && frame < next.start) busy = Math.max(busy, 1);
+      }
+    }
+    events.sort((a, b) => a.at - b.at);
+    // Waiting: since its last message landed, with no message come back yet, and one still to come.
+    let pending: {since: number; other: string | null} | null = waitingAtStart.has(id) ? {since: -Infinity, other: null} : null;
+    for (const event of events) {
+      if (event.at > frame) break;
+      if (event.out) pending = {since: event.at, other: event.other};
+      else if (pending) {
+        // The answer it waited for.
+        happy = Math.max(happy, swell(frame, event.at, ACTING.joy));
+        pending = null;
+      }
+    }
+    let waiting = 0;
+    if (pending && (events.some((event) => !event.out && event.at > frame) || waitingAtEnd.has(id))) {
+      waiting = pending.since === -Infinity ? 1 : clamp01((frame - pending.since) / ACTING.waitRise);
+      if (pending.other) face(pending.other, waiting * 0.5);
+    }
+    return {sending, waiting, receiving, happy, worried, busy, toward: (toward as {id: string} | null)?.id ?? null};
+  };
 }

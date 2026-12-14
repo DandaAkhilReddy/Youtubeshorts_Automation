@@ -47,7 +47,41 @@ export type CardState = {
   seed: number;
 };
 
+/**
+ * What a box is doing at one moment, each from 0 to 1, worked out by the scene's state function from its messages
+ * (`activityOf` in scenes/diagram/state.ts): a design may draw a character or a machine acting on it. None of it
+ * moves or resizes the box.
+ */
+export type Activity = {
+  /** A message is leaving it: rises just before the message sets off, holds while it crosses its first arrow. */
+  sending: number;
+  /** It sent a message and the answer has not reached it yet (from an earlier scene too). */
+  waiting: number;
+  /** A message has just reached it. */
+  receiving: number;
+  /** An answer it was waiting for has reached it, or a message brought it a tick. */
+  happy: number;
+  /** It is down, or a message it sent was lost or turned away. */
+  worried: number;
+  /** It has a message it has not passed on yet: a server or a model at work. */
+  busy: number;
+  /** The way to the other end of the message it is busy with, as a unit vector in the frame; null when there is none. */
+  toward: Point | null;
+};
+
+/** A box doing nothing. */
+export const IDLE: Activity = {sending: 0, waiting: 0, receiving: 0, happy: 0, worried: 0, busy: 0, toward: null};
+
 export type CardShellProps = CardState & {
+  /**
+   * What the box is. A design that draws a symbol for a kind (`Design.symbol`) draws it here, emblem and all; null
+   * or left out for a block that is no kind of thing (the block of a lane without an icon).
+   */
+  kind?: NodeKind | null;
+  /** The square NodeCard keeps for the icon above the label, in the box's own coordinates; null when there is none. */
+  emblem?: Box | null;
+  /** What the box is doing (`IDLE` when left out). */
+  activity?: Activity;
   /** A clip for the body while the box is being drawn in, from the design's own `entrance`. */
   clip: string | undefined;
   /**
@@ -455,6 +489,12 @@ export type Design = {
 
   /** The body of a box. It fills the box it is put in and draws `children` inside it. */
   CardShell: React.FC<CardShellProps>;
+  /**
+   * Whether the design draws a box of this kind as a symbol of its own (the "sketch" design: a person, a database,
+   * a laptop): its shell then draws the whole thing in the box the layout gave it, emblem and failed state
+   * included, `CardIcon` draws nothing in the icon's square and NodeCard adds no cross of its own. Left out: none.
+   */
+  symbol?: (kind: NodeKind) => boolean;
   CardIcon: React.FC<CardIconProps>;
   /**
    * The box all the ink `CardIcon` draws reaches, on every frame, for an icon of `kind` in a square `size` px wide

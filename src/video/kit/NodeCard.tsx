@@ -1,6 +1,7 @@
 import React from 'react';
 import type {NodeKind} from '../../core/storyboard';
 import {design} from '../design';
+import type {Activity} from '../design/types';
 import {dataRowBox} from '../scenes/diagram/layout';
 import {theme, dimTo} from '../theme';
 import {clamp01} from './anim';
@@ -151,6 +152,8 @@ export type NodeCardProps = {
   mark?: {type: 'ok' | 'fail'; strength: number} | null;
   /** Centre of the mark, measured from the card's top left corner. Defaults to just outside the bottom left corner. */
   markAt?: {x: number; y: number};
+  /** What the box is doing, for a design that draws it acting (a person who talks, waits, cheers). */
+  activity?: Activity;
 };
 
 /**
@@ -197,6 +200,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   storedTexts,
   mark = null,
   markAt,
+  activity,
 }) => {
   if (appear <= 0.001) return null;
 
@@ -245,6 +249,9 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         clip={coming.clip}
         seed={seed}
         text={text}
+        kind={kind}
+        emblem={iconSize > 0 ? {cx: box.w / 2, cy: text.top + iconSize / 2, w: iconSize, h: iconSize} : null}
+        {...(activity ? {activity} : {})}
       >
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
           {iconSize > 0 ? (
@@ -274,7 +281,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         </div>
       </drawing.CardShell>
 
-      {failed > 0.02 && iconSize > 0 ? (
+      {/* A design that draws the kind as a symbol shows it failed itself. */}
+      {failed > 0.02 && iconSize > 0 && !drawing.symbol?.(kind) ? (
         <div
           style={{
             position: 'absolute',

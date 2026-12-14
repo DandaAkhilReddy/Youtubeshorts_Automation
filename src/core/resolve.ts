@@ -58,6 +58,12 @@ export type ResolvedDiagram = Omit<DiagramVisual, 'steps'> & {
   build?: boolean;
   /** For a diagram that is built: the boxes, groups and arrows ("from>to") that stand on its stage as it starts. */
   kept?: string[];
+  /**
+   * The boxes still waiting for an answer as the scene starts (`start`), and those still waiting as it ends, whose
+   * answer comes in a later scene (`end`): a box waits from when a message of its own lands until a message reaches
+   * it, if one ever does (`waitsOf`). Left out when no box waits.
+   */
+  waiting?: {start: string[]; end: string[]};
 };
 export type ResolvedSequence = Omit<SequenceVisual, 'messages'> & {
   messages: Array<WithFrame<SequenceVisual['messages'][number]>>;
@@ -326,17 +332,57 @@ function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seco
  * keeps the lines written in and the band when the scene before showed the same listing. Otherwise both start empty.
  */
 function carriedOn(scenes: readonly AnyResolvedScene[]): AnyResolvedScene[] {
+  const waits = waitsOf(scenes);
   const out: AnyResolvedScene[] = [];
   for (const scene of scenes) {
     const before = out[out.length - 1]?.visual;
     let visual = scene.visual;
     if (visual.type === 'diagram' && visual.build) visual = {...visual, kept: before?.type === 'diagram' && sameCast(before, visual) ? standingAtEnd(before) : []};
+    const waiting = waits[out.length];
+    if (visual.type === 'diagram' && waiting && (waiting.start.length > 0 || waiting.end.length > 0)) visual = {...visual, waiting};
     if (visual.type === 'code' && before?.type === 'code' && before.title === visual.title && JSON.stringify(before.lines) === JSON.stringify(visual.lines)) {
       visual = {...visual, kept: writtenAtEnd(before)};
     }
     out.push(visual === scene.visual ? scene : {...scene, visual});
   }
   return out;
+}
+
+/**
+ * Which boxes of each diagram are waiting for an answer as it starts and as it ends. Over the whole video, a box
+ * waits from a message of its own until a message reaches it, and only if one does: the customer who asks where
+ * order 42 is in the second scene waits until the answer reaches them in the seventeenth, through every scene they
+ * are drawn in. Each message is counted at its step, its arrows one after another: exact enough to say which scene a
+ * wait ends in. Every other kind of scene changes nothing.
+ */
+export function waitsOf(scenes: readonly AnyResolvedScene[]): Array<{start: string[]; end: string[]} | null> {
+  type Event = {scene: number; order: number; id: string; out: boolean};
+  const events: Event[] = [];
+  scenes.forEach((scene, index) => {
+    if (scene.visual.type !== 'diagram') return;
+    let order = 0;
+    for (const step of [...scene.visual.steps].sort((a, b) => a.frame - b.frame)) {
+      const paths = step.do === 'send' ? [step.path] : step.do === 'broadcast' ? step.to.map((to) => [step.from, to]) : [];
+      for (const path of paths) {
+        events.push({scene: index, order: order++, id: path[0]!, out: true});
+        for (const id of path.slice(1)) events.push({scene: index, order: order++, id, out: false});
+      }
+    }
+  });
+  // Waiting after an event: its last event was a message of its own, and a message reaches it later.
+  const pendingAfter = (id: string, scene: number, order: number): boolean => {
+    const mine = events.filter((event) => event.id === id);
+    const before = mine.filter((event) => event.scene < scene || (event.scene === scene && event.order <= order));
+    const last = before[before.length - 1];
+    return last !== undefined && last.out && mine.some((event) => !event.out && (event.scene > last.scene || (event.scene === last.scene && event.order > last.order)));
+  };
+  return scenes.map((scene, index) => {
+    if (scene.visual.type !== 'diagram') return null;
+    const ids = scene.visual.nodes.map((node) => node.id);
+    const start = ids.filter((id) => pendingAfter(id, index, -1));
+    const end = ids.filter((id) => pendingAfter(id, index, Number.MAX_SAFE_INTEGER) && events.some((event) => event.id === id && !event.out && event.scene > index));
+    return {start, end};
+  });
 }
 
 const CAPTION_MAX_WORDS = 3;

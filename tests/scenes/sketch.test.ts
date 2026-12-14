@@ -568,9 +568,12 @@ describe('the sketch box', () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(100);
-    // And it is what they hand the shell: the strokes drawn round each box are the ones worked out for that text.
+    // And it is what they hand the shell: the strokes drawn round each box are the ones worked out for that text. A kind
+    // the design draws as a symbol is drawn round its symbol's outline instead (tests/scenes/symbols.test.ts).
     clock.frame = 0;
-    for (const c of LAYOUT_CASES_OF().filter((c, k) => c.lane || k % 9 === 0)) {
+    const plain = LAYOUT_CASES_OF().filter((c) => c.lane || !design().symbol?.(c.kind!));
+    expect(plain.length).toBeGreaterThan(20);
+    for (const c of plain.filter((c, k) => c.lane || k % 3 === 0)) {
       const common = {box: {cx: 400, cy: 600, w: c.w, h: c.h}, id: c.id, scale: c.scale, label: c.label, color: theme.colors.cyan, appear: 1, pulse: 1};
       const html = render(
         c.lane
@@ -826,9 +829,16 @@ describe('the ink of a box\'s icon, as NodeCard hands it to the shell', () => {
   });
 
   it('takes in all the ink the sketch draws an icon with: both passes, askew, on every boil', () => {
-    // The icon as SketchIcon draws it: how far it is turned and where its faint pass sits, read from the markup.
+    // The icon as SketchIcon draws it: how far it is turned and where its faint pass sits, read from the markup. Only a
+    // kind the design draws as a plain box has one; every other is drawn as a symbol, whose square stays empty.
+    const drawn = KINDS.filter((kind) => !design().symbol?.(kind));
+    expect(drawn).toEqual(['box']);
+    for (const kind of KINDS.filter((kind) => design().symbol?.(kind))) {
+      expect(design().iconInk!(kind, 53, 1), kind).toEqual({cx: 26.5, cy: 26.5, w: 0, h: 0});
+      expect(render(React.createElement(design().CardIcon, {kind, size: 53, color: '#000', boxColor: '#000', seed: 1})), kind).not.toContain('<svg');
+    }
     let checked = 0;
-    for (const kind of KINDS) {
+    for (const kind of drawn) {
       const lines = iconLines(render(React.createElement(KindIcon, {kind, size: 48, color: '#000'})));
       for (const size of [36, 53, 60, 86]) {
         for (let seed = 0; seed < 12; seed++) {
@@ -858,13 +868,13 @@ describe('the ink of a box\'s icon, as NodeCard hands it to the shell', () => {
         }
       }
     }
-    expect(checked).toBe(25 * 4 * 12 * 3);
+    expect(checked).toBe(drawn.length * 4 * 12 * 3);
     clock.frame = 0;
-    // A server's lines leave a sixth of its square empty above and below them: its ink stands that far in, less how far
-    // the faint pass and the tilt take it.
-    const server = design().iconInk!('server', 53, 1);
-    expect(server.cy - server.h / 2).toBeGreaterThan(2.5);
-    expect(server.cy - server.h / 2).toBeLessThan((7 * 53) / 48);
+    // A box's lines leave a tenth of its square empty above them: its ink stands that far in, less how far the faint
+    // pass and the tilt take it.
+    const box = design().iconInk!('box', 53, 1);
+    expect(box.cy - box.h / 2).toBeGreaterThan(1.5);
+    expect(box.cy - box.h / 2).toBeLessThan((5 * 53) / 48);
   });
 });
 

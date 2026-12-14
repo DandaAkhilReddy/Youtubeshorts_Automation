@@ -7,6 +7,8 @@ import {mix} from '../../templates/surfaces';
 import {theme, dimTo} from '../../theme';
 import type {CardShellProps} from '../types';
 import {ROOM_SLACK, WAVER_REACH, boilOf, drawn, handDash, handLoop, handPatch, hatch, type Room, type Stroke} from './hand';
+import {symbolOf} from './symbols/kinds';
+import {SymbolShell, symbolContext} from './symbols/Symbol';
 
 /** Room around the box the SVG keeps. Everything the shell draws is inside the box; this only spares a clip. */
 const PAD = 26;
@@ -63,7 +65,7 @@ export const OUTLINE_BAND = Math.max(
 
 const HEX = /^#[0-9a-f]{6}$/i;
 /** `mix` for colours that are six-digit hex, as every colour of a look is; anything else is left as it is. */
-const tone = (a: string, b: string, t: number): string => (HEX.test(a) && HEX.test(b) ? mix(a, b, t) : a);
+export const tone = (a: string, b: string, t: number): string => (HEX.test(a) && HEX.test(b) ? mix(a, b, t) : a);
 
 /** How much of the box's colour is in its wash at rest. The most, when highlighted, is the look's `card.tint`: the legibility test checks labels against it. */
 export const WASH_REST = 0.11;
@@ -86,7 +88,9 @@ export function underlineBox(w: number, h: number, below: number, width: number)
  */
 export function keepOut(w: number, h: number, text: CardShellProps['text'], border: number): readonly Box[] {
   const under = underlineBox(w, h, text.bottom, border * UNDERLINE);
-  return under ? [...text.ink, under] : text.ink;
+  // A box with no size is the square of an icon the design does not draw there (it draws the box as a symbol).
+  const ink = text.ink.filter((box) => box.w > 0 && box.h > 0);
+  return under ? [...ink, under] : ink;
 }
 
 /** Corner radius of the look for a box of this scale: as round as the look's on a full-size box, a little tighter on a small one. */
@@ -135,7 +139,14 @@ export function shellStrokes(o: {w: number; h: number; scale: number; seed: numb
  * a ring scribbled inside the outline; a changed value is three short strokes flicked into its top left corner;
  * failed is a red scribble across it; dimmed is fainter ink. All of it is drawn inside the box.
  */
-export const SketchShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow, pulse, ping, changed, failed, dim, appear, seed, clip, text, children}) => {
+export const SketchShell: React.FC<CardShellProps> = (props) => {
+  const symbol = symbolOf(props.kind);
+  const frame = useCurrentFrame();
+  return symbol && (symbol.fits?.(symbolContext(props, frame)) ?? true) ? <SymbolShell {...props} def={symbol} /> : <BoxShell {...props} />;
+};
+
+/** The plain box of the whiteboard: a kind it draws no symbol for (`box`), and the block of a lane without one. */
+const BoxShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow, pulse, ping, changed, failed, dim, appear, seed, clip, text, children}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const shown = clamp01(appear);
@@ -218,7 +229,7 @@ export function underlineAt(h: number, below: number, width: number): number | n
  * The bold underline of a highlighted box, under its text. It is left out where the text leaves no room above the
  * outline, as in a box with a second line, rather than run through letters.
  */
-const Underline: React.FC<{w: number; h: number; below: number; seed: number; boil: number; share: number; color: string; width: number; opacity: number}> = ({w, h, below, seed, boil, share, color, width, opacity}) => {
+export const Underline: React.FC<{w: number; h: number; below: number; seed: number; boil: number; share: number; color: string; width: number; opacity: number}> = ({w, h, below, seed, boil, share, color, width, opacity}) => {
   const y = underlineAt(h, below, width);
   if (y === null) return null;
   const wobble = (unit(seed + 13 * (boil + 1), 6) * 2 - 1) * WAVER;
@@ -311,7 +322,7 @@ export function flickStrokes(o: {w: number; h: number; seed: number; boil: numbe
 }
 
 /** Three short strokes flicked into the box from its top left corner: this box's value has just changed. */
-const Flicks: React.FC<{w: number; h: number; seed: number; boil: number; share: number; color: string; width: number; passes: readonly Stroke[]; text: CardShellProps['text']}> = ({w, h, seed, boil, share, color, width, passes, text}) => {
+export const Flicks: React.FC<{w: number; h: number; seed: number; boil: number; share: number; color: string; width: number; passes: readonly Stroke[]; text: CardShellProps['text']}> = ({w, h, seed, boil, share, color, width, passes, text}) => {
   const reach = clamp01(share * 1.8);
   const strokes = flickStrokes({w, h, seed, boil, reach, width, passes, passWidths: [width * FIRST_PASS.width, width * (SECOND_PASS.width + SECOND_LIT)], text});
   return (
