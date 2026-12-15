@@ -51,7 +51,7 @@
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "slate"
           },
@@ -263,20 +263,20 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -441,20 +441,20 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -666,20 +666,20 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -872,20 +872,20 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -1059,20 +1059,20 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -1210,20 +1210,20 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -1465,21 +1465,21 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -1685,21 +1685,21 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -1840,7 +1840,8 @@
             ],
             "label": "yes",
             "color": "amber",
-            "outcome": "ok"
+            "outcome": "ok",
+            "wait": false
           },
           {
             "at": "oc",
@@ -1982,7 +1983,7 @@
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
@@ -2156,21 +2157,21 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -2361,21 +2362,21 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -2563,21 +2564,21 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -2799,21 +2800,21 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -3004,21 +3005,21 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan"
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "sub": "to orders"
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan"
@@ -3152,7 +3153,7 @@
           },
           {
             "id": "gc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to GitHub",
             "color": "cyan",
@@ -3160,14 +3161,14 @@
           },
           {
             "id": "oc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "color": "cyan",
             "hidden": true
           },
           {
             "id": "fc",
-            "kind": "gateway",
+            "kind": "service",
             "label": "Client",
             "sub": "to files",
             "color": "cyan",

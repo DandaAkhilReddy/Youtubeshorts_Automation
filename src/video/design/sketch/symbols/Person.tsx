@@ -4,7 +4,7 @@ import type {Point} from '../../../kit/geometry';
 import {unit} from '../../../kit/seed';
 import {COLOR_HEX, theme} from '../../../theme';
 import {ROOM_SLACK, handRim, smooth} from '../hand';
-import {CLEAR, tone} from '../Shell';
+import {CLEAR, tone} from '../marker';
 import {circleRim} from './rim';
 import {torsoTop, type PersonPlace, type SymbolContext} from './kinds';
 import type {Palette} from './Symbol';
@@ -15,13 +15,14 @@ import type {Palette} from './Symbol';
  * alive: it breathes and sways a little while nothing happens, leans in and talks with a hand up when it sends,
  * frowns beside a running hourglass while it waits for an answer, looks up with a hand raised when a message reaches
  * it, throws both arms up when a message brings it a tick (as the answer it waited for may), and holds its face when
- * something it asked for fails or it is down. All of it is drawn from the frame and what the box is doing (`Activity`), counted on twos as a
- * hand-drawn character moves, and none of it leaves the box or comes near the text: the head sits in the room above
- * the label, the arms and hands in the corners beside it.
+ * something it asked for fails or it is down. All of it is drawn from the video's clock and what the box is doing
+ * (`Activity`), counted on twos as a hand-drawn character moves, and none of it leaves the box or comes near the text:
+ * the head sits in the room above the label, the arms and hands in the corners beside it.
  *
  * It is drawn in two layers. Its arms go behind its body (`PersonArms`, under the wash, so the body hides where they
  * start, and an arm that is coming up shows only as much of itself as has come out from behind the shoulder); its
- * head, its face and what floats by it go in front (`PersonFigure`).
+ * head, its face and what floats by it go in front (`PersonFigure`). The shell fades the whole person as one drawing,
+ * and the white of its head is drawn whole, so the line of its neck never shows through its face.
  */
 
 const f = (n: number): string => n.toFixed(1);
@@ -134,30 +135,43 @@ function hairOf(seed: number, hx: number, hy: number, r: number): {shapes: Point
 
 /** How many frames the sand of a waiting person's hourglass takes to run through, and to turn it over. */
 const SAND = {run: 60, turn: 8} as const;
+/** Which side of its head a person keeps its hourglass: the left, as the badges and counts of a box sit at its top right. */
+const GLASS_SIDE = -1;
+
+/** How far a box `hw` x `hh` (half its width and height) turned `angle` radians is to be shrunk to stay inside its own place. */
+const fitTurned = (hw: number, hh: number, angle: number): number => {
+  const [c, s] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
+  return Math.min(1, hw / (hw * c + hh * s), hh / (hw * s + hh * c));
+};
 
 /**
  * The hourglass beside the head of a person who waits: `height` tall, centred on `at`. Its sand runs from the top
- * bulb into the bottom one over `SAND.run` frames, and then it is turned over, and runs again.
+ * bulb into the bottom one over `SAND.run` frames; then it is turned over, end over end in its own place (a little
+ * smaller while it turns, so that its corners stay where its sides were), and runs again. It never vanishes. It keeps
+ * time by the video's clock, each person's from a moment of its own (`phase`, frames on twos): two people who wait
+ * side by side do not turn theirs over together, and a wait that goes on into the next scene goes on with its sand
+ * where it was.
  */
-const Hourglass: React.FC<{at: Point; height: number; ink: string; sand: string; width: number; t: number; strength: number}> = ({at, height, ink, sand, width, t, strength}) => {
+const Hourglass: React.FC<{at: Point; height: number; ink: string; sand: string; width: number; t: number; phase: number; strength: number}> = ({at, height, ink, sand, width, t, phase, strength}) => {
   const cycle = SAND.run + SAND.turn;
-  const phase = t % cycle;
-  const run = clamp01(phase / SAND.run);
-  // Turned over in place: it is squeezed flat and opens again upside down, never reaching past its own height.
-  const turn = phase < SAND.run ? 0 : (phase - SAND.run) / SAND.turn;
+  const now = (((t + phase) % cycle) + cycle) % cycle;
+  const run = clamp01(now / SAND.run);
+  const turn = now < SAND.run ? 0 : (now - SAND.run) / SAND.turn;
   const h = height / 2;
   const w = height * 0.32;
   const neck = w * 0.18;
+  const angle = turn * Math.PI;
+  const shrink = fitTurned(w * 1.25, h, angle);
   // The glass: two bulbs meeting at a narrow neck, with a bar over and under it.
   const glass = `M ${f(-w)} ${f(-h)} C ${f(-w)} ${f(-h * 0.35)}, ${f(-neck)} ${f(-h * 0.12)}, ${f(-neck)} 0 C ${f(-neck)} ${f(h * 0.12)}, ${f(-w)} ${f(h * 0.35)}, ${f(-w)} ${f(h)} M ${f(w)} ${f(-h)} C ${f(w)} ${f(-h * 0.35)}, ${f(neck)} ${f(-h * 0.12)}, ${f(neck)} 0 C ${f(neck)} ${f(h * 0.12)}, ${f(w)} ${f(h * 0.35)}, ${f(w)} ${f(h)}`;
   // The sand: what is left in the top bulb, the heap in the bottom one, and the thread falling between them.
   const top = (1 - run) * h * 0.78;
   const heap = run * h * 0.7;
   return (
-    <g transform={`translate(${f(at.x)} ${f(at.y)}) scale(1 ${Math.cos(turn * Math.PI).toFixed(3)})`} opacity={strength}>
+    <g transform={`translate(${f(at.x)} ${f(at.y)}) rotate(${((angle * 180) / Math.PI).toFixed(2)}) scale(${shrink.toFixed(3)})`} opacity={strength}>
       {top > 0.5 ? <path d={`M ${f(-w * 0.78 * (top / (h * 0.78)))} ${f(-top - h * 0.08)} L ${f(w * 0.78 * (top / (h * 0.78)))} ${f(-top - h * 0.08)} L 0 ${f(-h * 0.06)} Z`} fill={sand} /> : null}
       {heap > 0.5 ? <path d={`M ${f(-w * 0.85)} ${f(h * 0.94)} Q 0 ${f(h * 0.94 - heap * 1.6)} ${f(w * 0.85)} ${f(h * 0.94)} Z`} fill={sand} /> : null}
-      {run > 0 && run < 1 && phase < SAND.run ? <path d={`M 0 ${f(-h * 0.05)} L 0 ${f(h * 0.9 - heap)}`} stroke={sand} strokeWidth={width * 0.35} /> : null}
+      {run > 0 && run < 1 && now < SAND.run ? <path d={`M 0 ${f(-h * 0.05)} L 0 ${f(h * 0.9 - heap)}`} stroke={sand} strokeWidth={width * 0.35} /> : null}
       <path d={glass} fill="none" stroke={ink} strokeWidth={width * 0.75} strokeLinecap="round" />
       <path d={`M ${f(-w * 1.25)} ${f(-h)} L ${f(w * 1.25)} ${f(-h)} M ${f(-w * 1.25)} ${f(h)} L ${f(w * 1.25)} ${f(h)}`} stroke={ink} strokeWidth={width * 1.1} strokeLinecap="round" />
     </g>
@@ -204,7 +218,7 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
   // At ease it breathes and sways; it leans to the side it talks to, tips its head while it waits, bobs with joy, shakes when worried.
   const breath = 0.6 * Math.sin((t / 96) * 2 * Math.PI + unit(seed, 45) * 6);
   const sway = 2.2 * Math.sin((t / 170) * 2 * Math.PI + unit(seed, 46) * 6) * (1 - 0.6 * pose.talk);
-  const tilt = sway + pose.way * 5 * pose.talk - pose.way * 7 * pose.wait + pose.way * 3 * pose.notice;
+  const tilt = sway + pose.way * 5 * pose.talk + GLASS_SIDE * 7 * pose.wait + pose.way * 3 * pose.notice;
   const dx = pose.way * 2.2 * pose.talk + 1.1 * pose.worry * Math.sin((t / 6) * 2 * Math.PI);
   const dy = -breath + 1.2 * pose.wait - 1.2 * pose.notice - 1.2 * pose.cheer * Math.abs(Math.sin((t / 20) * 2 * Math.PI));
 
@@ -215,7 +229,7 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
   const width = border * 0.95;
 
   // Where it looks: at what it talks to, aside at its hourglass while it waits, up to what reached it.
-  const look = face === 'talk' ? {x: pose.way, y: 0} : face === 'wait' ? {x: -pose.way * 0.9, y: -0.35} : face === 'notice' ? {x: pose.way * 0.6, y: -0.6} : {x: 0.25 * Math.sin(t / 53), y: 0};
+  const look = face === 'talk' ? {x: pose.way, y: 0} : face === 'wait' ? {x: GLASS_SIDE * 0.9, y: -0.35} : face === 'notice' ? {x: pose.way * 0.6, y: -0.6} : {x: 0.25 * Math.sin(t / 53), y: 0};
   const eye = {rx: Math.max(1.3, 0.095 * p.r), ry: Math.max(1.7, 0.125 * p.r)};
   const eyeY = p.hy - 0.02 * p.r + look.y * 0.08 * p.r;
   const eyes = [-1, 1].map((side) => ({x: p.hx + side * 0.36 * p.r + look.x * 0.1 * p.r, y: eyeY}));
@@ -233,7 +247,7 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
       const pts = Array.from({length: 5}, (_, k) => ({x: p.hx - m + (2 * m * k) / 4, y: mouthY + 0.08 * p.r + (k % 2 === 0 ? 0.05 : -0.05) * p.r}));
       return <path d={smooth(pts)} fill="none" stroke={pen} strokeWidth={width * 0.75} strokeLinecap="round" />;
     }
-    if (face === 'wait') return <path d={`M ${f(p.hx - 0.2 * m - pose.way * 0.2 * m)} ${f(mouthY + 0.07 * p.r)} L ${f(p.hx + 0.9 * m - pose.way * 0.2 * m)} ${f(mouthY + 0.03 * p.r)}`} fill="none" stroke={pen} strokeWidth={width * 0.75} strokeLinecap="round" />;
+    if (face === 'wait') return <path d={`M ${f(p.hx - 0.2 * m + GLASS_SIDE * 0.2 * m)} ${f(mouthY + 0.07 * p.r)} L ${f(p.hx + 0.9 * m + GLASS_SIDE * 0.2 * m)} ${f(mouthY + 0.03 * p.r)}`} fill="none" stroke={pen} strokeWidth={width * 0.75} strokeLinecap="round" />;
     return <path d={`M ${f(p.hx - m)} ${f(mouthY)} Q ${f(p.hx)} ${f(mouthY + 0.24 * p.r)} ${f(p.hx + m)} ${f(mouthY)}`} fill="none" stroke={pen} strokeWidth={width * 0.75} strokeLinecap="round" />;
   };
 
@@ -263,34 +277,37 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
       ),
     );
 
-  // Waiting: an hourglass in the corner above the shoulder that faces away from what it waits for.
-  const glassRoom = {height: Math.min(1.7 * p.r, p.shoulders - c.inset - width - 5, 64), x: p.hx - pose.way * (p.r + Math.max(10, 0.5 * (c.w / 2 - p.r - c.inset)))};
+  // Waiting: an hourglass in the top left corner, above its shoulder, clear of a badge or a count at the top right.
+  const glassRoom = {height: Math.min(1.7 * p.r, p.shoulders - c.inset - width - 5, 64), x: p.hx + GLASS_SIDE * (p.r + Math.max(10, 0.5 * (c.w / 2 - p.r - c.inset)))};
   const hourglass =
     pose.wait > 0.05 && glassRoom.height >= 12 ? (
-      <Hourglass at={{x: glassRoom.x, y: c.inset + width + 1 + glassRoom.height / 2}} height={glassRoom.height} ink={ink} sand={tone(theme.panel, palette.own, 0.55)} width={width} t={t} strength={clamp01(pose.wait * 1.5)} />
+      <Hourglass at={{x: glassRoom.x, y: c.inset + width + 1 + glassRoom.height / 2}} height={glassRoom.height} ink={ink} sand={tone(theme.panel, palette.own, 0.55)} width={width} t={t} phase={2 * Math.floor(unit(seed, 49) * 34)} strength={clamp01(pose.wait * 1.5)} />
     ) : null;
 
   return (
-    <g opacity={opacity}>
-      {hourglass}
+    <g>
+      <g opacity={opacity}>{hourglass}</g>
       <g transform={`translate(${f(dx)} ${f(dy)}) rotate(${tilt.toFixed(2)} ${f(p.hx)} ${f(p.shoulders)})`}>
+        {/* The white of its head is drawn whole however faint the rest is, over the line of its neck, which it hides. */}
         <circle cx={f(p.hx)} cy={f(p.hy)} r={f(p.r)} fill={theme.panel} />
-        {hair.shapes.map((shape, k) => (
-          <path key={`hair${k}`} d={smooth(shape, true)} fill={hairFill} stroke={hairInk} strokeWidth={width * 0.7} strokeLinejoin="round" />
-        ))}
-        <path d={head.d} fill="none" stroke={ink} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
-        {face === 'cheer' || face === 'rest' || face === 'talk' ? [-1, 1].map((side) => <ellipse key={`blush${side}`} cx={f(p.hx + side * 0.56 * p.r)} cy={f(p.hy + 0.22 * p.r)} rx={f(0.15 * p.r)} ry={f(0.085 * p.r)} fill={tone(theme.panel, COLOR_HEX.pink, face === 'cheer' ? 0.35 : 0.18)} />) : null}
-        {eyesOf()}
-        {brows()}
-        {mouth()}
-        {face === 'worry' ? (
-          // A drop of sweat on its brow.
-          <path d={`M ${f(p.hx + 0.95 * p.r)} ${f(p.hy - 0.62 * p.r)} Q ${f(p.hx + 1.12 * p.r)} ${f(p.hy - 0.3 * p.r)} ${f(p.hx + 0.97 * p.r)} ${f(p.hy - 0.22 * p.r)} Q ${f(p.hx + 0.82 * p.r)} ${f(p.hy - 0.3 * p.r)} ${f(p.hx + 0.95 * p.r)} ${f(p.hy - 0.62 * p.r)} Z`} fill={tone(theme.panel, COLOR_HEX.blue, 0.4)} stroke={COLOR_HEX.blue} strokeWidth={width * 0.5} />
-        ) : null}
-        {face === 'cheer'
-          ? // Two strokes of joy over its head.
-            [-1, 1].map((side) => <path key={`joy${side}`} d={`M ${f(p.hx + side * 1.08 * p.r)} ${f(p.hy - 0.7 * p.r)} L ${f(p.hx + side * 1.3 * p.r)} ${f(Math.max(c.inset + width, p.hy - 0.95 * p.r))}`} stroke={palette.glow} strokeWidth={width * 0.8} strokeLinecap="round" />)
-          : null}
+        <g opacity={opacity}>
+          {hair.shapes.map((shape, k) => (
+            <path key={`hair${k}`} d={smooth(shape, true)} fill={hairFill} stroke={hairInk} strokeWidth={width * 0.7} strokeLinejoin="round" />
+          ))}
+          <path d={head.d} fill="none" stroke={ink} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+          {face === 'cheer' || face === 'rest' || face === 'talk' ? [-1, 1].map((side) => <ellipse key={`blush${side}`} cx={f(p.hx + side * 0.56 * p.r)} cy={f(p.hy + 0.22 * p.r)} rx={f(0.15 * p.r)} ry={f(0.085 * p.r)} fill={tone(theme.panel, COLOR_HEX.pink, face === 'cheer' ? 0.35 : 0.18)} />) : null}
+          {eyesOf()}
+          {brows()}
+          {mouth()}
+          {face === 'worry' ? (
+            // A drop of sweat on its brow.
+            <path d={`M ${f(p.hx + 0.95 * p.r)} ${f(p.hy - 0.62 * p.r)} Q ${f(p.hx + 1.12 * p.r)} ${f(p.hy - 0.3 * p.r)} ${f(p.hx + 0.97 * p.r)} ${f(p.hy - 0.22 * p.r)} Q ${f(p.hx + 0.82 * p.r)} ${f(p.hy - 0.3 * p.r)} ${f(p.hx + 0.95 * p.r)} ${f(p.hy - 0.62 * p.r)} Z`} fill={tone(theme.panel, COLOR_HEX.blue, 0.4)} stroke={COLOR_HEX.blue} strokeWidth={width * 0.5} />
+          ) : null}
+          {face === 'cheer'
+            ? // Two strokes of joy over its head.
+              [-1, 1].map((side) => <path key={`joy${side}`} d={`M ${f(p.hx + side * 1.08 * p.r)} ${f(p.hy - 0.7 * p.r)} L ${f(p.hx + side * 1.3 * p.r)} ${f(Math.max(c.inset + width, p.hy - 0.95 * p.r))}`} stroke={palette.glow} strokeWidth={width * 0.8} strokeLinecap="round" />)
+            : null}
+        </g>
       </g>
     </g>
   );

@@ -160,6 +160,18 @@ export type DiagramStateOptions = {
    * for boxes with no arrow between them, a message takes `HOP_FRAMES` an arrow.
    */
   hopLength?: (from: string, to: string) => number | undefined;
+  /**
+   * The frame of the whole video at which this visual's frame 0 is drawn (`SceneActing.origin` in scenes/acting.ts):
+   * a box acts on the video's twos, so that two scenes drawing it at one moment draw it alike. 0 when left out.
+   */
+  origin?: number;
+  /**
+   * The messages of the scenes next to this one that draw the same picture (the one it carries on and the one that
+   * carries it on), timed in this visual's frames (`SceneActing.around`): a box that started to cheer, talk or look
+   * up in one goes on in the other, and both scenes draw it alike while they dissolve. They change only what the
+   * boxes are doing (`activity`), nothing else.
+   */
+  around?: readonly Hop[];
 };
 
 /** When each arrow of a message's way is crossed: frames after the message sets off that it starts, and frames it takes. */
@@ -197,29 +209,17 @@ function visibility(toggles: readonly Toggle[] | undefined, frame: number): {sin
   return {since, leaving};
 }
 
-export function computeDiagramState(visual: ResolvedDiagram, frame: number, options: DiagramStateOptions = {}): DiagramState {
-  const lead = options.entranceLead ?? 0;
+/** How a diagram times its messages: when each crosses each arrow of its way, and which boxes are down when. */
+type MessageTiming = {
+  burstGapOf: (stepFrame: number, hops: number, count: number) => number;
+  wayOf: (stepFrame: number, path: readonly string[], burst: number, gap: number) => Way;
+  failEvents: Map<string, Array<{frame: number; down: boolean}>>;
+  isDownAt: (id: string, at: number) => boolean;
+};
+
+/** The timing of a diagram's messages, for its state (`computeDiagramState`) and its hops (`messageHops`) alike. */
+function messageTiming(visual: ResolvedDiagram, options: DiagramStateOptions): MessageTiming {
   const tempo = options.tempo ?? STEADY_TEMPO;
-  // A diagram that is built as it is explained starts with what the scene before left standing and nothing else:
-  // whatever is declared, a box, a group or an arrow is out of sight until a step names it (src/core/build.ts).
-  const kept = visual.build ? new Set(visual.kept ?? []) : null;
-  const nodeIndex = new Map(visual.nodes.map((node, index) => [node.id, index]));
-  const edgesDef = visual.edges ?? [];
-  const groupsDef = visual.groups ?? [];
-
-  // Find the edge between two nodes regardless of the direction it was declared in.
-  const findEdge = (a: string, b: string): string | null => {
-    for (const edge of edgesDef) {
-      if ((edge.from === a && edge.to === b) || (edge.from === b && edge.to === a)) return edgeKey(edge.from, edge.to);
-    }
-    return null;
-  };
-  const refKey = (ref: string): string => {
-    if (!ref.includes('>')) return ref;
-    const [a, b] = ref.split('>') as [string, string];
-    return findEdge(a, b) ?? ref;
-  };
-
   /** Frames each arrow takes a message of this step, shortened when the scene is about to end. */
   const hopFramesOf = (stepFrame: number, hops: number, burst: number): number => {
     if (options.sceneFrames === undefined) return HOP_FRAMES;
@@ -272,6 +272,54 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     }
     return {starts, frames, total: at};
   };
+
+  // Failure timeline is needed for every frame, including the future, so that a
+  // message already in flight knows whether its destination will be up on arrival.
+  const failEvents = new Map<string, Array<{frame: number; down: boolean}>>();
+  for (const s of visual.steps) {
+    if (s.do !== 'fail' && s.do !== 'recover') continue;
+    for (const id of s.ids) {
+      const list = failEvents.get(id) ?? [];
+      const down = s.do === 'fail';
+      // Failing what is already down, or recovering what never failed, changes nothing and must not replay the animation.
+      if ((list[list.length - 1]?.down ?? false) === down) continue;
+      list.push({frame: s.frame, down});
+      failEvents.set(id, list);
+    }
+  }
+  const isDownAt = (id: string, at: number): boolean => {
+    let down = false;
+    for (const event of failEvents.get(id) ?? []) if (event.frame <= at) down = event.down;
+    return down;
+  };
+  return {burstGapOf, wayOf, failEvents, isDownAt};
+}
+
+export function computeDiagramState(visual: ResolvedDiagram, frame: number, options: DiagramStateOptions = {}): DiagramState {
+  const lead = options.entranceLead ?? 0;
+  const tempo = options.tempo ?? STEADY_TEMPO;
+  // A diagram that is built as it is explained starts with what the scene before left standing and nothing else:
+  // whatever is declared, a box, a group or an arrow is out of sight until a step names it (src/core/build.ts).
+  const kept = visual.build ? new Set(visual.kept ?? []) : null;
+  const nodeIndex = new Map(visual.nodes.map((node, index) => [node.id, index]));
+  const edgesDef = visual.edges ?? [];
+  const groupsDef = visual.groups ?? [];
+
+  // Find the edge between two nodes regardless of the direction it was declared in.
+  const findEdge = (a: string, b: string): string | null => {
+    for (const edge of edgesDef) {
+      if ((edge.from === a && edge.to === b) || (edge.from === b && edge.to === a)) return edgeKey(edge.from, edge.to);
+    }
+    return null;
+  };
+  const refKey = (ref: string): string => {
+    if (!ref.includes('>')) return ref;
+    const [a, b] = ref.split('>') as [string, string];
+    return findEdge(a, b) ?? ref;
+  };
+
+  const board = tempo.board;
+  const {burstGapOf, wayOf, failEvents, isDownAt} = messageTiming(visual, options);
 
   // Everything that shows or hides a node, group or arrow, in the order it happens. Besides the
   // storyboard's own show and hide steps, a message shows whatever it is about to travel over.
@@ -364,32 +412,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     if (ring.strength > (pings.get(id)?.strength ?? 0)) pings.set(id, ring);
   };
 
-  // Failure timeline is needed for every frame, including the future, so that a
-  // message already in flight knows whether its destination will be up on arrival.
-  const failEvents = new Map<string, Array<{frame: number; down: boolean}>>();
-  for (const s of visual.steps) {
-    if (s.do !== 'fail' && s.do !== 'recover') continue;
-    for (const id of s.ids) {
-      const list = failEvents.get(id) ?? [];
-      const down = s.do === 'fail';
-      // Failing what is already down, or recovering what never failed, changes nothing and must not replay the animation.
-      if ((list[list.length - 1]?.down ?? false) === down) continue;
-      list.push({frame: s.frame, down});
-      failEvents.set(id, list);
-    }
-  }
-  const isDownAt = (id: string, at: number): boolean => {
-    let down = false;
-    for (const event of failEvents.get(id) ?? []) if (event.frame <= at) down = event.down;
-    return down;
-  };
   const lastFailEvent = (id: string): {frame: number; down: boolean} | null => {
     let last: {frame: number; down: boolean} | null = null;
     for (const event of failEvents.get(id) ?? []) if (event.frame <= frame) last = event;
     return last;
   };
 
-  const acting = activityOf(visual, frame, (stepFrame, path, burst, gap) => wayOf(stepFrame, path, burst, gap), burstGapOf, isDownAt);
+  const acting = activityOf(visual, frame, [...hopsOf(visual, {burstGapOf, wayOf, isDownAt}), ...(options.around ?? [])], options.origin ?? 0);
 
   const overrides = new Map<string, {label?: string; sub?: string; kind?: NodeKind; color?: string; frame: number}>();
   const badges = new Map<string, {text: string; color: string | null; frame: number; count?: Counting}>();
@@ -647,49 +676,60 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   return {nodes, edges, packets, notes: noteStates, groups};
 }
 
-/** One arrow crossed by one message, when it sets off and lands, and what became of it. */
-type Hop = {from: string; to: string; start: number; arrival: number; origin: string; first: boolean; final: boolean; lost: boolean; outcome: 'ok' | 'fail' | undefined};
-
 /**
- * What every box is doing at `frame`, from every message of the scene, those still to come included (a box waits
- * only for an answer that does come): it sends from just before its message sets off until it lands; it receives as
- * one reaches it; it waits from when its message has landed until a message reaches it, if one does in this scene or
- * a later one (`visual.waiting`, which the resolver hands over from scene to scene); it is glad when a message brings
- * it a tick (an `ok` outcome), as the answer it waited for may; it is worried while it is down and when a message of
- * its own is lost or turned away; and it is busy between getting a message and sending one on. Pure, like the rest of
- * the state.
- *
- * A box acts on twos, as a hand-drawn character moves: what it is doing is worked out at `frame` rounded down to an
- * even number, so a person holds each drawing of what it does for two frames.
+ * One arrow crossed by one message: when it sets off and lands, in the frames of the visual it is timed in, and what
+ * became of it. `wait` is false for a message whose sender waits for no answer (`wait: false` on its step).
  */
-function activityOf(
-  visual: ResolvedDiagram,
-  exact: number,
-  wayOf: (stepFrame: number, path: readonly string[], burst: number, gap: number) => Way,
-  burstGapOf: (stepFrame: number, hops: number, count: number) => number,
-  isDownAt: (id: string, at: number) => boolean,
-): (id: string, failed: number) => NodeActivity {
-  const frame = Math.floor(exact / 2) * 2;
+export type Hop = {from: string; to: string; start: number; arrival: number; origin: string; first: boolean; final: boolean; lost: boolean; outcome: 'ok' | 'fail' | undefined; wait: boolean};
+
+/** Every arrow every message of a diagram crosses, in order of setting off, timed as its state times them. */
+function hopsOf(visual: ResolvedDiagram, timing: Pick<MessageTiming, 'burstGapOf' | 'wayOf' | 'isDownAt'>): Hop[] {
   const hops: Hop[] = [];
   for (const s of visual.steps) {
     const paths = s.do === 'send' ? [s.path] : s.do === 'broadcast' ? s.to.map((target) => [s.from, target]) : [];
     paths.forEach((path) => {
       const count = s.do === 'send' ? (s.count ?? 1) : 1;
-      const gap = s.do === 'send' ? burstGapOf(s.frame, path.length - 1, count) : 0;
-      const way = wayOf(s.frame, path, count, gap);
+      const gap = s.do === 'send' ? timing.burstGapOf(s.frame, path.length - 1, count) : 0;
+      const way = timing.wayOf(s.frame, path, count, gap);
+      const wait = (s.do === 'send' || s.do === 'broadcast') && s.wait === false ? false : true;
       for (let k = 0; k < count; k++) {
         for (let hop = 0; hop < path.length - 1; hop++) {
           const start = s.frame + k * gap + way.starts[hop]!;
           const arrival = start + way.frames[hop]!;
-          const lost = isDownAt(path[hop + 1]!, arrival);
+          const lost = timing.isDownAt(path[hop + 1]!, arrival);
           const final = hop === path.length - 2;
-          hops.push({from: path[hop]!, to: path[hop + 1]!, start, arrival, origin: path[0]!, first: hop === 0, final, lost, outcome: final && k === count - 1 && (s.do === 'send' || s.do === 'broadcast') ? s.outcome : undefined});
+          hops.push({from: path[hop]!, to: path[hop + 1]!, start, arrival, origin: path[0]!, first: hop === 0, final, lost, outcome: final && k === count - 1 && (s.do === 'send' || s.do === 'broadcast') ? s.outcome : undefined, wait});
           if (lost) break;
         }
       }
     });
   }
-  hops.sort((a, b) => a.start - b.start);
+  return hops.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * Every arrow the messages of a diagram cross, timed as its state times them with these options: what a scene hands
+ * the scenes next to it that draw its picture (`around`, through scenes/acting.ts).
+ */
+export const messageHops = (visual: ResolvedDiagram, options: DiagramStateOptions = {}): Hop[] => hopsOf(visual, messageTiming(visual, options));
+
+/**
+ * What every box is doing at `frame`, from every message of the scene (those still to come included: a box waits
+ * only for an answer that does come) and those of the scenes next to it that draw its picture (`around`): it sends
+ * from just before its message sets off until it lands; it receives as one reaches it; it waits from when its message
+ * has landed until a message reaches it, if one does in this scene or a later one (`visual.waiting`, which the resolver
+ * hands over from scene to scene), unless its message waits for no answer; it is glad when a message brings it a tick
+ * (an `ok` outcome), as the answer it waited for may; it is worried while it is down and when a message of its own is
+ * lost or turned away; and it is busy between getting a message and sending one on. Pure, like the rest of the state.
+ *
+ * A box acts on twos, as a hand-drawn character moves: what it is doing is worked out at the even frame of the video
+ * at or before `frame` (the visual's frame 0 is the video's frame `origin`), so a person holds each drawing of what it
+ * does for two frames, and two scenes that draw it at one moment draw the same drawing.
+ */
+function activityOf(visual: ResolvedDiagram, exact: number, given: readonly Hop[], origin: number): (id: string, failed: number) => NodeActivity {
+  const frame = Math.floor((exact + origin) / 2) * 2 - origin;
+  // In order of time, and alike in every scene that is handed them, whichever of its scenes each came from.
+  const hops = [...given].sort((a, b) => a.start - b.start || a.arrival - b.arrival || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) || (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
   const waitingAtStart = new Set(visual.waiting?.start ?? []);
   const waitingAtEnd = new Set(visual.waiting?.end ?? []);
 
@@ -704,13 +744,13 @@ function activityOf(
       if (strength > 0.05 && strength >= (toward?.strength ?? 0)) toward = {id: other, strength};
     };
     // The events of waiting: its own messages landing, and messages landing on it.
-    const events: Array<{at: number; out: boolean; other: string}> = [];
+    const events: Array<{at: number; out: boolean}> = [];
     for (const hop of hops) {
       if (hop.from === id) {
         const strength = frame < hop.start - ACTING.sendLead ? 0 : frame <= hop.arrival ? clamp01((frame - (hop.start - ACTING.sendLead)) / ACTING.sendLead) : clamp01(1 - (frame - hop.arrival) / ACTING.sendFall);
         sending = Math.max(sending, strength);
         face(hop.to, strength);
-        if (hop.from === hop.origin && hop.first) events.push({at: hop.arrival + ACTING.waitAfter, out: true, other: hop.to});
+        if (hop.from === hop.origin && hop.first && hop.wait) events.push({at: hop.arrival + ACTING.waitAfter, out: true});
         if (hop.lost || (hop.final && hop.outcome === 'fail')) {
           const strength = swell(frame, hop.arrival, ACTING.worry);
           worried = Math.max(worried, strength);
@@ -723,7 +763,7 @@ function activityOf(
         const strength = swell(frame, hop.arrival, ACTING.receive);
         receiving = Math.max(receiving, strength);
         face(hop.from, strength);
-        events.push({at: hop.arrival, out: false, other: hop.from});
+        events.push({at: hop.arrival, out: false});
         if (hop.final && hop.outcome === 'ok') happy = Math.max(happy, swell(frame, hop.arrival, ACTING.joy));
         // Working on it until it sends a message on.
         const next = hops.find((other) => other.from === id && other.start >= hop.arrival - 1);
@@ -731,20 +771,18 @@ function activityOf(
       }
     }
     events.sort((a, b) => a.at - b.at);
-    // Waiting: since its last message landed, with no message come back yet, and one still to come.
-    let pending: {since: number; other: string | null} | null = waitingAtStart.has(id) ? {since: -Infinity, other: null} : null;
+    // Waiting: since its last message landed, with no message come back yet, and one still to come. It faces no one
+    // while it waits (a person keeps its eyes on its hourglass): what it asked may have gone out scenes ago.
+    let pending: {since: number} | null = waitingAtStart.has(id) ? {since: -Infinity} : null;
     for (const event of events) {
       if (event.at > frame) break;
-      if (event.out) pending = {since: event.at, other: event.other};
+      if (event.out) pending = {since: event.at};
       // The answer it waited for ends its wait. It looks up at it as at any message; it is glad only if it brings a
       // tick (above), as the answer video 1's customer waits for does: an answer may be a question back ("allow?").
       else pending = null;
     }
     let waiting = 0;
-    if (pending && (events.some((event) => !event.out && event.at > frame) || waitingAtEnd.has(id))) {
-      waiting = pending.since === -Infinity ? 1 : clamp01((frame - pending.since) / ACTING.waitRise);
-      if (pending.other) face(pending.other, waiting * 0.5);
-    }
+    if (pending && (events.some((event) => !event.out && event.at > frame) || waitingAtEnd.has(id))) waiting = pending.since === -Infinity ? 1 : clamp01((frame - pending.since) / ACTING.waitRise);
     return {sending, waiting, receiving, happy, worried, busy, toward: (toward as {id: string} | null)?.id ?? null};
   };
 }

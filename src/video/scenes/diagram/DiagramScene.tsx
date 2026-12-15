@@ -11,7 +11,7 @@ import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
 import {MAX_DATA_ROWS, MESSAGE_DOT_RADIUS, edgeLabelBox, edgeLabelFade, edgeLabelShown, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, noteBox} from './layout';
-import {computeDiagramState, edgeKey} from './state';
+import {computeDiagramState, edgeKey, type Hop} from './state';
 
 export type DiagramSceneProps = {
   visual: ResolvedDiagram;
@@ -27,6 +27,13 @@ export type DiagramSceneProps = {
    * draws its picture (see alike.ts). Its own when left out.
    */
   alike?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * The frame of the whole video at which this scene's frame 0 is drawn (scenes/acting.ts): its boxes move of
+   * themselves by the video's clock. 0 when left out.
+   */
+  origin?: number;
+  /** The messages of the scenes next to this one that draw its picture, in this scene's frames (scenes/acting.ts). */
+  around?: readonly Hop[];
 };
 
 /** The way from one box to another, as a unit vector; null when there is no other. */
@@ -37,7 +44,7 @@ const wayTo = (from: Box, to: Box | undefined): Point | null => {
 };
 
 /** Boxes, arrows and messages. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike}) => {
+export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike, origin = 0, around}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutDiagram(visual, stage), [visual, stage]);
 
@@ -56,7 +63,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
 
   // A message that keeps one speed takes as long as its arrow is.
   const hopLength = useMemo(() => hopLengths(visual, layout), [visual, layout]);
-  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames, tempo: theme.tempo, hopLength});
+  const state = computeDiagramState(visual, frame, {entranceLead, sceneFrames, tempo: theme.tempo, hopLength, origin, ...(around ? {around} : {})});
   const s = layout.scale;
   const drawing = design();
 
@@ -148,6 +155,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             mark={node.mark}
             markAt={layout.marks[node.id]}
             activity={{...node.activity, toward: wayTo(box, node.activity.toward ? layout.boxes[node.activity.toward] : undefined)}}
+            clock={origin + frame}
           />
         );
       })}

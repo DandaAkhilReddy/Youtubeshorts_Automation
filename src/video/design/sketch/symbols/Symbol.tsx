@@ -6,20 +6,29 @@ import {unit} from '../../../kit/seed';
 import {theme, dimTo} from '../../../theme';
 import {IDLE, type CardShellProps} from '../../types';
 import {ROOM_SLACK, boilOf, drawn, handLoop, handPatchRim, handRim, hatch, smooth, type Room, type Stroke} from '../hand';
-import {CLEAR, FIRST_PASS, Flicks, HIT_RING, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from '../Shell';
+import {CLEAR, FIRST_PASS, Flicks, HIT_RING, PAD, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from '../marker';
 import {headRing, personPlace, type Ink, type Mark, type SymbolContext, type SymbolDef} from './kinds';
 import {PersonArms, PersonFigure} from './Person';
 
 /** The boxes the ink of the text of a box reaches: what NodeCard hands as `text.ink`, without the square of an icon it does not draw. */
 export const textInkOf = (text: CardShellProps['text']): Box[] => text.ink.filter((box) => box.w > 0 && box.h > 0);
 
-/** Everything a symbol is drawn from, for a box as its shell is handed it, at `frame`. */
-export function symbolContext(p: Pick<CardShellProps, 'w' | 'h' | 'scale' | 'seed' | 'text' | 'emblem' | 'activity'>, frame: number): SymbolContext {
+/**
+ * Everything a symbol is drawn from, for a box as its shell is handed it, at `frame` of its scene. Its marker boils on
+ * the scene's beat, as every line on the board does; whatever it does of itself (a person breathing, blinking and
+ * turning its hourglass over, a globe turning, a light flickering) runs on the video's clock (`clock`; the scene's
+ * frame when it is not handed one), so that two scenes drawing it at one moment draw it alike. A box that is down is
+ * worried, whatever the scene says it is doing.
+ */
+export function symbolContext(p: Pick<CardShellProps, 'w' | 'h' | 'scale' | 'seed' | 'text' | 'emblem' | 'activity' | 'clock'> & Partial<Pick<CardShellProps, 'failed'>>, frame: number): SymbolContext {
   const size = Math.max(0.7, Math.min(1, p.scale));
   const border = theme.card.border * size;
   const inset = passInsets(border);
   const text = textInkOf(p.text);
   const edge = (pick: (box: Box) => number, most: (...values: number[]) => number, none: number): number => (text.length ? most(...text.map(pick)) : none);
+  const clock = p.clock ?? frame;
+  const acting = p.activity ?? IDLE;
+  const down = clamp01(p.failed ?? 0);
   return {
     w: p.w,
     h: p.h,
@@ -35,10 +44,23 @@ export function symbolContext(p: Pick<CardShellProps, 'w' | 'h' | 'scale' | 'see
     right: edge((b) => b.cx + b.w / 2, Math.max, p.w / 2),
     seed: p.seed,
     boil: boilOf(frame),
-    frame,
-    t: Math.floor(frame / 2) * 2,
-    activity: p.activity ?? IDLE,
+    frame: clock,
+    t: Math.floor(clock / 2) * 2,
+    activity: down > acting.worried ? {...acting, worried: down} : acting,
   };
+}
+
+/** How far outside the top left corner of a symbol's outline the flicks of a changed value are aimed from. */
+export const FLICK_AIM = 3;
+
+/**
+ * Where the flicks of a changed value come from: just outside the top left corner of the symbol's own outline (its
+ * first pass), which need not be the box's: the body of a padlock or of a plug stands well below the top of its box.
+ */
+export function flickCorner(first: Stroke): Point {
+  const line = first.line ?? [];
+  if (line.length === 0) return {x: 0, y: 0};
+  return {x: Math.max(0, Math.min(...line.map((p) => p.x)) - FLICK_AIM), y: Math.max(0, Math.min(...line.map((p) => p.y)) - FLICK_AIM)};
 }
 
 const f = (n: number): string => n.toFixed(1);
@@ -154,9 +176,9 @@ export function symbolPasses(c: SymbolContext, def: SymbolDef, keep: readonly Bo
  * A box drawn as the symbol of its kind (kinds.ts). Everything the whiteboard's box does, it does to its symbol: the
  * two passes of the marker run round the symbol's outline and make way for the text, the highlighter wash fills it,
  * a highlight goes over the second pass in its colour and underlines the text where there is room, a hit scribbles a
- * ring (round the head of a person), a changed value is flicked into the top left corner, a box that is down is
- * scribbled out in red (a person looks worried instead), a dimmed one is fainter, and it is drawn in as a box is. The
- * symbol never leaves the box the layout gave it, so arrows, badges, marks and notes land where they always did.
+ * ring (round the head of a person), a changed value is flicked into the top left corner of the symbol, a box that is
+ * down is scribbled out in red (a person looks worried instead), a dimmed one is fainter, and it is drawn in as a box
+ * is. The symbol never leaves the box the layout gave it, so arrows, badges, marks and notes land where they always did.
  */
 export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) => {
   const {w, h, color, glowColor, glow, pulse, ping, changed, failed, dim, appear, seed, clip, text, children, def} = props;
@@ -170,6 +192,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   const down = clamp01(failed);
   const ink = down > 0.01 ? tone(color, theme.fail, 0.85 * down) : color;
   const fade = dimTo(clamp01(dim), 0.68);
+  const washFade = dimTo(clamp01(dim), 0.45);
   const lit = clamp01(glow);
   const palette: Palette = {box: ink, text: theme.text, glow: glowColor, panel: theme.panel, neutral: theme.neutral, fail: theme.fail, own: color};
 
@@ -222,23 +245,33 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
     ring = {stroke, centre: {x: region.x + region.w / 2, y: region.y + region.h / 2}, dx: region.x, dy: region.y};
   }
 
+  // The symbol itself: what stands behind it, the wash, the passes of the marker and its marks, in that order. A
+  // person is faded as one drawing (its arms, its body, its head): its head then hides the line of its neck however
+  // faint the person is drawn, dimmed or coming in, where faded piece by piece the line would show through its face.
+  const body = (fadeOf: number, washOf: number): React.ReactNode => (
+    <>
+      <g opacity={inkIn * fadeOf}>{marksOf(def.behind?.(c), 0)}</g>
+      {person ? <PersonArms c={c} place={person} palette={palette} sleeve={tone(wash, ink, 0.12)} opacity={inkIn * fadeOf} /> : null}
+      {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * washOf} /> : null}
+      <g opacity={inkIn * fadeOf}>{marksOf(def.under?.(c), 100)}</g>
+      {down > 0.01 && !person ? <g clipPath={`url(#${clipId})`}>{strokeOf(hatch(w, h, {seed, boil, spacing: 16, margin: 9}), clamp01(down * 1.25), 3.4, theme.fail, 0.6 * fadeOf, 'hatch')}</g> : null}
+      {strokeOf(first, firstDrawn, border * FIRST_PASS.width, ink, fadeOf, 'first')}
+      {strokeOf(second, secondDrawn, border * (SECOND_PASS.width + SECOND_LIT * lit), secondInk, (0.8 + 0.2 * lit) * fadeOf, 'second')}
+      <g opacity={inkIn * fadeOf}>{marksOf(def.marks?.(c), 200)}</g>
+      {person ? <PersonFigure c={c} place={person} palette={palette} opacity={inkIn} /> : null}
+    </>
+  );
+
   return (
     <div style={{position: 'absolute', inset: 0}}>
-      <svg width={w + 52} height={h + 52} viewBox={`-26 -26 ${w + 52} ${h + 52}`} style={{position: 'absolute', left: -26, top: -26, overflow: 'visible'}}>
+      <svg width={w + 2 * PAD} height={h + 2 * PAD} viewBox={`${-PAD} ${-PAD} ${w + 2 * PAD} ${h + 2 * PAD}`} style={{position: 'absolute', left: -PAD, top: -PAD, overflow: 'visible'}}>
         <defs>
           <clipPath id={clipId}>
             <path d={smooth(silhouette.map((p) => ({x: p.x - p.nx * 2, y: p.y - p.ny * 2})), true)} />
           </clipPath>
         </defs>
-        <g opacity={inkIn * fade}>{marksOf(def.behind?.(c), 0)}</g>
-        {person ? <PersonArms c={c} place={person} palette={palette} sleeve={tone(wash, ink, 0.12)} opacity={inkIn * fade} /> : null}
-        {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * dimTo(clamp01(dim), 0.45)} /> : null}
-        <g opacity={inkIn * fade}>{marksOf(def.under?.(c), 100)}</g>
-        {down > 0.01 && !person ? <g clipPath={`url(#${clipId})`}>{strokeOf(hatch(w, h, {seed, boil, spacing: 16, margin: 9}), clamp01(down * 1.25), 3.4, theme.fail, 0.6 * fade, 'hatch')}</g> : null}
-        {strokeOf(first, firstDrawn, border * FIRST_PASS.width, ink, fade, 'first')}
-        {strokeOf(second, secondDrawn, border * (SECOND_PASS.width + SECOND_LIT * lit), secondInk, (0.8 + 0.2 * lit) * fade, 'second')}
-        <g opacity={inkIn * fade}>{marksOf(def.marks?.(c), 200)}</g>
-        {person ? <PersonFigure c={c} place={person} palette={palette} opacity={inkIn * fade} /> : null}
+        {/* On a board a dimmed wash is as faint as a dimmed line, so the person's group takes the dimming whole. */}
+        {person ? <g opacity={fade}>{body(1, Math.min(1, washFade / fade))}</g> : body(fade, washFade)}
         {glow > 0.01 ? <Underline w={w} h={h} below={text.bottom} seed={seed} boil={boil} share={glow} color={glowColor} width={border * UNDERLINE} opacity={fade} /> : null}
         {ring && pulse > 0.01 ? <g transform={`translate(${f(ring.dx)} ${f(ring.dy)})`}>{strokeOf(ring.stroke, clamp01(pulse * 1.8), border, glowColor, clamp01(pulse * 2.4), 'ring')}</g> : null}
         {ring && ping ? (
@@ -246,7 +279,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
             <path d={ring.stroke.d} fill="none" stroke={glowColor} strokeWidth={border / ping.scale} strokeLinecap="round" strokeLinejoin="round" opacity={Number(clamp01(ping.strength).toFixed(4))} />
           </g>
         ) : null}
-        {changed > 0.01 && !person ? <Flicks w={w} h={h} seed={seed} boil={boil} share={changed} color={color} width={border} passes={[first, second]} text={textOnly} /> : null}
+        {changed > 0.01 && !person ? <Flicks w={w} h={h} seed={seed} boil={boil} share={changed} color={color} width={border} passes={[first, second]} text={textOnly} from={flickCorner(first)} /> : null}
       </svg>
       <div style={{position: 'absolute', inset: 0, clipPath: clip, opacity: dimTo(clamp01(dim), 0.5) * inkIn}}>{children}</div>
     </div>

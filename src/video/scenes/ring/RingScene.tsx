@@ -23,6 +23,11 @@ export type RingSceneProps = {
   stripBusy?: readonly StripWindow[];
   /** The key labels set alike with this scene's: those of every scene that draws its picture (see alike.ts). Its own when left out. */
   alike?: readonly string[];
+  /**
+   * The frame of the whole video at which this scene's frame 0 is drawn (scenes/acting.ts): its boxes move of
+   * themselves by the video's clock. 0 when left out.
+   */
+  origin?: number;
 };
 
 const WALKER_RADIUS = 13;
@@ -34,7 +39,7 @@ const TRAIL_SPACING = 15;
 /** A note is kept this much narrower than the stage. */
 
 /** A consistent-hashing ring: nodes on the ring, keys walking clockwise to their owner. */
-export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0, stripBusy, alike}) => {
+export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead = 0, stripBusy, alike, origin = 0}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutRing(visual, stage), [visual, stage]);
   const state = computeRingState(visual, frame, {entranceLead});
@@ -160,6 +165,7 @@ export const RingScene: React.FC<RingSceneProps> = ({visual, stage, entranceLead
             glowColor={node.glowColor}
             pulse={node.pulse}
             badge={node.badge}
+            clock={origin + frame}
           />
         );
       })}

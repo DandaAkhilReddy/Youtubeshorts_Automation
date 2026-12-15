@@ -82,6 +82,13 @@ export type CardShellProps = CardState & {
   emblem?: Box | null;
   /** What the box is doing (`IDLE` when left out). */
   activity?: Activity;
+  /**
+   * The frame of the whole video the box is drawn at, where the scene knows it (left out: the scene's own frame). A
+   * design that moves a box on its own, as a person breathes and blinks, moves it by this clock and keeps its boil on
+   * the scene's frame: two scenes that draw the box at one moment, as the two scenes of a picture carried from one
+   * into the next do while they dissolve, then draw it in one pose.
+   */
+  clock?: number;
   /** A clip for the body while the box is being drawn in, from the design's own `entrance`. */
   clip: string | undefined;
   /**

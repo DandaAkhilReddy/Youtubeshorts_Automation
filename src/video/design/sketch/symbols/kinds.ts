@@ -20,7 +20,7 @@ import type {Box, Point} from '../../../kit/geometry';
 import {unit} from '../../../kit/seed';
 import type {Activity} from '../../types';
 import type {RimPoint} from '../hand';
-import {CLEAR} from '../Shell';
+import {CLEAR} from '../marker';
 import {circleRim, cloudRim, cylinderRim, ellipseArc, joinRim, polygonRim, straight, type Corner} from './rim';
 
 /** Everything a symbol is drawn from. Lengths are px of the box, from its top left corner. */
@@ -45,7 +45,10 @@ export type SymbolContext = {
   right: number;
   seed: number;
   boil: number;
-  /** The frame, and the frame counted on twos: a hand-drawn thing moves every other frame. */
+  /**
+   * The frame of the video's clock (`CardShellProps.clock`), and that frame counted on twos: a hand-drawn thing
+   * moves every other frame, so what moves of itself steps on `t`, or on `frame` in steps of an even number of frames.
+   */
   frame: number;
   t: number;
   activity: Activity;
@@ -181,7 +184,7 @@ const server: SymbolDef = {
     const marks: Mark[] = [];
     // Its lights: the first is on while it is powered; the second flickers while it works on a message.
     const working = Math.max(c.activity.busy, c.activity.sending, c.activity.receiving) > 0.3;
-    const flicker = working && Math.floor(c.frame / 3) % 2 === 0;
+    const flicker = working && Math.floor(c.t / 4) % 2 === 0;
     const unit = (y0: number, y1: number): void => {
       const mid = (y0 + y1) / 2;
       const r = clamp((y1 - y0) * 0.12, 2, 4.4);
@@ -546,6 +549,9 @@ const mcp: SymbolDef = {
 /** How long the pins of a chip are, on every side of it. */
 const pinOf = (c: SymbolContext): number => clamp(0.04 * Math.min(c.w, c.h) + 2, 5, 9);
 
+/** How far, in radians, the sparkle of a model rocks either way at most: a four-pointed star turned much further reads as an X. */
+export const SPARKLE_ROCK = 0.25;
+
 /** A four-pointed star of `size` round `centre`, turned `turn` radians: the sparkle that says "AI". */
 const sparkle = (centre: Point, size: number, turn: number): Point[] =>
   Array.from({length: 8}, (_, k) => {
@@ -574,11 +580,12 @@ const llm: SymbolDef = {
       marks.push(pinLine({x: c.w - i - pin + 1, y}, {x: c.w - i, y}));
     }
     marks.push({kind: 'dot', c: {x: i + pin + 9, y: i + pin + 9}, r: 2.2, ink: 'box', hollow: true});
-    // The sparkle of a model: it turns while the model works, and glints now and then while it waits.
+    // The sparkle of a model: it twinkles while the model works, rocking no more than about 15 degrees either way, so
+    // that it never reads as a cross; it glints now and then while it waits.
     const e = emblemOf(c);
     if (e) {
       const working = Math.max(c.activity.busy, c.activity.sending);
-      const turn = working * (c.t / 26) * Math.PI + 0.08 * Math.sin(c.t / 31 + unit(c.seed, 3) * 6);
+      const turn = SPARKLE_ROCK * (0.72 * working * Math.sin(c.t / 9) + 0.28 * Math.sin(c.t / 31 + unit(c.seed, 3) * 6));
       const size = e.w * 0.38 * (1 + 0.1 * working * Math.sin(c.t / 3) + 0.04 * Math.sin(c.t / 23));
       marks.push({kind: 'line', points: sparkle({x: e.cx, y: e.cy}, size, turn), closed: true, width: 0.7, fill: {ink: 'box', share: 0.8}, whole: true, sharp: true, jitter: 0.3});
       if (working > 0.2) {
@@ -631,7 +638,8 @@ const agent: SymbolDef = {
       const eyeW = clamp(eyeH * 0.8, 6, 24);
       const cy = (room.top + room.bottom) / 2;
       const look = a.toward ? {x: a.toward.x * eyeW * 0.18, y: a.toward.y * eyeH * 0.15} : {x: 0, y: 0};
-      const blink = (c.frame + Math.floor(unit(c.seed, 5) * 120)) % 117 < 3;
+      // It blinks for two drawings every 118 frames, on twos.
+      const blink = (c.t + 2 * Math.floor(unit(c.seed, 5) * 59)) % 118 < 4;
       for (const side of [-1, 1]) {
         const cx = c.w / 2 + side * clamp(c.w * 0.16, eyeW, 60);
         if (a.worried > 0.4) {

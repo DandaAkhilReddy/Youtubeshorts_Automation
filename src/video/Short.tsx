@@ -8,10 +8,11 @@ import {END_CARD_DELAY} from './chrome/EndCard';
 import {HOOK_FRAMES} from './chrome/Hook';
 import {design} from './design';
 import './fonts.gen';
+import {sceneActing} from './scenes/acting';
 import {SceneVisual} from './scenes/SceneVisual';
 import {sceneRuns} from './scenes/runs';
 import {CARRY_FRAMES} from './scenes/transition';
-import {accentColor, applyTemplate, stageFor, type Rect} from './theme';
+import {accentColor, applyTemplate, stageFor, theme, type Rect} from './theme';
 
 /**
  * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
@@ -75,6 +76,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
   // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
   const runs = useMemo(() => sceneRuns(props.scenes.map((scene) => scene.visual), stage), [props.scenes, stage]);
+  // A box acts on the video's clock, and goes on doing in a scene what it started in the scene whose picture it carries on.
+  const acting = useMemo(() => sceneActing(props.scenes, runs, stage, theme.tempo), [props.scenes, runs, stage]);
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
   const format = formatFor(props.format);
   // The strip under the stage is shared: the hook has it at the start, the end card (in a format that has one) from
@@ -111,6 +114,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
               {...coveredFrom(covers, scene.from, scene.durationInFrames)}
               {...(opens[index] ? {newPart: true} : {})}
               {...runs[index]!}
+              acting={acting[index]!}
             />
           </Sequence>
         ))}

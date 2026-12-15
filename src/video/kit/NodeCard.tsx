@@ -154,6 +154,8 @@ export type NodeCardProps = {
   markAt?: {x: number; y: number};
   /** What the box is doing, for a design that draws it acting (a person who talks, waits, cheers). */
   activity?: Activity;
+  /** The frame of the whole video the box is drawn at (`CardShellProps.clock`): the scene's own frame when left out. */
+  clock?: number;
 };
 
 /**
@@ -201,6 +203,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   mark = null,
   markAt,
   activity,
+  clock,
 }) => {
   if (appear <= 0.001) return null;
 
@@ -252,6 +255,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         kind={kind}
         emblem={iconSize > 0 ? {cx: box.w / 2, cy: text.top + iconSize / 2, w: iconSize, h: iconSize} : null}
         {...(activity ? {activity} : {})}
+        {...(clock !== undefined ? {clock} : {})}
       >
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
           {iconSize > 0 ? (

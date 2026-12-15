@@ -352,8 +352,9 @@ function carriedOn(scenes: readonly AnyResolvedScene[]): AnyResolvedScene[] {
  * Which boxes of each diagram are waiting for an answer as it starts and as it ends. Over the whole video, a box
  * waits from a message of its own until a message reaches it, and only if one does: the customer who asks where
  * order 42 is in the second scene waits until the answer reaches them in the seventeenth, through every scene they
- * are drawn in. Each message is counted at its step, its arrows one after another: exact enough to say which scene a
- * wait ends in. Every other kind of scene changes nothing.
+ * are drawn in. A message whose step says `wait: false` asks for nothing back, and starts no wait. Each message is
+ * counted at its step, its arrows one after another: exact enough to say which scene a wait ends in. Every other
+ * kind of scene changes nothing.
  */
 export function waitsOf(scenes: readonly AnyResolvedScene[]): Array<{start: string[]; end: string[]} | null> {
   type Event = {scene: number; order: number; id: string; out: boolean};
@@ -363,8 +364,10 @@ export function waitsOf(scenes: readonly AnyResolvedScene[]): Array<{start: stri
     let order = 0;
     for (const step of [...scene.visual.steps].sort((a, b) => a.frame - b.frame)) {
       const paths = step.do === 'send' ? [step.path] : step.do === 'broadcast' ? step.to.map((to) => [step.from, to]) : [];
+      const waits = (step.do === 'send' || step.do === 'broadcast') && step.wait !== false;
       for (const path of paths) {
-        events.push({scene: index, order: order++, id: path[0]!, out: true});
+        if (waits) events.push({scene: index, order, id: path[0]!, out: true});
+        order++;
         for (const id of path.slice(1)) events.push({scene: index, order: order++, id, out: false});
       }
     }

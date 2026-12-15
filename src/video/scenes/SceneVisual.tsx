@@ -4,6 +4,7 @@ import {DEFAULT_BRAND} from '../../core/brand';
 import type {AnyResolvedVisual} from '../../core/resolve';
 import type {StripWindow} from '../kit/Callout';
 import {accentColor, theme, type Rect} from '../theme';
+import type {SceneActing} from './acting';
 import type {Alike} from './alike';
 import {CardsScene} from './cards/CardsScene';
 import {CodeScene} from './code/CodeScene';
@@ -49,10 +50,16 @@ export type SceneVisualProps = {
   coveredFrom?: number;
   /** The scene opens a new part of the video, or its recap (`SceneRole.newPart`). */
   newPart?: boolean;
+  /**
+   * The video's clock as the scene's visual counts it, and the messages of the scenes next to it in its picture
+   * (scenes/acting.ts): what its boxes do of themselves and in answer to messages carries across its edges. A scene
+   * drawn on its own is its own clock.
+   */
+  acting?: SceneActing;
 };
 
 /** Picks the component for a visual and applies the transition into and out of the scene. */
-export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent, coveredFrom, newPart = false}) => {
+export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, durationInFrames, isFirst, isLast, stripBusy, carried = false, continues = false, alike, accent, coveredFrom, newPart = false, acting}) => {
   const frame = useCurrentFrame();
   // How long a change of picture takes is part of the look's tempo, read while drawing like the rest of the look.
   const fade = sceneFade(frame, durationInFrames, {isFirst, isLast, carried, continues, newPart}, theme.tempo.change, theme.tempo.board);
@@ -64,16 +71,16 @@ export const SceneVisual: React.FC<SceneVisualProps> = ({visual, stage, duration
   let content: React.ReactNode;
   switch (shown.type) {
     case 'diagram':
-      content = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} alike={alike?.rows} />;
+      content = <DiagramScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} stripBusy={busy} alike={alike?.rows} {...(acting ? {origin: acting.origin, around: acting.around} : {})} />;
       break;
     case 'sequence':
-      content = <SequenceScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} />;
+      content = <SequenceScene visual={shown} stage={stage} entranceLead={entranceLead} sceneFrames={sceneFrames} {...(acting ? {origin: acting.origin} : {})} />;
       break;
     case 'ring':
-      content = <RingScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} />;
+      content = <RingScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} {...(acting ? {origin: acting.origin} : {})} />;
       break;
     case 'log':
-      content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} />;
+      content = <LogScene visual={shown} stage={stage} entranceLead={entranceLead} stripBusy={busy} alike={alike?.texts} {...(acting ? {origin: acting.origin} : {})} />;
       break;
     case 'agenda':
     case 'recap':
