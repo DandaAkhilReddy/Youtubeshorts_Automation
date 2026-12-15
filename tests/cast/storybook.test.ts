@@ -4,7 +4,7 @@
  * on its sole, the eyes stay open and warm in any blend of faces with no flush round them, the brows never scowl, the
  * mouth opens wide enough to read on a phone, an arm raised high goes behind his head with only its hand in front and
  * never over his face, an open hand and a wave show the palm with the fingers apart, the plush rests its mitts within
- * its own width, keeps them off its face and out of the floor, and in the hug his hand rests on it in front while its
+ * its own width, keeps them off its face and out of the floor, waves its mitt out beside its head, and in the hug his hand rests on it in front while its
  * mitt shows at his far side. Checked on the states of a whole video, without a browser.
  */
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
-import {castAt} from '../../src/video/cast/engine';
+import {actingFor, castAt} from '../../src/video/cast/engine';
 import {castMarkup} from '../../src/video/cast/storybook/Cast';
 import {DR, POINT_KNUCKLE, POINT_TIP, doctorLayers, doctorSkeleton, handOverFace, handParts, handPoint} from '../../src/video/cast/storybook/doctor';
 import {CHEEK, HEAD, browLine} from '../../src/video/cast/storybook/head';
@@ -238,6 +238,29 @@ describe('the storybook figures', () => {
         if (arm.mode === 'posed') expect(Math.hypot(mitt[0] - face[0], mitt[1] - face[1]), `frame ${state.frame}, ${side}`).toBeGreaterThan(160 * k);
         expect(mitt[1], `frame ${state.frame}, ${side}`).toBeLessThanOrEqual(state.floor - 18);
       }
+    }
+  });
+
+  it('waves the plush\'s mitt up and out beside its head at the end: the mitt and the forearm clear of its head', () => {
+    const waving = states.filter((state) => state.plush.arms.L.mode === 'posed' && actingFor(plan, design.rig).plush.moves.some((move) => move.kind === 'wave' && state.frame >= move.from));
+    expect(waving.length).toBeGreaterThan(10);
+    /** How far a point is from the segment a to b. */
+    const fromSegment = (p: number[], a: number[], b: number[]): number => {
+      const dx = b[0]! - a[0]!;
+      const dy = b[1]! - a[1]!;
+      const t = Math.max(0, Math.min(1, ((p[0]! - a[0]!) * dx + (p[1]! - a[1]!) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(p[0]! - a[0]! - t * dx, p[1]! - a[1]! - t * dy);
+    };
+    for (const state of waving) {
+      const Q = plushPose(state);
+      const ps = plushSkeleton(Q);
+      const k = Q.q.s * PL.size;
+      // Out from its head by more than the head's round and a mitt: it reads as a wave, not a hand to the head.
+      expect(Math.hypot(ps.mitt.L[0]! - ps.head[0]!, ps.mitt.L[1]! - ps.head[1]!) / k, `frame ${state.frame}`).toBeGreaterThan(PL.headR + PL.mitt);
+      // Its forearm stands beside the head, never across its cheek and ear.
+      expect(fromSegment(ps.head, ps.elbow.L, ps.wrist.L) / k, `frame ${state.frame}`).toBeGreaterThan(PL.headR + 40);
+      // Raised: the mitt above its shoulder.
+      expect(ps.mitt.L[1]!, `frame ${state.frame}`).toBeLessThan(ps.shoulder.L[1]!);
     }
   });
 

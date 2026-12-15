@@ -1189,8 +1189,8 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     take('doctor', 'wave', finalWave, finalWave + 11, 'outro');
     arms[free].push({from: finalWave, at: finalWave + 11, pose: {reach: bodyAt(86, -134), unroll: 1, shape: 'wave'}, curve: 'sine'});
     waves.push({arm: free, from: finalWave + 8, to: frames + 30});
-    // Its far mitt up beside its head, the forearm raised, the elbow kept in by its side, open.
-    plushArms.L.push({from: finalWave + 2, mode: 'posed', target: {x: g.seatX + rig.plush.shoulder.L.x * g.scale.plush + 12, y: g.floor + rig.plush.shoulder.L.y * g.scale.plush - 84}, frames: 14});
+    // Its far mitt up and out beside its head, the forearm raised and clear of its face and ear, open.
+    plushArms.L.push({from: finalWave + 2, mode: 'posed', target: {x: g.seatX + rig.plush.shoulder.L.x * g.scale.plush - 60, y: g.floor + rig.plush.shoulder.L.y * g.scale.plush - 84}, frames: 14});
     plushMoves.push({kind: 'wave', from: finalWave + 14, to: frames + 30});
     look(outro.from, last + 1, 2, {kind: 'viewer'});
     plushLooks.push({from: firstWord, to: last + 1, priority: 2, look: {kind: 'viewer'}});
