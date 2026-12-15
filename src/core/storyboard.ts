@@ -80,10 +80,23 @@ export const NODE_KINDS = [
   'tool',
   'file',
   'key',
+  'tower',
+  'router',
+  'datacenter',
+  'gpu',
+  'cpu',
+  'stopwatch',
   'box',
 ] as const;
 export const nodeKindSchema = z.enum(NODE_KINDS);
 export type NodeKind = (typeof NODE_KINDS)[number];
+
+/**
+ * The hardware a request crosses, and the clock that times it: the kinds drawn for the videos that follow a request
+ * through the air, the glass and the chips. A `set` that changes a box to or from one of them, on the whiteboard of a
+ * 3-minute Short, draws the box again (a zoom into a machine or back out of it); any other change of kind is made at once.
+ */
+export const HARDWARE_KINDS = ['tower', 'router', 'datacenter', 'gpu', 'cpu', 'stopwatch'] as const satisfies readonly NodeKind[];
 
 const step = <Do extends string, Shape extends z.ZodRawShape>(name: Do, shape: Shape) =>
   z.strictObject({at: atSchema, do: z.literal(name), ...shape});
@@ -123,50 +136,60 @@ export const diagramGroupSchema = z.strictObject({
   hidden: z.boolean().optional(),
 });
 
-export const diagramStepSchema = z.discriminatedUnion('do', [
+/** What a message along existing edges says, in both versions of the storyboard. */
+const sendShape = {
+  path: z.array(idSchema).min(2).max(6),
+  label: z.string().max(14).optional(),
+  color: colorSchema.optional(),
+  /** Number of messages in the burst. */
+  count: z.number().int().min(1).max(8).optional(),
+  /** Tick or cross shown when the last message arrives. */
+  outcome: z.enum(['ok', 'fail']).optional(),
+  /**
+   * Whether its sender waits for an answer, as a person who has asked does, until the next message that reaches it,
+   * however many scenes later (the default). `false` for a message that asks for nothing back: a reply, a "yes".
+   */
+  wait: z.boolean().optional(),
+};
+
+/** What one message from a node to several others at once says, in both versions of the storyboard. */
+const broadcastShape = {
+  from: idSchema,
+  to: z.array(idSchema).min(2).max(6),
+  label: z.string().max(14).optional(),
+  color: colorSchema.optional(),
+  outcome: z.enum(['ok', 'fail']).optional(),
+  /** As on `send`. */
+  wait: z.boolean().optional(),
+};
+
+/**
+ * The steps of a diagram, one schema each, so that the steps of version 2 (below) are those of version 1 but where
+ * they add to one.
+ */
+const diagramSteps = {
   /** Reveal hidden nodes, groups or edges. */
-  step('show', {ids: z.array(refSchema).min(1).max(8)}),
-  step('hide', {ids: z.array(refSchema).min(1).max(8)}),
+  show: step('show', {ids: z.array(refSchema).min(1).max(8)}),
+  hide: step('hide', {ids: z.array(refSchema).min(1).max(8)}),
   /** A message travels node to node along existing edges. */
-  step('send', {
-    path: z.array(idSchema).min(2).max(6),
-    label: z.string().max(14).optional(),
-    color: colorSchema.optional(),
-    /** Number of messages in the burst. */
-    count: z.number().int().min(1).max(8).optional(),
-    /** Tick or cross shown when the last message arrives. */
-    outcome: z.enum(['ok', 'fail']).optional(),
-    /**
-     * Whether its sender waits for an answer, as a person who has asked does, until the next message that reaches it,
-     * however many scenes later (the default). `false` for a message that asks for nothing back: a reply, a "yes".
-     */
-    wait: z.boolean().optional(),
-  }),
+  send: step('send', sendShape),
   /** One message from a node to several others at once. */
-  step('broadcast', {
-    from: idSchema,
-    to: z.array(idSchema).min(2).max(6),
-    label: z.string().max(14).optional(),
-    color: colorSchema.optional(),
-    outcome: z.enum(['ok', 'fail']).optional(),
-    /** As on `send`. */
-    wait: z.boolean().optional(),
-  }),
+  broadcast: step('broadcast', broadcastShape),
   /** Sticky glow until `clear`. */
-  step('highlight', {ids: z.array(refSchema).min(1).max(8), color: colorSchema.optional()}),
+  highlight: step('highlight', {ids: z.array(refSchema).min(1).max(8), color: colorSchema.optional()}),
   /** One-off attention ping. */
-  step('pulse', {ids: z.array(refSchema).min(1).max(8)}),
+  pulse: step('pulse', {ids: z.array(refSchema).min(1).max(8)}),
   /** Fade into the background until `clear`. */
-  step('dim', {ids: z.array(refSchema).min(1).max(10)}),
+  dim: step('dim', {ids: z.array(refSchema).min(1).max(10)}),
   /** Remove every highlight, dim and note. */
-  step('clear', {}),
+  clear: step('clear', {}),
   /** Node goes down. Messages sent to it fail. */
-  step('fail', {ids: z.array(idSchema).min(1).max(6)}),
-  step('recover', {ids: z.array(idSchema).min(1).max(6)}),
+  fail: step('fail', {ids: z.array(idSchema).min(1).max(6)}),
+  recover: step('recover', {ids: z.array(idSchema).min(1).max(6)}),
   /** Small chip on a node's corner (a role, a count, a status). Empty text removes it. */
-  step('badge', {id: idSchema, text: z.string().max(12), color: colorSchema.optional()}),
+  badge: step('badge', {id: idSchema, text: z.string().max(12), color: colorSchema.optional()}),
   /** Change what a node is or says (follower becomes leader). */
-  step('set', {
+  set: step('set', {
     id: idSchema,
     label: z.string().min(1).max(14).optional(),
     sub: z.string().max(16).optional(),
@@ -174,9 +197,26 @@ export const diagramStepSchema = z.discriminatedUnion('do', [
     color: colorSchema.optional(),
   }),
   /** A row of data lands inside a node (a database, cache or queue). Newest three are shown. */
-  step('store', {id: idSchema, text: z.string().min(1).max(16)}),
+  store: step('store', {id: idSchema, text: z.string().min(1).max(16)}),
   /** A short callout. Keep it to a few words; the voice does the explaining. */
-  step('note', {text: z.string().min(1).max(36), near: idSchema.optional(), color: colorSchema.optional()}),
+  note: step('note', {text: z.string().min(1).max(36), near: idSchema.optional(), color: colorSchema.optional()}),
+};
+
+export const diagramStepSchema = z.discriminatedUnion('do', [
+  diagramSteps.show,
+  diagramSteps.hide,
+  diagramSteps.send,
+  diagramSteps.broadcast,
+  diagramSteps.highlight,
+  diagramSteps.pulse,
+  diagramSteps.dim,
+  diagramSteps.clear,
+  diagramSteps.fail,
+  diagramSteps.recover,
+  diagramSteps.badge,
+  diagramSteps.set,
+  diagramSteps.store,
+  diagramSteps.note,
 ]);
 
 export const diagramVisualSchema = z.strictObject({
@@ -434,27 +474,97 @@ export const partSchema = z.strictObject({
 
 // The pictures only a 3-minute Short has. None of them is in `visualSchema`: a 59-second storyboard cannot use one.
 
+/** Where a count is written: on the badge corner of its box, or as its second line (a reading, such as a stopwatch's). */
+export const COUNT_PLACES = ['badge', 'sub'] as const;
+export type CountPlace = (typeof COUNT_PLACES)[number];
+
 /**
- * A number on a box that counts up while it is watched (requests served, tokens used, tools found). It is written
- * where a badge is, and replaces the badge of its box.
+ * A number on a box that counts up while it is watched (requests served, tokens used, tools found, seconds gone by).
+ * It is written where a badge is, and replaces the badge of its box; or, with `"where": "sub"`, as the box's second
+ * line: a reading, which also turns the hand of a stopwatch. Whole numbers unless `decimals` says how many it is written
+ * with (src/core/validate.ts holds `from` and `to` to that: a discriminated union cannot hold a refined object).
  */
 export const countStepSchema = step('count', {
   id: idSchema,
   /** Where the count ends. */
-  to: z.number().int().min(0).max(999999),
-  /** Where it starts: 0 unless given. */
-  from: z.number().int().min(0).max(999999).optional(),
+  to: z.number().min(0).max(999999),
+  /** Where it starts: 0 unless given. A reading may stand still (`from` equal to `to`): it is then in place at once. */
+  from: z.number().min(0).max(999999).optional(),
   /** Written straight after the number: "ms", "%", "/s", "x". */
   unit: z.string().max(4).optional(),
   color: colorSchema.optional(),
+  /** How many decimals the number is written with, 0 to 3: "0.88 s" has 2. Whole numbers when left out. */
+  decimals: z.number().int().min(0).max(3).optional(),
+  /** Where it is written: on the badge corner (the default), or as the box's second line, which it replaces. */
+  where: z.enum(COUNT_PLACES).optional(),
+  /**
+   * For a reading on a stopwatch: the reading at which its hand has gone once round (1 unless given). Every count on
+   * one box has the same `turn`, so that the dial means the same all through the video.
+   */
+  turn: z.number().gt(0).max(999999).optional(),
 });
 
-/** The steps of a diagram in a 3-minute Short: those of version 1, and `count`. */
-export const diagramStepV2Schema = z.discriminatedUnion('do', [...diagramStepSchema.options, countStepSchema]);
+/** What travels an arrow of a 3-minute Short's diagram: radio waves through the air, or light in a glass fiber. */
+export const MEDIA = ['radio', 'fiber'] as const;
+export type Medium = (typeof MEDIA)[number];
 
-/** A diagram in a 3-minute Short: the diagram of version 1, which may count, and which is built as it is explained. */
+/**
+ * An arrow of a diagram in a 3-minute Short: the arrow of version 1, which may be a medium. A medium is drawn as what
+ * it is (no line through the air for radio, a cable for a fiber) and carries both ways, so it has no arrowheads; every
+ * message that crosses it takes its look.
+ */
+export const diagramEdgeV2Schema = diagramEdgeSchema.extend({medium: z.enum(MEDIA).optional()});
+
+/** A message of a 3-minute Short's diagram may travel locked. */
+const locked = {
+  /** The message travels locked (encrypted): its head is drawn as a padlock, whatever it crosses. */
+  lock: z.boolean().optional(),
+};
+/** A message of a 3-minute Short: as in version 1, and it may travel locked. */
+export const sendStepV2Schema = step('send', {...sendShape, ...locked});
+export const broadcastStepV2Schema = step('broadcast', {...broadcastShape, ...locked});
+
+/** What a stamp leaves by a box: a tick, a cross, a closed padlock or an open one; "none" takes it off. */
+export const STAMPS = ['ok', 'fail', 'locked', 'unlocked', 'none'] as const;
+export type StampType = Exclude<(typeof STAMPS)[number], 'none'>;
+
+/**
+ * A mark that stays by a box, where a message's tick or cross lands, until a `clear`, another stamp on the box, or
+ * "none": "found it" (a tick), "not here" (a cross), "locked" (a closed padlock) and "unlocked" (a padlock that springs
+ * open as it is stamped).
+ */
+export const stampStepSchema = step('stamp', {id: idSchema, stamp: z.enum(STAMPS)});
+
+/**
+ * The steps of a diagram in a 3-minute Short: those of version 1, a message that may be locked, `count` and `stamp`.
+ * Each is listed under the name its `do` has.
+ */
+export const diagramStepV2Schema = z.discriminatedUnion('do', [
+  diagramSteps.show,
+  diagramSteps.hide,
+  sendStepV2Schema,
+  broadcastStepV2Schema,
+  diagramSteps.highlight,
+  diagramSteps.pulse,
+  diagramSteps.dim,
+  diagramSteps.clear,
+  diagramSteps.fail,
+  diagramSteps.recover,
+  diagramSteps.badge,
+  diagramSteps.set,
+  diagramSteps.store,
+  diagramSteps.note,
+  countStepSchema,
+  stampStepSchema,
+]);
+
+/**
+ * A diagram in a 3-minute Short: the diagram of version 1, which may count, stamp, carry its messages by radio or by
+ * light and lock them, and which is built as it is explained.
+ */
 export const diagramVisualV2Schema = z.strictObject({
   ...diagramVisualSchema.shape,
+  edges: z.array(diagramEdgeV2Schema).max(20).optional(),
   /**
    * Whether the picture is built as it is explained: nothing is on the stage until a step names it (a `show`, a
    * message, a highlight, a badge), and what the scene before left standing in the same picture stays. Left out, a
@@ -597,8 +707,10 @@ export type SceneV2 = z.infer<typeof sceneV2Schema>;
 export type VisualV2 = z.infer<typeof visualV2Schema>;
 export type Part = z.infer<typeof partSchema>;
 export type DiagramVisualV2 = z.infer<typeof diagramVisualV2Schema>;
+export type DiagramEdgeV2 = z.infer<typeof diagramEdgeV2Schema>;
 export type DiagramStepV2 = z.infer<typeof diagramStepV2Schema>;
 export type CountStep = z.infer<typeof countStepSchema>;
+export type StampStep = z.infer<typeof stampStepSchema>;
 export type AgendaVisual = z.infer<typeof agendaVisualSchema>;
 export type RecapVisual = z.infer<typeof recapVisualSchema>;
 export type CodeVisual = z.infer<typeof codeVisualSchema>;

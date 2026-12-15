@@ -12,7 +12,7 @@
 /** A step of a diagram, as far as what it names goes: one as its author wrote it and a resolved one both fit. */
 export type NamingStep =
   | {do: 'show' | 'hide' | 'highlight' | 'pulse' | 'dim' | 'fail' | 'recover'; ids: string[]}
-  | {do: 'badge' | 'set' | 'store' | 'count'; id: string}
+  | {do: 'badge' | 'set' | 'store' | 'count' | 'stamp'; id: string}
   | {do: 'note'; near?: string}
   | {do: 'send'; path: string[]}
   | {do: 'broadcast'; from: string; to: string[]}
@@ -23,7 +23,7 @@ export const arrowRef = (from: string, to: string): string => `${from}>${to}`;
 
 /**
  * The boxes, groups and arrows ("from>to") a step brings onto the stage of a diagram that is being built: what it
- * shows, sends a message over, lights up, marks or writes on. A `hide`, a `dim` and a `clear` bring nothing in.
+ * shows, sends a message over, lights up, stamps, marks or writes on. A `hide`, a `dim` and a `clear` bring nothing in.
  */
 export function namedBy(step: NamingStep): string[] {
   switch (step.do) {
@@ -37,6 +37,7 @@ export function namedBy(step: NamingStep): string[] {
     case 'set':
     case 'store':
     case 'count':
+    case 'stamp':
       return [step.id];
     case 'note':
       return step.near !== undefined ? [step.near] : [];

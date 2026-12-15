@@ -308,18 +308,90 @@ export const MarkInk: React.FC<{type: 'ok' | 'fail'; half: number; shown: number
 };
 
 /**
- * The tick or cross a message leaves: written with a marker of its colour on a dot of clean board and circled,
- * the strokes drawn in as it lands. All of it inside the square the layout gives the mark at this size.
+ * A padlock, as a stamp draws it in a square of `2 * half` px round (`half`, `half`): its body, its keyhole, and its
+ * shackle, which is lifted and swung open about its right foot as `open` goes from 0 to 1. Lengths are shares of
+ * `half`, so that it grows with the stamp; all of it stays inside the ring a stamp is circled with (`PADLOCK_REACH`).
  */
-export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed}) => {
+export const PADLOCK = {
+  /** The body: half its width, and where its top and bottom are below the middle. */
+  body: {half: 0.45, top: -0.02, bottom: 0.56},
+  /** The shackle: its legs stand this far either side of the middle, and its arch rises to `top`. */
+  shackle: {legs: 0.27, top: -0.52},
+  /** How high the shackle of an open padlock is lifted, and how far it swings, in degrees, about its right foot. */
+  lift: 0.2,
+  swing: 25,
+  /** How wide its strokes are. */
+  stroke: 0.12,
+} as const;
+
+/** Where the shackle of a padlock runs, as a share of `half` from the middle, `open` of the way open: up its left leg, over its arch, down its right leg. */
+export function shacklePoints(open: number): Point[] {
+  const {legs, top} = PADLOCK.shackle;
+  const foot = PADLOCK.body.top + 0.04;
+  const centre = top + legs;
+  const points: Point[] = [{x: -legs, y: foot}, {x: -legs, y: centre}];
+  for (let k = 1; k < 12; k++) {
+    const a = Math.PI + (k / 12) * Math.PI;
+    points.push({x: legs * Math.cos(a), y: centre + legs * Math.sin(a)});
+  }
+  points.push({x: legs, y: centre}, {x: legs, y: foot});
+  // Lifted, then swung open about its right foot: turned clockwise on the board, so that the left leg comes up out of
+  // the body and the arch leans over to the right.
+  const turn = (PADLOCK.swing * Math.PI * clamp01(open)) / 180;
+  const lift = PADLOCK.lift * clamp01(open);
+  const pivot = {x: legs, y: foot};
+  return points.map((p) => {
+    const dx = p.x - pivot.x;
+    const dy = p.y - pivot.y;
+    return {x: pivot.x + dx * Math.cos(turn) - dy * Math.sin(turn), y: pivot.y + dx * Math.sin(turn) + dy * Math.cos(turn) - lift};
+  });
+}
+
+/** A padlock written with a marker of `color` on a dot of clean board and circled, as a tick is, `open` of the way open. */
+const PadlockInk: React.FC<{half: number; shown: number; open: number; color: string; seed: number; boil: number}> = ({half, shown, open, color, seed, boil}) => {
+  // The ring and the dot of board under it are a tick's (see `MarkInk`), so a padlock stands where a tick would.
+  const ringWidth = 3;
+  const r = (half - ringWidth / 2 - 0.5) / (1 + MARK_OPEN * 0.7 + MARK_WAVER);
+  const ring = handRing({x: half, y: half}, r, {seed, boil, turns: 1.08, open: MARK_OPEN});
+  const at = (p: Point): Point => ({x: half + p.x * half, y: half + p.y * half});
+  const wobble = (index: number): number => (unit(seed + 13 * (boil + 1), index) * 2 - 1) * half * 0.015;
+  const {body} = PADLOCK;
+  const corners = [at({x: -body.half, y: body.top}), at({x: body.half, y: body.top}), at({x: body.half, y: body.bottom}), at({x: -body.half, y: body.bottom})].map((p, index) => ({x: p.x + wobble(2 * index), y: p.y + wobble(2 * index + 1)}));
+  const shackle = shacklePoints(open).map(at);
+  const width = Math.max(2.4, half * PADLOCK.stroke);
+  const d = (points: readonly Point[], closed: boolean): string => `${points.map((p, index) => `${index === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')}${closed ? ' Z' : ''}`;
+  const drawnIn = clamp01((shown - 0.15) / 0.5);
+  return (
+    <>
+      <path d={disc({x: half, y: half}, r, seed, boil)} fill={theme.chip} />
+      <path d={ring.d} fill="none" stroke={color} strokeWidth={ringWidth} strokeLinecap="round" {...drawn(ring, clamp01(shown * 1.2))} />
+      <g opacity={drawnIn}>
+        <path d={d(shackle, false)} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={d(corners, true)} fill={theme.chip} stroke={color} strokeWidth={width} strokeLinejoin="round" />
+        <circle cx={(half).toFixed(1)} cy={(half + 0.24 * half).toFixed(1)} r={(0.08 * half).toFixed(2)} fill={color} />
+      </g>
+    </>
+  );
+};
+
+/**
+ * The tick or cross a message leaves, or a stamp that stays by a box: written with a marker of its colour on a dot of
+ * clean board and circled, the strokes drawn in as it lands. A padlock, closed or open, is drawn in the green of
+ * what is safe: a locked message is no failure. All of it inside the square the layout gives the mark at this size.
+ */
+export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed, open}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
-  const color = type === 'ok' ? theme.ok : theme.fail;
+  const color = type === 'fail' ? theme.fail : theme.ok;
   const half = Math.min(box.w, box.h) / 2;
   const shown = markShown(strength);
   return (
     <svg width={2 * half} height={2 * half} viewBox={`0 0 ${2 * half} ${2 * half}`} style={{position: 'absolute', left: box.cx - half, top: box.cy - half, opacity: shown}}>
-      <MarkInk type={type} half={half} shown={shown} color={color} ringWidth={3} arm={0.5} ink={{share: 0.2, least: 3}} seed={seed} boil={boil} />
+      {type === 'ok' || type === 'fail' ? (
+        <MarkInk type={type} half={half} shown={shown} color={color} ringWidth={3} arm={0.5} ink={{share: 0.2, least: 3}} seed={seed} boil={boil} />
+      ) : (
+        <PadlockInk half={half} shown={shown} open={type === 'unlocked' ? (open ?? 1) : 0} color={color} seed={seed} boil={boil} />
+      )}
     </svg>
   );
 };

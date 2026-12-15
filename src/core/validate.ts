@@ -51,6 +51,32 @@ const SPECIAL_AT = /^@/;
 
 const duplicates = (ids: string[]): string[] => [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
 
+/** Whether a number is written whole with this many decimals: 0.88 with 2, 3 with 0, not 0.035 with 2. */
+const hasDecimals = (value: number, decimals: number): boolean => {
+  const scaled = value * 10 ** decimals;
+  return Math.abs(scaled - Math.round(scaled)) < 1e-6;
+};
+
+/**
+ * Every count on one box reads its stopwatch's dial the same way all through the video: one `turn` for every reading
+ * of a box, by its id, in every scene that draws it (1 when a count gives none). Said of the counts that differ from
+ * the first.
+ */
+function checkTurns(storyboard: AnyStoryboard, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const first = new Map<string, {turn: number; path: string}>();
+  storyboard.scenes.forEach((scene, index) => {
+    if (scene.visual.type !== 'diagram') return;
+    (scene.visual.steps ?? []).forEach((step, at) => {
+      if (step.do !== 'count' || step.where !== 'sub') return;
+      const turn = step.turn ?? 1;
+      const path = `scenes[${index}].visual.steps[${at}]`;
+      const known = first.get(step.id);
+      if (!known) first.set(step.id, {turn, path});
+      else if (known.turn !== turn) add('error', `${path}.turn`, `the readings of "${step.id}" turn its hand once round every ${known.turn} (${known.path}), and this one every ${turn}: give every count on one box the same "turn", so that its dial means the same all through the video.`);
+    });
+  });
+}
+
 /** Languages for which this storyboard carries narration. English is always one of them. */
 export function storyboardLanguages(storyboard: Pick<AnyStoryboard, 'scenes'>): Language[] {
   return LANGUAGES.filter((language) => storyboard.scenes.some((scene) => scene.narration[language] !== undefined));
@@ -182,6 +208,12 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
       add('error', `${path}.edges[${i}]`, `there is already an edge between "${edge.from}" and "${edge.to}"`);
     }
     edges.add(edgeKey(edge.from, edge.to));
+    // A medium is drawn as what carries the messages, both ways: it has no heads and no dashes to give it.
+    const medium = 'medium' in edge ? edge.medium : undefined;
+    const unused = medium === undefined ? [] : (['both', 'dashed'] as const).filter((field) => edge[field] === true);
+    if (unused.length > 0) {
+      add('warning', `${path}.edges[${i}]`, `a ${medium} link carries messages both ways and is drawn without heads or dashes, so ${unused.map((field) => `"${field}"`).join(' and ')} ${unused.length > 1 ? 'do' : 'does'} nothing on it: leave ${unused.length > 1 ? 'them' : 'it'} out.`);
+    }
   });
   const connected = (a: string, b: string): boolean => edges.has(edgeKey(a, b)) || edges.has(edgeKey(b, a));
 
@@ -241,13 +273,35 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
       case 'store':
         checkNode(s.id, p);
         break;
-      case 'count':
+      case 'count': {
         checkNode(s.id, p);
-        if ((s.from ?? 0) >= s.to) add('error', p, `a count runs up: "to" (${s.to}) has to be more than ${s.from === undefined ? 'where it starts, 0' : `"from" (${s.from})`}`);
+        // A reading on the second line may stand still: one whose start is its end is in place at once.
+        const reading = s.where === 'sub';
+        if (reading ? (s.from ?? 0) > s.to : (s.from ?? 0) >= s.to) {
+          add('error', p, `a count runs up: "to" (${s.to}) has to be ${reading ? 'at least' : 'more than'} ${s.from === undefined ? 'where it starts, 0' : `"from" (${s.from})`}`);
+        }
+        // Written with as many decimals as it says, and no more: whole numbers unless it says.
+        const decimals = s.decimals ?? 0;
+        for (const [field, value] of [['to', s.to], ['from', s.from]] as const) {
+          if (value !== undefined && !hasDecimals(value, decimals)) {
+            add('error', `${p}.${field}`, `${value} has more decimals than the count is written with (${decimals}): ${s.decimals === undefined ? 'give the count "decimals"' : `write it with ${decimals === 0 ? 'none' : `at most ${decimals}`}, or give the count more "decimals"`}.`);
+          }
+        }
+        if (s.turn !== undefined && !reading) add('error', `${p}.turn`, '"turn" says how far a reading turns the hand of a stopwatch, and a reading is written as the second line: add "where": "sub", or leave "turn" out.');
+        if (reading) {
+          const node = visual.nodes.find((each) => each.id === s.id);
+          if (node && node.sub === undefined) {
+            add('error', p, `a reading replaces the second line of "${s.id}", which has none: declare it with the reading it starts at (such as "sub": "0.00 s"), so that the box is measured with a second line in every scene that draws it.`);
+          }
+        }
         if (s.unit !== undefined) {
           checkDrawable(s.unit, `${p}.unit`, add);
           checkWords(s.unit, `${p}.unit`, 'en', add);
         }
+        break;
+      }
+      case 'stamp':
+        checkNode(s.id, p);
         break;
       case 'note':
         if (s.near !== undefined) checkNode(s.near, p);
@@ -514,7 +568,10 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
   for (const id of duplicates(storyboard.scenes.map((s) => s.id))) {
     add('error', 'scenes', `scene id "${id}" is used more than once`);
   }
-  if (storyboard.schemaVersion === 2) checkTemplate(storyboard, add);
+  if (storyboard.schemaVersion === 2) {
+    checkTemplate(storyboard, add);
+    checkTurns(storyboard, add);
+  }
 
   const languages = storyboardLanguages(storyboard);
 
@@ -1968,6 +2025,28 @@ function checkShort3Narration(
   }
 }
 
+/** The fields of a diagram that only a 3-minute Short has, and what each goes on; and the steps only its diagram has. */
+const SHORT3_FIELDS: Readonly<Record<string, string>> = {medium: 'on an arrow', lock: 'on a send or a broadcast'};
+const SHORT3_STEPS: readonly string[] = ['count', 'stamp'];
+
+/**
+ * What to add to the schema's refusal of a 59-second storyboard that uses a field or a step of the 3-minute Short's
+ * diagram: that it belongs to that format. Empty for any other refusal.
+ */
+function onlyIn3Minutes(issue: z.core.$ZodIssue, input: unknown): string {
+  const of3Minutes = '3-minute Short (schemaVersion 2), not of a 59-second one';
+  if (issue.code === 'unrecognized_keys') {
+    const fields = issue.keys.filter((key) => Object.hasOwn(SHORT3_FIELDS, key));
+    return fields.length === 0 ? '' : ` (${fields.map((key) => `"${key}" ${SHORT3_FIELDS[key]}`).join(' and ')} ${fields.length > 1 ? 'are fields' : 'is a field'} of a ${of3Minutes})`;
+  }
+  if (issue.code === 'invalid_union' && issue.path[issue.path.length - 1] === 'do') {
+    // The step's own `do`, read from the input where the schema could not tell it.
+    const value = issue.path.reduce<unknown>((at, part) => (typeof at === 'object' && at !== null ? (at as Record<PropertyKey, unknown>)[part as PropertyKey] : undefined), input);
+    return typeof value === 'string' && SHORT3_STEPS.includes(value) ? ` ("${value}" is a step of a ${of3Minutes})` : '';
+  }
+  return '';
+}
+
 /** What a format's storyboards are, as a message names them. */
 const KIND: Record<FormatId, string> = {short59: 'a 59-second storyboard (schemaVersion 1, in content/storyboards)', short3: 'a 3-minute Short (schemaVersion 2, in content/shorts3, checked with --format short3)'};
 
@@ -1991,7 +2070,7 @@ export function validateStoryboard<F extends FormatId = 'short59'>(input: unknow
     const issues: Issue[] = parsed.error.issues.map((issue) => ({
       level: 'error',
       path: issue.path.map((part, i) => (typeof part === 'number' ? `[${part}]` : `${i === 0 ? '' : '.'}${String(part)}`)).join(''),
-      message: issue.message,
+      message: format === 'short59' ? `${issue.message}${onlyIn3Minutes(issue, input)}` : issue.message,
     }));
     return {ok: false, storyboard: null, issues};
   }

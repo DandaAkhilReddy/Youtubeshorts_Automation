@@ -200,14 +200,17 @@ export function playedWhenCarried(type: AnyResolvedVisual['type'], kinds: readon
 /**
  * For each step of a diagram, whether it is watched for a reason its kind does not give. One is a step of a diagram
  * that is built as it is explained which brings something onto the stage that the scene before did not leave there:
- * a box, a group or an arrow it is the first to name. The other is a badge that counts up. Cued at the start of a
- * carried scene, such a step is watched like a message: the new box is drawn in when the scene starts instead of
- * standing there already, and the number counts instead of standing at its end.
+ * a box, a group or an arrow it is the first to name. The other is a number that counts up, on a badge or as a
+ * reading on the second line. Cued at the start of a carried scene, such a step is watched like a message: the new box
+ * is drawn in when the scene starts instead of standing there already, and the number counts instead of standing at
+ * its end. A reading that stands still (its start is its end) counts nothing: it is in place, as the scene before left
+ * it, which is how a reading is carried into a scene.
  */
 export function bringsIn(visual: ResolvedDiagram): boolean[] {
   const there = new Set(visual.kept ?? []);
   return visual.steps.map((step) => {
     if (step.do === 'badge' && step.count !== undefined) return true;
+    if (step.do === 'count' && step.count.from !== step.count.to) return true;
     if (!visual.build) return false;
     const fresh = namedBy(step)
       .map((ref) => keyOf(visual.edges, ref))
@@ -312,13 +315,16 @@ function standing(visual: ResolvedDiagram | ResolvedRing | ResolvedLog, stage: R
                   dim: there(node.dim),
                   badge: node.badge && there(node.badge.appear) ? [node.badge.text, node.badge.color] : null,
                   rows: node.rows.slice(-(shownRows[node.id] ?? MAX_DATA_ROWS)).map((row) => row.text),
+                  // A stamp stays by its box: one the scene before left, and this one starts without, is a change seen at the cut.
+                  stamp: node.mark?.held && there(node.mark.strength) ? node.mark.type : null,
                 }
               : null,
         ),
         edges: byId(
           state.edges,
           (edge) => edge.key,
-          (edge) => (there(edge.draw * edge.opacity) ? {is: [edge.label, edge.dashed, edge.both], glow: lit(edge.glow, edge.glowColor), dim: there(edge.dim)} : null),
+          // What an arrow is includes what it is drawn as: radio, a fiber, or a line.
+          (edge) => (there(edge.draw * edge.opacity) ? {is: [edge.label, edge.dashed, edge.both, edge.medium ?? null], glow: lit(edge.glow, edge.glowColor), dim: there(edge.dim)} : null),
         ),
         groups: byId(
           state.groups,

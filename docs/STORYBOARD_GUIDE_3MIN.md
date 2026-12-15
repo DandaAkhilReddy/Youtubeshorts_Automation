@@ -19,7 +19,7 @@ The models:
 | Scenes | free | 8 to 28, each with a `role`, in the order of the template |
 | Parts | none | 2 to 4 `parts`; the header writes the one being taught as a quiet chapter line, by its title, never numbered |
 | Pictures | `diagram`, `sequence`, `ring`, `log` | those, and `code`; the `agenda` and `recap` cards are for older storyboards only |
-| Diagram | whole from the start | built as it is explained; a `count` step |
+| Diagram | whole from the start | built as it is explained; a `count` step, a `stamp`, radio and fiber links and locked messages |
 | End | the channel's end card | the subscribe card, over the outro, to the last frame |
 | Commands | as in the guide | the same, each with `--format short3` |
 
@@ -687,19 +687,22 @@ Something new is drawn about every 2 seconds. This is the rule a first draft bre
 
 ## 12. `diagram` in a 3-minute Short
 
-It is the diagram of version 1 with two additions.
+It is the diagram of version 1 with these additions.
 
 **`build`.** A `teach` scene's diagram starts empty. A box, an arrow or a group frame comes in when a step first names it: a `show`, a message along it, a highlight, a badge, a count. What the scene before left standing in the same picture stays: keep the same `rows` and nodes across the scenes of one picture, so that it carries over. So order the steps as the picture should grow, and name every box in some step, or it never appears. `"build": false` shows the whole picture at once; any scene that is not a `teach` scene does that anyway, unless it says `"build": true`, as the hook does.
 
-**`count`.** A number that counts up on a box, where a badge would be. It replaces the badge of that box.
+**`count`.** A number that counts up on a box, where a badge would be. It replaces the badge of that box. With `"where": "sub"` it is written as the box's second line instead: a reading, such as a stopwatch's.
 
 | Field | Meaning |
 |---|---|
 | `id` | The box |
 | `to` | Where it ends, 0 to 999999 |
 | `from` | Where it starts; 0 unless given |
-| `unit` | Written straight after the number, at most 4 characters: "ms", "%", "/s", "x" |
-| `color` | As for a badge |
+| `unit` | Written straight after the number, at most 4 characters: "ms", "%", "/s", "x", " s" |
+| `decimals` | How many decimals it is written with, 0 to 3: "0.88 s" has 2. Left out, whole numbers; `from` and `to` have no more decimals than it says |
+| `where` | `"badge"` (the default) or `"sub"`: the box's second line, which keeps the last reading until another count or a `set` with `sub` |
+| `turn` | For a reading on a `stopwatch`: the reading at which its hand has gone once round, 1 unless given. Give every count on one box the same `turn` (the story's two seconds is `"turn": 2`: 0.03 s is a sliver of the dial, 2 s all of it) |
+| `color` | As for a badge. On a reading it colours the slice of the dial the count adds; the figures stay in ink |
 
 ```json
 {
@@ -794,6 +797,154 @@ It is the diagram of version 1 with two additions.
   },
   "narration": {
     "en": "{then}Then a post goes {viral}viral. Ten thousand requests {flood}arrive in one minute. The {cpu}CPU hits one hundred percent, pages {slow}time out, and then the machine {down}goes down. Every user gets an {error}error."
+  }
+}
+```
+
+A reading needs its box declared with a second line (`"sub": "0.00 s"`), so the box is measured with one in every scene. A count whose `from` is its `to` stands at once, with nothing counted: that is how a reading is carried into the next scene, at `"@start"`, or set back to 0. A count that runs up at `"@start"` of a carried scene is watched running up. A stopwatch's hand points at the reading on its dial, once round every `turn`, the slice it has read stands as a light wedge, and its crown is pressed as a count starts.
+
+**`stamp`.** `{"do": "stamp", "id", "stamp": "ok" | "fail" | "locked" | "unlocked" | "none"}`: a mark that stays by a box, where a message's tick or cross lands (its bottom left corner): a tick ("found it"), a cross ("not here"), a closed padlock ("locked") or a padlock that springs open as it is stamped ("unlocked"). It stays until a `clear`, another stamp on that box, or `"none"`, which takes it off. Padlocks are drawn in green: locked is safe, not failed. It counts as one of the small things a picture holds at once, and a message's label passing over it is warned of: send that message without a label, or stamp after it has passed. Restate a stamp at `"@start"` of a carried scene, as a badge, or it is gone at the cut.
+
+**`medium` on an arrow.** `{"from", "to", "medium": "radio" | "fiber"}`: the arrow is drawn as what carries the message, and every message that crosses it takes its look. A radio link is the dotted air between two boxes, and its messages fly as arcs of radio waves, rippling out from the sender; a fiber is a cable with a glass core, and its messages run down it as streaks of light. A medium carries both ways, has no heads and is never dashed, so `both` and `dashed` mean nothing on it (`validate` warns of them). One `send` along a radio link and then a fiber leaves as radio and arrives as light.
+
+**`"lock": true` on `send` and `broadcast`.** The message travels locked: its head is a padlock, over any arrow. It changes nothing of when it goes or where.
+
+**A `set` that changes a box's `kind` to or from a hardware kind** draws the box again: the old symbol goes as the new one is drawn in, over 12 frames. It is how a picture zooms in (a data center becomes the chip inside it, a server its CPU) and back out. Any other change of kind is made at once, as in version 1. A box that is still coming in, or that the `set` itself brings in, is drawn in as its new kind. At `"@start"` of a carried scene the box is already the new kind.
+
+**The hardware kinds** (`tower`, `router`, `datacenter`, `gpu`, `cpu`, `stopwatch`) are drawn as the things they are, and the first five run while they are highlighted, as while a message goes through them: a tower's waves pulse, a router's and a data center's lights chase, a GPU's tiny cores light in waves and a CPU's four cores in turn. So a `highlight` is how to make a chip compute on a word, with no message. A `mobile` shows what it is doing on its screen: a chat bubble with dots while it sends, a spinner while it waits for an answer, a tick in the bubble when an answer with an `ok` outcome reaches it.
+
+```json
+{
+  "id": "trip",
+  "role": "teach",
+  "part": "trip",
+  "visual": {
+    "type": "diagram",
+    "rows": [
+      [
+        "phone",
+        "watch"
+      ],
+      [
+        "tower"
+      ],
+      [
+        "dc"
+      ]
+    ],
+    "nodes": [
+      {
+        "id": "phone",
+        "kind": "mobile",
+        "label": "Phone"
+      },
+      {
+        "id": "watch",
+        "kind": "stopwatch",
+        "label": "Clock",
+        "sub": "0.00 s"
+      },
+      {
+        "id": "tower",
+        "kind": "tower",
+        "label": "Cell Tower"
+      },
+      {
+        "id": "dc",
+        "kind": "datacenter",
+        "label": "Data Center"
+      }
+    ],
+    "edges": [
+      {
+        "from": "phone",
+        "to": "tower",
+        "medium": "radio"
+      },
+      {
+        "from": "tower",
+        "to": "dc",
+        "medium": "fiber"
+      }
+    ],
+    "steps": [
+      {
+        "at": "@start",
+        "do": "show",
+        "ids": [
+          "phone",
+          "watch"
+        ]
+      },
+      {
+        "at": "@start",
+        "do": "count",
+        "id": "watch",
+        "from": 0,
+        "to": 0,
+        "decimals": 2,
+        "unit": " s",
+        "where": "sub",
+        "turn": 2
+      },
+      {
+        "at": "locks",
+        "do": "stamp",
+        "id": "phone",
+        "stamp": "locked"
+      },
+      {
+        "at": "radio",
+        "do": "send",
+        "path": [
+          "phone",
+          "tower"
+        ],
+        "label": "order 42?",
+        "color": "amber",
+        "lock": true
+      },
+      {
+        "at": "light",
+        "do": "send",
+        "path": [
+          "tower",
+          "dc"
+        ],
+        "color": "amber",
+        "lock": true
+      },
+      {
+        "at": "arrives",
+        "do": "count",
+        "id": "watch",
+        "from": 0,
+        "to": 0.03,
+        "decimals": 2,
+        "unit": " s",
+        "where": "sub",
+        "turn": 2,
+        "color": "amber"
+      },
+      {
+        "at": "chips",
+        "do": "set",
+        "id": "dc",
+        "kind": "gpu",
+        "label": "Model"
+      },
+      {
+        "at": "math",
+        "do": "highlight",
+        "ids": [
+          "dc"
+        ],
+        "color": "violet"
+      }
+    ]
+  },
+  "narration": {
+    "en": "Your phone {locks}locks the question, sends it {radio}as radio waves, then {light}as light in glass, and it {arrives}arrives in thirty milliseconds. Inside the building, {chips}chips {math}do the math."
   }
 }
 ```

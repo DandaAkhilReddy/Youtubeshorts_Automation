@@ -61,6 +61,26 @@ export function smooth(points: readonly Point[], closed = false): string {
   return closed ? `${d} Z` : d;
 }
 
+/** Points along the open curve `smooth` draws through `points`, `perPiece` to each piece between two of them, both ends included. */
+export function smoothSamples(points: readonly Point[], perPiece = 8): Point[] {
+  const n = points.length;
+  if (n < 3) return [...points];
+  const at = (i: number): Point => points[Math.min(n - 1, Math.max(0, i))]!;
+  const out: Point[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const c1 = {x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6};
+    const c2 = {x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6};
+    for (let k = 0; k < perPiece; k++) {
+      const t = k / perPiece;
+      const u = 1 - t;
+      out.push({x: u * u * u * p1.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * p2.x, y: u * u * u * p1.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * p2.y});
+    }
+  }
+  out.push(points[n - 1]!);
+  return out;
+}
+
 /** Straight pieces through every point, for a scribble that turns sharply. */
 export const jagged = (points: readonly Point[]): string => points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${f(p.x)} ${f(p.y)}`).join(' ');
 

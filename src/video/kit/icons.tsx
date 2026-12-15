@@ -149,6 +149,53 @@ const ICONS: Record<NodeKind, React.ReactNode> = {
       <path d="M23 24h20M36 24v7M42 24v5" />
     </>
   ),
+  tower: (
+    <>
+      <path d="M17 44L24 13L31 44" />
+      <path d="M18.6 37h10.8M20.4 29h7.2M18.6 37L27.6 29M29.4 37L20.4 29" />
+      <path d="M16 5A9 9 0 0 0 16 19M32 5A9 9 0 0 1 32 19" />
+      <circle cx="24" cy="10" r="2.5" />
+    </>
+  ),
+  router: (
+    <>
+      <ellipse cx="24" cy="19" rx="18" ry="7" />
+      <path d="M6 19v9c0 3.9 8 7 18 7s18-3.1 18-7v-9" />
+      <path d="M15 16l-4 3 4 3M33 16l4 3-4 3M12 19h9M27 19h9" />
+    </>
+  ),
+  datacenter: (
+    <>
+      <rect x="5" y="15" width="38" height="28" rx="2" />
+      <path d="M11 15v-6h9v6M28 15v-6h9v6" />
+      <rect x="10" y="20" width="7" height="17" rx="1" />
+      <rect x="20.5" y="20" width="7" height="17" rx="1" />
+      <rect x="31" y="20" width="7" height="17" rx="1" />
+    </>
+  ),
+  gpu: (
+    <>
+      <rect x="9" y="9" width="30" height="30" rx="4" />
+      <path d="M16 4v5M24 4v5M32 4v5M16 39v5M24 39v5M32 39v5M4 16h5M4 24h5M4 32h5M39 16h5M39 24h5M39 32h5" />
+      <path d="M15 19h18M15 24h18M15 29h18M19 15v18M24 15v18M29 15v18" />
+    </>
+  ),
+  cpu: (
+    <>
+      <rect x="9" y="9" width="30" height="30" rx="4" />
+      <path d="M16 4v5M24 4v5M32 4v5M16 39v5M24 39v5M32 39v5M4 16h5M4 24h5M4 32h5M39 16h5M39 24h5M39 32h5" />
+      <rect x="15" y="15" width="8" height="8" rx="1.5" />
+      <rect x="25" y="15" width="8" height="8" rx="1.5" />
+      <rect x="15" y="25" width="8" height="8" rx="1.5" />
+      <rect x="25" y="25" width="8" height="8" rx="1.5" />
+    </>
+  ),
+  stopwatch: (
+    <>
+      <circle cx="24" cy="27" r="16" />
+      <path d="M19 5h10M24 5v6M24 27l6-7M35 14l3-3" />
+    </>
+  ),
   box: (
     <>
       <path d="M24 5l17 9v20l-17 9-17-9V14z" />
@@ -187,6 +234,12 @@ export const ICON_LINES: Readonly<Record<NodeKind, {x0: number; y0: number; x1: 
   tool: {x0: 6.7, y0: 6.51, x1: 41.46, y1: 41.4},
   file: {x0: 12, y0: 5, x1: 37, y1: 43},
   key: {x0: 7, y0: 16, x1: 43, y1: 32},
+  tower: {x0: 12.65, y0: 5, x1: 35.35, y1: 44},
+  router: {x0: 6, y0: 12, x1: 42, y1: 35},
+  datacenter: {x0: 5, y0: 9, x1: 43, y1: 43},
+  gpu: {x0: 4, y0: 4, x1: 44, y1: 44},
+  cpu: {x0: 4, y0: 4, x1: 44, y1: 44},
+  stopwatch: {x0: 8, y0: 5, x1: 40, y1: 43},
   box: {x0: 7, y0: 5, x1: 41, y1: 43},
 };
 

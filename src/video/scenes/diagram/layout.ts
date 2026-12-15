@@ -1,4 +1,4 @@
-import type {ResolvedDiagram} from '../../../core/resolve';
+import {countFigure, type ResolvedDiagram} from '../../../core/resolve';
 import type {ColorName} from '../../../core/storyboard';
 import {CARD, MARK, fitCardText, sharedLabelSize} from '../../kit/card';
 import {ROUTE_PAD, leavesVertically, onCircle, pointOn, route, type Box, type Curve, type Point, type RouteStyle} from '../../kit/geometry';
@@ -46,7 +46,11 @@ const sizing = (rowCount: number): {maxWidth: number; maxPitch: number} =>
 
 type LayoutInput = Pick<ResolvedDiagram, 'layout' | 'rows' | 'groups'> & Partial<Pick<ResolvedDiagram, 'nodes' | 'steps' | 'edges'>>;
 
-/** Every label and second line a node shows during the scene: what it starts with, and what `set` steps turn it into. */
+/**
+ * Every label and second line a node shows during the scene: what it starts with, what `set` steps turn it into, and
+ * the readings a count writes as its second line, from where it starts to where it ends (padded to that width, as
+ * they are drawn).
+ */
 export function nodeTexts(visual: Partial<Pick<ResolvedDiagram, 'nodes' | 'steps'>>): Array<{id: string; label: string; sub?: string}> {
   const texts: Array<{id: string; label: string; sub?: string}> = [];
   for (const node of visual.nodes ?? []) {
@@ -54,6 +58,13 @@ export function nodeTexts(visual: Partial<Pick<ResolvedDiagram, 'nodes' | 'steps
     let sub = node.sub;
     texts.push({id: node.id, label, sub});
     for (const step of visual.steps ?? []) {
+      if (step.do === 'count' && step.id === node.id) {
+        const final = countFigure(step.count.to, step.count);
+        texts.push({id: node.id, label, sub: countFigure(step.count.from, step.count).padStart(final.length, ' ')});
+        sub = final;
+        texts.push({id: node.id, label, sub});
+        continue;
+      }
       if (step.do !== 'set' || step.id !== node.id || (step.label === undefined && step.sub === undefined)) continue;
       label = step.label ?? label;
       // An empty second line removes it.
@@ -283,7 +294,7 @@ export function messageLabelY(curve: Curve, y: number): number {
 export const MESSAGE_DOT_RADIUS = 13;
 /** How much wider than its text the label of a travelling message is, and how far from the centre of its dot it rides. */
 const MESSAGE_LABEL_PAD = 28;
-const MESSAGE_LABEL_OFFSET = 28;
+export const MESSAGE_LABEL_OFFSET = 28;
 
 /**
  * The side of its dot a message label rides on along `curve`: 1 for the right, -1 for the left.

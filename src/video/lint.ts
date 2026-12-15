@@ -32,7 +32,7 @@ import {
 import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
-import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
+import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, markShown, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
 import {CARDS, CARDS_LEAST, layoutCards} from './scenes/cards/layout';
@@ -53,7 +53,7 @@ import {
   type SwellCause,
 } from './scenes/diagram/overlaps';
 import {layoutLog} from './scenes/log/layout';
-import {computeDiagramState} from './scenes/diagram/state';
+import {computeDiagramState, type MarkType} from './scenes/diagram/state';
 import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
@@ -326,6 +326,9 @@ function titleSwap(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, 
   return null;
 }
 
+/** What a stamp is called in a sentence. */
+const STAMP_NAMES: Record<MarkType, string> = {ok: 'tick', fail: 'cross', locked: 'closed padlock', unlocked: 'open padlock'};
+
 const coveredName = (covered: Covered): string => {
   switch (covered.kind) {
     case 'box':
@@ -335,7 +338,8 @@ const coveredName = (covered: Covered): string => {
     case 'row':
       return `the stored row ${quote(covered.text)} under ${quote(covered.id)}`;
     case 'mark':
-      return `the ${covered.type === 'ok' ? 'tick' : 'cross'} on ${quote(covered.id)}`;
+      // A message's tick or cross is on its box for a moment; a stamp stays by it.
+      return covered.held ? `the ${STAMP_NAMES[covered.type]} stamped by ${quote(covered.id)}` : `the ${covered.type === 'ok' ? 'tick' : 'cross'} on ${quote(covered.id)}`;
     case 'arrow label':
       return `the arrow label ${quote(covered.text)} between ${quote(covered.from)} and ${quote(covered.to)}`;
     case 'group title':
@@ -361,6 +365,7 @@ const coveredAdvice = (covered: Covered, from: string, to: string, circle: boole
     case 'row':
       return 'Send the message without a label, or from a cue before the row is stored.';
     case 'mark':
+      if (covered.held) return 'Send the message without a label, or stamp after it has passed.';
       return 'Send this message from a later cue, about a second after the one before it has arrived, or without a label.';
     case 'arrow label':
       return 'Label the message or the arrow, not both.';
@@ -730,7 +735,8 @@ const atMost = (count: number, limit: number, one: string): string => `${plural(
 /**
  * The most a picture of a 3-minute Short holds at once and is still taken in at a glance, from the hand-drawn
  * explainers the format was studied from: five boxes, one frame round a group of them, and four of the small things
- * written over them (badges, stored rows, the labels of arrows and of messages, notes).
+ * written over them (badges, stored rows, the labels of arrows and of messages, notes, and the stamps that stay by a
+ * box).
  */
 export const DENSITY = {boxes: 5, frames: 1, chips: 4} as const;
 /** How far in something counts as on the stage: as in the overlap checks, more than half way. */
@@ -745,6 +751,8 @@ type DensityReplay = {play: ScenePlay<ResolvedDiagram>; durationInFrames: number
  */
 function lintDensity(replays: readonly DensityReplay[], tempo: Tempo | undefined, path: string, add: Add): void {
   const most = {boxes: 0, frames: 0, chips: 0};
+  // A stamp that stays by its box is one of the small things too: named among them where the scene has one.
+  const stamped = replays.some(({play}) => play.visual.steps.some((step) => step.do === 'stamp'));
   for (const {play, durationInFrames} of replays) {
     const {visual} = play;
     const labelled = new Set((visual.edges ?? []).filter((edge) => edge.label !== undefined).map((edge) => `${edge.from}>${edge.to}`));
@@ -754,7 +762,7 @@ function lintDensity(replays: readonly DensityReplay[], tempo: Tempo | undefined
       const state = computeDiagramState(visual, frame, options);
       const there = state.nodes.filter((node) => node.appear >= ON_STAGE);
       const chips =
-        there.reduce((sum, node) => sum + (node.badge && node.badge.appear >= ON_STAGE ? 1 : 0) + node.rows.filter((row) => row.appear >= ON_STAGE).length, 0) +
+        there.reduce((sum, node) => sum + (node.badge && node.badge.appear >= ON_STAGE ? 1 : 0) + node.rows.filter((row) => row.appear >= ON_STAGE).length + (node.mark?.held && markShown(node.mark.strength) >= ON_STAGE ? 1 : 0), 0) +
         state.edges.filter((edge) => labelled.has(edge.key) && edge.opacity * edge.draw >= ON_STAGE).length +
         state.notes.filter((note) => note.appear >= ON_STAGE).length +
         state.packets.filter((packet) => packet.label !== undefined && packet.opacity >= ON_STAGE).length;
@@ -773,7 +781,7 @@ function lintDensity(replays: readonly DensityReplay[], tempo: Tempo | undefined
     add(
       'warning',
       `${path}.steps`,
-      `this scene shows ${atMost(most.chips, DENSITY.chips, 'badge, stored row, label or note')}. Take some off before more are added (a badge with empty text removes it), or leave the labels off arrows the narration already names.`,
+      `this scene shows ${atMost(most.chips, DENSITY.chips, stamped ? 'badge, stamp, stored row, label or note' : 'badge, stored row, label or note')}. Take some off before more are added (a badge with empty text removes it), or leave the labels off arrows the narration already names.`,
     );
   }
 }

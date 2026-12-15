@@ -3,8 +3,9 @@ import type {NodeKind} from '../../core/storyboard';
 import {design} from '../design';
 import type {Activity} from '../design/types';
 import {dataRowBox} from '../scenes/diagram/layout';
+import type {Dial, MarkState, Redraw} from '../scenes/diagram/state';
 import {theme, dimTo} from '../theme';
-import {clamp01} from './anim';
+import {clamp01, easeOut} from './anim';
 import type {Box} from './geometry';
 import {StatusMark} from './icons';
 import {CARD, MARK, badgeBox, cardIconSize, cardSwell, fitCardText, markSize} from './card';
@@ -149,13 +150,72 @@ export type NodeCardProps = {
    * a design sets them all alike. Defaults to the rows shown.
    */
   storedTexts?: readonly string[];
-  mark?: {type: 'ok' | 'fail'; strength: number} | null;
+  mark?: MarkState | null;
   /** Centre of the mark, measured from the card's top left corner. Defaults to just outside the bottom left corner. */
   markAt?: {x: number; y: number};
   /** What the box is doing, for a design that draws it acting (a person who talks, waits, cheers). */
   activity?: Activity;
   /** The frame of the whole video the box is drawn at (`CardShellProps.clock`): the scene's own frame when left out. */
   clock?: number;
+  /** Its second line is a reading a count writes, padded to the width of what it ends on: it is set as it is, spaces and all. */
+  reading?: boolean;
+  /** The dial of a box whose second line is a reading (`NodeState.dial`), for a design that draws a stopwatch. */
+  dial?: Dial;
+  /**
+   * While the box is drawn again after its kind changed (`NodeState.was`): what it was. The old body shrinks a little
+   * and fades over `REDRAW_FADE` frames while the new one is drawn in, as an entering box is.
+   */
+  was?: Redraw;
+};
+
+/** How long the body a box had before a `set` changed its kind takes to fade, in frames, and how much it shrinks meanwhile. */
+export const REDRAW_FADE = 8;
+export const REDRAW_SHRINK = 0.06;
+
+/** The icon, the label and the second line of a card, sized and centred: what its shell draws inside it. */
+const CardText: React.FC<{kind: NodeKind; iconSize: number; inkIcon: string; color: string; seed: number; failed: number; setting: ReturnType<typeof labelSetting>; fitted: Fitted; inkLabel: string; sub?: string; subSize: number; inkSub: string; reading?: boolean}> = ({
+  kind,
+  iconSize,
+  inkIcon,
+  color,
+  seed,
+  failed,
+  setting,
+  fitted,
+  inkLabel,
+  sub,
+  subSize,
+  inkSub,
+  reading,
+}) => {
+  const drawing = design();
+  return (
+    <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
+      {iconSize > 0 ? (
+        <div style={{opacity: 1 - 0.65 * failed, filter: failed > 0.5 ? 'grayscale(1)' : undefined}}>
+          <drawing.CardIcon kind={kind} size={iconSize} color={inkIcon} boxColor={color} seed={seed} />
+        </div>
+      ) : null}
+      <div
+        style={{
+          ...setting,
+          // The line keeps the height it was fitted with, whatever face and size the label is drawn in.
+          lineHeight: setting.fontSize === fitted.fontSize ? CARD.lineHeight : `${(fitted.fontSize * CARD.lineHeight).toFixed(2)}px`,
+          color: inkLabel,
+          textAlign: 'center',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {fitted.lines.map((line, index) => (
+          <div key={index}>{line}</div>
+        ))}
+      </div>
+      {sub ? (
+        // A reading keeps the spaces it is padded with, so that its figures stand still while they change.
+        <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: CARD.subLineHeight, color: inkSub, whiteSpace: reading ? 'pre' : 'nowrap'}}>{sub}</div>
+      ) : null}
+    </div>
+  );
 };
 
 /**
@@ -204,16 +264,33 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   markAt,
   activity,
   clock,
+  reading,
+  dial,
+  was,
 }) => {
   if (appear <= 0.001) return null;
 
   const drawing = design();
   const energy = clamp01(glow + pulse + changed);
-  const down = failed > 0.5;
   const seed = seedOf(id ?? label);
   const ink = drawing.cardInk({color, failed, energy});
   // The icon, the label and the second line stand in a column, centred in the box, `GAP` apart (see `cardText`).
   const {fitted, subSize, icon: iconSize, setting, place: text} = nodeCardText({w: box.w, h: box.h, scale, label, sub, labelMax, kind, seed});
+  // Drawn again as another kind: the old body with its own text goes, the new one is drawn in as a box coming in is.
+  const enter = theme.tempo.board?.enter.outline ?? 12;
+  const redraw = was
+    ? {
+        kind: was.kind,
+        sub: was.sub,
+        color: was.color,
+        // What it was is written in the ink of the colour it was drawn in.
+        ink: drawing.cardInk({color: was.color, failed, energy: clamp01(glow)}),
+        set: nodeCardText({w: box.w, h: box.h, scale, label: was.label, sub: was.sub, labelMax, kind: was.kind, seed}),
+        fade: 1 - easeOut(clamp01(was.elapsed / REDRAW_FADE)),
+        scale: 1 - REDRAW_SHRINK * easeOut(clamp01(was.elapsed / REDRAW_FADE)),
+        drawn: Math.max(0.002, easeOut(clamp01(was.elapsed / enter))),
+      }
+    : null;
   const coming = drawing.entrance(appear);
   // On a board a box a message reaches, or that is pulsed, keeps its size: only its ring moves.
   const transformScale = coming.scale * cardSwell({glow, pulse: theme.tempo.board ? 0 : pulse, changed});
@@ -235,6 +312,34 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         transform: `translate(${(shake * 9).toFixed(2)}px, ${coming.rise.toFixed(2)}px)${coming.rotate ? ` rotate(${coming.rotate.toFixed(2)}deg)` : ''} scale(${transformScale.toFixed(4)})`,
       }}
     >
+      {/* While it is drawn again as another kind, what it was goes: a little smaller, fainter, then gone, all inside its box. */}
+      {redraw ? (
+        <div style={{position: 'absolute', inset: 0, opacity: Number(redraw.fade.toFixed(4)), transform: `scale(${redraw.scale.toFixed(4)})`}}>
+          <drawing.CardShell
+            w={box.w}
+            h={box.h}
+            scale={scale}
+            color={redraw.color}
+            glowColor={glowColor ?? redraw.color}
+            glow={glow}
+            pulse={0}
+            changed={0}
+            energy={clamp01(glow)}
+            failed={failed}
+            dim={dim}
+            appear={1}
+            clip={undefined}
+            seed={seed}
+            text={redraw.set.place}
+            kind={redraw.kind}
+            emblem={redraw.set.icon > 0 ? {cx: box.w / 2, cy: redraw.set.place.top + redraw.set.icon / 2, w: redraw.set.icon, h: redraw.set.icon} : null}
+            {...(activity ? {activity} : {})}
+            {...(clock !== undefined ? {clock} : {})}
+          >
+            <CardText kind={redraw.kind} iconSize={redraw.set.icon} inkIcon={redraw.ink.icon} color={redraw.color} seed={seed} failed={failed} setting={redraw.set.setting} fitted={redraw.set.fitted} inkLabel={redraw.ink.label} sub={redraw.sub} subSize={redraw.set.subSize} inkSub={redraw.ink.sub} />
+          </drawing.CardShell>
+        </div>
+      ) : null}
       <drawing.CardShell
         w={box.w}
         h={box.h}
@@ -248,7 +353,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         energy={energy}
         failed={failed}
         dim={dim}
-        appear={appear}
+        appear={redraw ? redraw.drawn : appear}
         clip={coming.clip}
         seed={seed}
         text={text}
@@ -256,33 +361,9 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         emblem={iconSize > 0 ? {cx: box.w / 2, cy: text.top + iconSize / 2, w: iconSize, h: iconSize} : null}
         {...(activity ? {activity} : {})}
         {...(clock !== undefined ? {clock} : {})}
+        {...(dial ? {dial} : {})}
       >
-        <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
-          {iconSize > 0 ? (
-            <div style={{opacity: 1 - 0.65 * failed, filter: down ? 'grayscale(1)' : undefined}}>
-              <drawing.CardIcon kind={kind} size={iconSize} color={ink.icon} boxColor={color} seed={seed} />
-            </div>
-          ) : null}
-          <div
-            style={{
-              ...setting,
-              // The line keeps the height it was fitted with, whatever face and size the label is drawn in.
-              lineHeight: setting.fontSize === fitted.fontSize ? CARD.lineHeight : `${(fitted.fontSize * CARD.lineHeight).toFixed(2)}px`,
-              color: ink.label,
-              textAlign: 'center',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {fitted.lines.map((line, index) => (
-              <div key={index}>{line}</div>
-            ))}
-          </div>
-          {sub ? (
-            <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: CARD.subLineHeight, color: ink.sub, whiteSpace: 'nowrap'}}>
-              {sub}
-            </div>
-          ) : null}
-        </div>
+        <CardText kind={kind} iconSize={iconSize} inkIcon={ink.icon} color={color} seed={seed} failed={failed} setting={setting} fitted={fitted} inkLabel={ink.label} sub={sub} subSize={subSize} inkSub={ink.sub} reading={reading} />
       </drawing.CardShell>
 
       {/* A design that draws the kind as a symbol shows it failed itself. */}
@@ -322,6 +403,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
           strength={mark.strength}
           box={{cx: markAt?.x ?? -MARK.out, cy: markAt?.y ?? box.h + MARK.out, w: markSize(mark.strength), h: markSize(mark.strength)}}
           seed={seedOf(`${id ?? label} ${mark.type}`)}
+          {...(mark.open !== undefined ? {open: mark.open} : {})}
         />
       ) : null}
     </div>

@@ -96,7 +96,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             const color = edge.glow > edge.active ? edge.glowColor : edge.activeColor;
             return (
               <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75)}>
-                <drawing.Wire curve={curve} draw={edge.draw} lit={lit} color={color} dashed={edge.dashed ?? false} heads={edge.both ? 'both' : 'end'} seed={seedOf(edge.key)} />
+                <drawing.Wire curve={curve} draw={edge.draw} lit={lit} color={color} dashed={edge.dashed ?? false} heads={edge.both ? 'both' : 'end'} seed={seedOf(edge.key)} {...(edge.medium ? {medium: edge.medium} : {})} />
               </g>
             );
           })}
@@ -119,7 +119,13 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
           if (!curve) return null;
           return (
             <g key={packet.key} opacity={packet.opacity}>
-              <drawing.Packet at={(back) => pointOn(curve, Math.max(0, packet.t - back))} r={MESSAGE_DOT_RADIUS} color={packet.color} />
+              <drawing.Packet
+                at={(back) => pointOn(curve, Math.max(0, packet.t - back))}
+                r={MESSAGE_DOT_RADIUS}
+                color={packet.color}
+                {...(packet.medium ? {medium: packet.medium, hop: {from: pointOn(curve, 0), elapsed: packet.elapsed ?? 0}} : {})}
+                {...(packet.lock ? {lock: true} : {})}
+              />
             </g>
           );
         })}
@@ -156,6 +162,9 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             markAt={layout.marks[node.id]}
             activity={{...node.activity, toward: wayTo(box, node.activity.toward ? layout.boxes[node.activity.toward] : undefined)}}
             clock={origin + frame}
+            {...(node.reading ? {reading: true} : {})}
+            {...(node.dial ? {dial: node.dial} : {})}
+            {...(node.was ? {was: node.was} : {})}
           />
         );
       })}

@@ -20,7 +20,7 @@ export const textInkOf = (text: CardShellProps['text']): Box[] => text.ink.filte
  * frame when it is not handed one), so that two scenes drawing it at one moment draw it alike. A box that is down is
  * worried, whatever the scene says it is doing.
  */
-export function symbolContext(p: Pick<CardShellProps, 'w' | 'h' | 'scale' | 'seed' | 'text' | 'emblem' | 'activity' | 'clock'> & Partial<Pick<CardShellProps, 'failed'>>, frame: number): SymbolContext {
+export function symbolContext(p: Pick<CardShellProps, 'w' | 'h' | 'scale' | 'seed' | 'text' | 'emblem' | 'activity' | 'clock'> & Partial<Pick<CardShellProps, 'failed' | 'glow' | 'dial'>>, frame: number): SymbolContext {
   const size = Math.max(0.7, Math.min(1, p.scale));
   const border = theme.card.border * size;
   const inset = passInsets(border);
@@ -42,11 +42,16 @@ export function symbolContext(p: Pick<CardShellProps, 'w' | 'h' | 'scale' | 'see
     bottom: edge((b) => b.cy + b.h / 2, Math.max, p.h / 2),
     left: edge((b) => b.cx - b.w / 2, Math.min, p.w / 2),
     right: edge((b) => b.cx + b.w / 2, Math.max, p.w / 2),
+    below: p.text.bottom,
     seed: p.seed,
     boil: boilOf(frame),
     frame: clock,
     t: Math.floor(clock / 2) * 2,
     activity: down > acting.worried ? {...acting, worried: down} : acting,
+    glow: clamp01(p.glow ?? 0),
+    down,
+    board: theme.tempo.board !== undefined,
+    dial: p.dial ?? null,
   };
 }
 
@@ -56,8 +61,10 @@ export const FLICK_AIM = 3;
 /**
  * Where the flicks of a changed value come from: just outside the top left corner of the symbol's own outline (its
  * first pass), which need not be the box's: the body of a padlock or of a plug stands well below the top of its box.
+ * A symbol whose outline has a bare corner there names the corner of the part it is flicked into (`SymbolDef.corner`).
  */
-export function flickCorner(first: Stroke): Point {
+export function flickCorner(first: Stroke, corner?: Point): Point {
+  if (corner) return {x: Math.max(0, corner.x - FLICK_AIM), y: Math.max(0, corner.y - FLICK_AIM)};
   const line = first.line ?? [];
   if (line.length === 0) return {x: 0, y: 0};
   return {x: Math.max(0, Math.min(...line.map((p) => p.x)) - FLICK_AIM), y: Math.max(0, Math.min(...line.map((p) => p.y)) - FLICK_AIM)};
@@ -194,7 +201,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   const fade = dimTo(clamp01(dim), 0.68);
   const washFade = dimTo(clamp01(dim), 0.45);
   const lit = clamp01(glow);
-  const palette: Palette = {box: ink, text: theme.text, glow: glowColor, panel: theme.panel, neutral: theme.neutral, fail: theme.fail, own: color};
+  const palette: Palette = {box: ink, text: theme.text, glow: glowColor, panel: theme.panel, neutral: theme.neutral, fail: theme.fail, dial: props.dial?.color ?? color, own: color};
 
   // As the whiteboard's box keeps its strokes clear of its text, so does a symbol, and its marks.
   const textOnly = {...text, ink: c.text};
@@ -279,7 +286,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
             <path d={ring.stroke.d} fill="none" stroke={glowColor} strokeWidth={border / ping.scale} strokeLinecap="round" strokeLinejoin="round" opacity={Number(clamp01(ping.strength).toFixed(4))} />
           </g>
         ) : null}
-        {changed > 0.01 && !person ? <Flicks w={w} h={h} seed={seed} boil={boil} share={changed} color={color} width={border} passes={[first, second]} text={textOnly} from={flickCorner(first)} /> : null}
+        {changed > 0.01 && !person ? <Flicks w={w} h={h} seed={seed} boil={boil} share={changed} color={color} width={border} passes={[first, second]} text={textOnly} from={flickCorner(first, def.corner?.(c))} /> : null}
       </svg>
       <div style={{position: 'absolute', inset: 0, clipPath: clip, opacity: dimTo(clamp01(dim), 0.5) * inkIn}}>{children}</div>
     </div>
