@@ -55,7 +55,7 @@ describe('the video, as Short draws it', () => {
       const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
       const runs = sceneRuns(
         props.scenes.map((scene) => scene.visual),
-        stageFor(props.brand),
+        stageFor(props.brand, props.format),
       );
       props.scenes.forEach((scene, index) => {
         if (!runs[index]!.carried) return;
@@ -91,8 +91,10 @@ describe('the video, as Short draws it', () => {
     // with no footer, draw it unchanged. Update it only on purpose, as the design fingerprints in templates.test.ts.
     // It was bc9d57c6f3def692 while the header of an English video carried a language tag. Taking the tag off is the
     // one thing that changed it: with the tag put back, this markup hashes to that again. It was 03133031ff0ebe30 until
-    // the boxes of the whiteboard were drawn as the things they are (src/video/design/sketch/symbols).
-    const FINGERPRINT = '655adf8e0d658e7f';
+    // the boxes of the whiteboard were drawn as the things they are (src/video/design/sketch/symbols), which made it
+    // 655adf8e0d658e7f, and the hook's note was held to the strip's band as it peels off (frame 75 is one of its last
+    // ten frames), which made it 0dd9919ee3d18a5b before the symbols. Both together make it this.
+    const FINGERPRINT = '2391e67793fc2c1e';
     const storyboard = validateStoryboard(CARRIED).storyboard!;
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai'}, episode: 1});
     const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];

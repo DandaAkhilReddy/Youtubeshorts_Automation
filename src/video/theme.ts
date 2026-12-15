@@ -1,8 +1,8 @@
-import type {TemplateId} from '../core/brand';
+import type {CastSetting, TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
-import {FORMATS, type FormatId} from '../core/format';
+import {FORMATS, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
 import type {ColorName, NodeKind} from '../core/storyboard';
-import {STEADY_TEMPO, TEMPLATES, type Look, type Tempo} from './templates';
+import {STEADY_TEMPO, TEMPLATES, type CastLook, type Look, type Tempo} from './templates';
 
 /**
  * The look in use. It starts as the default template and is switched, in place,
@@ -28,9 +28,21 @@ export type Theme = Look & {
  */
 export const tempoOf = (look: Look, format: FormatId | undefined): Tempo => (format === 'short3' ? (look.motion.tempo ?? STEADY_TEMPO) : STEADY_TEMPO);
 
+/** The cast's colours of a look, copied: drawing never changes the template's own. */
+const castOf = (cast: CastLook): CastLook => ({
+  fur: {...cast.fur},
+  skin: {...cast.skin},
+  hand: {...cast.hand},
+  eye: {...cast.eye},
+  plush: {...cast.plush},
+  scope: {...cast.scope},
+  light: {...cast.light},
+});
+
 const themeOf = (look: Look, format?: FormatId): Theme => ({
   ...look,
   colors: {...look.colors},
+  cast: castOf(look.cast),
   card: {...look.card},
   chips: {...look.chips},
   stroke: {...look.stroke},
@@ -150,11 +162,6 @@ export const calloutCentre = (stage: Rect): {x: number; y: number} => ({
 export const STAGE_WITH_CAPTIONS: Rect = {...STAGE, height: 800};
 export const CAPTIONS: Rect = {x: 76, y: STAGE.y + 800 + 124, width: 840, height: 150};
 
-/**
- * The stage a channel's videos draw their diagrams on: shorter when it burns captions in. The renderer and every
- * check of a storyboard's layout take it from here, so that what is checked is what is drawn.
- */
-export const stageFor = (brand: {burnCaptions: boolean}): Rect => (brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE);
 
 /**
  * The line at the bottom of the frame where a design writes the channel's second mark (`brand.footer`): under the
@@ -170,6 +177,42 @@ export const FOOTER: Rect = {x: STAGE.x, y: 1502, width: SAFE.right - STAGE.x, h
  * the small subscribe animation drawn in it stay inside a band 120 px high.
  */
 export const STRIP_REACH = 60;
+
+/**
+ * The stage of a video that draws the channel's cast: as wide as the full one and 656 px tall (y 380 to 1036). A
+ * picture of three rows keeps the size of its labels down to about this height and loses it quickly below, so this
+ * is the most the stage can give the cast's lane. A picture of four rows does not keep its size on any stage that
+ * leaves a lane worth having: with the cast, a picture has at most three rows (the lint says so).
+ */
+export const STAGE_WITH_CAST: Rect = {...STAGE, height: 656};
+
+/**
+ * Where the cast is drawn in a video that draws it: the band just under the strip of `STAGE_WITH_CAST`, as wide as
+ * the stage, down to `SAFE.bottom`. 880 x 330 at (56, 1160). Nothing laid out on the stage reaches it: the strip,
+ * 120 px with a pixel either side, lies between them.
+ */
+export const CAST_LANE: Rect = {
+  x: STAGE.x,
+  y: STAGE.y + STAGE_WITH_CAST.height + CALLOUT_OFFSET + STRIP_REACH + 2,
+  width: STAGE.width,
+  height: SAFE.bottom - (STAGE.y + STAGE_WITH_CAST.height + CALLOUT_OFFSET + STRIP_REACH + 2),
+};
+
+/** The line the cast stands and sits on: its feet and the plush's seat rest here, and only a shadow reaches below. */
+export const CAST_FLOOR = SAFE.bottom - 10;
+
+/**
+ * The stage a video of a format draws its diagrams on, for a channel's brand: shorter when the video draws the cast
+ * (`drawsCast`), and shorter when it burns captions in, which a channel cannot do together with the cast. The
+ * renderer and every check of a storyboard's layout take it from here, so that what is checked is what is drawn.
+ * Every caller names the format (`undefined` is the 59-second Short), so that none can check one stage and draw
+ * another by forgetting it.
+ */
+export const stageFor = (brand: {burnCaptions: boolean; cast?: CastSetting}, format: VideoFormatId | undefined): Rect =>
+  drawsCast(brand, format) ? STAGE_WITH_CAST : brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE;
+
+/** Where the cast is drawn in a video of a format, for a channel's brand, or null when that video draws none. */
+export const castLaneFor = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): Rect | null => (drawsCast(brand, format) ? CAST_LANE : null);
 
 /**
  * Layout of the 1920x1080 frame of a lesson.

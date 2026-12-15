@@ -1,3 +1,4 @@
+import {CAST_LOOK} from './cast';
 import type {Look} from './types';
 
 /** What the looks drawn by the first design have in common: its drawing code, the label font everywhere, its chips and lines. */
@@ -12,4 +13,5 @@ export const CLASSIC = {
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
   highlighter: {color: '#FFE45E', strength: 0.88},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
+  cast: CAST_LOOK,
 } as const satisfies Partial<Look>;

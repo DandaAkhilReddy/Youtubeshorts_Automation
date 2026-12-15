@@ -28,7 +28,8 @@ export const Lesson: React.FC<LessonProps> = (props) => {
   const frame = useCurrentFrame();
   const accent = accentColor(props.brand.accent);
   const chapters = useMemo(() => railChapters(props.chapters, props.durationInFrames), [props.chapters, props.durationInFrames]);
-  const stage = stageFor(props.brand);
+  // The cards between chapters are drawn on the stage of a chapter, a 3-minute Short.
+  const stage = stageFor(props.brand, 'short3');
   const seed = seedOf(props.lessonId);
   const last = props.chapters.length - 1;
   return (

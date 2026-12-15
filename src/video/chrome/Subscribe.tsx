@@ -255,7 +255,7 @@ function bellReach(): Point[] {
 }
 
 /** Everything the parts can reach while an animation of `size` plays, in units, the button's top left corner at (0, 0). */
-function reachInUnits(size: SubscribeSize): Box {
+function reachInUnits(size: SubscribeSize, withHand = true): Box {
   const stroke = SUBSCRIBE_STROKE / 2 + SUBSCRIBE_WAVER + 0.01;
   const button = around(
     [
@@ -276,19 +276,29 @@ function reachInUnits(size: SubscribeSize): Box {
     [0, travel].flatMap((shift) => hand.map((p) => ({x: p.x + tip.x + shift, y: p.y + tip.y}))),
     stroke,
   );
-  return union([button, bell, finger]);
+  return union(withHand ? [button, bell, finger] : [button, bell]);
 }
 
-/** Where every part goes in `box` (px of the frame): the button's height is as large as lets everything fit with 4% to spare. */
-export function subscribeParts(box: Box, size: SubscribeSize, labelFace: {family: string; weight: number; metrics: FontName}): SubscribeParts {
-  const reach = reachInUnits(size);
+/** The unit and the button's top left corner in `box`: the button's height is as large as lets everything fit with 4% to spare. */
+function placeParts(box: Box, size: SubscribeSize, hand: boolean): {unit: number; x: number; y: number} {
+  const reach = reachInUnits(size, hand);
   // The full one is drawn on a card with a loop round it: its parts keep further in.
   const inner = size === 'full' ? {w: box.w - 64, h: box.h - 64} : {w: box.w - 8, h: box.h - 8};
   const unit = 0.96 * Math.min(inner.w / reach.w, inner.h / reach.h);
-  // The button's top left corner, so that the middle of all the parts can reach is the middle of the box: the
-  // bell, the button and the hand are always there, so the box is filled evenly from side to side.
-  const x = box.cx - unit * reach.cx;
-  const y = box.cy - unit * reach.cy;
+  // The button's top left corner, so that the middle of all the parts can reach is the middle of the box: the bell,
+  // the button and the hand are always there, so the box is filled evenly from side to side.
+  return {unit, x: box.cx - unit * reach.cx, y: box.cy - unit * reach.cy};
+}
+
+/** Where the button is in `box`, in px of the frame, for a piece drawn with or without its own hand: no font needed. */
+export function subscribeButton(box: Box, size: SubscribeSize, hand = true): {x: number; y: number; w: number; h: number} {
+  const {unit, x, y} = placeParts(box, size, hand);
+  return {x, y, w: BUTTON.w * unit, h: BUTTON.h * unit};
+}
+
+/** Where every part goes in `box` (px of the frame): the button's height is as large as lets everything fit with 4% to spare. */
+export function subscribeParts(box: Box, size: SubscribeSize, labelFace: {family: string; weight: number; metrics: FontName}, hand = true): SubscribeParts {
+  const {unit, x, y} = placeParts(box, size, hand);
   const tilt = (HAND[size].tilt * Math.PI) / 180;
   // Both labels at one size, the largest at which the longer one leaves the button's round ends clear.
   const room = unit * (BUTTON.w - 0.75);
@@ -367,11 +377,11 @@ export const SubscribeFrame: React.FC<{box: Box; shown: number; children: React.
  * leading colour as it is tapped, its label turning from "Subscribe" to "Subscribed", a ring spreading from where it
  * was tapped, and no finger or bell. It keeps to the same box and the same timing as every design.
  */
-export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, hold}) => {
+export const PlainSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, hold, hand}) => {
   const state = subscribeState(frame, durationInFrames, hold);
   if (state.shown <= 0.001) return null;
   const face = {family: theme.fontLatin, weight: 800, metrics: 'heavy' as const};
-  const parts = subscribeParts(box, size, face);
+  const parts = subscribeParts(box, size, face, hand !== false);
   const b = parts.button;
   const scale = 1 - 0.05 * state.press;
   const tap = tapFrame(durationInFrames);

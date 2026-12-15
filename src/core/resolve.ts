@@ -7,7 +7,7 @@
  */
 import type {Brand} from './brand';
 import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
-import type {FormatId} from './format';
+import {drawsCast, type FormatId} from './format';
 import type {Language} from './languages';
 import {sameCast, standingAtEnd, writtenAtEnd} from './build';
 import type {
@@ -205,6 +205,19 @@ export type RenderProps<V = AnyResolvedVisual> = {
   durationInFrames?: number;
   /** The numbered parts of a 3-minute Short, in order. Its scenes say which they belong to (`ResolvedScene.part`). */
   parts?: Part[];
+  /**
+   * The narration's words on the video's timeline, in seconds, as the take (or the estimate, for a silent preview)
+   * times them: every scene's words in order, without those that start after the video's last frame. Present only
+   * when the video draws the channel's cast (`drawsCast`), whose mouth and acting follow them. Absent otherwise, so
+   * the props of every other video stay key for key what they were.
+   */
+  speech?: TimedWord[];
+  /**
+   * The loudness of the voice track, one character a frame (`encodeLevels` in src/video/cast/lipsync.ts), when the
+   * video draws the cast and is made from a recorded take: the mouth then shuts exactly where the voice is silent.
+   * Absent for a preview without a voice, whose mouth is timed from the words alone.
+   */
+  speechLevels?: string;
 };
 
 /**
@@ -535,6 +548,11 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   }
   const totalFrames = options.frames ?? videoLengthOf(timing, format).frames;
   const starts = sceneStarts(timing, totalFrames);
+  // Only a video of a format that draws the cast is handed it: a 59-second Short made while the channel has a cast is
+  // drawn from the props it always had.
+  const cast = drawsCast(options.brand, format.id);
+  const {cast: _cast, ...withoutCast} = options.brand;
+  const brand = cast || options.brand.cast === undefined ? options.brand : withoutCast;
   const parts = storyboard.schemaVersion === 2 ? storyboard.parts : [];
   const resolved: AnyResolvedScene[] = storyboard.scenes.map((scene, index) => {
     const from = starts[index]!;
@@ -572,11 +590,13 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     scenes,
     voiceEndFrame: clamp(framesFromSeconds(lastTiming.end), 0, totalFrames - 1),
     captions: options.brand.burnCaptions ? buildCaptionPages(timing, totalFrames) : [],
-    brand: options.brand,
+    brand,
     audioSrc: options.audioSrc ?? null,
   };
   // The props of a 59-second Short are, key for key, what they were before there were formats: nothing downstream
   // of them (the renderer, a saved props.json, a test that fingerprints them) can tell the difference.
   if (storyboard.schemaVersion === 1) return props;
-  return {...props, format: format.id, width: format.width, height: format.height, durationInFrames: totalFrames, parts: storyboard.parts, subscribe: subscribeWindows(scenes)};
+  const shaped: RenderProps = {...props, format: format.id, width: format.width, height: format.height, durationInFrames: totalFrames, parts: storyboard.parts, subscribe: subscribeWindows(scenes)};
+  // The words the cast's mouth follows, as long as the video is: a chapter of a lesson ends before its take does.
+  return cast ? {...shaped, speech: timing.scenes.flatMap((scene) => scene.words).filter((word) => word.start < totalFrames / FPS)} : shaped;
 }

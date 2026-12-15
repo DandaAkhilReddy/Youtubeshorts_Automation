@@ -8,7 +8,8 @@ import {sunset} from './sunset';
 import {terminal} from './terminal';
 import type {Look} from './types';
 
-export type {BoardMotion, DesignId, Face, Look, Tempo} from './types';
+export type {BoardMotion, CastLook, DesignId, Face, Look, Tempo} from './types';
+export {CAST_LOOK} from './cast';
 export {BOARD_MOTION, BOARD_TEMPO, STEADY_TEMPO, changeFrames} from './tempo';
 
 /** Every look a channel can choose with `brand.template` in config/channel.json. */

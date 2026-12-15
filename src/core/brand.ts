@@ -4,6 +4,18 @@ import type {ColorName} from './storyboard';
 export const TEMPLATE_IDS = ['midnight', 'blueprint', 'paper', 'sunset', 'terminal', 'sketch', 'blackboard'] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
+/**
+ * The designs the channel's recurring characters (the doctor and his plush) can be drawn in. What each one is lives
+ * with the renderer, in src/video/cast: a design draws the figures from the state the cast engine hands it, and never
+ * moves or retimes them. `placeholder` is a plain stand-in of clean shapes, for seeing and testing the engine; the
+ * finished designs are added beside it.
+ */
+export const CAST_DESIGN_IDS = ['placeholder', 'storybook'] as const;
+export type CastDesignId = (typeof CAST_DESIGN_IDS)[number];
+
+/** The channel's recurring characters, and the design they are drawn in. */
+export type CastSetting = {design: CastDesignId};
+
 /** The look-and-feel settings that stay the same for every video of a channel. */
 export type Brand = {
   /**
@@ -27,6 +39,13 @@ export type Brand = {
    * hook and the end card, by a design that draws one (`sketch`). Null draws none.
    */
   footer: string | null;
+  /**
+   * The channel's recurring characters, drawn in a lane of their own under the strip of a video whose format draws
+   * them (`drawsCast` in src/core/format.ts: the 3-minute Short and the lesson, never the 59-second Short). Its
+   * diagrams are then laid out on a shorter stage (`stageFor` in src/video/theme.ts). Absent: no cast, and the props
+   * of every video are what they were before there was one.
+   */
+  cast?: CastSetting;
 };
 
 /**

@@ -18,6 +18,7 @@
  * too (`planLesson`), to a whole number of frames, and never longer than its cap. No Node APIs: this is bundled
  * into the browser.
  */
+import type {CastSetting} from './brand';
 import {DURATION_SECONDS, FPS, HEIGHT, MAX_SCENE_GAP_S, MIN_TAIL_S, SAMPLE_RATE, TOTAL_FRAMES, VOICE_LEAD_IN_S, WIDTH} from './constants';
 
 /** The formats a storyboard is written in: a Short of 59 seconds (version 1) or of three minutes (version 2). */
@@ -69,6 +70,12 @@ export type Format = {
    * reach 40 s of its 59), as every Short always was.
    */
   quietEndSeconds?: number;
+  /**
+   * Whether a video of the format draws the channel's cast when the channel has one (`brand.cast`): its diagrams are
+   * then laid out on a shorter stage, with the cast's lane under the strip. The 59-second Short never draws it, so
+   * turning the cast on never changes one of those videos, its props or its checks.
+   */
+  cast: boolean;
 };
 
 /** The format of a Short: one a storyboard is written in. */
@@ -87,6 +94,7 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     maxSceneGapSeconds: MAX_SCENE_GAP_S,
     endCard: true,
     seriesName: null,
+    cast: false,
   },
   short3: {
     id: 'short3',
@@ -99,6 +107,7 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     maxSceneGapSeconds: 0,
     endCard: false,
     seriesName: 'SYSTEM DESIGN',
+    cast: true,
   },
   lesson: {
     id: 'lesson',
@@ -115,11 +124,19 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     seriesName: null,
     // The last chapter ends on its spoken close, a tail before the last frame: the sound runs to the end.
     quietEndSeconds: 5,
+    // Its chapters are 3-minute Shorts, and draw the cast as they do.
+    cast: true,
   },
 };
 
 /** The format with an id, or the default one for a video that names none. */
 export const formatFor = (id: VideoFormatId | undefined): Format => FORMATS[id ?? DEFAULT_FORMAT];
+
+/**
+ * Whether a video of `format` (the 59-second Short when none is named) draws the channel's cast: the channel has one
+ * (`brand.cast`) and the format draws it (`Format.cast`).
+ */
+export const drawsCast = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): boolean => brand.cast !== undefined && formatFor(format).cast;
 
 /** Audio samples in one frame of video: exactly 1,600, which is why a whole number of frames is sample-exact. */
 export const SAMPLES_PER_FRAME = SAMPLE_RATE / FPS;

@@ -58,7 +58,7 @@ import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
 import type {Tempo} from './templates';
-import {HEADER, STAGE, TYPE, type Rect} from './theme';
+import {HEADER, STAGE, STAGE_WITH_CAST, TYPE, type Rect} from './theme';
 
 type Add = (level: Issue['level'], path: string, message: string) => void;
 
@@ -173,6 +173,9 @@ function circleRoom(visual: ResolvedDiagram, stage: Rect): number {
   return room;
 }
 
+/** The most rows a picture has room for at a size that reads on the stage the channel's cast leaves (`STAGE_WITH_CAST`). */
+export const CAST_STAGE_ROWS = 3;
+
 /** What does not fit where the layout puts it, whenever it is shown. */
 function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect, path: string, add: Add): void {
   const indexOf = new Map(visual.nodes.map((node, index) => [node.id, index]));
@@ -182,6 +185,12 @@ function lintDiagram(visual: ResolvedDiagram, layout: DiagramLayout, stage: Rect
   const placed = visual.nodes.flatMap((node) => (layout.boxes[node.id] ? [{id: node.id, box: layout.boxes[node.id]!}] : []));
   if (crowdedBoxes(placed.map(({box}) => box))) {
     add('error', `${path}.rows`, `${placed.length} boxes do not fit on a circle without overlapping. Use at most ${circleRoom(visual, stage)}, or lay them out in rows.`);
+  }
+
+  // The stage the channel's cast leaves holds three rows at a size that reads, and not four: say why its labels shrink.
+  const rowCount = visual.rows.length;
+  if (visual.layout !== 'circle' && rowCount > CAST_STAGE_ROWS && stage.height === STAGE_WITH_CAST.height && stage.y === STAGE_WITH_CAST.y) {
+    add('warning', `${path}.rows`, `the stage the cast leaves has room for ${CAST_STAGE_ROWS} rows at a size that reads, and this picture has ${rowCount}. Lay it out in ${CAST_STAGE_ROWS} rows.`);
   }
 
   // Labels and second lines, including the ones `set` steps turn them into.

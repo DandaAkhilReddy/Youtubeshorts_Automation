@@ -99,6 +99,11 @@ export type Look = {
    * as hex, of the eraser marks it shows faintly, with how strong the strongest of them is.
    */
   ground: {grain: number; residue: string; smudge: number};
+  /**
+   * The channel's cast as this look draws it (src/video/cast), in a design that draws it from the look: the colours
+   * of the characters and the light and shade laid over them. See `CastLook`.
+   */
+  cast: CastLook;
 
   /**
    * The colour that leads in this look: the series label, the hook, the progress line, the end card.
@@ -251,4 +256,78 @@ export type BoardMotion = {
   code: {panel: number; line: number; each: number; apart: number; others: number; note: number};
   /** An underline under words is drawn over this many frames, easing out. */
   underline: number;
+};
+
+/**
+ * The colours of the channel's cast, all hex: a baby macaque in his winter coat and the big plush orangutan he keeps
+ * beside him, and the light that models them. A cast design draws every part of both in these, read while it draws,
+ * so a look could light its cast otherwise; the looks today share one set (`CAST_LOOK` in cast.ts), since the
+ * characters are the same on every board.
+ */
+export type CastLook = {
+  /**
+   * His long, wispy coat: the dark fringe that circles his bare face, the deep brown-grey of his crown, back and
+   * shoulders, its middle, a lighter grey-brown, the light grey of his chest, belly and inner arms, and the silver
+   * its tips take in the light.
+   */
+  fur: {fringe: string; deep: string; mid: string; light: string; chest: string; tip: string};
+  /**
+   * His bare skin: the face, its edge where the fur begins, its lit middle, the greyer skin round his eyes, the pinker
+   * nose (its light, its nostrils) and muzzle, the blush low on his cheeks, his ears and their inside, his lips, the
+   * inside of his mouth and its tongue, and the faint lines of the skin.
+   */
+  skin: {
+    face: string;
+    faceEdge: string;
+    faceLight: string;
+    socket: string;
+    nose: string;
+    noseLight: string;
+    nostril: string;
+    muzzle: string;
+    blush: string;
+    ear: string;
+    earIn: string;
+    lip: string;
+    mouth: string;
+    tongue: string;
+    crease: string;
+  };
+  /** His hands and feet, bare and grey: their skin, its light and its deep, the palms and soles, the nails, the outline. */
+  hand: {base: string; light: string; deep: string; palm: string; nail: string; line: string};
+  /** His eyes: the warm brown iris, the amber light in it, its dark rim, the pupil, the dark of the eye round the iris, the lid's edge and its fold. */
+  eye: {iris: string; amber: string; rim: string; pupil: string; ball: string; lid: string; fold: string};
+  /**
+   * The plush: its shaggy coat from the roots to the tips, its cream face and muzzle (their light, their deep, their
+   * edge), its small ears, its round eyes (the white rim, the line round it, the blue iris, its light and its deep,
+   * the pupil), its palms and soles, the stitches of its seams and fingers, and its stitched mouth.
+   */
+  plush: {
+    root: string;
+    deep: string;
+    mid: string;
+    light: string;
+    tip: string;
+    cream: string;
+    creamLight: string;
+    creamDeep: string;
+    creamLine: string;
+    ear: string;
+    earIn: string;
+    eyeWhite: string;
+    eyeRim: string;
+    iris: string;
+    irisLight: string;
+    irisDeep: string;
+    pupil: string;
+    palm: string;
+    palmLight: string;
+    palmDeep: string;
+    stitch: string;
+    mouth: string;
+  };
+  /** The doctor's small stethoscope: its tube, the tube's shade and its light, and the steel of its chest piece. */
+  scope: {tube: string; tubeDeep: string; tubeLight: string; steel: string; steelLight: string; steelDeep: string};
+  /** The light on both: its warm key, which the lit tips and highlights take, and the shade it leaves under and behind. */
+  light: {key: string; shade: string};
 };

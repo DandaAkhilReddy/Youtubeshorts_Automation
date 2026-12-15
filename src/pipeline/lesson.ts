@@ -231,7 +231,7 @@ type LoadedChapter = {topic: string; storyboard: StoryboardV2; file: string; sha
 /** Read and check the storyboard of each chapter, as produce checks a 3-minute Short's, on the stage the lesson draws it on. */
 function loadChapters(topics: readonly string[], options: LessonOptions): LoadedChapter[] {
   const {config, language} = options;
-  const stage = stageFor(brandFor(config, language));
+  const stage = stageFor(brandFor(config, language), 'short3');
   const records = voicedNarrations();
   // A narration the lesson is cut from has its take: held to it, not to the estimate, as produce holds it with --cached.
   const voiced = (storyboard: AnyStoryboard, other: Language): boolean => (other === language && options.voice === 'cached') || recordedTake(storyboard, other, config) !== null || records(storyboard, other);
