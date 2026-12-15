@@ -502,6 +502,25 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
       expect(Math.max(...rots.map(Math.abs))).toBeLessThanOrEqual(3);
       expect(Math.max(...states.map((state) => state.plush.squash))).toBeGreaterThan(0.02);
     });
+
+    it("gives a thumbs-up on the channel's name as the outro says it, whatever the channel is called", () => {
+      // The take pinned for video 1 says the name the channel had on 14 December; video 1 as it is now says its new one.
+      for (const {topic, plan, acting} of [video1, played.find((entry) => entry.topic === 'what-is-mcp')!]) {
+        const words = acting.mouth.words;
+        const outro = plan.scenes.find((scene) => scene.role === 'outro')!;
+        const ask = words.findIndex((word, index) => word.start * 30 >= outro.from - 3 && /^subscribe$/i.test(word.text) && /^to$/i.test(words[index + 1]?.text ?? ''));
+        expect(ask, topic).toBeGreaterThan(0);
+        // The name: the words with a capital after "Subscribe to", to the end of its sentence.
+        let last = ask + 2;
+        while (!words[last]!.mark && /^\p{Lu}/u.test(words[last + 1]?.text ?? '')) last++;
+        expect(last, topic).toBeGreaterThan(ask + 2);
+        const move = (what: string) => acting.big.find((entry) => entry.who === 'doctor' && entry.what === what);
+        // The thumb is up on the name's first word, and stays up to the end of its last.
+        expect(move('gesture name')?.to, topic).toBe(Math.round(words[ask + 2]!.start * 30) + 1);
+        expect(move('gesture name hold')?.to, topic).toBe(Math.round(words[last]!.end * 30));
+        expect(acting.accents.some((accent) => accent.name === 'proud' && accent.why === 'the channel name'), topic).toBe(true);
+      }
+    });
   });
 });
 

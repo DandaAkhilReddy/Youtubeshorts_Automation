@@ -1536,12 +1536,21 @@ function resolveLooks(spans: readonly GazeSpan[], frames: number): ActingPlan['l
   return {x, y, viewer};
 }
 
-/** The words of the channel's name in the outro ("Doctor Agent Chains"): the first and the last, or null. */
+/**
+ * The words of the channel's name in the outro: the first and the last, or null. Every outro of the series asks to
+ * subscribe to the channel by the name the voice says it by (`brand.spokenName`: "Subscribe to <the name> so you
+ * don't miss it."), so the name is the words with a capital letter straight after "subscribe to", to the first word
+ * without one or the end of its sentence: whatever the channel is called, and after it is renamed.
+ */
 function findName(words: MouthTrack['words'], outro: ScenePlan): [number, number] | null {
   const clean = (index: number): string => (words[index]?.text ?? '').toLowerCase().replace(/[^\p{L}]/gu, '');
+  const capital = (index: number): boolean => /^\p{Lu}/u.test((words[index]?.text ?? '').replace(/^[^\p{L}]+/u, ''));
   for (let i = 0; i + 2 < words.length; i++) {
     if (words[i]!.start * 30 < outro.from - 3) continue;
-    if (clean(i) === 'doctor' && clean(i + 1) === 'agent' && clean(i + 2).startsWith('chains')) return [i, i + 2];
+    if (clean(i) !== 'subscribe' || clean(i + 1) !== 'to' || !capital(i + 2)) continue;
+    let last = i + 2;
+    while (!words[last]!.mark && last + 1 < words.length && capital(last + 1)) last++;
+    return [i + 2, last];
   }
   return null;
 }
