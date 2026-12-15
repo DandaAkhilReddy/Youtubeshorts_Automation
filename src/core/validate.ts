@@ -208,6 +208,12 @@ function checkDiagram(visual: DiagramVisual | DiagramVisualV2, path: string, add
       add('error', `${path}.edges[${i}]`, `there is already an edge between "${edge.from}" and "${edge.to}"`);
     }
     edges.add(edgeKey(edge.from, edge.to));
+    // A medium is drawn as what carries the messages, both ways: it has no heads and no dashes to give it.
+    const medium = 'medium' in edge ? edge.medium : undefined;
+    const unused = medium === undefined ? [] : (['both', 'dashed'] as const).filter((field) => edge[field] === true);
+    if (unused.length > 0) {
+      add('warning', `${path}.edges[${i}]`, `a ${medium} link carries messages both ways and is drawn without heads or dashes, so ${unused.map((field) => `"${field}"`).join(' and ')} ${unused.length > 1 ? 'do' : 'does'} nothing on it: leave ${unused.length > 1 ? 'them' : 'it'} out.`);
+    }
   });
   const connected = (a: string, b: string): boolean => edges.has(edgeKey(a, b)) || edges.has(edgeKey(b, a));
 
@@ -2019,6 +2025,28 @@ function checkShort3Narration(
   }
 }
 
+/** The fields of a diagram that only a 3-minute Short has, and what each goes on; and the steps only its diagram has. */
+const SHORT3_FIELDS: Readonly<Record<string, string>> = {medium: 'on an arrow', lock: 'on a send or a broadcast'};
+const SHORT3_STEPS: readonly string[] = ['count', 'stamp'];
+
+/**
+ * What to add to the schema's refusal of a 59-second storyboard that uses a field or a step of the 3-minute Short's
+ * diagram: that it belongs to that format. Empty for any other refusal.
+ */
+function onlyIn3Minutes(issue: z.core.$ZodIssue, input: unknown): string {
+  const of3Minutes = '3-minute Short (schemaVersion 2), not of a 59-second one';
+  if (issue.code === 'unrecognized_keys') {
+    const fields = issue.keys.filter((key) => Object.hasOwn(SHORT3_FIELDS, key));
+    return fields.length === 0 ? '' : ` (${fields.map((key) => `"${key}" ${SHORT3_FIELDS[key]}`).join(' and ')} ${fields.length > 1 ? 'are fields' : 'is a field'} of a ${of3Minutes})`;
+  }
+  if (issue.code === 'invalid_union' && issue.path[issue.path.length - 1] === 'do') {
+    // The step's own `do`, read from the input where the schema could not tell it.
+    const value = issue.path.reduce<unknown>((at, part) => (typeof at === 'object' && at !== null ? (at as Record<PropertyKey, unknown>)[part as PropertyKey] : undefined), input);
+    return typeof value === 'string' && SHORT3_STEPS.includes(value) ? ` ("${value}" is a step of a ${of3Minutes})` : '';
+  }
+  return '';
+}
+
 /** What a format's storyboards are, as a message names them. */
 const KIND: Record<FormatId, string> = {short59: 'a 59-second storyboard (schemaVersion 1, in content/storyboards)', short3: 'a 3-minute Short (schemaVersion 2, in content/shorts3, checked with --format short3)'};
 
@@ -2042,7 +2070,7 @@ export function validateStoryboard<F extends FormatId = 'short59'>(input: unknow
     const issues: Issue[] = parsed.error.issues.map((issue) => ({
       level: 'error',
       path: issue.path.map((part, i) => (typeof part === 'number' ? `[${part}]` : `${i === 0 ? '' : '.'}${String(part)}`)).join(''),
-      message: issue.message,
+      message: format === 'short59' ? `${issue.message}${onlyIn3Minutes(issue, input)}` : issue.message,
     }));
     return {ok: false, storyboard: null, issues};
   }

@@ -91,6 +91,13 @@ export const NODE_KINDS = [
 export const nodeKindSchema = z.enum(NODE_KINDS);
 export type NodeKind = (typeof NODE_KINDS)[number];
 
+/**
+ * The hardware a request crosses, and the clock that times it: the kinds drawn for the videos that follow a request
+ * through the air, the glass and the chips. A `set` that changes a box to or from one of them, on the whiteboard of a
+ * 3-minute Short, draws the box again (a zoom into a machine or back out of it); any other change of kind is made at once.
+ */
+export const HARDWARE_KINDS = ['tower', 'router', 'datacenter', 'gpu', 'cpu', 'stopwatch'] as const satisfies readonly NodeKind[];
+
 const step = <Do extends string, Shape extends z.ZodRawShape>(name: Do, shape: Shape) =>
   z.strictObject({at: atSchema, do: z.literal(name), ...shape});
 

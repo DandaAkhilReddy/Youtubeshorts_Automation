@@ -11,12 +11,15 @@
  *  - None of it changes when a message goes or where: the state's messages are the same with and without them.
  *  - Every colour is a token of the look or the colour of what travels; each frame is a pure function of the frame.
  */
+import fs from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import type {ResolvedDiagram} from '../../src/core/resolve';
 import {diagramEdgeSchema, diagramEdgeV2Schema, diagramStepSchema, diagramStepV2Schema, diagramVisualSchema, diagramVisualV2Schema} from '../../src/core/storyboard';
+import {validateStoryboard} from '../../src/core/validate';
+import {inspectStoryboard} from '../../src/pipeline/inspect';
 import {ClassicPacket} from '../../src/video/design/classic/Packet';
 import {ClassicWire} from '../../src/video/design/classic/Wire';
 import {LIGHT_STREAKS, LOCK_HEAD, LOCK_REACH, RADIO_ARCS, RIPPLE, SketchPacket} from '../../src/video/design/sketch/Packet';
@@ -63,6 +66,36 @@ describe('the schema of a medium and of a locked message', () => {
     const visual = {type: 'diagram', rows: [['phone', 'tower']], nodes: [{id: 'phone', kind: 'mobile', label: 'Phone'}, {id: 'tower', kind: 'tower', label: 'Cell Tower'}], edges: [radio], steps: [send]};
     expect(diagramVisualV2Schema.safeParse(visual).success).toBe(true);
     expect(diagramVisualSchema.safeParse(visual).success).toBe(false);
+  });
+
+  it('tells a 59-second storyboard that uses one of them, or a stamp or a count, that it belongs to a 3-minute Short', () => {
+    type Edit = (diagram: {edges: Array<Record<string, unknown>>; steps: Array<Record<string, unknown>>; nodes: Array<{id: string}>}) => void;
+    const refused = (edit: Edit): string[] => {
+      const story = JSON.parse(fs.readFileSync('content/storyboards/dns-resolution.json', 'utf8'));
+      edit(story.scenes[1].visual);
+      const result = validateStoryboard(story);
+      expect(result.ok).toBe(false);
+      return result.issues.map((issue) => issue.message);
+    };
+    expect(refused((diagram) => (diagram.edges[0]!.medium = 'radio'))).toEqual([expect.stringMatching(/^Unrecognized key: "medium" \("medium" on an arrow is a field of a 3-minute Short \(schemaVersion 2\), not of a 59-second one\)$/)]);
+    expect(refused((diagram) => (diagram.steps.find((step) => step.do === 'send')!.lock = true))).toEqual([expect.stringContaining('"lock" on a send or a broadcast is a field of a 3-minute Short')]);
+    for (const step of [{do: 'stamp', stamp: 'ok'}, {do: 'count', to: 2}]) {
+      expect(refused((diagram) => diagram.steps.push({at: diagram.steps[0]!.at, id: diagram.nodes[0]!.id, ...step}))).toEqual([expect.stringContaining(`("${step.do}" is a step of a 3-minute Short (schemaVersion 2), not of a 59-second one)`)]);
+    }
+    // Any other refusal reads as it did.
+    expect(refused((diagram) => (diagram.edges[0]!.weight = 2))).toEqual(['Unrecognized key: "weight"']);
+  });
+
+  it('warns of "both" or "dashed" on a medium, which is drawn both ways without heads or dashes', () => {
+    const warned = (fields: Record<string, boolean>): string[] => {
+      const story = JSON.parse(fs.readFileSync('tests/fixtures/shorts3/hardware.json', 'utf8'));
+      const hook = story.scenes.find((scene: {id: string}) => scene.id === 'hook').visual;
+      Object.assign(hook.edges.find((edge: {medium?: string}) => edge.medium === 'radio'), fields);
+      return inspectStoryboard(story, ['en'], {format: 'short3', voiced: () => false}).issues.map((issue) => `${issue.level} ${issue.message}`);
+    };
+    expect(warned({both: true})).toEqual(['warning a radio link carries messages both ways and is drawn without heads or dashes, so "both" does nothing on it: leave it out.']);
+    expect(warned({both: true, dashed: true})).toEqual(['warning a radio link carries messages both ways and is drawn without heads or dashes, so "both" and "dashed" do nothing on it: leave them out.']);
+    expect(warned({both: false, dashed: false})).toEqual([]);
   });
 });
 

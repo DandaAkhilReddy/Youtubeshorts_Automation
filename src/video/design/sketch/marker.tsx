@@ -66,6 +66,25 @@ export const OUTLINE_BAND = Math.max(
   FIRST_PASS.inset + SECOND_PASS.gap + SECOND_PASS.bow + WAVER_REACH * SECOND_PASS.jitter + (SECOND_PASS.width + SECOND_LIT) * 2,
 );
 
+/** How far in a pass sets off or ends, at most, besides its bow and wavering: the end of the first drifts in, the second sets off a little in. */
+const settles = (pass: {drift: number; lead: number}): number => Math.max(0, -pass.drift, -pass.lead);
+
+/**
+ * How far in from the line of an outline the ink of either pass of the marker round it can reach, anywhere along it,
+ * on a box drawn with a border `border` px wide: its half width, its inward bow and its wavering, and where it sets
+ * off or ends (the end of the first pass drifts in by 5 px, and may do so along the middle of a side, as a symbol's
+ * first pass starts anywhere along the first part of its top). `OUTLINE_BAND` leaves those ends out. Whatever a symbol
+ * draws inside its outline, standing free of it (a chip's die, a stopwatch's dial), keeps `CLEAR` of this, so that
+ * neither pass runs into it whatever the seed of the box or the boil.
+ */
+export function passReach(border: number): number {
+  const {first, second} = passInsets(border);
+  return Math.max(
+    (border * FIRST_PASS.width) / 2 + FIRST_PASS.bow + WAVER_REACH * FIRST_PASS.jitter + settles(FIRST_PASS),
+    second - first + (border * (SECOND_PASS.width + SECOND_LIT)) / 2 + SECOND_PASS.bow + WAVER_REACH * SECOND_PASS.jitter + settles(SECOND_PASS),
+  );
+}
+
 const HEX = /^#[0-9a-f]{6}$/i;
 /** `mix` for colours that are six-digit hex, as every colour of a look is; anything else is left as it is. */
 export const tone = (a: string, b: string, t: number): string => (HEX.test(a) && HEX.test(b) ? mix(a, b, t) : a);

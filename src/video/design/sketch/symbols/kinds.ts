@@ -20,8 +20,8 @@ import type {Box, Point} from '../../../kit/geometry';
 import {unit} from '../../../kit/seed';
 import type {Dial} from '../../../scenes/diagram/state';
 import type {Activity} from '../../types';
-import type {RimPoint} from '../hand';
-import {CLEAR, UNDERLINE, underlineBox} from '../marker';
+import {WAVER_REACH, type RimPoint} from '../hand';
+import {CLEAR, UNDERLINE, passReach, underlineBox} from '../marker';
 import {circleRim, cloudRim, cylinderRim, ellipseArc, joinRim, polygonRim, straight, type Corner} from './rim';
 
 /** Everything a symbol is drawn from. Lengths are px of the box, from its top left corner. */
@@ -137,6 +137,15 @@ const arc = (cx: number, cy: number, rx: number, ry: number, from: number, to: n
 /** How low a mark above the text may reach, and how high one under it may start, keeping `CLEAR` and the marker's half width. */
 const aboveText = (c: SymbolContext, extra = 2): number => c.top - CLEAR - c.border / 2 - extra;
 const belowText = (c: SymbolContext, extra = 2): number => c.bottom + CLEAR + c.border / 2 + extra;
+
+/**
+ * How far from the line of its outline (the first pass's) the points of a mark that stands free inside a symbol keep:
+ * `CLEAR` px of clean board from wherever either pass can reach (`passReach`), besides its own half width (`width` is a
+ * share of the marker's) and as far as it wavers on a boil (`jitter`, as the mark has it). A chip's cores, a
+ * stopwatch's dial, the racks in a data center's window, a router's puck and ports and what a phone's screen shows keep
+ * it, so that no pass ever runs into them, whatever the box's seed or the boil.
+ */
+export const standOff = (c: SymbolContext, width: number, jitter: number): number => passReach(c.border) + CLEAR + (c.border * width) / 2 + WAVER_REACH * jitter;
 
 /** The middle of the room above the text, and how tall that room is (from the first pass down). */
 const headroom = (c: SymbolContext): {top: number; bottom: number; height: number} => {
@@ -513,7 +522,8 @@ export const SPINNER = {dots: 8, step: 4} as const;
 /**
  * What a phone's screen shows, on the board of a 3-minute Short, for what the phone is doing: a chat bubble with
  * three bouncing dots while it sends, a spinner while it waits for an answer, the bubble with a tick when an answer it
- * waited for comes in (`happy`), and its apps otherwise.
+ * waited for comes in (`happy`), and its apps otherwise. What it shows keeps clear of both passes round the phone
+ * (`standOff`): a phone too small for that shows its apps, as it does at rest.
  */
 function phoneScreen(c: SymbolContext, e: Box | null): Mark[] {
   if (!e) return [];
@@ -521,6 +531,7 @@ function phoneScreen(c: SymbolContext, e: Box | null): Mark[] {
   if (a.sending > 0.3 || a.happy > 0.3) {
     const [x0, x1] = [e.cx - e.w * 0.42, e.cx + e.w * 0.42];
     const [y0, y1] = [e.cy - e.h * 0.3, e.cy + e.h * 0.2];
+    if (y0 < c.inset + standOff(c, 0.7, 0.25)) return appGrid(e);
     const r = Math.min(6, (y1 - y0) * 0.3);
     const bubble: Point[] = [
       ...arc(x0 + r, y0 + r, r, r, Math.PI, 1.5 * Math.PI, 4),
@@ -542,10 +553,13 @@ function phoneScreen(c: SymbolContext, e: Box | null): Mark[] {
   }
   if (a.waiting > 0.3) {
     const r = e.w * 0.28;
+    const dot = clamp(e.w * 0.045, 1.6, 3.4);
+    // A dot's ring is half the marker wide.
+    if (e.cy - r - dot < c.inset + standOff(c, 0.5, 0.3)) return appGrid(e);
     const lit = Math.floor(c.t / SPINNER.step) % SPINNER.dots;
     return Array.from({length: SPINNER.dots}, (_, k): Mark => {
       const angle = (k / SPINNER.dots) * 2 * Math.PI - Math.PI / 2;
-      return {kind: 'dot', c: {x: e.cx + Math.cos(angle) * r, y: e.cy + Math.sin(angle) * r}, r: clamp(e.w * 0.045, 1.6, 3.4), ink: k === lit ? 'glow' : 'box', hollow: k !== lit, opacity: a.waiting};
+      return {kind: 'dot', c: {x: e.cx + Math.cos(angle) * r, y: e.cy + Math.sin(angle) * r}, r: dot, ink: k === lit ? 'glow' : 'box', hollow: k !== lit, opacity: a.waiting};
     });
   }
   return appGrid(e);
@@ -1326,19 +1340,25 @@ const portSize = (c: SymbolContext): {count: number; size: {w: number; h: number
 const portsUnder = (c: SymbolContext): number | null => {
   const {size} = portSize(c);
   const from = belowUnderline(c);
-  const floor = c.h - c.inset - c.border - 2;
+  const floor = c.h - c.inset - standOff(c, 0.45, 0.15);
   return floor - from >= size.h ? from + (floor - from - size.h) / 2 : null;
 };
 
 /**
  * The puck of a router in its emblem: the middle of its top face, its radii, the band of its side, and how low it
- * reaches. Where its ports cannot go under the label it stands higher in the emblem, to leave them room under it.
+ * reaches. Where its ports cannot go under the label it stands higher in the emblem, to leave them room under it; never
+ * so high that a pass round the box runs into it (`standOff`): a second line that pushes the emblem up pushes it down
+ * into the room over the label, smaller if it has to be.
  */
 function puckOf(c: SymbolContext): {x: number; y: number; rx: number; ry: number; band: number; bottom: number} | null {
   const e = emblemOf(c);
   if (!e) return null;
-  const [rx, ry, band] = [e.w * 0.42, e.w * 0.16, e.w * 0.18];
-  const y = e.cy - band / 2 - (portsUnder(c) === null ? e.w * 0.12 : 0);
+  // Its top face is 0.32 of the emblem tall and its side 0.18: half the emblem from top to bottom, all of it in the room left.
+  const ceiling = c.inset + standOff(c, 0.75, 0.3);
+  const size = Math.min(e.w, (aboveText(c, 1) - ceiling) / 0.5);
+  if (size < 0.5 * e.w) return null;
+  const [rx, ry, band] = [size * 0.42, size * 0.16, size * 0.18];
+  const y = Math.max(e.cy - band / 2 - (portsUnder(c) === null ? size * 0.12 : 0), ceiling + ry);
   return {x: e.cx, y, rx, ry, band, bottom: y + band + ry};
 }
 
@@ -1358,7 +1378,7 @@ function portsOf(c: SymbolContext): {y: number; count: number; size: {w: number;
     if (to - from >= size.h) return {y: from + (to - from - size.h) / 2, count, size};
   }
   const ceiling = (e ? e.cy - e.h / 2 : aboveText(c, 1)) - 3;
-  const top = c.inset + c.border + 2;
+  const top = c.inset + standOff(c, 0.45, 0.15);
   if (ceiling - top >= size.h) return {y: top + (ceiling - top - size.h) / 2, count, size};
   return null;
 }
@@ -1424,19 +1444,33 @@ const roofOf = (c: SymbolContext): number => clamp(0.08 * c.h, 5, 12);
 /** How a data center's racks blink: each light on its own slow beat at rest; a wave across the racks while it works. */
 export const RACK_LIGHTS = {least: 40, most: 90, lit: 4, wave: 2, fan: 6} as const;
 
-/** The racks in a data center's window: where each stands, and the lights stacked in it. */
-function racksOf(c: SymbolContext): {racks: Array<{x: number; w: number}>; top: number; bottom: number; lights: number} | null {
+/** The smallest light a rack of a data center is drawn with, as the radius of its dot in px. */
+const LEAST_LIGHT = 1.2;
+
+/** The racks in a data center's window: where each stands, and the lights stacked in it, how many and how large. */
+function racksOf(c: SymbolContext): {racks: Array<{x: number; w: number}>; top: number; bottom: number; lights: number; r: number; margin: number} | null {
   const e = emblemOf(c);
   if (!e) return null;
-  const width = Math.min(c.w - 2 * (c.inset + 14), e.w * 1.7);
+  // In the facade, under the roof line and between the walls, clear of both passes round them (`standOff`), however
+  // little room that leaves above the label.
+  const keep = standOff(c, 0.55, 0.2);
+  const width = Math.min(c.w - 2 * (c.inset + keep), e.w * 1.7);
   const n = clamp(Math.floor(e.w / 14), 3, 7);
   const rack = width / (n + 0.45 * (n - 1));
-  // In the facade, under the roof line, however little room that leaves above the label.
-  const top = Math.max(e.cy - e.h * 0.44, c.inset + roofOf(c) + c.border + 2);
-  const bottom = Math.min(e.cy + e.h * 0.44, aboveText(c, 2));
+  const top = Math.max(e.cy - e.h * 0.44, c.inset + roofOf(c) + keep);
+  const bottom = Math.min(e.cy + e.h * 0.44, aboveText(c, 2), c.h - c.inset - keep);
   if (bottom - top < 12 || rack < 5) return null;
   const x0 = c.w / 2 - width / 2;
-  return {racks: Array.from({length: n}, (_, k) => ({x: x0 + k * rack * 1.45, w: rack})), top, bottom, lights: clamp(Math.floor((bottom - top) / 9), 3, 5)};
+  // Its lights, stacked inside each rack's frame and clear of it: 3 to 5 as its height allows, fewer in a short rack,
+  // each as large as the rack's width and its share of the height allow, and none where not even 2 would show. A
+  // light's ring is half the marker wide; `margin` is half the frame's width and half a pixel of board inside it.
+  const ring = c.border * 0.25;
+  const margin = c.border * 0.275 + 0.5;
+  const sizeOf = (lights: number): number => Math.min(clamp(rack * 0.16, LEAST_LIGHT, 2.4), (rack - 2 * margin) / 2 - ring, (bottom - top - 2 * margin) / lights / 2 - ring - 0.25);
+  let lights = clamp(Math.floor((bottom - top) / 9), 3, 5);
+  while (lights > 2 && sizeOf(lights) < LEAST_LIGHT) lights--;
+  const r = sizeOf(lights);
+  return {racks: Array.from({length: n}, (_, k) => ({x: x0 + k * rack * 1.45, w: rack})), top, bottom, lights: r >= LEAST_LIGHT ? lights : 0, r, margin};
 }
 
 const datacenter: SymbolDef = {
@@ -1469,7 +1503,7 @@ const datacenter: SymbolDef = {
     // works; every light flashes as a message lands.
     const placed = racksOf(c);
     if (placed) {
-      const {racks, top, bottom, lights} = placed;
+      const {racks, top, bottom, lights, r, margin} = placed;
       const n = racks.length;
       const flash = c.activity.receiving > 0.6;
       racks.forEach((rack, k) => {
@@ -1479,8 +1513,8 @@ const datacenter: SymbolDef = {
           const period = RACK_LIGHTS.least + 2 * Math.floor(unit(c.seed, 50 + 7 * k + j) * ((RACK_LIGHTS.most - RACK_LIGHTS.least) / 2));
           const resting = (c.t + 2 * Math.floor(unit(c.seed, 90 + 7 * k + j) * 45)) % period < RACK_LIGHTS.lit;
           const on = flash || (busy ? waved : resting);
-          const y = top + ((bottom - top) * (j + 0.5)) / lights;
-          marks.push({kind: 'dot', c: {x: rack.x + rack.w / 2, y}, r: clamp(rack.w * 0.16, 1.2, 2.4), ink: on ? 'glow' : 'box', hollow: !on});
+          const y = top + margin + ((bottom - top - 2 * margin) * (j + 0.5)) / lights;
+          marks.push({kind: 'dot', c: {x: rack.x + rack.w / 2, y}, r, ink: on ? 'glow' : 'box', hollow: !on});
         }
       });
     }
@@ -1541,14 +1575,21 @@ const chipRing = (c: SymbolContext): Region => {
 /** How the cores of an AI chip light: one glints now and then at rest; waves run across them while it works. */
 export const GPU_CORES = {glintEvery: 40, glintLit: 4, wave: 2, lit: 4, gap: 0, cross: 3} as const;
 
-/** The grid of tiny cores of an AI chip, in its emblem's room: their size, how many columns and rows, and where the first is. */
+/** How far out from its grid of cores the die of an AI chip is drawn. */
+const DIE_MARGIN = 3;
+
+/**
+ * The grid of tiny cores of an AI chip, in its emblem's room and inside its package, its die clear of both passes
+ * round the package (`standOff`) however high a second line pushes the emblem: their size, how many columns and rows,
+ * and where the first is.
+ */
 function coresOf(c: SymbolContext): {side: number; pitch: number; cols: number; rows: number; x0: number; y0: number} | null {
   const e = emblemOf(c);
   if (!e) return null;
-  const pin = pinOf(c);
-  const width = Math.min(c.w - 2 * (c.inset + pin + 12), e.w * 1.8);
-  const top = e.cy - e.h * 0.42;
-  const bottom = Math.min(e.cy + e.h * 0.42, aboveText(c, 3));
+  const keep = c.inset + pinOf(c) + standOff(c, 0.55, 0.2) + DIE_MARGIN;
+  const width = Math.min(c.w - 2 * keep, e.w * 1.8);
+  const top = Math.max(e.cy - e.h * 0.42, keep);
+  const bottom = Math.min(e.cy + e.h * 0.42, aboveText(c, 3), c.h - keep);
   const side = clamp(e.w / 9, 4, 9);
   const pitch = side * 1.35;
   const cols = Math.min(10, Math.floor((width + pitch - side) / pitch));
@@ -1566,7 +1607,8 @@ const gpu: SymbolDef = {
     const {side, pitch, cols, rows, x0, y0} = grid;
     const busy = working(c);
     // The die: an outline round the grid.
-    marks.push({kind: 'line', points: rectLine(x0 - 3, y0 - 3, x0 + (cols - 1) * pitch + side + 3, y0 + (rows - 1) * pitch + side + 3), width: 0.55, fill: {ink: 'box', share: 0.06}, whole: true, sharp: true, jitter: 0.2});
+    const [right, low] = [x0 + (cols - 1) * pitch + side, y0 + (rows - 1) * pitch + side];
+    marks.push({kind: 'line', points: rectLine(x0 - DIE_MARGIN, y0 - DIE_MARGIN, right + DIE_MARGIN, low + DIE_MARGIN), width: 0.55, fill: {ink: 'box', share: 0.06}, whole: true, sharp: true, jitter: 0.2});
     // Thousands of tiny calculators: waves run across them while it works, every third lit one multiplying (an x).
     const glint = Math.floor(unit(c.seed, 47) * cols * rows);
     const glinting = (c.t + 2 * Math.floor(unit(c.seed, 48) * 20)) % GPU_CORES.glintEvery < GPU_CORES.glintLit;
@@ -1590,24 +1632,44 @@ const gpu: SymbolDef = {
   ring: chipRing,
 };
 
-/** How the cores of a processor light: each in turn while it works, for this many frames, a line of code sliding across the lit one. */
-export const CPU_CORES = {each: 6, code: 12} as const;
+/**
+ * How the cores of a processor light: each in turn while it works, for this many frames, a line of code sliding across
+ * the lit one; and the smallest core it is drawn with, in px.
+ */
+export const CPU_CORES = {each: 6, code: 12, least: 7} as const;
+
+/**
+ * The four big cores of a processor, two by two, `gap` (0.18 of a core) apart, in its emblem's room and inside its
+ * package, clear of both passes round the package (`standOff`) however high a second line pushes the emblem; and the
+ * thin cache bar under them, a gap further down and as thick as a gap (3 px at least), where there is room for it:
+ * where there is not, the bar is left out before the cores go under `CPU_CORES.least`. Null when even the cores
+ * alone would.
+ */
+function processorOf(c: SymbolContext): {q: number; gap: number; bar: number; x0: number; y0: number} | null {
+  const e = emblemOf(c);
+  if (!e) return null;
+  const keep = c.inset + pinOf(c) + standOff(c, 0.6, 0.2);
+  const top = Math.max(e.cy - e.h / 2, keep);
+  const room = Math.min(e.cy + e.h / 2, aboveText(c, 3), c.h - keep) - top;
+  const most = Math.min(e.w * 0.38, (c.w - 2 * keep) / 2.18);
+  // With its bar: 2.36 cores and the bar, which is 0.18 of a core and 3 px at least.
+  const barred = Math.min(most, room / 2.54, (room - 3) / 2.36);
+  const q = barred >= CPU_CORES.least ? barred : Math.min(most, room / 2.18);
+  if (q < CPU_CORES.least) return null;
+  const gap = q * 0.18;
+  const bar = barred >= CPU_CORES.least ? Math.max(3, q * 0.18) : 0;
+  const total = 2 * q + gap + (bar > 0 ? gap + bar : 0);
+  return {q, gap, bar, x0: e.cx - q - gap / 2, y0: top + (room - total) / 2};
+}
 
 const cpu: SymbolDef = {
   outline: chipOutline,
   marks: (c) => {
     const marks = chipPins(c);
-    const e = emblemOf(c);
-    if (!e) return marks;
-    const room = Math.min(e.h, aboveText(c, 3) - (e.cy - e.h / 2));
     // Four big cores, two by two, with a die square inside each, and a thin cache bar under them: few big cores.
-    const q = Math.min(e.w * 0.38, room * 0.4);
-    const gap = q * 0.18;
-    const bar = Math.max(3, q * 0.18);
-    const total = 2 * q + gap + gap + bar;
-    if (q < 7) return marks;
-    const x0 = e.cx - q - gap / 2;
-    const y0 = e.cy - e.h / 2 + (room - total) / 2;
+    const placed = processorOf(c);
+    if (!placed) return marks;
+    const {q, gap, bar, x0, y0} = placed;
     const busy = working(c);
     const turn = Math.floor(c.t / CPU_CORES.each) % 4;
     const resting = Math.floor(unit(c.seed, 49) * 4);
@@ -1630,18 +1692,21 @@ const cpu: SymbolDef = {
         }
       }
     }
-    // The cache bar under them.
-    const by = y0 + 2 * q + 2 * gap;
-    marks.push({kind: 'line', points: rectLine(x0, by, x0 + 2 * q + gap, by + bar), width: 0.45, fill: {ink: 'box', share: 0.25}, whole: true, sharp: true, jitter: 0.15});
+    // The cache bar under them, where there is room for it.
+    if (bar > 0) {
+      const by = y0 + 2 * q + 2 * gap;
+      marks.push({kind: 'line', points: rectLine(x0, by, x0 + 2 * q + gap, by + bar), width: 0.45, fill: {ink: 'box', share: 0.25}, whole: true, sharp: true, jitter: 0.15});
+    }
     return marks;
   },
   ring: chipRing,
 };
 
-/** A stopwatch: how tall its crown is over its body, and where its body starts. */
-const watchOf = (c: SymbolContext): {crown: number; top: number} => {
+/** A stopwatch: how tall its crown is over its body, where its body starts, and how round the corners of its body are. */
+const watchOf = (c: SymbolContext): {crown: number; top: number; round: number} => {
   const crown = clamp(0.1 * c.h, 6, 16);
-  return {crown, top: c.inset + crown};
+  const top = c.inset + crown;
+  return {crown, top, round: Math.min(0.45 * (c.h - c.inset - top), 0.3 * c.w)};
 };
 
 /** How far a stopwatch's crown goes down when a count starts, in px; how strong the wedge of what it has read stands. */
@@ -1665,30 +1730,46 @@ export const DIAL_LEAST = 14;
 /**
  * Where a stopwatch's dial is: in the room above its label and reading, as an icon is; or, in a box too short for
  * that (a second line on a crowded stage leaves no square for an icon), on the left of the text, in the middle of the
- * body, as large as the room there allows. Null when neither has room for one of 7 px.
+ * body, as large as the room there allows. Either way inside its body, clear of both passes round it (`standOff`).
+ * Null when neither has room for one of 7 px.
  */
 export function dialOf(c: SymbolContext): {centre: Point; radius: number} | null {
-  const {top} = watchOf(c);
+  const {top, round: body} = watchOf(c);
   const e = emblemOf(c);
-  const above = e ? Math.min(e.w * 0.46, (aboveText(c, 2) - top - 3) / 2) : 0;
+  const keep = standOff(c, 0.7, 0.5);
+  const above = e ? Math.min(e.w * 0.46, (aboveText(c, 2) - top - keep) / 2) : 0;
   const high = {centre: {x: e?.cx ?? c.w / 2, y: aboveText(c, 2) - above}, radius: above};
-  // Beside the text: from inside the body's left side to clear of the text, and inside its top and bottom.
-  const x0 = c.inset + c.border + 3;
+  // Beside the text: in the left end of the body, as round as the body is there, and left of the text. The room for it
+  // is the body drawn `keep` further in, with corners `keep` less round; a dial of radius r fits in it with its middle
+  // r in from the left, or further right where the middle of the end is in the round of its corners.
+  const x0 = c.inset + keep;
   const x1 = c.left - CLEAR - c.border / 2 - 3;
   const middle = (top + c.h - c.inset) / 2;
-  const side = Math.min((x1 - x0) / 2, (c.h - c.inset - top) / 2 - c.border - 3, 30);
-  const low = {centre: {x: x0 + side, y: middle}, radius: side};
-  const best = above >= DIAL_LEAST || above >= side ? high : low;
+  const half = (c.h - c.inset - top) / 2 - keep;
+  const round = Math.max(0, body - keep);
+  const leftOf = (r: number): number => (round > half && round > r ? x0 + round - Math.sqrt(Math.max(0, (round - r) ** 2 - (round - half) ** 2)) : x0 + r);
+  // The largest that fits left of the text, found by halving to a hundredth of a pixel: the larger, the further right its middle.
+  const fits = (r: number): boolean => leftOf(r) + r <= x1;
+  let [small, large] = [0, Math.max(0, Math.min(half, 30))];
+  if (fits(large)) small = large;
+  else {
+    for (let k = 0; k < 14; k++) {
+      const r = (small + large) / 2;
+      if (fits(r)) small = r;
+      else large = r;
+    }
+  }
+  const low = {centre: {x: leftOf(small), y: middle}, radius: small};
+  const best = above >= DIAL_LEAST || above >= low.radius ? high : low;
   return best.radius >= 7 ? best : null;
 }
 
 const stopwatch: SymbolDef = {
   // The wide round body of a clock, with no legs, under its crown.
   outline: (c, i) => {
-    const {top} = watchOf(c);
+    const {top, round} = watchOf(c);
     const d = i - c.inset;
-    const height = c.h - c.inset - top;
-    return polygonRim(rr(i, top + d, c.w - i, c.h - i, Math.min(0.45 * height, 0.3 * c.w) - d * 0.5));
+    return polygonRim(rr(i, top + d, c.w - i, c.h - i, round - d * 0.5));
   },
   marks: (c) => {
     const {crown, top} = watchOf(c);
@@ -1703,8 +1784,7 @@ const stopwatch: SymbolDef = {
     marks.push({kind: 'line', points: [...arc(cx - cap.half + r, cap.top + r, r, r, Math.PI / 2, 1.5 * Math.PI, 6), ...arc(cx + cap.half - r, cap.top + r, r, r, -Math.PI / 2, Math.PI / 2, 6)], closed: true, width: 0.7, fill: {ink: 'box', share: 0.4}, whole: true, jitter: 0.2});
     for (const side of [-1, 1]) marks.push({kind: 'line', points: [{x: cx + side * 0.02 * c.w, y: cap.bottom}, {x: cx + side * 0.02 * c.w, y: top + 1}], width: 0.6, whole: true, jitter: 0.1});
     // A small button on its upper right shoulder, turned 30 degrees.
-    const height = c.h - c.inset - top;
-    const round = Math.min(0.45 * height, 0.3 * c.w);
+    const {round} = watchOf(c);
     const shoulder = {x: c.w - i - round + Math.cos(-Math.PI / 3) * (round + 2.5), y: top + round + Math.sin(-Math.PI / 3) * (round + 2.5)};
     const tilt = Math.PI / 6;
     const button = (dx: number, dy: number): Point => ({x: shoulder.x + dx * Math.cos(tilt) - dy * Math.sin(tilt), y: shoulder.y + dx * Math.sin(tilt) + dy * Math.cos(tilt)});

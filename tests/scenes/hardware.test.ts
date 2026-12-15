@@ -25,7 +25,7 @@ import {resolveStoryboard, type ResolvedDiagram} from '../../src/core/resolve';
 import {NODE_KINDS, storyboardV2Schema, type NodeKind} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {inspectStoryboard} from '../../src/pipeline/inspect';
-import {CLEAR, keepOut} from '../../src/video/design/sketch/Shell';
+import {CLEAR, FIRST_PASS, SECOND_LIT, SECOND_PASS, keepOut, passReach} from '../../src/video/design/sketch/Shell';
 import {CPU_CORES, GPU_CORES, RACK_LIGHTS, ROUTER_LIGHTS, SPINNER, STOPWATCH, TOWER_WAVES, dialOf, handAngle, symbolOf, working, type Mark, type SymbolContext} from '../../src/video/design/sketch/symbols/kinds';
 import {symbolContext, symbolPasses, textInkOf} from '../../src/video/design/sketch/symbols/Symbol';
 import {IDLE, type Activity} from '../../src/video/design/types';
@@ -429,6 +429,124 @@ describe("a phone's screen", () => {
   });
 });
 
+describe('what a machine draws inside its outline', () => {
+  /** The kinds that draw something standing free inside their outline: a chip's cores, racks, a puck and ports, a dial, a phone's screen. */
+  const FREE: NodeKind[] = ['gpu', 'cpu', 'datacenter', 'router', 'stopwatch', 'mobile'];
+  const toSegment = (p: Point, a: Point, b: Point): number => {
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const t = dx || dy ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy))) : 0;
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  };
+  /** How far a point is from an outline, a loop of points. */
+  const toRim = (p: Point, rim: readonly Point[]): number => Math.min(...rim.map((a, k) => toSegment(p, a, rim[(k + 1) % rim.length]!)));
+  const insideRim = (p: Point, rim: readonly Point[]): boolean => {
+    let inside = false;
+    for (let k = 0, j = rim.length - 1; k < rim.length; j = k++) {
+      const [a, b] = [rim[k]!, rim[j]!];
+      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  };
+  /** The outline a kind's first pass runs round in a box. */
+  const rimOf = (kind: NodeKind, c: SymbolContext): Point[] => symbolOf(kind)!.outline(c, c.inset).map(({x, y}) => ({x, y}));
+
+  /**
+   * What a kind draws standing free inside its outline, as against what is fixed to it: everything but a chip's pins
+   * and the dot by its first pin (drawn first, as the model's chip draws them), a data center's fans on its roof and
+   * the door at its foot, a stopwatch's crown, the stems under it and the button on its shoulder (drawn first), and
+   * the camera, bar, buttons and screen edges of a phone (drawn first), whose screen counts only while it shows what
+   * the phone does: its apps are drawn as they always were.
+   */
+  function freeMarks(kind: NodeKind, c: SymbolContext, rest: Mark[] | null): Mark[] {
+    const marks = marksOf(kind, c);
+    const rim = rimOf(kind, c);
+    const roof = Math.min(...rim.map((p) => p.y));
+    switch (kind) {
+      case 'gpu':
+      case 'cpu':
+        return marks.slice(marks.findIndex((mark) => mark.kind === 'dot') + 1);
+      case 'datacenter':
+        // Its fans stand on its roof, over the roof line; its door stands on the ground, both its ends on the outline.
+        return marks.filter((mark) => {
+          if (mark.kind === 'dot') return true;
+          if (mark.points.every((p) => p.y <= roof + 1.01)) return false;
+          const ends = [mark.points[0]!, mark.points[mark.points.length - 1]!];
+          return mark.closed === true || !ends.every((p) => toRim(p, rim) <= 2.5);
+        });
+      case 'stopwatch':
+        return marks.slice(4);
+      case 'mobile': {
+        const screen = marks.slice(6);
+        return rest && JSON.stringify(screen) === JSON.stringify(rest.slice(6)) ? [] : screen;
+      }
+      default:
+        return marks;
+    }
+  }
+
+  it.each(FREE)(`%s keeps what stands inside its outline ${CLEAR} px of clean board from wherever either pass can reach, at every size, with every text, in everything it does`, (kind) => {
+    const failures: string[] = [];
+    let checked = 0;
+    const doing: Activity[] = kind === 'mobile' ? [{...IDLE, sending: 1, toward: {x: 1, y: 0}}, {...IDLE, waiting: 1}, {...IDLE, happy: 1}] : [IDLE, ...DOING.slice(-1)];
+    for (const [w, h, scale] of SIZES) {
+      for (const {label, sub} of [...TEXTS, {label: 'CPU', sub: 'your shop'}, {label: 'AI Chip', sub: 'GPU server'}]) {
+        if (!fitCardText(label, w, sub, {height: h}).fits) continue;
+        for (const activity of doing) {
+          for (const dial of kind === 'stopwatch' ? [undefined, ...dials()] : [undefined]) {
+            for (const frame of [0, 6, 23]) {
+              const c = contextOf(kind, {w, h, scale, label, sub, activity, clock: frame, ...(dial ? {dial} : {})});
+              const rest = kind === 'mobile' ? marksOf(kind, contextOf(kind, {w, h, scale, label, sub, clock: frame})) : null;
+              const rim = rimOf(kind, c);
+              const need = passReach(c.border) + CLEAR;
+              for (const mark of freeMarks(kind, c, rest)) {
+                checked++;
+                const points = mark.kind === 'dot' ? [mark.c] : mark.points;
+                // Its half width, and as far as it wavers on a boil: a dot's middle moves 0.3 px, a line's points as far as its jitter takes them.
+                const half = mark.kind === 'dot' ? mark.r + c.border * 0.25 + 0.3 : (c.border * mark.width) / 2 + 1.25 * (mark.jitter ?? 0.5);
+                const what = `${kind} ${w}x${h} "${label}${sub ? ` / ${sub}` : ''}" ${JSON.stringify(activity)}${dial ? ` reading ${dial.reading}` : ''} at ${frame}: a ${mark.kind}`;
+                for (const p of points) {
+                  if (!insideRim(p, rim)) failures.push(`${what} at ${p.x.toFixed(1)},${p.y.toFixed(1)} is outside its outline`);
+                  else if (toRim(p, rim) - half < need - SLACK) failures.push(`${what} at ${p.x.toFixed(1)},${p.y.toFixed(1)} is ${(toRim(p, rim) - half).toFixed(2)} px from the outline, under ${need.toFixed(2)}`);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(kind === 'mobile' ? 100 : 1000);
+    expect(failures.length, `${failures.length} points, the first:\n${[...new Set(failures)].slice(0, 25).join('\n')}`).toBe(0);
+  });
+
+  it('is clear of every pass as drawn: neither pass reaches further in than passReach, whatever the seed of the box or the boil', () => {
+    let worst = 0;
+    for (const kind of FREE) {
+      for (const [w, h, scale, label, sub] of [[270, 212, 1.08, 'CPU', 'your shop'], [270, 149, 0.76, 'CPU', 'your shop'], [310, 243, 1.24, 'Data Center', undefined], [176, 141, 0.7, 'GPU', undefined]] as const) {
+        for (let seed = 1; seed <= 30; seed++) {
+          const set = nodeCardText({w, h, scale, label, sub, kind, seed});
+          const emblem = set.icon > 0 ? {cx: w / 2, cy: set.place.top + set.icon / 2, w: set.icon, h: set.icon} : null;
+          for (const boil of [0, 1, 2]) {
+            const c = symbolContext({w, h, scale, seed, text: set.place, emblem, activity: IDLE}, boil * 8);
+            const rim = rimOf(kind, c);
+            const {first, second} = symbolPasses(c, symbolOf(kind)!, keepOut(w, h, {...set.place, ink: textInkOf(set.place)}, c.border));
+            const halves = [(c.border * FIRST_PASS.width) / 2, (c.border * (SECOND_PASS.width + SECOND_LIT)) / 2];
+            [first, second].forEach((pass, k) => {
+              for (const p of pass.line ?? []) {
+                if (!insideRim(p, rim)) continue;
+                const reach = toRim(p, rim) + halves[k]!;
+                worst = Math.max(worst, reach - passReach(c.border));
+                expect(reach, `${kind} ${w}x${h} seed ${seed} boil ${boil}: pass ${k + 1} at ${p.x.toFixed(1)},${p.y.toFixed(1)}`).toBeLessThanOrEqual(passReach(c.border) + SLACK);
+              }
+            });
+          }
+        }
+      }
+    }
+    // And the bound is not slack: some pass comes within a couple of pixels of it.
+    expect(worst).toBeGreaterThan(-2.5);
+  });
+});
+
 describe('a box whose kind a set changes', () => {
   const visual = (): ResolvedDiagram => ({
     type: 'diagram',
@@ -452,6 +570,32 @@ describe('a box whose kind a set changes', () => {
     for (const frame of [90, 95, 150, 155]) expect(was(frame)).toBeUndefined();
     // Off a board, it changes at once, as it always has.
     for (const frame of [30, 35, 41]) expect(was(frame, STEADY_TEMPO)).toBeUndefined();
+  });
+
+  it('is drawn again only for a change to or from a hardware kind: a program that becomes an MCP server, as in video 1, changes at once', () => {
+    const between = (from: NodeKind, to: NodeKind): ResolvedDiagram => ({type: 'diagram', rows: [['srv']], nodes: [{id: 'srv', kind: from, label: 'Program'}], edges: [], steps: [{frame: 30, do: 'set', id: 'srv', kind: to, label: 'Server'}]});
+    const drawnAgain = (visual: ResolvedDiagram): boolean => [30, 35, 41].some((frame) => computeDiagramState(visual, frame, {sceneFrames: 300, tempo: theme.tempo}).nodes[0]!.was !== undefined);
+    expect(drawnAgain(between('box', 'mcp'))).toBe(false);
+    expect(drawnAgain(between('server', 'llm'))).toBe(false);
+    expect(computeDiagramState(between('box', 'mcp'), 30, {sceneFrames: 300, tempo: theme.tempo}).nodes[0]!.kind).toBe('mcp');
+    for (const [from, to] of [['server', 'cpu'], ['cpu', 'server'], ['mobile', 'cpu'], ['datacenter', 'gpu'], ['router', 'tower'], ['clock', 'stopwatch']] as const) expect(drawnAgain(between(from, to)), `${from} to ${to}`).toBe(true);
+  });
+
+  it('is drawn in as its new kind when it is still coming in, or a set of its kind is what brings it in, never as its old kind whole', () => {
+    // Built: nothing stands until a step names it, and here the first step that names the data center changes its kind.
+    const built: ResolvedDiagram = {...visual(), build: true, kept: [], steps: [{frame: 30, do: 'set', id: 'dc', kind: 'gpu', label: 'Model'}]};
+    for (let frame = 28; frame < 30 + REDRAW_FRAMES + 2; frame++) {
+      const dc = computeDiagramState(built, frame, {sceneFrames: 300, tempo: theme.tempo}).nodes[0]!;
+      expect(dc.was, `${frame}`).toBeUndefined();
+      if (frame >= 30) expect(dc.kind, `${frame}`).toBe('gpu');
+      expect(dc.appear, `${frame}`).toBe(frame < 30 ? 0 : computeDiagramState(built, frame, {sceneFrames: 300, tempo: theme.tempo}).nodes[0]!.appear);
+    }
+    expect(computeDiagramState(built, 30, {sceneFrames: 300, tempo: theme.tempo}).nodes[0]!.appear).toBeLessThan(0.01);
+    // Still coming in, as the scene opens: changed four frames in, it goes on coming in as the chip.
+    const opening: ResolvedDiagram = {...visual(), steps: [{frame: 4, do: 'set', id: 'dc', kind: 'gpu', label: 'Model'}]};
+    const coming = computeDiagramState(opening, 4, {sceneFrames: 300, tempo: theme.tempo}).nodes[0]!;
+    expect(coming.appear).toBeLessThan(0.99);
+    for (let frame = 4; frame < 4 + REDRAW_FRAMES; frame++) expect(computeDiagramState(opening, frame, {sceneFrames: 300, tempo: theme.tempo}).nodes[0]!.was, `${frame}`).toBeUndefined();
   });
 
   it('fades and shrinks its old body inside its box while the new one is drawn in, and then draws only the new one', () => {

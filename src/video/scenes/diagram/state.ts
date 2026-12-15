@@ -8,7 +8,7 @@
  */
 import {keyOf, namedBy, withEnds} from '../../../core/build';
 import {countFigure, type Counting, type Reading, type ResolvedDiagram} from '../../../core/resolve';
-import type {ColorName, Medium, NodeKind, StampType} from '../../../core/storyboard';
+import {HARDWARE_KINDS, type ColorName, type Medium, type NodeKind, type StampType} from '../../../core/storyboard';
 import {bell, clamp01, cssEase, easeIn, easeInOut, easeOut, pop, popAt, ramp, shake, swell} from '../../kit/anim';
 import {STEADY_TEMPO, type Tempo} from '../../templates';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
@@ -40,8 +40,14 @@ const FADE = 8;
  * whole, and springs open over `opens`; stamped over a closed one already there, it springs open at once.
  */
 export const STAMP = {enter: 8, leave: 8, shut: 4, opens: 6} as const;
-/** How long a box takes to be drawn again when a `set` changes its kind, on a board: the old symbol goes, the new one is drawn in. */
+/**
+ * How long a box takes to be drawn again when a `set` changes its kind to or from a hardware kind (`HARDWARE_KINDS`),
+ * on a board: the old symbol goes, the new one is drawn in.
+ */
 export const REDRAW_FRAMES = 12;
+/** How far in a box has to be for a change of its kind to be drawn as the box drawn again: whole, to the eye. */
+const WHOLE = 0.99;
+const isHardware = (kind: NodeKind): boolean => (HARDWARE_KINDS as readonly NodeKind[]).includes(kind);
 /** How long after a reading has stopped counting its slice of the dial keeps the count's colour, fading into the box's. */
 export const READING_SETTLE = 20;
 /** How long the crown of a stopwatch stays pressed when a reading starts. */
@@ -456,6 +462,14 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   }
   for (const list of toggles.values()) list.sort((a, b) => a.frame - b.frame);
   const seen = (key: string): ReturnType<typeof visibility> => visibility(toggles.get(key), frame);
+  /** How far in a box, an arrow or a group is at a frame: 0 not there, 1 whole (a box may overshoot a little as it pops). */
+  const appearAt = (id: string, at: number): number => {
+    const {since, leaving} = visibility(toggles.get(id), at);
+    if (since === undefined) return 0;
+    // On a board a box is drawn in over the frames its outline takes, at the size it has; elsewhere it springs in.
+    const shown = board ? (at < since ? 0 : Math.max(0.002, easeOut(ramp(at, since, board.enter.outline)))) : pop(at, since);
+    return leaving === undefined ? shown : shown * (1 - easeOut(ramp(at, leaving, FADE)));
+  };
 
   const glows = new Map<string, Span>();
   const dims = new Map<string, Span>();
@@ -613,8 +627,11 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const before = overrides.get(s.id);
         const node = visual.nodes[nodeIndex.get(s.id) ?? -1];
         // A change of kind is drawn on a board as the box drawn again: what it was until now goes as the new one comes.
+        // That is a zoom into a machine or back out of it, so only a change to or from a hardware kind is drawn so;
+        // any other is made at once, as it always was. And only a box that stood whole can be drawn again: one still
+        // coming in, or brought in by this very step, is drawn in as its new kind.
         const kind = before?.kind ?? node?.kind;
-        if (board && node && s.kind !== undefined && s.kind !== kind) {
+        if (board && node && s.kind !== undefined && s.kind !== kind && (isHardware(s.kind) || isHardware(kind!)) && appearAt(s.id, s.frame) >= WHOLE) {
           // In the colour it had: its own, a set's, or the one its kind is drawn in unless told.
           const color = before?.color ?? COLOR_HEX[node.color ?? KIND_COLOR[kind!]];
           redraws.set(s.id, {kind: kind!, label: before?.label ?? node.label, sub: before?.sub ?? node.sub, color, frame: s.frame});
@@ -673,13 +690,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     }
   });
 
-  const appearOf = (id: string): number => {
-    const {since, leaving} = seen(id);
-    if (since === undefined) return 0;
-    // On a board a box is drawn in over the frames its outline takes, at the size it has; elsewhere it springs in.
-    const shown = board ? (frame < since ? 0 : Math.max(0.002, easeOut(ramp(frame, since, board.enter.outline)))) : pop(frame, since);
-    return leaving === undefined ? shown : shown * (1 - easeOut(ramp(frame, leaving, FADE)));
-  };
+  const appearOf = (id: string): number => appearAt(id, frame);
 
   // How long a highlight and a dimming take to come and go: 8 frames each way, and on a board what was measured.
   const lit = (span: Span | undefined): number => (board ? spanStrength(span, frame, board.highlight.rise, board.highlight.fall) : spanStrength(span, frame));
