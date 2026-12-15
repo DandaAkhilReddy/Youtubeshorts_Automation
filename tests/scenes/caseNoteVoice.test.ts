@@ -390,3 +390,45 @@ describe('the next case cued on the word it starts with', () => {
     expect([0, 1, 4].map((k) => note.words[k]!.frame)).toEqual(['where', 'did', 'go'].map((word) => saidAt(board, played, 'next', word)));
   });
 });
+
+describe('the next case in a language that says none of its words', () => {
+  it("is written by the next scene's cues from its note's cue on, as the hook and the question asked back are, not spread evenly", () => {
+    const board = template();
+    const english = estimateTiming(board, 'en', VOICE_D);
+    const next = endingFrom(board)!;
+    // A Telugu narration: none of the written words said, and its {go} cue said earlier in the scene than the English
+    // narration says it, as another language's word order may have it.
+    const scene = english.scenes[next]!;
+    const [but, end] = [scene.cueTimes['but']!, scene.words.at(-1)!.end];
+    const go = but + 0.3 * (end - but);
+    const telugu: VoiceTiming = {
+      ...english,
+      language: 'te',
+      scenes: english.scenes.map((each, index) => ({...each, words: each.words.map((word, k) => ({...word, text: `w${k}`})), ...(index === next ? {cueTimes: {...each.cueTimes, go}} : {})})),
+    };
+    const props = resolveStoryboard(board, telugu, {brand: BRAND});
+    const note = notesOf(props).find((each) => each.kind === 'next')!;
+    expect(note.words.map((word) => word.text)).toEqual(['Where', 'did', 'the', 'time', 'go?']);
+    // The stretch starts at the note's cue, {but}, and ends with the scene's last word.
+    const resolved = props.scenes[next]!;
+    const cue = resolved.visual.type === 'diagram' ? resolved.visual.steps.find((step) => step.do === 'note')! : undefined;
+    const from = (resolved.from + cue!.frame - 0.5) / FPS;
+    // In the English narration from {but} on, "Where" and "did" are said between {but} and {go}, and "go?" between {go}
+    // and the end: each is written as far between those two cues in time as it is in characters between them.
+    const parsed = parseNarration(board.scenes[next]!.narration.en);
+    const words = splitWords(parsed.text);
+    const place = (word: string): number => words.find((each) => each.start >= parsed.cues['but']! && comparable(each.text) === word)!.start;
+    const [atBut, atGo, atEnd] = [parsed.cues['but']!, parsed.cues['go']!, words.at(-1)!.end];
+    const between = (p: number, a: {place: number; time: number}, b: {place: number; time: number}): number => framesFromSeconds(a.time + ((b.time - a.time) * (p - a.place)) / (b.place - a.place));
+    const expected = [
+      between(place('where'), {place: atBut, time: from}, {place: atGo, time: go}),
+      between(place('did'), {place: atBut, time: from}, {place: atGo, time: go}),
+      between(place('go'), {place: atGo, time: go}, {place: atEnd, time: end}),
+    ];
+    expect([0, 1, 4].map((k) => note.words[k]!.frame)).toEqual(expected);
+    expect(note.words[4]!.frame).toBeGreaterThanOrEqual(framesFromSeconds(go));
+    // Spread evenly from the cue, as it was, the words would not follow the cues.
+    const even = writeAlong('Where did the time go?', telugu.scenes[next]!.words, {from, to: end}).map((word) => framesFromSeconds(word.at));
+    expect(framesOf(note)).not.toEqual(even);
+  });
+});

@@ -45,10 +45,11 @@ export const comparable = (word: string): string => word.toLowerCase().normalize
 /**
  * How to write a line the voice says none of: by the cue markers of its scene. `source` is the scene's narration in
  * the language the line is written in (English), with its cue markers; `times` the second of the video each cue is
- * said at in the narration being drawn; and `upTo` where the line's stretch ends in it, as in the narration drawn:
- * where it first asks its question (a hook's), or at its end.
+ * said at in the narration being drawn; `upTo` where the line's stretch ends in it, as in the narration drawn: where
+ * it first asks its question (a hook's), or at its end; and `from`, when the stretch starts at a cue rather than at
+ * the narration's start (a next case, written from the cue of its note), that cue.
  */
-export type CueGuide = {source: string; times: Readonly<Record<string, number>>; upTo: 'question' | 'all'};
+export type CueGuide = {source: string; times: Readonly<Record<string, number>>; upTo: 'question' | 'all'; from?: string};
 
 /** A word that ends a question: on a question mark, perhaps inside quotes or a bracket. */
 const ASKS = /[?\uFF1F]["'\u201D\u2019)]*$/u;
@@ -64,9 +65,13 @@ function byCues(written: readonly string[], guide: CueGuide, span: {from: number
   const parsed = parseNarration(guide.source);
   const words = splitWords(parsed.text);
   if (words.length === 0 || span.to <= span.from) return undefined;
-  const asked = words.findIndex((word) => ASKS.test(word.text));
+  // Where the stretch starts in the source: at its cue, or at the start.
+  const start = guide.from === undefined ? 0 : parsed.cues[guide.from];
+  if (start === undefined) return undefined;
+  const asked = words.findIndex((word) => word.start >= start && ASKS.test(word.text));
   const end = guide.upTo === 'question' && asked >= 0 ? words[asked]!.end : words.at(-1)!.end;
-  const said = words.filter((word) => word.start < end);
+  const said = words.filter((word) => word.start >= start && word.start < end);
+  if (said.length === 0) return undefined;
   // Where each written word starts in the source: matched in order.
   const places: Array<number | undefined> = [];
   let next = 0;
@@ -79,17 +84,17 @@ function byCues(written: readonly string[], guide: CueGuide, span: {from: number
   const known = places.flatMap((place, index) => (place === undefined ? [] : [index]));
   if (known.length === 0) return undefined;
   // A word the source does not say: between those around it, or a word's length before the first or after the last.
-  const step = end / Math.max(1, said.length);
+  const step = (end - start) / said.length;
   const at = places.map((place, index) => {
     if (place !== undefined) return place;
     const before = known.filter((k) => k < index).at(-1);
     const after = known.find((k) => k > index);
     if (before !== undefined && after !== undefined) return places[before]! + ((places[after]! - places[before]!) * (index - before)) / (after - before);
-    if (after !== undefined) return Math.max(0, places[after]! - (after - index) * step);
+    if (after !== undefined) return Math.max(start, places[after]! - (after - index) * step);
     return Math.min(end, places[before!]! + (index - before!) * step);
   });
   // The cues of the stretch, in the source's order, each later than the one before in the source and in time.
-  const anchors: Array<{place: number; time: number}> = [{place: 0, time: span.from}];
+  const anchors: Array<{place: number; time: number}> = [{place: start, time: span.from}];
   for (const id of parsed.order) {
     const place = parsed.cues[id];
     const time = guide.times[id];

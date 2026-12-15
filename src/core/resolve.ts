@@ -636,8 +636,8 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
    * For a narration that says none of the written words (Hindi, Telugu): the scene's English narration and the cues
    * the narration drawn says, by which the line is written instead (`CueGuide` in src/core/written.ts).
    */
-  const guideOf = (index: number, upTo: CueGuide['upTo']): CueGuide | undefined =>
-    timing.language === 'en' ? undefined : {source: storyboard.scenes[index]!.narration.en, times: timing.scenes[index]!.cueTimes, upTo};
+  const guideOf = (index: number, upTo: CueGuide['upTo'], from?: string): CueGuide | undefined =>
+    timing.language === 'en' ? undefined : {source: storyboard.scenes[index]!.narration.en, times: timing.scenes[index]!.cueTimes, upTo, ...(from !== undefined ? {from} : {})};
   const question = storyboard.hook;
   const hook = at('hook');
   if (question !== undefined && hook >= 0) {
@@ -675,7 +675,12 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
     // From its cue on. The cue is a whole frame, its word a time of the take: the frame it is rounded to can come up to
     // half a frame after the word starts, and the word its cue is on is still said from there.
     const cued = (asks.frame - 0.5) / FPS;
-    notes.push({kind: 'next', size: 'headline', from: scenes[next]!.from, to, words: inFrames(writeAlong(asks.text, timing.scenes[next]!.words, {from: Math.min(span.to, cued), to: span.to}))});
+    // A narration that says none of its words is written by the next scene's cues, from the cue of its note on.
+    const visual = storyboard.scenes[next]!.visual;
+    const step = 'steps' in visual ? (visual.steps ?? []).find((entry) => entry.do === 'note' && !('near' in entry && entry.near !== undefined) && entry.text === asks.text) : undefined;
+    const cue = step === undefined || step.at === '@start' ? undefined : step.at;
+    const guide = cue === undefined || !cue.startsWith('@') ? guideOf(next, 'all', cue) : undefined;
+    notes.push({kind: 'next', size: 'headline', from: scenes[next]!.from, to, words: inFrames(writeAlong(asks.text, timing.scenes[next]!.words, {from: Math.min(span.to, cued), to: span.to}, guide))});
   }
   return notes;
 }
