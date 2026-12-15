@@ -6,6 +6,7 @@ import {ICON_LINES, KindIcon} from '../../kit/icons';
 import {unit} from '../../kit/seed';
 import type {CardIconProps} from '../types';
 import {boilOf} from './hand';
+import {symbolOf} from './symbols/kinds';
 
 /** The two passes of an icon: the firm one and the faint one a pixel or two off it, as stroke widths on its 48 grid, and how strong the faint one is. */
 export const ICON_PASSES = {firm: 3.1, faint: 1.6, faintOpacity: 0.4} as const;
@@ -34,6 +35,8 @@ const SOFT_EDGE = 1;
  * each boil, the whole set turned as far as it is askew, and the soft edge of the strokes.
  */
 export function sketchIconInk(kind: NodeKind, size: number, seed: number): Box {
+  // A kind drawn as a symbol has no icon in the square: the symbol draws what it shows there itself.
+  if (symbolOf(kind)) return {cx: size / 2, cy: size / 2, w: 0, h: 0};
   const lines = ICON_LINES[kind];
   const k = size / 48;
   const middle = size / 2;
@@ -63,6 +66,8 @@ export function sketchIconInk(kind: NodeKind, size: number, seed: number): Box {
  */
 export const SketchIcon: React.FC<CardIconProps> = ({kind, size, color, seed}) => {
   const frame = useCurrentFrame();
+  // The square is kept, so that the label stands where it always did; the symbol fills it (symbols/kinds.ts).
+  if (symbolOf(kind)) return <div style={{width: size, height: size}} />;
   const {tilt, dx, dy} = iconPose(size, seed, boilOf(frame));
   return (
     <div style={{position: 'relative', width: size, height: size, transform: `rotate(${tilt.toFixed(2)}deg)`}}>

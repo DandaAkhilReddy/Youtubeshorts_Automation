@@ -136,6 +136,11 @@ export const diagramStepSchema = z.discriminatedUnion('do', [
     count: z.number().int().min(1).max(8).optional(),
     /** Tick or cross shown when the last message arrives. */
     outcome: z.enum(['ok', 'fail']).optional(),
+    /**
+     * Whether its sender waits for an answer, as a person who has asked does, until the next message that reaches it,
+     * however many scenes later (the default). `false` for a message that asks for nothing back: a reply, a "yes".
+     */
+    wait: z.boolean().optional(),
   }),
   /** One message from a node to several others at once. */
   step('broadcast', {
@@ -144,6 +149,8 @@ export const diagramStepSchema = z.discriminatedUnion('do', [
     label: z.string().max(14).optional(),
     color: colorSchema.optional(),
     outcome: z.enum(['ok', 'fail']).optional(),
+    /** As on `send`. */
+    wait: z.boolean().optional(),
   }),
   /** Sticky glow until `clear`. */
   step('highlight', {ids: z.array(refSchema).min(1).max(8), color: colorSchema.optional()}),

@@ -26,6 +26,8 @@ export type LaneLabelProps = {
   glow: number;
   glowColor: string;
   pulse: number;
+  /** The frame of the whole video the block is drawn at (`CardShellProps.clock`). */
+  clock?: number;
 };
 
 /**
@@ -45,10 +47,10 @@ export function laneText(w: number, h: number, label: string, labelMax: number):
  * NodeCard, so it looks exactly like the same box in a diagram scene; a lane
  * without one gets the same panel with only its label.
  */
-export const LaneLabel: React.FC<LaneLabelProps> = ({box, id, scale, kind, label, labelMax, color, appear, failed, shake, glow, glowColor, pulse}) => {
+export const LaneLabel: React.FC<LaneLabelProps> = ({box, id, scale, kind, label, labelMax, color, appear, failed, shake, glow, glowColor, pulse, clock}) => {
   if (kind !== null) {
     return (
-      <NodeCard box={box} id={id} scale={scale} kind={kind} label={label} labelMax={labelMax} color={color} appear={appear} failed={failed} shake={shake} glow={glow} glowColor={glowColor} pulse={pulse} />
+      <NodeCard box={box} id={id} scale={scale} kind={kind} label={label} labelMax={labelMax} color={color} appear={appear} failed={failed} shake={shake} glow={glow} glowColor={glowColor} pulse={pulse} {...(clock !== undefined ? {clock} : {})} />
     );
   }
   if (appear <= 0.001) return null;

@@ -18,6 +18,11 @@ export type SequenceSceneProps = {
   entranceLead?: number;
   /** Length of the scene in frames when it is followed by another one: messages cued on its last words are hurried to land before it leaves. */
   sceneFrames?: number;
+  /**
+   * The frame of the whole video at which this scene's frame 0 is drawn (scenes/acting.ts): its boxes move of
+   * themselves by the video's clock. 0 when left out.
+   */
+  origin?: number;
 };
 
 type MessageProps = {message: MessageState; geometry: MessageGeometry; fontSize: number; weight: number};
@@ -63,7 +68,7 @@ const MessageDot: React.FC<MessageProps> = ({message, geometry, weight}) => {
 };
 
 /** Actors, lifelines and the messages between them. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames}) => {
+export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, origin = 0}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutSequence(visual, stage), [visual, stage]);
   const state = computeSequenceState(visual, frame, {entranceLead, sceneFrames});
@@ -110,7 +115,7 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
       {state.actors.map((actor) => {
         const box = layout.boxes[actor.id];
         if (!box) return null;
-        return <NodeCard key={actor.id} box={box} id={actor.id} scale={layout.cardScale} kind={actor.kind} label={actor.label} labelMax={layout.labelSize} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} />;
+        return <NodeCard key={actor.id} box={box} id={actor.id} scale={layout.cardScale} kind={actor.kind} label={actor.label} labelMax={layout.labelSize} color={actor.color} appear={actor.appear} glow={actor.glow} pulse={actor.pulse} clock={origin + frame} />;
       })}
     </div>
   );

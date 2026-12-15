@@ -64,8 +64,12 @@ export function smooth(points: readonly Point[], closed = false): string {
 /** Straight pieces through every point, for a scribble that turns sharply. */
 export const jagged = (points: readonly Point[]): string => points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${f(p.x)} ${f(p.y)}`).join(' ');
 
-/** A point on the outline of a rounded rectangle, the direction straight out of it there, and which side it is on. */
-type RimPoint = Point & {nx: number; ny: number; side: number; u: number; index: number};
+/**
+ * A point on an outline a loop is drawn round: the direction straight out of it there, the side it is on and how far
+ * along that side (`u`, 0 to 1: a side bows most in its middle), and its place round the outline (what its wavering
+ * is drawn from). A point of a corner (`corner`) does not bow.
+ */
+export type RimPoint = Point & {nx: number; ny: number; side: number; u: number; index: number; corner?: boolean};
 
 /**
  * Points around a rounded rectangle, clockwise from the end of its top left corner: about `step` px apart on
@@ -81,7 +85,7 @@ function rim(x0: number, y0: number, w: number, h: number, radii: readonly numbe
   const corner = (cx: number, cy: number, r: number, from: number, index: number): void => {
     for (let i = 0; i < 3; i++) {
       const a = ((from + 30 * i) * Math.PI) / 180;
-      points.push({x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a), side: index, u: i / 3, index: points.length});
+      points.push({x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a), side: index, u: i / 3, index: points.length, corner: true});
     }
   };
   side(x0 + tl, y0, x0 + w - tr, y0, 0, -1, 0);
@@ -139,7 +143,19 @@ export function loopRadii(w: number, h: number, o: Pick<LoopOptions, 'inset' | '
  */
 export function handLoop(w: number, h: number, o: LoopOptions): Stroke {
   const radii = loopRadii(w, h, o);
-  const base = rim(o.inset, o.inset, w - 2 * o.inset, h - 2 * o.inset, radii, 44);
+  return handRim(rim(o.inset, o.inset, w - 2 * o.inset, h - 2 * o.inset, radii, 44), o);
+}
+
+/** How a loop is drawn round an outline it is handed (`handRim`): everything `LoopOptions` says but where the outline is. */
+export type RimOptions = Omit<LoopOptions, 'inset' | 'radius' | 'radii'>;
+
+/**
+ * One pass of a marker round any closed outline, as `handLoop` draws one round a rounded rectangle: started at
+ * `start` of the way round from its first point, run on past where it started, each side bowing its own way, every
+ * point wavering on every boil, and kept in `room` when it has one. The outline is handed as points with the way out
+ * of it at each (`RimPoint`), clockwise on screen: the outline of a symbol of the whiteboard (symbols/rim.ts).
+ */
+export function handRim(base: readonly RimPoint[], o: RimOptions): Stroke {
   const n = base.length;
   // Distance of every point from the first one, round the loop.
   const along: number[] = [0];
@@ -148,16 +164,25 @@ export function handLoop(w: number, h: number, o: LoopOptions): Stroke {
   const startAt = (((o.start % 1) + 1) % 1) * perimeter;
   const overshoot = o.overshoot * (0.85 + 0.3 * unit(o.seed + 31 * o.boil, 3));
   const endAt = startAt + perimeter + overshoot;
-  const bows = [0, 1, 2, 3].map((s) => {
-    if (o.outward) return (0.4 + 0.6 * unit(o.seed, 20 + s)) * o.bow;
-    const way = signed(o.seed, 20 + s);
-    return way * (way > 0 ? (o.bowOut ?? o.bow) : o.bow);
-  });
+  // Each side bows its own way, as much as its seed says; the four sides of a rounded rectangle are sides 0 to 3.
+  const bows = new Map<number, number>();
+  const bowOf = (s: number): number => {
+    const known = bows.get(s);
+    if (known !== undefined) return known;
+    let bow: number;
+    if (o.outward) bow = (0.4 + 0.6 * unit(o.seed, 20 + s)) * o.bow;
+    else {
+      const way = signed(o.seed, 20 + s);
+      bow = way * (way > 0 ? (o.bowOut ?? o.bow) : o.bow);
+    }
+    bows.set(s, bow);
+    return bow;
+  };
 
   /** Where the stroke passes a rim point on this boil, and the way out of the box there. */
   const place = (p: RimPoint, s: number): {out: Point; normal: Point} => {
     const tau = (s - startAt) / perimeter;
-    const bow = p.side < 4 ? (bows[p.side] ?? 0) * Math.sin(Math.PI * p.u) : 0;
+    const bow = p.corner ? 0 : bowOf(p.side) * Math.sin(Math.PI * p.u);
     const jitter = signed(o.seed + 977 * (o.boil + 1), p.index) * o.jitter;
     // The stroke starts a touch inside the line and leaves it outwards as it closes.
     const drift = o.drift * smoothstep(0.86, 1 + overshoot / perimeter, tau) + (o.lead ?? -0.35 * o.drift) * (1 - smoothstep(0, 0.08, tau));
@@ -425,6 +450,18 @@ export function handPatch(w: number, h: number, o: {inset: number; radius: numbe
   const room = Math.max(2, Math.min(w, h) / 2 - o.inset - 1);
   const radii = [0, 1, 2, 3].map((c) => Math.min(room, Math.max(4, o.radius * (0.6 + 0.7 * unit(o.seed, 40 + c)))));
   const points = rim(o.inset, o.inset, w - 2 * o.inset, h - 2 * o.inset, radii, 52).map((p) => {
+    const out = signed(o.seed + 577 * (o.boil + 1), p.index) * o.jitter;
+    return {x: p.x + o.shift.x + p.nx * out, y: p.y + o.shift.y + p.ny * out};
+  });
+  return smooth(points, true);
+}
+
+/**
+ * A closed, filled patch over any outline (as `RimPoint`s, clockwise): the wash of a symbol, laid `shift` off its
+ * outline, its edge wavering by `jitter` on every boil. The outline is handed at the inset the wash keeps.
+ */
+export function handPatchRim(base: readonly RimPoint[], o: {seed: number; boil: number; shift: Point; jitter: number}): string {
+  const points = base.map((p) => {
     const out = signed(o.seed + 577 * (o.boil + 1), p.index) * o.jitter;
     return {x: p.x + o.shift.x + p.nx * out, y: p.y + o.shift.y + p.ny * out};
   });

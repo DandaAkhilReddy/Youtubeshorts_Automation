@@ -19,6 +19,7 @@ import {SketchRail} from './Rail';
 import {SketchKeyLabel, SketchTally} from './Ring';
 import {SketchFailMark, SketchSequenceArrow} from './SequenceArrow';
 import {SketchShell} from './Shell';
+import {symbolOf} from './symbols/kinds';
 import {SketchSubscribe} from './Subscribe';
 import {SketchWire} from './Wire';
 import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessageLabel, SketchNote, SketchSequenceLabel} from './Writing';
@@ -45,6 +46,7 @@ export const sketch: Design = {
   Hook: SketchHook,
   EndCard: SketchEndCard,
   CardShell: SketchShell,
+  symbol: (kind) => symbolOf(kind) !== null,
   CardIcon: SketchIcon,
   iconInk: sketchIconInk,
   cardInk: sketchInk,
