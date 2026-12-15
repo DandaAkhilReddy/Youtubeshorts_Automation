@@ -10,7 +10,7 @@ import {FORMATS} from '../../src/core/format';
 import {parseNarration} from '../../src/core/narration';
 import {LANGUAGE_INFO} from '../../src/core/languages';
 import {SCENE_ROLES, VISUAL_V2_TYPES, codeStepSchema, cuedOf, sceneV2Schema, storyboardV2Schema} from '../../src/core/storyboard';
-import {SHORT3_RULES, outroClose, outroLine, validateStoryboard} from '../../src/core/validate';
+import {SHORT3_RULES, narrationCharsAt, outroClose, outroLine, validateStoryboard} from '../../src/core/validate';
 import {storyboardGuide} from '../../src/llm/guide';
 import {
   GUIDE3_AGENDA,
@@ -22,6 +22,7 @@ import {
   GUIDE3_HOOK,
   GUIDE3_HOOK_MIN_CHARS,
   GUIDE3_PACE,
+  GUIDE3_VOICE,
   GUIDE3_RECAP,
   GUIDE3_SERIES,
   GUIDE3_SUBSCRIBE_AIM,
@@ -60,8 +61,12 @@ describe('short3Guide', () => {
   });
 
   it("states the template's numbers as they are", () => {
-    const {narrationChars, maxEstimatedSeconds, minOutroSeconds, still} = SHORT3_RULES;
+    const {maxEstimatedSeconds, minOutroSeconds, still} = SHORT3_RULES;
+    // The budget of the channel's voice, played at its tempo.
+    const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo);
+    expect(narrationChars).toEqual({min: 2375, max: 2575});
     expect(guide).toContain(`| ${narrationChars.min} to ${narrationChars.max} |`);
+    expect(guide).toContain('It is 2,150 to 2,350 for a voice played as recorded, and that times the tempo, rounded inwards to 25, for one played faster: 2,375 to 2,575 at 1.1');
     expect(guide).toContain(`| at most ${maxEstimatedSeconds} s |`);
     expect(guide).toContain('between 0:40 and 1:05');
     expect(guide).toContain(`at least ${minOutroSeconds} s`);
@@ -100,22 +105,23 @@ describe('short3Guide', () => {
     // Every scene of video 1 in one beat, in order.
     expect(GUIDE3_BEATS.flatMap((beat) => beat.ids)).toEqual(GUIDE3_FLOW.map((scene) => scene.id));
     expect(guide).toContain('### 3.4 Beat by beat');
+    // At the voice as heard, played at its tempo of 1.1: video 1, written for the voice as recorded, is about 153 s.
     for (const row of [
-      '| Hook | `hook` | 0:00 to 0:07: `hook` | The question and the hook line: 95 to 130 characters |',
-      '| Start | 1 or 2 `teach` | 0:07 to 0:22: `model`, `shop` |',
-      // 42.0 s is 0:42, as a player shows it.
-      '| The turn | 1 or 2 `teach` | 0:42 to 0:59: `fix`, `server` |',
-      '| Subscribe | `subscribe` | 0:59 to 1:01: `ask` | The channel\'s line, word for word. It starts between 0:40 and 1:05; aim for 0:50 to 1:00, right after the fix is shown |',
-      '| Follow the example | 4 or 5 `teach` | 1:34 to 2:07: `list`, `tool`, `request`, `consent` |',
-      '| Why | `why` | 2:17 to 2:21: `why` | The hook, asked back: 40 to 80 characters |',
-      '| Outro | `outro` | 2:39 to 2:45: `outro` | The ask, the next video, then subscribe: spoken for 5.8 to 6.9 s |',
+      '| Hook | `hook` | 0:00 to 0:06: `hook` | The question and the hook line: 95 to 143 characters |',
+      '| Start | 1 or 2 `teach` | 0:07 to 0:20: `model`, `shop` |',
+      // 38.4 s is 0:38, as a player shows it.
+      '| The turn | 1 or 2 `teach` | 0:38 to 0:54: `fix`, `server` |',
+      '| Subscribe | `subscribe` | 0:54 to 0:56: `ask` | The channel\'s line, word for word. It starts between 0:40 and 1:05; aim for 0:50 to 1:00, right after the fix is shown |',
+      '| Follow the example | 4 or 5 `teach` | 1:26 to 1:56: `list`, `tool`, `request`, `consent` |',
+      '| Why | `why` | 2:05 to 2:09: `why` | The hook, asked back: 40 to 80 characters |',
+      '| Outro | `outro` | 2:25 to 2:31: `outro` | The ask, the next video, then subscribe: spoken for 5.8 to 6.9 s as recorded, about 5.3 to 6.3 s as heard |',
     ]) {
       expect(guide, row).toContain(row);
     }
     // Each scene of video 1 with its characters and its start, as the template's table of video 1 has them.
     const {scenes} = video1Estimate(LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE);
     expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2252);
-    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.7'], ['ask', 34, '0:59.5'], ['rehook', 136, '1:24.9'], ['why', 58, '2:17.3'], ['outro', 95, '2:39.0']] as const) {
+    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.0'], ['ask', 34, '0:54.3'], ['rehook', 136, '1:17.5'], ['why', 58, '2:05.4'], ['outro', 95, '2:25.2']] as const) {
       const entry = GUIDE3_FLOW.find((scene) => scene.id === id)!;
       expect(guide, id).toContain(`| ${entry.says} | ${characters} | ${start} |`);
     }
@@ -128,11 +134,11 @@ describe('short3Guide', () => {
     expect(ask).toBeLessThanOrEqual(GUIDE3_SUBSCRIBE_AIM.max);
     // The hook: the template's fewest characters, and the most the hook's time allows at the voice's pace; video 1's in between.
     expect(GUIDE3_HOOK_MIN_CHARS).toBe(95);
-    expect(guide).toContain('| The hook | 95 to 130 characters, the question and the hook line: at most 9.2 s |');
-    expect(guide).toContain('The hook is 95 to 130 characters, the question and the hook line');
+    expect(guide).toContain('| The hook | 95 to 143 characters, the question and the hook line: at most 9.2 s |');
+    expect(guide).toContain('The hook is 95 to 143 characters, the question and the hook line');
     const hook = Array.from(GUIDE3_SERIES.hook).length;
     expect(hook).toBeGreaterThanOrEqual(GUIDE3_HOOK_MIN_CHARS);
-    expect(hook).toBeLessThanOrEqual(130);
+    expect(hook).toBeLessThanOrEqual(143);
   });
 
   it('gives what validate checks, at the levels it checks them, with the numbers its rules hold', () => {
@@ -144,7 +150,7 @@ describe('short3Guide', () => {
       '| The question does not open with "Why" (English) | error, a warning once voiced |',
       '| The question does not open with "How" (English) | warning |',
       `| The question has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} (a warning once voiced) |`,
-      `| The hook is estimated at ${hookSeconds} s or less: about 130 characters in English | warning |`,
+      `| The hook is estimated at ${hookSeconds} s or less: about 143 characters in English | warning |`,
       `| The written hook line (\`hook\`) shares a word with the spoken question and has at most ${writtenHookWords} words | warning |`,
       '| No `agenda` scene | error, a warning once voiced |',
       '| A `why` scene, right before the recap | error, a warning once voiced |',
@@ -154,7 +160,7 @@ describe('short3Guide', () => {
       `| No sentence over ${sentenceWords} words, past the hook (English) | warning |`,
       '| The subscribe scene says `brand.subscribeLine` word for word (English) | error, a warning once voiced |',
       `| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max} (a warning once voiced) |`,
-      `| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |`,
+      `| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s, at the pace its voice records at (before its tempo) | warning |`,
       '| The outro opens with `brand.outroAsk`, word for word: "Want to know?" (English) | error, a warning once voiced |',
       '| Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson\'s title]."; not "Next episode:" (English) | error, a warning once voiced |',
       '| What comes next is what `content/lessons.json` has next: "Next video:" after a video of a lesson but its last; after the last, "Next lesson:" and the next lesson\'s title, in any case (English) | error, a warning once voiced |',
@@ -191,9 +197,23 @@ describe('short3Guide', () => {
     expect(guide).not.toMatch(/AgentChains|Agent Chains|AkhilReddyDanda/);
   });
 
-  it("gives the topics the outro can name: the line with them is inside the window validate holds it to, at the voice's pace, and the longest validate takes is the longest that is", () => {
+  it("is written for the channel's English voice as config/channel.json has it: its pace as recorded, and the tempo it is played at", () => {
+    // The shipped config, not the test channel: the guide is written for the owner's voice.
+    const {voice} = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {voice: {voices: Record<'en' | 'hi' | 'te', {pace?: number; tempo?: number}>}};
+    expect({pace: voice.voices.en.pace ?? 1, tempo: voice.voices.en.tempo ?? 1}, "voice.voices.en's pace or tempo changed: set GUIDE3_VOICE in src/llm/guide3.ts to them, then run npm run guide").toEqual(GUIDE3_VOICE);
+    expect(GUIDE3_VOICE).toEqual({pace: 0.9, tempo: 1.1});
+    expect(GUIDE3_PACE).toBe(0.99);
+    // Hindi and Telugu are played as recorded.
+    expect([voice.voices.hi.tempo, voice.voices.te.tempo]).toEqual([undefined, undefined]);
+    expect(guide).toContain('It speaks at a pace of 0.9 as recorded, and is played a tenth faster, at a tempo of 1.1');
+    expect(guide).toContain('so it is heard at 0.99: about 15.6 characters a second');
+  });
+
+  it("gives the topics the outro can name: the line with them is inside the window validate holds it to, at the pace the voice records at, and the longest validate takes is the longest that is", () => {
+    // The voice as heard, played at its tempo: the window is held at the pace it records at, whatever the tempo.
     const pace = (): number => GUIDE3_PACE;
-    const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
+    const voiceTempo = (): number => GUIDE3_VOICE.tempo;
+    const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_VOICE.pace;
     const topics = outroTopics(rate);
     // "Next lesson:" is a character longer than "Next video:", so it names a character fewer.
     expect(topics).toEqual({video: {least: 7, most: 23}, lesson: {least: 6, most: 22}});
@@ -204,17 +224,17 @@ describe('short3Guide', () => {
       const board = remade();
       const at = board.scenes.findIndex((scene) => scene.role === 'outro');
       board.scenes[at]!.narration.en = `{next}${outroLine(GUIDE3_CHANNEL, `Next ${next}: ${'t'.repeat(count)}.`)}`;
-      return validateStoryboard(board, {format: 'short3', pace, series: GUIDE3_CHANNEL}).issues.filter((issue) => issue.path === `scenes[${at}].narration.en`).map((issue) => issue.message);
+      return validateStoryboard(board, {format: 'short3', pace, voiceTempo, series: GUIDE3_CHANNEL}).issues.filter((issue) => issue.path === `scenes[${at}].narration.en`).map((issue) => issue.message);
     };
     for (const next of ['video', 'lesson'] as const) {
       const {least, most} = topics[next];
       expect(outroWith(least, next), `${next}: ${least}`).toEqual([]);
       expect(outroWith(most, next), `${next}: ${most}`).toEqual([]);
       // One character fewer is said in less than the window, and one more in more than it, which is where validate stops taking the topic.
-      expect(outroWith(least - 1, next), `${next}: ${least - 1}`).toEqual([expect.stringMatching(/^the outro is spoken in 5\.7s .* Add about 2 characters\.$/)]);
+      expect(outroWith(least - 1, next), `${next}: ${least - 1}`).toEqual([expect.stringMatching(/^the outro is spoken in 5\.2s \(estimated at its voice's pace of 0\.99\), 5\.7s at the pace its voice records at .* Add about 2 characters\.$/)]);
       expect(outroWith(most + 1, next), `${next}: ${most + 1}`).toEqual([
         expect.stringMatching(new RegExp(`^the outro names the next ${next} in ${most + 1} characters .* the series names it in ${most} or fewer`)),
-        expect.stringMatching(/^the outro is spoken in 7\.0s/),
+        expect.stringMatching(/^the outro is spoken in 6\.3s \(estimated at its voice's pace of 0\.99\), 7\.0s at the pace its voice records at/),
       ]);
     }
   });

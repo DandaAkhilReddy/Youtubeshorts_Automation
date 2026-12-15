@@ -26,8 +26,8 @@ import {
   type SceneRole,
   type SceneV2,
 } from '../core/storyboard';
-import {ESTIMATED_PAUSE_S} from '../core/timing';
-import {SHORT3_RULES, outroClose, outroLine} from '../core/validate';
+import {ESTIMATED_PAUSE_S, playedPace} from '../core/timing';
+import {SHORT3_RULES, narrationCharsAt, outroClose, outroLine} from '../core/validate';
 
 type Json = Record<string, unknown>;
 const json = (schema: z.ZodType): Json => z.toJSONSchema(schema) as Json;
@@ -38,8 +38,14 @@ const num = (value: unknown, what: string): number => {
   return value;
 };
 
-/** The pace the 3-minute budget is written for: the channel's recorded voice reads at nine tenths of the language's rate. */
-export const GUIDE3_PACE = 0.9;
+/**
+ * The voice the 3-minute budget is written for, as config/channel.json has the channel's English voice: it speaks at
+ * nine tenths of the language's rate as recorded (`pace`), and is played a tenth faster (`tempo`), its pitch kept.
+ */
+export const GUIDE3_VOICE = {pace: 0.9, tempo: 1.1} as const;
+
+/** The pace the 3-minute budget is written for: that voice as it is heard, its pace times its tempo (0.99). */
+export const GUIDE3_PACE = playedPace(GUIDE3_VOICE.pace, GUIDE3_VOICE.tempo);
 
 /**
  * The hook of video 1 remade (tests/fixtures/shorts3/the-template.json): the question built on its words, a step on
@@ -308,10 +314,16 @@ export function video1Estimate(rate: number): {
 export function short3Guide(): string {
   const format = FORMATS.short3;
   if (format.length.kind !== 'fitted') throw new Error('The 3-minute guide is written for a format that fits its narration');
-  const {narrationChars, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
+  const {narrationChars: asRecorded, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
   const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds, outroTopicChars} = SHORT3_RULES.series;
+  // Everything a viewer lives through is timed at the voice as it is heard; the budget grows with its tempo.
   const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
-  const topics = outroTopics(rate);
+  const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo);
+  // The outro's window bounds the series' line at the pace the voice records at, whatever its tempo.
+  const recordedRate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_VOICE.pace;
+  const topics = outroTopics(recordedRate);
+  /** The outro's window as heard at the voice's tempo, to a tenth of a second. */
+  const heard = (seconds: number): string => (Math.round((seconds / GUIDE3_VOICE.tempo) * 10) / 10).toFixed(1);
   const at = (seconds: number): number => Math.round((seconds * rate) / 10) * 10;
   const hookMost = Math.floor(hookSeconds * rate);
   const {spokenName, hookLine, subscribeLine, outroAsk} = GUIDE3_CHANNEL;
@@ -325,7 +337,7 @@ export function short3Guide(): string {
     Why: `: ${whyChars.min} to ${whyChars.max} characters`,
     Recap: `: ${recapChars.min} to ${recapChars.max} characters`,
     Next: `: ${nextChars.warning.min} to ${nextChars.warning.max} characters`,
-    Outro: `: spoken for ${outroSeconds.min} to ${outroSeconds.max} s`,
+    Outro: `: spoken for ${outroSeconds.min} to ${outroSeconds.max} s as recorded, about ${heard(outroSeconds.min)} to ${heard(outroSeconds.max)} s as heard`,
   };
   const beats = video1Beats(rate).map(
     (beat) => `| ${beat.beat} | ${beat.scenes} | ${shown(beat.start)} to ${shown(beat.end)}: ${beat.ids.map((id) => `\`${id}\``).join(', ')} | ${beat.does}${held[beat.beat] ?? ''} |`,
@@ -350,7 +362,7 @@ Every 3-minute Short follows one template, the owner's of 14 December 2026: **on
 
 The models:
 
-- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template. It validates with no error and no warning, and its layout has nothing to say. Section 4 quotes it scene by scene.
+- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template. It validates with no error and no warning for a voice played as recorded, and its layout has nothing to say. Section 4 quotes it scene by scene. It was written before the voice was played faster: at ${narrationCharsAt(1).min.toLocaleString('en')} to ${narrationCharsAt(1).max.toLocaleString('en')} characters, the budget of a voice played as recorded, it is a little short for the voice as it is heard now (section 10), and a new video says about a tenth more.
 - \`tests/fixtures/shorts3/every-picture.json\` (every picture, no warning) and \`tests/fixtures/shorts3/load-balancing.json\`: models of the pictures and the budget. Both are older than the template, as are the three videos handed over on 13 December in \`content/shorts3\`: their agenda, their spoken part numbers and their counted recap are what the template removed.
 
 ## 1. What is different
@@ -605,7 +617,7 @@ After the last video of a lesson it names the next lesson instead: "${outroLine(
 - **"${close}"**, word for word, with the channel's name as the voice says it, \`brand.spokenName\`: "${spokenName}", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
-It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the voice's pace, over the full subscribe card: the line with a topic of ${topics.video.least} to ${topics.video.most} characters, or ${topics.lesson.least} to ${topics.lesson.most} after "Next lesson:". Video 1: "${GUIDE3_SERIES.outro}"
+It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the pace the voice records at, about ${heard(outroSeconds.min)} to ${heard(outroSeconds.max)} s as it is heard at its tempo of ${GUIDE3_VOICE.tempo}, over the full subscribe card: the line with a topic of ${topics.video.least} to ${topics.video.most} characters, or ${topics.lesson.least} to ${topics.lesson.most} after "Next lesson:". The line is the series' own words, which no tempo makes longer or shorter, so \`validate\` holds it at the pace the voice records at and it takes the same topics at any tempo. Video 1: "${GUIDE3_SERIES.outro}"
 
 ### 8.6 The lines of the series
 
@@ -683,7 +695,7 @@ In Hindi and Telugu the narrator says the hook line, the subscribe line and the 
 | It names a topic of at most ${outroTopicChars.video} characters after "Next video:", and of at most ${outroTopicChars.lesson} after "Next lesson:" (English) | error, a warning once voiced |
 | The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error, a warning once voiced |
 | It ends on "${close}", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |
-| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |
+| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s, at the pace its voice records at (before its tempo) | warning |
 
 The words a hook and a why scene are compared by are the ones that say what a text is about: words of three letters or more that are not small words (a, the, your, can, how, never and the like), with "-s", "-es", "-ed" and "-ing" taken off.
 
@@ -697,7 +709,9 @@ The scenes are shared by every language. So where any language of a storyboard i
 
 ## 10. The budget
 
-The numbers are for the channel's recorded English voice, which reads about ${rate.toFixed(1)} characters a second (pace ${GUIDE3_PACE}), with ${ESTIMATED_PAUSE_S} s between scenes. They are estimates: the real length is known only from the take.
+The numbers are for the channel's English voice. It speaks at a pace of ${GUIDE3_VOICE.pace} as recorded, and is played a tenth faster, at a tempo of ${GUIDE3_VOICE.tempo} (\`tempo\` in \`config/channel.json\`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at ${GUIDE3_PACE}: about ${rate.toFixed(1)} characters a second, with ${ESTIMATED_PAUSE_S} s between scenes. Every time below is a time of the video, at that pace; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take.
+
+The budget of characters stands for a length of video, and a voice played faster says more in the same time. It is ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} for a voice played as recorded, and that times the tempo, rounded inwards to ${asRecorded.step}, for one played faster: ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} at ${GUIDE3_VOICE.tempo}, so that a video keeps its length of about 2:40 to 2:55.
 
 | What | Limit |
 |---|---|
@@ -710,7 +724,7 @@ The numbers are for the channel's recorded English voice, which reads about ${ra
 | The why scene | ${whyChars.min} to ${whyChars.max} characters |
 | The recap | ${recapChars.min} to ${recapChars.max} characters |
 | The next scene | ${nextChars.warning.min} to ${nextChars.warning.max} characters |
-| The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * rate)} characters; ${outroSeconds.min} to ${outroSeconds.max} s in a series |
+| The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * rate)} characters; in a series, ${outroSeconds.min} to ${outroSeconds.max} s at the pace the voice records at (about ${heard(outroSeconds.min)} to ${heard(outroSeconds.max)} s as heard) |
 | The topic the outro names | at most ${outroTopicChars.video} characters after "Next video:", ${outroTopicChars.lesson} after "Next lesson:" |
 | Any sentence | at most ${sentenceWords} words |
 | The picture stands without a step | never over ${still.errorSeconds} s (an error); ${still.warningSeconds} to ${still.errorSeconds} s is a warning |
