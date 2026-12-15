@@ -672,7 +672,10 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
     // On until the outro's subscribe card comes over the stage, on the outro's first word.
     const to = outro >= 0 ? scenes[outro]!.from + scenes[outro]!.speechStart : end(next);
     const span = spokenSpan(next);
-    notes.push({kind: 'next', size: 'headline', from: scenes[next]!.from, to, words: inFrames(writeAlong(asks.text, timing.scenes[next]!.words, {from: Math.min(span.to, asks.frame / FPS), to: span.to}))});
+    // From its cue on. The cue is a whole frame, its word a time of the take: the frame it is rounded to can come up to
+    // half a frame after the word starts, and the word its cue is on is still said from there.
+    const cued = (asks.frame - 0.5) / FPS;
+    notes.push({kind: 'next', size: 'headline', from: scenes[next]!.from, to, words: inFrames(writeAlong(asks.text, timing.scenes[next]!.words, {from: Math.min(span.to, cued), to: span.to}))});
   }
   return notes;
 }

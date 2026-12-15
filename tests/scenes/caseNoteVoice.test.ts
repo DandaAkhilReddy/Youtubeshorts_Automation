@@ -364,3 +364,29 @@ describe('the case notes of a lesson', () => {
     expect(notesOf(heard.video).slice(0, 2)).toEqual(notesOf(atTempo.video).slice(0, 2));
   });
 });
+
+describe('the next case cued on the word it starts with', () => {
+  it('writes that word as it is said, though the take says it a little before the frame its cue is drawn on', () => {
+    // Video 1 cues its next case on "Where", the question's first word. A take as played says a word at any time, and the
+    // cue is drawn on the frame nearest to it: here "Where" is said a millisecond before that frame.
+    const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    const timing = estimateTiming(board, 'en', VOICE_D);
+    const next = endingFrom(board)!;
+    const scene = timing.scenes[next]!;
+    const where = scene.words.find((word) => word.text === 'Where')!;
+    expect(scene.cueTimes['go']).toBe(where.start);
+    const shift = (Math.ceil(where.start * FPS) + 1) / FPS - 0.001 - where.start;
+    const moved = (seconds: number): number => seconds + shift;
+    const played: VoiceTiming = {
+      ...timing,
+      scenes: timing.scenes.map((each, index) =>
+        index !== next ? each : {...each, start: moved(each.start), end: moved(each.end), cueTimes: Object.fromEntries(Object.entries(each.cueTimes).map(([id, at]) => [id, moved(at)])), words: each.words.map((word) => ({...word, start: moved(word.start), end: moved(word.end)}))},
+      ),
+    };
+    const said = moved(where.start);
+    expect(framesFromSeconds(said) / FPS).toBeGreaterThan(said);
+    const note = notesOf(resolveStoryboard(board, played, {brand: BRAND})).find((each) => each.kind === 'next')!;
+    expect(note.words.map((word) => word.text)).toEqual(['Where', 'did', 'the', 'time', 'go?']);
+    expect([0, 1, 4].map((k) => note.words[k]!.frame)).toEqual(['where', 'did', 'go'].map((word) => saidAt(board, played, 'next', word)));
+  });
+});
