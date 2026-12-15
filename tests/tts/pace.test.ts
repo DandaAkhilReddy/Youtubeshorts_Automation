@@ -387,10 +387,15 @@ describe('measuring a voice from takes recorded with delivery tags', () => {
    * A take of the sample with tags in two of its scenes, as a paid run would leave it: every spoken character at a pace
    * of 0.94, the letters of a tag in no time, and each pause tag the seconds the estimate gives it, on its letters.
    */
-  function recordTagged(cacheDir: string): string {
+  function recordTagged(cacheDir: string, edges = false): string {
     const storyboard = sample();
     storyboard.scenes[0]!.narration.en = `[curious] ${storyboard.scenes[0]!.narration.en.replace('Then it goes viral.', '[pause] Then it goes viral.')}`;
     storyboard.scenes[1]!.narration.en = `${storyboard.scenes[1]!.narration.en} [long pause]`;
+    // A pause before the first word and one after the last, outside the speech a take is measured over.
+    if (edges) {
+      storyboard.scenes[0]!.narration.en = `[pause] ${storyboard.scenes[0]!.narration.en}`;
+      storyboard.scenes.at(-1)!.narration.en = `${storyboard.scenes.at(-1)!.narration.en} [long pause]`;
+    }
     const script = buildNarrationScript(storyboard, 'en');
     const perChar = 1 / (LANGUAGE_INFO.en.charsPerSecond * 0.94);
     const characters = Array.from(script.text);
@@ -436,5 +441,17 @@ describe('measuring a voice from takes recorded with delivery tags', () => {
     const [measured] = measurePaces(cacheDir);
     expect(measured!.voiceId).toBe('voice-tagged');
     expect(measured!.pace).toBeCloseTo(0.94, 2);
+  });
+
+  it('takes out only the pauses of the tags within its speech: none before its first word or after its last', () => {
+    const cacheDir = fs.mkdtempSync(path.join(tmp, 'tagged-edges-'));
+    const folder = recordTagged(cacheDir, true);
+    const request = JSON.parse(fs.readFileSync(path.join(folder, 'request.json'), 'utf8')) as TtsRequest;
+    expect(request.text.startsWith('[pause] [curious] ')).toBe(true);
+    expect(request.text.endsWith(' [long pause]')).toBe(true);
+    const speech = takeSpeech(request.text, JSON.parse(fs.readFileSync(path.join(folder, 'alignment.json'), 'utf8')))!;
+    // The take is measured from its first spoken character to its last letter, which those two pauses are outside.
+    expect(speech.pauseSeconds).toBeCloseTo(1.6, 9);
+    expect(measurePaces(cacheDir)[0]!.pace).toBeCloseTo(0.94, 2);
   });
 });

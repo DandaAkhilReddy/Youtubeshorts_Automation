@@ -8,14 +8,14 @@
  * at. It is measured the way the validator estimates a narration: spoken
  * characters, scene breaks and delivery tags left out, over the seconds of
  * speech less the pause the estimate allows between scenes and the pauses it
- * gives the take's pause tags ([pause], [long pause]: `DELIVERY_TAGS` in
- * src/core/narration.ts). A voice given its measured pace in
+ * gives the take's pause tags within that speech ([pause], [long pause]:
+ * `DELIVERY_TAGS` in src/core/narration.ts). A voice given its measured pace in
  * config/channel.json is then estimated at about the length its takes have.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {LANGUAGE_INFO, isLanguage, type Language} from '../core/languages';
-import {codePointLength, parseNarration, pauseSecondsOf} from '../core/narration';
+import {codePointLength, parseNarration, tagPauses} from '../core/narration';
 import {ESTIMATED_PAUSE_S, playedPace} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import type {Alignment} from './elevenlabs';
@@ -28,7 +28,10 @@ export type TakeSpeech = {
   scenes: number;
   /** From the first spoken character to the end of the last letter, the pauses between scenes and of the pause tags included. */
   seconds: number;
-  /** The seconds the estimate gives the pause tags of the text it was recorded from: none for a take recorded without any. */
+  /**
+   * The seconds the estimate gives the pause tags of the text it was recorded from that are within `seconds`: none for a
+   * take recorded without any, and none for a tag before its first word or after its last, which are outside it.
+   */
   pauseSeconds: number;
 };
 
@@ -53,7 +56,8 @@ function tagMask(characters: readonly string[]): boolean[] {
  * The speech in one take: the text it was recorded from, and the voice model's alignment of it. Null when the
  * alignment has no spoken character or does not hang together. A delivery tag is no speech: its characters are not
  * counted, a take that opens on one starts with the word after it, and the pauses its pause tags were given are told
- * apart (`pauseSeconds`), as the estimate adds them.
+ * apart (`pauseSeconds`), as the estimate adds them: those within a scene, and those before or after one that fall
+ * between two scenes, but not one before the take's first word or after its last, which its seconds leave out.
  */
 export function takeSpeech(text: string, alignment: Alignment): TakeSpeech | null {
   const {characters, starts, ends} = alignment;
@@ -65,13 +69,17 @@ export function takeSpeech(text: string, alignment: Alignment): TakeSpeech | nul
   if (first < 0 || last < first) return null;
   const seconds = ends[last]! - starts[first]!;
   if (!(seconds > 0)) return null;
-  // Each scene's text as it was sent, its tags in it: what of it is spoken, and the pauses its tags ask for.
+  // Each scene's text as it was sent, its tags in it: what of it is spoken, and the pauses its tags ask for within the
+  // speech measured, from the first spoken character to the last letter.
   const scenes = text.split(SCENE_SEPARATOR).map(parseNarration);
   return {
     characters: scenes.reduce((sum, scene) => sum + codePointLength(scene.text), 0),
     scenes: scenes.length,
     seconds,
-    pauseSeconds: scenes.reduce((sum, scene) => sum + scene.tags.reduce((total, each) => total + pauseSecondsOf(each.name), 0), 0),
+    pauseSeconds: scenes.reduce((sum, scene, index) => {
+      const {before, within, after} = tagPauses(scene);
+      return sum + within + (index > 0 ? before : 0) + (index < scenes.length - 1 ? after : 0);
+    }, 0),
   };
 }
 
