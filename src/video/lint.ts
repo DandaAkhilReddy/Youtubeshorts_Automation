@@ -30,7 +30,7 @@ import {
   type ResolvedVisual,
 } from '../core/resolve';
 import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
-import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
+import {estimateTiming, type PacingOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
@@ -847,9 +847,10 @@ export type LintOptions = {
   stage?: Rect;
   /**
    * Without `timing`: the pace of the voice that reads each language (src/core/timing.ts), which its estimated
-   * timing goes by. Without it every voice speaks at its language's rate.
+   * timing goes by, and in a 3-minute Short's ending the pace it is heard at there when the ending is played at a tempo
+   * of its own (`Pacing`). Without it every voice speaks at its language's rate.
    */
-  pace?: PaceOf;
+  pace?: PacingOf;
   /**
    * The tempo the video is drawn at (`tempoOf` in theme.ts, for the channel's look and the storyboard's format):
    * the scenes are played through at it, as the renderer plays them. Without it, the steady tempo of a 59-second

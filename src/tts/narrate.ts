@@ -13,13 +13,13 @@ import {shortestLength} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {codePointLength} from '../core/narration';
 import type {AnyStoryboard} from '../core/storyboard';
-import {formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
+import {endingFrom, formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import {PATHS} from '../pipeline/paths';
 import {narrationRequest} from './cache';
 import {creditStatus, findCachedTake, synthesize, takeCacheKey, type TtsRequest, type TtsTake} from './elevenlabs';
 import {PersonaError, storyboardNarrator} from './persona';
-import {playTake} from './played';
+import {playNarration} from './played';
 import {buildNarrationScript, timingFromAlignment} from './take';
 
 export type NarrationResult = {
@@ -47,7 +47,14 @@ export type NarrationResult = {
      * the reports written before voices had a tempo.
      */
     voiceTempo?: number;
-    /** Length of speech in the take as played (at `voiceTempo`), before the timeline's own fit, in seconds. */
+    /**
+     * The tempo the ending of a 3-minute Short, its next scene and outro, was played at, when it was another than
+     * `voiceTempo` (`endingTempo` in config/channel.json): the take was cut in the pause before the ending, each side
+     * played at its own tempo (src/tts/played.ts), and every time below is of the take so played. Left out when the
+     * whole take is played at one tempo, as in the reports written before endings had a tempo of their own.
+     */
+    endingTempo?: number;
+    /** Length of speech in the take as played (at `voiceTempo`, and its ending at `endingTempo`), before the timeline's own fit, in seconds. */
     rawSpeechSeconds: number;
     /** Spoken characters (delivery tags left out) per second heard in the take as played. `yts pace` measures a voice's pace as recorded, from the takes themselves. */
     charsPerSecond: number;
@@ -145,8 +152,10 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
   // The request, and so the take and the key it is kept under, are the same whatever tempo the voice is played at.
   const request = narrationRequest(script.text, language, narrator, config);
   const take = await synthesizeWithBudget(service, request, cacheDir, characters, options.cachedOnly ?? false);
-  // From here on, the take as the video plays it: stretched to the voice's tempo, and its alignment with it.
-  const played = await playTake(take, narrator.tempo, options.tempoCacheDir ?? PATHS.tempoCache);
+  // From here on, the take as the video plays it: stretched to the voice's tempo, a 3-minute Short's ending to the
+  // ending's when it has one of its own, and its alignment with it.
+  const ending = endingFrom(storyboard);
+  const played = await playNarration(take, script, {tempo: narrator.tempo, ...(ending !== null ? {ending: {tempo: narrator.endingTempo, scene: ending}} : {})}, options.tempoCacheDir ?? PATHS.tempoCache);
   const samples = played.samples;
   const takeSeconds = samples.length / SAMPLE_RATE;
 
@@ -201,6 +210,7 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
       cached: take.cached,
       // Said only when it is not 1, so that a voice played as recorded is reported exactly as before there were tempos.
       ...(played.tempo !== 1 ? {voiceTempo: played.tempo} : {}),
+      ...(played.ending !== undefined ? {endingTempo: played.ending.tempo} : {}),
       rawSpeechSeconds: fitted.rawSpeechSeconds,
       charsPerSecond: script.scenes.reduce((sum, scene) => sum + codePointLength(scene.parsed.text), 0) / fitted.rawSpeechSeconds,
       tempo: fitted.timeline.tempo,

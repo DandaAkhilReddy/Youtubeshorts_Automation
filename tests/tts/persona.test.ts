@@ -109,9 +109,10 @@ describe('config: voice.personas and voice.rotation', () => {
         style: '',
         voice: {id: base.voice.voices[language].id, name: base.voice.voices[language].name, clone: base.voice.voices[language].clone === true},
         pace: base.voice.voices[language].pace ?? 1,
-        // Played as recorded: a config written before there were tempos has none.
+        // Played as recorded: a config written before there were tempos has none, nor an ending tempo.
         recordedPace: base.voice.voices[language].pace ?? 1,
         tempo: 1,
+        endingTempo: 1,
         settings: {stability: base.voice.stability, similarityBoost: base.voice.similarityBoost},
       });
     }
@@ -271,6 +272,7 @@ describe('narrators', () => {
       pace: 1,
       recordedPace: 1,
       tempo: 1,
+      endingTempo: 1,
       settings: {stability: 0.35, similarityBoost: base.voice.similarityBoost},
     });
     expect(narratorFor(config, 'roast', 'hi').settings).toEqual({stability: base.voice.stability, similarityBoost: 0.9});

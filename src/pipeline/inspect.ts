@@ -17,9 +17,9 @@ import type {FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardV2Schema, type AnyStoryboard, type Storyboard, type StoryboardOf} from '../core/storyboard';
-import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type TempoOf, type VoiceTiming} from '../core/timing';
+import {endingFrom, endingPace, estimateSpeechSeconds, estimateTiming, formatOf, pacingAt, teachingPace, type PaceOf, type Pacing, type PacingOf, type TempoOf, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type ComesNextOf, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
-import {paceOf, voiceTempoOf, withPersonaProblems} from '../tts/persona';
+import {endingTempoOf, paceOf, pacingOf, voiceTempoOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
@@ -37,7 +37,9 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, load
  * heard, at the voice's tempo; `voiceTempo` is that tempo (`TempoOf`), which the budget of a 3-minute Short and the
  * outro's window go by (src/core/validate.ts). The two describe one voice, so a caller names both, from the same
  * config, or neither, and then both are the channel's (`channelVoiceTempo`): `VoiceOptions` refuses either one alone,
- * which would hold a voice played faster to the budget of one played as recorded.
+ * which would hold a voice played faster to the budget of one played as recorded. `endingTempo`, the tempo of a
+ * 3-minute Short's ending, goes with them: named with them, or the voice's tempo when they are named without it, and
+ * the channel's (`channelEndingTempo`) when none is named.
  *
  * `voiced` says which narrations are voiced already, which the length estimate is not for (src/core/validate.ts).
  * Without it, those the records of their video count (`voicedNarrations`), so that no caller refuses a published
@@ -72,7 +74,7 @@ export type InspectOptions<F extends FormatId = 'short59'> = {
  * The voice a storyboard is checked for: its pace as heard and the tempo it is played at, named together or not at
  * all (`InspectOptions`). Neither: the channel's, from config/channel.json.
  */
-export type VoiceOptions = {pace?: undefined; voiceTempo?: undefined} | {pace: PaceOf; voiceTempo: TempoOf};
+export type VoiceOptions = {pace?: undefined; voiceTempo?: undefined; endingTempo?: undefined} | {pace: PaceOf; voiceTempo: TempoOf; endingTempo?: TempoOf};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
@@ -99,6 +101,26 @@ export const channelPace = (): PaceOf => paceOf(loadConfig());
  * narrator the storyboard names (`voiceTempoOf` in src/tts/persona.ts), 1 for a voice played as recorded.
  */
 export const channelVoiceTempo = (): TempoOf => voiceTempoOf(loadConfig());
+
+/**
+ * The tempo the ending of each language of a 3-minute Short, its next scene and outro, is played at, as
+ * config/channel.json has it now (`endingTempoOf` in src/tts/persona.ts): the voice's `endingTempo`, or its tempo.
+ */
+export const channelEndingTempo = (): TempoOf => endingTempoOf(loadConfig());
+
+/**
+ * How each language of a storyboard is heard, scene by scene, as config/channel.json has it now (`pacingOf` in
+ * src/tts/persona.ts): the voice's pace as heard, and in a 3-minute Short's ending, at its ending's tempo.
+ */
+export const channelPacing = (): PacingOf => pacingOf(loadConfig());
+
+/** The pacing of a voice named by its pace as heard, its tempo and its ending's tempo, the voice's tempo without one. */
+const pacingFrom =
+  (pace: PaceOf, voiceTempo: TempoOf, endingTempo: TempoOf | undefined): PacingOf =>
+  (storyboard, language) => {
+    const tempo = voiceTempo(storyboard, language);
+    return pacingAt(pace(storyboard, language), tempo, endingTempo?.(storyboard, language) ?? tempo);
+  };
 
 /**
  * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
@@ -222,18 +244,20 @@ export type Inspection<S extends AnyStoryboard = Storyboard> = {
  * It is reported, not refused, and it is not ready for the daily job.
  */
 export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown, languages: readonly Language[], options: InspectOptions<F> = {}): Inspection<StoryboardOf<F>> {
-  // One voice: the pace and the tempo a caller names together, or the channel's both.
+  // One voice: the pace and the tempo a caller names together, with its ending's tempo or not, or the channel's all three.
+  const named = options.pace !== undefined;
   const pace = options.pace ?? channelPace();
   const voiceTempo = options.voiceTempo ?? channelVoiceTempo();
+  const endingTempo = named ? options.endingTempo : channelEndingTempo();
   // Only a 3-minute Short is held to the series: the check of a 59-second storyboard reads nothing more for it.
   const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
   const previousNext = options.previousNext ?? (options.format === 'short3' ? channelPreviousNext() : undefined);
   const comesNext = options.comesNext ?? (options.format === 'short3' ? channelComesNext() : undefined);
-  const validated = validateStoryboard(input, {pace, voiceTempo, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext, comesNext});
+  const validated = validateStoryboard(input, {pace, voiceTempo, endingTempo, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext, comesNext});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(), pace, tempo: channelTempo(validated.storyboard)})];
+  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(), pace: pacingFrom(pace, voiceTempo, endingTempo), tempo: channelTempo(validated.storyboard)})];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
@@ -253,10 +277,10 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
  * the badge may be), so the take may tell them differently. A new explanation
  * asks nothing new of the author and is not reported; new advice is, alone.
  */
-export function takeOnlyIssues(storyboard: AnyStoryboard, timing: VoiceTiming, options: {stage?: Rect; pace?: PaceOf} = {}): Issue[] {
+export function takeOnlyIssues(storyboard: AnyStoryboard, timing: VoiceTiming, options: {stage?: Rect; pace?: PacingOf} = {}): Issue[] {
   const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;
   const stage = options.stage ?? channelStage();
-  const pace = options.pace ?? channelPace();
+  const pace = options.pace ?? channelPacing();
   // The estimate the author was shown: at the pace of the voice that reads the language.
   const tempo = channelTempo(storyboard);
   const estimated = lintIssues(storyboard, {timing: estimateTiming(storyboard, timing.language, pace(storyboard, timing.language)), stage, tempo});
@@ -352,6 +376,12 @@ export type SavedTiming = {
    * own fit, `narration.tempo` beside it.
    */
   voiceTempo?: number;
+  /**
+   * The tempo that take's ending, a 3-minute Short's next scene and outro, was played at, when it was another than
+   * `voiceTempo` (src/tts/played.ts): every time of the timing from the cut before the ending is at it. Left out when the
+   * whole take was played at one tempo.
+   */
+  endingTempo?: number;
 };
 
 export type PreviewTiming = {
@@ -367,13 +397,21 @@ export type VoiceNow = {
    * voice, the model and every setting), or null when the config cannot voice its narrator.
    */
   takeKey: string | null;
-  /** The pace of that narrator's voice as heard (`narrationPace` in src/tts/persona.ts), which an estimate goes by. */
-  pace: number;
+  /**
+   * The pace of that narrator's voice as heard (`narrationPace` in src/tts/persona.ts), which an estimate goes by, or
+   * its pacing (`narrationPacing`), the pace of a 3-minute Short's ending with it when that is played at a tempo of its own.
+   */
+  pace: Pacing;
   /**
    * The tempo that voice is played at now (`narrationTempo` in src/tts/persona.ts). The take does not change with it, but
    * every time of its timing does. Without it, 1.
    */
   voiceTempo?: number;
+  /**
+   * The tempo the ending of a 3-minute Short is played at now when it is another than `voiceTempo` (`narrationEndingTempo`
+   * in src/tts/persona.ts, for a storyboard that has an ending). Without it, the voice's tempo.
+   */
+  endingTempo?: number;
 };
 
 /**
@@ -388,7 +426,12 @@ export type VoiceNow = {
  * other case the timing is estimated from the text, and the reason says so.
  */
 export function previewTiming(storyboard: AnyStoryboard, language: Language, timingFile: string, voice: VoiceNow): PreviewTiming {
-  const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language, voice.pace), reason: `Estimated from the length of the text${voice.pace === 1 ? '' : ` at the pace of its voice (${voice.pace})`}: ${why}.`});
+  // Only a 3-minute Short has an ending, which may be heard at a pace, and played at a tempo, of its own.
+  const hasEnding = endingFrom(storyboard) !== null;
+  const pace = teachingPace(voice.pace);
+  const ending = hasEnding ? endingPace(voice.pace) : pace;
+  const paced = pace === 1 && ending === 1 ? '' : ` at the pace of its voice (${pace}${ending === pace ? '' : `, ${ending} in its ending`})`;
+  const estimate = (why: string): PreviewTiming => ({timing: estimateTiming(storyboard, language, voice.pace), reason: `Estimated from the length of the text${paced}: ${why}.`});
   if (!fs.existsSync(timingFile)) return estimate(`the ${LANGUAGE_INFO[language].name} narration has not been voiced yet`);
 
   let saved: SavedTiming;
@@ -412,6 +455,10 @@ export function previewTiming(storyboard: AnyStoryboard, language: Language, tim
   const [then, now] = [saved.voiceTempo ?? 1, voice.voiceTempo ?? 1];
   if (then !== now) {
     return estimate(`the saved timing is of the take played at a tempo of ${then}, and its voice is played at ${now} now (produce it again with --cached, which is free, to preview with its timing)`);
+  }
+  const [endedThen, endedNow] = [saved.endingTempo ?? then, voice.endingTempo ?? now];
+  if (hasEnding && endedThen !== endedNow) {
+    return estimate(`the saved timing is of the take with its ending played at a tempo of ${endedThen}, and its ending is played at ${endedNow} now (produce it again with --cached, which is free, to preview with its timing)`);
   }
   return {timing: saved.timing, reason: 'Measured from the recorded voice take of this narration.'};
 }

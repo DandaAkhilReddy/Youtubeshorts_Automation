@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {DURATION_SECONDS, MAX_SCENE_GAP_S, MAX_TEMPO, MAX_VOICE_S, MIN_TAIL_S, VOICE_LEAD_IN_S} from '../../src/core/constants';
 import {LANGUAGES} from '../../src/core/languages';
-import {storyboardSchema} from '../../src/core/storyboard';
-import {NarrationTooLongError, estimateTiming, planTimeline, takeToTimeline, type TakeSegment} from '../../src/core/timing';
+import {storyboardSchema, storyboardV2Schema} from '../../src/core/storyboard';
+import {NarrationTooLongError, estimateSpeechSeconds, estimateTiming, planTimeline, takeToTimeline, type TakeSegment} from '../../src/core/timing';
 
 const sample = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
 
@@ -118,5 +118,40 @@ describe('estimateTiming', () => {
     for (const scene of long.scenes) scene.narration.en = `${scene.narration.en} ${'and more words '.repeat(12)}`;
     const timing = estimateTiming(long, 'en');
     expect(timing.scenes[timing.scenes.length - 1]!.end).toBeLessThanOrEqual(DURATION_SECONDS);
+  });
+});
+
+describe('the estimate of a narration with pause tags', () => {
+  /** A 3-minute Short, laid out as it is spoken with no time shared out between scenes, its scene at `index` written anew. */
+  const long = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
+  const saying = (index: number, narration: string) => {
+    const board = structuredClone(long);
+    board.scenes[index]!.narration.en = narration;
+    return board;
+  };
+  const SCENE = long.scenes[3]!.narration.en;
+
+  it('adds the seconds of each pause tag to the length, and nothing for a tag that only says how to read', () => {
+    const plain = estimateSpeechSeconds(long, 'en');
+    expect(estimateSpeechSeconds(saying(3, `[curious] ${SCENE.replace('Ten thousand', '[thoughtful] Ten thousand')}`), 'en')).toBe(plain);
+    expect(estimateSpeechSeconds(saying(3, SCENE.replace('Ten thousand', '[pause] Ten thousand')), 'en')).toBeCloseTo(plain + 0.5, 9);
+    expect(estimateSpeechSeconds(saying(3, `${SCENE} [long pause]`), 'en')).toBeCloseTo(plain + 1.1, 9);
+    // Before the first word of the narration, or after its last, a pause is cut off with the silence around the take.
+    expect(estimateSpeechSeconds(saying(0, `[pause] ${long.scenes[0]!.narration.en}`), 'en')).toBe(plain);
+    const last = long.scenes.length - 1;
+    expect(estimateSpeechSeconds(saying(last, `${long.scenes[last]!.narration.en} [long pause]`), 'en')).toBe(plain);
+  });
+
+  it('fires a cue after a [pause] later by the pause, and leaves the words before it where they were', () => {
+    const plain = estimateTiming(long, 'en').scenes[3]!;
+    const paused = estimateTiming(saying(3, SCENE.replace('{flood}', '[pause] {flood}')), 'en').scenes[3]!;
+    expect(paused.start).toBeCloseTo(plain.start, 9);
+    expect(paused.cueTimes.viral).toBeCloseTo(plain.cueTimes.viral!, 9);
+    expect(paused.cueTimes.flood! - plain.cueTimes.flood!).toBeCloseTo(0.5, 9);
+    expect(paused.end - plain.end).toBeCloseTo(0.5, 9);
+    // A [long pause] at the end of a scene is the gap after it: the scene ends with its last word, and the next starts later.
+    const ended = estimateTiming(saying(3, `${SCENE} [long pause]`), 'en');
+    expect(ended.scenes[3]!.end).toBeCloseTo(plain.end, 9);
+    expect(ended.scenes[4]!.start - estimateTiming(long, 'en').scenes[4]!.start).toBeCloseTo(1.1, 9);
   });
 });

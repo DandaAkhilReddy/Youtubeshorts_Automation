@@ -1,8 +1,11 @@
 /**
- * A take played in pieces, each at a tempo of its own: the ending of a 3-minute Short, its next scene and its outro,
- * played as recorded after teaching played faster. The take is cut in the pause before the next scene and each side
- * played at its own tempo (src/tts/played.ts, src/audio/stretch.ts), and every time of its alignment is mapped piece by
- * piece. Takes are generated tones with a made-up alignment, as in tempo.test.ts; the voice service is never called.
+ * A voice's ending tempo: the tempo the ending of a 3-minute Short, its next scene and its outro, is played at
+ * (`endingTempo` in config/channel.json), the owner's "voice D" of 15 December 2026: a twentieth faster while it teaches
+ * and as recorded at the end, slow and curious. The take is cut in the pause before the next scene and each side played
+ * at its own tempo (src/tts/played.ts, src/audio/stretch.ts), and every time of its alignment is mapped piece by piece,
+ * so that the cuts, cues, words and captions are all on the take as played. A voice without one, and a 59-second Short,
+ * which has no ending, are played as they were. Takes are generated tones with a made-up alignment, as in
+ * tempo.test.ts; the voice service is never called.
  */
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -10,19 +13,92 @@ import os from 'node:os';
 import path from 'node:path';
 import {afterAll, describe, expect, it} from 'vitest';
 import {decodeTake} from '../../src/audio/assemble';
-import {writeWav} from '../../src/audio/pcm';
+import {readWavMono, writeWav} from '../../src/audio/pcm';
 import {JOIN_FADE_SAMPLES, piecewiseLength, piecesKey, stretchKey, stretchPieces, stretchedLength} from '../../src/audio/stretch';
 import {SAMPLE_RATE} from '../../src/core/constants';
-import {storyboardV2Schema} from '../../src/core/storyboard';
+import {FORMATS} from '../../src/core/format';
+import {storyboardSchema, storyboardV2Schema} from '../../src/core/storyboard';
+import {endingFrom, estimateSpeechSeconds, estimateTiming, videoLengthOf} from '../../src/core/timing';
+import {configSchema, type Config} from '../../src/pipeline/config';
+import {narrationFingerprint, previewTiming, type SavedTiming} from '../../src/pipeline/inspect';
+import {PATHS, outputPaths, storyboardPath} from '../../src/pipeline/paths';
+import {produceShort, type ProduceReport} from '../../src/pipeline/produce';
 import type {Alignment, TtsTake} from '../../src/tts/cache';
+import {narrate, narrationTakeKey, type VoiceService} from '../../src/tts/narrate';
+import {TEMPO_RANGE, describePersonas, endingTempoOf, narrationEndingTempo, narrationPacing, narratorFor} from '../../src/tts/persona';
 import {endingCut, playNarration, playTake, playedAlignment} from '../../src/tts/played';
 import {buildNarrationScript} from '../../src/tts/take';
+import {NARRATION_STATS, TOPIC, fakeStages, sampleStoryboard, scratchProject, testConfig} from '../pipeline/project';
 
 const hasRubberband = spawnSync('ffmpeg', ['-hide_banner', '-h', 'filter=rubberband']).stdout?.toString().includes('rubberband AVOptions') ?? false;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-ending-'));
 afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
 
 const short3 = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
+const sample59 = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
+
+/** The channel the tests are written for, its English voice given a pace, a tempo and an ending tempo when asked. */
+function channelAt(pace: number | undefined, tempo: number | undefined, endingTempo?: number): Config {
+  const config = testConfig();
+  config.voice.voices.en = {...config.voice.voices.en, ...(pace !== undefined ? {pace} : {}), ...(tempo !== undefined ? {tempo} : {}), ...(endingTempo !== undefined ? {endingTempo} : {})};
+  return configSchema.parse(config);
+}
+
+/** What config/channel.json says about a voice section, as `path: message` lines. */
+function problems(voice: Record<string, unknown>): string[] {
+  const config = testConfig();
+  const result = configSchema.safeParse({...config, voice: {...config.voice, ...voice}});
+  return result.success ? [] : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+}
+
+describe('an ending tempo in config/channel.json', () => {
+  const voices = testConfig().voice.voices;
+
+  it('is a tempo, on a voice of voice.voices or of a persona, and the voice\'s own tempo when it is left out', () => {
+    for (const endingTempo of [TEMPO_RANGE.min, 1, 1.05, TEMPO_RANGE.max]) expect(problems({voices: {...voices, en: {...voices.en, endingTempo}}}), `${endingTempo}`).toEqual([]);
+    for (const endingTempo of [0.79, 1.26]) expect(problems({voices: {...voices, en: {...voices.en, endingTempo}}})).toEqual([expect.stringMatching(/^voice\.voices\.en\.endingTempo:/)]);
+    expect(narratorFor(channelAt(0.94, 1.05), 'default', 'en')).toMatchObject({tempo: 1.05, endingTempo: 1.05});
+    expect(narratorFor(channelAt(0.94, 1.05, 1), 'default', 'en')).toMatchObject({pace: 0.987, recordedPace: 0.94, tempo: 1.05, endingTempo: 1});
+    expect(narratorFor(testConfig(), 'default', 'en')).toMatchObject({tempo: 1, endingTempo: 1});
+  });
+
+  it("is followed by a persona's voice without an id, unless it has a tempo of its own; a voice of its own has its own", () => {
+    const config = configSchema.parse({
+      ...testConfig(),
+      voice: {
+        ...testConfig().voice,
+        voices: {...voices, en: {...voices.en, pace: 0.94, tempo: 1.05, endingTempo: 1}},
+        personas: [
+          {id: 'roast', name: 'R', tone: 'roast', voices: {en: {}, hi: {tempo: 1.2}, te: {id: 'v-roast-te', name: 'Teja', tempo: 1.1, endingTempo: 0.95}}},
+          {id: 'quick', name: 'Q', tone: 'teacher', voices: {en: {tempo: 1.1}}},
+        ],
+      },
+    });
+    expect(narratorFor(config, 'roast', 'en')).toMatchObject({tempo: 1.05, endingTempo: 1});
+    expect(narratorFor(config, 'quick', 'en')).toMatchObject({tempo: 1.1, endingTempo: 1.1});
+    expect(narratorFor(config, 'roast', 'hi')).toMatchObject({tempo: 1.2, endingTempo: 1.2});
+    expect(narratorFor(config, 'roast', 'te')).toMatchObject({tempo: 1.1, endingTempo: 0.95});
+    expect(describePersonas(config)).toContain(`  en  ${voices.en.name} (${voices.en.id})  pace 0.94, tempo 1.05, ending at tempo 1, so heard at 0.987 and at 0.94 in the ending`);
+  });
+
+  it('makes the pacing a narration is estimated at: its pace as heard, and in a 3-minute Short\'s ending the pace it is heard at there', () => {
+    const owner = channelAt(0.94, 1.05, 1);
+    expect(narrationEndingTempo(owner, {}, 'en')).toBe(1);
+    expect(endingTempoOf(owner)({}, 'en')).toBe(1);
+    expect(narrationPacing(owner, {}, 'en')).toEqual({pace: 0.987, ending: 0.94});
+    // One tempo throughout is one pace.
+    expect(narrationPacing(channelAt(0.94, 1.05), {}, 'en')).toBe(0.987);
+    expect(narrationPacing(owner, {}, 'hi')).toBe(1);
+    // Only a 3-minute Short has an ending, from its next scene on; a 59-second one is heard at one pace throughout.
+    expect(endingFrom(short3)).toBe(short3.scenes.findIndex((scene) => scene.role === 'next'));
+    expect(endingFrom(sample59)).toBeNull();
+    expect(estimateTiming(sample59, 'en', narrationPacing(owner, sample59, 'en'))).toEqual(estimateTiming(sample59, 'en', 0.987));
+    // The ending heard as recorded is longer than at the voice's tempo, by its characters at the two paces.
+    const ending = short3.scenes.slice(endingFrom(short3)!).reduce((sum, scene) => sum + Array.from(scene.narration.en.replace(/\{[^}]*\}/gu, '')).length, 0);
+    const longer = estimateSpeechSeconds(short3, 'en', {pace: 0.987, ending: 0.94}) - estimateSpeechSeconds(short3, 'en', 0.987);
+    expect(longer).toBeCloseTo(ending / (15.8 * 0.94) - ending / (15.8 * 0.987), 9);
+  });
+});
 
 describe('a take played in pieces', () => {
   it('is exactly as long as its pieces each at its tempo, kept under a name of its own, and the take stretched whole for one piece', () => {
@@ -54,8 +130,7 @@ describe('a take played in pieces', () => {
 describe.skipIf(!hasRubberband)("a narration's take played with its ending at a tempo of its own", () => {
   const script = buildNarrationScript(short3, 'en');
   const characters = Array.from(script.text);
-  /** Where the ending starts: the next scene. */
-  const ending = short3.scenes.findIndex((scene) => scene.role === 'next');
+  const ending = endingFrom(short3)!;
 
   /** A take that says the script at 14.85 characters a second (the owner's voice, as recorded), pausing between scenes: a tone while it speaks. */
   const take = ((): TtsTake => {
@@ -77,6 +152,18 @@ describe.skipIf(!hasRubberband)("a narration's take played with its ending at a 
     const alignment: Alignment = {characters, starts, ends};
     return {audioFile, alignment, creditsCharged: null, requestId: null, cached: true};
   })();
+
+  const service: VoiceService = {
+    findCachedTake: () => take,
+    synthesize: async () => {
+      throw new Error('a test must never record a take');
+    },
+    creditStatus: async () => {
+      throw new Error('a test must never ask for the credit balance');
+    },
+  };
+  const narrated = (config: Config, name: string, storyboard = short3) =>
+    narrate({storyboard, language: 'en', config, outputFile: path.join(tmp, name, 'voice.wav'), cacheDir: path.join(tmp, 'never-recorded'), tempoCacheDir: path.join(tmp, 'tempo-cache'), cachedOnly: true, service});
 
   it('is cut in the pause before the next scene, played at the voice\'s tempo up to it and as recorded after it, its alignment mapped piece by piece', async () => {
     const recorded = await decodeTake(take.audioFile);
@@ -105,4 +192,109 @@ describe.skipIf(!hasRubberband)("a narration's take played with its ending at a 
       expect(whole.alignment).toEqual(playedAlignment(take.alignment, 1.05));
     }
   }, 120_000);
+
+  it("times the teaching at the voice's tempo and the ending as recorded, and says both tempos", async () => {
+    const asRecorded = await narrated(channelAt(0.94, undefined), 'recorded');
+    const owner = await narrated(channelAt(0.94, 1.05, 1), 'owner');
+    expect(owner.stats).toMatchObject({voiceTempo: 1.05, endingTempo: 1});
+    // The request, and so the take and its key, are the same at any tempo: nothing is recorded again.
+    expect(narrationTakeKey(short3, 'en', channelAt(0.94, 1.05, 1))).toBe(narrationTakeKey(short3, 'en', channelAt(0.94, undefined)));
+    const lead = FORMATS.short3.leadInSeconds;
+    // Before the ending, every word is a twentieth sooner, as one scaling of the take's own times, less one shift of
+    // under half a frame (where the first cut falls in the stretched audio).
+    const teaching: number[] = [];
+    asRecorded.timing.scenes.slice(0, ending).forEach((scene, index) => {
+      scene.words.forEach((word, at) => teaching.push(owner.timing.scenes[index]!.words[at]!.start - lead - (word.start - lead) / 1.05));
+    });
+    expect(Math.max(...teaching) - Math.min(...teaching)).toBeLessThan(1e-6);
+    expect(Math.abs(teaching[0]!)).toBeLessThan(1 / 60);
+    // In the ending, the words keep the times between them they were recorded with: heard at natural speed.
+    const gaps = (timing: typeof owner.timing): number[] => timing.scenes.slice(ending).flatMap((scene) => scene.words.map((word) => word.start - timing.scenes[ending]!.words[0]!.start));
+    gaps(owner.timing).forEach((gap, index) => expect(gap, `${index}`).toBeCloseTo(gaps(asRecorded.timing)[index]!, 6));
+    // The voice track is the video's length to the sample, and sounds where each scene is said, on both sides of the cut.
+    const voice = readWavMono(owner.voiceFile)!;
+    expect(voice).toHaveLength(videoLengthOf(owner.timing, FORMATS.short3).samples);
+    for (const scene of owner.timing.scenes) {
+      const middle = Math.round(((scene.start + scene.end) / 2) * SAMPLE_RATE);
+      let peak = 0;
+      for (let i = middle - 2400; i < middle + 2400; i++) peak = Math.max(peak, Math.abs(voice[i]!));
+      expect(peak).toBeGreaterThan(0.1);
+    }
+    // Made again, from the stretch kept in .cache/tempo, it is the same track.
+    const again = await narrated(channelAt(0.94, 1.05, 1), 'again');
+    expect(fs.readFileSync(again.voiceFile).equals(fs.readFileSync(owner.voiceFile))).toBe(true);
+  }, 180_000);
+
+  it('leaves a voice played at one tempo as it was, and a 59-second Short, which has no ending', async () => {
+    const one = await narrated(channelAt(0.94, 1.05), 'one');
+    const same = await narrated(channelAt(0.94, 1.05, 1.05), 'same');
+    expect(one.stats).not.toHaveProperty('endingTempo');
+    expect(same.stats).not.toHaveProperty('endingTempo');
+    expect(JSON.stringify(same.timing)).toBe(JSON.stringify(one.timing));
+    expect(fs.readFileSync(same.voiceFile).equals(fs.readFileSync(one.voiceFile))).toBe(true);
+  }, 120_000);
+});
+
+describe('the saved timing of a preview of a 3-minute Short', () => {
+  const file = path.join(tmp, 'timing.json');
+  const save = (storyboard: typeof short3 | typeof sample59, voiceTempo?: number, endingTempo?: number): void => {
+    const timing = {language: 'en' as const, source: 'tts' as const, scenes: storyboard.scenes.map(() => ({start: 0, end: 1, cueTimes: {}, words: []}))};
+    const saved: SavedTiming = {timing, narrationSha256: narrationFingerprint(storyboard, 'en'), takeKey: 'take-a', ...(voiceTempo !== undefined ? {voiceTempo} : {}), ...(endingTempo !== undefined ? {endingTempo} : {})};
+    fs.writeFileSync(file, JSON.stringify(saved));
+  };
+
+  it('is kept only while its ending is played at the tempo it was measured at; a 59-second one has no ending to tell', () => {
+    const MEASURED = 'Measured from the recorded voice take of this narration.';
+    save(short3, 1.05, 1);
+    expect(previewTiming(short3, 'en', file, {takeKey: 'take-a', pace: {pace: 0.987, ending: 0.94}, voiceTempo: 1.05, endingTempo: 1}).reason).toBe(MEASURED);
+    expect(previewTiming(short3, 'en', file, {takeKey: 'take-a', pace: 0.987, voiceTempo: 1.05}).reason).toBe(
+      'Estimated from the length of the text at the pace of its voice (0.987): the saved timing is of the take with its ending played at a tempo of 1, and its ending is played at 1.05 now (produce it again with --cached, which is free, to preview with its timing).',
+    );
+    save(short3, 1.05);
+    expect(previewTiming(short3, 'en', file, {takeKey: 'take-a', pace: {pace: 0.987, ending: 0.94}, voiceTempo: 1.05, endingTempo: 1}).reason).toMatch(
+      /^Estimated from the length of the text at the pace of its voice \(0\.987, 0\.94 in its ending\): the saved timing is of the take with its ending played at a tempo of 1\.05, and its ending is played at 1 now/,
+    );
+    // A 59-second Short has no ending: an ending tempo set for the voice changes nothing of it.
+    save(sample59, 1.05);
+    expect(previewTiming(sample59, 'en', file, {takeKey: 'take-a', pace: {pace: 0.987, ending: 0.94}, voiceTempo: 1.05, endingTempo: 1}).reason).toBe(MEASURED);
+  });
+});
+
+describe('the report of a 3-minute Short whose ending is played at a tempo of its own', () => {
+  it('records both tempos, in report.json and timing.json, and a 59-second Short or a voice played at one tempo records none for its ending', async () => {
+    const project = scratchProject();
+    try {
+      project.config.audio.music = 'none';
+      project.writeStoryboard(sampleStoryboard());
+      fs.mkdirSync(PATHS.shorts3, {recursive: true});
+      // Long enough for the budget of the owner's voice, which a preview without a voice is held to.
+      const long = structuredClone(short3);
+      long.scenes[7]!.narration.en = `${long.scenes[7]!.narration.en.slice(0, -1)}${' and so on'.repeat(3)}.`;
+      fs.writeFileSync(storyboardPath(TOPIC, 'short3'), `${JSON.stringify(long, null, 2)}\n`);
+      const owner = channelAt(0.94, 1.05, 1);
+      owner.audio.music = 'none';
+      project.writeConfig(owner);
+      const {stages} = fakeStages();
+      // What narrate reports of a take played at 1.05 with its ending at 1.
+      const played: typeof stages = {...stages, narrate: async (options) => ({...(await stages.narrate(options)), stats: {...NARRATION_STATS, voiceTempo: 1.05, endingTempo: 1}})};
+      const reportOf = async (voice: 'cached' | 'silent', format: 'short3' | 'short59', withStages: typeof stages = played): Promise<ProduceReport> => {
+        await produceShort({topicId: TOPIC, language: 'en', config: owner, voice, ...(format === 'short3' ? {format} : {})}, withStages);
+        return JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', voice === 'silent' ? 'preview' : 'final', format === 'short3' ? 'short3' : undefined).report, 'utf8')) as ProduceReport;
+      };
+      const report = await reportOf('cached', 'short3');
+      expect(report).toMatchObject({voiceTempo: 1.05, endingTempo: 1});
+      expect(report.narration).toMatchObject({voiceTempo: 1.05, endingTempo: 1});
+      const saved = JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', 'final', 'short3').timing, 'utf8')) as SavedTiming;
+      expect(saved).toMatchObject({voiceTempo: 1.05, endingTempo: 1});
+      // A preview without a voice says the tempos its estimate assumed: the ending's too, for a 3-minute Short only.
+      expect(await reportOf('silent', 'short3', stages)).toMatchObject({voiceTempo: 1.05, endingTempo: 1});
+      expect(await reportOf('silent', 'short59', stages)).not.toHaveProperty('endingTempo');
+      // A take played at one tempo throughout records none.
+      const whole = await reportOf('cached', 'short3', stages);
+      expect(whole).not.toHaveProperty('endingTempo');
+      expect(JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', 'final', 'short3').timing, 'utf8'))).not.toHaveProperty('endingTempo');
+    } finally {
+      project.remove();
+    }
+  });
 });

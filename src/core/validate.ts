@@ -12,7 +12,7 @@ import {forbiddenMessage, forbiddenWords} from './forbidden';
 import {FORMATS, shortestLength, type FormatId} from './format';
 import {CAPTION_RANGES, DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
-import {DELIVERY_TAG_NAMES, codePointLength, isDeliveryTag, parseNarration, type ParsedNarration, type TagProblem} from './narration';
+import {DELIVERY_TAG_NAMES, codePointLength, isDeliveryTag, parseNarration, tagPauses, type ParsedNarration, type TagProblem} from './narration';
 import {resolveStoryboard, type RenderProps} from './resolve';
 import {
   cuedOf,
@@ -33,7 +33,7 @@ import {
   type StoryboardOf,
   type StoryboardV2,
 } from './storyboard';
-import {estimateSpeechSeconds, estimateTiming, estimatedSceneSeconds, recordedPace, type PaceOf, type TempoOf} from './timing';
+import {endingPace, estimateSpeechSeconds, estimateTiming, estimatedSceneSeconds, pacingAt, recordedPace, type PaceOf, type TempoOf} from './timing';
 
 export type Issue = {
   level: 'error' | 'warning';
@@ -525,6 +525,13 @@ export type CheckOptions = {
    * (`channelVoiceTempo`).
    */
   voiceTempo?: TempoOf;
+  /**
+   * The tempo the ending of a 3-minute Short, its next scene and outro, is played at in each language (`endingTempo` in
+   * config/channel.json): its pace there is the voice's as recorded at that tempo, and what is estimated of the ending,
+   * the budget among it, goes by it. Without it, the ending is played at the voice's tempo (`voiceTempo`), as everything
+   * before it is. src/pipeline/inspect.ts gives the channel's (`channelEndingTempo`).
+   */
+  endingTempo?: TempoOf;
   /**
    * Which narrations are voiced already, as they stand. The estimate is for a narration still to be voiced: once there
    * is a take, the take says whether it fits (NarrationTooLongError when it is laid on the timeline,
@@ -1422,7 +1429,7 @@ function checkSeries(
   spoken: readonly string[],
   series: SpokenBrand,
   voiced: {is: boolean; level: Issue['level']; since: string},
-  context: {pace: number; previousNext: string | undefined; comesNext: ComesNext | undefined},
+  context: {pace: number; hookPauses: {before: number; within: number; after: number}; previousNext: string | undefined; comesNext: ComesNext | undefined},
   add: AddIssue,
 ): void {
   const indexOf = (role: StoryboardV2['scenes'][number]['role']): number => storyboard.scenes.findIndex((scene) => scene.role === role);
@@ -1536,9 +1543,9 @@ function checkSeries(
         find('hook-terms', 'warning', where(hook), `the hook's question says ${listed(taught.map((term) => `"${term}"`))}, ${taught.length === 1 ? 'a word' : 'words'} this video teaches (terms). Ask in words the viewer already has.`);
       }
     }
-    // To a tenth of a second, as it is said.
+    // To a tenth of a second, as it is said, with the pauses of its tags: those after its first word delay the first teaching sentence too.
     const characters = codePointLength(text);
-    const seconds = Math.round((characters / (LANGUAGE_INFO[language].charsPerSecond * context.pace)) * 10) / 10;
+    const seconds = Math.round((characters / (LANGUAGE_INFO[language].charsPerSecond * context.pace) + context.hookPauses.within + context.hookPauses.after) * 10) / 10;
     if (seconds > rules.hookSeconds) {
       find('hook-length', 'warning', where(hook), `the hook is estimated at ${seconds.toFixed(1)} s (${characters} characters), over the ${rules.hookSeconds} s the series gives it: the first teaching sentence should start by 10 s.`);
     }
@@ -1942,16 +1949,21 @@ function checkShort3Narration(
   const format = FORMATS.short3;
   const name = LANGUAGE_INFO[language].name;
   const pace = options.pace?.(storyboard, language) ?? 1;
-  const at = pace === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate)`;
+  // How much faster than recorded the voice is played, and its ending: its pace above is already as heard before it.
+  const tempo = options.voiceTempo?.(storyboard, language) ?? 1;
+  const endingTempo = options.endingTempo?.(storyboard, language) ?? tempo;
+  /** Each scene at the pace it is heard at: the ending, at its own tempo, at the voice's pace as recorded played at that tempo. */
+  const pacing = pacingAt(pace, tempo, endingTempo);
+  const endingAt = endingPace(pacing);
+  const at = pace === 1 && endingAt === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate${endingAt === pace ? '' : `, ${endingAt} in its ending`})`;
   const voiced = options.voiced?.(storyboard, language) ?? false;
   const level: Issue['level'] = voiced ? 'warning' : 'error';
   const sinceVoiced = voiced ? ' It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.' : '';
   const where = `narration.${language}`;
   // A scene without this language's narration is reported where it is; nothing of the language can be counted or timed.
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) return;
-  const spoken = storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!).text);
-  // How much faster than recorded the voice is played: its pace above is already as heard.
-  const tempo = options.voiceTempo?.(storyboard, language) ?? 1;
+  const parsed = storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!));
+  const spoken = parsed.map((each) => each.text);
 
   // A voice played faster says more in the same time: its budget grows with its tempo.
   const {min, max} = narrationCharsAt(tempo);
@@ -1974,10 +1986,10 @@ function checkShort3Narration(
     const previousNext = language === 'en' ? options.previousNext?.(storyboard) : undefined;
     // "Next video" and "Next lesson" are English words, which Hindi and Telugu say in their own.
     const comesNext = language === 'en' ? options.comesNext?.(storyboard) : undefined;
-    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, previousNext, comesNext}, add);
+    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, hookPauses: tagPauses(parsed[0]!), previousNext, comesNext}, add);
   }
 
-  const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pace) + format.tailSeconds;
+  const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pacing) + format.tailSeconds;
   const least = shortestLength(format).seconds;
   if (seconds > SHORT3_RULES.maxEstimatedSeconds) {
     const over = Math.ceil((seconds - SHORT3_RULES.maxEstimatedSeconds) * LANGUAGE_INFO[language].charsPerSecond * pace);
@@ -1987,8 +1999,8 @@ function checkShort3Narration(
   }
   if (!timed) return;
 
-  const timing = estimateTiming(storyboard, language, pace);
-  const estimated = `estimated${pace === 1 ? '' : ` at its voice's pace of ${pace}`}${several ? `, in ${name}` : ''}`;
+  const timing = estimateTiming(storyboard, language, pacing);
+  const estimated = `estimated${pace === 1 && endingAt === 1 ? '' : ` at its voice's pace of ${pace}${endingAt === pace ? '' : `, ${endingAt} in its ending`}`}${several ? `, in ${name}` : ''}`;
   const ask = storyboard.scenes.findIndex((scene) => scene.role === 'subscribe');
   if (ask >= 0) {
     const {start, end} = timing.scenes[ask]!;
@@ -2003,7 +2015,7 @@ function checkShort3Narration(
   const outro = storyboard.scenes.length - 1;
   const close = timing.scenes[outro]!.end - timing.scenes[outro]!.start;
   if (close < SHORT3_RULES.minOutroSeconds) {
-    const short = Math.ceil((SHORT3_RULES.minOutroSeconds - close) * LANGUAGE_INFO[language].charsPerSecond * pace);
+    const short = Math.ceil((SHORT3_RULES.minOutroSeconds - close) * LANGUAGE_INFO[language].charsPerSecond * endingAt);
     add(level, `scenes[${outro}].narration.${language}`, `the outro is spoken in ${close.toFixed(1)}s (${estimated}); the closing subscribe animation plays over it and needs at least ${SHORT3_RULES.minOutroSeconds}s. Add about ${short} characters.${sinceVoiced}`);
   } else if (series) {
     // The outro of a series, as long in every video: to a tenth of a second, as it is said. Its window bounds the series'

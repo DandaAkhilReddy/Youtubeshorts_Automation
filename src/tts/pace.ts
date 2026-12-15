@@ -161,12 +161,20 @@ function usesOf(config: Config, found: MeasuredPace): {uses: string[]; elsewhere
   const shared: TakeSettings = {stability: voice.stability, similarityBoost: voice.similarityBoost};
   const recorded = (id: string, settings: TakeSettings): boolean => id === voiceId && found.modelId === voice.model && sameSettings(found.settings, settings);
   // A tempo plays the takes faster than they were recorded; the pace measured here is still the one to write.
-  const played = (tempo: number | undefined, pace: number | undefined): string => (tempo === undefined || tempo === 1 ? '' : `, played at tempo ${tempo}, so heard at ${playedPace(pace ?? 1, tempo)}`);
-  const own = (pace: number | undefined, tempo: number | undefined, otherwise = 'no pace set, so 1', heard = pace): string => `${pace === undefined ? otherwise : `pace ${pace}`}${played(tempo, heard)}`;
+  // And a 3-minute Short's ending played at a tempo of its own: the pace to write is still the one measured.
+  const played = (tempo: number | undefined, pace: number | undefined, endingTempo: number | undefined = tempo): string => {
+    const [teaching, ending] = [tempo ?? 1, endingTempo ?? tempo ?? 1];
+    if (teaching === 1 && ending === 1) return '';
+    const own = ending === teaching ? '' : `, its ending at ${ending}`;
+    const heard = ending === teaching ? '' : ` and at ${playedPace(pace ?? 1, ending)} in the ending`;
+    return `, played at tempo ${teaching}${own}, so heard at ${playedPace(pace ?? 1, teaching)}${heard}`;
+  };
+  const own = (pace: number | undefined, tempo: number | undefined, otherwise = 'no pace set, so 1', heard = pace, endingTempo = tempo): string =>
+    `${pace === undefined ? otherwise : `pace ${pace}`}${played(tempo, heard, endingTempo)}`;
   const fallback = voice.voices[language];
   const uses: string[] = [];
   let elsewhere = fallback.id === voiceId;
-  if (recorded(fallback.id, shared)) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback.pace, fallback.tempo)})`);
+  if (recorded(fallback.id, shared)) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback.pace, fallback.tempo, undefined, fallback.pace, fallback.endingTempo ?? fallback.tempo)})`);
   for (const persona of voice.personas ?? []) {
     const entry = persona.voices[language];
     if (entry === undefined) continue;
@@ -182,9 +190,11 @@ function usesOf(config: Config, found: MeasuredPace): {uses: string[]; elsewhere
     const where = `persona "${persona.id}", voices.${language}`;
     // Without an id, the persona's voice is played at the default voice's tempo unless it has one of its own.
     const tempo = entry.id !== undefined ? entry.tempo : (entry.tempo ?? fallback.tempo);
-    if (entry.id !== undefined) uses.push(`${where} (${own(entry.pace, tempo)})`);
-    else if (sameSettings(settings, shared)) uses.push(`${where}, which follows voice.voices.${language}${played(tempo, fallback.pace)}`);
-    else uses.push(`${where}, the default voice with settings of its own (${own(entry.pace, tempo, `no pace of its own, so voice.voices.${language}'s ${fallback.pace ?? 1}`, entry.pace ?? fallback.pace)})`);
+    // Its ending as `narratorFor` plays it: its own, or its own tempo, or without an id the default voice's.
+    const endingTempo = entry.endingTempo ?? (entry.id !== undefined || entry.tempo !== undefined ? tempo : (fallback.endingTempo ?? fallback.tempo));
+    if (entry.id !== undefined) uses.push(`${where} (${own(entry.pace, tempo, undefined, entry.pace, endingTempo)})`);
+    else if (sameSettings(settings, shared)) uses.push(`${where}, which follows voice.voices.${language}${played(tempo, fallback.pace, endingTempo)}`);
+    else uses.push(`${where}, the default voice with settings of its own (${own(entry.pace, tempo, `no pace of its own, so voice.voices.${language}'s ${fallback.pace ?? 1}`, entry.pace ?? fallback.pace, endingTempo)})`);
   }
   return {uses, elsewhere};
 }
