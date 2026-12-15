@@ -123,7 +123,8 @@ describe('the placeholder design', () => {
     const aim = {x: base.doctor.at.x + 300, y: base.doctor.at.y - 700};
     const arm = {...base.doctor.arms.R, shape: 'point' as const, target: {x: base.doctor.at.x + 70, y: base.doctor.at.y - 190}, unroll: {upper: 1, fore: 1, hand: 1}, aim};
     const rest = {...base.doctor.arms.L, shape: 'rest' as const, target: null, unroll: {upper: 0, fore: 0, hand: 0}, aim: null};
-    const state = {...base, doctor: {...base.doctor, arms: {L: rest, R: arm}}};
+    // With his eyes open: the lids of a blink are straight strokes too, and the frame may fall on one.
+    const state = {...base, doctor: {...base.doctor, face: {...base.doctor.face, blink: 0}, arms: {L: rest, R: arm}}};
     const pose = poseDoctor(state);
     const hand = pointHand(pose.arms.R, pose.scale, aim);
     // The finger lies on the line from its tip to what it aims at.
