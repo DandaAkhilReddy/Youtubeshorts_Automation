@@ -326,6 +326,28 @@ describe('planMouth and mouthAt', () => {
     expect(closedVoiced / voiced).toBeLessThan(0.045);
   });
 
+  it('with its loudness, shuts the mouth through every run of two or more frames at or under -50 dBFS, inside a phrase too', () => {
+    const frames = framesOf(withLevels);
+    const low = (f: number): boolean => f >= 0 && f < levels.length && levels[f]! <= -50;
+    let runs = 0;
+    // Frame f shows the sound of frame f + 1 (the track's lead).
+    for (let f = 0; f + 1 < levels.length; f++) {
+      if (!low(f + 1) || !(low(f) || low(f + 2))) continue;
+      runs++;
+      expect(frames[f]!.shape, `frame ${f} (${levels[f + 1]!.toFixed(1)} dBFS)`).toBe('closed');
+    }
+    expect(runs).toBeGreaterThan(500);
+    // And in the middle of a word too: a dip in the loudness of one word's span shuts it there, and not round it.
+    const word = words.findIndex((w) => w.end - w.start > 0.4);
+    const [a, b] = mouthFrames(words[word]!.start, words[word]!.end);
+    const dipped = Float32Array.from(levels);
+    const mid = Math.round((a + b) / 2);
+    for (const f of [mid, mid + 1, mid + 2]) dipped[f + 1] = -60;
+    const track = framesOf(planMouth(words, {levels: dipped}));
+    for (const f of [mid, mid + 1, mid + 2]) expect(track[f]!.shape, `frame ${f}`).toBe('closed');
+    expect(track.slice(a, b + 1).some((mouth) => mouth.shape !== 'closed')).toBe(true);
+  });
+
   it('names the word being said, and the phrases with their questions', () => {
     const frames = framesOf(fromWords);
     const said = new Set(frames.map((m) => m.word).filter((w): w is number => w !== null));

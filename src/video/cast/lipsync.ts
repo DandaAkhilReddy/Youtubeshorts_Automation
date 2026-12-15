@@ -422,6 +422,12 @@ const QUIET_DB = -48;
 const VOICED_DB = -38;
 /** Faint but sounding: the fading end of a word, an unvoiced consonant. */
 const SOUNDING_DB = -45;
+/**
+ * Silent for certain: at or below this for SHUT_FRAMES frames running, the mouth is shut whatever the words' timing
+ * says, inside a phrase too. The aligner's word edges are a frame or two off at times; the voice is not.
+ */
+const SHUT_DB = -50;
+const SHUT_FRAMES = 2;
 /** Seconds after a phrase's estimated end in which a still-sounding voice keeps the mouth open. */
 const TAIL = 0.35;
 /** Seconds between two words said in one go, where the mouth narrows (the alignment's usual space is 0.08 s). */
@@ -687,6 +693,7 @@ export function planMouth(words: readonly TimedWord[], options: LipSyncOptions =
   const voiced = new Float64Array(frames);
   const sounding = new Float64Array(frames);
   const tail = new Uint8Array(frames);
+  const shut = new Uint8Array(frames);
   if (levels) {
     // a phrase's last word may sound on past its estimated end: the frames just after it follow the voice
     for (const ph of plan.phrases) {
@@ -705,6 +712,17 @@ export function planMouth(words: readonly TimedWord[], options: LipSyncOptions =
       const loud = Math.min(1, Math.max(0, (db + 50) / 25));
       if (talking[f]) want[f] = want[f]! * (0.55 + 0.45 * loud);
       else want[f] = Math.max(want[f]!, (tail[f] ? 0.3 * sounding[f]! : 0.35 * voiced[f]!));
+    }
+    // a run of SHUT_FRAMES or more frames at or below SHUT_DB is silence: the mouth is shut through it
+    for (let f = 0; f < frames; ) {
+      if (at(f + from + ahead) > SHUT_DB) {
+        f++;
+        continue;
+      }
+      let g = f;
+      while (g < frames && at(g + from + ahead) <= SHUT_DB) g++;
+      if (g - f >= SHUT_FRAMES) for (let h = f; h < g; h++) shut[h] = 1;
+      f = g;
     }
   }
 
@@ -731,7 +749,7 @@ export function planMouth(words: readonly TimedWord[], options: LipSyncOptions =
       else if (kd === PRIORITY.fv) c = s === 0 ? 0.6 : s === target ? 0 : 1;
       else if (kd === PRIORITY.link) c = s === 0 ? 0.3 + 2 * w + 2 * sounding[f]! : 0.5 * UNLIKE[target]![s]!;
       else c = s === 0 ? 0.4 + 3 * w + 2 * sounding[f]! : UNLIKE[target]![s]!;
-      if (s !== 0) c += 3 * q;
+      if (s !== 0) c += 3 * q + (shut[f] ? 100 : 0);
       cost[f * S + s] = c;
     }
   }
