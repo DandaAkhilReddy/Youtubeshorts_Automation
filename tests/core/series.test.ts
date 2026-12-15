@@ -33,7 +33,7 @@ const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: HOOK_LINE, su
 /** The pace of the owner's English voice as recorded, as config/channel.json has it, which is how its ending is heard. */
 const PACE = 0.94;
 const VOICED = ' It is voiced already, as it was handed over: this matters only if the narration is written again.';
-const FORMULA = '"Can [something the viewer already uses] [do something that sounds impossible for it]?"';
+const FORMULA = '"Can <something the viewer already uses> <do something that sounds impossible for it>?"';
 const PLAN = 'Never say the plan or count the parts: move to the next idea with a question in the viewer\'s words ("So how does it get your order?"), and let the header\'s chapter line show where we are.';
 const QUESTION = 'Can an AI that only writes words find a real order in a real database?';
 
@@ -863,7 +863,7 @@ describe('the stretch after the subscribe line', () => {
       sayingIn('rehook', 'But the model only writes words. It gets your order another way. The server offers tools: actions the model can ask for.'),
     );
     const first = `scenes[${indexOf(video(), 'subscribe') + 1}].narration.en`;
-    expect(at(check(flat), first)).toEqual(['warning: no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But [the limit]. So how does it [the hook\'s verb]?"']);
+    expect(at(check(flat), first)).toEqual(['warning: no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But <the limit>. So how does it <the hook\'s verb>?"']);
     expect(at(check(video()), first)).toEqual([]);
   });
 });
@@ -888,7 +888,7 @@ describe('the next scene', () => {
   it('ends on a question mark, in every language: an error, voiced or not', () => {
     expect(at(check(video()), path('next'))).toEqual([]);
     const statement = 'The server found order forty two, but never saw your whole chat.';
-    const NOT = 'error: the next scene does not end on a question mark: it is the open loop the next video\'s hook asks back. End it on that question, in one to eight words: "[what the running example just did, and the twist]. [the open question]?"';
+    const NOT = 'error: the next scene does not end on a question mark: it is the open loop the next video\'s hook asks back. End it on that question, in one to eight words: "<what the running example just did, and the twist>. <the open question>?"';
     for (const voiced of [false, true]) expect(besidesEnding(at(check(saying('next', statement), {voiced: () => voiced}), path('next')))).toEqual([NOT]);
     for (const language of ['hi', 'te'] as const) {
       expect(errorsAt(check(saying('next', 'Server को order forty two मिला, पर पूरी chat नहीं दिखी।', language, alsoIn(language)), {pace: () => 1}), path('next', language)), language).toEqual([NOT]);
@@ -974,7 +974,7 @@ describe('the ending', () => {
 describe('the outro', () => {
   /** What video 1 remade says: the channel's ask, the next video (the MCP day's network layer), and the close. */
   const OUTRO = "Want to know? Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
-  const LINE = '"Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don\'t miss it."';
+  const LINE = '"Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don\'t miss it."';
   const LESSON = "(after the last video of a day, the topic is the next lesson's title).";
   const CLOSE = "Subscribe to Doctor Punch so you don't miss it.";
   /** The outro of the remade video 1 saying `text` instead, as `check` finds it, at the owner's pace unless told otherwise. */
@@ -1026,7 +1026,7 @@ describe('the outro', () => {
   });
 
   it('names the next video, "Watch the next video:", never "Next video:", "Next lesson:" or "Next episode:" as the outros voiced before did: an error, a warning once voiced', () => {
-    const SAYS = (said: string): string => `the outro says "${said}"; the series says "Watch the next video: [the next topic]."`;
+    const SAYS = (said: string): string => `the outro says "${said}"; the series says "Watch the next video: <the next topic>."`;
     for (const said of ['Next episode: host, client, server.', 'Next video: where the seconds go.', 'Next lesson: MCP on the wire.']) {
       const outro = `Want to know? ${said} Subscribe to Doctor Punch so you don't miss it.`;
       expect(worded(outroOf(outro)), said).toEqual([`error: ${SAYS(said)}`]);
@@ -1054,7 +1054,7 @@ describe('the outro', () => {
     const BEFORE = (said: string): string => `error: the outro says "${said}"; this is the last video of its day in content/lessons.json, and the series names the next lesson by its title: "Watch the next video: MCP, on the wire."`;
     expect(worded(outroOf(naming('Next lesson: MCP on the wire.'), day))).toEqual([BEFORE('Next lesson: MCP on the wire.')]);
     expect(worded(outroOf(naming('Next episode: MCP on the wire.'), day))).toEqual([BEFORE('Next episode: MCP on the wire.')]);
-    expect(worded(outroOf(naming('Next episode: hosts.'), video))).toEqual(['error: the outro says "Next episode: hosts."; the series says "Watch the next video: [the next topic]."']);
+    expect(worded(outroOf(naming('Next episode: hosts.'), video))).toEqual(['error: the outro says "Next episode: hosts."; the series says "Watch the next video: <the next topic>."']);
     // With nothing planned next, as for a topic no day lists, the line alone.
     expect(outroOf(naming('Watch the next video: anything at all.'), {comesNext: () => undefined})).toEqual([]);
     // Hindi and Telugu say "Watch the next video" in their own words, which are not held to the plan.
@@ -1126,7 +1126,7 @@ describe('the outro', () => {
 
   it('opens on what comes next on a channel with no ask: an error, voiced or not, as before the ask', () => {
     const asking = {spokenName: SERIES.spokenName, hookLine: HOOK_LINE, subscribeLine: SERIES.subscribeLine};
-    const NO_ASK = '"Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don\'t miss it."';
+    const NO_ASK = '"Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don\'t miss it."';
     const said = (text: string, voiced = false): string[] => errorsAt(check(saying('outro', text), {series: asking, voiced: () => voiced}), path('outro'));
     expect(said("Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
     expect(said("Watch the next video: MCP on the wire. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);

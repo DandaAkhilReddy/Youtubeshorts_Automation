@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import type {Storyboard} from '../../src/core/storyboard';
-import {storyboardLanguages, validateStoryboard} from '../../src/core/validate';
+import {outroLine, storyboardLanguages, validateStoryboard} from '../../src/core/validate';
 
 const load = (): Storyboard => JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')) as Storyboard;
 const errors = (input: unknown): string[] => validateStoryboard(input).issues.filter((issue) => issue.level === 'error').map((issue) => `${issue.path}: ${issue.message}`);
@@ -251,6 +251,15 @@ describe('the delivery tags of a narration', () => {
       `scenes[0].narration.en: "[Long Pause]" is not a delivery tag of the series: a narration uses ${LIST}, and nothing else in square brackets, which the voice would take as a direction it may not follow, or read aloud. Write it "[long pause]", as the list has it.`,
     ]);
     expect(errors(tagged('[the next topic]'))).toEqual([expect.stringMatching(/^scenes\[0\]\.narration\.en: "\[the next topic\]" is not a delivery tag of the series/)]);
+  });
+
+  it('refuses a placeholder of a template left in a narration, which the guide writes in angle brackets', () => {
+    expect(errors(tagged('<the next topic>'))).toEqual(['scenes[0].narration.en: "<the next topic>" is a placeholder of a template, which the voice would read aloud: write the words it stands for in its place.']);
+    // Words between the two signs are a placeholder; a sign that is not one is not.
+    expect(errors(tagged('If a <b and c> d,'))).toContainEqual(expect.stringMatching(/"<b and c>" is a placeholder/));
+    expect(errors(tagged('If a < b and c > d,')).filter((error) => error.includes('placeholder'))).toEqual([]);
+    // The series' outro as the guide gives it, pasted as it is.
+    expect(errors(tagged(outroLine({outroAsk: 'Want to know?', spokenName: 'Doctor Punch'})))).toContainEqual(expect.stringMatching(/^scenes\[0\]\.narration\.en: "<the next topic>" is a placeholder of a template/));
   });
 
   it('refuses a tag inside a cue marker or a word, and a bracket that closes none', () => {

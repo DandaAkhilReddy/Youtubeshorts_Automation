@@ -201,9 +201,21 @@ function tagMessage(problem: TagProblem): string {
   }
 }
 
-/** A narration's delivery tags, in one scene and in one language: what is wrong with them, and how many there are. */
+/**
+ * A placeholder of a template left in a narration: the guide and these messages write the words a writer fills in
+ * between angle brackets ("Watch the next video: <the next topic>."), since square brackets are delivery tags.
+ */
+const PLACEHOLDER = /<\p{L}[^<>]*>/gu;
+
+/**
+ * A narration's delivery tags, in one scene and in one language: what is wrong with them, and how many there are. And
+ * a placeholder left in it, which the voice would read aloud: an error, voiced or not, as a tag that is none is.
+ */
 function checkTags(parsed: ParsedNarration, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
   for (const problem of parsed.tagProblems) add('error', path, tagMessage(problem));
+  for (const placeholder of parsed.text.match(PLACEHOLDER) ?? []) {
+    add('error', path, `"${placeholder}" is a placeholder of a template, which the voice would read aloud: write the words it stands for in its place.`);
+  }
   if (parsed.tags.length > TAG_RULES.mostPerScene) {
     add(
       'warning',
@@ -807,7 +819,7 @@ export const SHORT3_RULES = {
     /**
      * How long the outro's words are spoken for, as estimated at the pace its voice records at (before any tempo, and
      * without the pauses of its tags), over the full subscribe card: a warning outside. The window of the owner's line
-     * of 15 December 2026 ("Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don't
+     * of 15 December 2026 ("Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't
      * miss it.") with a topic of 7 to 24 characters, 92 to 109 spoken characters, at the pace the channel's English
      * voice records at (0.94), which is the pace its ending is heard at, played as recorded. Held at that pace, it
      * admits exactly those lines however fast the voice is played.
@@ -1169,8 +1181,8 @@ function writtenName(spokenName: string): RegExp {
 const saidName = (spokenName: string): string => nameWords(spokenName).join('\\s+');
 
 /**
- * A sentence that says what comes next, as the outro of a series does after its ask: "Watch the next video: [the next
- * topic].", the owner's words of 15 December 2026, which after the last video of a day name the next lesson by its
+ * A sentence that says what comes next, as the outro of a series does after its ask: "Watch the next video: <the next
+ * topic>.", the owner's words of 15 December 2026, which after the last video of a day name the next lesson by its
  * title. "Next video:" and "Next lesson:" are how the outros voiced before them said it, and "Next episode:" how those
  * voiced before the ask did. How it is said, and the topic after the colon.
  */
@@ -1190,14 +1202,15 @@ export const outroClose = (spokenName: string): string => `Subscribe to ${spoken
 
 /**
  * The outro of every video of a series, as a writer fills it in: the channel's ask (`brand.outroAsk`), what comes next,
- * and its close: "Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it."
- * After the last video of a day, the topic is the next lesson's title.
+ * and its close: "Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it."
+ * After the last video of a day, the topic is the next lesson's title. A placeholder is in angle brackets: square brackets
+ * are delivery tags, and a narration that says "[the next topic]" is refused for it.
  */
-export const outroLine = (series: SpokenBrand, next = outroNext('[the next topic]')): string =>
-  [series.outroAsk, next, outroClose(series.spokenName ?? '[the channel]')].filter((part) => part !== undefined).join(' ');
+export const outroLine = (series: SpokenBrand, next = outroNext('<the next topic>')): string =>
+  [series.outroAsk, next, outroClose(series.spokenName ?? '<the channel>')].filter((part) => part !== undefined).join(' ');
 
 /** The series' question as a writer fills it in, for a message to show. */
-const HOOK_QUESTION = '"Can [something the viewer already uses] [do something that sounds impossible for it]?"';
+const HOOK_QUESTION = '"Can <something the viewer already uses> <do something that sounds impossible for it>?"';
 
 /** Things found, in a sentence: "a greeting", "a greeting and the channel's name", "a, b and c". */
 const listed = (things: readonly string[]): string => (things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} and ${things.at(-1)}`);
@@ -1640,7 +1653,7 @@ function checkSeries(
   if (next >= 0) {
     const text = spoken[next]!;
     if (!ENDS_ON_A_QUESTION.test(text)) {
-      add('error', where(next), `the next scene does not end on a question mark: it is the open loop the next video's hook asks back. End it on that question, in one to eight words: "[what the running example just did, and the twist]. [the open question]?"`);
+      add('error', where(next), `the next scene does not end on a question mark: it is the open loop the next video's hook asks back. End it on that question, in one to eight words: "<what the running example just did, and the twist>. <the open question>?"`);
     }
     const {warning, error} = rules.nextChars;
     const characters = codePointLength(text);
@@ -1761,7 +1774,7 @@ function checkSeries(
   if (english && ask >= 0) {
     const after = storyboard.scenes.flatMap((scene, index) => (index > ask && scene.role === 'teach' ? [index] : []));
     if (after.length > 0 && !after.some((index) => spoken[index]!.includes('?'))) {
-      find('rehook', 'warning', where(after[0]!), 'no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But [the limit]. So how does it [the hook\'s verb]?"');
+      find('rehook', 'warning', where(after[0]!), 'no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But <the limit>. So how does it <the hook\'s verb>?"');
     }
   }
 
@@ -1782,9 +1795,9 @@ type Find = (rule: string, level: RuleFinding['level'], path: string, message: s
 
 /**
  * The outro of a series, in one language (`checkSeries`): the channel's ask (`brand.outroAsk`), word for word, which
- * answers the open question the next scene ends on; then what comes next, "Watch the next video: [the next topic].",
+ * answers the open question the next scene ends on; then what comes next, "Watch the next video: <the next topic>.",
  * the topic in a few plain words, and after the last video of a day the next lesson's title; then the close,
- * "Subscribe to [brand.spokenName] so you don't miss it." (`outroClose`), with the channel's name as the voice says it;
+ * "Subscribe to <brand.spokenName> so you don't miss it." (`outroClose`), with the channel's name as the voice says it;
  * and nothing else: "Want to know? Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't
  * miss it." (the owner's words of 15 December 2026). Its words are its spoken text: a delivery tag between them changes
  * none of them.
@@ -1838,7 +1851,7 @@ function checkOutro(text: string, path: string, english: boolean, series: Spoken
     if (how!.toLowerCase().replace(/\s+/gu, ' ') !== WATCH_NEXT.slice(0, -1).toLowerCase()) {
       const instead =
         title === undefined
-          ? `the series says "${outroNext('[the next topic]')}"`
+          ? `the series says "${outroNext('<the next topic>')}"`
           : `this is the last video of its day in content/lessons.json, and the series names the next lesson by its title: "${outroNext(title)}"`;
       find('outro-next', 'voiced', path, `the outro says "${said}"; ${instead}`);
     }

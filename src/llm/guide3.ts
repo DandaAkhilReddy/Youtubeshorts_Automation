@@ -501,7 +501,7 @@ One running example, one question, and a chain of fixes. Every idea arrives as t
 3. **The turn.** A question in the viewer's words, one everyday comparison, then the better idea, **shown before it is named**.
 4. **Subscribe.** The line, now that something has been delivered.
 5. **Name it.** The term, with a gloss of three to six words, and why it matters.
-6. **Re-hook.** Call back the hook's limit and ask again: "But [the limit]. So how does it [the hook's verb]?"
+6. **Re-hook.** Call back the hook's limit and ask again: "But <the limit>. So how does it <the hook's verb>?"
 7. **Follow the example.** One hop per sentence. The example's value travels through the picture.
 8. **Payoff.** The example completes, in words anyone understands.
 9. **Why, recap, next, outro.**
@@ -528,7 +528,7 @@ At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken cha
 
 ### 5.1 The formula
 
-> **[Can] + [something the viewer already uses or knows] + [doing something that sounds impossible for it]?**
+> **Can + <something the viewer already uses or knows> + <doing something that sounds impossible for it>?**
 > **${hookLine}**
 
 Then straight into the story: no plan, no promise of parts. Video 1: "${GUIDE3_SERIES.hook}"
@@ -560,7 +560,7 @@ It is said word for word after the question, in every video: a channel setting, 
 - A greeting, "today", "in this video", the channel's name, an episode number, "last time".
 - A plan or a part's name.
 - An acronym other than AI, or a word the video exists to explain.
-- "Have you ever wondered...?", or "Did you know [a term]...?".
+- "Have you ever wondered...?", or "Did you know <a term>...?".
 
 ### 5.5 The first ten seconds
 
@@ -601,7 +601,7 @@ Open each idea with the question it answers, in the viewer's words, or join it t
 | "Now add a second ..." | Raises the stakes |
 | "So how do you stop ...?" | From the problem to the fix |
 | "That ... is called a ..." | Names what was just shown |
-| "But [the hook's limit]. So how does it ...?" | The re-hook, before the last stretch |
+| "But <the hook's limit>. So how does it ...?" | The re-hook, before the last stretch |
 | "Now you ask: ...?" | Starts the worked example |
 | "Watch what the server gets." | Points the eye before a reveal |
 | "So who actually sends it?" | Hands over from one actor to the next |
@@ -628,7 +628,7 @@ Counting **content** is fine and often the best picture: "Two apps, three system
 
 ### 8.1 The why scene
 
-One question, ${whyChars.min} to ${whyChars.max} characters, that asks the hook back in the past tense of the story: "So how did [the hook's subject] [the hook's impossible part]?" It shares at least two words with the hook's question. Its picture returns to the hook's two sides (dim the rest, pulse each side on its word), so the viewer sees the full circle. The pause between it and the recap is the beat in which the viewer answers in their head.
+One question, ${whyChars.min} to ${whyChars.max} characters, that asks the hook back in the past tense of the story: "So how did <the hook's subject> <the hook's impossible part>?" It shares at least two words with the hook's question. Its picture returns to the hook's two sides (dim the rest, pulse each side on its word), so the viewer sees the full circle. The pause between it and the recap is the beat in which the viewer answers in their head.
 
 ### 8.2 The recap, without counting
 
@@ -658,7 +658,7 @@ The outro turns the open question into a promise, names the next video and asks 
 > **${outroLine(GUIDE3_CHANNEL)}**
 
 - **"${outroAsk}"** (\`brand.outroAsk\`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
-- **"${outroNext('[the next topic]')}"** The topic of the video after this one in \`content/lessons.json\`, in a few plain words the viewer can repeat, at most ${outroTopicChars} characters: "where the seconds go", "inside the hardware". After the last video of a day, the next video is the first of the next lesson, and the topic is that lesson's title in \`content/lessons.json\`, as it is written there: "${outroNext("[the next lesson's title]")}" \`validate\` holds the outro to that plan. Never "Next video:", "Next lesson:" or "Next episode:", which the outros voiced before say.
+- **"${outroNext('<the next topic>')}"** The topic of the video after this one in \`content/lessons.json\`, in a few plain words the viewer can repeat, at most ${outroTopicChars} characters: "where the seconds go", "inside the hardware". After the last video of a day, the next video is the first of the next lesson, and the topic is that lesson's title in \`content/lessons.json\`, as it is written there: "${outroNext("<the next lesson's title>")}" \`validate\` holds the outro to that plan. Never "Next video:", "Next lesson:" or "Next episode:", which the outros voiced before say.
 - **"${close}"**, word for word, with the channel's name as the voice says it, \`brand.spokenName\`: "${spokenName}", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
@@ -704,7 +704,7 @@ Where they go:
 - **Punctuation does the rest:** a full stop is a breath, a comma a beat, and an ellipsis slows the voice and adds a hesitation ("Where... did those seconds go?"). An ellipsis is spoken text, kept as written.
 - **About one tag a scene, never more than ${TAG_RULES.mostPerScene} in a scene:** too many tags in one take can make the voice unstable, and a whole narration is one take. \`validate\` warns over ${TAG_RULES.mostPerScene} in a scene, or over ${TAG_RULES.mostPerSceneOverall} a scene over the narration.
 - **Write a tag between words,** with a space before or after it, never inside a word or a cue marker. A cue marker goes after the tags before its word ("[pause] {mcp}This one is MCP"). A tag never moves a cue: the marker points at its word, and the word is said after the pause.
-- **Only these tags:** ${tags}. Anything else in square brackets is refused, as the voice would follow a direction the series does not use, or read it aloud.
+- **Only these tags:** ${tags}. Anything else in square brackets is refused, as the voice would follow a direction the series does not use, or read it aloud. So this guide, and \`validate\`, write the words a writer fills in between angle brackets, "${outroNext('<the next topic>')}", and \`validate\` refuses one left in a narration, which the voice would read aloud.
 
 **The standard ending.** The next scene and the outro are heard slower and more curious than the teaching before them: the voice teaches at a tempo of ${GUIDE3_VOICE.tempo} and plays its ending as it was recorded, at ${GUIDE3_VOICE.endingTempo} (\`endingTempo\` in \`config/channel.json\`; the take is cut in the pause before the next scene, and each side played at its tempo), and the ending is heard for ${endingSeconds.warning} s or more. Every video writes it so, with its cliffhanger, its open question and its next topic in place of the words in angle brackets:
 
@@ -726,6 +726,7 @@ Video 1's: "${GUIDE3_SERIES.next}" then "${GUIDE3_SERIES.outro}", heard for abou
 |---|---|
 | A word in square brackets is one of the delivery tags: ${tags} | error |
 | A tag is written between words, never inside a word or a cue marker, and every bracket opens or closes a tag | error |
+| No placeholder of a template left in a narration: words in angle brackets, such as \`<the next topic>\` | error |
 | No delivery tag in on-screen text: labels, notes, the title, the kicker, the written hook line, part titles | error |
 | At most ${TAG_RULES.mostPerScene} delivery tags in a scene, and at most ${TAG_RULES.mostPerSceneOverall} a scene over the narration | warning |
 
@@ -772,7 +773,7 @@ Video 1's: "${GUIDE3_SERIES.next}" then "${GUIDE3_SERIES.outro}", heard for abou
 | The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max} (a warning once voiced) |
 | The ending, the next scene and the outro, is heard for ${endingSeconds.warning} s or more, at the pace of the ending, the pauses of its tags included | warning; an error under ${endingSeconds.error} s (a warning once voiced) |
 | The outro opens with \`brand.outroAsk\`, word for word: "${outroAsk}" (English) | error, a warning once voiced |
-| Then it says what comes next: "${outroNext('[the next topic]')}"; not "Next video:", "Next lesson:" or "Next episode:" (English) | error, a warning once voiced |
+| Then it says what comes next: "${outroNext('<the next topic>')}"; not "Next video:", "Next lesson:" or "Next episode:" (English) | error, a warning once voiced |
 | After the last video of a day in \`content/lessons.json\`, the topic it names is the next lesson's title, in any case and with or without its commas (English) | error, a warning once voiced |
 | An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
 | It names a topic of at most ${outroTopicChars} characters (English) | error, a warning once voiced |

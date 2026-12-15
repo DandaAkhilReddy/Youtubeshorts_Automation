@@ -98,7 +98,7 @@ One running example, one question, and a chain of fixes. Every idea arrives as t
 3. **The turn.** A question in the viewer's words, one everyday comparison, then the better idea, **shown before it is named**.
 4. **Subscribe.** The line, now that something has been delivered.
 5. **Name it.** The term, with a gloss of three to six words, and why it matters.
-6. **Re-hook.** Call back the hook's limit and ask again: "But [the limit]. So how does it [the hook's verb]?"
+6. **Re-hook.** Call back the hook's limit and ask again: "But <the limit>. So how does it <the hook's verb>?"
 7. **Follow the example.** One hop per sentence. The example's value travels through the picture.
 8. **Payoff.** The example completes, in words anyone understands.
 9. **Why, recap, next, outro.**
@@ -157,7 +157,7 @@ At the voice's pace it is 2,262 spoken characters and about 158 s. The question 
 
 ### 5.1 The formula
 
-> **[Can] + [something the viewer already uses or knows] + [doing something that sounds impossible for it]?**
+> **Can + <something the viewer already uses or knows> + <doing something that sounds impossible for it>?**
 > **Want to know how? Here's how.**
 
 Then straight into the story: no plan, no promise of parts. Video 1: "[curious] Can an AI that only writes words find a real order in a real database? [pause] Want to know how? Here's how."
@@ -189,7 +189,7 @@ It is said word for word after the question, in every video: a channel setting, 
 - A greeting, "today", "in this video", the channel's name, an episode number, "last time".
 - A plan or a part's name.
 - An acronym other than AI, or a word the video exists to explain.
-- "Have you ever wondered...?", or "Did you know [a term]...?".
+- "Have you ever wondered...?", or "Did you know <a term>...?".
 
 ### 5.5 The first ten seconds
 
@@ -374,7 +374,7 @@ Open each idea with the question it answers, in the viewer's words, or join it t
 | "Now add a second ..." | Raises the stakes |
 | "So how do you stop ...?" | From the problem to the fix |
 | "That ... is called a ..." | Names what was just shown |
-| "But [the hook's limit]. So how does it ...?" | The re-hook, before the last stretch |
+| "But <the hook's limit>. So how does it ...?" | The re-hook, before the last stretch |
 | "Now you ask: ...?" | Starts the worked example |
 | "Watch what the server gets." | Points the eye before a reveal |
 | "So who actually sends it?" | Hands over from one actor to the next |
@@ -401,7 +401,7 @@ Counting **content** is fine and often the best picture: "Two apps, three system
 
 ### 8.1 The why scene
 
-One question, 40 to 80 characters, that asks the hook back in the past tense of the story: "So how did [the hook's subject] [the hook's impossible part]?" It shares at least two words with the hook's question. Its picture returns to the hook's two sides (dim the rest, pulse each side on its word), so the viewer sees the full circle. The pause between it and the recap is the beat in which the viewer answers in their head.
+One question, 40 to 80 characters, that asks the hook back in the past tense of the story: "So how did <the hook's subject> <the hook's impossible part>?" It shares at least two words with the hook's question. Its picture returns to the hook's two sides (dim the rest, pulse each side on its word), so the viewer sees the full circle. The pause between it and the recap is the beat in which the viewer answers in their head.
 
 ### 8.2 The recap, without counting
 
@@ -552,10 +552,10 @@ The cliffhanger: what the running example just did, the twist the next video exp
 
 The outro turns the open question into a promise, names the next video and asks to subscribe, the same way in every video, in the owner's words of 15 December 2026:
 
-> **Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.**
+> **Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it.**
 
 - **"Want to know?"** (`brand.outroAsk`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
-- **"Watch the next video: [the next topic]."** The topic of the video after this one in `content/lessons.json`, in a few plain words the viewer can repeat, at most 24 characters: "where the seconds go", "inside the hardware". After the last video of a day, the next video is the first of the next lesson, and the topic is that lesson's title in `content/lessons.json`, as it is written there: "Watch the next video: [the next lesson's title]." `validate` holds the outro to that plan. Never "Next video:", "Next lesson:" or "Next episode:", which the outros voiced before say.
+- **"Watch the next video: <the next topic>."** The topic of the video after this one in `content/lessons.json`, in a few plain words the viewer can repeat, at most 24 characters: "where the seconds go", "inside the hardware". After the last video of a day, the next video is the first of the next lesson, and the topic is that lesson's title in `content/lessons.json`, as it is written there: "Watch the next video: <the next lesson's title>." `validate` holds the outro to that plan. Never "Next video:", "Next lesson:" or "Next episode:", which the outros voiced before say.
 - **"Subscribe to Doctor Punch so you don't miss it."**, word for word, with the channel's name as the voice says it, `brand.spokenName`: "Doctor Punch", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
@@ -568,7 +568,7 @@ Its words are spoken for 6.2 to 7.3 s at the pace the voice records at, which is
 | `hook`, after the question | Want to know how? Here's how. (`brand.hookLine`) |
 | `subscribe` | The channel's line, word for word: "If this is helping, tap subscribe." (`brand.subscribeLine`) |
 | `next` | Not fixed: "[What the running example just did, and the twist.] [The open question, one to eight words]?" |
-| `outro` | "Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it." (`brand.outroAsk`, `brand.spokenName`) |
+| `outro` | "Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it." (`brand.outroAsk`, `brand.spokenName`) |
 
 Video 1 says, with its cue markers left out:
 
@@ -605,7 +605,7 @@ Where they go:
 - **Punctuation does the rest:** a full stop is a breath, a comma a beat, and an ellipsis slows the voice and adds a hesitation ("Where... did those seconds go?"). An ellipsis is spoken text, kept as written.
 - **About one tag a scene, never more than 3 in a scene:** too many tags in one take can make the voice unstable, and a whole narration is one take. `validate` warns over 3 in a scene, or over 1.5 a scene over the narration.
 - **Write a tag between words,** with a space before or after it, never inside a word or a cue marker. A cue marker goes after the tags before its word ("[pause] {mcp}This one is MCP"). A tag never moves a cue: the marker points at its word, and the word is said after the pause.
-- **Only these tags:** `[pause]`, `[long pause]`, `[curious]`, `[thoughtful]`, `[excited]`, `[warmly]`, `[calm]`, `[serious]`. Anything else in square brackets is refused, as the voice would follow a direction the series does not use, or read it aloud.
+- **Only these tags:** `[pause]`, `[long pause]`, `[curious]`, `[thoughtful]`, `[excited]`, `[warmly]`, `[calm]`, `[serious]`. Anything else in square brackets is refused, as the voice would follow a direction the series does not use, or read it aloud. So this guide, and `validate`, write the words a writer fills in between angle brackets, "Watch the next video: <the next topic>.", and `validate` refuses one left in a narration, which the voice would read aloud.
 
 **The standard ending.** The next scene and the outro are heard slower and more curious than the teaching before them: the voice teaches at a tempo of 1.05 and plays its ending as it was recorded, at 1 (`endingTempo` in `config/channel.json`; the take is cut in the pause before the next scene, and each side played at its tempo), and the ending is heard for 13 s or more. Every video writes it so, with its cliffhanger, its open question and its next topic in place of the words in angle brackets:
 
@@ -627,6 +627,7 @@ Video 1's: "[thoughtful] Order forty two came back in seconds. [pause] But where
 |---|---|
 | A word in square brackets is one of the delivery tags: `[pause]`, `[long pause]`, `[curious]`, `[thoughtful]`, `[excited]`, `[warmly]`, `[calm]`, `[serious]` | error |
 | A tag is written between words, never inside a word or a cue marker, and every bracket opens or closes a tag | error |
+| No placeholder of a template left in a narration: words in angle brackets, such as `<the next topic>` | error |
 | No delivery tag in on-screen text: labels, notes, the title, the kicker, the written hook line, part titles | error |
 | At most 3 delivery tags in a scene, and at most 1.5 a scene over the narration | warning |
 
@@ -673,7 +674,7 @@ Video 1's: "[thoughtful] Order forty two came back in seconds. [pause] But where
 | The next scene is 55 to 70 spoken characters | warning; an error under 45 or over 80 (a warning once voiced) |
 | The ending, the next scene and the outro, is heard for 13 s or more, at the pace of the ending, the pauses of its tags included | warning; an error under 10 s (a warning once voiced) |
 | The outro opens with `brand.outroAsk`, word for word: "Want to know?" (English) | error, a warning once voiced |
-| Then it says what comes next: "Watch the next video: [the next topic]."; not "Next video:", "Next lesson:" or "Next episode:" (English) | error, a warning once voiced |
+| Then it says what comes next: "Watch the next video: <the next topic>."; not "Next video:", "Next lesson:" or "Next episode:" (English) | error, a warning once voiced |
 | After the last video of a day in `content/lessons.json`, the topic it names is the next lesson's title, in any case and with or without its commas (English) | error, a warning once voiced |
 | An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
 | It names a topic of at most 24 characters (English) | error, a warning once voiced |
@@ -1040,7 +1041,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Every `teach` scene names its part; parts are taught in order, each in one run, named like chapter labels.
 - [ ] The subscribe line starts 0:40 to 1:05, right after the fix has been shown, and a re-hook question follows it.
 - [ ] A `why` scene asks the hook back; the `recap` answers it in three or four sentences over the story's picture, with no numbers.
-- [ ] The next scene is a cliffhanger of 55 to 70 characters that ends on a question mark; the outro is "Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.", its topic at most 24 characters, the next lesson's title after the last video of a day.
+- [ ] The next scene is a cliffhanger of 55 to 70 characters that ends on a question mark; the outro is "Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it.", its topic at most 24 characters, the next lesson's title after the last video of a day.
 - [ ] The ending is the standard one, with its tags: "[thoughtful] <the cliffhanger>. [pause] <the open question>? [long pause] [curious] Want to know? [pause] Watch the next video: <the next topic>. [warmly] Subscribe to Doctor Punch so you don't miss it.", heard for 13 s or more.
 - [ ] About one delivery tag a scene, where the mood turns, and a [pause] before a reveal; never more than 3 in a scene, and none on screen.
 - [ ] 2325 to 2550 spoken characters for 21 scenes, about 5 fewer for each scene more and more for each scene fewer; the outro is spoken for 4.5 s or more.

@@ -89,7 +89,7 @@ describe('short3Guide', () => {
     for (const heading of ['## 3. The template: one question, one answer', '### 3.2 The order of the scenes', '## 4. Video 1, scene by scene', '## 5. The hook', '### 5.1 The formula', '## 6. Moving between ideas, with no numbers', '## 7. Plain words', '### 8.1 The why scene', '### 8.2 The recap, without counting', '### 8.4 The next scene', '### 8.5 The outro', '## 9. What `validate --format short3` checks']) {
       expect(guide, heading).toContain(heading);
     }
-    expect(guide).toContain('> **[Can] + [something the viewer already uses or knows] + [doing something that sounds impossible for it]?**');
+    expect(guide).toContain('> **Can + <something the viewer already uses or knows> + <doing something that sounds impossible for it>?**');
     expect(guide).toContain(`> **${GUIDE3_CHANNEL.hookLine}**`);
     expect(guide).toContain('There is **no `agenda` scene**');
     expect(guide).toContain('**Never say:**');
@@ -183,7 +183,7 @@ describe('short3Guide', () => {
       `| The outro's words are estimated at ${outroSeconds.min} to ${outroSeconds.max} s, at the pace its voice records at (before any tempo, without the pauses of its tags) | warning |`,
       `| The ending, the next scene and the outro, is heard for ${endingSeconds.warning} s or more, at the pace of the ending, the pauses of its tags included | warning; an error under ${endingSeconds.error} s (a warning once voiced) |`,
       '| The outro opens with `brand.outroAsk`, word for word: "Want to know?" (English) | error, a warning once voiced |',
-      '| Then it says what comes next: "Watch the next video: [the next topic]."; not "Next video:", "Next lesson:" or "Next episode:" (English) | error, a warning once voiced |',
+      '| Then it says what comes next: "Watch the next video: <the next topic>."; not "Next video:", "Next lesson:" or "Next episode:" (English) | error, a warning once voiced |',
       '| After the last video of a day in `content/lessons.json`, the topic it names is the next lesson\'s title, in any case and with or without its commas (English) | error, a warning once voiced |',
       '| An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |',
       `| It names a topic of at most ${outroTopicChars} characters (English) | error, a warning once voiced |`,
@@ -208,8 +208,8 @@ describe('short3Guide', () => {
       subscribeLine: brand.subscribeLine,
       outroAsk: brand.outroAsk,
     });
-    expect(guide).toContain(`> **${GUIDE3_CHANNEL.outroAsk} Watch the next video: [the next topic]. Subscribe to ${GUIDE3_CHANNEL.spokenName} so you don't miss it.**`);
-    expect(outroLine(GUIDE3_CHANNEL)).toBe("Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.");
+    expect(guide).toContain(`> **${GUIDE3_CHANNEL.outroAsk} Watch the next video: <the next topic>. Subscribe to ${GUIDE3_CHANNEL.spokenName} so you don't miss it.**`);
+    expect(outroLine(GUIDE3_CHANNEL)).toBe("Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it.");
     expect(guide).toContain(`The channel's line, word for word: "${GUIDE3_CHANNEL.subscribeLine}"`);
     // Video 1 says them.
     expect(GUIDE3_SERIES.hook.endsWith(` ${GUIDE3_CHANNEL.hookLine}`)).toBe(true);

@@ -44,7 +44,7 @@ const TOPIC_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
  * its network layer, video 3 its hardware layer. A day may name a topic whose storyboard is not written yet: its place,
  * and so its episode number, is kept for it, the hook of the episode after it is held to no question left open
  * (`channelPreviousNext` in src/pipeline/inspect.ts), and `lesson` refuses that day until it is written. Every outro
- * names the next video, "Watch the next video: [the next topic].", and that of a day's last video names the next day by
+ * names the next video, "Watch the next video: <the next topic>.", and that of a day's last video names the next day by
  * its `title` (`channelComesNext`).
  */
 export const lessonSchema = z.strictObject({

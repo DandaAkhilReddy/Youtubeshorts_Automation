@@ -133,7 +133,7 @@ describe('video 1, remade on the template of 14 December', () => {
     const outro = `scenes[${remade().scenes.findIndex((scene) => scene.role === 'outro')}].narration.en`;
     expect(inspection.issues.filter((issue) => issue.path === outro).map((issue) => `${issue.level}: ${issue.message}`)).toEqual([
       expect.stringMatching(/^warning: the outro opens with "Next episode: host, client, server\."; .* It is voiced already/),
-      expect.stringMatching(/^warning: the outro says "Next episode: host, client, server\."; the series says "Watch the next video: \[the next topic\]\." It is voiced already/),
+      expect.stringMatching(/^warning: the outro says "Next episode: host, client, server\."; the series says "Watch the next video: <the next topic>\." It is voiced already/),
       expect.stringMatching(/^warning: the outro does not say "Subscribe to Doctor Punch"\. .* It is voiced already/),
       expect.stringMatching(/^warning: the outro is spoken in 6\.1s .* It is voiced already/),
     ]);
@@ -310,7 +310,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
         const result = validated(raw(), pace, voiced);
         const at = `pace ${pace}, ${voiced ? 'voiced' : 'new'}`;
         expect(result.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`), at).toEqual([
-          `${voiced ? 'warning' : 'error'} ${outro}: the outro says "Next video: where the seconds go."; the series says "Watch the next video: [the next topic]."${voiced ? ' It is voiced already, as it was handed over: this matters only if the narration is written again.' : ''}`,
+          `${voiced ? 'warning' : 'error'} ${outro}: the outro says "Next video: where the seconds go."; the series says "Watch the next video: <the next topic>."${voiced ? ' It is voiced already, as it was handed over: this matters only if the narration is written again.' : ''}`,
           expect.stringMatching(new RegExp(`^warning ${next.replace(/[[\]]/gu, '\\$&')}: the ending, the next scene and the outro, is heard for 1[01]\\.\\ds `)),
         ]);
         expect(result.ok, at).toBe(voiced);
@@ -338,7 +338,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
       const errors = result.issues.filter((issue) => issue.path === outro && issue.level === 'error').map((issue) => issue.message);
       expect(errors, `pace ${pace}`).toEqual([
         expect.stringMatching(/^the outro opens with "Next episode: host, client, server\."/),
-        'the outro says "Next episode: host, client, server."; the series says "Watch the next video: [the next topic]."',
+        'the outro says "Next episode: host, client, server."; the series says "Watch the next video: <the next topic>."',
         expect.stringMatching(/^the outro does not say "Subscribe to Doctor Punch"\. /),
       ]);
     }
