@@ -33,7 +33,7 @@ import {boilOf} from '../../src/video/design/sketch/hand';
 import {CLEAR, FIRST_PASS, FLICK_BEND, FLICK_GAP, SECOND_LIT, SECOND_PASS, WASH_REST, flickStrokes, keepOut, shellStrokes, tone} from '../../src/video/design/sketch/Shell';
 import {handDash} from '../../src/video/design/sketch/hand';
 import {SPARKLE_ROCK, personPlace, symbolOf, type Mark} from '../../src/video/design/sketch/symbols/kinds';
-import {armSize} from '../../src/video/design/sketch/symbols/Person';
+import {armSize, headMotion} from '../../src/video/design/sketch/symbols/Person';
 import {flickCorner, symbolContext, symbolPasses, textInkOf} from '../../src/video/design/sketch/symbols/Symbol';
 import {IDLE, type Activity} from '../../src/video/design/types';
 import {fitCardText} from '../../src/video/kit/card';
@@ -610,7 +610,7 @@ describe('what a step does to a symbol', () => {
     }
   });
 
-  it('draws a person in layers, faded as one: its arms behind its body, the wash, the outline, the white of its head over its neck', () => {
+  it('draws a person in layers, faded as one: its arms behind its body, the wash, the outline, its body clipped clear of its head', () => {
     const talking: Activity = {...IDLE, sending: 1, toward: {x: 1, y: 0}};
     const {c, text} = handed('user', 52, talking);
     const p = personPlace(c);
@@ -622,17 +622,43 @@ describe('what a step does to a symbol', () => {
     expect(order.every((at) => at >= 0), JSON.stringify(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // Dimmed, it is one group faded as a whole, inside which its outline is drawn at full strength and the white of its
-    // head whole: so the line of its neck does not show through its face.
+    // head whole.
     const dimmed = card('user', 52, IDLE, {dim: 1});
     expect(dimmed).toContain(`<g opacity="${dimTo(1, 0.68)}">`);
     expect(elementWith(dimmed, `d="${first.d}"`)).toContain('opacity="1"');
     expect(elementWith(dimmed, white)).not.toContain('opacity');
-    // Coming in, its face fades in, and the white of its head is there whole: it is drawn in the group that moves the
-    // head, before and outside the group its ink fades in.
-    const coming = card('user', 52, IDLE, {appear: 0.3});
-    expect(coming.indexOf(white)).toBeGreaterThan(0);
-    const before = coming.slice(0, coming.lastIndexOf('<', coming.indexOf(white)));
-    expect(before.slice(before.lastIndexOf('<'))).toMatch(/^<g transform="translate\([^"]*\) rotate\([^"]*\)">$/);
+    // The line of its neck runs inside its head. Its body (arms, wash, outline, marks) is clipped to everything but
+    // its head, where the head has moved to: so the neck never shows through its face, however faint the head is.
+    for (const [activity, drawn] of [[talking, html], [IDLE, dimmed]] as const) {
+      const {c: at} = handed('user', 52, activity);
+      const clip = /<clipPath id="([^"]*-head)"><path d="([^"]*)" clip-rule="evenodd"><\/path><\/clipPath>/.exec(drawn);
+      expect(clip, 'the head clip').not.toBeNull();
+      const hole = /M (-?[\d.]+) (-?[\d.]+) A ([\d.]+) [\d.]+ 0 1 0 (-?[\d.]+) (-?[\d.]+) A/.exec(clip![2]!)!;
+      const [x0, y0, r, x1] = [Number(hole[1]), Number(hole[2]), Number(hole[3]), Number(hole[4])];
+      expect(r).toBeCloseTo(p.r, 1);
+      const motion = headMotion(at);
+      const angle = (motion.tilt * Math.PI) / 180;
+      const centre = {x: (x0 + x1) / 2, y: y0};
+      expect(centre.x).toBeCloseTo(p.hx - (p.hy - p.shoulders) * Math.sin(angle) + motion.dx, 0);
+      expect(centre.y).toBeCloseTo(p.shoulders + (p.hy - p.shoulders) * Math.cos(angle) + motion.dy, 0);
+      // The neck (the top of its outline, half a head wide) lies inside the hole with the marker's width to spare.
+      const width = at.border * FIRST_PASS.width;
+      for (const side of [-1, 1]) expect(Math.hypot(p.hx + side * 0.5 * p.r - centre.x, p.hy + 0.45 * p.r - centre.y) + width).toBeLessThan(r);
+      const outline = drawn.indexOf(`d="${first.d}"`);
+      const clipped = drawn.lastIndexOf(`<g clip-path="url(#${clip![1]})">`, outline);
+      expect(clipped).toBeGreaterThan(0);
+      expect(drawn.indexOf(white)).toBeGreaterThan(outline);
+    }
+    // Coming in, the white of its head fades in with its face: it is drawn first inside the group its ink fades in by,
+    // so no bare white disc stands on the board before the person is drawn, or after it has gone.
+    for (const appear of [0.3, 0.05]) {
+      const coming = card('user', 52, IDLE, {appear});
+      expect(coming.indexOf(white)).toBeGreaterThan(0);
+      const before = coming.slice(0, coming.lastIndexOf('<', coming.indexOf(white)));
+      const group = before.slice(before.lastIndexOf('<'));
+      expect(group).toMatch(/^<g opacity="[^"]*">$/);
+      expect(Number(/opacity="([^"]*)"/.exec(group)![1])).toBeLessThan(1);
+    }
   });
 
   it("keeps clear of an icon's square only where an icon is drawn in it", () => {
