@@ -67,9 +67,15 @@ describe('short3Guide', () => {
     // The budget of the channel's voice, played at its tempo and its ending at the ending's.
     const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
     expect(narrationChars).toEqual({min: 2325, max: 2550});
-    expect(guide).toContain(`| ${narrationChars.min} to ${narrationChars.max} |`);
-    expect(guide).toContain("It is 2,225 to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's voice, played at 1.05 with its ending at 1, each end rounded inwards to 25.");
-    expect(guide).toContain('at the top of the budget there is room for 2 more `[pause]` before the cap of 176 s');
+    expect(guide).toContain(`| ${narrationChars.min} to ${narrationChars.max} for 21 scenes; about 5 fewer for each scene more, and more for each scene fewer |`);
+    expect(guide).toContain(
+      "For a video of 21 scenes, as video 1 remade has, it is 2,225 to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's voice, played at 1.05 with its ending at 1, each end rounded inwards to 25.",
+    );
+    // Each storyboard is held to the budget of its own scenes, which the guide says, with the two ends of the schema.
+    expect(guide).toContain('for the channel\'s voice, 2,400 to 2,600 for 8 scenes, the fewest, and 2,300 to 2,500 for 28, the most. `validate` holds each storyboard to the budget of its own scenes');
+    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 8)).toEqual({min: 2400, max: 2600});
+    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 28)).toEqual({min: 2300, max: 2500});
+    expect(guide).toContain('at the top of the budget there is room for 2 more `[pause]` before the cap of 176 s, whatever the number of scenes');
     expect(guide).toContain(`| at most ${maxEstimatedSeconds} s |`);
     expect(guide).toContain('between 0:40 and 1:05');
     expect(guide).toContain(`at least ${minOutroSeconds} s`);

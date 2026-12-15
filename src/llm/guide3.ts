@@ -393,6 +393,12 @@ export function short3Guide(): string {
   const max = (node: Json | undefined, key: 'maxLength' | 'maxItems' | 'minItems' | 'maximum', what: string): number => num(node?.[key], what);
   const termsMost = max(board.terms, 'maxItems', 'terms');
   const termMost = max(itemOf(board.terms!), 'maxLength', 'a term');
+  // The budget is worked out for a storyboard's own scenes: each break between them is a pause.
+  const scenesLeast = max(board.scenes, 'minItems', 'scenes');
+  const scenesMost = max(board.scenes, 'maxItems', 'scenes');
+  const fewestScenes = narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, scenesLeast);
+  const mostScenes = narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, scenesMost);
+  const perScene = Math.round(ESTIMATED_PAUSE_S * rate);
   const line = (role: keyof typeof GUIDE3_SERIES): string => `| \`${role}\` | ${GUIDE3_SERIES[role]} |`;
 
   return `# Storyboard guide: the 3-minute Short
@@ -788,11 +794,11 @@ The scenes are shared by every language. So where any language of a storyboard i
 
 The numbers are for the channel's English voice. It speaks at a pace of ${GUIDE3_VOICE.pace} as recorded (as \`yts pace\` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of ${GUIDE3_VOICE.tempo} (\`tempo\` in \`config/channel.json\`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at ${GUIDE3_PACE} there: about ${rate.toFixed(1)} characters a second. Its ending, the next scene and the outro, is played as recorded (\`endingTempo\`: ${GUIDE3_VOICE.endingTempo}), and heard at ${endingHeard}: about ${endingRate.toFixed(1)} characters a second. The estimate gives ${ESTIMATED_PAUSE_S} s between scenes, ${pause} s for a \`[pause]\` and ${longPause} s for a \`[long pause]\`, what the owner's voice took for them. Every time below is a time of the video, at those paces; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take.
 
-The budget of characters stands for a length of video, ${clock(budget.seconds.min)} to ${clock(budget.seconds.max)}, and is worked out from the estimate: in a video of ${budget.scenes} scenes that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo. It is ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} for a voice played as recorded, and ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} for the channel's voice, played at ${GUIDE3_VOICE.tempo} with its ending at ${GUIDE3_VOICE.endingTempo}, each end rounded inwards to ${budget.step}. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for ${roomAtTop} more \`[pause]\` before the cap of ${maxEstimatedSeconds} s, and a narration with more says a little less.
+The budget of characters stands for a length of video, ${clock(budget.seconds.min)} to ${clock(budget.seconds.max)}, and is worked out from the estimate, for the storyboard's own number of scenes: in a video that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo, less the pause of each break between scenes. For a video of ${budget.scenes} scenes, as video 1 remade has, it is ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} for a voice played as recorded, and ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} for the channel's voice, played at ${GUIDE3_VOICE.tempo} with its ending at ${GUIDE3_VOICE.endingTempo}, each end rounded inwards to ${budget.step}. Each scene more is one more break, and takes about ${perScene} characters off both ends; each scene fewer gives about as many: for the channel's voice, ${fewestScenes.min.toLocaleString('en')} to ${fewestScenes.max.toLocaleString('en')} for ${scenesLeast} scenes, the fewest, and ${mostScenes.min.toLocaleString('en')} to ${mostScenes.max.toLocaleString('en')} for ${scenesMost}, the most. \`validate\` holds each storyboard to the budget of its own scenes, and says it. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for ${roomAtTop} more \`[pause]\` before the cap of ${maxEstimatedSeconds} s, whatever the number of scenes, and a narration with more says a little less.
 
 | What | Limit |
 |---|---|
-| Spoken characters in all (spaces counted, cue markers and delivery tags not) | ${narrationChars.min} to ${narrationChars.max} |
+| Spoken characters in all (spaces counted, cue markers and delivery tags not) | ${narrationChars.min} to ${narrationChars.max} for ${budget.scenes} scenes; about ${perScene} fewer for each scene more, and more for each scene fewer |
 | Estimated length | at most ${maxEstimatedSeconds} s |
 | The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s, its pauses included (${hookMostPaused} characters with a [pause]) |
 | The hook's question | at most ${hookQuestionWords.warning} words, never over ${hookQuestionWords.error} |
@@ -923,7 +929,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] The next scene is a cliffhanger of ${nextChars.warning.min} to ${nextChars.warning.max} characters that ends on a question mark; the outro is "${outroLine(GUIDE3_CHANNEL)}", its topic at most ${outroTopicChars} characters, the next lesson's title after the last video of a day.
 - [ ] The ending is the standard one, with its tags: "${GUIDE3_ENDING}", heard for ${endingSeconds.warning} s or more.
 - [ ] About one delivery tag a scene, where the mood turns, and a [pause] before a reveal; never more than ${TAG_RULES.mostPerScene} in a scene, and none on screen.
-- [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the outro is spoken for ${minOutroSeconds} s or more.
+- [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters for ${budget.scenes} scenes, about ${perScene} fewer for each scene more and more for each scene fewer; the outro is spoken for ${minOutroSeconds} s or more.
 - [ ] Every scene has a step at \`"@start"\` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a \`show\`.
 - [ ] Nothing the viewer must read is in the outro's picture.

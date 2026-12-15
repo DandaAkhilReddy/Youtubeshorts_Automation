@@ -749,13 +749,17 @@ export const SHORT3_RULES = {
   /**
    * The budget of spoken characters of the whole narration (cue markers, delivery tags and the breaks between scenes
    * excluded, spaces included): what the channel's English voice says in a video of `seconds`, 2:40 to 2:55, by the
-   * estimate of a narration (src/core/timing.ts), worked out by `narrationCharsAt` for the tempo it is played at and
-   * the tempo of its ending. The video it is worked out for has the template's shape: `scenes` scenes, the pause the
-   * estimate gives each break between them, and the standard ending of the guide (`ending`), video 1 remade's next
-   * scene and outro (tests/fixtures/shorts3/the-template.json), heard at the ending's tempo with its three pause tags.
-   * The voice is the owner's English clone as `yts pace` measured it on 15 December 2026, at a pace of 0.94 over 19
-   * takes. Each end is rounded inwards to a multiple of `step`: 2,225 to 2,425 for a voice played as recorded, and
-   * 2,325 to 2,550 at the channel's tempo of 1.05 with its ending at 1.
+   * estimate of a narration (src/core/timing.ts), worked out by `narrationCharsAt` for the tempo it is played at, the
+   * tempo of its ending and its number of scenes. The video it is worked out for has the template's shape: its scenes,
+   * the pause the estimate gives each break between them, and the standard ending of the guide (`ending`), video 1
+   * remade's next scene and outro (tests/fixtures/shorts3/the-template.json), heard at the ending's tempo with its
+   * three pause tags. Each break between scenes is a pause of the video, so a storyboard of more scenes says a few
+   * characters fewer in the same time, and one of fewer scenes a few more: each storyboard is held to the budget of
+   * its own scenes, so that the top of its budget is never estimated over `maxEstimatedSeconds`. `scenes` is the
+   * number the guide gives the numbers for, video 1 remade's. The voice is the owner's English clone as `yts pace`
+   * measured it on 15 December 2026, at a pace of 0.94 over 19 takes. Each end is rounded inwards to a multiple of
+   * `step`: for 21 scenes, 2,225 to 2,425 for a voice played as recorded, and 2,325 to 2,550 at the channel's tempo
+   * of 1.05 with its ending at 1; at those tempos, 2,375 to 2,575 for 13 scenes and 2,300 to 2,500 for 28.
    */
   budget: {
     seconds: {min: 160, max: 175},
@@ -826,16 +830,18 @@ export const SHORT3_RULES = {
 } as const;
 
 /**
- * The budget of spoken characters of a 3-minute Short whose voice is played at `tempo`, and its ending, the next scene
- * and the outro, at `endingTempo` (the voice's tempo unless it is given one of its own): the characters the channel's
- * English voice says, at those tempos, in a video of the length `SHORT3_RULES.budget` gives, 2:40 to 2:55, by the
- * estimate of a narration of the template's shape. The ending is the standard one, heard with its pause tags at the
- * ending's tempo, and the teaching takes the rest of the video at the voice's tempo. Each end is rounded inwards to a
- * multiple of the step, so that a narration the budget takes is estimated within those lengths: 2,225 to 2,425 for a
- * voice played as recorded, and 2,325 to 2,550 for the channel's English voice, played at 1.05 with its ending at 1.
+ * The budget of spoken characters of a 3-minute Short of `scenes` scenes whose voice is played at `tempo`, and its
+ * ending, the next scene and the outro, at `endingTempo` (the voice's tempo unless it is given one of its own): the
+ * characters the channel's English voice says, at those tempos, in a video of the length `SHORT3_RULES.budget` gives,
+ * 2:40 to 2:55, by the estimate of a narration of the template's shape with that many scenes, a pause at each break
+ * between them. The ending is the standard one, heard with its pause tags at the ending's tempo, and the teaching
+ * takes the rest of the video at the voice's tempo. Each end is rounded inwards to a multiple of the step, so that a
+ * narration the budget takes is estimated within those lengths, whatever its number of scenes: for 21 scenes, 2,225
+ * to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's English voice, played at 1.05 with
+ * its ending at 1; about 5 characters fewer for each scene more, and more for each scene fewer.
  */
-export function narrationCharsAt(tempo: number, endingTempo: number = tempo): {min: number; max: number} {
-  const {seconds, pace, scenes, ending, step} = SHORT3_RULES.budget;
+export function narrationCharsAt(tempo: number, endingTempo: number = tempo, scenes: number = SHORT3_RULES.budget.scenes): {min: number; max: number} {
+  const {seconds, pace, ending, step} = SHORT3_RULES.budget;
   const format = FORMATS.short3;
   const rate = (at: number): number => LANGUAGE_INFO.en.charsPerSecond * playedPace(pace, at);
   const characters = (length: number): number => {
@@ -1997,11 +2003,13 @@ function checkShort3Narration(
   const parsed = storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!));
   const spoken = parsed.map((each) => each.text);
 
-  // A voice played faster says more in the same time: its budget grows with its tempo, and with its ending's.
-  const {min, max} = narrationCharsAt(tempo, endingTempo);
+  // A voice played faster says more in the same time: its budget grows with its tempo, and with its ending's. Each
+  // break between scenes is a pause, so it is worked out for the storyboard's own scenes.
+  const scenes = storyboard.scenes.length;
+  const {min, max} = narrationCharsAt(tempo, endingTempo, scenes);
   const characters = spoken.reduce((sum, text) => sum + codePointLength(text), 0);
   const played = tempo === 1 && endingTempo === 1 ? '' : ` from a voice played at a tempo of ${tempo}${endingTempo === tempo ? '' : `, its ending at ${endingTempo}`}`;
-  const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short takes ${min} to ${max}${played}.`;
+  const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short of ${scenes} scenes takes ${min} to ${max}${played}.`;
   if (characters < min) add(level, where, `${budget} Add about ${min - characters}.${sinceVoiced}`);
   else if (characters > max) add(level, where, `${budget} Cut about ${characters - max}.${sinceVoiced}`);
 

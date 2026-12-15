@@ -695,11 +695,11 @@ The scenes are shared by every language. So where any language of a storyboard i
 
 The numbers are for the channel's English voice. It speaks at a pace of 0.94 as recorded (as `yts pace` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of 1.05 (`tempo` in `config/channel.json`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at 0.987 there: about 15.6 characters a second. Its ending, the next scene and the outro, is played as recorded (`endingTempo`: 1), and heard at 0.94: about 14.9 characters a second. The estimate gives 0.35 s between scenes, 0.5 s for a `[pause]` and 1.1 s for a `[long pause]`, what the owner's voice took for them. Every time below is a time of the video, at those paces; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take.
 
-The budget of characters stands for a length of video, 2:40 to 2:55, and is worked out from the estimate: in a video of 21 scenes that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo. It is 2,225 to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's voice, played at 1.05 with its ending at 1, each end rounded inwards to 25. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for 2 more `[pause]` before the cap of 176 s, and a narration with more says a little less.
+The budget of characters stands for a length of video, 2:40 to 2:55, and is worked out from the estimate, for the storyboard's own number of scenes: in a video that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo, less the pause of each break between scenes. For a video of 21 scenes, as video 1 remade has, it is 2,225 to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's voice, played at 1.05 with its ending at 1, each end rounded inwards to 25. Each scene more is one more break, and takes about 5 characters off both ends; each scene fewer gives about as many: for the channel's voice, 2,400 to 2,600 for 8 scenes, the fewest, and 2,300 to 2,500 for 28, the most. `validate` holds each storyboard to the budget of its own scenes, and says it. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for 2 more `[pause]` before the cap of 176 s, whatever the number of scenes, and a narration with more says a little less.
 
 | What | Limit |
 |---|---|
-| Spoken characters in all (spaces counted, cue markers and delivery tags not) | 2325 to 2550 |
+| Spoken characters in all (spaces counted, cue markers and delivery tags not) | 2325 to 2550 for 21 scenes; about 5 fewer for each scene more, and more for each scene fewer |
 | Estimated length | at most 176 s |
 | The hook | 95 to 143 characters, the question and the hook line: at most 9.2 s, its pauses included (135 characters with a [pause]) |
 | The hook's question | at most 16 words, never over 18 |
@@ -1043,7 +1043,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] The next scene is a cliffhanger of 55 to 70 characters that ends on a question mark; the outro is "Want to know? Watch the next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.", its topic at most 24 characters, the next lesson's title after the last video of a day.
 - [ ] The ending is the standard one, with its tags: "[thoughtful] <the cliffhanger>. [pause] <the open question>? [long pause] [curious] Want to know? [pause] Watch the next video: <the next topic>. [warmly] Subscribe to Doctor Punch so you don't miss it.", heard for 13 s or more.
 - [ ] About one delivery tag a scene, where the mood turns, and a [pause] before a reveal; never more than 3 in a scene, and none on screen.
-- [ ] 2325 to 2550 spoken characters; the outro is spoken for 4.5 s or more.
+- [ ] 2325 to 2550 spoken characters for 21 scenes, about 5 fewer for each scene more and more for each scene fewer; the outro is spoken for 4.5 s or more.
 - [ ] Every scene has a step at `"@start"` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a `show`.
 - [ ] Nothing the viewer must read is in the outro's picture.
