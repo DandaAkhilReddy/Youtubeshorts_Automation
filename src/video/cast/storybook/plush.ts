@@ -375,7 +375,7 @@ function plushHead(T: PlLocals): string {
   cap += `<path d="M${fx(ccx - R * 0.6)},${fx(capY - 70)} Q${fx(ccx - R * 0.2)},${fx(capY - 96)} ${fx(ccx + R * 0.1)},${fx(capY - 100)}" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.35"/>`;
   const hx = fcx * 0.5 + 40;
   const hy = capY - 52;
-  cap += `<path d="M${fx(hx)},${fx(hy + 10)} C${fx(hx - 18)},${fx(hy - 2)} ${fx(hx - 10)},${fx(hy - 16)} ${fx(hx)},${fx(hy - 7)} C${fx(hx + 10)},${fx(hy - 16)} ${fx(hx + 18)},${fx(hy - 2)} ${fx(hx)},${fx(hy + 10)}Z" fill="${PLUSH.heart}" stroke="#B85A4A" stroke-width="1.6"/>`;
+  cap += `<path d="M${fx(hx)},${fx(hy + 10)} C${fx(hx - 18)},${fx(hy - 2)} ${fx(hx - 10)},${fx(hy - 16)} ${fx(hx)},${fx(hy - 7)} C${fx(hx + 10)},${fx(hy - 16)} ${fx(hx + 18)},${fx(hy - 2)} ${fx(hx)},${fx(hy + 10)}Z" fill="${PLUSH.heart}" stroke="#B87B70" stroke-width="1.6"/>`;
   cap += `<path d="M${fx(R * 0.9 + fcx * 0.3)},${fx(capY + 10)} q22,6 30,26 M${fx(R * 0.9 + fcx * 0.3)},${fx(capY + 10)} q26,-4 38,8" fill="none" stroke="${PLUSH.cap}" stroke-width="7" stroke-linecap="round"/>`;
   s += `<g transform="rotate(${fx(q.cap)} ${fx(ccx)} ${fx(capY + 20)})">${cap}</g>`;
   // A few strands over the cap's edge so it sits in the shag.
@@ -442,7 +442,7 @@ export function plushParts(T: PlLocals): {body: string; head: string; arm: {L: s
       [0.65, PLUSH.mid],
       [0.3, PLUSH.light],
       [0, PLUSH.tip],
-    ], bodyHull, 9) + glow([0, -120], 100, 118, '#E9A777', 0.85, 0, bodyHull);
+    ], bodyHull, 9) + glow([0, -120], 100, 118, PLUSH.belly, 0.85, 0, bodyHull);
   let body = `<g transform="${T.root.str}">`;
   body += legSvg(-1) + legSvg(1);
   body += `<g transform="${T.upper.str}"><g transform="${T.body.str}">`;

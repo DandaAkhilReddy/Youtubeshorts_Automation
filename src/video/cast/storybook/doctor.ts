@@ -11,7 +11,7 @@
  * Rig units, y down; pure markup from numbers, no ids or references (see kit.ts).
  */
 import type {HandShape} from '../types';
-import {drawHead, type HeadPose} from './head';
+import {HEAD, drawHead, type HeadPose} from './head';
 import {
   type M,
   type Node,
@@ -283,72 +283,146 @@ const rotLocal = (v: V, deg: number): V => {
 
 // ------------------------------------------------------------------------------------------------ hands and feet
 
-export type Grip = 'relax' | 'point' | 'fist' | 'open' | 'flat' | 'grip' | 'thumb' | 'hug' | 'pinch';
-/** Per finger (index, middle, ring, little): the bend at each of its three joints, toward the palm; the thumb's swing and bend; the fingers' fan. */
-const HANDS: Record<Grip, {f: number[][]; th: [number, number]; spread: number}> = {
+export type Grip = 'relax' | 'point' | 'fist' | 'open' | 'wave' | 'grip' | 'thumb' | 'hug' | 'pinch';
+/**
+ * The hands seen from the side, the palm facing +x. Per finger (index, middle, ring, little): the bend at each of its
+ * three joints, toward the palm; the thumb's swing and bend; the fingers' fan. The point is a fist with the index
+ * finger out straight and the thumb tucked across the curled fingers: never an L, never horns.
+ */
+const SIDE_HANDS: Record<Exclude<Grip, 'open' | 'wave'>, {f: number[][]; th: [number, number]; spread: number; tuck?: boolean}> = {
   relax: {f: [[8, 14, 12], [10, 16, 14], [12, 18, 16], [14, 20, 16]], th: [24, 16], spread: 3},
-  point: {f: [[-2, 0, 0], [72, 84, 70], [76, 86, 70], [80, 86, 70]], th: [40, 34], spread: 2},
+  point: {f: [[0, 0, 0], [92, 96, 70], [94, 96, 70], [96, 96, 70]], th: [0, 0], spread: 0, tuck: true},
   fist: {f: [[70, 84, 70], [74, 86, 70], [78, 86, 70], [82, 86, 70]], th: [44, 36], spread: 1},
-  open: {f: [[-14, 2, 2], [-4, 3, 2], [6, 4, 3], [16, 5, 4]], th: [-8, 6], spread: 4},
-  flat: {f: [[0, 2, 2], [2, 2, 2], [4, 3, 2], [6, 3, 3]], th: [14, 4], spread: 2},
   grip: {f: [[40, 46, 40], [42, 48, 42], [44, 50, 42], [46, 50, 44]], th: [36, 30], spread: 2},
   thumb: {f: [[70, 84, 70], [74, 86, 70], [78, 86, 70], [82, 86, 70]], th: [-4, -10], spread: 1},
   hug: {f: [[22, 26, 20], [24, 28, 22], [26, 30, 22], [28, 30, 24]], th: [26, 20], spread: 3},
   pinch: {f: [[34, 42, 30], [70, 84, 70], [76, 86, 70], [80, 86, 70]], th: [18, 10], spread: 1},
 };
+/**
+ * The open hands, seen from the palm (the palm to the viewer), the fingers fanned apart: each finger's angle off the
+ * hand's line (index, middle, ring, little; + toward the thumb), and the thumb's. With the hand mirrored for its side
+ * the thumb is always on +x, the side toward his body when the hand is raised.
+ */
+const PALMS: Record<'open' | 'wave', {fan: [number, number, number, number]; thumb: number}> = {
+  open: {fan: [10, 3, -5, -13], thumb: 50},
+  wave: {fan: [18, 5, -8, -21], thumb: 62},
+};
 
 /** The engine's hand shapes in this design's hands. */
-export const GRIP_OF: Record<HandShape, Grip> = {rest: 'relax', point: 'point', open: 'open', wave: 'flat', thumbsUp: 'thumb', grip: 'grip', fist: 'fist', pinch: 'pinch'};
+export const GRIP_OF: Record<HandShape, Grip> = {rest: 'relax', point: 'point', open: 'open', wave: 'wave', thumbsUp: 'thumb', grip: 'grip', fist: 'fist', pinch: 'pinch'};
 
+/** A finger or the thumb: its joints from the base to the tip, and its width, in the hand's units. */
+export type Digit = {pts: V[]; w: number};
 /**
- * A big, bare macaque hand (grey-pink skin, long slender fingers, a short thumb, flat nails), drawn from the side with
- * the wrist at the origin and the fingers toward +y, the palm facing +x; mx = -1 mirrors it.
+ * A hand's parts in its own frame (wrist at the origin, fingers toward +y, before mirroring): the palm's outline, the
+ * fingers drawn behind the palm and in front of it, and the thumb. The drawing and the reach both read these.
  */
-function drawHand(grip: Grip, mx: number, worldRot: number): string {
-  const H = HANDS[grip];
-  const Ll = localLight(worldRot, mx);
-  const lit = Ll[0] * mx < 0;
-  const skin = SKIN.palm;
-  let s = `<g transform="scale(${mx} 1)">`;
-  const finger = (i: number): string => {
+export type HandParts = {view: 'side' | 'palm'; palm: SplinePoint[]; back: Digit[]; front: Digit[]; thumb: Digit};
+
+const chain = (base: V, angles: readonly number[], lengths: readonly number[]): V[] => {
+  let p = base;
+  const pts: V[] = [p];
+  for (let k = 0; k < lengths.length; k++) {
+    const a = (angles[k]! * Math.PI) / 180;
+    p = add(p, mul([Math.sin(a), Math.cos(a)], lengths[k]!));
+    pts.push(p);
+  }
+  return pts;
+};
+
+export function handParts(grip: Grip): HandParts {
+  if (grip === 'open' || grip === 'wave') {
+    const H = PALMS[grip];
+    // Index by the thumb (+x), little finger on the far side; the middle finger longest.
+    const bases: V[] = [[10, 36], [3, 39], [-4, 38], [-11, 34]];
+    const lengths = [[19, 14, 11], [21, 15, 12], [20, 14, 11], [16, 11, 9]];
+    const widths = [10, 10.4, 10, 8.6];
+    const front = bases.map((base, i): Digit => {
+      const a = H.fan[i]!;
+      return {pts: chain(base, [a, a + 2 * Math.sign(a), a + 3 * Math.sign(a)], lengths[i]!), w: widths[i]!};
+    });
+    return {
+      view: 'palm',
+      palm: [[-14, -4], [-17, 14], [-16, 30], [-10, 40, 0.8], [2, 42], [13, 39], [17, 28], [16, 12], [12, -4]],
+      back: [],
+      front,
+      thumb: {pts: chain([14, 12], [H.thumb, H.thumb - 14], [15, 12]), w: 10.4},
+    };
+  }
+  const H = SIDE_HANDS[grip];
+  const finger = (i: number): Digit => {
     const bends = H.f[i]!;
     const base: V = [-11 + i * 3.2, 40 - i * 2.2];
     const lens = [21 - i * 1.3, 15 - i * 0.9, 12 - i * 0.7];
-    const w = 10 - i * 0.7;
-    let ang = (i - 1.5) * H.spread * -1;
-    let p = base;
-    const pts: V[] = [p];
-    for (let k = 0; k < 3; k++) {
-      ang += bends[k]!;
-      const q = add(p, mul([Math.sin((ang * Math.PI) / 180), Math.cos((ang * Math.PI) / 180)], lens[k]!));
-      pts.push(q);
-      p = q;
+    const fan = (i - 1.5) * H.spread * -1;
+    const angles = [fan + bends[0]!, fan + bends[0]! + bends[1]!, fan + bends[0]! + bends[1]! + bends[2]!];
+    return {pts: chain(base, angles, lens), w: 10 - i * 0.7};
+  };
+  const [t0, t1] = H.th;
+  return {
+    view: 'side',
+    palm: [[-13, -4], [-15, 16], [-14, 34], [-6, 44, 0.8], [8, 43], [15, 32], [16, 14], [12, -4]],
+    back: [finger(3), finger(2)],
+    front: [finger(1), finger(0)],
+    // A tucked thumb lies across the front of the curled fingers, square to the pointing finger, so the fist reads
+    // as one round shape with a single finger out of it.
+    thumb: H.tuck ? {pts: chain([14, 21], [-64, -92], [12, 8]), w: 9.2} : {pts: chain([11, 16], [t0, t0 + t1], [15, 12]), w: 10.4},
+  };
+}
+
+/** The outline added round a finger's width. */
+const DIGIT_LINE = 4.4;
+
+/**
+ * A big, bare macaque hand (grey-pink skin, long slender fingers, a short thumb, flat nails), with the wrist at the
+ * origin and the fingers toward +y; mx = -1 mirrors it. Seen from the side (the palm facing +x) for most shapes; an
+ * open hand and a wave face the viewer with the palm, the fingers apart.
+ */
+function drawHand(grip: Grip, mx: number, worldRot: number): string {
+  const H = handParts(grip);
+  const Ll = localLight(worldRot, mx);
+  const lit = Ll[0] * mx < 0;
+  const skin = SKIN.palm;
+  const digit = (f: Digit, nail: boolean): string => {
+    const path = `M${f.pts.map((p) => P(p)).join('L')}`;
+    let d = `<path d="${path}" fill="none" stroke="${SKIN.line}" stroke-width="${fx(f.w + DIGIT_LINE)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    d += `<path d="${path}" fill="none" stroke="${skin}" stroke-width="${fx(f.w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (nail) {
+      const n = f.pts.length;
+      const td = unit(sub(f.pts[n - 1]!, f.pts[n - 2]!));
+      const nailC = add(f.pts[n - 1]!, add(mul(td, -2.6), mul(perp(td), 2.4)));
+      d += `<ellipse cx="${fx(nailC[0])}" cy="${fx(nailC[1])}" rx="2" ry="3.4" transform="rotate(${fx(-Math.atan2(td[0], td[1]) * DEG)} ${fx(nailC[0])} ${fx(nailC[1])})" fill="${SKIN.nail}" opacity="0.9"/>`;
     }
-    const path = `M${P(pts[0]!)}L${P(pts[1]!)}L${P(pts[2]!)}L${P(pts[3]!)}`;
-    let d = `<path d="${path}" fill="none" stroke="${SKIN.line}" stroke-width="${fx(w + 4.4)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    d += `<path d="${path}" fill="none" stroke="${skin}" stroke-width="${fx(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    const td = unit(sub(pts[3]!, pts[2]!));
-    const nailC = add(pts[3]!, add(mul(td, -2.6), mul(perp(td), 2.4)));
-    d += `<ellipse cx="${fx(nailC[0])}" cy="${fx(nailC[1])}" rx="2" ry="3.4" transform="rotate(${fx(-Math.atan2(td[0], td[1]) * DEG)} ${fx(nailC[0])} ${fx(nailC[1])})" fill="${SKIN.nail}" opacity="0.9"/>`;
     return d;
   };
-  s += finger(3) + finger(2);
-  const palm = spline([[-13, -4], [-15, 16], [-14, 34], [-6, 44, 0.8], [8, 43], [15, 32], [16, 14], [12, -4]]);
-  s += `<path d="${palm}" fill="${skin}" stroke="${SKIN.line}" stroke-width="3.6"/>`;
+  let s = `<g transform="scale(${mx} 1)">`;
+  if (H.view === 'palm') {
+    // The palm to the viewer: the fingers and the thumb from under the palm's edge, the palm over their roots, its
+    // soft middle and its creases; a finger's pad shows, not its nail.
+    for (const f of H.front) s += digit(f, false);
+    s += digit(H.thumb, false);
+    s += `<path d="${spline(H.palm)}" fill="${skin}" stroke="${SKIN.line}" stroke-width="3.6"/>`;
+    s += `<ellipse cx="0" cy="20" rx="10" ry="12" fill="${SKIN.palmLight}" opacity="0.55"/>`;
+    s += `<path d="M-12,26 Q-2,20 10,24 M-11,33 Q0,30 12,31" fill="none" stroke="${SKIN.palmDeep}" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>`;
+    for (const f of H.front) {
+      const tip = f.pts[f.pts.length - 1]!;
+      const before = f.pts[f.pts.length - 2]!;
+      const pad = add(tip, mul(unit(sub(before, tip)), 3));
+      s += `<circle cx="${fx(pad[0])}" cy="${fx(pad[1])}" r="${fx(f.w * 0.3)}" fill="${SKIN.palmLight}" opacity="0.5"/>`;
+    }
+    return s + `</g>`;
+  }
+  for (const f of H.back) s += digit(f, true);
+  s += `<path d="${spline(H.palm)}" fill="${skin}" stroke="${SKIN.line}" stroke-width="3.6"/>`;
   // The palm's light toward the light and its shade away from it.
   s += `<path d="M${lit ? -9 : 10},4 Q${lit ? -11 : 12},20 ${lit ? -8 : 9},34" fill="none" stroke="${lit ? SKIN.palmLight : SKIN.palmDeep}" stroke-width="5" stroke-linecap="round" opacity="0.55"/>`;
   s += `<path d="M-9,31 Q-1,37 9,31" fill="none" stroke="${SKIN.palmDeep}" stroke-width="1.3" opacity="0.5"/>`;
-  s += finger(1) + finger(0);
-  // The thumb: short, set low on the palm side.
-  const [t0, t1] = H.th;
-  const tb: V = [11, 16];
-  const a1 = (t0 * Math.PI) / 180;
-  const p1 = add(tb, mul([Math.sin(a1), Math.cos(a1)], 15));
-  const a2 = ((t0 + t1) * Math.PI) / 180;
-  const p2 = add(p1, mul([Math.sin(a2), Math.cos(a2)], 12));
-  const tp = `M${P(tb)}L${P(p1)}L${P(p2)}`;
-  s += `<path d="${tp}" fill="none" stroke="${SKIN.line}" stroke-width="14.8" stroke-linecap="round" stroke-linejoin="round"/>`;
-  s += `<path d="${tp}" fill="none" stroke="${skin}" stroke-width="10.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+  for (const f of H.front) s += digit(f, true);
+  // The thumb: short, set low on the palm side; its nail faces out.
+  const tp = `M${H.thumb.pts.map((p) => P(p)).join('L')}`;
+  s += `<path d="${tp}" fill="none" stroke="${SKIN.line}" stroke-width="${fx(H.thumb.w + DIGIT_LINE)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s += `<path d="${tp}" fill="none" stroke="${skin}" stroke-width="${fx(H.thumb.w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const [, p1, p2] = H.thumb.pts as [V, V, V];
   const tn = unit(sub(p2, p1));
   const tnc = add(p2, add(mul(tn, -2.6), mul(perp(tn), -2.4)));
   s += `<ellipse cx="${fx(tnc[0])}" cy="${fx(tnc[1])}" rx="2.2" ry="3.4" transform="rotate(${fx(-Math.atan2(tn[0], tn[1]) * DEG)} ${fx(tnc[0])} ${fx(tnc[1])})" fill="${SKIN.nail}" opacity="0.9"/>`;
@@ -356,13 +430,37 @@ function drawHand(grip: Grip, mx: number, worldRot: number): string {
   return s;
 }
 
+/**
+ * The hand's ink as discs in its own frame (before mirroring, in units with `DR.handScale` applied): every joint of
+ * every finger and the thumb, as wide as it is drawn with its outline, and the palm's outline. The reach reads these.
+ */
+export function handInk(grip: Grip): Array<[x: number, y: number, r: number]> {
+  const H = handParts(grip);
+  const k = DR.handScale;
+  const out: Array<[number, number, number]> = [];
+  for (const f of [...H.back, ...H.front, H.thumb]) {
+    for (let i = 0; i < f.pts.length; i++) {
+      const p = f.pts[i]!;
+      out.push([p[0] * k, p[1] * k, ((f.w + DIGIT_LINE) / 2) * k]);
+      // Halfway along each bone too, so a disc's gap never hides a knuckle's ink.
+      const q = f.pts[i + 1];
+      if (q) out.push([((p[0] + q[0]) / 2) * k, ((p[1] + q[1]) / 2) * k, ((f.w + DIGIT_LINE) / 2) * k]);
+    }
+  }
+  for (const p of H.palm) out.push([p[0] * k, p[1] * k, 2 * k]);
+  return out;
+}
+
 /** Where a hand's working point is in its own frame (before mirroring), in units: a pointing fingertip, or the palm. */
 export function handPoint(grip: Grip): V {
   const k = DR.handScale;
-  if (grip === 'point') return [-11 * k, 88 * k];
+  if (grip === 'point') return mul(POINT_TIP, k);
   if (grip === 'pinch') return [-6 * k, 62 * k];
   return [0, 26 * k];
 }
+/** The pointing index finger: its knuckle and its tip, in the hand's units; it lies straight along +y. */
+export const POINT_KNUCKLE: V = [-11, 40];
+export const POINT_TIP: V = [-11, 88];
 
 /**
  * A bare macaque foot seen from the side (sole down, toes toward +x), origin at the ankle, sole `ankle` below it. `k`
@@ -534,14 +632,19 @@ export function doctorSkeleton(T: DrLocals): DrSkeleton {
 
 // ------------------------------------------------------------------------------------------------ drawing the doctor
 
-/** One arm: a too-big sleeve rolled twice at the cuff, the furry wrist, the big bare hand. */
-function drawArm(T: DrLocals, side: number): string {
+/**
+ * One arm: a too-big sleeve rolled twice at the cuff, the furry wrist, the big bare hand. `part` draws the sleeve and
+ * wrist alone, or the hand alone (in the same place), for an arm raised behind his head with its hand in front.
+ */
+function drawArm(T: DrLocals, side: number, part: 'all' | 'sleeve' | 'hand' = 'all'): string {
   const a = side < 0 ? T.armL : T.armR;
   const ap = side < 0 ? T.p.armL : T.p.armR;
   const mx = side;
   const wU = T.p.torso + ap.upper;
   const wF = wU + ap.fore;
   const wH = wF + ap.hand;
+  const hand = `<g transform="${a.hand.str}"><g transform="scale(${DR.handScale})">${drawHand(ap.grip, mx, wH)}</g></g>`;
+  if (part === 'hand') return `<g transform="${a.upper.str}"><g transform="${a.fore.str}">${hand}</g></g>`;
   const U = DR.upperArm;
   const F = DR.foreArm;
   const cuff = F * 0.5;
@@ -569,7 +672,7 @@ function drawArm(T: DrLocals, side: number): string {
   s += `<path d="M-13,${fx(U * 0.35)} Q-4,${fx(U * 0.6)} -9,${fx(U * 0.85)}" fill="none" stroke="${COAT.fold}" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>`;
   s += `<g transform="${a.fore.str}">`;
   s += `<g transform="translate(0 ${fx(cuff + 2)})">${furWrist}</g>`;
-  s += `<g transform="${a.hand.str}"><g transform="scale(${DR.handScale})">${drawHand(ap.grip, mx, wH)}</g></g>`;
+  if (part === 'all') s += hand;
   s += outlined(foreD, shF);
   s += `<path d="M${fx(darkF * 19)},-8 Q${fx(darkF * 22)},${fx(cuff * 0.5)} ${fx(darkF * 19)},${fx(cuff + 2)}" fill="none" stroke="${COAT.shade}" stroke-width="12" stroke-linecap="round" opacity="0.9"/>`;
   s += roll(cuff - 4, 68, 14) + roll(cuff + 7, 66, 13);
@@ -725,6 +828,25 @@ function drawTorso(T: DrLocals, part: 'lining' | 'body'): string {
   return s;
 }
 
+/**
+ * The coat's ink as discs in the frame: its outline row by row from the collar to the hem, as the body is turned and
+ * as the hem swings, each edge grown by the outline and its shadow. The reach reads these.
+ */
+export function coatInk(T: DrLocals): Array<[x: number, y: number, r: number]> {
+  const torso = mat.mul(mat.mul(T.root.m, T.torso.m), T.chest.m);
+  const out: Array<[number, number, number]> = [];
+  for (const y of [-278, -256, -205, -150, -92, -30, 30, 80, DR.hem]) {
+    const [l, r] = T.B.extent(COATS_ASC, y);
+    const sh = T.p.coat * smooth(-40, DR.hem, y);
+    for (const x of [l + sh, r + sh]) {
+      const p = mat.apply(torso, [x, y * TY]);
+      // The outline, its shadow, and the spline rounding a little past its rows at the hem's corners.
+      out.push([p[0], p[1], (LINE.w / 2 + LINE.shadow + 5) * T.p.s]);
+    }
+  }
+  return out;
+}
+
 /** The stethoscope (teal, sized for a baby) round the neck, and the toy-link necklace with its heart, swinging as he moves. */
 function drawNeck(T: DrLocals): string {
   const B = T.B;
@@ -801,24 +923,58 @@ function drawNeck(T: DrLocals): string {
 
 /** The short furry stub of a tail, under the back of the coat (only seen from the side). */
 function drawTail(T: DrLocals): string {
+  const tail = tailOf(T);
+  if (!tail) return '';
+  return `<g transform="translate(${fx(tail.x)} ${fx(46 * TY)}) rotate(${fx(-tail.ang)})">${furLimb(30, 16, 13, -tail.ang, 1, 'dr-tail', {len: 12, gap: 5, lod: T.p.lod})}</g>`;
+}
+/** Where the tail grows from (x in the root's frame) and its angle, or null when he faces the viewer and it is hidden. */
+function tailOf(T: DrLocals): {x: number; ang: number} | null {
   const turn = T.p.turn;
-  if (Math.abs(turn) < 0.25) return '';
+  if (Math.abs(turn) < 0.25) return null;
   const back = -Math.sign(turn);
-  const x = back * (section(COATS_ASC, 40)[2]! * Math.abs(Math.sin(turn * 90 * (Math.PI / 180))) + 4);
-  const ang = back * (62 + T.p.tail);
-  return `<g transform="translate(${fx(x)} ${fx(46 * TY)}) rotate(${fx(-ang)})">${furLimb(30, 16, 13, -ang, 1, 'dr-tail', {len: 12, gap: 5, lod: T.p.lod})}</g>`;
+  return {x: back * (section(COATS_ASC, 40)[2]! * Math.abs(Math.sin(turn * 90 * (Math.PI / 180))) + 4), ang: back * (62 + T.p.tail)};
+}
+/** The tail's ink as discs in the frame: its root and its tip, with its fur. The reach reads these. */
+export function tailInk(T: DrLocals): Array<[x: number, y: number, r: number]> {
+  const tail = tailOf(T);
+  if (!tail) return [];
+  const a = (-tail.ang * Math.PI) / 180;
+  const at = (d: number): V => mat.apply(T.root.m, [tail.x - Math.sin(a) * d, 46 * TY + Math.cos(a) * d]);
+  const r = (16 + 12 + 2) * T.p.s;
+  return [at(0), at(15), at(30)].map((p): [number, number, number] => [p[0], p[1], r]);
 }
 
-/** One of his arms as drawn, and where it goes in the drawing order. */
-export type ArmLayer = {side: 'L' | 'R'; svg: string; layer: 'behind' | 'raised' | 'front'};
+/**
+ * One of his arms as drawn, and where it goes in the drawing order: behind his body; its sleeve behind his head
+ * ('sleeveBack', an arm raised high that the engine marks z 'back'); beside his head under his face ('raised'); its
+ * hand over his head but under his face ('handUnder') or over everything ('handOver'); or in front of him.
+ */
+export type ArmLayer = {side: 'L' | 'R'; svg: string; layer: 'behind' | 'sleeveBack' | 'raised' | 'handUnder' | 'handOver' | 'front'};
+
+/** The middle of his face in the head's frame, and how far round it his face reaches (bare skin and cheek ruffs), in units. */
+export const FACE_MIDDLE: V = [0, -HEAD.HC + 30];
+export const FACE_REACH = 122;
+
+/** Whether a hand's ink comes within his face's reach: such a hand is drawn under his face, never over it. */
+export function handOverFace(T: DrLocals, key: 'L' | 'R'): boolean {
+  const sk = doctorSkeleton(T);
+  const grip = (key === 'L' ? T.p.armL : T.p.armR).grip;
+  const mx = key === 'R' ? 1 : -1;
+  const face = mat.apply(sk.head, [Math.sin((clamp(T.p.head.turn, -1, 1) * Math.PI) / 2) * 118, FACE_MIDDLE[1]]);
+  const reach = FACE_REACH * T.p.s;
+  return handInk(grip).some(([x, y, r]) => {
+    const at = mat.apply(sk.hand[key], [x * mx, y]);
+    return Math.hypot(at[0] - face[0], at[1] - face[1]) < reach + r * T.p.s;
+  });
+}
 
 /**
  * The doctor in layers, so his plush's arm can sit between them and his face is never covered: the arms drawn behind
- * his body; his body (tail, lining, legs, torso, necklace) with the back of his head; the arms raised beside his head
- * (a hand above his neck goes over the fur at the side of his head and under his face); his face; and the arms in
- * front of him, in order.
+ * his body; his body (tail, lining, legs, torso, necklace); the sleeves of arms raised behind his head; the back of his
+ * head; an arm raised beside his head in front of it (over the fur at its side, under his face); his face; the hands
+ * of the arms raised behind his head, clear of his face; and the arms in front of him, in order.
  */
-export function doctorLayers(T: DrLocals): {body: string; face: string; arms: ArmLayer[]} {
+export function doctorLayers(T: DrLocals): {body: string; headBack: string; face: string; arms: ArmLayer[]} {
   const p = T.p;
   const near = p.turn >= 0 ? -1 : 1;
   const far = -near;
@@ -829,9 +985,20 @@ export function doctorLayers(T: DrLocals): {body: string; face: string; arms: Ar
   const arms: ArmLayer[] = [];
   for (const side of [far, near]) {
     const key = side < 0 ? 'L' : 'R';
-    const inFront = armOf(side).z === 'front' && (side === near || farInFront);
+    const inFront = side === near || farInFront;
+    if (armOf(side).z === 'back') {
+      // Raised high beside his head: the arm passes behind it (behind his body too when it is the far arm of a turned
+      // body), and only the hand shows, in front, clear of his face.
+      arms.push({side: key, svg: wrap(drawArm(T, side, 'sleeve')), layer: inFront ? 'sleeveBack' : 'behind'});
+      arms.push({side: key, svg: wrap(drawArm(T, side, 'hand')), layer: handOverFace(T, key) ? 'handUnder' : 'handOver'});
+      continue;
+    }
+    if (!inFront) {
+      arms.push({side: key, svg: wrap(drawArm(T, side)), layer: 'behind'});
+      continue;
+    }
     const raised = sk.wrist[key][1] < sk.neck[1] - 6 * p.s;
-    arms.push({side: key, svg: wrap(drawArm(T, side)), layer: !inFront ? 'behind' : raised ? 'raised' : 'front'});
+    arms.push({side: key, svg: wrap(drawArm(T, side)), layer: raised ? 'raised' : 'front'});
   }
   const head = drawHead(p.head);
   let body = `<g transform="${T.root.str}">`;
@@ -839,9 +1006,9 @@ export function doctorLayers(T: DrLocals): {body: string; face: string; arms: Ar
   body += `<g transform="${T.torso.str}"><g transform="${T.chest.str}">${drawTorso(T, 'lining')}</g></g>`;
   body += drawLeg(T, far);
   body += drawLeg(T, near);
-  body += `<g transform="${T.torso.str}"><g transform="${T.chest.str}">${drawTorso(T, 'body')}${drawNeck(T)}</g>`;
-  body += `<g transform="${T.head.str}">${head.back}</g>`;
-  body += `</g></g>`;
+  body += `<g transform="${T.torso.str}"><g transform="${T.chest.str}">${drawTorso(T, 'body')}${drawNeck(T)}</g></g>`;
+  body += `</g>`;
+  const headBack = `<g transform="${T.root.str}"><g transform="${T.torso.str}"><g transform="${T.head.str}">${head.back}</g></g></g>`;
   const face = `<g transform="${T.root.str}"><g transform="${T.torso.str}"><g transform="${T.head.str}">${head.front}</g></g></g>`;
-  return {body, face, arms};
+  return {body, headBack, face, arms};
 }

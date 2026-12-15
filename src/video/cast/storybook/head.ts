@@ -45,6 +45,11 @@ import {
 import {ACC, EYE, FUR, SKIN} from './palette';
 
 export const HEAD = {R: 126, HC: 150, FUR: 27, EYE_U: 18.5, EYE_V: 3, EYE_R: 25} as const;
+/**
+ * The cheeks' blush: where it sits on the head (longitude and latitude, degrees), its radii (units) and its opacity
+ * at rest and added at a full smile. Low on the cheek apples beside the mouth, its top edge well below the eyes.
+ */
+export const CHEEK = {u: 30, v: 31, rx: 19, ry: 12, alpha: 0.1, smile: 0.22} as const;
 
 /**
  * The numbers a face is made of, so that faces blend: brow lift (the soft fur brow lifts about 18 units at 1), knit
@@ -395,9 +400,9 @@ function headEye(pr: Projector, side: number, ex: Face, look: {x: number; y: num
   const upper = asFx(lidCurve(tY));
   const lower = asFx(lidCurve(bY));
   let s = '';
-  // The socket: a faint rosy hollow round the eye (kept the face's pink: dark sockets read as unwell).
-  s += glow([cx, cy - 1], rx * 1.55 + 4, ry * 1.45, '#D28C82', 0.16);
-  s += glow([cx, cy + ry * 1.05], rx * 1.2, ry * 0.5, '#D3887D', 0.1);
+  // The socket: a faint warm shade under the brow only, in the skin's own neutral tone. Nothing rosy or dark rings the
+  // eye: a red rim reads as flushed or teary on a phone, and dark sockets as unwell.
+  s += glow([cx, cy - ry * 0.75], rx * 1.35, ry * 0.7, '#C9A79C', 0.14);
   const closed = top <= -0.35 || bY <= tY + ry * 0.1;
   if (!closed) {
     const ix = cx + clamp(look.x, -1, 1) * rx * 0.36;
@@ -453,19 +458,19 @@ function headEye(pr: Projector, side: number, ex: Face, look: {x: number; y: num
     // The wet line of the lower lid.
     const wl = (y: number): number => cornerY + 0.86 * (y - cornerY);
     if (bY > tY + ry * 0.4) s += `<path d="M${fx(cx - rx * 0.8)},${fx(wl(cornerY + ry * 0.3 * bot))} Q${fx(cx)},${fx(bY + (bot > 0 ? -1 : 1))} ${fx(cx + rx * 0.8)},${fx(wl(cornerY + ry * 0.3 * bot))}" fill="none" stroke="#F3D3CC" stroke-width="1.8" opacity="0.5"/>`;
-    // The upper lid's edge (an arch, never flat), and its fold above.
+    // The upper lid's edge (an arch, never flat), and its fold above, in warm browns rather than reds.
     s += `<path d="${upperD}" fill="none" stroke="${EYE.lid}" stroke-width="5" stroke-linecap="round"/>`;
-    s += `<path d="M${fx(cx - rx * 0.92)},${fx(tY + ry * 0.12)} Q${fx(cx)},${fx(tY - ry * 0.44)} ${fx(cx + rx * 0.92)},${fx(tY + ry * 0.12)}" fill="none" stroke="#B96E63" stroke-width="2.2" stroke-linecap="round" opacity="0.55"/>`;
+    s += `<path d="M${fx(cx - rx * 0.92)},${fx(tY + ry * 0.12)} Q${fx(cx)},${fx(tY - ry * 0.44)} ${fx(cx + rx * 0.92)},${fx(tY + ry * 0.12)}" fill="none" stroke="#A88276" stroke-width="2.2" stroke-linecap="round" opacity="0.5"/>`;
     // The lower lid's edge; risen in a smile, the cheek bunches up under it in a soft crease.
-    s += `<path d="M${fx(cx - rx * 0.86)},${fx(lerp(cornerY, bY, 0.55))} Q${fx(cx)},${fx(bY + 2.5)} ${fx(cx + rx * 0.86)},${fx(lerp(cornerY, bY, 0.55))}" fill="none" stroke="#A65D53" stroke-width="2" stroke-linecap="round" opacity="${fx(0.45 + 0.3 * sq)}"/>`;
-    if (sq > 0.05) s += `<path d="M${fx(cx - rx * 0.95)},${fx(cornerY + ry * 0.42)} Q${fx(cx)},${fx(bY + ry * 0.5)} ${fx(cx + rx * 0.95)},${fx(cornerY + ry * 0.42)}" fill="none" stroke="#C27B70" stroke-width="2.4" stroke-linecap="round" opacity="${fx(0.55 * Math.min(1, sq * 1.6))}"/>`;
+    s += `<path d="M${fx(cx - rx * 0.86)},${fx(lerp(cornerY, bY, 0.55))} Q${fx(cx)},${fx(bY + 2.5)} ${fx(cx + rx * 0.86)},${fx(lerp(cornerY, bY, 0.55))}" fill="none" stroke="#8C6A5F" stroke-width="2" stroke-linecap="round" opacity="${fx(0.35 + 0.25 * sq)}"/>`;
+    if (sq > 0.05) s += `<path d="M${fx(cx - rx * 0.95)},${fx(cornerY + ry * 0.42)} Q${fx(cx)},${fx(bY + ry * 0.5)} ${fx(cx + rx * 0.95)},${fx(cornerY + ry * 0.42)}" fill="none" stroke="#B48C80" stroke-width="2.4" stroke-linecap="round" opacity="${fx(0.5 * Math.min(1, sq * 1.6))}"/>`;
   } else {
     // Shut by a blink: a soft downward curve, the lashes' line.
     s += `<path d="M${fx(cx - rx)},${fx(cy + ry * 0.05)} Q${fx(cx)},${fx(cy + ry * 0.42)} ${fx(cx + rx)},${fx(cy + ry * 0.05)}" fill="none" stroke="${EYE.lid}" stroke-width="5" stroke-linecap="round"/>`;
-    s += `<path d="M${fx(cx - rx * 0.7)},${fx(cy - ry * 0.45)} Q${fx(cx)},${fx(cy - ry * 0.75)} ${fx(cx + rx * 0.7)},${fx(cy - ry * 0.45)}" fill="none" stroke="#B96E63" stroke-width="2" stroke-linecap="round" opacity="0.5"/>`;
+    s += `<path d="M${fx(cx - rx * 0.7)},${fx(cy - ry * 0.45)} Q${fx(cx)},${fx(cy - ry * 0.75)} ${fx(cx + rx * 0.7)},${fx(cy - ry * 0.45)}" fill="none" stroke="#A88276" stroke-width="2" stroke-linecap="round" opacity="0.45"/>`;
   }
-  // The crease under the eye.
-  s += `<path d="M${fx(cx - rx * 0.75)},${fx(cy + ry * 1.3)} Q${fx(cx)},${fx(cy + ry * 1.52)} ${fx(cx + rx * 0.7)},${fx(cy + ry * 1.27)}" fill="none" stroke="#C47E73" stroke-width="1.6" stroke-linecap="round" opacity="0.4"/>`;
+  // The crease under the eye: faint and neutral, a little way below it.
+  s += `<path d="M${fx(cx - rx * 0.7)},${fx(cy + ry * 1.38)} Q${fx(cx)},${fx(cy + ry * 1.58)} ${fx(cx + rx * 0.65)},${fx(cy + ry * 1.35)}" fill="none" stroke="#C4A196" stroke-width="1.6" stroke-linecap="round" opacity="0.3"/>`;
   return s;
 }
 const lowerAt = (lower: readonly V[], x: number): number => {
@@ -474,22 +479,31 @@ const lowerAt = (lower: readonly V[], x: number): number => {
   return best[1];
 };
 
+/**
+ * A brow's line on the head, as (longitude, latitude) in degrees from its inner end to its outer end, for a face and a
+ * side (-1 his right, on screen left; +1 the other). Fuller and with a wider range than the reference sheet's, so the
+ * brows act at phone size. A curious look lifts the brow on the side he turns to and lowers the other a little. Worry
+ * lifts the inner ends and drops the outer ones; a knit draws the inner ends in and lowers the whole brow a little,
+ * level: a knit never makes a scowl.
+ */
+export function browLine(ex: Face, side: number, turn: number): V[] {
+  const knit = ex.knit;
+  const worry = ex.worry;
+  const raise = ex.brow + ex.asym * (side * (turn >= 0 ? 1 : -1) > 0 ? 0.45 : -0.2);
+  return [
+    [side * (7.5 + 4.5 * knit), -12 - raise * 10.5 + knit * 3 - worry * 15],
+    [side * 18.5, -16.5 - raise * 11.5 + knit * 2 - worry * 4],
+    [side * 31, -11.5 - raise * 9 + knit * 3 + worry * 6.5],
+  ];
+}
+
 /** The brows: a soft ridge of lit skin, and over it a short fringe of darker fur that does most of the acting. */
 function headBrows(pr: Projector, ex: Face): string {
   let s = '';
   let strands = '';
   let tips = '';
-  const knit = ex.knit;
-  const worry = ex.worry;
   for (let side = -1; side <= 1; side += 2) {
-    // Fuller and with a wider range than the reference sheet's, so that the brows act at phone size. A curious look
-    // lifts the brow on the side he turns to and lowers the other a little.
-    const raise = ex.brow + ex.asym * (side * (pr.turn >= 0 ? 1 : -1) > 0 ? 0.45 : -0.2);
-    const uv: V[] = [
-      [side * (7.5 + 4.5 * knit), -12 - raise * 10 + knit * 7 - worry * 11],
-      [side * 18.5, -16.5 - raise * 11 + knit * 2.5 - worry * 3],
-      [side * 31, -11.5 - raise * 8.5 - knit * 1.6 + worry * 4.5],
-    ];
+    const uv = browLine(ex, side, pr.turn);
     const q = uv.map(([u, v]) => pr(u, v, relief(u, v) + 2));
     if (q[0]![2] < 8 || q[1]![2] < 8) continue;
     const outerSeen = q[2]![2] > 4;
@@ -510,7 +524,7 @@ function headBrows(pr: Projector, ex: Face): string {
       const d = unit(sub(at(Math.min(1, t + 0.05)), at(Math.max(0, t - 0.05))));
       let n = perp(d);
       if (n[1] > 0) n = mul(n, -1);
-      const th = lerp(16, 7, Math.pow(t, 1.1)) * (0.88 + 0.12 * Math.sin(Math.PI * t));
+      const th = lerp(21, 10, Math.pow(t, 1.1)) * (0.88 + 0.12 * Math.sin(Math.PI * t));
       top.push(add(p, mul(n, th * 0.55)));
       bot.push(add(p, mul(n, -th * 0.45)));
       if (i < N) {
@@ -520,93 +534,136 @@ function headBrows(pr: Projector, ex: Face): string {
         if (i % 2 === 0) tips += strandD(add(p, mul(n, th * 0.1)), add(p, add(mul(dirH, 8), mul(n, th * 0.45))), 2.2, 0.1);
       }
     }
-    s += glow([q[1]![0], q[1]![1] + 11], Math.abs(end[0] - q[0]![0]) * 0.75 + 4, 10, '#FAD8CC', 0.75);
-    s += `<path d="${spline(top.concat(bot.reverse()))}" fill="#5A3F30" opacity="0.97"/>`;
+    s += glow([q[1]![0], q[1]![1] + 12], Math.abs(end[0] - q[0]![0]) * 0.75 + 4, 10, '#FAE0D6', 0.7);
+    s += `<path d="${spline(top.concat(bot.reverse()))}" fill="#4A3326"/>`;
   }
-  s += `<path d="${strands}" fill="#4E3628" opacity="0.75"/><path d="${tips}" fill="#B89A7E" opacity="0.45"/>`;
+  s += `<path d="${strands}" fill="#3F2A1F" opacity="0.8"/><path d="${tips}" fill="#B89A7E" opacity="0.4"/>`;
   return s;
 }
 
 /**
- * The mouth, by shape and opening (the lip sync's), the corners set by the face. Never teeth: for a macaque a
- * bared-teeth grin is fear.
+ * The open mouths, in head units: each shape's half-width as a share of the lips' span, and its height for an opening
+ * `open` (the lip sync's 0.12 to 1), `h0 + h1 * open`. At the size the engine draws him (284 px for 723 units, 0.393 px
+ * a unit) every shape shows about 8.5 px at the smallest opening, 17 px at 0.5 and 29 px wide open: big enough to
+ * read on a phone. 'oo' is narrow and round, 'ee' wide, 'half' between, 'open' the widest jaw.
  */
-function headMouth(pr: Projector, ex: Face, mouth: {shape: MouthShape; open: number}): string {
-  const c = pr(0, 34.5, relief(0, 34.5));
-  if (c[2] < 4) return '';
-  const cl = pr(-19, 33, relief(-19, 33));
-  const cr = pr(19, 33, relief(19, 33));
-  const hwL = cl[2] > 0 ? c[0] - cl[0] : 4;
-  const hwR = cr[2] > 0 ? cr[0] - c[0] : 4;
+const MOUTHS: Record<'half' | 'open' | 'oo' | 'ee', {w: number; h0: number; h1: number}> = {
+  open: {w: 0.42, h0: 15.3, h1: 58.6},
+  half: {w: 0.36, h0: 15.8, h1: 56},
+  oo: {w: 0.25, h0: 16.3, h1: 56},
+  ee: {w: 0.48, h0: 15.8, h1: 56},
+};
+
+/** Whether a mouth is drawn open, and how tall its opening is in head units (0 when it is drawn closed). */
+export function mouthOpening(mouth: {shape: MouthShape; open: number}): {w: number; h: number} {
   const open = clamp01(mouth.open);
+  if (mouth.shape === 'closed' || mouth.shape === 'smile' || open < 0.08) return {w: 0, h: 0};
+  const m = MOUTHS[mouth.shape];
+  return {w: m.w, h: m.h0 + m.h1 * open};
+}
+
+/** The lips' half-spans either side of the mouth's middle, as the head turns, in head units. */
+function lipSpan(rest: Projector): {c: V3; hwL: number; hwR: number} {
+  const c = rest(0, 34.5, relief(0, 34.5));
+  const cl = rest(-19, 33, relief(-19, 33));
+  const cr = rest(19, 33, relief(19, 33));
+  return {c, hwL: cl[2] > 0 ? c[0] - cl[0] : 4, hwR: cr[2] > 0 ? cr[0] - c[0] : 4};
+}
+
+/**
+ * The open mouth as drawn for a head's turn and nod, in head units: its width and the height of the dark opening
+ * between the lips (both 0 when it is drawn closed). The design's `mouthOf` is this times the doctor's scale.
+ */
+export function mouthSize(turn: number, nod: number, mouth: {shape: MouthShape; open: number}): {w: number; h: number} {
+  const opening = mouthOpening(mouth);
+  if (opening.h === 0) return {w: 0, h: 0};
+  const {hwL, hwR} = lipSpan(headProjector(clamp(turn, -1, 1), nod, 0));
+  return {w: 2 * (hwL + hwR) * opening.w, h: opening.h};
+}
+
+/**
+ * How far the jaw drops for a mouth outline `h` units tall: the lower lip goes down with the opening and the chin
+ * with the lower lip, keeping its distance below it, while the upper lip rises a little toward the nose (`lipRise`).
+ * The projector carries the chin, the lower cheeks and the chin fluff down by this much (`headProjector`'s `jaw`).
+ */
+const jawOf = (h: number): number => Math.max(0, h - lipRise(h) - 10);
+/** How far the upper lip rises for a mouth outline `h` units tall. */
+const lipRise = (h: number): number => 0.12 * Math.max(0, h - 18);
+
+/**
+ * The mouth, by shape and opening (the lip sync's), the corners set by the face. Never teeth: for a macaque a
+ * bared-teeth grin is fear. The lips are placed from the mouth's line where it sits when the jaw is shut (`rest`, the
+ * head's projector without the jaw); the face round them is drawn with the jaw dropped (`jawOf`).
+ */
+function headMouth(rest: Projector, ex: Face, mouth: {shape: MouthShape; open: number}): string {
+  const {c, hwL, hwR} = lipSpan(rest);
+  if (c[2] < 4) return '';
   const shape = mouth.shape;
   const smile = ex.smile;
   const cx = c[0];
   const cy = c[1];
   const span = hwL + hwR;
   let s = '';
-  const up = smile * (smile < 0 ? 13 : 7);
+  // The corners rise in a smile and fall in worry, far enough to read on a phone.
+  const up = smile * (smile < 0 ? 17 : 11);
   const lipLine = (y0: number, curve: number): string =>
     `M${fx(cx - hwL)},${fx(y0 - up)} Q${fx(cx - hwL * 0.45)},${fx(y0 + curve)} ${fx(cx)},${fx(y0 + curve * 0.9)} Q${fx(cx + hwR * 0.45)},${fx(y0 + curve)} ${fx(cx + hwR)},${fx(y0 - up)}`;
   // The upper lip's soft shadow (a long upper lip, a big gap to the nose).
-  s += glow([cx, cy - 10], span * 0.42, 7, '#C77B70', 0.25);
-  if (shape === 'closed' || shape === 'smile' || open < 0.08) {
-    s += `<path d="${lipLine(cy, 3 + smile * 1.5)}" fill="none" stroke="#7B3D37" stroke-width="4.6" stroke-linecap="round"/>`;
-    s += `<path d="M${fx(cx - hwL * 0.5)},${fx(cy + 8)} Q${fx(cx)},${fx(cy + 12)} ${fx(cx + hwR * 0.5)},${fx(cy + 8)}" fill="none" stroke="#F5C6BA" stroke-width="3" stroke-linecap="round" opacity="0.75"/>`;
+  s += glow([cx, cy - 10], span * 0.42, 7, '#C98577', 0.22);
+  const opening = mouthOpening(mouth);
+  if (opening.h === 0) {
+    s += `<path d="${lipLine(cy, 3 + Math.max(0, smile) * 5.5)}" fill="none" stroke="#6E3631" stroke-width="6" stroke-linecap="round"/>`;
+    s += `<path d="M${fx(cx - hwL * 0.5)},${fx(cy + 9)} Q${fx(cx)},${fx(cy + 13)} ${fx(cx + hwR * 0.5)},${fx(cy + 9)}" fill="none" stroke="#F5C6BA" stroke-width="3" stroke-linecap="round" opacity="0.75"/>`;
     if (smile > 0.3) {
       const a = fx(Math.min(0.75, 0.3 + 0.4 * smile));
-      s += `<path d="M${fx(cx - hwL - 4)},${fx(cy - up - 4)} q-3,4 0,8" fill="none" stroke="#B5685E" stroke-width="2.2" stroke-linecap="round" opacity="${a}"/>`;
-      s += `<path d="M${fx(cx + hwR + 4)},${fx(cy - up - 4)} q3,4 0,8" fill="none" stroke="#B5685E" stroke-width="2.2" stroke-linecap="round" opacity="${a}"/>`;
+      s += `<path d="M${fx(cx - hwL - 4)},${fx(cy - up - 4)} q-3,4 0,8" fill="none" stroke="#A86A5F" stroke-width="2.4" stroke-linecap="round" opacity="${a}"/>`;
+      s += `<path d="M${fx(cx + hwR + 4)},${fx(cy - up - 4)} q3,4 0,8" fill="none" stroke="#A86A5F" stroke-width="2.4" stroke-linecap="round" opacity="${a}"/>`;
     }
     return s;
   }
-  // An open mouth: dark inside, tongue low, lips round the edge.
-  let w: number;
-  let h: number;
-  if (shape === 'oo') {
-    w = span * 0.24;
-    h = 10 + 22 * open;
-  } else if (shape === 'ee') {
-    w = span * 0.44;
-    h = 5 + 13 * open;
-  } else if (shape === 'half') {
-    w = span * 0.34;
-    h = 7 + 22 * open;
-  } else {
-    w = span * 0.4;
-    h = 12 + 40 * open;
-  }
+  // An open mouth: dark inside, tongue low, lips round the edge. The lower lip and the chin drop with the jaw. The
+  // outline is drawn a lip's width taller than the opening it shows (`MOUTH_LIP`).
+  const w = span * opening.w;
+  const hD = opening.h + MOUTH_LIP;
   const mx = cx + (hwR - hwL) * 0.25;
-  const top = cy - 4 - (shape === 'oo' ? 3 : 0);
-  const bot = top + h;
-  const lift = smile * 3;
-  const cornerY = top + h * 0.35 - lift;
+  const top = cy - 4 - lipRise(hD) - (shape === 'oo' ? 2 : 0);
+  const bot = top + hD;
+  const lift = smile * 4;
+  // An 'oo' is a round o, its corners halfway down; the others are wider at the top, the jaw hanging below.
+  const cornerY = top + hD * (shape === 'oo' ? 0.5 : 0.35) - lift;
   const tl: V = [mx - w, cornerY];
   const tr: V = [mx + w, cornerY];
+  const arch = shape === 'oo' ? 0.55 : 0;
+  const c1: V = [mx - w * 0.8, lerp(top - 1, cornerY, 0.1) - arch * (cornerY - top) * 0.6];
+  const c2: V = [mx - w * 0.4, top - 1.5];
+  const c3: V = [mx + w * 0.4, top - 1.5];
+  const c4: V = [mx + w * 0.8, lerp(top - 1, cornerY, 0.1) - arch * (cornerY - top) * 0.6];
   const d =
     `M${P(tl)}` +
-    `C${fx(mx - w * 0.8)},${fx(top - 1)} ${fx(mx - w * 0.4)},${fx(top - 1.5)} ${fx(mx)},${fx(top)}` +
-    `C${fx(mx + w * 0.4)},${fx(top - 1.5)} ${fx(mx + w * 0.8)},${fx(top - 1)} ${P(tr)}` +
+    `C${P([tl[0], c1[1]])} ${P(c2)} ${fx(mx)},${fx(top)}` +
+    `C${P(c3)} ${P([tr[0], c4[1]])} ${P(tr)}` +
     `C${fx(mx + w)},${fx(bot)} ${fx(mx + w * 0.45)},${fx(bot + 1)} ${fx(mx)},${fx(bot + 1)}` +
     `C${fx(mx - w * 0.45)},${fx(bot + 1)} ${fx(mx - w)},${fx(bot)} ${P(tl)}Z`;
-  const upper = asFx(bezierPts(tl, [mx - w * 0.8, top - 1], [mx - w * 0.4, top - 1.5], [mx, top], 10).concat(bezierPts([mx, top], [mx + w * 0.4, top - 1.5], [mx + w * 0.8, top - 1], tr, 10).slice(1)));
+  const upper = asFx(bezierPts(tl, [tl[0], c1[1]], c2, [mx, top], 10).concat(bezierPts([mx, top], c3, [tr[0], c4[1]], tr, 10).slice(1)));
   const lower = asFx(bezierPts(tr, [mx + w, bot], [mx + w * 0.45, bot + 1], [mx, bot + 1], 10).concat(bezierPts([mx, bot + 1], [mx - w * 0.45, bot + 1], [mx - w, bot], tl, 10).slice(1)));
   s += `<path d="${d}" fill="${SKIN.mouth}"/>`;
-  const tongue = bandClip(ellipsePts(mx, bot + 1 - h * 0.1, w * 0.7, h * 0.34 + 1, 24), upper, lower);
+  const tongue = bandClip(ellipsePts(mx, bot + 1 - hD * 0.1, w * 0.7, hD * 0.32 + 1, 24), upper, lower);
   if (tongue) s += `<path d="${tongue}" fill="${SKIN.tongue}"/>`;
-  const wet = bandClip(ellipsePts(mx - w * 0.15, bot - h * 0.22, w * 0.25, h * 0.1 + 0.5, 16), upper, lower);
+  const wet = bandClip(ellipsePts(mx - w * 0.15, bot - hD * 0.2, w * 0.25, hD * 0.09 + 0.5, 16), upper, lower);
   if (wet) s += `<path d="${wet}" fill="#E9929A" opacity="0.55"/>`;
-  const roof = bandClip(ellipsePts(mx, top - 1, w * 1.1, h * 0.2 + 1, 24), upper, lower);
+  const roof = bandClip(ellipsePts(mx, top - 1, w * 1.1, hD * 0.2 + 1, 24), upper, lower);
   if (roof) s += `<path d="${roof}" fill="#2A1012" opacity="0.6"/>`;
-  const lw = shape === 'oo' ? 5.4 : 3.6;
-  s += `<path d="${d}" fill="none" stroke="${SKIN.lip}" stroke-width="${lw}" stroke-linejoin="round"/>`;
-  s += `<path d="M${fx(mx - w * 0.55)},${fx(bot + 4.5)} Q${fx(mx)},${fx(bot + 8)} ${fx(mx + w * 0.55)},${fx(bot + 4.5)}" fill="none" stroke="#F5C6BA" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>`;
+  s += `<path d="${d}" fill="none" stroke="${SKIN.lip}" stroke-width="${shape === 'oo' ? 5.4 : 4.4}" stroke-linejoin="round"/>`;
+  s += `<path d="M${fx(mx - w * 0.55)},${fx(bot + 5)} Q${fx(mx)},${fx(bot + 8.5)} ${fx(mx + w * 0.55)},${fx(bot + 5)}" fill="none" stroke="#F5C6BA" stroke-width="2.6" stroke-linecap="round" opacity="0.7"/>`;
   if (smile > 0.45) {
     // Dimples of the cheeks at the corners.
-    s += `<path d="M${fx(mx - w - 5)},${fx(cornerY - 5)} q-3,5 1,10 M${fx(mx + w + 5)},${fx(cornerY - 5)} q3,5 -1,10" fill="none" stroke="#B5685E" stroke-width="2.2" stroke-linecap="round" opacity="${fx(0.6 * smooth(0.45, 0.9, smile))}"/>`;
+    s += `<path d="M${fx(mx - w - 5)},${fx(cornerY - 5)} q-3,5 1,10 M${fx(mx + w + 5)},${fx(cornerY - 5)} q3,5 -1,10" fill="none" stroke="#A86A5F" stroke-width="2.2" stroke-linecap="round" opacity="${fx(0.6 * smooth(0.45, 0.9, smile))}"/>`;
   }
   return s;
 }
+
+/** How much taller an open mouth's outline is drawn than the dark opening it shows: the lips' stroke over its edge. */
+const MOUTH_LIP = 2.5;
 
 /** The nose: a small flat pad with two narrow, close-set slits pointing down and forward. */
 function headNose(pr: Projector): string {
@@ -632,9 +689,10 @@ function headNose(pr: Projector): string {
 export function drawHead(h: HeadPose): {back: string; front: string} {
   const ex = h.face;
   const mouth = h.mouth;
-  const open = clamp01(mouth.open) * (mouth.shape === 'closed' || mouth.shape === 'smile' ? 0 : 1);
-  const jaw = open * ({oo: 10, ee: 5, half: 11, open: 17}[mouth.shape as 'oo' | 'ee' | 'half' | 'open'] ?? 17);
+  const opening = mouthOpening(mouth);
+  const jaw = opening.h > 0 ? jawOf(opening.h + MOUTH_LIP) : 0;
   const pr = headProjector(clamp(h.turn, -1, 1), h.nod, jaw);
+  const rest = jaw > 0 ? headProjector(clamp(h.turn, -1, 1), h.nod, 0) : pr;
   const sway = h.sway;
   const seed = 'dr-head';
   const R = HEAD.R;
@@ -692,27 +750,28 @@ export function drawHead(h: HeadPose): {back: string; front: string} {
   const faceD = spline(faceOutlinePts);
   const faceHull = hull(faceOutlinePts);
   const nose = pr(0, 18, relief(0, 18));
-  let s = `<path d="${faceD}" fill="#DC9A8C"/>`;
+  let s = `<path d="${faceD}" fill="${SKIN.faceEdge}"/>`;
   s += rings([nose[0], nose[1] - 10], 120, [
-    [1, '#DC9A8C'],
+    [1, SKIN.faceEdge],
     [0.55, SKIN.face],
-    [0, '#F0BCAE'],
+    [0, SKIN.faceMid],
   ], faceHull, 8);
   const brow = pr(0, -12, relief(0, -12));
   const muz = pr(0, 30, relief(0, 30));
-  s += glow([brow[0] - 16, brow[1] - 12], 72, 26, '#FCE0D6', 0.75, 0, faceHull);
-  s += glow([muz[0] - 6, muz[1] - 4], 44, 30, '#F7CCBF', 0.65, 0, faceHull);
-  // The cheeks: rosy, rosier as he smiles.
+  s += glow([brow[0] - 16, brow[1] - 12], 72, 26, '#FCE4DA', 0.75, 0, faceHull);
+  s += glow([muz[0] - 6, muz[1] - 4], 44, 30, '#F8D3C6', 0.65, 0, faceHull);
+  // The cheeks: a light blush low on the cheek apples, out beside the mouth and well below the eyes, a little warmer
+  // as he smiles. Never a red ring round the eyes.
   for (const sd of [-1, 1]) {
-    const ck = pr(sd * 31, 19, relief(sd * 31, 19));
-    if (ck[2] > 10) s += glow([ck[0], ck[1]], 25 * Math.max(0.3, ck[2] / R), 17, '#E08A7F', 0.36 + 0.3 * ex.blush, 0, faceHull);
+    const ck = pr(sd * CHEEK.u, CHEEK.v, relief(sd * CHEEK.u, CHEEK.v));
+    if (ck[2] > 10) s += glow([ck[0], ck[1]], CHEEK.rx * Math.max(0.3, ck[2] / R), CHEEK.ry, SKIN.blush, CHEEK.alpha + CHEEK.smile * ex.blush, 0, faceHull);
   }
   const hl = pr(0, -24, relief(0, -24));
   s += glow([hl[0], hl[1] - 4], 80, 12, FUR.light, 0.55, 0, faceHull);
   const shade = pr(36, 30, 0);
-  s += glow([shade[0] + 18, shade[1] + 8], 70, 70, '#A85F55', 0.32, 0, faceHull);
+  s += glow([shade[0] + 18, shade[1] + 8], 70, 70, '#A8796D', 0.26, 0, faceHull);
   const under = pr(0, 54, relief(0, 54));
-  s += glow([under[0], under[1] + 8], 46, 14, '#B4685E', 0.4, 0, faceHull);
+  s += glow([under[0], under[1] + 8], 46, 14, '#B0806F', 0.32, 0, faceHull);
   s += faceFringe(pr, `${seed}f`);
   s += cheekRuffs(pr, `${seed}r`, sway, lod);
   // Widow's peak: the forehead fur dips into the hairline.
@@ -734,7 +793,7 @@ export function drawHead(h: HeadPose): {back: string; front: string} {
     const m = pr(0, -16, relief(0, -16));
     s += `<path d="M${fx(m[0] - 6)},${fx(m[1] + 2)} q6,-3 12,0 M${fx(m[0] - 4)},${fx(m[1] - 4)} q4,-2 8,0" fill="none" stroke="#B5695F" stroke-width="1.6" stroke-linecap="round" opacity="${fx(Math.min(0.7, 0.6 * ex.knit))}"/>`;
   }
-  s += headMouth(pr, ex, mouth);
+  s += headMouth(rest, ex, mouth);
   const chin = pr(0, 45, relief(0, 45));
   if (chin[2] > 6) s += `<path d="M${fx(chin[0] - 9)},${fx(chin[1])} Q${fx(chin[0])},${fx(chin[1] + 4)} ${fx(chin[0] + 9)},${fx(chin[1])}" fill="none" stroke="#C27B70" stroke-width="1.4" stroke-linecap="round" opacity="0.4"/>`;
 
@@ -797,7 +856,8 @@ function drawShades(pr: Projector, k: number): string {
   const th = pr.th;
   const kx = clamp(Math.cos(th), 0.15, 1) * lerp(0.8, 1, smooth(0.2, 0.9, k));
   const ky = lerp(0.62, 1, smooth(0.1, 0.9, k));
-  const px = lerp(12, 13.4, smooth(0.3, 0.9, k));
+  // Up on the crown they are a size smaller than on the eyes, so the face leads.
+  const px = lerp(10.6, 13.4, smooth(0.3, 0.9, k));
   const rows: Array<Array<[number, number]>> = [
     [[0, 24]],
     [
@@ -833,8 +893,8 @@ function drawShades(pr: Projector, k: number): string {
     .join('');
   const tilt = lerp(-5, 0, k);
   let s = `<g transform="translate(${fx(c[0])} ${fx(c[1])}) rotate(${fx(tilt)}) scale(${fx(kx)} ${fx(ky)})">`;
-  s += `<g fill="${ACC.shades}">${blocks}</g><g fill="#FFFFFF">${glints}</g>`;
-  s += `<rect x="${fx(-W / 2)}" y="${fx(-H / 2)}" width="${fx(W)}" height="2.4" fill="${ACC.shadesHi}"/>`;
+  s += `<g fill="${ACC.shades}">${blocks}</g><g fill="#FFFFFF" opacity="0.85">${glints}</g>`;
+  s += `<rect x="${fx(-W / 2)}" y="${fx(-H / 2)}" width="${fx(W)}" height="3.2" fill="${ACC.shadesHi}"/>`;
   s += `</g>`;
   return s;
 }

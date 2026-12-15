@@ -6,7 +6,7 @@
 import type {Box} from '../../kit/geometry';
 import type {CastDesign, CastState} from '../types';
 import {StorybookCast} from './Cast';
-import {RIG, reachOf} from './pose';
+import {RIG, mouthOf, reachOf} from './pose';
 
 /** The box both figures' ink reaches. */
 const reach = (state: CastState): Box => {
@@ -18,4 +18,4 @@ const reach = (state: CastState): Box => {
   return {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top};
 };
 
-export const storybook: CastDesign = {id: 'storybook', rig: RIG, Cast: StorybookCast, reach, reachOf};
+export const storybook: CastDesign = {id: 'storybook', rig: RIG, Cast: StorybookCast, reach, reachOf, mouthOf};

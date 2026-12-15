@@ -11,10 +11,11 @@
  * Pure, no Node APIs.
  */
 import type {Box} from '../../kit/geometry';
+import {PLUSH_HEIGHT} from '../acting';
 import type {ArmState, CastRig, CastState, Expression, PlushArmState, Side} from '../types';
 import type {Face, HeadPose} from './head';
-import {HEAD} from './head';
-import {type DrArm, type DrLeg, type DrPose, DR, DR_HIP_UNITS, GRIP_OF, type Grip, TY, doctorSkeleton, drLocals, handPoint, hipOf, shoulderOf, type DrLocals} from './doctor';
+import {HEAD, mouthSize} from './head';
+import {type DrArm, type DrLeg, type DrPose, DR, DR_HIP_UNITS, GRIP_OF, type Grip, TY, coatInk, doctorSkeleton, tailInk, drLocals, handInk, handPoint, hipOf, shoulderOf, type DrLocals} from './doctor';
 import {type V, DEG, clamp, clamp01, lerp, mat, smooth} from './kit';
 import {PL, type PlArm, type PlPose, plLocals, plShoulder, plushSkeleton, type PlLocals} from './plush';
 
@@ -34,7 +35,12 @@ const PLUSH_RIG = PL.size;
 const plushLift = (scale: number): number => PLUSH_INK.below * PLUSH_RIG * scale - 3;
 const PLUSH_SEATED_UNITS = (PLUSH_INK.above + PLUSH_INK.below) * PLUSH_RIG;
 /** The lift at the engine's own scale (the plush is drawn PLUSH_HEIGHT tall), in rig units. */
-const LIFT_RIG = plushLift(305 / PLUSH_SEATED_UNITS) / (305 / PLUSH_SEATED_UNITS);
+const LIFT_RIG = plushLift(PLUSH_HEIGHT / PLUSH_SEATED_UNITS) / (PLUSH_HEIGHT / PLUSH_SEATED_UNITS);
+/**
+ * How far out to its side a free arm's mitt rests, from the seat, in plush units: on the floor by its hip, inside the
+ * plush's own width, where nothing the engine places beside it (the lane's button, the doctor's hug) runs into it.
+ */
+const PLUSH_REST_X = 156;
 
 export const RIG: CastRig = {
   doctor: {
@@ -43,15 +49,18 @@ export const RIG: CastRig = {
     width: 300,
     shoulder: {L: {x: -87.8, y: DR.shoulderY * TY}, R: {x: 87.8, y: DR.shoulderY * TY}},
     eyes: {x: 0, y: -DR.neck - HEAD.HC + 7},
-    // The head with its fur is 172 units round; a hand kept this far from its middle clears it with its fingers.
-    head: {x: 0, y: -DR.neck - HEAD.HC, r: 200},
+    // The head with its fur and ears, as one circle (its ink reaches 176 units from the skull's middle). A raised arm
+    // goes behind it (z 'back') and only its hand shows, beside it; a hand that would come over his face goes under it.
+    head: {x: 0, y: -DR.neck - HEAD.HC, r: 176},
     arm: {upper: DR.upperArm, fore: DR.foreArm, hand: 99},
     leg: {thigh: DR.thigh, shin: DR.shin, ankle: DR.ankle},
     stance: 104,
   },
   plush: {
     seated: PLUSH_SEATED_UNITS,
-    width: 2 * 190 * PLUSH_RIG,
+    // Its widest at rest: the shag flaring at its cheeks (212 plush units each side), its splayed feet, and its arms
+    // hanging by its hips with the mitts on the floor (220).
+    width: 2 * 220 * PLUSH_RIG,
     shoulder: {
       L: {x: -PL.shoulderX * PLUSH_RIG, y: PL.shoulderY * 0.99 * PLUSH_RIG - LIFT_RIG},
       R: {x: PL.shoulderX * PLUSH_RIG, y: PL.shoulderY * 0.99 * PLUSH_RIG - LIFT_RIG},
@@ -115,7 +124,9 @@ export function faceOf(state: CastState): Face {
 /** An arm at rest, hanging a little away from his body. */
 const REST: Record<Side, {upper: number; fore: number; hand: number}> = {L: {upper: 12, fore: -10, hand: 4}, R: {upper: -12, fore: 10, hand: -4}};
 /** How the wrist sits for each hand when it has reached, as the sheet's poses have it (degrees, for the right hand). */
-const WRIST: Record<Grip, number> = {relax: -4, point: 0, fist: 0, open: -14, flat: 0, grip: 8, thumb: -8, hug: 10, pinch: 0};
+const WRIST: Record<Grip, number> = {relax: -4, point: 0, fist: 0, open: -6, wave: 0, grip: 8, thumb: -8, hug: 10, pinch: 0};
+/** How far a wrist bends either way to turn a pointing finger onto what it aims at, in degrees. */
+const WRIST_AIM = 70;
 
 /** SVG rotation of a direction (y down): the rotation that turns +y onto it. */
 const svgAngle = (dx: number, dy: number): number => Math.atan2(-dx, dy) * DEG;
@@ -149,25 +160,63 @@ function doctorArm(side: Side, arm: ArmState, T: DrLocals): DrArm {
   const p = T.p;
   const torsoM = mat.mul(T.root.m, T.torso.m);
   const shoulder = mat.apply(torsoM, shoulderOf(p.turn, mx, p.shoulders));
-  // The hand's working point, seen from the elbow, with the wrist as this hand holds it.
-  const wrist = WRIST[grip] * mx;
+  const target = arm.target;
   const point = handPoint(grip);
-  const c = Math.cos((wrist * Math.PI) / 180);
-  const s = Math.sin((wrist * Math.PI) / 180);
-  const local: V = [point[0] * mx, point[1]];
-  const fromWrist: V = [local[0] * c - local[1] * s, local[0] * s + local[1] * c];
-  const effective: V = [fromWrist[0], DR.foreArm + fromWrist[1]];
-  const offset = svgAngle(effective[0], effective[1]);
-  const L2 = Math.hypot(effective[0], effective[1]);
-  // A strike's overshoot carries the hand on along its reach, the arm snapping straight, never round toward his face.
   const u = arm.unroll;
   const over = Math.max(0, Math.max(u.upper, u.fore, u.hand) - 1);
-  const away = Math.hypot(arm.target.x - shoulder[0], arm.target.y - shoulder[1]) || 1;
-  const push = over * 0.9 * (DR.upperArm + L2) * p.s;
-  const goal: V = [arm.target.x + ((arm.target.x - shoulder[0]) / away) * push, arm.target.y + ((arm.target.y - shoulder[1]) / away) * push];
-  const [a, b] = reach2(shoulder, goal, DR.upperArm * p.s, L2 * p.s);
-  // The elbow: out, away from his body, for a point; otherwise the lower of the two.
-  const pick = arm.elbow === 'out' ? (mx * (a.elbow[0] - shoulder[0]) >= mx * (b.elbow[0] - shoulder[0]) ? a : b) : a.elbow[1] >= b.elbow[1] ? a : b;
+  const away = Math.hypot(target.x - shoulder[0], target.y - shoulder[1]) || 1;
+  /**
+   * The hand's working point seen from the elbow, with the wrist at `wrist` degrees: its length and its angle. The
+   * contact squash of a tap or a grip is in it too, so a hand squashes against what it touches and stays on it.
+   */
+  const effectiveOf = (wrist: number): {L2: number; offset: number} => {
+    const c = Math.cos((wrist * Math.PI) / 180);
+    const s = Math.sin((wrist * Math.PI) / 180);
+    const local: V = [(point[0] * mx) / (1 - squash), point[1] * (1 - squash)];
+    const fromWrist: V = [local[0] * c - local[1] * s, local[0] * s + local[1] * c];
+    const effective: V = [fromWrist[0], DR.foreArm + fromWrist[1]];
+    return {L2: Math.hypot(effective[0], effective[1]), offset: svgAngle(effective[0], effective[1])};
+  };
+  /** The reach with the wrist at `wrist` degrees: the hand's working point put on the goal. */
+  const solve = (wrist: number): {pick: Reach; offset: number} => {
+    const {L2, offset} = effectiveOf(wrist);
+    // A strike's overshoot carries the hand on along its reach, the arm snapping straight, never round toward his face.
+    const push = over * 0.9 * (DR.upperArm + L2) * p.s;
+    const goal: V = [target.x + ((target.x - shoulder[0]) / away) * push, target.y + ((target.y - shoulder[1]) / away) * push];
+    const [a, b] = reach2(shoulder, goal, DR.upperArm * p.s, L2 * p.s);
+    // The elbow: out, away from his body, for a point; otherwise the lower of the two.
+    const pick = arm.elbow === 'out' ? (mx * (a.elbow[0] - shoulder[0]) >= mx * (b.elbow[0] - shoulder[0]) ? a : b) : a.elbow[1] >= b.elbow[1] ? a : b;
+    return {pick, offset};
+  };
+  // The wrist as this hand holds it; a pointing hand turns at the wrist until its index finger lies on the line from
+  // its tip to what it aims at (the box's centre), the fingertip staying where it was sent: a wrist bent further than
+  // the arm can then reach its target bends only as far as it still can.
+  let wrist = WRIST[grip] * mx;
+  let solved = solve(wrist);
+  // Only a hand raised on its way to what it names aims: one dropping away from it (its target far off the line from
+  // the shoulder to the aim) lets the wrist come back straight.
+  const aiming = arm.aim ? 1 - smooth(30, 60, Math.abs(norm180(svgAngle(target.x - shoulder[0], target.y - shoulder[1]) - svgAngle(arm.aim.x - shoulder[0], arm.aim.y - shoulder[1])))) : 0;
+  if (grip === 'point' && arm.aim && aiming > 0 && Math.hypot(arm.aim.x - target.x, arm.aim.y - target.y) > 1) {
+    const want = svgAngle(arm.aim.x - target.x, arm.aim.y - target.y);
+    const reaches = (w: number): boolean => (DR.upperArm + effectiveOf(w).L2) * p.s * 0.999 >= away;
+    const straight = wrist;
+    for (let i = 0; i < 5; i++) {
+      let next = straight + aiming * (clamp(norm180(want - (solved.pick.fore - solved.offset)), -WRIST_AIM, WRIST_AIM) - straight);
+      if (!reaches(next)) {
+        let lo = 0;
+        let hi = 1;
+        for (let k = 0; k < 16; k++) {
+          const mid = (lo + hi) / 2;
+          if (reaches(wrist + (next - wrist) * mid)) lo = mid;
+          else hi = mid;
+        }
+        next = wrist + (next - wrist) * lo;
+      }
+      wrist = next;
+      solved = solve(wrist);
+    }
+  }
+  const {pick, offset} = solved;
   let upper = norm180(pick.upper - p.torso);
   // A raised arm sweeps up through its own side, never across his body and face.
   if (mx > 0 && upper > 100) upper -= 360;
@@ -245,7 +294,9 @@ export function doctorPose(state: CastState): DrLocals {
   const torso = clamp(d.bend + d.lean * clamp(facing / 0.5, -1, 1), -14, 14);
   const tuft = d.follow.tufts;
   const head: HeadPose = {
-    turn: clamp(d.head.turn + 0.15 * facing, -0.65, 0.65),
+    // The face's turn from the viewer is the body's facing plus the head's own turn (the engine keeps the sum near the
+    // viewer while he speaks); never counted twice.
+    turn: clamp(facing + d.head.turn, -0.65, 0.65),
     nod: -d.head.nod,
     look: {x: clamp(d.face.eyes.x, -1, 1), y: clamp(d.face.eyes.y, -1, 1)},
     lid: clamp01(d.face.blink),
@@ -294,6 +345,28 @@ function hangingPoint(state: CastState, side: Side): V {
   return [P.at.x + shoulder.x * P.scale + (side === 'R' ? 0.32 : -0.32) * length, state.floor - 22];
 }
 
+/** Where this plush's free arm rests: its mitt on the floor by its hip, within its own width. */
+function restPoint(state: CastState, side: Side): V {
+  const P = state.plush;
+  return [P.at.x + (side === 'R' ? 1 : -1) * PLUSH_REST_X * PL.size * P.scale, state.floor - 22];
+}
+
+/** How near the engine's hanging point a mitt sent somewhere still drifts toward this plush's own resting place, in plush units. */
+const REST_PULL = 150;
+
+/**
+ * A mitt the engine sends on its way to or from hanging free goes from or to this plush's own resting place: near the
+ * engine's hanging point it is drawn that much nearer the plush's hip, the shift fading to nothing within `REST_PULL`.
+ * Continuous, so a mitt never jumps as it is let go or taken up; far from it, the mitt goes exactly where it is sent.
+ */
+function settled(state: CastState, side: Side, at: V): V {
+  const hang = hangingPoint(state, side);
+  const rest = restPoint(state, side);
+  const k = state.plush.scale * PL.size;
+  const w = 1 - smooth(0, REST_PULL * k, Math.hypot(at[0] - hang[0], at[1] - hang[1]));
+  return [at[0] + (rest[0] - hang[0]) * w, at[1] + (rest[1] - hang[1]) * w];
+}
+
 /**
  * A soft reach for a cloth arm: from the shoulder to the wrist, bent gently at the elbow toward where a limp arm falls
  * (down, and in toward the body), never folded into a wide V. What the bones have left over goes toward the viewer: they
@@ -337,12 +410,12 @@ function plushArm(side: Side, arm: PlushArmState, T: PlLocals, state: CastState)
   const M = PL.mitt * 0.55 * k;
   let mitt: V;
   if (arm.mode === 'free' || !arm.target) {
-    // Hanging: a swing turns it about the shoulder.
-    const rest = hangingPoint(state, side);
+    // Resting by its hip: a swing turns it about the shoulder.
+    const rest = restPoint(state, side);
     const a = (-arm.swing * Math.PI) / 180;
     const off: V = [rest[0] - S[0], rest[1] - S[1]];
     mitt = [S[0] + off[0] * Math.cos(a) - off[1] * Math.sin(a), Math.min(rest[1], S[1] + off[0] * Math.sin(a) + off[1] * Math.cos(a))];
-  } else mitt = [arm.target.x, arm.target.y];
+  } else mitt = arm.mode === 'posed' ? settled(state, side, [arm.target.x, arm.target.y]) : [arm.target.x, arm.target.y];
   if (arm.mode === 'posed') {
     // Its own mitt never covers its face: one sent there (a wave "up beside its head") goes beside it instead.
     const head = mat.mul(lean, T.head.m);
@@ -443,7 +516,15 @@ export function reachOfPoses(state: CastState, T: DrLocals, Q: PlLocals): {docto
   const s = T.p.s;
   const head = sk.headCentre;
   const legOf = (side: Side): DrLeg => (side === 'L' ? T.p.legL : T.p.legR);
-  const hand = (side: Side): V => mat.apply(sk.hand[side], [0, 30 * DR.handScale]);
+  // The hand as it is drawn: every joint of its fingers and thumb, and its palm's outline, with their widths.
+  const hand = (side: Side): Disc[] => {
+    const mx = side === 'R' ? 1 : -1;
+    const m = sk.hand[side];
+    return handInk((side === 'L' ? T.p.armL : T.p.armR).grip).map(([x, y, r]): Disc => {
+      const p = mat.apply(m, [x * mx, y]);
+      return [p[0], p[1], r * s];
+    });
+  };
   const feet = (side: Side): Disc[] => {
     const a = sk.ankle[side];
     const k = legOf(side).footK;
@@ -456,15 +537,21 @@ export function reachOfPoses(state: CastState, T: DrLocals, Q: PlLocals): {docto
   const doctor = boxOf([
     // The head with its fur, ears, crown and the shades on it.
     [head[0], head[1], HEAD_INK * s],
-    // The coat to its hem, as it swings.
+    // The coat to its hem, as it swings: its outline row by row, and the body under it.
     [sk.hip[0] + T.p.coat * s, sk.hip[1] - 50 * s, 150 * s, 104 * s],
+    ...coatInk(T).map(([x, y, r]): Disc => [x, y, r]),
+    // The stub of a tail, seen when he turns side-on.
+    ...tailInk(T).map(([x, y, r]): Disc => [x, y, r]),
     [sk.neck[0], sk.neck[1] + 20 * s, 116 * s, 40 * s],
     ...(['L', 'R'] as const).flatMap((side): Disc[] => [
       [sk.shoulder[side][0], sk.shoulder[side][1], 42 * s],
       [sk.elbow[side][0], sk.elbow[side][1], 42 * s],
       [sk.wrist[side][0], sk.wrist[side][1], 42 * s],
-      [hand(side)[0], hand(side)[1], 82 * s],
+      ...hand(side),
       [sk.knee[side][0], sk.knee[side][1], 56 * s],
+      // The shin down to the ankle, its fur as wide as it is drawn (31 to 41 units and 15 of strands); the knee and
+      // the foot cover it up and down.
+      ...[0.35, 0.7, 0.92].map((t): Disc => [lerp(sk.knee[side][0], sk.ankle[side][0], t), lerp(sk.knee[side][1], sk.ankle[side][1], t), 52 * s, 10 * s]),
       ...feet(side),
     ]),
     [sk.hip[0], state.floor + SHADOW.drop, SHADOW.doctor * s, SHADOW.depth],
@@ -524,4 +611,15 @@ const HEAD_INK = 176;
 export function reachOf(state: CastState): {doctor: Box; plush: Box} {
   const doctor = doctorPose(state);
   return reachOfPoses(state, doctor, plushPose(state, doctor));
+}
+
+/**
+ * The doctor's mouth as drawn for a state, in px of the frame: its width and the height of the dark opening between
+ * the lips (none when it is drawn closed). From the same measures the drawing uses (head.ts `mouthSize`), at the turn
+ * and nod `doctorPose` gives the head.
+ */
+export function mouthOf(state: CastState): {w: number; h: number} {
+  const d = state.doctor;
+  const size = mouthSize(clamp(clamp(d.facing, -1, 1) + d.head.turn, -0.65, 0.65), -d.head.nod, {shape: d.face.mouth.shape, open: clamp01(d.face.mouth.open)});
+  return {w: size.w * d.scale, h: size.h * d.scale};
 }

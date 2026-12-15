@@ -4,8 +4,9 @@
  * builders (head.ts, doctor.ts, plush.ts) from the pose pose.ts makes of the state, and set in one group.
  *
  * Drawing order: the shadows; the plush (its body, head and far arm); then the doctor, with a plush arm he holds
- * between his body and the hand that holds it. In the hug, the plush's near arm goes round his back, behind him, and
- * its mitt shows on his far side.
+ * between his body and the hand that holds it. An arm he raises high beside his head passes behind it, and only its
+ * hand shows, in front, never over his face. In the hug his near hand rests on the plush's near shoulder, in front of
+ * it; the plush's near arm goes round his back, behind him, and its mitt shows on his far side, under his arm.
  *
  * What it keeps to, as every design must: no text, no ids or references, no filter or blur, the eyes always open but
  * for a blink, no teeth. The characters' colours are their own (palette.ts); the floor shadow takes the template's.
@@ -28,18 +29,34 @@ export function castMarkup(state: CastState): string {
   const shadow = (x: number, half: number): string =>
     `<ellipse cx="${fx(x)}" cy="${fx(state.floor + SHADOW.drop)}" rx="${fx(half)}" ry="${fx(SHADOW.depth)}" fill="${shadowColor(0.2)}"/>`;
   let s = shadow(Q.q.x, SHADOW.plush * Q.q.s * PL.size) + shadow(T.p.x, SHADOW.doctor * T.p.s);
-  const arms = (layer: ArmLayer['layer'], skip: 'L' | null = null, before: {side: 'L'; svg: string} | null = null): string =>
+  // A held plush arm goes in once, just under the first part of the arm that holds it.
+  let placed = false;
+  const arms = (layer: ArmLayer['layer'], before: {side: 'L'; svg: string} | null = null): string =>
     doctor.arms
-      .filter((arm) => arm.layer === layer && arm.side !== skip)
-      .map((arm) => (before && arm.side === before.side ? before.svg : '') + arm.svg)
+      .filter((arm) => arm.layer === layer)
+      .map((arm) => {
+        const first = before !== null && arm.side === before.side && !placed;
+        if (first) placed = true;
+        return (first ? before.svg : '') + arm.svg;
+      })
       .join('');
+  /** The doctor from his body up, `between` drawn over his body and under his arms. */
+  const him = (before: {side: 'L'; svg: string} | null, between = ''): string =>
+    arms('behind', before) +
+    doctor.body +
+    between +
+    arms('sleeveBack', before) +
+    doctor.headBack +
+    arms('raised', before) +
+    arms('handUnder', before) +
+    doctor.face +
+    arms('handOver', before) +
+    arms('front', before);
   if (state.order === 'hug') {
-    // His near arm goes round the plush (behind its body); its near arm goes round his back (behind him), and its
-    // mitt shows at his far side.
-    const hugging = doctor.arms.find((arm) => arm.side === 'L');
-    s += (hugging?.svg ?? '') + plush.body + plush.head + plush.arm.L + plush.arm.R;
-    s += arms('behind', 'L') + doctor.body + arms('raised', 'L') + doctor.face + arms('front', 'L');
-    return s + plush.mitt.R;
+    // Its near arm goes round his back (behind him), its mitt showing at his far side under his arm; his near hand
+    // rests on its near shoulder, in front of it.
+    s += plush.body + plush.head + plush.arm.L + plush.arm.R;
+    return s + him(null, plush.mitt.R);
   }
   s += plush.body + plush.head + plush.arm.L;
   // A plush arm he holds goes just under the hand that holds it; any other is the plush's own, behind him.
@@ -47,8 +64,7 @@ export function castMarkup(state: CastState): string {
   const holder = doctor.arms.find((arm) => arm.side === 'L');
   const under = held && holder ? {side: 'L' as const, svg: plush.arm.R} : null;
   if (!under) s += plush.arm.R;
-  s += arms('behind', null, under) + doctor.body + arms('raised', null, under) + doctor.face + arms('front', null, under);
-  return s;
+  return s + him(under);
 }
 
 export const StorybookCast: React.FC<{state: CastState}> = ({state}) => <g dangerouslySetInnerHTML={{__html: castMarkup(state)}} />;
