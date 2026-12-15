@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import {z} from 'zod';
-import {CAST_DESIGN_IDS, TEMPLATE_IDS, type Brand, type CastSetting, type SpokenBrand} from '../core/brand';
+import {CAST_DESIGN_IDS, TEMPLATE_IDS, type Brand, type CastDesignId, type CastSetting, type SpokenBrand} from '../core/brand';
+import {castDrawnIn} from '../core/format';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
 import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
@@ -145,6 +146,16 @@ export const brandFor = (config: Config, language: Language): Brand => {
 
 /** The channel's cast, when it has one: `false` in config/channel.json, and no key, both mean none. */
 export const castOf = (config: Config): CastSetting | undefined => config.brand.cast || undefined;
+
+/**
+ * The cast a video of the weekly schedule is drawn with now: the design, or null for none (`castDrawnIn`). The weekly
+ * schedule makes 59-second Shorts, which never draw it, so this is null today; a slot records the cast of its video
+ * (`cast` in src/schedule/manifest.ts), and the publish job refuses one made otherwise.
+ */
+export const slotCast = (config: Config): CastDesignId | null => {
+  const cast = castOf(config);
+  return castDrawnIn(cast === undefined ? {} : {cast}, undefined);
+};
 
 /** What the channel's narration says the same way in every 3-minute Short (`SpokenBrand` in src/core/brand.ts). */
 export const spokenBrandOf = (config: Config): SpokenBrand => ({

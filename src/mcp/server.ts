@@ -21,7 +21,7 @@ import {TOTAL_FRAMES} from '../core/constants';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {formatIssues, storyboardJsonSchema} from '../core/validate';
 import {TEMPLATE_IDS} from '../core/brand';
-import {loadConfig} from '../pipeline/config';
+import {castOf, loadConfig} from '../pipeline/config';
 import {formatInspection, inspectStoryboard, missingLanguagesNote, publishedNarrations, storyboardStatus} from '../pipeline/inspect';
 import {waitingContext, withWaitingVideos} from '../pipeline/madeFrom';
 import {PATHS, outputPaths, storyboardPath} from '../pipeline/paths';
@@ -405,8 +405,8 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
         const file = outputPaths(id, lang).video;
         if (!fs.existsSync(file)) return failed(`No narrated video at ${relative(file)}. Run produce_short with voice "tts" or "cached" first; a "silent" run only makes a preview.`);
         const report = await verifyShort(file, {deep: true});
-        const {brand} = loadConfig();
-        const reason = unpublishableReason(id, lang, brand.template, brand.burnCaptions);
+        const config = loadConfig();
+        const reason = unpublishableReason(id, lang, config.brand.template, config.brand.burnCaptions, castOf(config) ?? null);
         return {...text({...report, file: relative(file), uploadable: report.ok && reason === null, ...(reason === null ? {} : {notUploadableBecause: reason})}), isError: !report.ok};
       }),
   );

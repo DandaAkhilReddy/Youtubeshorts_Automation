@@ -762,6 +762,35 @@ describe('runWeekly', () => {
     expect(record).toMatchObject({template: project.config.brand.template, burnCaptions: true});
   });
 
+  it("records the cast of each video, and a channel's cast leaves its 59-second Shorts as they are", async () => {
+    project.config.brand.cast = {design: 'storybook'};
+    project.writeConfig(project.config);
+    await weekly({days: '1'});
+    // A 59-second Short never draws the cast (`drawsCast`), so it is made without it whatever the channel has.
+    expect(loadManifest(WEEK)!.slots.map((slot) => slot.cast)).toEqual([null, null, null]);
+    const record = JSON.parse(fs.readFileSync(path.join(storageRoot(), WEEK, 'Review', '2026-11-30 Mon 1 HI Load Balancing.json'), 'utf8'));
+    expect(record).toMatchObject({cast: null});
+    // Nor is one made again when the channel's cast changes.
+    runs = [];
+    project.config.brand.cast = false;
+    project.writeConfig(project.config);
+    const summary = await weekly({days: '1', now: () => new Date('2026-11-28T03:37:00Z')});
+    expect(summary.failures).toEqual([]);
+    expect(runs).toEqual([]);
+  });
+
+  it('makes a video again whose record says it was drawn with another cast than the channel draws now', async () => {
+    await weekly({days: '1'});
+    const manifest = loadManifest(WEEK)!;
+    saveManifest({...manifest, slots: manifest.slots.map((slot) => (slot.language === 'hi' ? {...slot, cast: 'storybook'} : slot))});
+    runs = [];
+    const summary = await weekly({days: '1', now: () => new Date('2026-11-28T03:37:00Z')});
+    expect(summary.failures).toEqual([]);
+    expect(runs.map((run) => run.language)).toEqual(['hi']);
+    expect(lines.join('\n')).toContain("making it again (the channel's cast changed since; it needs your approval again)");
+    expect(loadManifest(WEEK)!.slots.map((slot) => slot.cast)).toEqual([null, null, null]);
+  });
+
   describe('words no narrator may say', () => {
     it('makes nothing of a topic whose storyboard the writer cannot get clean, and leaves no storyboard to commit', async () => {
       const real = await import('../../src/llm/generate');

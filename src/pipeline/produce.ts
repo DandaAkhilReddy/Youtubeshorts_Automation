@@ -21,7 +21,7 @@ import {voicePauses} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
 import type {CastDesignId, TemplateId} from '../core/brand';
 import {FPS, SAMPLE_RATE} from '../core/constants';
-import {DEFAULT_FORMAT, drawsCast, longestLength, type Format, type FormatId} from '../core/format';
+import {DEFAULT_FORMAT, castDrawnIn, longestLength, type Format, type FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
@@ -359,7 +359,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     videoSha256: sha256File(out.video),
     template: brand.template,
     burnCaptions: brand.burnCaptions,
-    cast: drawsCast(brand, format.id) ? brand.cast!.design : null,
+    cast: castDrawnIn(brand, format.id),
     format: format.id,
     frames: length.frames,
     ...(spoken !== null ? {spokenSha256: spoken} : {}),

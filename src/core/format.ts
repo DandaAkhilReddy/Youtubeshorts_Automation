@@ -18,7 +18,7 @@
  * too (`planLesson`), to a whole number of frames, and never longer than its cap. No Node APIs: this is bundled
  * into the browser.
  */
-import type {CastSetting} from './brand';
+import type {CastDesignId, CastSetting} from './brand';
 import {DURATION_SECONDS, FPS, HEIGHT, MAX_SCENE_GAP_S, MIN_TAIL_S, SAMPLE_RATE, TOTAL_FRAMES, VOICE_LEAD_IN_S, WIDTH} from './constants';
 
 /** The formats a storyboard is written in: a Short of 59 seconds (version 1) or of three minutes (version 2). */
@@ -137,6 +137,13 @@ export const formatFor = (id: VideoFormatId | undefined): Format => FORMATS[id ?
  * (`brand.cast`) and the format draws it (`Format.cast`).
  */
 export const drawsCast = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): boolean => brand.cast !== undefined && formatFor(format).cast;
+
+/**
+ * The design a video of `format` draws the channel's cast in, or null when it draws none (`drawsCast`). It is what a
+ * produce run records as `cast` in its report, and what upload and the publish job hold a finished video to.
+ */
+export const castDrawnIn = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): CastDesignId | null =>
+  drawsCast(brand, format) ? brand.cast!.design : null;
 
 /** Audio samples in one frame of video: exactly 1,600, which is why a whole number of frames is sample-exact. */
 export const SAMPLES_PER_FRAME = SAMPLE_RATE / FPS;

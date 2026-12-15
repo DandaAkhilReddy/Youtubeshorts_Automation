@@ -271,6 +271,21 @@ describe('runPublish', () => {
       expect(why('2026-11-30-1-hi')).toMatch(/made with burned-in captions, and the channel has them off now \(brand\.burnCaptions\)\. Run the weekly job for 2026-W49 again/);
     });
 
+    for (const cast of [false, {design: 'storybook'}] as const) {
+      it(`a video drawn with another cast than the channel draws in it now (brand.cast ${JSON.stringify(cast)})`, async () => {
+        config.brand.cast = cast;
+        makeWeek(config, [
+          // The weekly schedule makes 59-second Shorts, which never draw the cast: a record that says otherwise is not that video.
+          {topicId: 'load-balancing', date: MONDAY, language: 'en', folder: 'Approved', patch: {cast: 'storybook'}},
+          {topicId: 'load-balancing', date: MONDAY, language: 'te', folder: 'Approved'},
+        ]);
+        const summary = await publish();
+        expect(summary.uploaded.map((entry) => entry.slotId)).toEqual(['2026-11-30-1-te']);
+        expect(summary.failures.map((failure) => failure.slotId)).toEqual(['2026-11-30-1-en']);
+        expect(summary.failures[0]!.message).toMatch(/drawn with the cast in the "storybook" design, and the channel draws no cast in it now \(brand\.cast\)\. Run the weekly job for 2026-W49 again/);
+      });
+    }
+
     it('a channel whose id is not configured, without trying its other videos', async () => {
       config.youtube.channels.te.channelId = null;
       makeWeek(config, [
