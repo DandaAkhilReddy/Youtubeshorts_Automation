@@ -139,7 +139,7 @@ describe('the question the episode before left open', () => {
 });
 
 describe('what comes after a video in the plan of the series', () => {
-  const PLAN = /^error: the outro says "Next video: [^"]+", but this is the last video of its day in content\/lessons\.json: the series names the next day's lesson by its title, "Next lesson: Day two\."$/;
+  const PLAN = /^error: the outro names "[^"]+", but this is the last video of its day in content\/lessons\.json, and the next video starts the next lesson: the series names it by that lesson's title, "Watch the next video: Day two\."$/;
   /** What the check of a topic's storyboard finds in its outro. */
   const outroFindings = (board: StoryboardV2, options: Pick<InspectOptions<'short3'>, 'comesNext'> = {}): string[] => {
     const at = `scenes[${board.scenes.findIndex((scene) => scene.role === 'outro')}].narration.en`;

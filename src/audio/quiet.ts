@@ -139,6 +139,32 @@ export function peakAround(samples: Float32Array, seconds: number, reach = SPLIC
   return peak <= 0 ? SILENCE_DB : Math.max(SILENCE_DB, 20 * Math.log10(peak));
 }
 
+/**
+ * Where a take can be cut between two times without cutting a sound short: the stretches of the points at which
+ * nothing is audible within `SPLICE_REACH_S` either side (`peakAround` at `SPLICE_QUIET_DB` or under), earliest first,
+ * each from its first such point to its last, in seconds of the take, to the sample. Empty when every point between
+ * the two times is within reach of a sound. Unlike `quietRuns`, which calls quiet whatever is quiet for its range, this
+ * is silence by one fixed level: a range that is all speech has none.
+ */
+export function silentStretches(samples: Float32Array, from: number, to: number): Array<{start: number; end: number}> {
+  const first = Math.max(0, Math.round(from * SAMPLE_RATE));
+  const last = Math.min(samples.length - 1, Math.round(to * SAMPLE_RATE));
+  const reach = Math.round(SPLICE_REACH_S * SAMPLE_RATE);
+  const audible = 10 ** (SPLICE_QUIET_DB / 20);
+  const stretches: Array<{start: number; end: number}> = [];
+  // `peakAround` at a point reads the samples from `reach` before it up to `reach` after it, that one left out: a
+  // sound at sample k is heard from the points k - reach + 1 to k + reach. `next` is the first point no sound met so
+  // far is heard from.
+  let next = first;
+  for (let k = Math.max(0, first - reach); k < Math.min(samples.length, last + reach) && next <= last; k++) {
+    if (Math.abs(samples[k]!) <= audible) continue;
+    if (k - reach >= next) stretches.push({start: next, end: Math.min(k - reach, last)});
+    next = Math.max(next, k + reach + 1);
+  }
+  if (next <= last) stretches.push({start: next, end: last});
+  return stretches.map((stretch) => ({start: stretch.start / SAMPLE_RATE, end: stretch.end / SAMPLE_RATE}));
+}
+
 /** How far before the end of the last word the sound may stop: a trailing consonant can fade below the threshold. */
 const END_TOLERANCE_S = 1;
 

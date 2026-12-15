@@ -6,14 +6,16 @@
  * A voice's pace is its speaking rate against its language's
  * (`LANGUAGE_INFO[language].charsPerSecond`), the rate scripts are budgeted
  * at. It is measured the way the validator estimates a narration: spoken
- * characters, scene breaks left out, over the seconds of speech less the pause
- * the estimate allows between scenes. A voice given its measured pace in
+ * characters, scene breaks and delivery tags left out, over the seconds of
+ * speech less the pause the estimate allows between scenes and the pauses it
+ * gives the take's pause tags within that speech ([pause], [long pause]:
+ * `DELIVERY_TAGS` in src/core/narration.ts). A voice given its measured pace in
  * config/channel.json is then estimated at about the length its takes have.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {LANGUAGE_INFO, isLanguage, type Language} from '../core/languages';
-import {codePointLength} from '../core/narration';
+import {codePointLength, parseNarration, tagPauses} from '../core/narration';
 import {ESTIMATED_PAUSE_S, playedPace} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import type {Alignment} from './elevenlabs';
@@ -21,31 +23,64 @@ import {SCENE_SEPARATOR} from './take';
 
 /** What a recorded take holds, as the validator would count it. */
 export type TakeSpeech = {
-  /** Spoken characters, scene breaks left out. */
+  /** Spoken characters, scene breaks and delivery tags left out. */
   characters: number;
   scenes: number;
-  /** From the first spoken character to the end of the last letter, the pauses between scenes included. */
+  /** From the first spoken character to the end of the last letter, the pauses between scenes and of the pause tags included. */
   seconds: number;
+  /**
+   * The seconds the estimate gives the pause tags of the text it was recorded from that are within `seconds`: none for a
+   * take recorded without any, and none for a tag before its first word or after its last, which are outside it.
+   */
+  pauseSeconds: number;
 };
 
 /** A letter, a digit or a mark that belongs to one (Devanagari and Telugu vowel signs are marks): what is spoken. */
 const isSpoken = (char: string): boolean => /[\p{L}\p{N}\p{M}]/u.test(char);
 
+/** For each character of an alignment, whether it is part of a delivery tag: a bracket and what it holds up to the bracket that closes it. */
+function tagMask(characters: readonly string[]): boolean[] {
+  const mask = characters.map(() => false);
+  for (let open = 0; open < characters.length; open++) {
+    if (characters[open] !== '[') continue;
+    let close = open + 1;
+    while (close < characters.length && characters[close] !== ']' && characters[close] !== '[') close++;
+    if (characters[close] !== ']') continue;
+    for (let i = open; i <= close; i++) mask[i] = true;
+    open = close;
+  }
+  return mask;
+}
+
 /**
  * The speech in one take: the text it was recorded from, and the voice model's alignment of it. Null when the
- * alignment has no spoken character or does not hang together.
+ * alignment has no spoken character or does not hang together. A delivery tag is no speech: its characters are not
+ * counted, a take that opens on one starts with the word after it, and the pauses its pause tags were given are told
+ * apart (`pauseSeconds`), as the estimate adds them: those within a scene, and those before or after one that fall
+ * between two scenes, but not one before the take's first word or after its last, which its seconds leave out.
  */
 export function takeSpeech(text: string, alignment: Alignment): TakeSpeech | null {
   const {characters, starts, ends} = alignment;
   if (!Array.isArray(characters) || characters.length === 0 || starts?.length !== characters.length || ends?.length !== characters.length) return null;
-  const first = characters.findIndex((char) => !/^\s*$/u.test(char));
+  const tag = tagMask(characters);
+  const first = characters.findIndex((char, index) => !tag[index] && !/^\s*$/u.test(char));
   let last = characters.length - 1;
-  while (last >= 0 && !isSpoken(characters[last]!)) last--;
+  while (last >= 0 && (tag[last] || !isSpoken(characters[last]!))) last--;
   if (first < 0 || last < first) return null;
   const seconds = ends[last]! - starts[first]!;
   if (!(seconds > 0)) return null;
-  const scenes = text.split(SCENE_SEPARATOR).length;
-  return {characters: codePointLength(text) - codePointLength(SCENE_SEPARATOR) * (scenes - 1), scenes, seconds};
+  // Each scene's text as it was sent, its tags in it: what of it is spoken, and the pauses its tags ask for within the
+  // speech measured, from the first spoken character to the last letter.
+  const scenes = text.split(SCENE_SEPARATOR).map(parseNarration);
+  return {
+    characters: scenes.reduce((sum, scene) => sum + codePointLength(scene.text), 0),
+    scenes: scenes.length,
+    seconds,
+    pauseSeconds: scenes.reduce((sum, scene, index) => {
+      const {before, within, after} = tagPauses(scene);
+      return sum + within + (index > 0 ? before : 0) + (index < scenes.length - 1 ? after : 0);
+    }, 0),
+  };
 }
 
 /** The settings a take was recorded with, as the take cache tells takes apart. */
@@ -109,8 +144,8 @@ export function measurePaces(cacheDir: string): MeasuredPace[] {
     .map((takes): MeasuredPace => {
       const {voiceId, language, modelId, settings} = takes[0]!;
       const characters = takes.reduce((sum, take) => sum + take.speech.characters, 0);
-      // The estimate counts a fixed pause per scene break; whatever the real pauses take beyond it is the voice's pace too.
-      const seconds = takes.reduce((sum, take) => sum + take.speech.seconds - ESTIMATED_PAUSE_S * (take.speech.scenes - 1), 0);
+      // The estimate counts a fixed pause per scene break and per pause tag; whatever the real pauses take beyond them is the voice's pace too.
+      const seconds = takes.reduce((sum, take) => sum + take.speech.seconds - ESTIMATED_PAUSE_S * (take.speech.scenes - 1) - take.speech.pauseSeconds, 0);
       const charsPerSecond = characters / seconds;
       return {voiceId, language, modelId, settings, takes: takes.length, characters, seconds, charsPerSecond, pace: charsPerSecond / LANGUAGE_INFO[language].charsPerSecond};
     })
@@ -134,12 +169,20 @@ function usesOf(config: Config, found: MeasuredPace): {uses: string[]; elsewhere
   const shared: TakeSettings = {stability: voice.stability, similarityBoost: voice.similarityBoost};
   const recorded = (id: string, settings: TakeSettings): boolean => id === voiceId && found.modelId === voice.model && sameSettings(found.settings, settings);
   // A tempo plays the takes faster than they were recorded; the pace measured here is still the one to write.
-  const played = (tempo: number | undefined, pace: number | undefined): string => (tempo === undefined || tempo === 1 ? '' : `, played at tempo ${tempo}, so heard at ${playedPace(pace ?? 1, tempo)}`);
-  const own = (pace: number | undefined, tempo: number | undefined, otherwise = 'no pace set, so 1', heard = pace): string => `${pace === undefined ? otherwise : `pace ${pace}`}${played(tempo, heard)}`;
+  // And a 3-minute Short's ending played at a tempo of its own: the pace to write is still the one measured.
+  const played = (tempo: number | undefined, pace: number | undefined, endingTempo: number | undefined = tempo): string => {
+    const [teaching, ending] = [tempo ?? 1, endingTempo ?? tempo ?? 1];
+    if (teaching === 1 && ending === 1) return '';
+    const own = ending === teaching ? '' : `, its ending at ${ending}`;
+    const heard = ending === teaching ? '' : ` and at ${playedPace(pace ?? 1, ending)} in the ending`;
+    return `, played at tempo ${teaching}${own}, so heard at ${playedPace(pace ?? 1, teaching)}${heard}`;
+  };
+  const own = (pace: number | undefined, tempo: number | undefined, otherwise = 'no pace set, so 1', heard = pace, endingTempo = tempo): string =>
+    `${pace === undefined ? otherwise : `pace ${pace}`}${played(tempo, heard, endingTempo)}`;
   const fallback = voice.voices[language];
   const uses: string[] = [];
   let elsewhere = fallback.id === voiceId;
-  if (recorded(fallback.id, shared)) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback.pace, fallback.tempo)})`);
+  if (recorded(fallback.id, shared)) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback.pace, fallback.tempo, undefined, fallback.pace, fallback.endingTempo ?? fallback.tempo)})`);
   for (const persona of voice.personas ?? []) {
     const entry = persona.voices[language];
     if (entry === undefined) continue;
@@ -155,9 +198,11 @@ function usesOf(config: Config, found: MeasuredPace): {uses: string[]; elsewhere
     const where = `persona "${persona.id}", voices.${language}`;
     // Without an id, the persona's voice is played at the default voice's tempo unless it has one of its own.
     const tempo = entry.id !== undefined ? entry.tempo : (entry.tempo ?? fallback.tempo);
-    if (entry.id !== undefined) uses.push(`${where} (${own(entry.pace, tempo)})`);
-    else if (sameSettings(settings, shared)) uses.push(`${where}, which follows voice.voices.${language}${played(tempo, fallback.pace)}`);
-    else uses.push(`${where}, the default voice with settings of its own (${own(entry.pace, tempo, `no pace of its own, so voice.voices.${language}'s ${fallback.pace ?? 1}`, entry.pace ?? fallback.pace)})`);
+    // Its ending as `narratorFor` plays it: its own, or its own tempo, or without an id the default voice's.
+    const endingTempo = entry.endingTempo ?? (entry.id !== undefined || entry.tempo !== undefined ? tempo : (fallback.endingTempo ?? fallback.tempo));
+    if (entry.id !== undefined) uses.push(`${where} (${own(entry.pace, tempo, undefined, entry.pace, endingTempo)})`);
+    else if (sameSettings(settings, shared)) uses.push(`${where}, which follows voice.voices.${language}${played(tempo, fallback.pace, endingTempo)}`);
+    else uses.push(`${where}, the default voice with settings of its own (${own(entry.pace, tempo, `no pace of its own, so voice.voices.${language}'s ${fallback.pace ?? 1}`, entry.pace ?? fallback.pace, endingTempo)})`);
   }
   return {uses, elsewhere};
 }

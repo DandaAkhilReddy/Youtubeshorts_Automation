@@ -12,7 +12,7 @@
 import {MAX_TEMPO} from './constants';
 import {FORMATS, longestLength, maxVoiceSeconds, videoLength, type Format, type ShortFormat, type VideoLength} from './format';
 import {LANGUAGE_INFO, type Language} from './languages';
-import {codePointLength, parseNarration, splitWords} from './narration';
+import {codePointLength, parseNarration, splitWords, tagPauses, type ParsedNarration} from './narration';
 import {formatIdOf, type AnyStoryboard, type Storyboard} from './storyboard';
 
 export type TimedWord = {text: string; start: number; end: number};
@@ -146,7 +146,11 @@ export function takeToTimeline(plan: TimelinePlan, index: number, takeSeconds: n
   return placement.timelineStart + (clamped - placement.sourceStart);
 }
 
-/** Natural pause assumed between scenes when no take exists yet. */
+/**
+ * Natural pause assumed between scenes when no take exists yet. A pause tag ([pause], [long pause]) adds the seconds
+ * `DELIVERY_TAGS` in src/core/narration.ts gives it, where it is written: within a scene, or in the gap before or after
+ * it.
+ */
 export const ESTIMATED_PAUSE_S = 0.35;
 
 /**
@@ -177,6 +181,43 @@ export const playedPace = (pace: number, tempo: number): number => (tempo === 1 
 /** The pace a voice played at `tempo` was recorded at, from its pace as played: `playedPace` undone, to the same six decimals. */
 export const recordedPace = (played: number, tempo: number): number => (tempo === 1 ? played : Math.round((played / tempo) * 1e6) / 1e6);
 
+/**
+ * How fast a narration is heard, scene by scene. A number is a pace as heard (`PaceOf`) for every scene. A voice whose
+ * 3-minute Short's ending, its next scene and outro (`endingFrom`), is played at another tempo than the teaching before
+ * it (`endingTempo` in config/channel.json, src/tts/played.ts) is heard at two: `pace` up to its ending, and `ending`
+ * in it. A storyboard without an ending, any 59-second one, is heard at `pace` throughout.
+ */
+export type Pacing = number | {pace: number; ending: number};
+
+/** The pacing of the voice that reads a storyboard's narration in a language: src/tts/persona.ts (`pacingOf`) gives the channel's. */
+export type PacingOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language) => Pacing;
+
+/**
+ * The pacing of a voice heard at `pace`, played at `tempo` and in its ending at `endingTempo`: its pace alone when the
+ * two tempos are the same, and otherwise that pace and the pace its ending is heard at, its pace as recorded played at
+ * the ending's tempo (0.94 for a voice of pace 0.94 played at 1.05 and in its ending at 1).
+ */
+export const pacingAt = (pace: number, tempo: number, endingTempo: number): Pacing =>
+  endingTempo === tempo ? pace : {pace, ending: playedPace(recordedPace(pace, tempo), endingTempo)};
+
+/** The pace a pacing hears the teaching at, everything before an ending. */
+export const teachingPace = (pacing: Pacing): number => (typeof pacing === 'number' ? pacing : pacing.pace);
+
+/** The pace a pacing hears the ending at: the same as the teaching's unless the ending is played at a tempo of its own. */
+export const endingPace = (pacing: Pacing): number => (typeof pacing === 'number' ? pacing : pacing.ending);
+
+/**
+ * Where the ending of a storyboard starts: the place of its next scene in a 3-minute Short, which the outro follows.
+ * Null for a storyboard without one, such as every 59-second one.
+ */
+export function endingFrom(storyboard: Pick<AnyStoryboard, 'scenes'>): number | null {
+  const index = storyboard.scenes.findIndex((scene) => 'role' in scene && scene.role === 'next');
+  return index < 0 ? null : index;
+}
+
+/** The pace the scene at `index` of a storyboard whose ending starts at `ending` is heard at. */
+export const scenePace = (pacing: Pacing, index: number, ending: number | null): number => (ending !== null && index >= ending ? endingPace(pacing) : teachingPace(pacing));
+
 /** The format a storyboard's video is made in, with its numbers: the 59-second Short for a storyboard of version 1. */
 export const formatOf = (storyboard: Parameters<typeof formatIdOf>[0]): ShortFormat => FORMATS[formatIdOf(storyboard)];
 
@@ -195,12 +236,14 @@ export const estimatedSceneSeconds = (text: string, language: Language, pace = 1
 
 /**
  * Guess the timing from text length alone, at the pace of the voice that will
- * read it, on the timeline of the storyboard's format. Used for previews, tests
- * and budget checks before any speech has been generated. Never throws for long
- * scripts: it squeezes them to fit so a preview can always be rendered
- * (validation is what reports a script as too long).
+ * read it (and in a 3-minute Short's ending, at the pace it is heard at there),
+ * with the pauses its pause tags ask for, on the timeline of the storyboard's
+ * format. Used for previews, tests and budget checks before any speech has been
+ * generated. Never throws for long scripts: it squeezes them to fit so a
+ * preview can always be rendered (validation is what reports a script as too
+ * long).
  */
-export function estimateTiming(storyboard: AnyStoryboard, language: Language, pace = 1): VoiceTiming {
+export function estimateTiming(storyboard: AnyStoryboard, language: Language, pace: Pacing = 1): VoiceTiming {
   return estimateTake(storyboard, language, pace).timing;
 }
 
@@ -209,9 +252,10 @@ export function estimateTiming(storyboard: AnyStoryboard, language: Language, pa
  * the timeline (`TimelinePlan`), as a recorded take has one. The lesson cuts a Short's timeline into a chapter by
  * those stretches, in a preview as from a take.
  */
-export function estimateTake(storyboard: AnyStoryboard, language: Language, pace = 1): {timing: VoiceTiming; plan: TimelinePlan} {
+export function estimateTake(storyboard: AnyStoryboard, language: Language, pace: Pacing = 1): {timing: VoiceTiming; plan: TimelinePlan} {
   const format = formatOf(storyboard);
   const maxVoice = maxVoiceSeconds(format);
+  const ending = endingFrom(storyboard);
   const parsed = storyboard.scenes.map((scene) => {
     const raw = scene.narration[language];
     if (raw === undefined) {
@@ -220,13 +264,17 @@ export function estimateTake(storyboard: AnyStoryboard, language: Language, pace
     return parseNarration(raw);
   });
 
+  // Each scene at the pace it is heard at, with the pauses of its tags: those within it in its speech, and those before
+  // its first word or after its last in the gap they fall in, as a take has them.
   const segments: TakeSegment[] = [];
   let cursor = 0;
-  for (const p of parsed) {
-    const duration = estimatedSceneSeconds(p.text, language, pace);
+  parsed.forEach((p, index) => {
+    const {before, within, after} = tagPauses(p);
+    cursor += before;
+    const duration = estimatedSceneSeconds(p.text, language, scenePace(pace, index, ending)) + within;
     segments.push({speechStart: cursor, speechEnd: cursor + duration});
-    cursor += duration + ESTIMATED_PAUSE_S;
-  }
+    cursor += duration + after + ESTIMATED_PAUSE_S;
+  });
   let takeEnd = segments[segments.length - 1]!.speechEnd;
 
   // Squeeze an over-long estimate instead of failing.
@@ -244,11 +292,12 @@ export function estimateTake(storyboard: AnyStoryboard, language: Language, pace
   const scenes: SceneTiming[] = parsed.map((p, index) => {
     const segment = segments[index]!;
     const length = Math.max(1, codePointLength(p.text));
+    const share = spokenShare(p, length, charsPerSecondAt(language, scenePace(pace, index, ending)));
     const at = (offset: number): number =>
       takeToTimeline(
         plan,
         index,
-        segment.speechStart + (offset / length) * (segment.speechEnd - segment.speechStart),
+        segment.speechStart + share(offset) * (segment.speechEnd - segment.speechStart),
       );
     const cueTimes: Record<string, number> = {};
     for (const [id, offset] of Object.entries(p.cues)) cueTimes[id] = at(offset);
@@ -259,14 +308,38 @@ export function estimateTake(storyboard: AnyStoryboard, language: Language, pace
   return {timing: {language, source: 'estimate', scenes}, plan};
 }
 
-/** Estimated spoken length of the whole narration in seconds, pauses included, at the pace of the voice that reads it. */
-export function estimateSpeechSeconds(storyboard: Pick<AnyStoryboard, 'scenes'>, language: Language, pace = 1): number {
-  const cps = charsPerSecondAt(language, pace);
+/**
+ * How far into a scene's speech the spoken character at `offset` starts, from 0 to 1: in proportion to the characters
+ * before it, and past the pause of every pause tag before it within the scene, which the speech of the scene includes.
+ */
+function spokenShare(parsed: ParsedNarration, length: number, charsPerSecond: number): (offset: number) => number {
+  const inner = parsed.tags.flatMap((tag) => {
+    const seconds = tagPauses({text: parsed.text, tags: [tag]}).within;
+    return seconds > 0 ? [{at: tag.at, seconds}] : [];
+  });
+  if (inner.length === 0) return (offset) => offset / length;
+  // In characters: those before the offset, and each pause before it as many characters as the voice says in its time.
+  const pausedBefore = (offset: number): number => inner.filter((pause) => pause.at <= offset).reduce((sum, pause) => sum + pause.seconds, 0) * charsPerSecond;
+  const total = length + pausedBefore(Infinity);
+  return (offset) => (offset + pausedBefore(offset)) / total;
+}
+
+/**
+ * Estimated spoken length of the whole narration in seconds, pauses included, at the pace of the voice that reads it:
+ * each scene at the pace it is heard at (`Pacing`), with the pauses of its pause tags, from the first word to the
+ * last, as `estimateTake` lays them out.
+ */
+export function estimateSpeechSeconds(storyboard: Pick<AnyStoryboard, 'scenes'>, language: Language, pace: Pacing = 1): number {
+  const ending = endingFrom(storyboard);
+  const last = storyboard.scenes.length - 1;
   let total = 0;
-  for (const scene of storyboard.scenes) {
+  storyboard.scenes.forEach((scene, index) => {
     const raw = scene.narration[language];
-    if (raw === undefined) continue;
-    total += codePointLength(parseNarration(raw).text) / cps;
-  }
+    if (raw === undefined) return;
+    const parsed = parseNarration(raw);
+    const {before, within, after} = tagPauses(parsed);
+    // A pause before the first word or after the last is no part of the video: the take is cut to its words.
+    total += codePointLength(parsed.text) / charsPerSecondAt(language, scenePace(pace, index, ending)) + (index === 0 ? 0 : before) + within + (index === last ? 0 : after);
+  });
   return total + ESTIMATED_PAUSE_S * Math.max(0, storyboard.scenes.length - 1);
 }

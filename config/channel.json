@@ -23,8 +23,9 @@
       "en": {
         "id": "W2IW4V30ewwauqELaemh",
         "name": "Owner clone",
-        "pace": 0.9,
-        "tempo": 1.1,
+        "pace": 0.94,
+        "tempo": 1.05,
+        "endingTempo": 1,
         "clone": true
       },
       "hi": {

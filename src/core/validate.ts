@@ -12,7 +12,7 @@ import {forbiddenMessage, forbiddenWords} from './forbidden';
 import {FORMATS, shortestLength, type FormatId} from './format';
 import {CAPTION_RANGES, DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
-import {codePointLength, parseNarration} from './narration';
+import {DELIVERY_TAG_NAMES, DELIVERY_TAGS, codePointLength, isDeliveryTag, parseNarration, tagPauses, type ParsedNarration, type TagProblem} from './narration';
 import {resolveStoryboard, type RenderProps} from './resolve';
 import {
   cuedOf,
@@ -33,7 +33,7 @@ import {
   type StoryboardOf,
   type StoryboardV2,
 } from './storyboard';
-import {estimateSpeechSeconds, estimateTiming, estimatedSceneSeconds, recordedPace, type PaceOf, type TempoOf} from './timing';
+import {ESTIMATED_PAUSE_S, endingFrom, endingPace, estimateSpeechSeconds, estimateTiming, estimatedSceneSeconds, pacingAt, playedPace, recordedPace, type PaceOf, type TempoOf} from './timing';
 
 export type Issue = {
   level: 'error' | 'warning';
@@ -144,6 +144,19 @@ function checkWords(text: string, path: string, language: Language, add: (level:
   if (words.length > 0) add('error', path, forbiddenMessage(words));
 }
 
+/** The delivery tags written in some text, in any case: "[pause]", "[Curious]". A word in brackets that names none ("[0]") is no tag. */
+const tagsIn = (text: string): string[] => Array.from(text.matchAll(/\[([^[\]]*)\]/gu), (match) => match[0]).filter((tag) => isDeliveryTag(tag.slice(1, -1).trim().replace(/\s+/gu, ' ').toLowerCase()));
+
+/**
+ * A delivery tag written where text is drawn. It is a direction for the voice (src/core/narration.ts): on screen it
+ * would be drawn as it is written, and nothing on screen is read aloud.
+ */
+function checkNoTags(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const tags = tagsIn(text);
+  if (tags.length === 0) return;
+  add('error', path, `"${text}" has ${tags.map((tag) => `"${tag}"`).join(', ')}, a delivery tag, which is for the voice and only ever written in narration. On-screen text is short labels: leave the tag out.`);
+}
+
 /** Every piece of on-screen text inside a visual, wherever the format puts it. */
 function checkVisualText(value: unknown, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
   if (Array.isArray(value)) {
@@ -153,10 +166,62 @@ function checkVisualText(value: unknown, path: string, add: (level: Issue['level
       if (typeof child === 'string') {
         if (ON_SCREEN_FIELDS.has(key)) {
           checkDrawable(child, `${path}.${key}`, add);
+          checkNoTags(child, `${path}.${key}`, add);
           checkWords(child, `${path}.${key}`, 'en', add);
         }
       } else checkVisualText(child, `${path}.${key}`, add);
     }
+  }
+}
+
+/**
+ * How many delivery tags a narration may use before `validate` warns: more than this in one scene, or more than this
+ * many a scene over the whole narration. ElevenLabs: too many audio tags in one generation can make the voice unstable,
+ * and one take is the whole narration. About one a scene, where the mood turns, is what the guide asks for.
+ */
+export const TAG_RULES = {mostPerScene: 3, mostPerSceneOverall: 1.5} as const;
+
+/** The delivery tags, as a message lists them. */
+const TAG_LIST = DELIVERY_TAG_NAMES.map((name) => `[${name}]`).join(', ');
+
+/** What is wrong with a narration's delivery tags, said: each an error, voiced or not, as a broken cue marker is. */
+function tagMessage(problem: TagProblem): string {
+  switch (problem.kind) {
+    case 'unknown': {
+      const near = problem.tag.slice(1, -1).trim().replace(/\s+/gu, ' ').toLowerCase();
+      const meant = isDeliveryTag(near) ? ` Write it "[${near}]", as the list has it.` : '';
+      return `"${problem.tag}" is not a delivery tag of the series: a narration uses ${TAG_LIST}, and nothing else in square brackets, which the voice would take as a direction it may not follow, or read aloud.${meant}`;
+    }
+    case 'in-marker':
+      return `"${problem.tag}" is written inside a cue marker, or a cue marker inside it: write them one after the other, the tag first, "[pause] {where}Where".`;
+    case 'joins':
+      return `"${problem.said}": the tag runs the words on both sides of it together, and splits a word or two. Put it between words, with a space before or after it: "go? [pause] Next".`;
+    case 'unclosed':
+      return `"${problem.fragment}" opens or closes no delivery tag: a tag is one of ${TAG_LIST}, in square brackets.`;
+  }
+}
+
+/**
+ * A placeholder of a template left in a narration: the guide and these messages write the words a writer fills in
+ * between angle brackets ("Watch the next video: <the next topic>."), since square brackets are delivery tags.
+ */
+const PLACEHOLDER = /<\p{L}[^<>]*>/gu;
+
+/**
+ * A narration's delivery tags, in one scene and in one language: what is wrong with them, and how many there are. And
+ * a placeholder left in it, which the voice would read aloud: an error, voiced or not, as a tag that is none is.
+ */
+function checkTags(parsed: ParsedNarration, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  for (const problem of parsed.tagProblems) add('error', path, tagMessage(problem));
+  for (const placeholder of parsed.text.match(PLACEHOLDER) ?? []) {
+    add('error', path, `"${placeholder}" is a placeholder of a template, which the voice would read aloud: write the words it stands for in its place.`);
+  }
+  if (parsed.tags.length > TAG_RULES.mostPerScene) {
+    add(
+      'warning',
+      path,
+      `the scene has ${parsed.tags.length} delivery tags; more than ${TAG_RULES.mostPerScene} in one scene can make the voice unstable. Keep one where the mood turns and a pause before a reveal: the standard ending has three in each of its two scenes.`,
+    );
   }
 }
 
@@ -473,6 +538,13 @@ export type CheckOptions = {
    */
   voiceTempo?: TempoOf;
   /**
+   * The tempo the ending of a 3-minute Short, its next scene and outro, is played at in each language (`endingTempo` in
+   * config/channel.json): its pace there is the voice's as recorded at that tempo, and what is estimated of the ending,
+   * the budget among it, goes by it. Without it, the ending is played at the voice's tempo (`voiceTempo`), as everything
+   * before it is. src/pipeline/inspect.ts gives the channel's (`channelEndingTempo`).
+   */
+  endingTempo?: TempoOf;
+  /**
    * Which narrations are voiced already, as they stand. The estimate is for a narration still to be voiced: once there
    * is a take, the take says whether it fits (NarrationTooLongError when it is laid on the timeline,
    * src/render/verify.ts on the finished file), so a voiced narration the estimate finds too long is warned about, not
@@ -497,7 +569,7 @@ export type CheckOptions = {
   previousNext?: PreviousNextOf;
   /**
    * What comes after each 3-minute Short in the plan of the series, which the outro of a series names (`checkOutro`):
-   * "Next video:" after a video of a day but its last, and after the last, "Next lesson:" and the next day's title.
+   * "Watch the next video:" and its topic, which after the last video of a day is the next day's title.
    * Without it, an outro is held to the series' line alone. src/pipeline/inspect.ts gives the channel's
    * (`channelComesNext`), from content/lessons.json.
    */
@@ -522,7 +594,9 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
   if (storyboard.kicker !== undefined) checkDrawable(storyboard.kicker, 'kicker', add);
   if (storyboard.hook !== undefined) checkDrawable(storyboard.hook, 'hook', add);
   for (const [field, text] of [['title', storyboard.title], ['kicker', storyboard.kicker], ['hook', storyboard.hook]] as const) {
-    if (text !== undefined) checkWords(text, field, 'en', add);
+    if (text === undefined) continue;
+    checkNoTags(text, field, add);
+    checkWords(text, field, 'en', add);
   }
 
   storyboard.scenes.forEach((scene, index) => {
@@ -572,6 +646,7 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
       for (const fragment of parsed.malformed) {
         add('error', p, `"${fragment}" looks like a broken cue marker; markers are written {like-this}`);
       }
+      checkTags(parsed, p, add);
       if (parsed.text.length === 0) add('error', p, 'narration has no spoken text');
       checkWords(parsed.text, p, language, add);
       checkCaptionDrawable(parsed.text, p, add);
@@ -598,6 +673,20 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
       }
     }
   });
+
+  // Over the whole narration of a language, which is one take: about one tag a scene, never many more.
+  for (const language of languages) {
+    if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) continue;
+    const count = storyboard.scenes.reduce((sum, scene) => sum + parseNarration(scene.narration[language]!).tags.length, 0);
+    const most = TAG_RULES.mostPerSceneOverall * storyboard.scenes.length;
+    if (count > most) {
+      add(
+        'warning',
+        `narration.${language}`,
+        `the ${LANGUAGE_INFO[language].name} narration has ${count} delivery tags over ${storyboard.scenes.length} scenes, more than ${TAG_RULES.mostPerSceneOverall} a scene (${Math.floor(most)}): it is recorded as one take, and too many tags in one take can make the voice unstable. Keep about one a scene, where the mood turns.`,
+      );
+    }
+  }
 
   for (const language of LANGUAGES) {
     const meta = storyboard.youtube[language];
@@ -658,23 +747,40 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
 
 /**
  * The numbers of the template every 3-minute Short follows. The narration budget and the times are for the voice
- * the channel records with, and are meant to be set again from its first 3-minute take.
+ * the channel records with, and are set again whenever `yts pace` measures it anew.
  *
  * What a voice played faster than it was recorded (its `tempo` in config/channel.json) changes is told apart. The times
  * a viewer lives through (the length of the format and the estimate's cap, when the subscribe line starts, how long it
- * and the outro play for, how long the picture may stand, how long the hook may take) are seconds of the video, and a
- * faster voice says more in them. The budget of characters stands for the length of the video, so it grows with the
- * tempo (`narrationCharsAt`). The outro's window bounds a line, the series' own words, which no tempo makes longer or
- * shorter, so it is in seconds of the voice as it records, and holds exactly the same lines at any tempo.
+ * and the outro play for, how long the ending is heard for, how long the picture may stand, how long the hook may take)
+ * are seconds of the video, and a faster voice says more in them. The budget of characters stands for the length of
+ * the video, so it grows with the tempo, and with the ending's (`narrationCharsAt`). The outro's window bounds a line,
+ * the series' own words, which no tempo makes longer or shorter, so it is in seconds of the voice as it records, and
+ * holds exactly the same lines at any tempo.
  */
 export const SHORT3_RULES = {
   /**
-   * Spoken characters of the whole narration (cue markers and the breaks between scenes excluded, spaces included) for
-   * a voice played as it was recorded: 2,150 to 2,350, which the channel's English voice at its pace of 0.9 says in a
-   * video of about 2:40 to 2:55. A voice played at a tempo says that many times as much in the same time, so its budget is
-   * these times its tempo, rounded inwards to a multiple of `step` (`narrationCharsAt`): 2,375 to 2,575 at 1.1.
+   * The budget of spoken characters of the whole narration (cue markers, delivery tags and the breaks between scenes
+   * excluded, spaces included): what the channel's English voice says in a video of `seconds`, 2:40 to 2:55, by the
+   * estimate of a narration (src/core/timing.ts), worked out by `narrationCharsAt` for the tempo it is played at, the
+   * tempo of its ending and its number of scenes. The video it is worked out for has the template's shape: its scenes,
+   * the pause the estimate gives each break between them, and the standard ending of the guide (`ending`), video 1
+   * remade's next scene and outro (tests/fixtures/shorts3/the-template.json), heard at the ending's tempo with its
+   * three pause tags. Each break between scenes is a pause of the video, so a storyboard of more scenes says a few
+   * characters fewer in the same time, and one of fewer scenes a few more: each storyboard is held to the budget of
+   * its own scenes, so that the top of its budget is never estimated over `maxEstimatedSeconds`. `scenes` is the
+   * number the guide gives the numbers for, video 1 remade's. The voice is the owner's English clone as `yts pace`
+   * measured it on 15 December 2026, at a pace of 0.94 over 19 takes. Each end is rounded inwards to a multiple of
+   * `step`: for 21 scenes, 2,225 to 2,425 for a voice played as recorded, and 2,325 to 2,550 at the channel's tempo
+   * of 1.05 with its ending at 1; at those tempos, 2,375 to 2,575 for 13 scenes and 2,300 to 2,500 for 28.
    */
-  narrationChars: {min: 2150, max: 2350, step: 25},
+  budget: {
+    seconds: {min: 160, max: 175},
+    pace: 0.94,
+    scenes: 21,
+    // Video 1 remade's next scene and outro say 69 and 105 spoken characters.
+    ending: {characters: 174, pauseSeconds: DELIVERY_TAGS.pause.pauseSeconds * 2 + DELIVERY_TAGS['long pause'].pauseSeconds},
+    step: 25,
+  },
   /** The longest a video may be estimated at, in seconds: 3 under the 179 the format allows, for a voice that reads slower than its pace. */
   maxEstimatedSeconds: 176,
   /** When the line that asks to subscribe starts, in seconds from the start of the video. */
@@ -706,41 +812,58 @@ export const SHORT3_RULES = {
     /** The most words a sentence of the narration has in English, for a viewer who hears it once: a warning over it. */
     sentenceWords: 16,
     /**
-     * Spoken characters of the next scene, about 3.5 to 4.5 s at the pace the channel's English voice is heard at
-     * (0.99): a warning outside the first range, an error outside the second.
+     * Spoken characters of the next scene, about 3.7 to 4.7 s at the pace the channel's English voice is heard at in
+     * the ending, as recorded (0.94): a warning outside the first range, an error outside the second.
      */
     nextChars: {warning: {min: 55, max: 70}, error: {min: 45, max: 80}},
     /**
-     * How long the outro is spoken for, as estimated at the pace its voice records at (before its tempo), over the full
-     * subscribe card: a warning outside. The window of the owner's line ("Want to know? Next video: [the next topic].
-     * Subscribe to Doctor Punch so you don't miss it.") with a topic of 7 to 23 characters (6 to 22 after "Next
-     * lesson:"), 82 to 98 spoken characters, at the pace the channel's English voice records at (0.9). Held at that pace,
-     * it admits exactly those lines however fast the voice is played: about 5.3 to 6.3 s as heard at a tempo of 1.1.
+     * How long the outro's words are spoken for, as estimated at the pace its voice records at (before any tempo, and
+     * without the pauses of its tags), over the full subscribe card: a warning outside. The window of the owner's line
+     * of 15 December 2026 ("Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't
+     * miss it.") with a topic of 7 to 24 characters, 92 to 109 spoken characters, at the pace the channel's English
+     * voice records at (0.94), which is the pace its ending is heard at, played as recorded. Held at that pace, it
+     * admits exactly those lines however fast the voice is played.
      */
-    outroSeconds: {min: 5.8, max: 6.9},
+    outroSeconds: {min: 6.2, max: 7.3},
     /**
-     * The most characters of the topic the outro names after "Next video:" and after "Next lesson:", in English: the most
-     * that keeps the owner's line inside `outroSeconds`, 98 spoken characters at the pace the channel's English voice
-     * records at, whatever its tempo. "Next lesson:" is a character longer, so the title it names is a character shorter.
+     * The most characters of the topic the outro names after "Watch the next video:", in English, the next lesson's
+     * title after the last video of a day among them: the most that keeps the owner's line inside `outroSeconds`, 109
+     * spoken characters at the pace the channel's English voice records at, whatever its tempo.
      */
-    outroTopicChars: {video: 23, lesson: 22},
+    outroTopicChars: 24,
+    /**
+     * How long the ending is heard for, its next scene and its outro, from the next scene's first word to the outro's
+     * last, as estimated at the pace it is heard at there, with the pauses of its tags (the owner, 15 December 2026:
+     * "make it slow at last, very curious"): a warning under `warning`, and for a narration still to be voiced, an error
+     * under `error`. The standard ending of the guide is heard for about 14 s at the pace of the channel's English voice
+     * as recorded; a take of it, played so, lasted 13 to 14 s.
+     */
+    endingSeconds: {warning: 13, error: 10},
   },
 } as const;
 
 /**
- * The budget of spoken characters of a 3-minute Short whose voice is played at `tempo`: `SHORT3_RULES.narrationChars`
- * times the tempo, rounded inwards to a multiple of its step, so that a narration it takes is never estimated shorter
- * or longer than one the budget takes from a voice played as recorded. 2,150 to 2,350 at a tempo of 1; at the 1.1 of
- * the channel's English voice, 2,365 to 2,585 rounded in to 2,375 to 2,575, which keeps every scene count the schema
- * allows inside the estimate's cap at the pace it is heard at, 0.99: 28 scenes take at most 2,577 characters, so the
- * unrounded 2,585 would not fit from 27 scenes, nor 2,600 from 24.
+ * The budget of spoken characters of a 3-minute Short of `scenes` scenes whose voice is played at `tempo`, and its
+ * ending, the next scene and the outro, at `endingTempo` (the voice's tempo unless it is given one of its own): the
+ * characters the channel's English voice says, at those tempos, in a video of the length `SHORT3_RULES.budget` gives,
+ * 2:40 to 2:55, by the estimate of a narration of the template's shape with that many scenes, a pause at each break
+ * between them. The ending is the standard one, heard with its pause tags at the ending's tempo, and the teaching
+ * takes the rest of the video at the voice's tempo. Each end is rounded inwards to a multiple of the step, so that a
+ * narration the budget takes is estimated within those lengths, whatever its number of scenes: for 21 scenes, 2,225
+ * to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's English voice, played at 1.05 with
+ * its ending at 1; about 5 characters fewer for each scene more, and more for each scene fewer.
  */
-export function narrationCharsAt(tempo: number): {min: number; max: number} {
-  const {min, max, step} = SHORT3_RULES.narrationChars;
-  if (tempo === 1) return {min, max};
-  // A product of decimals is a hair off: 2,150 times 1.1 is 2365.0000000000005, and a multiple of the step is one.
+export function narrationCharsAt(tempo: number, endingTempo: number = tempo, scenes: number = SHORT3_RULES.budget.scenes): {min: number; max: number} {
+  const {seconds, pace, ending, step} = SHORT3_RULES.budget;
+  const format = FORMATS.short3;
+  const rate = (at: number): number => LANGUAGE_INFO.en.charsPerSecond * playedPace(pace, at);
+  const characters = (length: number): number => {
+    const speech = length - format.leadInSeconds - format.tailSeconds - ESTIMATED_PAUSE_S * (scenes - 1) - ending.pauseSeconds - ending.characters / rate(endingTempo);
+    return speech * rate(tempo) + ending.characters;
+  };
+  // A sum of decimals is a hair off a multiple of the step it lands on.
   const steps = (value: number): number => Math.round(value * 1e6) / 1e6 / step;
-  return {min: Math.ceil(steps(min * tempo)) * step, max: Math.floor(steps(max * tempo)) * step};
+  return {min: Math.ceil(steps(characters(seconds.min))) * step, max: Math.floor(steps(characters(seconds.max))) * step};
 }
 
 /** A length of 59 seconds as a post text writes it: "59s", "59 sec", "59-second", "59 seconds". */
@@ -798,6 +921,7 @@ function checkTemplate(storyboard: StoryboardV2, add: (level: Issue['level'], p:
   for (const id of duplicates(ids)) add('error', 'parts', `part id "${id}" is used more than once`);
   parts.forEach((part, index) => {
     checkDrawable(part.title, `parts[${index}].title`, add);
+    checkNoTags(part.title, `parts[${index}].title`, add);
     checkWords(part.title, `parts[${index}].title`, 'en', add);
   });
   const named = ids.map((id) => `"${id}"`).join(', ');
@@ -1057,11 +1181,18 @@ function writtenName(spokenName: string): RegExp {
 const saidName = (spokenName: string): string => nameWords(spokenName).join('\\s+');
 
 /**
- * A sentence that says what comes next, as the outro of a series does after its ask: "Next video: [the next topic].",
- * or after the last video of a lesson "Next lesson: [the next lesson's title]." "Next episode:" is how the outros
- * voiced before the ask said it. The kind of thing that comes next, and the topic after the colon.
+ * A sentence that says what comes next, as the outro of a series does after its ask: "Watch the next video: <the next
+ * topic>.", the owner's words of 15 December 2026, which after the last video of a day name the next lesson by its
+ * title. "Next video:" and "Next lesson:" are how the outros voiced before them said it, and "Next episode:" how those
+ * voiced before the ask did. How it is said, and the topic after the colon.
  */
-const SAYS_NEXT = /^["'\u2018\u201C]?next\s+(video|lesson|episode)\s*:\s*(.*)$/isu;
+const SAYS_NEXT = /^["'\u2018\u201C]?(watch\s+the\s+next\s+video|next\s+video|next\s+lesson|next\s+episode)\s*:\s*(.*)$/isu;
+
+/** How the outro of the series names what comes next, before the topic: "Watch the next video:". */
+const WATCH_NEXT = 'Watch the next video:';
+
+/** The sentence of the outro that names what comes next: "Watch the next video: where the seconds go." */
+export const outroNext = (topic: string): string => `${WATCH_NEXT} ${topic}.`;
 
 /**
  * The words the outro of every video of a series ends on, word for word, with the channel's name as the voice says it
@@ -1071,13 +1202,15 @@ export const outroClose = (spokenName: string): string => `Subscribe to ${spoken
 
 /**
  * The outro of every video of a series, as a writer fills it in: the channel's ask (`brand.outroAsk`), what comes next,
- * and its close. After the last video of a lesson, `next` is the lesson: "Next lesson: [the next lesson's title]."
+ * and its close: "Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it."
+ * After the last video of a day, the topic is the next lesson's title. A placeholder is in angle brackets: square brackets
+ * are delivery tags, and a narration that says "[the next topic]" is refused for it.
  */
-export const outroLine = (series: SpokenBrand, next = 'Next video: [the next topic].'): string =>
-  [series.outroAsk, next, outroClose(series.spokenName ?? '[the channel]')].filter((part) => part !== undefined).join(' ');
+export const outroLine = (series: SpokenBrand, next = outroNext('<the next topic>')): string =>
+  [series.outroAsk, next, outroClose(series.spokenName ?? '<the channel>')].filter((part) => part !== undefined).join(' ');
 
 /** The series' question as a writer fills it in, for a message to show. */
-const HOOK_QUESTION = '"Can [something the viewer already uses] [do something that sounds impossible for it]?"';
+const HOOK_QUESTION = '"Can <something the viewer already uses> <do something that sounds impossible for it>?"';
 
 /** Things found, in a sentence: "a greeting", "a greeting and the channel's name", "a, b and c". */
 const listed = (things: readonly string[]): string => (things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} and ${things.at(-1)}`);
@@ -1351,7 +1484,7 @@ function checkSeries(
   spoken: readonly string[],
   series: SpokenBrand,
   voiced: {is: boolean; level: Issue['level']; since: string},
-  context: {pace: number; previousNext: string | undefined; comesNext: ComesNext | undefined},
+  context: {pace: number; hookPauses: {before: number; within: number; after: number}; previousNext: string | undefined; comesNext: ComesNext | undefined},
   add: AddIssue,
 ): void {
   const indexOf = (role: StoryboardV2['scenes'][number]['role']): number => storyboard.scenes.findIndex((scene) => scene.role === role);
@@ -1465,9 +1598,9 @@ function checkSeries(
         find('hook-terms', 'warning', where(hook), `the hook's question says ${listed(taught.map((term) => `"${term}"`))}, ${taught.length === 1 ? 'a word' : 'words'} this video teaches (terms). Ask in words the viewer already has.`);
       }
     }
-    // To a tenth of a second, as it is said.
+    // To a tenth of a second, as it is said, with the pauses of its tags: those after its first word delay the first teaching sentence too.
     const characters = codePointLength(text);
-    const seconds = Math.round((characters / (LANGUAGE_INFO[language].charsPerSecond * context.pace)) * 10) / 10;
+    const seconds = Math.round((characters / (LANGUAGE_INFO[language].charsPerSecond * context.pace) + context.hookPauses.within + context.hookPauses.after) * 10) / 10;
     if (seconds > rules.hookSeconds) {
       find('hook-length', 'warning', where(hook), `the hook is estimated at ${seconds.toFixed(1)} s (${characters} characters), over the ${rules.hookSeconds} s the series gives it: the first teaching sentence should start by 10 s.`);
     }
@@ -1520,7 +1653,7 @@ function checkSeries(
   if (next >= 0) {
     const text = spoken[next]!;
     if (!ENDS_ON_A_QUESTION.test(text)) {
-      add('error', where(next), `the next scene does not end on a question mark: it is the open loop the next video's hook asks back. End it on that question, in one to eight words: "[what the running example just did, and the twist]. [the open question]?"`);
+      add('error', where(next), `the next scene does not end on a question mark: it is the open loop the next video's hook asks back. End it on that question, in one to eight words: "<what the running example just did, and the twist>. <the open question>?"`);
     }
     const {warning, error} = rules.nextChars;
     const characters = codePointLength(text);
@@ -1641,7 +1774,7 @@ function checkSeries(
   if (english && ask >= 0) {
     const after = storyboard.scenes.flatMap((scene, index) => (index > ask && scene.role === 'teach' ? [index] : []));
     if (after.length > 0 && !after.some((index) => spoken[index]!.includes('?'))) {
-      find('rehook', 'warning', where(after[0]!), 'no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But [the limit]. So how does it [the hook\'s verb]?"');
+      find('rehook', 'warning', where(after[0]!), 'no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But <the limit>. So how does it <the hook\'s verb>?"');
     }
   }
 
@@ -1662,33 +1795,34 @@ type Find = (rule: string, level: RuleFinding['level'], path: string, message: s
 
 /**
  * The outro of a series, in one language (`checkSeries`): the channel's ask (`brand.outroAsk`), word for word, which
- * answers the open question the next scene ends on; then what comes next, "Next video: [the next topic]." or, after the
- * last video of a lesson, "Next lesson: [the next lesson's title].", the topic in a few plain words; then the close,
- * "Subscribe to [brand.spokenName] so you don't miss it." (`outroClose`), with the channel's name as the voice says it;
- * and nothing else: "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
+ * answers the open question the next scene ends on; then what comes next, "Watch the next video: <the next topic>.",
+ * the topic in a few plain words, and after the last video of a day the next lesson's title; then the close,
+ * "Subscribe to <brand.spokenName> so you don't miss it." (`outroClose`), with the channel's name as the voice says it;
+ * and nothing else: "Want to know? Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't
+ * miss it." (the owner's words of 15 December 2026). Its words are its spoken text: a delivery tag between them changes
+ * none of them.
  *
- * What comes next is what the plan of the series has next (`comesNext`, from content/lessons.json): "Next video:" after
- * a video of a day but its last, and after the last, "Next lesson:" and the next day's title, as the plan writes it, in
- * any case and with or without its commas. A topic no day lists, and the last video of the last day planned, are held to
- * the line alone.
+ * What comes next is what the plan of the series has next (`comesNext`, from content/lessons.json): after the last
+ * video of a day, the next day's lesson, named by its title as the plan writes it, in any case and with or without its
+ * commas. A topic no day lists, and the last video of the last day planned, are held to the line alone.
  *
- * The ask, "Next video", "Next lesson" and the close are English words, which Hindi and Telugu say in their own, so
- * there only the channel's name is looked for, written as it is, in Latin letters. How long the outro is spoken for goes
- * by the estimate, in `checkShort3Narration`.
+ * The ask, "Watch the next video" and the close are English words, which Hindi and Telugu say in their own, so there
+ * only the channel's name is looked for, written as it is, in Latin letters. How long the outro is spoken for goes by
+ * the estimate, in `checkShort3Narration`.
  *
  * An outro that says nothing of what comes next was wrong before the ask too, and is an error whether or not it is
  * voiced, as is one that opens on something else when the channel has no ask. Every other rule of it is an error for a
  * narration still to be voiced and a warning for one voiced already (`sayFindings`): the outros handed over said "Next
- * episode:", named the channel by the name it had then and asked to "follow the series", before the ask, and a plan
- * re-made after a video was voiced may have another day next.
+ * video:", "Next lesson:" or, before the ask, "Next episode:", named the channel by the name it had then and asked to
+ * "follow the series", and a plan re-made after a video was voiced may have another day next.
  */
 function checkOutro(text: string, path: string, english: boolean, series: SpokenBrand, comesNext: ComesNext | undefined, find: Find, add: AddIssue): void {
   // An outro with no words is said to have none where its narration is checked, and has nothing to hold to the line.
   if (text.trim().length === 0) return;
   const name = series.spokenName;
-  /** The line, for a message to show: the next video's. After the last video of a lesson it names the next lesson. */
+  /** The line, for a message to show. */
   const line = `"${outroLine(series)}"`;
-  const lesson = 'after the last video of a lesson, "Next lesson: [the next lesson\'s title]."';
+  const lesson = 'after the last video of a day, the topic is the next lesson\'s title';
   if (!english) {
     if (name !== undefined && !new RegExp(latinWords(saidName(name)), 'iu').test(text)) {
       find('outro-name', 'voiced', path, `the outro does not name the channel as the voice says it, "${name}" (brand.spokenName): every video of the series ends asking to subscribe to it. Write the name as it is, in Latin letters.`);
@@ -1703,42 +1837,38 @@ function checkOutro(text: string, path: string, english: boolean, series: Spoken
 
   if (ask.length > 0) {
     if (!opens) find('outro-ask', 'voiced', path, `the outro opens with "${sentences[0]}"; every video of the series opens it with the channel's ask, word for word (brand.outroAsk): ${line}`);
-    if (at < 0) add('error', path, `the outro does not say what comes next. After its ask, every video of the series names the next video: ${line} Or, ${lesson}`);
+    if (at < 0) add('error', path, `the outro does not say what comes next. After its ask, every video of the series names the next video: ${line} (${lesson}).`);
   } else if (at !== 0) {
-    add('error', path, `the outro opens with "${sentences[0]}"; every video of the series opens it on what comes next: ${line} Or, ${lesson}`);
+    add('error', path, `the outro opens with "${sentences[0]}"; every video of the series opens it on what comes next: ${line} (${lesson}).`);
   }
 
   if (at >= 0) {
-    const [said, kind, rest] = SAYS_NEXT.exec(sentences[at]!)!;
-    const named = kind!.toLowerCase();
-    if (named === 'episode') {
-      // What to say instead: what the plan has next, when it places the video.
-      const instead =
-        comesNext === undefined
-          ? `the series names the next video, "Next video: [the next topic].", or, ${lesson}`
-          : comesNext.kind === 'video'
-            ? 'the series names the next video, "Next video: [the next topic]."'
-            : `this is the last video of its day in content/lessons.json, and the series names the next day's lesson by its title: "Next lesson: ${comesNext.title}."`;
-      find('outro-next', 'voiced', path, `the outro says "${said}": ${instead}`);
-    }
+    const [said, how, rest] = SAYS_NEXT.exec(sentences[at]!)!;
     const topic = rest!.replace(/[.!?\u2026]+["'\u2019\u201D)\]]*$/u, '').trim();
     const characters = codePointLength(topic);
-    // As many as the line keeps inside the outro's time: "Next lesson:" is a character longer than "Next video:".
-    const most = SHORT3_RULES.series.outroTopicChars[named === 'lesson' ? 'lesson' : 'video'];
-    if (characters === 0) {
-      find('outro-topic', 'voiced', path, `the outro says "${said}" and names nothing: name the next ${named === 'lesson' ? 'lesson' : 'video'} in a few plain words, ${most} characters at most.`);
-    } else if (characters > most) {
-      find('outro-topic', 'voiced', path, `the outro names the next ${named === 'lesson' ? 'lesson' : 'video'} in ${characters} characters ("${topic}"); the series names it in ${most} or fewer, in a few plain words. Cut about ${characters - most}.`);
+    // What the plan has next after the last video of a day: the next day's lesson, by its title.
+    const title = comesNext?.kind === 'lesson' ? comesNext.title : undefined;
+    if (how!.toLowerCase().replace(/\s+/gu, ' ') !== WATCH_NEXT.slice(0, -1).toLowerCase()) {
+      const instead =
+        title === undefined
+          ? `the series says "${outroNext('<the next topic>')}"`
+          : `this is the last video of its day in content/lessons.json, and the series names the next lesson by its title: "${outroNext(title)}"`;
+      find('outro-next', 'voiced', path, `the outro says "${said}"; ${instead}`);
     }
-    // What comes next as the plan of the series has it: another video of the day, or the next day's lesson by its title.
-    if (comesNext !== undefined && named !== 'episode') {
-      if (comesNext.kind === 'video' && named === 'lesson') {
-        find('outro-plan', 'voiced', path, `the outro says "${said}", but the video after this one in content/lessons.json is of the same day: the series names it, "Next video: [the next topic]."`);
-      } else if (comesNext.kind === 'lesson' && named === 'video') {
-        find('outro-plan', 'voiced', path, `the outro says "${said}", but this is the last video of its day in content/lessons.json: the series names the next day's lesson by its title, "Next lesson: ${comesNext.title}."`);
-      } else if (comesNext.kind === 'lesson' && characters > 0 && !sameWords(topic, comesNext.title)) {
-        find('outro-plan', 'voiced', path, `the outro names the next lesson "${topic}", which content/lessons.json calls "${comesNext.title}": the series names it by that title, "Next lesson: ${comesNext.title}."`);
-      }
+    const most = SHORT3_RULES.series.outroTopicChars;
+    if (characters === 0) {
+      find('outro-topic', 'voiced', path, `the outro says "${said}" and names nothing: name the next video in a few plain words, ${most} characters at most.`);
+    } else if (characters > most) {
+      find('outro-topic', 'voiced', path, `the outro names the next video in ${characters} characters ("${topic}"); the series names it in ${most} or fewer, in a few plain words. Cut about ${characters - most}.`);
+    }
+    // What comes next as the plan of the series has it: after the last video of a day, the next day's lesson by its title.
+    if (title !== undefined && characters > 0 && !sameWords(topic, title)) {
+      find(
+        'outro-plan',
+        'voiced',
+        path,
+        `the outro names "${topic}", but this is the last video of its day in content/lessons.json, and the next video starts the next lesson: the series names it by that lesson's title, "${outroNext(title)}"`,
+      );
     }
   }
 
@@ -1871,21 +2001,29 @@ function checkShort3Narration(
   const format = FORMATS.short3;
   const name = LANGUAGE_INFO[language].name;
   const pace = options.pace?.(storyboard, language) ?? 1;
-  const at = pace === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate)`;
+  // How much faster than recorded the voice is played, and its ending: its pace above is already as heard before it.
+  const tempo = options.voiceTempo?.(storyboard, language) ?? 1;
+  const endingTempo = options.endingTempo?.(storyboard, language) ?? tempo;
+  /** Each scene at the pace it is heard at: the ending, at its own tempo, at the voice's pace as recorded played at that tempo. */
+  const pacing = pacingAt(pace, tempo, endingTempo);
+  const endingAt = endingPace(pacing);
+  const at = pace === 1 && endingAt === 1 ? '' : ` at the pace of its voice (${pace} times the ${name} rate${endingAt === pace ? '' : `, ${endingAt} in its ending`})`;
   const voiced = options.voiced?.(storyboard, language) ?? false;
   const level: Issue['level'] = voiced ? 'warning' : 'error';
   const sinceVoiced = voiced ? ' It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.' : '';
   const where = `narration.${language}`;
   // A scene without this language's narration is reported where it is; nothing of the language can be counted or timed.
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) return;
-  const spoken = storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!).text);
-  // How much faster than recorded the voice is played: its pace above is already as heard.
-  const tempo = options.voiceTempo?.(storyboard, language) ?? 1;
+  const parsed = storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!));
+  const spoken = parsed.map((each) => each.text);
 
-  // A voice played faster says more in the same time: its budget grows with its tempo.
-  const {min, max} = narrationCharsAt(tempo);
+  // A voice played faster says more in the same time: its budget grows with its tempo, and with its ending's. Each
+  // break between scenes is a pause, so it is worked out for the storyboard's own scenes.
+  const scenes = storyboard.scenes.length;
+  const {min, max} = narrationCharsAt(tempo, endingTempo, scenes);
   const characters = spoken.reduce((sum, text) => sum + codePointLength(text), 0);
-  const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short takes ${min} to ${max}${tempo === 1 ? '' : ` from a voice played at a tempo of ${tempo}`}.`;
+  const played = tempo === 1 && endingTempo === 1 ? '' : ` from a voice played at a tempo of ${tempo}${endingTempo === tempo ? '' : `, its ending at ${endingTempo}`}`;
+  const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short of ${scenes} scenes takes ${min} to ${max}${played}.`;
   if (characters < min) add(level, where, `${budget} Add about ${min - characters}.${sinceVoiced}`);
   else if (characters > max) add(level, where, `${budget} Cut about ${characters - max}.${sinceVoiced}`);
 
@@ -1901,12 +2039,12 @@ function checkShort3Narration(
   }
   if (series) {
     const previousNext = language === 'en' ? options.previousNext?.(storyboard) : undefined;
-    // "Next video" and "Next lesson" are English words, which Hindi and Telugu say in their own.
+    // "Watch the next video" is English, which Hindi and Telugu say in their own words.
     const comesNext = language === 'en' ? options.comesNext?.(storyboard) : undefined;
-    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, previousNext, comesNext}, add);
+    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, hookPauses: tagPauses(parsed[0]!), previousNext, comesNext}, add);
   }
 
-  const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pace) + format.tailSeconds;
+  const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pacing) + format.tailSeconds;
   const least = shortestLength(format).seconds;
   if (seconds > SHORT3_RULES.maxEstimatedSeconds) {
     const over = Math.ceil((seconds - SHORT3_RULES.maxEstimatedSeconds) * LANGUAGE_INFO[language].charsPerSecond * pace);
@@ -1916,8 +2054,8 @@ function checkShort3Narration(
   }
   if (!timed) return;
 
-  const timing = estimateTiming(storyboard, language, pace);
-  const estimated = `estimated${pace === 1 ? '' : ` at its voice's pace of ${pace}`}${several ? `, in ${name}` : ''}`;
+  const timing = estimateTiming(storyboard, language, pacing);
+  const estimated = `estimated${pace === 1 && endingAt === 1 ? '' : ` at its voice's pace of ${pace}${endingAt === pace ? '' : `, ${endingAt} in its ending`}`}${several ? `, in ${name}` : ''}`;
   const ask = storyboard.scenes.findIndex((scene) => scene.role === 'subscribe');
   if (ask >= 0) {
     const {start, end} = timing.scenes[ask]!;
@@ -1931,27 +2069,46 @@ function checkShort3Narration(
   }
   const outro = storyboard.scenes.length - 1;
   const close = timing.scenes[outro]!.end - timing.scenes[outro]!.start;
+  /** To a tenth of a second, as it is said. */
+  const tenth = (seconds: number): number => Math.round(seconds * 10) / 10;
   if (close < SHORT3_RULES.minOutroSeconds) {
-    const short = Math.ceil((SHORT3_RULES.minOutroSeconds - close) * LANGUAGE_INFO[language].charsPerSecond * pace);
+    const short = Math.ceil((SHORT3_RULES.minOutroSeconds - close) * LANGUAGE_INFO[language].charsPerSecond * endingAt);
     add(level, `scenes[${outro}].narration.${language}`, `the outro is spoken in ${close.toFixed(1)}s (${estimated}); the closing subscribe animation plays over it and needs at least ${SHORT3_RULES.minOutroSeconds}s. Add about ${short} characters.${sinceVoiced}`);
   } else if (series) {
-    // The outro of a series, as long in every video: to a tenth of a second, as it is said. Its window bounds the series'
-    // line, which no tempo lengthens: it is held at the pace the voice records at, the outro's own estimate at that pace,
-    // so that a voice played faster keeps exactly the lines it had. A voice played as recorded is held as it always was.
+    // The outro of a series, as long in every video. Its window bounds the series' line, the outro's words, which no
+    // tempo and no pause of a tag lengthens: it is held at the pace the voice records at, the estimate of its words alone
+    // at that pace, so that a voice played faster, or an outro with a [pause] in it, keeps exactly the lines it had.
     const {min: shortest, max: longest} = SHORT3_RULES.series.outroSeconds;
     const recorded = recordedPace(pace, tempo);
-    const length = tempo === 1 ? close : estimatedSceneSeconds(spoken[outro]!, language, recorded);
-    const said = Math.round(length * 10) / 10;
+    const length = estimatedSceneSeconds(spoken[outro]!, language, recorded);
+    const said = tenth(length);
     if (said < shortest || said > longest) {
       const off = Math.max(1, Math.ceil((said < shortest ? shortest - length : length - longest) * LANGUAGE_INFO[language].charsPerSecond * recorded));
       const line = `"${outroLine(series)}"`;
       // Hindi and Telugu say the line in the narrator's words, with the channel's name as it is.
       const says = language === 'en' ? line : `the narrator's own words for ${line}`;
+      // What makes the outro as heard another length than its words at the pace the voice records at.
+      const apart = [...(endingTempo === 1 ? [] : [`before its tempo of ${endingTempo}`]), ...(tagPauses(parsed[outro]!).within > 0 ? ['without the pauses of its tags'] : [])];
       const spokenFor =
-        tempo === 1
+        apart.length === 0 && tenth(close) === said
           ? `the outro is spoken in ${said.toFixed(1)}s (${estimated}); the series' outro takes ${shortest} to ${longest}s`
-          : `the outro is spoken in ${(Math.round(close * 10) / 10).toFixed(1)}s (${estimated}), ${said.toFixed(1)}s at the pace its voice records at (${recorded}, before its tempo of ${tempo}); the series' outro takes ${shortest} to ${longest}s at that pace`;
+          : `the outro is spoken in ${tenth(close).toFixed(1)}s (${estimated}), its words in ${said.toFixed(1)}s at the pace its voice records at (${recorded}${apart.length > 0 ? `, ${apart.join(' and ')}` : ''}); the series' outro takes ${shortest} to ${longest}s at that pace`;
       add('warning', `scenes[${outro}].narration.${language}`, `${spokenFor}, over the full subscribe card: ${says} ${said < shortest ? 'Add' : 'Cut'} about ${off} characters.${sinceVoiced}`);
+    }
+  }
+  // The ending of a series, the next scene and the outro, heard slow and curious: from the next scene's first word to the
+  // outro's last, its pauses included.
+  const next = endingFrom(storyboard);
+  if (series && next !== null && next < outro) {
+    const {warning, error} = SHORT3_RULES.series.endingSeconds;
+    const heard = tenth(timing.scenes[outro]!.end - timing.scenes[next]!.start);
+    if (heard < warning) {
+      const hard = heard < error;
+      add(
+        hard ? level : 'warning',
+        `scenes[${next}].narration.${language}`,
+        `the ending, the next scene and the outro, is heard for ${heard.toFixed(1)}s (${estimated}); the series gives it ${warning}s or more${hard ? `, and never under ${error}s` : ''}, so that it lands slow and curious. Write it as the standard ending: a [pause] before the open question, a [long pause] after it and a [pause] after the ask, or a few more words in the next scene.${hard ? sinceVoiced : ''}`,
+      );
     }
   }
 

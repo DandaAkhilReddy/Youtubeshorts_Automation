@@ -1,0 +1,9 @@
+[curious] Can an AI that only writes words find a real order in a real database? [pause] Want to know how? Here's how.
+
+Say you run an online shop. A customer asks: where is order number forty two?
+
+You ask your AI chat app. Its model, the AI that answers you, only writes words. Your orders sit in a database, out of its reach.
+
+[thoughtful] Order forty two came back in two seconds. [pause] Where... did those seconds go? [long pause]
+
+[curious] Want to know? [pause] Next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it.
