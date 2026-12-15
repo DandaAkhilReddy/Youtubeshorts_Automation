@@ -64,7 +64,7 @@ export function previewOf(topicId: string, language: Language, config: Config, o
   const {storyboard, warnings} = loadStoryboard<FormatId>(topicId, config.languages, {stage, pace: paceOf(config), voiceTempo: voiceTempoOf(config), voiced: voicedAlready([language], 'silent', config), format, series: spokenBrandOf(config)});
   const out = outputPaths(topicId, language, 'final', format);
   // A saved timing is the take's only while the narration would be recorded as that same take now.
-  const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config), pace: narrationPace(config, storyboard, language), tempo: narrationTempo(config, storyboard, language)});
+  const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config), pace: narrationPace(config, storyboard, language), voiceTempo: narrationTempo(config, storyboard, language)});
   const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode});
   // Frames in another template, or with captions, are kept apart from the ones in the channel's own look.
   const sample = options.template || options.captions ? {sample: options.template ?? config.brand.template, captions: options.captions === true} : null;

@@ -133,9 +133,10 @@ export type ProduceReport = {
    * How much faster than it was recorded the voice is played: the tempo of its narrator's voice in config/channel.json
    * as it was when the video was made. The take was stretched to it, its pitch kept, and the whole video was timed from
    * the take so played (src/tts/played.ts); a preview without a voice was estimated at its pace. Left out when 1, for
-   * a voice played as recorded, as in the reports written before voices had a tempo.
+   * a voice played as recorded, as in the reports written before voices had a tempo. Named as `narration.voiceTempo`
+   * is, and apart from `narration.tempo`, the timeline's own fit of the take as played.
    */
-  tempo?: number;
+  voiceTempo?: number;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -261,7 +262,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     timing = estimateTiming(storyboard, language, narrationPace(config, storyboard, language));
   }
   // The tempo the voice was played at: the take's, as narrate played it, or for a preview the one its estimate assumed.
-  const tempo = narration !== null ? (narration.stats.voiceTempo ?? 1) : narrationTempo(config, storyboard, language);
+  const voiceTempo = narration !== null ? (narration.stats.voiceTempo ?? 1) : narrationTempo(config, storyboard, language);
   // How long this video is, to the frame: 59 s, or in a format that fits its narration, a tail after the last word of this timing.
   const length = videoLengthOf(timing, format);
   if (!narrated) writeWav(out.voice, [new Float32Array(length.samples)]);
@@ -272,7 +273,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     narration: narration?.stats ?? null,
     narrationSha256: narrationFingerprint(storyboard, language),
     ...(takeKey !== null ? {takeKey} : {}),
-    ...(narrated && tempo !== 1 ? {tempo} : {}),
+    ...(narrated && voiceTempo !== 1 ? {voiceTempo} : {}),
   };
   fs.writeFileSync(out.timing, JSON.stringify(savedTiming, null, 2));
 
@@ -334,7 +335,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     format: format.id,
     frames: length.frames,
     ...(spoken !== null ? {spokenSha256: spoken} : {}),
-    ...(tempo !== 1 ? {tempo} : {}),
+    ...(voiceTempo !== 1 ? {voiceTempo} : {}),
   };
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);

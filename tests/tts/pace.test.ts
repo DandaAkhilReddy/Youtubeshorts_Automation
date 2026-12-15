@@ -23,7 +23,7 @@ import {produceShort} from '../../src/pipeline/produce';
 import {saveLedger} from '../../src/pipeline/topics';
 import type {TtsRequest} from '../../src/tts/elevenlabs';
 import {describePaces, measurePaces, takeSpeech} from '../../src/tts/pace';
-import {narrationPace, narratorFor, paceOf} from '../../src/tts/persona';
+import {narrationPace, narratorFor, paceOf, voiceTempoOf} from '../../src/tts/persona';
 import {buildNarrationScript} from '../../src/tts/take';
 import {lintStoryboard} from '../../src/video/lint';
 import {TOPIC, fakeStages, sampleStoryboard, scratchProject, takeFolderName, testConfig, type ScratchProject} from '../pipeline/project';
@@ -244,8 +244,8 @@ describe('a voice with a pace of its own', () => {
     // (whose narrations count as voiced) change anything in this test.
     const scratch = scratchProject();
     try {
-      // A caller can name the pace of a config of its own.
-      expect(inspectStoryboard(board, ['en'], {pace: paceOf(project)}).ok).toBe(false);
+      // A caller can name the voice of a config of its own: its pace, with its tempo.
+      expect(inspectStoryboard(board, ['en'], {pace: paceOf(project), voiceTempo: voiceTempoOf(project)}).ok).toBe(false);
       // Without one, the channel's pace is read from config/channel.json, as the stage is. A voice at its language's
       // rate, then a slow one.
       expect(inspectStoryboard(board, ['en']).ok).toBe(true);

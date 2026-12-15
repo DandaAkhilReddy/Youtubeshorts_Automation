@@ -35,9 +35,9 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, load
  * `pace` is the pace of the voice that reads each language (src/core/timing.ts), which the length estimate and the
  * timing of the layout checks go by. Without it, the channel's (`channelPace`), for the same reason. It is the pace as
  * heard, at the voice's tempo; `voiceTempo` is that tempo (`TempoOf`), which the budget of a 3-minute Short and the
- * outro's window go by (src/core/validate.ts). It goes with the pace: without either, both are the channel's
- * (`channelVoiceTempo`); a caller that names a pace names the tempo with it, from the same config, or every voice is
- * taken to be played as recorded.
+ * outro's window go by (src/core/validate.ts). The two describe one voice, so a caller names both, from the same
+ * config, or neither, and then both are the channel's (`channelVoiceTempo`): `VoiceOptions` refuses either one alone,
+ * which would hold a voice played faster to the budget of one played as recorded.
  *
  * `voiced` says which narrations are voiced already, which the length estimate is not for (src/core/validate.ts).
  * Without it, those the records of their video count (`voicedNarrations`), so that no caller refuses a published
@@ -61,14 +61,18 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, load
  */
 export type InspectOptions<F extends FormatId = 'short59'> = {
   stage?: Rect;
-  pace?: PaceOf;
-  voiceTempo?: TempoOf;
   voiced?: VoicedOf;
   format?: F;
   series?: SpokenBrand;
   previousNext?: PreviousNextOf;
   comesNext?: ComesNextOf;
-};
+} & VoiceOptions;
+
+/**
+ * The voice a storyboard is checked for: its pace as heard and the tempo it is played at, named together or not at
+ * all (`InspectOptions`). Neither: the channel's, from config/channel.json.
+ */
+export type VoiceOptions = {pace?: undefined; voiceTempo?: undefined} | {pace: PaceOf; voiceTempo: TempoOf};
 
 /**
  * The stage the channel's videos draw diagrams on, as config/channel.json has it now: shorter when the channel
@@ -218,9 +222,9 @@ export type Inspection<S extends AnyStoryboard = Storyboard> = {
  * It is reported, not refused, and it is not ready for the daily job.
  */
 export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown, languages: readonly Language[], options: InspectOptions<F> = {}): Inspection<StoryboardOf<F>> {
+  // One voice: the pace and the tempo a caller names together, or the channel's both.
   const pace = options.pace ?? channelPace();
-  // The tempo goes with the pace: the channel's with the channel's, and none with a pace a caller names alone.
-  const voiceTempo = options.voiceTempo ?? (options.pace === undefined ? channelVoiceTempo() : undefined);
+  const voiceTempo = options.voiceTempo ?? channelVoiceTempo();
   // Only a 3-minute Short is held to the series: the check of a 59-second storyboard reads nothing more for it.
   const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
   const previousNext = options.previousNext ?? (options.format === 'short3' ? channelPreviousNext() : undefined);
@@ -249,7 +253,7 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
  * the badge may be), so the take may tell them differently. A new explanation
  * asks nothing new of the author and is not reported; new advice is, alone.
  */
-export function takeOnlyIssues(storyboard: AnyStoryboard, timing: VoiceTiming, options: Pick<InspectOptions, 'stage' | 'pace'> = {}): Issue[] {
+export function takeOnlyIssues(storyboard: AnyStoryboard, timing: VoiceTiming, options: {stage?: Rect; pace?: PaceOf} = {}): Issue[] {
   const voice = `the recorded ${LANGUAGE_INFO[timing.language].name} voice`;
   const stage = options.stage ?? channelStage();
   const pace = options.pace ?? channelPace();
@@ -343,10 +347,11 @@ export type SavedTiming = {
   /** `narrationTakeKey` (src/tts/narrate.ts) of the take it was measured from: the narration, its narrator's voice and settings. */
   takeKey?: string;
   /**
-   * The tempo that take was played at (src/tts/played.ts), which every time of the timing is at. Left out for a take
-   * played as recorded, as in the timings saved before voices had a tempo.
+   * The tempo that take was played at, its voice's (src/tts/played.ts), which every time of the timing is at. Left out
+   * for a take played as recorded, as in the timings saved before voices had a tempo. Named apart from the timeline's
+   * own fit, `narration.tempo` beside it.
    */
-  tempo?: number;
+  voiceTempo?: number;
 };
 
 export type PreviewTiming = {
@@ -368,7 +373,7 @@ export type VoiceNow = {
    * The tempo that voice is played at now (`narrationTempo` in src/tts/persona.ts). The take does not change with it, but
    * every time of its timing does. Without it, 1.
    */
-  tempo?: number;
+  voiceTempo?: number;
 };
 
 /**
@@ -404,11 +409,9 @@ export function previewTiming(storyboard: AnyStoryboard, language: Language, tim
   if (saved.takeKey !== voice.takeKey) {
     return estimate("the narrator, its voice, the model or the voice settings changed after the voice take was recorded, so the next voice-over will not keep that take's timing");
   }
-  const tempo = voice.tempo ?? 1;
-  if ((saved.tempo ?? 1) !== tempo) {
-    return estimate(
-      `the saved timing is of the take played at a tempo of ${saved.tempo ?? 1}, and its voice is played at ${tempo} now (produce it again with --cached, which is free, to preview with its timing)`,
-    );
+  const [then, now] = [saved.voiceTempo ?? 1, voice.voiceTempo ?? 1];
+  if (then !== now) {
+    return estimate(`the saved timing is of the take played at a tempo of ${then}, and its voice is played at ${now} now (produce it again with --cached, which is free, to preview with its timing)`);
   }
   return {timing: saved.timing, reason: 'Measured from the recorded voice take of this narration.'};
 }

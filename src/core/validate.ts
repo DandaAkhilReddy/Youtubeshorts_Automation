@@ -705,7 +705,10 @@ export const SHORT3_RULES = {
     recapChars: {min: 140, max: 260},
     /** The most words a sentence of the narration has in English, for a viewer who hears it once: a warning over it. */
     sentenceWords: 16,
-    /** Spoken characters of the next scene, about 4 to 5 s: a warning outside the first range, an error outside the second. */
+    /**
+     * Spoken characters of the next scene, about 3.5 to 4.5 s at the pace the channel's English voice is heard at
+     * (0.99): a warning outside the first range, an error outside the second.
+     */
     nextChars: {warning: {min: 55, max: 70}, error: {min: 45, max: 80}},
     /**
      * How long the outro is spoken for, as estimated at the pace its voice records at (before its tempo), over the full
@@ -729,7 +732,8 @@ export const SHORT3_RULES = {
  * times the tempo, rounded inwards to a multiple of its step, so that a narration it takes is never estimated shorter
  * or longer than one the budget takes from a voice played as recorded. 2,150 to 2,350 at a tempo of 1; at the 1.1 of
  * the channel's English voice, 2,365 to 2,585 rounded in to 2,375 to 2,575, which keeps every scene count the schema
- * allows inside the estimate's cap (2,600 would not, from 24 scenes).
+ * allows inside the estimate's cap at the pace it is heard at, 0.99: 28 scenes take at most 2,577 characters, so the
+ * unrounded 2,585 would not fit from 27 scenes, nor 2,600 from 24.
  */
 export function narrationCharsAt(tempo: number): {min: number; max: number} {
   const {min, max, step} = SHORT3_RULES.narrationChars;

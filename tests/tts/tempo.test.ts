@@ -21,7 +21,7 @@ import {estimateSpeechSeconds, playedPace, recordedPace, videoLengthOf} from '..
 import {checkStoryboard} from '../../src/core/validate';
 import {narrationBudget} from '../../src/llm/budget';
 import {configSchema, type Config} from '../../src/pipeline/config';
-import {inspectStoryboard, narrationFingerprint, previewTiming, type SavedTiming} from '../../src/pipeline/inspect';
+import {inspectStoryboard, narrationFingerprint, previewTiming, type SavedTiming, type VoiceOptions} from '../../src/pipeline/inspect';
 import {outputPaths} from '../../src/pipeline/paths';
 import {produceShort, type ProduceReport} from '../../src/pipeline/produce';
 import type {Alignment, TtsTake} from '../../src/tts/cache';
@@ -136,20 +136,20 @@ describe('the estimates of a narration, at the pace as heard', () => {
 describe('the saved timing of a preview', () => {
   const storyboard = sample59();
   const file = path.join(tmp, 'timing.json');
-  /** A timing measured from the take of this very narration, played at `tempo`: only the tempo is in question. */
-  const save = (tempo?: number): void => {
+  /** A timing measured from the take of this very narration, played at `voiceTempo`: only the tempo is in question. */
+  const save = (voiceTempo?: number): void => {
     const timing = {language: 'en' as const, source: 'tts' as const, scenes: storyboard.scenes.map(() => ({start: 0, end: 1, cueTimes: {}, words: []}))};
-    const saved: SavedTiming = {timing, narrationSha256: narrationFingerprint(storyboard, 'en'), takeKey: 'take-a', ...(tempo !== undefined ? {tempo} : {})};
+    const saved: SavedTiming = {timing, narrationSha256: narrationFingerprint(storyboard, 'en'), takeKey: 'take-a', ...(voiceTempo !== undefined ? {voiceTempo} : {})};
     fs.writeFileSync(file, JSON.stringify(saved));
   };
 
   it('is kept only while the voice is played at the tempo it was measured at', () => {
     save(1.1);
-    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.99, tempo: 1.1}).reason).toBe('Measured from the recorded voice take of this narration.');
-    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.9, tempo: 1}).reason).toMatch(/played at a tempo of 1\.1, and its voice is played at 1 now \(produce it again with --cached/);
+    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.99, voiceTempo: 1.1}).reason).toBe('Measured from the recorded voice take of this narration.');
+    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.9, voiceTempo: 1}).reason).toMatch(/played at a tempo of 1\.1, and its voice is played at 1 now \(produce it again with --cached/);
     save();
     expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 1}).reason).toBe('Measured from the recorded voice take of this narration.');
-    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.99, tempo: 1.1}).reason).toMatch(/played at a tempo of 1, and its voice is played at 1\.1 now/);
+    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.99, voiceTempo: 1.1}).reason).toMatch(/played at a tempo of 1, and its voice is played at 1\.1 now/);
   });
 });
 
@@ -266,7 +266,7 @@ describe.skipIf(!hasRubberband)('a take played at its voice\'s tempo', () => {
 });
 
 describe('the report of a video', () => {
-  it('records the tempo its voice was played at, and nothing for a voice played as recorded', async () => {
+  it('records the tempo its voice was played at as voiceTempo, apart from the timeline\'s fit, and nothing for a voice played as recorded', async () => {
     const project = scratchProject();
     try {
       project.writeStoryboard(sampleStoryboard());
@@ -279,13 +279,22 @@ describe('the report of a video', () => {
         await produceShort({topicId: TOPIC, language: 'en', config, voice}, withStages);
         return JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', voice === 'silent' ? 'preview' : 'final').report, 'utf8')) as ProduceReport;
       };
-      expect((await reportOf('cached', played)).tempo).toBe(1.1);
-      expect(await reportOf('cached', stages)).not.toHaveProperty('tempo');
+      const report = await reportOf('cached', played);
+      expect(report.voiceTempo).toBe(1.1);
+      // Named as the take's own record names it, never `tempo`, which beside it is the timeline's fit.
+      expect(report).not.toHaveProperty('tempo');
+      expect(report.narration).toMatchObject({voiceTempo: 1.1, tempo: NARRATION_STATS.tempo});
+      // So is the saved timing, which a preview reuses only at the tempo it names.
+      const saved = JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', 'final').timing, 'utf8')) as SavedTiming & Record<string, unknown>;
+      expect(saved.voiceTempo).toBe(1.1);
+      expect(saved).not.toHaveProperty('tempo');
+      expect(await reportOf('cached', stages)).not.toHaveProperty('voiceTempo');
+      expect(JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', 'final').timing, 'utf8'))).not.toHaveProperty('voiceTempo');
       // A preview without a voice says the tempo its estimate assumed.
-      expect((await reportOf('silent', stages)).tempo).toBe(1.1);
+      expect((await reportOf('silent', stages)).voiceTempo).toBe(1.1);
       const asRecorded = channelAt(0.9, undefined);
       project.writeConfig(asRecorded);
-      expect(await reportOf('silent', stages, asRecorded)).not.toHaveProperty('tempo');
+      expect(await reportOf('silent', stages, asRecorded)).not.toHaveProperty('voiceTempo');
     } finally {
       project.remove();
     }
@@ -302,8 +311,19 @@ describe('the checks of a 3-minute narration, at the tempo of its voice', () => 
       expect(inspection.issues.filter((issue) => issue.path === 'narration.en').map((issue) => issue.message)).toEqual([
         'English narration is 2301 spoken characters; a 3-minute Short takes 2375 to 2575 from a voice played at a tempo of 1.1. Add about 74.',
       ]);
-      // A caller that names a pace alone is taken at its word: a voice played as recorded.
-      expect(inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false, pace: () => 0.99}).issues.filter((issue) => issue.path === 'narration.en')).toEqual([]);
+      // A caller names the voice whole, its pace with its tempo, and is taken at its word: the voice as recorded, or played faster.
+      const named = (voice: VoiceOptions) => inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false, ...voice}).issues.filter((issue) => issue.path === 'narration.en');
+      expect(named({pace: () => 0.9, voiceTempo: () => 1})).toEqual([]);
+      expect(named({pace: () => 0.99, voiceTempo: () => 1.1}).map((issue) => issue.message)).toEqual([inspection.issues.find((issue) => issue.path === 'narration.en')!.message]);
+      // Never one without the other, which would hold a voice played at 1.1 to the budget of one played as recorded: the
+      // compiler refuses both (npm run typecheck), so these are never run.
+      const halves = (): unknown => [
+        // @ts-expect-error A pace without its tempo.
+        inspectStoryboard(short3, ['en'], {format: 'short3', pace: () => 0.99}),
+        // @ts-expect-error A tempo without its pace.
+        inspectStoryboard(short3, ['en'], {format: 'short3', voiceTempo: () => 1.1}),
+      ];
+      void halves;
     } finally {
       project.remove();
     }
