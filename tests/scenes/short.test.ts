@@ -138,12 +138,16 @@ describe("the channel's marks, as config/channel.json has them", () => {
       expect(html.split('agentchains.ai').length - 1, `at ${frame}`).toBe(1);
       expect(html, `at ${frame}`).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
     }
-    // The doctor signs the prescription of the recap with the name the settings give (brand.signature): once, there.
+    // The doctor signs the prescription of the recap with the name the settings give (brand.signature, or else the
+    // spoken name), whichever it is: once, there. Without that one word the frame names nothing but the web address.
     const recap = props.scenes[storyboard.scenes.findIndex((scene) => scene.role === 'recap')]!;
     clock.frame = recap.from + recap.durationInFrames - 1;
     const signed = renderToStaticMarkup(React.createElement(Short, props));
-    expect(signed.split('agentchains.ai').length - 1).toBe(1);
-    expect(signed.match(/AgentChains|AkhilReddyDanda|Doctor|Punch/g)).toEqual(['AgentChains']);
-    expect(signed).toContain(`>${brand.signature}</text>`);
+    expect(brand.signature).toBeTruthy();
+    const signature = `>${brand.signature}</text>`;
+    expect(signed.split(signature).length - 1).toBe(1);
+    const rest = signed.split(signature).join('');
+    expect(rest.split('agentchains.ai').length - 1).toBe(1);
+    expect(rest).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
   });
 });

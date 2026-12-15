@@ -8,9 +8,11 @@
  * the hook's question, the same question asked back by the why scene and grown into the recap's prescription, and the
  * next case. The note sits at the top of the stage, inside it: in a lesson, which draws a Short's stage and the strip
  * under it and nothing above, it is drawn the same. It never covers the picture: while it is on the board, the whole
- * picture (everything the scenes draw, the strip under the stage included) steps back, scaled about the middle of the
- * strip's foot, just far enough for the top of what the scenes draw to clear its foot. The picture steps back before
- * a note comes and forward after it has gone, so nothing is drawn over anything at any frame.
+ * picture (everything the scenes draw, the strip under the stage included) steps back just far enough for the top of
+ * what the scenes draw to clear its foot, and no further: moved down into the strip under the stage when nothing is
+ * written there, and scaled down about the middle of the strip's foot only as far as it must, stop by stop as a
+ * prescription grows (`casePlan`). The picture steps back before a note comes or grows and forward after it has
+ * gone, so nothing is drawn over anything at any frame, and nothing below the foot of the strip.
  *
  * Every text is measured as the wider of the label font and the board's handwriting (`measured`), so that a design
  * writing in either fits the room. Pure: no React, no clock.
@@ -21,7 +23,7 @@ import {RX_LINES_MOST} from '../../core/written';
 import {easeInOut, easeOut, ramp} from '../kit/anim';
 import type {Box} from '../kit/geometry';
 import {textWidth} from '../kit/text';
-import {layoutDiagram, noteBox} from '../scenes/diagram/layout';
+import {DATA_ROW_OFFSET, DATA_ROW_PITCH, MAX_DATA_ROWS, layoutDiagram, noteBox, storedRows} from '../scenes/diagram/layout';
 import {STRIP_REACH, TYPE, calloutCentre, type Rect} from '../theme';
 import {subscribeBox} from './Subscribe';
 
@@ -52,6 +54,8 @@ export const NOTE_ROOM = {side: 12, top: 14, bottom: 10} as const;
 export const CLEAR = 14;
 /** How far above its boxes a picture can draw: the ring of a pulse, a badge on a corner. */
 const ABOVE_BOXES = 44;
+/** How far under its boxes a picture can draw: the ring of a pulse, a mark on a corner. */
+const BELOW_BOXES = 44;
 /** How far above the stage anything else of a scene can reach: a note about a box at the top (up to the header). */
 const ABOVE_STAGE = 44;
 
@@ -246,8 +250,15 @@ const RULE_FRAMES = 8;
 const SIGN_FRAMES = 16;
 /** How early, at most, the first word of a note on from the first frame is started on that frame. */
 const FIRST_WORD_EARLY = 15;
-/** How long a prescription may stay on into the next scene, to stand still for about two seconds, at most. */
+/** How long a prescription stands still once it is written, signed and ticked: about two seconds, the moment to keep. */
+export const RX_HOLD = 60;
+/** How long, at most, a prescription stays on into the next scene to stand still that long. */
 export const RX_HOLD_MOST = 45;
+/**
+ * The longest stretch between two notes, with no note or a smaller one, in which the picture does not step forward:
+ * it goes straight from one step back to the other instead of forward and back again, which would look like a jolt.
+ */
+const DIP_MOST = 2 * CASE_FRAMES.zoom + 18;
 
 const writeFrames = (text: string, pace: {perChar: number; least: number; most: number}): number => Math.max(pace.least, Math.min(pace.most, Math.round(Array.from(text).length * pace.perChar)));
 
@@ -261,22 +272,35 @@ export type PlannedNote = {
   words: Array<{start: number; frames: number}>;
   /**
    * The prescription: when the paper starts to grow, the rule and its mark, each line and its tick, the signature, and
-   * the question's tick; and when the paper grows to each of its stops after the first (`CaseNoteLayout.rx.stops`).
+   * the question's tick; when the paper grows to each of its stops after the first (`CaseNoteLayout.rx.stops`); and
+   * `still`, the frame from which all of it is written and it stands still until it leaves.
    */
-  rx: {grow: number; rule: number; lines: Array<{start: number; frames: number; tick: number}>; signature: number | null; tick: number; grows: number[]} | null;
+  rx: {grow: number; rule: number; lines: Array<{start: number; frames: number; tick: number}>; signature: number | null; tick: number; grows: number[]; still: number} | null;
 };
+
+/** How the picture is stepped back at a frame: scaled by `scale` about the plan's `origin`, then moved down `drop` px. */
+export type CaseZoom = {scale: number; drop: number};
+/** The picture as it is drawn when no note needs room. */
+export const NO_ZOOM: CaseZoom = {scale: 1, drop: 0};
 
 /** The plan of a video's case notes: each note timed, and how far the picture is stepped back at each frame. */
 export type CasePlan = {
   notes: PlannedNote[];
-  /** The scale of the picture over stretches of frames: `scale` from `from`, until the next one. Eased between (`caseZoomAt`). */
-  levels: Array<{from: number; scale: number}>;
-  /** The point the picture is scaled about: the middle of the foot of the strip under the stage. */
+  /**
+   * How the picture is stepped back over stretches of frames: from `from` until the next one, scaled and moved down
+   * (`CaseZoom`) to keep the top of what the scenes draw at `room` or lower, the foot of the room a note takes with
+   * the board kept clean under it (-Infinity where no note needs any). Eased between (`caseZoomAt`).
+   */
+  levels: Array<{from: number; room: number} & CaseZoom>;
+  /** The point the picture is scaled about: the middle of the foot of the strip under the stage, the lowest it may reach. */
   origin: {x: number; y: number};
 };
 
 /** The point the picture steps back towards: the middle of the foot of the strip under the stage. */
 export const zoomOrigin = (stage: Rect): {x: number; y: number} => ({x: stage.x + stage.width / 2, y: calloutCentre(stage).y + STRIP_REACH});
+
+/** Where a height `y` of the picture, in px of the frame, is drawn when it is stepped back as `zoom` says. */
+export const zoomedY = (plan: Pick<CasePlan, 'origin'>, zoom: CaseZoom, y: number): number => plan.origin.y + (y - plan.origin.y) * zoom.scale + zoom.drop;
 
 /**
  * How high a scene draws, in px of the frame: the top of its highest box, less what can be drawn above a box (a
@@ -301,11 +325,58 @@ export function sceneTop(scene: Pick<AnyResolvedScene, 'visual'>, stage: Rect): 
   return Math.min(stage.y + stage.height, ...tops);
 }
 
-/** The scale at which the picture of scenes drawing up to `top` clears the foot of a note's room `bottom` by `CLEAR`. */
-export const stepBack = (top: number, bottom: number, stage: Rect): number => {
-  const origin = zoomOrigin(stage).y;
-  return Math.min(1, Math.max(0.05, (origin - (bottom + CLEAR)) / Math.max(1, origin - top)));
-};
+/**
+ * How low a scene draws on its stage, in px of the frame, its notes in the strip under the stage left out: the foot
+ * of the stage, or lower where a box reaches near it, with what can be drawn under a box (a pulse's ring, a mark),
+ * the rows of data stored under it, and a group's frame. A picture of another kind may fill its strip too: the foot of
+ * the strip. Never lower than that foot.
+ */
+export function sceneBottom(scene: Pick<AnyResolvedScene, 'visual'>, stage: Rect): number {
+  const {visual} = scene;
+  const floor = zoomOrigin(stage).y;
+  if (visual.type !== 'diagram') return floor;
+  const layout = layoutDiagram(visual, stage);
+  const stored = storedRows(visual);
+  const bottoms = [
+    stage.y + stage.height,
+    ...Object.entries(layout.boxes).map(([id, box]) => box.cy + box.h / 2 + Math.max(BELOW_BOXES, DATA_ROW_OFFSET + Math.min(stored.get(id) ?? 0, MAX_DATA_ROWS) * DATA_ROW_PITCH)),
+    ...layout.groups.map((group) => group.box.cy + group.box.h / 2),
+  ];
+  return Math.min(floor, Math.max(...bottoms));
+}
+
+/** The first frame of the video at which a scene writes a note in the strip under the stage: Infinity when it writes none there. */
+export function stripNotesFrom(scene: Pick<AnyResolvedScene, 'visual' | 'from'>): number {
+  const {visual} = scene;
+  if (!('steps' in visual)) return Infinity;
+  const frames = (visual.steps as ReadonlyArray<{do: string; near?: string; frame: number}>).flatMap((step) => (step.do === 'note' && step.near === undefined ? [scene.from + step.frame] : []));
+  return Math.min(Infinity, ...frames);
+}
+
+/**
+ * The scenes whose notes in the strip a case note writes instead, so that they write nothing in the strip: the
+ * recap, whose notes are the lines of its prescription, and the next scene, whose note is the next case. As indexes
+ * into `scenes`.
+ */
+export function stripsWritten(notes: ReadonlyArray<Pick<PlannedNote, 'note'>>, scenes: readonly AnyResolvedScene[]): Set<number> {
+  const at = (frame: number): number => scenes.findIndex((scene) => scene.from <= frame && frame < scene.from + scene.durationInFrames);
+  return new Set(notes.flatMap(({note}) => (note.kind === 'next' ? [at(note.from)] : note.rx ? [at(note.rx.from)] : [])).filter((index) => index >= 0));
+}
+
+/**
+ * How the picture of scenes drawing from `top` down to `bottom` is stepped back to keep its top at `room` or lower,
+ * its foot never lower than the foot of the strip under the stage: moved down as far as it needs while it fits as it
+ * is, and else scaled down just enough to fit between the two, its top at `room` and its foot on the foot of the strip.
+ * A picture that fills its strip is so only scaled, about the foot of the strip.
+ */
+export function stepBack(room: number, top: number, bottom: number, stage: Rect): CaseZoom {
+  const floor = zoomOrigin(stage).y;
+  const foot = Math.min(floor, Math.max(top, bottom));
+  const space = floor - room;
+  if (foot - top <= space) return {scale: 1, drop: Math.max(0, room - top)};
+  const scale = Math.max(0.05, space / Math.max(1, foot - top));
+  return {scale, drop: (floor - foot) * scale};
+}
 
 /** The scenes on screen at some frame from `from` to `to`, a dissolve's worth either side. */
 const scenesOn = (scenes: readonly AnyResolvedScene[], from: number, to: number): AnyResolvedScene[] => scenes.filter((scene) => scene.from < to + 12 && scene.from + scene.durationInFrames + 12 > from);
@@ -313,10 +384,16 @@ const scenesOn = (scenes: readonly AnyResolvedScene[], from: number, to: number)
 /**
  * When each of a video's case notes lands, is written and leaves, and how far the picture steps back for it. A note
  * lands a little before its first word is said (on the first frame, whole, when that is where it is put on), never
- * before the note before it has gone and the picture has had time to move; it leaves when its time is up, except a
- * prescription, which stays still on the board into the next scene, up to `RX_HOLD_MOST` frames, until the next case
- * needs the room. The next case stays to the end of the video, unless the outro's subscribe card would cover it on
- * this stage, when it goes as the card comes.
+ * before the note before it has gone and the picture has had time to move; it leaves when its time is up. A
+ * prescription stays on through the recap and stands still for about two seconds once it is complete (`RX_HOLD`),
+ * into the next scene when it is completed late, by `RX_HOLD_MOST` frames at most, and never once the next case needs
+ * the room. The next case stays to the end of the video, unless the outro's subscribe card would cover it on this
+ * stage, when it goes as the card comes.
+ *
+ * The picture makes room for each note as it is, stop by stop as a prescription grows: before the paper lands or
+ * grows to a stop, the picture has stepped back as far as that stop asks; once the paper is gone, it steps forward.
+ * It is first moved down into the strip under the stage when nothing is written there, and only scaled down, about
+ * the middle of the strip's foot, as far as it still has to be to fit under the note.
  */
 export function casePlan(
   props: {scenes: readonly AnyResolvedScene[]; caseNotes?: readonly CaseNote[] | undefined; subscribe?: readonly SubscribeWindow[] | undefined; brand: {signature?: string | undefined}; durationInFrames?: number | undefined},
@@ -325,6 +402,7 @@ export function casePlan(
   const notes = props.caseNotes ?? [];
   const signature = props.brand.signature ?? null;
   const {enter: ENTER, leave: LEAVE, zoom: ZOOM, grow: GROW, lead: LEAD} = CASE_FRAMES;
+  const end = props.durationInFrames ?? Infinity;
   const layouts = notes.map((note) => caseNoteLayout(note, stage, note.rx ? signature : null));
   // Where each would land on its own: a little before its first word.
   const wanted = notes.map((note) => (note.from === 0 ? 0 : Math.max(note.from, (note.words[0]?.frame ?? note.from) - ENTER - LEAD)));
@@ -333,14 +411,6 @@ export function casePlan(
   notes.forEach((note, i) => {
     const before = planned[i - 1];
     const enter = before ? Math.max(wanted[i]!, before.leave + LEAVE + ZOOM) : wanted[i]!;
-    let leave = Math.max(enter + ENTER, note.to);
-    if (note.rx && wanted[i + 1] !== undefined) leave = Math.max(leave, Math.min(note.to + RX_HOLD_MOST, wanted[i + 1]! - ZOOM - LEAVE));
-    if (note.kind === 'next' && card) {
-      const reach = caseNoteReach(layouts[i]!);
-      const cover = subscribeBox('full', stage);
-      const covered = cover.cy - cover.h / 2 < reach.y + reach.height && cover.cy + cover.h / 2 > reach.y && cover.cx - cover.w / 2 < reach.x + reach.width && cover.cx + cover.w / 2 > reach.x;
-      leave = covered ? Math.max(enter + ENTER, card.from - LEAVE) : Math.max(leave, props.durationInFrames ?? leave);
-    }
     const ready = enter === 0 ? 0 : enter + ENTER - 2;
     // A note on from the first frame has its first word half written on that frame, when it is said in the first half
     // second: the first frame of the video is never a blank note, and the marker is already moving.
@@ -348,70 +418,120 @@ export function casePlan(
       const frames = writeFrames(word.text, WRITE);
       return {start: k === 0 && enter === 0 && word.frame <= FIRST_WORD_EARLY ? -Math.floor(frames / 2) : Math.max(ready, word.frame), frames};
     });
+    let leave = Math.max(enter + ENTER, note.to);
     let rx: PlannedNote['rx'] = null;
     if (note.rx && layouts[i]!.rx) {
       const grow = Math.max(note.rx.from, ready + 2);
       const rule = grow + GROW;
       const kept = note.rx.lines.slice(0, RX_LINES_MOST);
+      let last = rule + 2;
       const lines = kept.map((line) => {
-        const start = Math.max(line.frame, rule + 2);
+        // In the order they are cued, never before the one before it has started.
+        const start = Math.max(line.frame, last);
+        last = start;
         const frames = writeFrames(line.text, LINE);
         return {start, frames, tick: start + frames};
       });
       // Signed as the last line is written, and the question ticked as the signature is.
       const written = Math.max(rule + RULE_FRAMES, ...lines.map((line) => line.start + line.frames));
       const signed = signature ? written : null;
+      const tick = (signed ?? written) + 8;
       // The paper grows to the first line as the prescription starts, and to each other line, and the signature, just before it is written.
-      const grows = [grow, ...lines.slice(1).map((line) => line.start - GROW), ...(signed !== null ? [signed - GROW] : [])];
-      rx = {grow, rule, lines, signature: signed, tick: (signed ?? written) + 8, grows};
+      const grows = [grow, ...lines.slice(1).map((line) => Math.max(grow, line.start - GROW)), ...(signed !== null ? [Math.max(grow, signed - GROW)] : [])];
+      const still = Math.max(tick + TICK_FRAMES + 1, signed === null ? 0 : signed + SIGN_FRAMES, ...lines.map((line) => line.tick + TICK_FRAMES));
+      rx = {grow, rule, lines, signature: signed, tick, grows, still};
+      // It stands still about two seconds once it is complete, into the next scene if it has to, and has gone before the next note lands.
+      const next = wanted[i + 1] ?? end;
+      leave = Math.max(leave, Math.min(still + RX_HOLD, note.to + RX_HOLD_MOST, next - ZOOM - LEAVE));
+    }
+    if (note.kind === 'next' && card) {
+      const reach = caseNoteReach(layouts[i]!);
+      const cover = subscribeBox('full', stage);
+      const covered = cover.cy - cover.h / 2 < reach.y + reach.height && cover.cy + cover.h / 2 > reach.y && cover.cx - cover.w / 2 < reach.x + reach.width && cover.cx + cover.w / 2 > reach.x;
+      leave = covered ? Math.max(enter + ENTER, card.from - LEAVE) : Math.max(leave, props.durationInFrames ?? leave);
     }
     planned.push({note, layout: layouts[i]!, enter, leave, words, rx});
   });
 
-  // How far back the picture has to be while each note is on, and while it is grown.
-  const needs: Array<{from: number; to: number; scale: number}> = [];
+  // The room each note needs at the top of the stage while it is on: the foot of its paper's room and clean board
+  // under it, as it lands, and stop by stop as it grows into a prescription, from the frame it starts to grow there.
+  const needs: Array<{from: number; to: number; room: number}> = [];
   for (const each of planned) {
     const till = each.leave + LEAVE;
-    const scaleFor = (layout: Rect, from: number, to: number): number => {
-      const top = Math.min(...scenesOn(props.scenes, from, to).map((scene) => sceneTop(scene, stage)), stage.y + stage.height);
-      return stepBack(top, layout.y + layout.height + NOTE_ROOM.bottom, stage);
-    };
-    const paperUntil = each.rx ? each.rx.grow : till;
-    needs.push({from: each.enter, to: paperUntil, scale: scaleFor(each.layout.paper, each.enter, paperUntil)});
-    if (each.rx && each.layout.grown) needs.push({from: each.rx.grow, to: till, scale: scaleFor(each.layout.grown, each.rx.grow, till)});
+    const room = (height: number): number => each.layout.paper.y + height + NOTE_ROOM.bottom + CLEAR;
+    const stops = each.layout.rx?.stops;
+    if (!each.rx || !stops) {
+      needs.push({from: each.enter, to: till, room: room(each.layout.paper.height)});
+      continue;
+    }
+    const starts = [each.enter, ...each.rx.grows];
+    starts.forEach((from, k) => needs.push({from, to: Math.max(from, k + 1 < starts.length ? starts[k + 1]! : till), room: room(stops[Math.min(k, stops.length - 1)]!)}));
   }
-  // A step function: the least scale any need asks for, over each stretch between two of their ends.
+  // A step function: the most room any need asks for, over each stretch between two of their ends.
   const ends = [...new Set([0, ...needs.flatMap((need) => [need.from, need.to])])].sort((a, b) => a - b);
-  const steps = ends.map((from) => ({from, scale: Math.min(1, ...needs.filter((need) => need.from <= from && need.to > from).map((need) => need.scale))}));
-  // Between two notes too close for the picture to step forward and back again, it only moves from one scale to the other.
-  steps.forEach((step, i) => {
-    const [before, after] = [steps[i - 1], steps[i + 1]];
-    if (step.scale === 1 && before && after && before.scale < 1 && after.scale < 1 && after.from - step.from < 2 * ZOOM) step.scale = Math.max(before.scale, after.scale);
+  let steps = ends.map((from) => ({from, room: Math.max(-Infinity, ...needs.filter((need) => need.from <= from && need.to > from).map((need) => need.room))}));
+  const merged = (): Array<{from: number; room: number}> => steps.filter((step, i) => i === 0 || step.room !== steps[i - 1]!.room);
+  steps = merged();
+  // The picture never has two moves under way at once. Between two notes, or two stops, too close for it to step
+  // forward and back again, it only moves from one to the other; and a room asked for less than a move after the room
+  // before it, more then more again, or less then less again, is made in one move.
+  for (let i = 1; i + 1 < steps.length; i++) {
+    const [before, step, after] = [steps[i - 1]!, steps[i]!, steps[i + 1]!];
+    if (step.room < before.room && step.room < after.room && after.from - step.from < DIP_MOST) step.room = Math.min(before.room, after.room);
+  }
+  steps = merged();
+  for (let i = steps.length - 2; i >= 1; i--) {
+    const [before, step, after] = [steps[i - 1]!, steps[i]!, steps[i + 1]!];
+    if (before.room < step.room && step.room < after.room && after.from - step.from < ZOOM) step.room = after.room;
+  }
+  steps = merged();
+  for (let i = 1; i + 1 < steps.length; i++) {
+    const [before, step, after] = [steps[i - 1]!, steps[i]!, steps[i + 1]!];
+    if (before.room > step.room && step.room > after.room && after.from - step.from < ZOOM) step.room = before.room;
+  }
+  steps = merged();
+
+  // How far back each stretch steps the picture: as far as the scenes drawn in it, and in the moves into it and out of
+  // it, ask for, from how high and how low they draw. The strip is not free while a scene writes in it, or a small
+  // subscribe animation is drawn there: the picture then fills it.
+  const written = stripsWritten(planned, props.scenes);
+  const origin = zoomOrigin(stage);
+  const levels: CasePlan['levels'] = steps.map((step, i) => {
+    if (step.room === -Infinity) return {from: step.from, room: step.room, ...NO_ZOOM};
+    const from = step.from - ZOOM;
+    const to = (steps[i + 1]?.from ?? end) + ZOOM;
+    const on = scenesOn(props.scenes, from, to);
+    const asked = (props.subscribe ?? []).some((window) => window.size === 'small' && window.from < to + 12 && window.from + window.durationInFrames + 12 > from);
+    const top = Math.min(stage.y + stage.height, ...on.map((scene) => sceneTop(scene, stage)));
+    const bottom = Math.max(stage.y, ...on.map((scene) => (asked || (!written.has(props.scenes.indexOf(scene)) && stripNotesFrom(scene) < to + 12) ? origin.y : sceneBottom(scene, stage))));
+    return {from: step.from, room: step.room, ...stepBack(step.room, top, bottom, stage)};
   });
-  const levels: CasePlan['levels'] = [];
-  for (const step of steps) if (levels.at(-1)?.scale !== step.scale) levels.push(step);
-  return {notes: planned, levels, origin: zoomOrigin(stage)};
+  return {notes: planned, levels, origin};
 }
 
+/** Part of the way from one step back to another. */
+const between = (a: CaseZoom, b: CaseZoom, t: number): CaseZoom => ({scale: a.scale + (b.scale - a.scale) * t, drop: a.drop + (b.drop - a.drop) * t});
+
 /**
- * How far the picture is stepped back at `frame`, 1 when it is not. It moves to a smaller scale over the
- * `CASE_FRAMES.zoom` frames before a stretch that asks for it, so that it is there when the note lands, and back to a
- * larger one over the frames after its stretch ends, once the note has gone: never larger than a stretch asks for.
+ * How far the picture is stepped back at `frame` (`NO_ZOOM` when it is not). It moves to a stretch that asks for more
+ * room over the `CASE_FRAMES.zoom` frames before that stretch starts, so that the room is there when the note lands or
+ * grows, and to one that asks for less over the frames after it starts, once the note has shrunk or gone.
  */
-export function caseZoomAt(plan: Pick<CasePlan, 'levels'>, frame: number): number {
+export function caseZoomAt(plan: Pick<CasePlan, 'levels'>, frame: number): CaseZoom {
   const {levels} = plan;
-  if (levels.length === 0) return 1;
+  if (levels.length === 0) return NO_ZOOM;
   const ZOOM = CASE_FRAMES.zoom;
   let k = 0;
   while (k + 1 < levels.length && levels[k + 1]!.from <= frame) k++;
-  let scale = levels[k]!.scale;
-  // Coming from a smaller scale: it eases up after the stretch starts.
+  const here = levels[k]!;
+  let zoom: CaseZoom = {scale: here.scale, drop: here.drop};
+  // Coming from a stretch that asked for more room: it moves once this one has started.
   const before = levels[k - 1];
-  if (before && before.scale < scale) scale = Math.min(scale, before.scale + (scale - before.scale) * easeInOut(ramp(frame, levels[k]!.from, ZOOM)));
-  // Going to a smaller scale: it eases down before the next stretch starts.
+  if (before && before.room > here.room) zoom = between(before, zoom, easeInOut(ramp(frame, here.from, ZOOM)));
+  // Going to a stretch that asks for more: it moves before that one starts.
   const after = levels[k + 1];
-  if (after && after.scale < levels[k]!.scale) scale = Math.min(scale, levels[k]!.scale + (after.scale - levels[k]!.scale) * easeInOut(ramp(frame, after.from - ZOOM, ZOOM)));
-  return scale;
+  if (after && after.room > here.room) zoom = between(zoom, after, easeInOut(ramp(frame, after.from - ZOOM, ZOOM)));
+  return zoom;
 }
 
 /** What a case note is at one frame: how far each part of it is, 0 to 1. Pure: a function of the plan and the frame. */

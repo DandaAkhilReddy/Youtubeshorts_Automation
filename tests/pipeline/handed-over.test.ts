@@ -268,7 +268,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
     expect(before.map((post) => post.spokenSha256)).not.toContain(spoken);
   });
 
-  it("passes every rule of the series with no finding at all, at the rate of English and at the owner's pace, as the first episode and with what the plan has next, and lays out with nothing to say, on a stage as short as the cast's too", () => {
+  it("passes every rule of the series with no finding at all, at the rate of English and at the owner's pace, as the first episode and with what the plan has next, and lays out with nothing to say, on a stage as short as the cast's with nothing but its prescription", () => {
     // The first video of the MCP day: no episode before it, and the day's next video after it.
     expect(channelComesNext()(video1())).toEqual({kind: 'video'});
     // Paces as heard: the rate of English, and the owner's voice recorded at 0.9 and played at its tempo of 1.1.
@@ -279,7 +279,13 @@ describe('video 1, its ending remade to lead into video 2', () => {
       const board = result.storyboard!;
       for (const tempo of [undefined, channelTempo(board)]) {
         const at = `pace ${pace}, ${tempo ? "the channel's tempo" : 'the steady tempo'}`;
-        for (const stage of [STAGE, CAST_STAGE]) expect(lintStoryboard(board, {stage, pace: () => pace, ...(tempo ? {tempo} : {})}), `${at}, a ${stage.height} px stage`).toEqual([]);
+        expect(lintStoryboard(board, {stage: STAGE, pace: () => pace, ...(tempo ? {tempo} : {})}), `${at}, a ${STAGE.height} px stage`).toEqual([]);
+        // On the stage the cast leaves, the one thing it says is that the prescription of its four lines steps the recap's
+        // picture back further than its smallest words can be read (src/video/chrome/caseNote.ts), so that it is seen
+        // before the cast is drawn.
+        const onCast = lintStoryboard(board, {stage: CAST_STAGE, pace: () => pace, ...(tempo ? {tempo} : {})});
+        expect(onCast.map((issue) => `${issue.level} ${issue.path}`), `${at}, a ${CAST_STAGE.height} px stage`).toEqual([`warning scenes[${board.scenes.findIndex((scene) => scene.role === 'recap')}].visual.steps`]);
+        expect(onCast[0]!.message).toMatch(/^the picture steps back to \d+% of its size to make room for the case note on a stage 656 px tall/);
         expect(lintStoryboard(board, {stage: STAGE_WITH_CAPTIONS, pace: () => pace, ...(tempo ? {tempo} : {})}).filter((issue) => issue.level === 'error'), at).toEqual([]);
       }
     }

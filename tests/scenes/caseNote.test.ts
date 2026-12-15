@@ -16,11 +16,11 @@ import {storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src
 import {estimateTiming, type TimedWord, type VoiceTiming} from '../../src/core/timing';
 import {UNSAID_STEP_S, questionSpan, writeAlong} from '../../src/core/written';
 import {brandFor, configSchema, loadConfig} from '../../src/pipeline/config';
-import {CASE_FRAMES, CLEAR, NEXT_CASE, caseNoteAt, caseNoteLayout, caseNoteReach, casePlan, caseZoomAt, paperReach, sceneTop} from '../../src/video/chrome/caseNote';
+import {CASE_FRAMES, CLEAR, NEXT_CASE, NO_ZOOM, RX_HOLD, caseNoteAt, caseNoteLayout, caseNoteReach, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY, type PlannedNote} from '../../src/video/chrome/caseNote';
 import {sketchNotePlacement} from '../../src/video/design/sketch/CaseNote';
-import {lintStoryboard} from '../../src/video/lint';
+import {CASE_TEXT_LEAST, lintStoryboard} from '../../src/video/lint';
 import {Short} from '../../src/video/Short';
-import {HEADER, STAGE, STAGE_WITH_CAPTIONS, applyTemplate, type Rect} from '../../src/video/theme';
+import {HEADER, STAGE, STAGE_WITH_CAPTIONS, TYPE, applyTemplate, type Rect} from '../../src/video/theme';
 
 const clock = vi.hoisted(() => ({frame: 0}));
 vi.mock('remotion', async (importOriginal) => {
@@ -106,6 +106,47 @@ describe('the writer', () => {
     for (const timing of [spread, twice]) for (let i = 1; i < timing.length; i++) expect(timing[i]!.at).toBeGreaterThanOrEqual(timing[i - 1]!.at);
   });
 
+  it('writes a line the voice says none of by the cues of its scene, where the English narration says each word between them', () => {
+    // An English hook line over a Telugu narration of video 1's hook, which marks the same cues at its own words.
+    const source = video1().scenes[0]!.narration.en;
+    const telugu = said([['ఒక', 10], ['మాటలు', 10.5], ['మాత్రమే', 11], ['రాసే', 11.4], ['AI', 11.9], ['నిజమైన', 12.4], ['ఆర్డర్‌ని', 12.8], ['కనుక్కోగలదా?', 13.4], ['తెలుసుకోవాలా?', 14.4]]);
+    const times = {writes: 11, order: 12.4, db: 12.8, want: 14.4, here: 15};
+    const span = questionSpan(telugu);
+    expect(span).toEqual({from: 10, to: 13.6});
+    const written = writeAlong('Can words find a real order?', telugu, span, {source, times, upTo: 'question'});
+    const at = Object.fromEntries(written.map((word) => [word.text, word.at]));
+    // The first word as the stretch starts; "real" on the cue said at it; every word between the cues around it in English.
+    expect(at['Can']).toBe(10);
+    expect(at['real']).toBeCloseTo(times.order, 9);
+    for (const word of ['words', 'find', 'a']) {
+      expect(at[word]!, word).toBeGreaterThan(times.writes);
+      expect(at[word]!, word).toBeLessThan(times.order);
+    }
+    expect(at['order?']).toBeGreaterThan(times.order);
+    expect(at['order?']).toBeLessThan(times.db);
+    for (let i = 1; i < written.length; i++) expect(written[i]!.at).toBeGreaterThan(written[i - 1]!.at);
+    // With no cue said inside its stretch, or a line the English narration does not say either, it is spread evenly.
+    const even = writeAlong('Can words find a real order?', telugu, span);
+    expect(writeAlong('Can words find a real order?', telugu, span, {source, times: {want: 14.4}, upTo: 'question'})).toEqual(even);
+    expect(writeAlong('Tools talk to servers', telugu, span, {source, times, upTo: 'question'})).toEqual(writeAlong('Tools talk to servers', telugu, span));
+  });
+
+  it('times the case notes of a narration in another language by its cues: the hook line and the question asked back', () => {
+    const board = video1();
+    const english = estimateTiming(board, 'en', 0.99);
+    // The same take in a language that says none of the written words: the words replaced, the cues where they were.
+    const other: VoiceTiming = {...english, language: 'te', scenes: english.scenes.map((scene) => ({...scene, words: scene.words.map((word, k) => ({...word, text: `w${k}`}))}))};
+    const props = resolveStoryboard(board, other, {brand: DEFAULT_BRAND});
+    const [hook, asked] = props.caseNotes!;
+    const hookAt = board.scenes.findIndex((scene) => scene.role === 'hook');
+    // "real" starts the {order} cue in English: written on the frame that cue is said.
+    expect(hook!.words.find((word) => word.text === 'real')!.frame).toBe(framesFromSeconds(other.scenes[hookAt]!.cueTimes['order']!));
+    const whyAt = board.scenes.findIndex((scene) => scene.role === 'why');
+    expect(asked!.words.find((word) => word.text === 'find')!.frame).toBe(framesFromSeconds(other.scenes[whyAt]!.cueTimes['find']!));
+    // In English the take's own words time it, as before.
+    expect(resolveStoryboard(board, english, {brand: DEFAULT_BRAND}).caseNotes![0]!.words.map((word) => word.frame)).toEqual(caseNotesOf(board, english, resolveStoryboard(board, english, {brand: DEFAULT_BRAND}).scenes)[0]!.words.map((word) => word.frame));
+  });
+
   it('times the case notes of video 1 from its voice: the hook as it is asked, the question asked back, the recap\'s notes on their cues, and the next case', () => {
     const board = video1();
     const timing: VoiceTiming = estimateTiming(board, 'en', 0.99);
@@ -152,15 +193,19 @@ describe('the writer', () => {
     const short59 = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
     const props = resolveStoryboard(short59, estimateTiming(short59, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', signature: 'Dr. Example'}});
     expect(props).not.toHaveProperty('caseNotes');
+    // Nor a signature: its props are, key for key, what they were before there was one.
+    expect(props.brand).toEqual({...DEFAULT_BRAND, template: 'sketch'});
     for (const frame of [0, 40, 900, 1769]) expect(markupAt(props, frame), `frame ${frame}`).not.toContain('data-case-note');
   });
 });
 
 describe('the case note in its place', () => {
-  it.each(STAGES)('sits at the top of %s, under the header and inside the stage, and never comes over the picture stepped back under it', (_, stage) => {
+  it.each(STAGES)('sits at the top of %s, under the header and inside the stage, and never comes over the picture stepped back under it, nor pushes it below the strip', (_, stage) => {
     const props = drawn();
     const plan = casePlan(props, stage);
     expect(plan.notes.map(({note}) => note.kind)).toEqual(['question', 'question', 'next']);
+    const written = stripsWritten(plan.notes, props.scenes);
+    expect([...written].map((index) => props.scenes[index]!.role)).toEqual(['recap', 'next']);
     let checked = 0;
     for (const planned of plan.notes) {
       const reach = caseNoteReach(planned.layout);
@@ -172,17 +217,42 @@ describe('the case note in its place', () => {
         expect(state, `frame ${frame}`).not.toBeNull();
         const bottom = paperReach(planned.layout, state.height);
         const zoom = caseZoomAt(plan, frame);
-        for (const scene of props.scenes.filter((each) => each.from - 12 <= frame && frame < each.from + each.durationInFrames + 12)) {
-          const top = plan.origin.y - (plan.origin.y - sceneTop(scene, stage)) * zoom;
-          expect(top, `${scene.id} at frame ${frame}`).toBeGreaterThanOrEqual(bottom.y + bottom.height + CLEAR - 0.5);
+        expect(zoom.scale).toBeLessThanOrEqual(1);
+        for (const [index, scene] of props.scenes.entries()) {
+          if (!(scene.from - 12 <= frame && frame < scene.from + scene.durationInFrames + 12)) continue;
+          expect(zoomedY(plan, zoom, sceneTop(scene, stage)), `${scene.id} at frame ${frame}`).toBeGreaterThanOrEqual(bottom.y + bottom.height + CLEAR - 0.5);
+          // Its foot, or its notes in the strip while it writes there, stay on the board: never below the foot of the strip.
+          const foot = !written.has(index) && stripNotesFrom(scene) <= frame + 12 ? plan.origin.y : sceneBottom(scene, stage);
+          expect(zoomedY(plan, zoom, foot), `${scene.id} at frame ${frame}`).toBeLessThanOrEqual(plan.origin.y + 0.5);
           checked++;
         }
       }
     }
     expect(checked).toBeGreaterThan(600);
     // Away from a note the picture is drawn at its own size.
-    expect(caseZoomAt(plan, plan.notes[0]!.leave + CASE_FRAMES.leave + CASE_FRAMES.zoom + 1)).toBe(1);
-    expect(caseZoomAt(plan, 3000)).toBe(1);
+    expect(caseZoomAt(plan, plan.notes[0]!.leave + CASE_FRAMES.leave + CASE_FRAMES.zoom + 1)).toEqual(NO_ZOOM);
+    expect(caseZoomAt(plan, 3000)).toEqual(NO_ZOOM);
+  });
+
+  it.each(STAGES)('steps the picture back on %s no further than each part of the note needs: moved down first, then scaled, stop by stop as the prescription grows', (_, stage) => {
+    const plan = casePlan(drawn(), stage);
+    const [, asked] = plan.notes as [PlannedNote, PlannedNote];
+    const rx = asked.rx!;
+    const scaleAt = (frame: number): number => caseZoomAt(plan, frame).scale;
+    // While the question asked back is alone on its note, the picture steps back less than for the prescription, and
+    // each line of the prescription steps it back a little further than the one before: the signature and the hold
+    // most, and only then.
+    const atLines = rx.lines.map((line) => scaleAt(line.start + 2));
+    const signed = scaleAt(rx.still);
+    expect(scaleAt(asked.enter + CASE_FRAMES.enter)).toBeGreaterThan(atLines[0]!);
+    for (let k = 1; k < atLines.length; k++) expect(atLines[k]!).toBeLessThanOrEqual(atLines[k - 1]!);
+    expect(atLines[0]! - signed).toBeGreaterThan(0.05);
+    for (let frame = rx.grow; frame < asked.leave; frame++) expect(scaleAt(frame), `frame ${frame}`).toBeGreaterThanOrEqual(signed - 1e-9);
+    // On the full stage the question asked back fits over the picture moved down into the free strip: it is not scaled.
+    if (stage === STAGE) expect(caseZoomAt(plan, asked.enter + CASE_FRAMES.enter)).toEqual({scale: 1, drop: expect.any(Number)});
+    // As far as the most room asked for, and no further: the top of what is drawn meets the foot of the note's room, or the
+    // picture is not scaled at all.
+    for (const level of plan.levels) if (level.scale < 1) expect(level.drop).toBeGreaterThanOrEqual(0);
   });
 
   it.each(STAGES)('writes everything on its paper on %s, and the sketch keeps the paper in its room as it lands, tilts, grows and leaves', (_, stage) => {
@@ -255,9 +325,18 @@ describe('the case note in its place', () => {
     for (const word of ['Can', 'words', 'find', 'a', 'real', 'order?']) expect(hook).toContain(`>${word}</text>`);
   });
 
-  it('lays video 1 out with nothing to say about its notes, and says so when a note would be written too small or push the picture too far back', () => {
+  it('lays video 1 out with nothing to say about its notes on the full stage, says on a shorter one that its prescription steps the picture back too far, and says so when a note would be written too small', () => {
     const board = video1();
-    for (const [, stage] of STAGES) expect(lintStoryboard(board, {stage, pace: () => 0.99}).filter((issue) => /note|prescription|steps back/.test(issue.message))).toEqual([]);
+    const aboutNotes = (stage: Rect) => lintStoryboard(board, {stage, pace: () => 0.99}).filter((issue) => /note|prescription|steps back/.test(issue.message));
+    expect(aboutNotes(STAGE)).toEqual([]);
+    // On the stage the cast leaves and on the one captions leave, its prescription of four lines steps the picture back
+    // further than its smallest words can be read: said where the lines come from, the recap's notes.
+    const recapAt = board.scenes.findIndex((scene) => scene.role === 'recap');
+    for (const stage of [CAST_STAGE, STAGE_WITH_CAPTIONS]) {
+      const said = aboutNotes(stage);
+      expect(said.map((issue) => `${issue.level} ${issue.path}`), `${stage.height}`).toEqual([`warning scenes[${recapAt}].visual.steps`]);
+      expect(said[0]!.message).toMatch(new RegExp(`smallest words \\(${TYPE.small} px\\) are drawn at 1\\d\\.\\d px, under the ${CASE_TEXT_LEAST} px .*or write fewer lines on the prescription`));
+    }
     // A prescription of four long lines on a short stage steps the picture far back, and writes its lines small.
     const crowded: StoryboardV2 = structuredClone(board);
     const recap = crowded.scenes.find((scene) => scene.role === 'recap')!;
@@ -272,13 +351,15 @@ describe('the case note in its place', () => {
 describe('the prescription and its signature', () => {
   it("is signed with the name the channel's settings give: brand.signature, else the spoken name, never one written in the code", () => {
     const config = loadConfig();
-    expect(brandFor(config, 'en').signature).toBe(config.brand.signature);
+    const signed = brandFor(config, 'en').signature;
+    expect(signed).toBe(config.brand.signature ?? config.brand.spokenName);
     const {signature: _signature, ...unsigned} = config.brand;
     expect(brandFor(configSchema.parse({...config, brand: unsigned}), 'en').signature).toBe(config.brand.spokenName);
+    expect(brandFor(configSchema.parse({...config, brand: {...unsigned, signature: 'Dr. Example'}}), 'en').signature).toBe('Dr. Example');
     const {spokenName: _spokenName, ...nameless} = unsigned;
     expect(brandFor(configSchema.parse({...config, brand: nameless}), 'en')).not.toHaveProperty('signature');
     // Drawn as the settings give it, at the foot of the prescription, once it is written.
-    for (const signature of [config.brand.signature!, 'Dr. Example']) {
+    for (const signature of [signed!, 'Dr. Example']) {
       const props = drawn({...brandFor(config, 'en'), signature});
       const asked = casePlan(props, STAGE).notes[1]!;
       expect(asked.layout.rx!.signature!.text).toBe(signature);
@@ -290,17 +371,28 @@ describe('the prescription and its signature', () => {
     expect(casePlan(drawn(brand), STAGE).notes[1]!.layout.rx!.signature).toBeNull();
   });
 
-  it('holds still for about two seconds once it is written and signed, and is gone before the next case is put on', () => {
-    const plan = casePlan(drawn(), STAGE);
+  it('holds still for two seconds once it is written and signed, no longer, and is gone before the next case is put on', () => {
+    const props = drawn();
+    const plan = casePlan(props, STAGE);
     const asked = plan.notes[1]!;
     const next = plan.notes[2]!;
     // Written, signed and ticked: the last of them done.
     const complete = Math.max(asked.rx!.tick + CASE_FRAMES.enter, asked.rx!.signature! + 16, ...asked.rx!.lines.map((line) => line.tick + 6));
-    expect((asked.leave - complete) / 30).toBeGreaterThanOrEqual(1.5);
+    expect(asked.rx!.still).toBeGreaterThanOrEqual(complete - 1);
+    // Video 1's last line is said near the end of its recap, so the prescription stands still into the next scene: two
+    // seconds, and no more of the next scene than that takes.
+    const recap = props.scenes.find((scene) => scene.role === 'recap')!;
+    expect(asked.rx!.still + RX_HOLD).toBeGreaterThan(recap.from + recap.durationInFrames);
+    expect(asked.leave - asked.rx!.still).toBe(RX_HOLD);
     expect(asked.leave + CASE_FRAMES.leave).toBeLessThanOrEqual(next.enter);
     // Nothing on it changes while it stands.
-    const still = JSON.stringify(caseNoteAt(asked, complete));
-    for (let frame = complete; frame < asked.leave; frame += 5) expect(JSON.stringify(caseNoteAt(asked, frame))).toBe(still);
+    const still = JSON.stringify(caseNoteAt(asked, asked.rx!.still));
+    for (let frame = asked.rx!.still; frame < asked.leave; frame += 5) expect(JSON.stringify(caseNoteAt(asked, frame))).toBe(still);
+    // Completed early, it stays on to the end of the recap, and leaves there.
+    const early = {...props, caseNotes: props.caseNotes!.map((note) => (note.rx ? {...note, rx: {...note.rx, lines: note.rx.lines.map((line, k) => ({...line, frame: note.rx!.from + 10 + 20 * k}))}} : note))};
+    const settled = casePlan(early, STAGE).notes[1]!;
+    expect(settled.rx!.still + RX_HOLD).toBeLessThan(recap.from + recap.durationInFrames);
+    expect(settled.leave).toBe(recap.from + recap.durationInFrames);
   });
 });
 

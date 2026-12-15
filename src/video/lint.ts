@@ -34,7 +34,7 @@ import {
 import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
-import {CASE_FRAMES, CLEAR, QUESTION_SIZE, RX_LINE_SIZE, casePlan, caseZoomAt, paperReach, sceneTop, type PlannedNote} from './chrome/caseNote';
+import {CASE_FRAMES, CLEAR, QUESTION_SIZE, RX_LINE_SIZE, caseNoteAt, casePlan, caseZoomAt, paperReach, sceneBottom, sceneTop, stripNotesFrom, stripsWritten, zoomedY} from './chrome/caseNote';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
@@ -981,27 +981,36 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   return issues;
 }
 
+
 /** The name the prescription of a 3-minute Short is signed with in the checks: a short one, which is written largest. */
 const SIGNED_IN_CHECKS = 'Dr. X';
 
-/** The least a picture may be stepped back to under a case note and still be followed: a warning under it. */
-export const CASE_STEP_BACK_LEAST = 0.4;
+/**
+ * The least the smallest words of a picture (`TYPE.small`) may be drawn at while it is stepped back under a case note,
+ * in px: a warning under it. The picture is stepped back for a while, under a note the eye reads first, so this is
+ * less than `TYPE.small`, but not by much.
+ */
+export const CASE_TEXT_LEAST = 18;
 
 /**
  * The case notes of a 3-minute Short (src/video/chrome/caseNote.ts), on `stage`: every word written on one large
- * enough to read; the picture stepped back under it no further than it can be followed; and nothing a scene draws
- * under it at any frame it is on, the picture stepped back as the renderer steps it back. What goes on a note comes
- * from the storyboard (the hook line, the notes of the recap, the note of the next scene), so that is where each issue
- * is said.
+ * enough to read; the picture stepped back under it no further than its smallest words can still be read; and, at
+ * every frame a note is on, the picture stepped back as the renderer steps it back: nothing a scene draws under the
+ * note as it is at that frame, grown or not, and nothing below the foot of the strip under the stage. What goes on a
+ * note comes from the storyboard (the hook line, the notes of the recap, the note of the next scene), so that is
+ * where each issue is said.
  */
 function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
   if (!video.caseNotes || video.caseNotes.length === 0) return;
   const plan = casePlan(video, stage);
-  const tops = new Map<number, number>();
-  /** How high a scene draws (`sceneTop`), worked out once for each scene. */
-  const topOf = (index: number): number => {
-    const known = tops.get(index) ?? sceneTop(video.scenes[index]!, stage);
-    tops.set(index, known);
+  const floor = plan.origin.y;
+  const written = stripsWritten(plan.notes, video.scenes);
+  const extents = new Map<number, {top: number; bottom: number; strip: number}>();
+  /** How high and how low a scene draws (`sceneTop`, `sceneBottom`), and from when it writes in the strip, which reaches its foot: worked out once for each scene. */
+  const extentOf = (index: number): {top: number; bottom: number; strip: number} => {
+    const scene = video.scenes[index]!;
+    const known = extents.get(index) ?? {top: sceneTop(scene, stage), bottom: sceneBottom(scene, stage), strip: written.has(index) ? Infinity : stripNotesFrom(scene)};
+    extents.set(index, known);
     return known;
   };
   const sceneOf = (frame: number): number => video.scenes.findIndex((scene) => scene.from <= frame && frame < scene.from + scene.durationInFrames);
@@ -1021,40 +1030,43 @@ function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
       const longest = layout.rx.lines.reduce((a, b) => (textWidth(a.text, 1) >= textWidth(b.text, 1) ? a : b));
       add('warning', notePath(note.rx!.from, longest.text), `the prescription's lines are written at ${px(layout.rx.size)} px to fit the note, under the ${RX_LINE_SIZE.least} px a phone reads them at: shorten "${longest.text}", the longest.`);
     }
-    for (const [from, to, height, grown] of notePhases(planned)) {
-      const reach = paperReach(layout, height);
-      const bottom = reach.y + reach.height;
-      let least = 1;
-      /** How far each scene drawn while the note is on reaches under it, at the worst frame. */
-      const under = new Map<number, number>();
-      for (let frame = from; frame < to; frame++) {
-        const zoom = caseZoomAt(plan, frame);
-        least = Math.min(least, zoom);
-        for (const index of scenesAround(video.scenes, frame)) {
-          const reached = bottom + CLEAR - (plan.origin.y - (plan.origin.y - topOf(index)) * zoom);
-          if (reached > 0.5) under.set(index, Math.max(under.get(index) ?? 0, reached));
-        }
-      }
-      for (const [index, reached] of under) {
-        add('error', `scenes[${index}].visual`, `the picture of scene "${video.scenes[index]!.id}" reaches ${px(reached)} px under the case note at the top of the stage: the note covers what the scene draws.`);
-      }
-      if (least < CASE_STEP_BACK_LEAST) {
-        // Grown, the note is the prescription: its lines are the recap's notes.
-        const said = grown && note.rx ? notePath(note.rx.from, note.rx.lines[0]!.text).replace(/\.steps\[\d+\]$/u, '.steps') : where;
-        add('warning', said, `the picture steps back to ${Math.round(least * 100)}% of its size to make room for the case note on a stage ${Math.round(stage.height)} px tall, too small to follow: shorten what is written on the note${grown ? ', or write fewer lines on the prescription' : ''}.`);
+    let least = 1;
+    let grown = false;
+    /** How far each scene drawn while the note is on reaches under it, and below the foot of the strip, at the worst frame. */
+    const under = new Map<number, number>();
+    const below = new Map<number, number>();
+    for (let frame = planned.enter; frame < planned.leave + CASE_FRAMES.leave; frame++) {
+      const state = caseNoteAt(planned, frame);
+      if (!state) continue;
+      const reach = paperReach(layout, state.height);
+      const room = reach.y + reach.height + CLEAR;
+      const zoom = caseZoomAt(plan, frame);
+      if (zoom.scale < least) [least, grown] = [zoom.scale, state.grown > 0];
+      for (const index of scenesAround(video.scenes, frame)) {
+        const {top, bottom, strip} = extentOf(index);
+        const reached = room - zoomedY(plan, zoom, top);
+        if (reached > 0.5) under.set(index, Math.max(under.get(index) ?? 0, reached));
+        const sunk = zoomedY(plan, zoom, frame + 12 >= strip ? floor : bottom) - floor;
+        if (sunk > 0.5) below.set(index, Math.max(below.get(index) ?? 0, sunk));
       }
     }
+    for (const [index, reached] of under) {
+      add('error', `scenes[${index}].visual`, `the picture of scene "${video.scenes[index]!.id}" reaches ${px(reached)} px under the case note at the top of the stage: the note covers what the scene draws.`);
+    }
+    for (const [index, sunk] of below) {
+      add('error', `scenes[${index}].visual`, `the picture of scene "${video.scenes[index]!.id}" is moved ${px(sunk)} px below the foot of the strip under the stage to make room for the case note: it comes over the foot of the frame.`);
+    }
+    const smallest = TYPE.small * least;
+    if (smallest < CASE_TEXT_LEAST) {
+      // Grown, the note is the prescription: its lines are the recap's notes.
+      const said = grown && note.rx ? notePath(note.rx.from, note.rx.lines[0]!.text).replace(/\.steps\[\d+\]$/u, '.steps') : where;
+      add(
+        'warning',
+        said,
+        `the picture steps back to ${Math.round(least * 100)}% of its size to make room for the case note on a stage ${Math.round(stage.height)} px tall, and its smallest words (${TYPE.small} px) are drawn at ${px(smallest)} px, under the ${CASE_TEXT_LEAST} px a phone reads them at: shorten what is written on the note${grown ? ', or write fewer lines on the prescription' : ''}.`,
+      );
+    }
   }
-}
-
-/** The stretches of frames a planned note is on the board, each with the height its paper reaches in it, and whether it is grown into a prescription. */
-function notePhases(planned: PlannedNote): Array<[number, number, number, boolean]> {
-  const till = planned.leave + CASE_FRAMES.leave;
-  if (!planned.rx || !planned.layout.grown) return [[planned.enter, till, planned.layout.paper.height, false]];
-  return [
-    [planned.enter, planned.rx.grow, planned.layout.paper.height, false],
-    [planned.rx.grow, till, planned.layout.grown.height, true],
-  ];
 }
 
 /** The scenes drawn at `frame`, a dissolve's worth either side. */

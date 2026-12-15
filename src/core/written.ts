@@ -15,10 +15,13 @@
  * A written word is written when the voice says the same word: it is matched, in order, to the words spoken in its
  * stretch of narration (an English hook line shortens the spoken question in its own words, and says most of them).
  * A word the voice does not say is put between the words around it that it does say, or a little before the first or
- * after the last of them; and a line the voice says none of (a Hindi or Telugu narration of an English line) is
- * spread evenly over its stretch. No Node APIs: this is bundled into the browser.
+ * after the last of them. A line the voice says none of (a Hindi or Telugu narration of an English line) is written
+ * by the scene's cue markers, which every language's narration marks at the same words: each word as far between the
+ * two cues around it as the English narration says it there (`CueGuide`); and only a line the English narration does
+ * not say either, or a scene with no cue in its stretch, is spread evenly over it. No Node APIs: this is bundled into
+ * the browser.
  */
-import {splitWords} from './narration';
+import {parseNarration, splitWords} from './narration';
 import type {TimedWord} from './timing';
 
 /** A word as the board writes it: its text, and the second of the video the marker starts it at. */
@@ -34,12 +37,79 @@ export const UNSAID_STEP_S = 0.25;
 export const comparable = (word: string): string => word.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
+ * How to write a line the voice says none of: by the cue markers of its scene. `source` is the scene's narration in
+ * the language the line is written in (English), with its cue markers; `times` the second of the video each cue is
+ * said at in the narration being drawn; and `upTo` where the line's stretch ends in it, as in the narration drawn:
+ * where it first asks its question (a hook's), or at its end.
+ */
+export type CueGuide = {source: string; times: Readonly<Record<string, number>>; upTo: 'question' | 'all'};
+
+/** A word that ends a question: on a question mark, perhaps inside quotes or a bracket. */
+const ASKS = /[?\uFF1F]["'\u201D\u2019)]*$/u;
+
+/**
+ * When each of the `written` words is written over `span` by the cues of `guide` (`CueGuide`): found in order in the
+ * source, as `writeAlong` finds them in a take, by the place of their characters; a word the source does not say
+ * between the words around it that it does; and each written as far in time between the two cues around it, said in
+ * the stretch (or its start or end), as it is said along in characters between them in the source. Undefined when the
+ * source says none of the words, or the narration drawn says none of its cues inside the stretch.
+ */
+function byCues(written: readonly string[], guide: CueGuide, span: {from: number; to: number}): number[] | undefined {
+  const parsed = parseNarration(guide.source);
+  const words = splitWords(parsed.text);
+  if (words.length === 0 || span.to <= span.from) return undefined;
+  const asked = words.findIndex((word) => ASKS.test(word.text));
+  const end = guide.upTo === 'question' && asked >= 0 ? words[asked]!.end : words.at(-1)!.end;
+  const said = words.filter((word) => word.start < end);
+  // Where each written word starts in the source: matched in order.
+  const places: Array<number | undefined> = [];
+  let next = 0;
+  for (const word of written) {
+    const key = comparable(word);
+    const found = key === '' ? -1 : said.findIndex((candidate, index) => index >= next && comparable(candidate.text) === key);
+    places.push(found >= 0 ? said[found]!.start : undefined);
+    if (found >= 0) next = found + 1;
+  }
+  const known = places.flatMap((place, index) => (place === undefined ? [] : [index]));
+  if (known.length === 0) return undefined;
+  // A word the source does not say: between those around it, or a word's length before the first or after the last.
+  const step = end / Math.max(1, said.length);
+  const at = places.map((place, index) => {
+    if (place !== undefined) return place;
+    const before = known.filter((k) => k < index).at(-1);
+    const after = known.find((k) => k > index);
+    if (before !== undefined && after !== undefined) return places[before]! + ((places[after]! - places[before]!) * (index - before)) / (after - before);
+    if (after !== undefined) return Math.max(0, places[after]! - (after - index) * step);
+    return Math.min(end, places[before!]! + (index - before!) * step);
+  });
+  // The cues of the stretch, in the source's order, each later than the one before in the source and in time.
+  const anchors: Array<{place: number; time: number}> = [{place: 0, time: span.from}];
+  for (const id of parsed.order) {
+    const place = parsed.cues[id];
+    const time = guide.times[id];
+    const last = anchors.at(-1)!;
+    if (place === undefined || time === undefined || place <= last.place || place >= end || time <= last.time || time >= span.to) continue;
+    anchors.push({place, time});
+  }
+  if (anchors.length < 2) return undefined;
+  anchors.push({place: end, time: span.to});
+  return at.map((place) => {
+    // The two anchors around it: the last pair when it is at the end of the stretch.
+    const found = anchors.findIndex((_, i) => i + 1 < anchors.length && place < anchors[i + 1]!.place);
+    const k = found < 0 ? anchors.length - 2 : found;
+    const [a, b] = [anchors[k]!, anchors[k + 1]!];
+    return b.place <= a.place ? a.time : a.time + ((b.time - a.time) * (Math.min(place, b.place) - a.place)) / (b.place - a.place);
+  });
+}
+
+/**
  * When each word of `text` is written, if it is written as `spoken` says it over the stretch `span` (seconds of the
  * video): a word the voice says in the stretch at the start of that word, matched in order, and every other word
- * between those, as the module says. Never earlier than `span.from` or later than `span.to`, and never before the word
- * written before it.
+ * between those, as the module says; when the voice says none of them, by the cues of `guide` if there is one, and
+ * else spread evenly. Never earlier than `span.from` or later than `span.to`, and never before the word written
+ * before it.
  */
-export function writeAlong(text: string, spoken: readonly TimedWord[], span: {from: number; to: number}): TimedWriting[] {
+export function writeAlong(text: string, spoken: readonly TimedWord[], span: {from: number; to: number}, guide?: CueGuide): TimedWriting[] {
   const written = splitWords(text).map((word) => word.text);
   const to = Math.max(span.from, span.to);
   const said = spoken.filter((word) => word.start >= span.from - 1e-6 && word.start <= to + 1e-6);
@@ -54,8 +124,12 @@ export function writeAlong(text: string, spoken: readonly TimedWord[], span: {fr
   }
   const known = anchors.flatMap((at, index) => (at === undefined ? [] : [index]));
   const times: number[] = new Array<number>(written.length).fill(span.from);
-  if (known.length === 0) {
-    // None of it is said: spread over the stretch, the first word at its start.
+  const guided = known.length === 0 && guide ? byCues(written, guide, {from: span.from, to}) : undefined;
+  if (guided) {
+    // None of it is said: written by the cues around each word.
+    guided.forEach((at, index) => (times[index] = at));
+  } else if (known.length === 0) {
+    // None of it is said, and no cue to go by: spread over the stretch, the first word at its start.
     written.forEach((_, index) => (times[index] = span.from + ((to - span.from) * index) / Math.max(1, written.length)));
   } else {
     const first = known[0]!;
@@ -95,6 +169,6 @@ export function writeAlong(text: string, spoken: readonly TimedWord[], span: {fr
  */
 export function questionSpan(words: readonly TimedWord[]): {from: number; to: number} {
   if (words.length === 0) return {from: 0, to: 0};
-  const asked = words.findIndex((word) => /[?？]["'”’)]*$/u.test(word.text));
+  const asked = words.findIndex((word) => ASKS.test(word.text));
   return {from: words[0]!.start, to: words[asked < 0 ? words.length - 1 : asked]!.end};
 }

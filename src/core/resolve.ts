@@ -31,7 +31,7 @@ import type {
 } from './storyboard';
 import {splitWords} from './narration';
 import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTiming} from './timing';
-import {questionSpan, writeAlong, type TimedWriting} from './written';
+import {questionSpan, writeAlong, type CueGuide, type TimedWriting} from './written';
 
 /**
  * A step with its cue replaced by a frame number relative to the start of its scene.
@@ -576,6 +576,9 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   const scenes = storyboard.schemaVersion === 2 ? carriedOn(resolved) : resolved;
 
   const lastTiming = timing.scenes[timing.scenes.length - 1]!;
+  // The doctor's signature is written only on the prescription of a 3-minute Short: a 59-second Short's brand is
+  // handed on without it.
+  const {signature: _signature, ...look} = options.brand;
   const props: RenderProps = {
     topicId: storyboard.topicId,
     language: timing.language,
@@ -586,7 +589,7 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     scenes,
     voiceEndFrame: clamp(framesFromSeconds(lastTiming.end), 0, totalFrames - 1),
     captions: options.brand.burnCaptions ? buildCaptionPages(timing, totalFrames) : [],
-    brand: options.brand,
+    brand: look,
     audioSrc: options.audioSrc ?? null,
   };
   // The props of a 59-second Short are, key for key, what they were before there were formats: nothing downstream
@@ -595,6 +598,7 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   const caseNotes = caseNotesOf(storyboard, timing, scenes);
   return {
     ...props,
+    brand: options.brand,
     format: format.id,
     width: format.width,
     height: format.height,
@@ -628,18 +632,24 @@ export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scene
     const start = (scenes[index]!.from + scenes[index]!.speechStart) / FPS;
     return {from: words[0]?.start ?? start, to: words.at(-1)?.end ?? start};
   };
+  /**
+   * For a narration that says none of the written words (Hindi, Telugu): the scene's English narration and the cues
+   * the narration drawn says, by which the line is written instead (`CueGuide` in src/core/written.ts).
+   */
+  const guideOf = (index: number, upTo: CueGuide['upTo']): CueGuide | undefined =>
+    timing.language === 'en' ? undefined : {source: storyboard.scenes[index]!.narration.en, times: timing.scenes[index]!.cueTimes, upTo};
   const question = storyboard.hook;
   const hook = at('hook');
   if (question !== undefined && hook >= 0) {
     // Written as the hook asks it, and on until "Here's how." ends the hook.
     const words = timing.scenes[hook]!.words;
-    notes.push({kind: 'question', size: 'headline', from: scenes[hook]!.from, to: scenes[hook]!.from + scenes[hook]!.speechEnd, words: inFrames(writeAlong(question, words, questionSpan(words)))});
+    notes.push({kind: 'question', size: 'headline', from: scenes[hook]!.from, to: scenes[hook]!.from + scenes[hook]!.speechEnd, words: inFrames(writeAlong(question, words, questionSpan(words), guideOf(hook, 'question')))});
   }
   const why = at('why');
   const recap = at('recap');
   let asked: CaseNote | null = null;
   if (question !== undefined && why >= 0) {
-    asked = {kind: 'question', size: 'asked', from: scenes[why]!.from, to: end(why), words: inFrames(writeAlong(question, timing.scenes[why]!.words, spokenSpan(why)))};
+    asked = {kind: 'question', size: 'asked', from: scenes[why]!.from, to: end(why), words: inFrames(writeAlong(question, timing.scenes[why]!.words, spokenSpan(why), guideOf(why, 'all')))};
     notes.push(asked);
   }
   const lines = recap >= 0 ? stripNotes(recap) : [];

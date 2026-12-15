@@ -3,7 +3,7 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
 import {sectionTitle, sectionsOf} from '../core/sections';
-import {caseNoteAt, casePlan, caseZoomAt, type CasePlan} from './chrome/caseNote';
+import {caseNoteAt, casePlan, caseZoomAt, stripsWritten, type CasePlan} from './chrome/caseNote';
 import {subscribeBox, subscribeWindows} from './chrome/Subscribe';
 import {END_CARD_DELAY} from './chrome/EndCard';
 import {HOOK_FRAMES} from './chrome/Hook';
@@ -145,19 +145,18 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   );
 };
 
-/** How the scenes are stepped back at `frame` to make room for a case note: scaled about the foot of the strip under the stage. */
-const steppedBack = (plan: CasePlan, frame: number): React.CSSProperties => ({
-  transform: `scale(${caseZoomAt(plan, frame).toFixed(4)})`,
-  transformOrigin: `${plan.origin.x}px ${plan.origin.y}px`,
-});
+/**
+ * How the scenes are stepped back at `frame` to make room for a case note: scaled about the foot of the strip under
+ * the stage, then moved down (`caseZoomAt`).
+ */
+const steppedBack = (plan: CasePlan, frame: number): React.CSSProperties => {
+  const {scale, drop} = caseZoomAt(plan, frame);
+  return {transform: `translateY(${drop.toFixed(2)}px) scale(${scale.toFixed(4)})`, transformOrigin: `${plan.origin.x}px ${plan.origin.y}px`};
+};
 
 /** The scenes whose notes a case note writes, as stretches of the strip under the stage that their notes leave free. */
 function writtenStrips(plan: CasePlan, scenes: RenderProps['scenes']): Array<[number, number]> {
-  const sceneAt = (frame: number) => scenes.find((scene) => scene.from <= frame && frame < scene.from + scene.durationInFrames);
-  return plan.notes.flatMap(({note}) => {
-    const scene = sceneAt(note.kind === 'next' ? note.from : (note.rx?.from ?? -1));
-    return scene ? [[scene.from, scene.from + scene.durationInFrames] as [number, number]] : [];
-  });
+  return [...stripsWritten(plan.notes, scenes)].map((index) => [scenes[index]!.from, scenes[index]!.from + scenes[index]!.durationInFrames] as [number, number]);
 }
 
 /** The case notes on the board at this frame, each drawn by the design in use. */

@@ -30,7 +30,8 @@ import {ESTIMATED_PAUSE_S, playedPace} from '../core/timing';
 import {SHORT3_RULES, narrationCharsAt, outroClose, outroLine} from '../core/validate';
 import {RX_LINES_MOST} from '../core/written';
 import {QUESTION_SIZE, RX_LINE_SIZE} from '../video/chrome/caseNote';
-import {CASE_STEP_BACK_LEAST} from '../video/lint';
+import {CASE_TEXT_LEAST} from '../video/lint';
+import {TYPE} from '../video/theme';
 
 type Json = Record<string, unknown>;
 const json = (schema: z.ZodType): Json => z.toJSONSchema(schema) as Json;
@@ -656,10 +657,10 @@ Every 3-minute Short writes its case by hand on a sticky note at the top of the 
 |---|---|
 | The hook | The written hook line, large, word by word as the voice says each word, from the first frame until "Here's how." ends the hook |
 | The why scene | The same question, smaller, written again as the why scene asks it back |
-| The recap | The note grows under the question into a prescription: "Rx", a line for each note of the recap with a green tick, the doctor's signature (\`brand.signature\` in \`config/channel.json\`, or the spoken name), and a green tick after the question. It then stands still about two seconds, into the next scene |
+| The recap | The note grows under the question into a prescription, a line at a time: "Rx", a line for each note of the recap with a green tick, the doctor's signature (\`brand.signature\` in \`config/channel.json\`, or the spoken name), and a green tick after the question. Once complete it stands still about two seconds, through the end of the recap and into the next scene when it is completed late |
 | The next scene | A new note: "NEXT CASE" stamped on it, and the next scene's note written under it word by word as the question is said, up over the outro's subscribe card when the stage leaves it room |
 
-A written word goes up as the voice says the same word; a word the voice does not say goes between the words around it that it does, and a line the voice says none of (an English line over a Hindi or Telugu narration) is spread over its stretch. The note never covers the picture: while it is up, the whole picture steps back, scaled down towards the foot of the stage just far enough to clear it, and steps forward once it has gone. The layout checks say when a question would be written under ${QUESTION_SIZE.least} px, a line of the prescription under ${RX_LINE_SIZE.least} px, or the picture stepped back under ${Math.round(CASE_STEP_BACK_LEAST * 100)}% of its size: shorten what is written on the note.
+A written word goes up as the voice says the same word; a word the voice does not say goes between the words around it that it does. A line the voice says none of (an English line over a Hindi or Telugu narration) is written by the scene's cue markers, which every language marks at the same words: each word as far between the two cues around it as the English narration says it there. So mark the hook's cues in every language at the words that mean the same, and put one inside the question. The note never covers the picture: while it is up, the whole picture steps back just far enough to clear it, and no further, stop by stop as the prescription grows: first moved down into the strip under the stage when nothing is written there, then scaled down towards the foot of the strip. It steps forward once the note has gone. The layout checks say when a question would be written under ${QUESTION_SIZE.least} px, a line of the prescription under ${RX_LINE_SIZE.least} px, or the picture stepped back so far that its smallest words (${TYPE.small} px) would be drawn under ${CASE_TEXT_LEAST} px: shorten what is written on the note, or write fewer lines on the prescription. Cue the recap's last note early enough that the prescription is complete about two seconds before the recap ends: it then stands still over the recap's own last words, and leaves the next scene's opening to the next case.
 
 ## 9. What \`validate --format short3\` checks
 
