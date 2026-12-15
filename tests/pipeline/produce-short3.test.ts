@@ -107,7 +107,7 @@ describe('where the storyboards of a format are kept', () => {
     expect(published(longStoryboard(), 'en')).toBe(false);
     // So what the estimate finds in the 3-minute narration is an error, as for any narration still to be voiced.
     const tooLong = longStoryboard();
-    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(3)}`;
+    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(4)}`;
     const inspection = inspectStoryboard(tooLong, ['en'], {format: 'short3'});
     expect(inspection.ok).toBe(false);
     // Too many characters, and, since the words added cue no step, a picture that stands while they are said.
@@ -188,7 +188,7 @@ describe('a 3-minute Short handed over', () => {
 
   it('makes what the estimate finds warnings, as for any narration voiced already', () => {
     const tooLong = longStoryboard();
-    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(3)}`;
+    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(4)}`;
     expect(inspectStoryboard(tooLong, ['en'], {format: 'short3'}).ok).toBe(false);
     handOver(post(spokenFingerprint(tooLong, 'en')));
     const voiced = inspectStoryboard(tooLong, ['en'], {format: 'short3'});

@@ -43,9 +43,9 @@ const TOPIC_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
  * content/lessons.json lists the days in order. Since 14 December a day is one concept: video 1 explains it, video 2
  * its network layer, video 3 its hardware layer. A day may name a topic whose storyboard is not written yet: its place,
  * and so its episode number, is kept for it, the hook of the episode after it is held to no question left open
- * (`channelPreviousNext` in src/pipeline/inspect.ts), and `lesson` refuses that day until it is written. The outro of
- * a day's last video names the next day by its `title` ("Next lesson: [title]."), and every other outro the next video
- * (`channelComesNext`).
+ * (`channelPreviousNext` in src/pipeline/inspect.ts), and `lesson` refuses that day until it is written. Every outro
+ * names the next video, "Watch the next video: [the next topic].", and that of a day's last video names the next day by
+ * its `title` (`channelComesNext`).
  */
 export const lessonSchema = z.strictObject({
   id: z.string().regex(TOPIC_ID),

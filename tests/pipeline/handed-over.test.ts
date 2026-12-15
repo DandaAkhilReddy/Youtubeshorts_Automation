@@ -6,8 +6,11 @@
  * a remake. One spoken word changed makes a narration a new one, held to every rule of the template as an error. Their
  * YouTube text, which no take says, names the channel Dr. Punch; their narration keeps the name they were voiced with.
  * Video 1 is both: the owner had its ending remade to lead into video 2, so both versions handed over are fixtures, and
- * the video in content/shorts3 is a new narration, held to every rule of the series with nothing to say.
- * The checks read the committed posts and lessons, and the owner's series as a caller names it.
+ * the video in content/shorts3, handed over on 15 December, says the words of its own post: the line and the ending of
+ * 15 December ("Watch the next video:", an ending heard for 13 s or more), which came after it, find only warnings in
+ * it, and would be errors for a new narration. A delivery tag added to any of them changes what the voice is sent, not
+ * the words: the narration stays voiced. The checks read the committed posts and lessons, and the owner's series as a
+ * caller names it.
  */
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
@@ -15,14 +18,14 @@ import type {SpokenBrand} from '../../src/core/brand';
 import {parseNarration} from '../../src/core/narration';
 import {storyboardV2Schema, type SceneRole, type StoryboardV2} from '../../src/core/storyboard';
 import {validateStoryboard} from '../../src/core/validate';
-import {channelComesNext, channelTempo, inspectStoryboard, spokenFingerprint} from '../../src/pipeline/inspect';
+import {channelComesNext, channelTempo, inspectStoryboard, narrationFingerprint, publishedNarrations, spokenFingerprint} from '../../src/pipeline/inspect';
 import {handedOverSpoken, loadManualPosts} from '../../src/pipeline/topics';
 import {lintStoryboard} from '../../src/video/lint';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 
 const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
-/** The pace of the owner's English voice, as config/channel.json has it. */
-const PACE = 0.9;
+/** The pace of the owner's English voice as recorded, as config/channel.json has it. */
+const PACE = 0.94;
 /** The channel's name before 14 December, written or said ("Dr. AgentChains", "Doctor Agent Chains"), and the owner's: never its web address. */
 const OLD_NAME = /agent ?chains(?!\.ai)|akhil ?reddy ?danda/i;
 /** What the series' ending finds in an outro voiced before it: "Next episode:" or "Next lesson:", and the name the channel had then. */
@@ -125,25 +128,29 @@ describe('video 1, remade on the template of 14 December', () => {
     for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /counts the parts/, /names a part/, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/]) {
       expect(said.filter((message) => rule.test(message)), String(rule)).toEqual([]);
     }
-    // Its outro, "Next episode: host, client, server. Subscribe to ... to follow the series.", each rule once.
+    // Its outro, "Next episode: host, client, server. Subscribe to ... to follow the series.", each rule once, and its
+    // words a little short of the line's window.
     const outro = `scenes[${remade().scenes.findIndex((scene) => scene.role === 'outro')}].narration.en`;
     expect(inspection.issues.filter((issue) => issue.path === outro).map((issue) => `${issue.level}: ${issue.message}`)).toEqual([
       expect.stringMatching(/^warning: the outro opens with "Next episode: host, client, server\."; .* It is voiced already/),
-      expect.stringMatching(/^warning: the outro says "Next episode: host, client, server\.": .* It is voiced already/),
+      expect.stringMatching(/^warning: the outro says "Next episode: host, client, server\."; the series says "Watch the next video: \[the next topic\]\." It is voiced already/),
       expect.stringMatching(/^warning: the outro does not say "Subscribe to Doctor Punch"\. .* It is voiced already/),
+      expect.stringMatching(/^warning: the outro is spoken in 6\.1s .* It is voiced already/),
     ]);
     // One word of it changed is a new narration, held to the ending as errors.
     const board = remade();
     const at = board.scenes.findIndex((scene) => scene.role === 'outro');
     board.scenes[at]!.narration.en = board.scenes[at]!.narration.en.replace('host, client, server', 'host, client, servers');
-    expect(inspect(board).issues.filter((issue) => issue.path === outro).map((issue) => issue.level)).toEqual(['error', 'error', 'error']);
+    expect(inspect(board).issues.filter((issue) => issue.path === outro).map((issue) => issue.level)).toEqual(['error', 'error', 'error', 'warning']);
   }, 60_000);
 });
 
 describe('video 1, its ending remade to lead into video 2', () => {
   const NEXT = 'Order forty two came back in two seconds. Where did those seconds go?';
-  /** The tempo the owner's English voice is played at (config/channel.json): 10% faster than recorded, pitch kept. */
-  const TEMPO = 1.1;
+  /** The tempo the owner's English voice teaches at (config/channel.json): a twentieth faster than recorded, pitch kept. */
+  const TEMPO = 1.05;
+  /** The tempo its ending is played at: as recorded. */
+  const ENDING_TEMPO = 1;
   /**
    * The one older step that changed: the "yes" You sends in the consent scene no longer ends on a tick, because at the
    * recorded voice's timing the tick sat under "find_order 42" as that message left the Chat App.
@@ -166,8 +173,18 @@ describe('video 1, its ending remade to lead into video 2', () => {
   const video1 = (): StoryboardV2 => parse(VIDEO_1);
   const sceneOf = (board: StoryboardV2, role: SceneRole) => board.scenes.find((scene) => scene.role === role)!;
   const pathOf = (board: StoryboardV2, role: SceneRole): string => `scenes[${board.scenes.findIndex((scene) => scene.role === role)}].narration.en`;
-  /** What validating video 1 finds, held to the series at a pace, as the first episode and with what the plan has next. */
-  const validated = (input: unknown, pace: number) => validateStoryboard(input, {format: 'short3', pace: () => pace, voiceTempo: () => TEMPO, series: SERIES, previousNext: () => undefined, comesNext: channelComesNext()});
+  /** What validating video 1 finds, held to the series at a pace, as the first episode and with what the plan has next: as a new narration unless told it is voiced. */
+  const validated = (input: unknown, pace: number, voiced = false) =>
+    validateStoryboard(input, {
+      format: 'short3',
+      pace: () => pace,
+      voiceTempo: () => TEMPO,
+      endingTempo: () => ENDING_TEMPO,
+      voiced: () => voiced,
+      series: SERIES,
+      previousNext: () => undefined,
+      comesNext: channelComesNext(),
+    });
 
   it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went, and the four sentences three scenes gained for the faster voice', () => {
     const {scenes, ...rest} = video1();
@@ -257,23 +274,58 @@ describe('video 1, its ending remade to lead into video 2', () => {
     expect(before.map((post) => post.spokenSha256)).not.toContain(spoken);
   });
 
-  it("passes every rule of the series with no finding at all, at the rate of English and at the owner's pace, as the first episode and with what the plan has next, and lays out with nothing to say, on a stage as short as the cast's too", () => {
+  it("is voiced as handed over on 15 December, and stays voiced with delivery tags added: its post records its words, which a tag changes none of", () => {
+    const post = loadManualPosts().find((each) => each.topicId === 'what-is-mcp' && each.format === 'short3' && each.date === '2026-12-15');
+    expect(post?.spokenSha256).toBe('b96101ac003989b2ec73943540a604b616b589af65db83ce5524fff4674a501e');
+    // A narration without tags gives the fingerprint it always gave: the one its post records.
+    expect(spokenFingerprint(video1(), 'en')).toBe(post!.spokenSha256);
+    expect(publishedNarrations()(video1(), 'en')).toBe(true);
+    // Its ending read as the standard ending reads it: the same words, so the same fingerprint, and still voiced. What is
+    // sent to the voice is not the same, so its take, and the fingerprint of the narration as written, are new.
+    const tagged = video1();
+    const next = sceneOf(tagged, 'next');
+    const outro = sceneOf(tagged, 'outro');
+    next.narration.en = `[thoughtful] ${next.narration.en.replace('{go}', '[pause] {go}')} [long pause]`;
+    outro.narration.en = `[curious] ${outro.narration.en.replace('Next video:', '[pause] Next video:').replace('Subscribe', '[warmly] Subscribe')}`;
+    expect(parseNarration(next.narration.en).tags.map((tag) => tag.name)).toEqual(['thoughtful', 'pause', 'long pause']);
+    expect(sceneSays(tagged, 'next')).toBe(NEXT);
+    expect(sceneSays(tagged, 'outro')).toBe(OUTRO);
+    expect(spokenFingerprint(tagged, 'en')).toBe(post!.spokenSha256);
+    expect(publishedNarrations()(tagged, 'en')).toBe(true);
+    expect(narrationFingerprint(tagged, 'en')).not.toBe(narrationFingerprint(video1(), 'en'));
+    // A word changed is a new narration, tags or not.
+    const reworded = video1();
+    sceneOf(reworded, 'outro').narration.en = sceneOf(reworded, 'outro').narration.en.replace('where the seconds go', 'where the seconds went');
+    expect(publishedNarrations()(reworded, 'en')).toBe(false);
+  });
+
+  it("is held to the line and the ending of 15 December, which came after it: warnings as it is voiced, errors for a new narration, at the rate of English and at the owner's pace, and lays out with nothing to say, on a stage as short as the cast's too", () => {
     // The first video of the MCP day: no episode before it, and the day's next video after it.
     expect(channelComesNext()(video1())).toEqual({kind: 'video'});
-    // Paces as heard: the rate of English, and the owner's voice recorded at 0.9 and played at its tempo of 1.1.
+    const outro = pathOf(video1(), 'outro');
+    const next = pathOf(video1(), 'next');
+    // Paces as heard: the rate of English, and the owner's voice recorded at 0.94 and played at its tempo of 1.05.
     for (const pace of [1, Number((PACE * TEMPO).toFixed(6))]) {
-      const result = validated(raw(), pace);
-      expect(result.issues, `pace ${pace}`).toEqual([]);
-      expect(result.ok).toBe(true);
-      const board = result.storyboard!;
+      for (const voiced of [false, true]) {
+        const result = validated(raw(), pace, voiced);
+        const at = `pace ${pace}, ${voiced ? 'voiced' : 'new'}`;
+        expect(result.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`), at).toEqual([
+          `${voiced ? 'warning' : 'error'} ${outro}: the outro says "Next video: where the seconds go."; the series says "Watch the next video: [the next topic]."${voiced ? ' It is voiced already, as it was handed over: this matters only if the narration is written again.' : ''}`,
+          expect.stringMatching(new RegExp(`^warning ${next.replace(/[[\]]/gu, '\\$&')}: the ending, the next scene and the outro, is heard for 1[01]\\.\\ds `)),
+        ]);
+        expect(result.ok, at).toBe(voiced);
+      }
+      const board = validated(raw(), pace, true).storyboard!;
       for (const tempo of [undefined, channelTempo(board)]) {
         const at = `pace ${pace}, ${tempo ? "the channel's tempo" : 'the steady tempo'}`;
         for (const stage of [STAGE, CAST_STAGE]) expect(lintStoryboard(board, {stage, pace: () => pace, ...(tempo ? {tempo} : {})}), `${at}, a ${stage.height} px stage`).toEqual([]);
         expect(lintStoryboard(board, {stage: STAGE_WITH_CAPTIONS, pace: () => pace, ...(tempo ? {tempo} : {})}).filter((issue) => issue.level === 'error'), at).toEqual([]);
       }
     }
-    // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records.
-    expect(inspectStoryboard(raw(), ['en'], {format: 'short3'}).issues).toEqual([]);
+    // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records, which count it as voiced.
+    const inspection = inspectStoryboard(raw(), ['en'], {format: 'short3'});
+    expect(inspection.ok).toBe(true);
+    expect(inspection.issues.map((issue) => `${issue.level} ${issue.path}`)).toEqual([`warning ${outro}`, `warning ${next}`]);
   }, 60_000);
 
   it('is refused with an ending that does not lead into video 2: the outro it was handed over with, or a next scene that asks nothing', () => {
@@ -286,7 +338,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
       const errors = result.issues.filter((issue) => issue.path === outro && issue.level === 'error').map((issue) => issue.message);
       expect(errors, `pace ${pace}`).toEqual([
         expect.stringMatching(/^the outro opens with "Next episode: host, client, server\."/),
-        'the outro says "Next episode: host, client, server.": the series names the next video, "Next video: [the next topic]."',
+        'the outro says "Next episode: host, client, server."; the series says "Watch the next video: [the next topic]."',
         expect.stringMatching(/^the outro does not say "Subscribe to Doctor Punch"\. /),
       ]);
     }
@@ -297,7 +349,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
     const next = sceneOf(statement, 'next');
     next.narration.en = next.narration.en.replace(/\?([^?]*)$/u, '.$1');
     expect(sceneSays(statement, 'next')).toBe(NEXT.replace(/\?$/u, '.'));
-    expect(validated(statement, PACE).issues.filter((issue) => issue.path === pathOf(statement, 'next')).map((issue) => issue.message)).toEqual([
+    expect(validated(statement, Number((PACE * TEMPO).toFixed(6))).issues.filter((issue) => issue.path === pathOf(statement, 'next') && issue.level === 'error').map((issue) => issue.message)).toEqual([
       expect.stringMatching(/^the next scene does not end on a question mark/),
     ]);
     expect(inspectStoryboard(statement, ['en'], {format: 'short3'}).ok).toBe(false);

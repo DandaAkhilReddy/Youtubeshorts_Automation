@@ -6,14 +6,16 @@
  * It is a chapter of its own, not a part of `storyboardGuide()`: that text is also the prompt the 59-second
  * storyboards are written from, and stays as it is. Everything a version 2 storyboard shares with version 1 (cue
  * markers, the four pictures, the layout rules, the language rules, the YouTube text) is said there and only
- * pointed at here. The template it gives is the owner's of 14 December 2026, and video 1 remade on it
- * (tests/fixtures/shorts3/the-template.json) is its model, quoted scene by scene. The numbers come from the template's
- * rules and the schemas, so they cannot drift from them.
+ * pointed at here. The template it gives is the owner's of 14 December 2026, with the delivery of 15 December (the
+ * voice's delivery tags, the ending heard as recorded, and "Watch the next video"), and video 1 remade on it
+ * (tests/fixtures/shorts3/the-template.json) is its model, quoted scene by scene, its tags and all. The numbers come
+ * from the template's rules and the schemas, so they cannot drift from them.
  */
 import {z} from 'zod';
 import type {SpokenBrand} from '../core/brand';
 import {FORMATS} from '../core/format';
 import {LANGUAGE_INFO} from '../core/languages';
+import {DELIVERY_TAGS, DELIVERY_TAG_NAMES, codePointLength, parseNarration, tagPauses} from '../core/narration';
 import {
   SCENE_ROLES,
   VISUAL_V2_TYPES,
@@ -26,8 +28,8 @@ import {
   type SceneRole,
   type SceneV2,
 } from '../core/storyboard';
-import {ESTIMATED_PAUSE_S, playedPace} from '../core/timing';
-import {SHORT3_RULES, narrationCharsAt, outroClose, outroLine} from '../core/validate';
+import {ESTIMATED_PAUSE_S, endingPace, pacingAt, playedPace, teachingPace, type Pacing} from '../core/timing';
+import {SHORT3_RULES, TAG_RULES, narrationCharsAt, outroClose, outroLine, outroNext} from '../core/validate';
 
 type Json = Record<string, unknown>;
 const json = (schema: z.ZodType): Json => z.toJSONSchema(schema) as Json;
@@ -40,12 +42,17 @@ const num = (value: unknown, what: string): number => {
 
 /**
  * The voice the 3-minute budget is written for, as config/channel.json has the channel's English voice: it speaks at
- * nine tenths of the language's rate as recorded (`pace`), and is played a tenth faster (`tempo`), its pitch kept.
+ * 0.94 of the language's rate as recorded (`pace`, as `yts pace` measured it on 15 December 2026), is played five
+ * percent faster while it teaches (`tempo`), its pitch kept, and plays its ending, the next scene and the outro, as it
+ * was recorded (`endingTempo`): the owner's "voice D".
  */
-export const GUIDE3_VOICE = {pace: 0.9, tempo: 1.1} as const;
+export const GUIDE3_VOICE = {pace: 0.94, tempo: 1.05, endingTempo: 1} as const;
 
-/** The pace the 3-minute budget is written for: that voice as it is heard, its pace times its tempo (0.99). */
+/** The pace the 3-minute budget is written for: that voice as it is heard while it teaches, its pace times its tempo (0.987). */
 export const GUIDE3_PACE = playedPace(GUIDE3_VOICE.pace, GUIDE3_VOICE.tempo);
+
+/** How that voice is heard, scene by scene: at `GUIDE3_PACE` while it teaches, and in the ending at its pace as recorded (0.94). */
+export const GUIDE3_PACING: Pacing = pacingAt(GUIDE3_PACE, GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
 
 /**
  * The hook of video 1 remade (tests/fixtures/shorts3/the-template.json): the question built on its words, a step on
@@ -81,7 +88,7 @@ export const GUIDE3_HOOK: SceneV2 = {
     ],
     build: true,
   },
-  narration: {en: "{can}Can an AI that only {writes}writes words {find}find a real order in a {db}real database? {want}Want to know how? {here}Here's how."},
+  narration: {en: "[curious] {can}Can an AI that only {writes}writes words {find}find a real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how."},
 };
 
 /** The recap of video 1 remade: the story's picture, carried over from the why scene, with the running example sent along the whole path once. */
@@ -112,7 +119,7 @@ export const GUIDE3_RECAP: SceneV2 = {
       {at: 'mcp', do: 'note', text: 'MCP: one shared plug', color: 'cyan'},
     ],
   },
-  narration: {en: '{wrote}It wrote one short request. {carried}Your app carried it to a server, {found}and the server found the order. {once}One server per system, built once, {every}for every app. {mcp}That shared plug is MCP.'},
+  narration: {en: '[calm] {wrote}It wrote one short request. {carried}Your app carried it to a server, {found}and the server found the order. {once}One server per system, built once, {every}for every app. {mcp}That shared plug is MCP.'},
 };
 
 /**
@@ -198,30 +205,31 @@ export const GUIDE3_CHANNEL = {
 
 /**
  * Video 1 remade on the template (tests/fixtures/shorts3/the-template.json), scene by scene: what each scene does and
- * what it says, with its cue markers left out. tests/llm/guide3.test.ts holds every line to the storyboard.
+ * what it says, with its cue markers left out and its delivery tags in, as the voice is sent it (`request` in
+ * src/core/narration.ts). tests/llm/guide3.test.ts holds every line to the storyboard.
  */
 export const GUIDE3_FLOW: ReadonlyArray<{id: string; role: SceneRole; does: string; says: string}> = [
-  {id: 'hook', role: 'hook', does: 'The question, then the hook line', says: "Can an AI that only writes words find a real order in a real database? Want to know how? Here's how."},
+  {id: 'hook', role: 'hook', does: 'The question, then the hook line', says: "[curious] Can an AI that only writes words find a real order in a real database? [pause] Want to know how? Here's how."},
   {id: 'model', role: 'teach', does: 'The limit, in plain words, with a gloss for the first new word', says: 'Inside every AI chat app is a model, the AI that writes the replies. It reads and writes text.'},
   {id: 'shop', role: 'teach', does: 'The running example, anchored once: who, what, one concrete value', says: "Say you run an online shop. Its orders sit in a database, like order number forty two. The model can't reach them."},
   {id: 'connector', role: 'teach', does: 'The obvious way: the fix a person would try first', says: 'So someone writes a connector, custom code from this app to this database. Your files, and your code on GitHub, need two more.'},
   {id: 'pileup', role: 'teach', does: 'What it costs, counted on the board', says: 'Now add a second AI app, one that helps you write code. It needs three connectors of its own. Two apps, three systems: six connectors.'},
-  {id: 'fix', role: 'teach', does: 'The turn: a question in the viewer\'s words, and one everyday comparison', says: 'So how do you stop rewriting the same code? Phones had all kinds of chargers, until USB-C gave them one shared plug.'},
+  {id: 'fix', role: 'teach', does: 'The turn: a question in the viewer\'s words, and one everyday comparison', says: '[curious] So how do you stop rewriting the same code? Phones had all kinds of chargers, until USB-C gave them one shared plug.'},
   {id: 'server', role: 'teach', does: 'The fix, shown before it is named', says: 'AI apps got the same idea. One small program sits next to your database: a server. Every AI app plugs into it the same way.'},
   {id: 'ask', role: 'subscribe', does: 'The subscribe line, right after the first payoff', says: 'If this is helping, tap subscribe.'},
   {id: 'three', role: 'teach', does: 'The fix at full size', says: 'Do the same for your files and for GitHub. Three servers, each built once, for every app.'},
-  {id: 'name', role: 'teach', does: 'Its name, with a gloss, and the comparison once more', says: 'That shared way of plugging in is called a protocol. This one is MCP, the Model Context Protocol: a USB-C port for AI apps.'},
+  {id: 'name', role: 'teach', does: 'Its name, with a gloss, and the comparison once more', says: 'That shared way of plugging in is called a protocol. [pause] This one is MCP, the Model Context Protocol: a USB-C port for AI apps.'},
   {id: 'swap', role: 'teach', does: 'Why it matters', says: 'Its rules are public, so any AI app can use them. Switch apps, and the same servers still work.'},
-  {id: 'rehook', role: 'teach', does: 'The re-hook: the hook\'s limit said again, and a new question', says: 'But the model only writes words. So how does it get your order? The server offers tools: actions the model can ask for, like find order.'},
+  {id: 'rehook', role: 'teach', does: 'The re-hook: the hook\'s limit said again, and a new question', says: 'But the model only writes words. [curious] So how does it get your order? The server offers tools: actions the model can ask for, like find order.'},
   {id: 'list', role: 'teach', does: 'Follow the example: one hop per sentence', says: 'First, your app asks the server which tools it has. Back comes a short description of each one.'},
   {id: 'tool', role: 'teach', does: 'One step closer: the panel of code', says: "Here's one, called find order. Its description tells the model when to use it. Its input is an order number."},
   {id: 'request', role: 'teach', does: 'The worked example: the value travels the picture', says: 'Now you ask: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It runs nothing. It only writes.'},
   {id: 'consent', role: 'teach', does: 'The next hop', says: 'Your app should check with you first. You say yes, and the app sends the request to the server.'},
-  {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: 'The server finds the order in the database and sends back the result. And your AI tells you: order forty two shipped yesterday.'},
-  {id: 'why', role: 'why', does: 'The hook, asked back', says: 'So how did an AI that only writes words find a real order?'},
-  {id: 'recap', role: 'recap', does: 'The answer, in plain sentences, with no numbers', says: 'It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP.'},
-  {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: 'Order forty two came back in seconds. But where did those seconds go?'},
-  {id: 'outro', role: 'outro', does: 'The ask, the next video, then subscribe', says: "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."},
+  {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: 'The server finds the order in the database and sends back the result. And your AI tells you: [pause] order forty two shipped yesterday.'},
+  {id: 'why', role: 'why', does: 'The hook, asked back', says: '[curious] So how did an AI that only writes words find a real order?'},
+  {id: 'recap', role: 'recap', does: 'The answer, in plain sentences, with no numbers', says: '[calm] It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP.'},
+  {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: '[thoughtful] Order forty two came back in seconds. [pause] But where did those seconds go? [long pause]'},
+  {id: 'outro', role: 'outro', does: 'The ask, the next video, then subscribe', says: "[curious] Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it."},
 ];
 
 /**
@@ -253,23 +261,31 @@ export const GUIDE3_HOOK_MIN_CHARS = 95;
 export const GUIDE3_SUBSCRIBE_AIM = {min: 50, max: 60} as const;
 
 /**
- * The topics the outro's line can name after "Next video:" and after "Next lesson:", and stay inside the window
- * `validate` holds it to at a voice's rate, in characters as it says them: from the fewest, as the outro's time is said
- * to a tenth of a second, to the most `validate` takes (`SHORT3_RULES.series.outroTopicChars`).
+ * The topics the outro's line can name after "Watch the next video:", the next lesson's title among them, and stay
+ * inside the window `validate` holds it to at a voice's rate, in characters as it says them: from the fewest, as the
+ * outro's time is said to a tenth of a second, to the most `validate` takes (`SHORT3_RULES.series.outroTopicChars`).
  */
-export function outroTopics(rate: number): Record<'video' | 'lesson', {least: number; most: number}> {
+export function outroTopics(rate: number): {least: number; most: number} {
   const {outroSeconds, outroTopicChars} = SHORT3_RULES.series;
-  const range = (kind: 'video' | 'lesson'): {least: number; most: number} => {
-    const without = Array.from(outroLine(GUIDE3_CHANNEL, `Next ${kind}: .`)).length;
-    return {least: Math.ceil((outroSeconds.min - 0.05) * rate) - without, most: outroTopicChars[kind]};
-  };
-  return {video: range('video'), lesson: range('lesson')};
+  const without = Array.from(outroLine(GUIDE3_CHANNEL, outroNext(''))).length;
+  return {least: Math.ceil((outroSeconds.min - 0.05) * rate) - without, most: outroTopicChars};
 }
 
-/** The lines of the series every video has in its place, by the role of the scene that says them: video 1's. */
+/** The lines of the series every video has in its place, by the role of the scene that says them: video 1's, with their tags. */
 export const GUIDE3_SERIES = Object.fromEntries(
   (['hook', 'subscribe', 'why', 'recap', 'next', 'outro'] as const).map((role) => [role, GUIDE3_FLOW.find((scene) => scene.role === role)!.says]),
 ) as Record<'hook' | 'subscribe' | 'why' | 'recap' | 'next' | 'outro', string>;
+
+/** What a line of video 1 says, its tags left out: what is spoken, and counted. */
+const spokenOf = (says: string): string => parseNarration(says).text;
+
+/**
+ * The standard ending of the series, the next scene and the outro, as the guide gives it to fill in (section 8.7): the
+ * cliffhanger read thoughtfully, a pause before the open question and a long one after it, then the outro, curious,
+ * with a pause after the ask, and the close said warmly. What a writer fills in is in angle brackets, apart from the
+ * tags in square ones.
+ */
+export const GUIDE3_ENDING = `[thoughtful] <the cliffhanger>. [pause] <the open question>? [long pause] [curious] ${GUIDE3_CHANNEL.outroAsk} [pause] ${outroNext('<the next topic>')} [warmly] ${outroClose(GUIDE3_CHANNEL.spokenName)}`;
 
 const block = (value: unknown): string => ['```json', JSON.stringify(value, null, 2), '```'].join('\n');
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
@@ -278,57 +294,82 @@ const tenths = (seconds: number): string => `${Math.floor(seconds / 60)}:${(seco
 const shown = (seconds: number): string => clock(Math.floor(Math.round(seconds * 10) / 10));
 
 /** The beats of video 1, each with when it starts and ends by video 1's estimate, and its scenes. */
-function video1Beats(rate: number): Array<(typeof GUIDE3_BEATS)[number] & {start: number; end: number}> {
-  const {scenes} = video1Estimate(rate);
+function video1Beats(pacing: Pacing): Array<(typeof GUIDE3_BEATS)[number] & {start: number; end: number}> {
+  const {scenes} = video1Estimate(pacing);
   const at = (id: string): {start: number; end: number} => scenes[GUIDE3_FLOW.findIndex((scene) => scene.id === id)]!;
   return GUIDE3_BEATS.map((beat) => ({...beat, start: at(beat.ids[0]!).start, end: at(beat.ids.at(-1)!).end}));
 }
 
 /**
- * Video 1 as the budget estimates it: its spoken characters, its length, when its subscribe line and its first teaching
- * sentence start, and each scene's characters, start and end, in the order of `GUIDE3_FLOW`.
+ * Video 1 as the budget estimates it, heard at `pacing` (src/core/timing.ts): each scene at the pace it is heard at, its
+ * ending at the ending's, with the pauses of its pause tags. Its spoken characters, its length, when its subscribe line
+ * and its first teaching sentence start, when its ending starts, and each scene's characters, start and end, in the
+ * order of `GUIDE3_FLOW`.
  */
-export function video1Estimate(rate: number): {
+export function video1Estimate(pacing: Pacing): {
   characters: number;
   seconds: number;
   subscribe: number;
   firstTeach: number;
   question: number;
+  ending: number;
   scenes: Array<{characters: number; start: number; end: number}>;
 } {
   const format = FORMATS.short3;
-  const lengths = GUIDE3_FLOW.map((scene) => Array.from(scene.says).length);
-  const startOf = (index: number): number => format.leadInSeconds + lengths.slice(0, index).reduce((sum, length) => sum + length / rate + ESTIMATED_PAUSE_S, 0);
-  const characters = lengths.reduce((sum, length) => sum + length, 0);
-  const question = GUIDE3_FLOW[0]!.says.indexOf('?') + 1;
+  const from = GUIDE3_FLOW.findIndex((scene) => scene.role === 'next');
+  const rateAt = (index: number): number => LANGUAGE_INFO.en.charsPerSecond * (index >= from ? endingPace(pacing) : teachingPace(pacing));
+  // As the estimate lays a take out: the pauses before a scene's first word and after its last in the gaps, the rest in its speech.
+  let cursor = 0;
+  const timed = GUIDE3_FLOW.map((scene, index) => {
+    const parsed = parseNarration(scene.says);
+    const characters = codePointLength(parsed.text);
+    const {before, within, after} = tagPauses(parsed);
+    if (index > 0) cursor += before;
+    const start = cursor;
+    const end = start + characters / rateAt(index) + within;
+    cursor = end + after + ESTIMATED_PAUSE_S;
+    return {characters, start: format.leadInSeconds + start, end: format.leadInSeconds + end};
+  });
+  const hook = parseNarration(GUIDE3_FLOW[0]!.says);
+  const question = codePointLength(hook.text.slice(0, hook.text.indexOf('?') + 1));
   return {
-    characters,
-    seconds: startOf(lengths.length - 1) + lengths.at(-1)! / rate + format.tailSeconds,
-    subscribe: startOf(GUIDE3_FLOW.findIndex((scene) => scene.role === 'subscribe')),
-    firstTeach: startOf(1),
-    question: format.leadInSeconds + question / rate,
-    scenes: lengths.map((length, index) => ({characters: length, start: startOf(index), end: startOf(index) + length / rate})),
+    characters: timed.reduce((sum, scene) => sum + scene.characters, 0),
+    seconds: timed.at(-1)!.end + format.tailSeconds,
+    subscribe: timed[GUIDE3_FLOW.findIndex((scene) => scene.role === 'subscribe')]!.start,
+    firstTeach: timed[1]!.start,
+    question: format.leadInSeconds + question / rateAt(0),
+    ending: timed.at(-1)!.end - timed[from]!.start,
+    scenes: timed,
   };
 }
 
 export function short3Guide(): string {
   const format = FORMATS.short3;
   if (format.length.kind !== 'fitted') throw new Error('The 3-minute guide is written for a format that fits its narration');
-  const {narrationChars: asRecorded, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
-  const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds, outroTopicChars} = SHORT3_RULES.series;
-  // Everything a viewer lives through is timed at the voice as it is heard; the budget grows with its tempo.
+  const {budget, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
+  const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds, outroTopicChars, endingSeconds} = SHORT3_RULES.series;
+  // Everything a viewer lives through is timed at the voice as it is heard: teaching at its tempo, the ending at the
+  // ending's. The budget grows with both.
   const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
-  const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo);
+  const endingHeard = endingPace(GUIDE3_PACING);
+  const endingRate = LANGUAGE_INFO.en.charsPerSecond * endingHeard;
+  const asRecorded = narrationCharsAt(1);
+  const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
   // The outro's window bounds the series' line at the pace the voice records at, whatever its tempo.
   const recordedRate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_VOICE.pace;
   const topics = outroTopics(recordedRate);
-  /** The outro's window as heard at the voice's tempo, to a tenth of a second. */
-  const heard = (seconds: number): string => (Math.round((seconds / GUIDE3_VOICE.tempo) * 10) / 10).toFixed(1);
+  const pause = DELIVERY_TAGS.pause.pauseSeconds;
+  const longPause = DELIVERY_TAGS['long pause'].pauseSeconds;
   const at = (seconds: number): number => Math.round((seconds * rate) / 10) * 10;
   const hookMost = Math.floor(hookSeconds * rate);
+  /** The most characters of a hook with one [pause] in it, as video 1's has. */
+  const hookMostPaused = Math.floor((hookSeconds - pause) * rate);
   const {spokenName, hookLine, subscribeLine, outroAsk} = GUIDE3_CHANNEL;
   const close = outroClose(spokenName);
-  const estimate = video1Estimate(rate);
+  const estimate = video1Estimate(GUIDE3_PACING);
+  const tags = DELIVERY_TAG_NAMES.map((name) => `\`[${name}]\``).join(', ');
+  /** How many more [pause] tags fit at the top of the budget before the estimate's cap. */
+  const roomAtTop = Math.floor((maxEstimatedSeconds - budget.seconds.max) / pause);
   const aim = `aim for ${clock(GUIDE3_SUBSCRIBE_AIM.min)} to ${clock(GUIDE3_SUBSCRIBE_AIM.max)}`;
   /** What a beat's scenes are held to, after what it does. */
   const held: Readonly<Record<string, string>> = {
@@ -336,10 +377,10 @@ export function short3Guide(): string {
     Subscribe: `. It starts between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}; ${aim}, right after the fix is shown`,
     Why: `: ${whyChars.min} to ${whyChars.max} characters`,
     Recap: `: ${recapChars.min} to ${recapChars.max} characters`,
-    Next: `: ${nextChars.warning.min} to ${nextChars.warning.max} characters`,
-    Outro: `: spoken for ${outroSeconds.min} to ${outroSeconds.max} s as recorded, about ${heard(outroSeconds.min)} to ${heard(outroSeconds.max)} s as heard`,
+    Next: `: ${nextChars.warning.min} to ${nextChars.warning.max} characters, then a [long pause]; with the outro, heard for ${endingSeconds.warning} s or more`,
+    Outro: `: its words spoken for ${outroSeconds.min} to ${outroSeconds.max} s as recorded, which is how the ending is heard`,
   };
-  const beats = video1Beats(rate).map(
+  const beats = video1Beats(GUIDE3_PACING).map(
     (beat) => `| ${beat.beat} | ${beat.scenes} | ${shown(beat.start)} to ${shown(beat.end)}: ${beat.ids.map((id) => `\`${id}\``).join(', ')} | ${beat.does}${held[beat.beat] ?? ''} |`,
   );
 
@@ -358,11 +399,11 @@ export function short3Guide(): string {
 
 This is the chapter for a storyboard of **schemaVersion 2**: a ${format.name} of ${format.length.minSeconds} to ${format.length.maxSeconds} seconds, in \`content/shorts3/<topicId>.json\`. Read \`docs/STORYBOARD_GUIDE.md\` first. Everything it says about cue markers, the pictures \`diagram\`, \`sequence\`, \`ring\` and \`log\`, their layout rules, on-screen text, language, accuracy and the YouTube text holds here too. This chapter says only what is different. A 59-second storyboard (schemaVersion 1, \`content/storyboards\`) can use none of it.
 
-Every 3-minute Short follows one template, the owner's of 14 December 2026: **one question, asked in the hook, answered by the whole video, and never a plan read aloud.** Sections 3 to 8 are the template, for the writer of the narration and the author of the pictures alike; section 9 is what \`validate --format short3\` checks of it.
+Every 3-minute Short follows one template, the owner's of 14 December 2026: **one question, asked in the hook, answered by the whole video, and never a plan read aloud.** It is read as the owner chose on 15 December: with a few delivery tags that tell the voice how to say a line, and an ending heard slow and curious (section 8.7). Sections 3 to 8 are the template, for the writer of the narration and the author of the pictures alike; section 9 is what \`validate --format short3\` checks of it.
 
 The models:
 
-- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template. It validates with no error and no warning for a voice played as recorded, and its layout has nothing to say. Section 4 quotes it scene by scene. It was written before the voice was played faster: at ${narrationCharsAt(1).min.toLocaleString('en')} to ${narrationCharsAt(1).max.toLocaleString('en')} characters, the budget of a voice played as recorded, it is a little short for the voice as it is heard now (section 10), and a new video says about a tenth more.
+- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template, with its delivery tags. It validates with no error and no warning for a voice played as recorded, and its layout has nothing to say. Section 4 quotes it scene by scene. It was written for the voice as recorded: inside ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} characters, the budget of a voice played as recorded, it is a little short for the voice as it is heard now (section 10), and a new video says about a twentieth more.
 - \`tests/fixtures/shorts3/every-picture.json\` (every picture, no warning) and \`tests/fixtures/shorts3/load-balancing.json\`: models of the pictures and the budget. Both are older than the template, as are the three videos handed over on 13 December in \`content/shorts3\`: their agenda, their spoken part numbers and their counted recap are what the template removed.
 
 ## 1. What is different
@@ -461,7 +502,7 @@ One running example, one question, and a chain of fixes. Every idea arrives as t
 
 ### 3.4 Beat by beat
 
-When each beat comes and how many scenes it takes. The times are video 1's (section 4), as the budget estimates it at the voice's pace, for a video of about ${Math.round(estimate.seconds)} s; a longer or shorter video moves them with its length, and keeps their order and the windows \`validate\` holds.
+When each beat comes and how many scenes it takes. The times are video 1's (section 4), as the budget estimates it at the voice's pace, its ending as recorded and every pause of its tags included, for a video of about ${Math.round(estimate.seconds)} s; a longer or shorter video moves them with its length, and keeps their order and the windows \`validate\` holds.
 
 | Beat | Scenes | In video 1 | What it does |
 |---|---|---|---|
@@ -469,13 +510,13 @@ ${beats.join('\n')}
 
 ## 4. Video 1, scene by scene
 
-Video 1 remade, \`tests/fixtures/shorts3/the-template.json\`, follows the story above. Its parts are "Out of reach", "One plug for every app" and "Follow order 42"; its \`terms\` are model, connector, server, protocol, MCP and tool. With its cue markers left out it says, with each scene's spoken characters and when it starts by the estimate:
+Video 1 remade, \`tests/fixtures/shorts3/the-template.json\`, follows the story above. Its parts are "Out of reach", "One plug for every app" and "Follow order 42"; its \`terms\` are model, connector, server, protocol, MCP and tool. With its cue markers left out it says, its delivery tags in square brackets as the voice is sent them (section 8.7), with each scene's spoken characters, tags not counted, and when it starts by the estimate:
 
 | Scene | \`role\` | What it does | Narration | Characters | Starts |
 |---|---|---|---|---|---|
 ${GUIDE3_FLOW.map((scene, index) => `| \`${scene.id}\` | \`${scene.role}\` | ${scene.does} | ${scene.says} | ${estimate.scenes[index]!.characters} | ${tenths(estimate.scenes[index]!.start)} |`).join('\n')}
 
-At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken characters and about ${Math.round(estimate.seconds)} s. The question ends at about ${estimate.question.toFixed(1)} s, the first teaching sentence starts at about ${estimate.firstTeach.toFixed(1)} s, and the subscribe line at about ${tenths(estimate.subscribe)}.
+At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken characters and about ${Math.round(estimate.seconds)} s. The question ends at about ${estimate.question.toFixed(1)} s, the first teaching sentence starts at about ${estimate.firstTeach.toFixed(1)} s, the subscribe line at about ${tenths(estimate.subscribe)}, and its ending, the next scene and the outro, is heard for about ${estimate.ending.toFixed(1)} s.
 
 ## 5. The hook
 
@@ -517,7 +558,7 @@ It is said word for word after the question, in every video: a channel setting, 
 
 ### 5.5 The first ten seconds
 
-The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s at the voice's pace, so the first teaching sentence starts by 10 s, and enough for a question of twelve words or more. Video 1's is ${Array.from(GUIDE3_SERIES.hook).length}.
+The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s at the voice's pace, the pauses of its tags included, so the first teaching sentence starts by 10 s, and enough for a question of twelve words or more. With a [pause] before the hook line, as video 1's has, it is ${hookMostPaused} characters at most. Video 1's is ${codePointLength(spokenOf(GUIDE3_SERIES.hook))}.
 
 | By | Said | On screen |
 |---|---|---|
@@ -602,22 +643,20 @@ The channel's line, word for word, as its own scene among the teach scenes: "${s
 
 ### 8.4 The next scene
 
-The cliffhanger: what the running example just did, the twist the next video explains, and a short question the viewer now wants answered: ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters, ending on "?". Leave it open: the outro answers it only with "${outroAsk}" and the next video's name, and the next video's hook asks it back. Video 1: "${GUIDE3_SERIES.next}"
+The cliffhanger: what the running example just did, the twist the next video explains, and a short question the viewer now wants answered: ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters, ending on "?". Leave it open: the outro answers it only with "${outroAsk}" and the next video's name, and the next video's hook asks it back. Read it as the standard ending does (section 8.7): \`[thoughtful]\` on the cliffhanger, a \`[pause]\` before the open question, and a \`[long pause]\` after it, where the question hangs. Video 1: "${GUIDE3_SERIES.next}"
 
 ### 8.5 The outro
 
-The outro turns the open question into a promise, names the next video and asks to subscribe, the same way in every video:
+The outro turns the open question into a promise, names the next video and asks to subscribe, the same way in every video, in the owner's words of 15 December 2026:
 
 > **${outroLine(GUIDE3_CHANNEL)}**
 
-After the last video of a lesson it names the next lesson instead: "${outroLine(GUIDE3_CHANNEL, "Next lesson: [the next lesson's title].")}"
-
 - **"${outroAsk}"** (\`brand.outroAsk\`), word for word, right after the next scene's question: the viewer's silent yes, and the promise that the next video answers.
-- **"Next video: [the next topic]."** The topic of the video after this one in \`content/lessons.json\`, in a few plain words the viewer can repeat, at most ${outroTopicChars.video} characters: "where the seconds go", "inside the hardware". After the last video of a lesson, "Next lesson:" and the title of the next lesson in \`content/lessons.json\`, as it is written there, at most ${outroTopicChars.lesson} characters: "Next lesson:" is a character longer. \`validate\` holds the outro to that plan: "Next lesson:" and that title after the last video of a lesson, "Next video:" after any other. Never "Next episode:".
+- **"${outroNext('[the next topic]')}"** The topic of the video after this one in \`content/lessons.json\`, in a few plain words the viewer can repeat, at most ${outroTopicChars} characters: "where the seconds go", "inside the hardware". After the last video of a day, the next video is the first of the next lesson, and the topic is that lesson's title in \`content/lessons.json\`, as it is written there: "${outroNext("[the next lesson's title]")}" \`validate\` holds the outro to that plan. Never "Next video:", "Next lesson:" or "Next episode:", which the outros voiced before say.
 - **"${close}"**, word for word, with the channel's name as the voice says it, \`brand.spokenName\`: "${spokenName}", never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr.".
 - Nothing else: no thanks, no "see you", no second question.
 
-It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the pace the voice records at, about ${heard(outroSeconds.min)} to ${heard(outroSeconds.max)} s as it is heard at its tempo of ${GUIDE3_VOICE.tempo}, over the full subscribe card: the line with a topic of ${topics.video.least} to ${topics.video.most} characters, or ${topics.lesson.least} to ${topics.lesson.most} after "Next lesson:". The line is the series' own words, which no tempo makes longer or shorter, so \`validate\` holds it at the pace the voice records at and it takes the same topics at any tempo. Video 1: "${GUIDE3_SERIES.outro}"
+Its words are spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the pace the voice records at, which is how the ending is heard, played as recorded, over the full subscribe card: the line with a topic of ${topics.least} to ${topics.most} characters. The line is the series' own words, which no tempo and no pause makes longer or shorter, so \`validate\` holds its words at the pace the voice records at, without the pauses of its tags, and it takes the same topics at any tempo. Read it as the standard ending does: \`[curious]\` on the ask, a \`[pause]\` after it, and \`[warmly]\` on the close. Video 1: "${GUIDE3_SERIES.outro}"
 
 ### 8.6 The lines of the series
 
@@ -641,11 +680,48 @@ ${line('outro')}
 
 In Hindi and Telugu the narrator says the hook line, the subscribe line and the outro in their own words, and the channel's name as it is, in Latin letters.
 
+### 8.7 Delivery: tags, pauses and a slow ending
+
+The voice reads a narration as it is written, and a few words in square brackets tell it how: the owner's choice of 15 December 2026, for a voice that sounds like a person and not a machine reading. They are ElevenLabs' audio tags for its v4 model, which takes no SSML pause: the voice follows them and never says them (a take of video 1's hook and ending recorded with them was transcribed with no tag in it). They are sent to the voice with the narration and nowhere else: the captions, the spoken characters, the cue markers and the screen never have them.
+
+| Tag | What it does |
+|---|---|
+${DELIVERY_TAG_NAMES.map((name) => {
+  const tag = DELIVERY_TAGS[name] as {does: string; pauseSeconds?: number};
+  return `| \`[${name}]\` | ${tag.does.charAt(0).toUpperCase()}${tag.does.slice(1)}${tag.pauseSeconds === undefined ? '' : `: about ${tag.pauseSeconds} s, as the estimate gives it`} |`;
+}).join('\n')}
+
+Where they go:
+
+- **A delivery tag where the mood turns:** \`[curious]\` on a question the viewer should want answered, \`[thoughtful]\` on a result looked back on, \`[serious]\` on what breaks, \`[excited]\` when the fix works, \`[calm]\` back to the plain explanation, \`[warmly]\` on the close. One a scene at most, before the first word it colours.
+- **A pause before a reveal:** \`[pause]\` before the answer lands, or after a question ("And your AI tells you: [pause] order forty two shipped yesterday."); \`[long pause]\` only where a question is left hanging, at the end of the next scene.
+- **Punctuation does the rest:** a full stop is a breath, a comma a beat, and an ellipsis slows the voice and adds a hesitation ("Where... did those seconds go?"). An ellipsis is spoken text, kept as written.
+- **About one tag a scene, never more than ${TAG_RULES.mostPerScene} in a scene:** too many tags in one take can make the voice unstable, and a whole narration is one take. \`validate\` warns over ${TAG_RULES.mostPerScene} in a scene, or over ${TAG_RULES.mostPerSceneOverall} a scene over the narration.
+- **Write a tag between words,** with a space before or after it, never inside a word or a cue marker. A cue marker goes after the tags before its word ("[pause] {mcp}This one is MCP"). A tag never moves a cue: the marker points at its word, and the word is said after the pause.
+- **Only these tags:** ${tags}. Anything else in square brackets is refused, as the voice would follow a direction the series does not use, or read it aloud.
+
+**The standard ending.** The next scene and the outro are heard slower and more curious than the teaching before them: the voice teaches at a tempo of ${GUIDE3_VOICE.tempo} and plays its ending as it was recorded, at ${GUIDE3_VOICE.endingTempo} (\`endingTempo\` in \`config/channel.json\`; the take is cut in the pause before the next scene, and each side played at its tempo), and the ending is heard for ${endingSeconds.warning} s or more. Every video writes it so, with its cliffhanger, its open question and its next topic in place of the words in angle brackets:
+
+> **${GUIDE3_ENDING}**
+
+Video 1's: "${GUIDE3_SERIES.next}" then "${GUIDE3_SERIES.outro}", heard for about ${estimate.ending.toFixed(1)} s.
+
+**A narration voiced already** keeps counting as voiced when tags are added to it: what makes it voiced is the words it says (\`spokenSha256\`, section 9), and a tag changes none of them. It does change what the voice is sent, so producing it again records a new take, which costs credits.
+
 ## 9. What \`validate --format short3\` checks
 
 \`validate\`, \`stills\` and \`produce\` hold every 3-minute storyboard to the template's order before they draw or spend anything. A channel with \`brand.spokenName\`, \`brand.hookLine\`, \`brand.subscribeLine\` or \`brand.outroAsk\` in \`config/channel.json\` is a series, and every storyboard is held to the rest too.
 
 **"An error, a warning once voiced"** means an error for a new or changed narration, and a warning for one already recorded and handed over. Such a narration is told of each rule of the template once, where it is found first, with how many more places do the same: it keeps validating until the owner asks for a remake.
+
+**Delivery tags, in every narration** (section 8.7)
+
+| Check | Level |
+|---|---|
+| A word in square brackets is one of the delivery tags: ${tags} | error |
+| A tag is written between words, never inside a word or a cue marker, and every bracket opens or closes a tag | error |
+| No delivery tag in on-screen text: labels, notes, the title, the kicker, the written hook line, part titles | error |
+| At most ${TAG_RULES.mostPerScene} delivery tags in a scene, and at most ${TAG_RULES.mostPerSceneOverall} a scene over the narration | warning |
 
 **The order, for every 3-minute storyboard**
 
@@ -668,7 +744,7 @@ In Hindi and Telugu the narrator says the hook line, the subscribe line and the 
 | The question has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} (a warning once voiced) |
 | No acronym in the question but AI, USB, USB-C, TV, PC and OK (English) | warning |
 | None of the storyboard's \`terms\` in the question (English) | warning |
-| The hook is estimated at ${hookSeconds} s or less: about ${hookMost} characters in English | warning |
+| The hook is estimated at ${hookSeconds} s or less, the pauses of its tags included: about ${hookMost} characters in English, ${hookMostPaused} with a [pause] | warning |
 | A step lands on "Here's how": a cue marker on its words, used by a step (English) | warning |
 | The question shares a word with the \`next\` scene of the episode before, as \`content/lessons.json\` orders them (English) | warning |
 | The written hook line (\`hook\`) shares a word with the spoken question and has at most ${writtenHookWords} words | warning |
@@ -688,14 +764,15 @@ In Hindi and Telugu the narrator says the hook line, the subscribe line and the 
 | The recap opens on an answer, not a question, and is ${recapChars.min} to ${recapChars.max} characters (English) | warning |
 | The next scene ends on a question mark | error |
 | The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max} (a warning once voiced) |
+| The ending, the next scene and the outro, is heard for ${endingSeconds.warning} s or more, at the pace of the ending, the pauses of its tags included | warning; an error under ${endingSeconds.error} s (a warning once voiced) |
 | The outro opens with \`brand.outroAsk\`, word for word: "${outroAsk}" (English) | error, a warning once voiced |
-| Then it says what comes next: "Next video: [the next topic]." or "Next lesson: [the next lesson's title]."; not "Next episode:" (English) | error, a warning once voiced |
-| What comes next is what \`content/lessons.json\` has next: "Next video:" after a video of a lesson but its last; after the last, "Next lesson:" and the next lesson's title, in any case (English) | error, a warning once voiced |
+| Then it says what comes next: "${outroNext('[the next topic]')}"; not "Next video:", "Next lesson:" or "Next episode:" (English) | error, a warning once voiced |
+| After the last video of a day in \`content/lessons.json\`, the topic it names is the next lesson's title, in any case and with or without its commas (English) | error, a warning once voiced |
 | An outro that says nothing of what comes next, or, on a channel with no ask, opens on anything else (English) | error |
-| It names a topic of at most ${outroTopicChars.video} characters after "Next video:", and of at most ${outroTopicChars.lesson} after "Next lesson:" (English) | error, a warning once voiced |
+| It names a topic of at most ${outroTopicChars} characters (English) | error, a warning once voiced |
 | The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error, a warning once voiced |
 | It ends on "${close}", word for word, and says nothing between the ask, what comes next and that close (English) | error, a warning once voiced |
-| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s, at the pace its voice records at (before its tempo) | warning |
+| The outro's words are estimated at ${outroSeconds.min} to ${outroSeconds.max} s, at the pace its voice records at (before any tempo, without the pauses of its tags) | warning |
 
 The words a hook and a why scene are compared by are the ones that say what a text is about: words of three letters or more that are not small words (a, the, your, can, how, never and the like), with "-s", "-es", "-ed" and "-ing" taken off.
 
@@ -703,29 +780,31 @@ What counts, and what does not: "one part of each request" and "Two apps, three 
 
 Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and opening, its three sentences at most and its length, a part with a number in their own script or in English, a sentence that opens on a number and a colon, the why scene's question mark, the next scene's question mark and length, the channel's name in the outro, and how long the outro is. A number in their own words numbers a part only where it closes the phrase, before a colon or a postposition or with a case ending joined to it ("भाग एक:", "भाग दो में", "పార్ట్ రెండులో"), or where the phrase opens its sentence and ends a clause ("भाग दो।", "అయితే భాగం మూడు,"). So "Request का पहला भाग एक method है" ("एक" is also "a"), "ఈ భాగం రెండు పనులు చేస్తుంది" ("this part does two jobs") and "मुझे इसका एक भाग दो।" ("give me a part of it") pass.
 
-**How a narration counts as voiced.** A 3-minute Short handed over is recorded in \`content/manual-posts.json\` with \`"format": "short3"\` and \`spokenSha256\`, the fingerprint of its narration as spoken: the words of every scene, cue markers left out. A voiced run of \`produce\` writes it into its \`report.json\`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first. So is video 1 as remade and handed over on 14 December: its outro, like theirs, was voiced before the ask, says "Next episode:" and names the channel as it was named then, so each rule of the outro is a warning for it until it is remade with the line of section 8.5.
+**How a narration counts as voiced.** A 3-minute Short handed over is recorded in \`content/manual-posts.json\` with \`"format": "short3"\` and \`spokenSha256\`, the fingerprint of its narration as spoken: the words of every scene, cue markers and delivery tags left out. A voiced run of \`produce\` writes it into its \`report.json\`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; adding, moving or taking out a delivery tag keeps it voiced too, since the words are the same, though the voice is sent other text and producing it again records a new take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first. So is video 1 as remade and handed over on 14 December: its outro, like theirs, was voiced before the ask, says "Next episode:" and names the channel as it was named then, so each rule of the outro is a warning for it until it is remade with the line of section 8.5. Video 1 as handed over on 15 December says "Next video:", which the line of 15 December replaced, and its ending is shorter than the series now gives one: each is a warning for it, until it is remade.
 
 The scenes are shared by every language. So where any language of a storyboard is voiced, what the template asks of the scenes as a whole (no agenda scene, a why scene, no cards) is a warning, as for a voiced narration: changing the scenes would mean recording that language again. A new narration in another language is still held to every rule of its own words.
 
 ## 10. The budget
 
-The numbers are for the channel's English voice. It speaks at a pace of ${GUIDE3_VOICE.pace} as recorded, and is played a tenth faster, at a tempo of ${GUIDE3_VOICE.tempo} (\`tempo\` in \`config/channel.json\`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at ${GUIDE3_PACE}: about ${rate.toFixed(1)} characters a second, with ${ESTIMATED_PAUSE_S} s between scenes. Every time below is a time of the video, at that pace; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take.
+The numbers are for the channel's English voice. It speaks at a pace of ${GUIDE3_VOICE.pace} as recorded (as \`yts pace\` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of ${GUIDE3_VOICE.tempo} (\`tempo\` in \`config/channel.json\`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at ${GUIDE3_PACE} there: about ${rate.toFixed(1)} characters a second. Its ending, the next scene and the outro, is played as recorded (\`endingTempo\`: ${GUIDE3_VOICE.endingTempo}), and heard at ${endingHeard}: about ${endingRate.toFixed(1)} characters a second. The estimate gives ${ESTIMATED_PAUSE_S} s between scenes, ${pause} s for a \`[pause]\` and ${longPause} s for a \`[long pause]\`, what the owner's voice took for them. Every time below is a time of the video, at those paces; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take.
 
-The budget of characters stands for a length of video, and a voice played faster says more in the same time. It is ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} for a voice played as recorded, and that times the tempo, rounded inwards to ${asRecorded.step}, for one played faster: ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} at ${GUIDE3_VOICE.tempo}, so that a video keeps its length of about 2:40 to 2:55.
+The budget of characters stands for a length of video, ${clock(budget.seconds.min)} to ${clock(budget.seconds.max)}, and is worked out from the estimate: in a video of ${budget.scenes} scenes that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo. It is ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} for a voice played as recorded, and ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} for the channel's voice, played at ${GUIDE3_VOICE.tempo} with its ending at ${GUIDE3_VOICE.endingTempo}, each end rounded inwards to ${budget.step}. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for ${roomAtTop} more \`[pause]\` before the cap of ${maxEstimatedSeconds} s, and a narration with more says a little less.
 
 | What | Limit |
 |---|---|
-| Spoken characters in all (spaces counted, cue markers not) | ${narrationChars.min} to ${narrationChars.max} |
+| Spoken characters in all (spaces counted, cue markers and delivery tags not) | ${narrationChars.min} to ${narrationChars.max} |
 | Estimated length | at most ${maxEstimatedSeconds} s |
-| The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s |
+| The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s, its pauses included (${hookMostPaused} characters with a [pause]) |
 | The hook's question | at most ${hookQuestionWords.warning} words, never over ${hookQuestionWords.error} |
 | The subscribe line starts | between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}: about ${at(subscribeStart.min)} to ${at(subscribeStart.max)} characters in; ${aim} |
 | The subscribe line is spoken for | about ${minSubscribeSeconds} s or more (a warning under it) |
 | The why scene | ${whyChars.min} to ${whyChars.max} characters |
 | The recap | ${recapChars.min} to ${recapChars.max} characters |
 | The next scene | ${nextChars.warning.min} to ${nextChars.warning.max} characters |
-| The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * rate)} characters; in a series, ${outroSeconds.min} to ${outroSeconds.max} s at the pace the voice records at (about ${heard(outroSeconds.min)} to ${heard(outroSeconds.max)} s as heard) |
-| The topic the outro names | at most ${outroTopicChars.video} characters after "Next video:", ${outroTopicChars.lesson} after "Next lesson:" |
+| The ending, the next scene and the outro | heard for ${endingSeconds.warning} s or more, its pauses included; never under ${endingSeconds.error} s |
+| The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * endingRate)} characters; in a series, its words ${outroSeconds.min} to ${outroSeconds.max} s at the pace the voice records at, which is how the ending is heard |
+| The topic the outro names | at most ${outroTopicChars} characters after "Watch the next video:", the next lesson's title among them |
+| Delivery tags | about one a scene; at most ${TAG_RULES.mostPerScene} in a scene, ${TAG_RULES.mostPerSceneOverall} a scene over the narration |
 | Any sentence | at most ${sentenceWords} words |
 | The picture stands without a step | never over ${still.errorSeconds} s (an error); ${still.warningSeconds} to ${still.errorSeconds} s is a warning |
 
@@ -841,7 +920,9 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run, named like chapter labels.
 - [ ] The subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}, right after the fix has been shown, and a re-hook question follows it.
 - [ ] A \`why\` scene asks the hook back; the \`recap\` answers it in three or four sentences over the story's picture, with no numbers.
-- [ ] The next scene is a cliffhanger of ${nextChars.warning.min} to ${nextChars.warning.max} characters that ends on a question mark; the outro is "${outroLine(GUIDE3_CHANNEL)}", or names the next lesson after the last video of one, its topic at most ${outroTopicChars.video} characters (${outroTopicChars.lesson} for a lesson's title).
+- [ ] The next scene is a cliffhanger of ${nextChars.warning.min} to ${nextChars.warning.max} characters that ends on a question mark; the outro is "${outroLine(GUIDE3_CHANNEL)}", its topic at most ${outroTopicChars} characters, the next lesson's title after the last video of a day.
+- [ ] The ending is the standard one, with its tags: "${GUIDE3_ENDING}", heard for ${endingSeconds.warning} s or more.
+- [ ] About one delivery tag a scene, where the mood turns, and a [pause] before a reveal; never more than ${TAG_RULES.mostPerScene} in a scene, and none on screen.
 - [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the outro is spoken for ${minOutroSeconds} s or more.
 - [ ] Every scene has a step at \`"@start"\` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a \`show\`.
