@@ -50,6 +50,10 @@ export const SIDE_STEP = 24;
 export const TETHER = 200;
 /** The longest he stays beyond `TETHER` from the plush at one stretch, in frames: he comes home between beats. */
 export const AWAY_MOST = 25 * 30;
+/** The longest the plush sits without a move of its own while he is away from it, in frames. */
+export const PLUSH_IDLE_MOST = 6 * 30;
+/** The plush's moves that read from across the lane: a perk or a nod is too small to. */
+export const PLUSH_STIRS: ReadonlySet<string> = new Set(['shrug', 'clap', 'cheer', 'tilt', 'wave', 'glad', 'lean', 'bounce']);
 /** Frames without a focus before he goes home. */
 export const REST_GAP = 90;
 /** His eyes reach a beat's target this long before it lands. */
@@ -1381,6 +1385,25 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     }
     plushPlaced.push(move);
   }
+  // Alone while he is away: it never sits still for more than PLUSH_IDLE_MOST (a perk or a nod is too small to count),
+  // but turns to look at him and tilts its head, with a little perk his way. In the gaps between its own moves; none
+  // in the outro, where it hugs and waves.
+  let stillSince = 0;
+  for (let f = 0; f < outroStart - 30; f++) {
+    const moving = plushPlaced.some((move) => PLUSH_STIRS.has(move.kind) && f >= move.from && f < move.to);
+    if (moving || xAt(f) <= g.xTether - 8) {
+      stillSince = f + 1;
+      continue;
+    }
+    if (f - stillSince < PLUSH_IDLE_MOST) continue;
+    const length = 24;
+    if (plushPlaced.some((move) => PLUSH_STIRS.has(move.kind) && move.from < f + length + 20 && move.to > f - 20)) continue;
+    plushPlaced.push({kind: 'tilt', from: f, to: f + length});
+    if (!plushPlaced.some((move) => (move.kind === 'perk' || move.kind === 'nod') && Math.abs(move.from - f) < 20)) plushPlaced.push({kind: 'perk', from: f, to: f + 10, dir: Math.sign(xAt(f) - g.seatX) || 1});
+    plushLooks.push({from: f - 6, to: f + length + 20, priority: 1, look: {kind: 'point', at: {x: xAt(f), y: g.eyesY}}});
+    stillSince = f + length;
+  }
+  plushPlaced.sort((a, b) => a.from - b.from);
 
   // ================================================================ 10. the face: baselines and accents, blended
   const faces = resolveFaces(plan.scenes, accents, frames);

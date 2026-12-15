@@ -14,7 +14,7 @@ import {CAST_DESIGN_IDS, DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
-import {ARRIVE, AWAY_MOST, CEILING_GAP, HOLD, POINT_GAP, POINT_HOLD, SPEAKING_YAW, TETHER, faceAtKey, lastHead, type ActingPlan} from '../../src/video/cast/acting';
+import {ARRIVE, AWAY_MOST, CEILING_GAP, HOLD, PLUSH_IDLE_MOST, PLUSH_STIRS, POINT_GAP, POINT_HOLD, SPEAKING_YAW, TETHER, faceAtKey, lastHead, type ActingPlan} from '../../src/video/cast/acting';
 import {actingFor, castAt, gazeAt, yawOf} from '../../src/video/cast/engine';
 import {mouthAt} from '../../src/video/cast/lipsync';
 import {CASTS} from '../../src/video/cast';
@@ -352,6 +352,30 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
           away = gap > TETHER ? away + 1 : 0;
           expect(away, `${topic} at ${state.frame}`).toBeLessThanOrEqual(AWAY_MOST);
         }
+      }
+    });
+
+    it('never leaves the plush sitting still for long while he is away: a move of its own at least every PLUSH_IDLE_MOST frames', () => {
+      for (const {topic, plan, acting, states} of played) {
+        const g = acting.geometry;
+        const outro = plan.scenes.find((scene) => scene.role === 'outro')?.from ?? plan.frames;
+        let still = 0;
+        let stirs = 0;
+        for (const state of states.slice(0, outro)) {
+          const moving = acting.plush.moves.some((move) => PLUSH_STIRS.has(move.kind) && state.frame >= move.from && state.frame < move.to);
+          still = moving || state.doctor.at.x <= g.xTether - 8 ? 0 : still + 1;
+          // It waits past PLUSH_IDLE_MOST only to keep its stir (24 frames) 20 frames clear of a move of its own that comes next.
+          expect(still, `${topic} at ${state.frame}`).toBeLessThanOrEqual(PLUSH_IDLE_MOST + 44);
+        }
+        // Looking at him as it stirs.
+        for (const look of acting.plush.looks) {
+          if (look.priority !== 1) continue;
+          stirs++;
+          expect(look.look.kind, topic).toBe('point');
+          expect(acting.plush.moves.some((move) => move.kind === 'tilt' && move.from === look.from + 6), topic).toBe(true);
+        }
+        // He is away for long stretches in every video, so it stirs on its own more than once.
+        expect(stirs, topic).toBeGreaterThanOrEqual(2);
       }
     });
 
