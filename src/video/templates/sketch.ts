@@ -1,3 +1,4 @@
+import {CAST_LOOK} from './cast';
 import {BOARD_TEMPO} from './tempo';
 import type {Look} from './types';
 
@@ -50,6 +51,7 @@ export const sketch: Look = {
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
   highlighter: {color: '#FFE45E', strength: 0.88},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
+  cast: CAST_LOOK,
   motion: {
     bounce: false,
     entrance: 'fade',

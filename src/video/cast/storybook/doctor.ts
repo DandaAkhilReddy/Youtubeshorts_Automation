@@ -1,16 +1,19 @@
 /**
- * The doctor's body in the storybook finish: a chubby baby macaque in a white coat three sizes too big (sleeves
- * rolled twice, hem near his ankles, open on a fluffy tummy), a small teal stethoscope and a necklace of chunky
- * plastic toy links in the channel's colours with a teal enamel heart. Big bare grey-pink hands, long bare feet, a
- * short stub of a tail.
+ * The doctor's body: a chubby baby Japanese macaque of six or seven months in his winter coat, standing as a child
+ * would. Long, wispy grey-brown fur, darker on the shoulders and the outside of the arms, a lighter grey on the chest,
+ * the round belly and the inside of the arms, hanging with its weight and swinging on when he stops; furry limbs; big,
+ * bare, dark grey hands with long slender fingers and a short thumb, the fur stopping at the wrist; long bare feet;
+ * a short stub of a tail. His only doctor's things: a small stethoscope round his neck (costume.ts can leave it off).
  *
  * The figure is a tree of groups, each with its pivot at its origin, so a parent's turn carries its children: the
  * root at the hip joint, the torso and its chest, the head on the neck, each arm (upper, fore, hand) on its shoulder,
  * each leg (thigh, shin, foot) on its hip. pose.ts turns the engine's state into the angles and lengths here.
  *
- * Rig units, y down; pure markup from numbers, no ids or references (see kit.ts).
+ * Rig units, y down. The colours are the look's (`tones`), read while drawing. Pure markup from numbers, no ids or
+ * references (see kit.ts).
  */
 import type {HandShape} from '../types';
+import {COSTUME, type Costume} from './costume';
 import {HEAD, drawHead, type HeadPose} from './head';
 import {
   type M,
@@ -19,7 +22,6 @@ import {
   type V3,
   type SplinePoint,
   DEG,
-  LIGHT,
   P,
   add,
   capsulePts,
@@ -44,9 +46,9 @@ import {
   sub,
   unit,
 } from './kit';
-import {ACC, COAT, FUR, LINE, SKIN} from './palette';
+import {tones} from './palette';
 
-/** The torso and coat tables are kept in the first sketches' units and squashed by TY when projected. */
+/** The torso table is kept in the first sketches' units and squashed by TY when projected. */
 export const TY = 0.88;
 /** The doctor's measures in rig units: a chubby six-month baby, his head with its fur about 40 % of his height. */
 export const DR = {
@@ -60,37 +62,25 @@ export const DR = {
   foreArm: 86,
   handScale: 1.12,
   neck: 282 * TY,
-  hem: 116,
 } as const;
 /** The hip joint's height when he stands, knees a touch soft. */
 export const DR_HIP_UNITS = DR.ankle + (DR.thigh + DR.shin) * 0.96;
+/** How far his coat's strands reach past the body they grow on, in units: the margin of his ink round his torso. */
+const BODY_FUR = 18;
 
 // Torso cross-sections from the hip joint up (table units): [y, half-width, half-depth, forward offset of the centre].
 const TORSO: V3x4[] = [
-  [34, 70, 58, 6],
-  [0, 104, 90, 16],
-  [-50, 116, 104, 34],
-  [-110, 112, 100, 30],
-  [-170, 98, 82, 14],
+  [34, 62, 54, 6],
+  [0, 92, 84, 14],
+  [-50, 102, 96, 30],
+  [-110, 100, 92, 26],
+  [-170, 92, 78, 12],
   [-220, 88, 64, 3],
   [-256, 80, 54, -2],
   [-292, 50, 40, -4],
 ];
-// The coat, too big for him: [y, half-width, half-depth, forward offset, half-angle of the open front in degrees].
-const COATS: number[][] = [
-  [-278, 80, 54, 0, 14],
-  [-256, 110, 74, 1, 16],
-  [-205, 117, 86, 8, 19],
-  [-150, 124, 96, 14, 25],
-  [-92, 130, 106, 18, 31],
-  [-30, 131, 106, 16, 31],
-  [30, 132, 106, 12, 27],
-  [80, 136, 108, 8, 24],
-  [DR.hem, 140, 110, 6, 23],
-];
 type V3x4 = [number, number, number, number];
 const TORSO_ASC: number[][] = TORSO.slice().reverse();
-const COATS_ASC: number[][] = COATS;
 
 /** A row of a table at height y, interpolated. */
 function section(table: readonly number[][], y: number): number[] {
@@ -113,10 +103,9 @@ type Body = {
   st: number;
   at: (table: readonly number[][], y: number, phi: number, off?: number) => V3;
   extent: (table: readonly number[][], y: number, off?: number) => V;
-  limbPhi: (table: readonly number[][], y: number) => number;
 };
 
-/** Projects points on the torso and coat for a body turned by `turn` (a quarter turn each way). */
+/** Projects points on the torso for a body turned by `turn` (a quarter turn each way). */
 function bodyProjector(turn: number): Body {
   const th = clamp(turn, -1, 1) * 90 * (Math.PI / 180);
   const ct = Math.cos(th);
@@ -136,18 +125,16 @@ function bodyProjector(turn: number): Body {
     const c = r[3]! * st;
     return [c - h, c + h];
   };
-  const limbPhi = (table: readonly number[][], y: number): number => {
-    const r = section(table, y);
-    return Math.atan2(r[2]! * st, r[1]! * ct) * DEG;
-  };
-  return {ct, st, at, extent, limbPhi};
+  return {ct, st, at, extent};
 }
 
+/** The rows of the torso's outline, from the neck down. */
+const TORSO_ROWS = [-292, -270, -240, -200, -150, -100, -50, -10, 20, 34] as const;
+
 function torsoContour(B: Body): V[] {
-  const ys = [-292, -270, -240, -200, -150, -100, -50, -10, 20, 34];
   const right: V[] = [];
   const left: V[] = [];
-  for (const y of ys) {
+  for (const y of TORSO_ROWS) {
     const [l, r] = B.extent(TORSO_ASC, y);
     right.push([r, y * TY]);
     left.push([l, y * TY]);
@@ -156,120 +143,64 @@ function torsoContour(B: Body): V[] {
   return right.concat([[bottom[0], 48 * TY]], left.reverse());
 }
 
-/** The visible part of one coat panel, row by row: side -1 runs from the left front edge round to the back, +1 the right. */
-function coatPanel(B: Body, side: number, swing: number): {pts: V[]; lo: V[]; hi: V[]} | null {
-  const ys: number[] = [];
-  for (let y = -276; y <= DR.hem; y += 13) ys.push(y);
-  if (ys[ys.length - 1] !== DR.hem) ys.push(DR.hem);
-  const lo: V[] = [];
-  const hi: V[] = [];
-  for (const y of ys) {
-    const r = section(COATS_ASC, y);
-    const psi = r[4]!;
-    const a0 = side < 0 ? 90 + psi : -90;
-    const a1 = side < 0 ? 270 : 90 - psi;
-    const phis: number[] = [];
-    for (let k = 0; k <= 20; k++) phis.push(lerp(a0, a1, k / 20));
-    const lp = B.limbPhi(COATS_ASC, y);
-    for (const c of [lp, lp + 180, lp - 180, lp + 360]) if (c > a0 && c < a1) phis.push(c);
-    let mn = Infinity;
-    let mx = -Infinity;
-    for (const ph of phis) {
-      const p = B.at(COATS_ASC, y, ph);
-      if (p[2] < -0.5) continue;
-      mn = Math.min(mn, p[0]);
-      mx = Math.max(mx, p[0]);
-    }
-    if (mn < mx) {
-      const sh = swing * smooth(-40, DR.hem, y);
-      lo.push([mn + sh, y * TY]);
-      hi.push([mx + sh, y * TY]);
-    }
-  }
-  if (lo.length < 2) return null;
-  return {pts: hi.concat(lo.slice().reverse()), lo, hi};
-}
+// ------------------------------------------------------------------------------------------------ limbs
 
-const onCoat = (B: Body, y: number, phi: number, off = 0, swing = 0): V3 => {
-  const p = B.at(COATS_ASC, y, phi, off);
-  p[0] += swing * smooth(-40, DR.hem, y);
-  return p;
+/** The colours of a furry part: its body, the side toward the light, the side away, the strands behind, the lit tips. */
+export type FurTones = {base: string; light: string; deep: string; root: string; tip: string};
+
+/** The coat's colours on a limb: the outside of the arms and legs, darker; the inside, lighter. */
+const limbTones = (inner: number): FurTones => {
+  const K = tones();
+  return {
+    base: mixCol(mixCol(K.fur.mid, K.fur.deep, 0.3), K.fur.chest, inner),
+    light: mixCol(K.fur.light, K.fur.chest, inner),
+    deep: K.fur.deep,
+    root: mixCol(K.fur.deep, K.fur.fringe, 0.3),
+    tip: K.fur.tip,
+  };
 };
 
 /**
- * Vertical stripes of colour across a shape given row by row (`lo` and `hi`, its left and right x at each row): the
- * coat's light and shade across its width, as a gradient across it would give them. Kept a little inside the shape:
- * its outline is drawn over the edge.
+ * A furry limb segment from (0, 0) to (0, L): long strands round a soft capsule, hanging with gravity, lit on the side
+ * that faces the light (a lighter capsule toward it, a deeper one away from it, both inside the first).
  */
-function stripes(lo: readonly V[], hi: readonly V[], x0: number, x1: number, colorAt: (t: number) => string, n = 12, inset = 3): string {
-  let s = '';
-  for (let j = 0; j < n; j++) {
-    const xa = lerp(x0, x1, j / n);
-    const xb = lerp(x0, x1, (j + 1) / n) + 0.6;
-    const left: V[] = [];
-    const right: V[] = [];
-    let d = '';
-    const flush = (): void => {
-      if (left.length >= 2) d += `M${left.map((p) => P(p)).join('L')}L${right.reverse().map((p) => P(p)).join('L')}Z`;
-      left.length = 0;
-      right.length = 0;
-    };
-    for (let i = 0; i < lo.length; i++) {
-      const y = lo[i]![1];
-      const a = Math.max(lo[i]![0] + inset, xa);
-      const b = Math.min(hi[i]![0] - inset, xb);
-      if (b > a) {
-        left.push([a, y]);
-        right.push([b, y]);
-      } else flush();
-    }
-    flush();
-    if (d) s += `<path d="${d}" fill="${colorAt((j + 0.5) / n)}"/>`;
-  }
-  return s;
-}
-
-/** A colour along a list of stops [offset, colour]. */
-function ramp(stops: ReadonlyArray<[number, string]>, t: number): string {
-  if (t <= stops[0]![0]) return stops[0]![1];
-  for (let i = 1; i < stops.length; i++) {
-    const [o1, c1] = stops[i]!;
-    const [o0, c0] = stops[i - 1]!;
-    if (t <= o1) return mixCol(c0, c1, (t - o0) / Math.max(1e-6, o1 - o0));
-  }
-  return stops[stops.length - 1]![1];
-}
-
-// ------------------------------------------------------------------------------------------------ limbs
-
-/**
- * A furry limb segment from (0, 0) to (0, L): fur strands round a soft capsule, lit on the side that faces the light
- * (a lighter capsule toward it, a deeper one away from it, both inside the first).
- */
-export function furLimb(L: number, r0: number, r1: number, worldRot: number, mx: number, seed: string, opts: {gap?: number; len?: number; lod?: number} = {}, colors = {base: FUR.mid, light: FUR.tip, deep: FUR.deep, root: FUR.root}): string {
+export function furLimb(L: number, r0: number, r1: number, worldRot: number, mx: number, seed: string, opts: {gap?: number; len?: number; lod?: number; sway?: number} = {}, colors: FurTones = limbTones(0)): string {
   const Ll = localLight(worldRot, mx);
   const lit = Ll[0] < 0 ? -1 : 1;
-  const grav = [0, 0.35] as V;
+  const grav = [(opts.sway ?? 0) * 0.01, 0.42] as V;
   const g = rotLocal(grav, -worldRot);
   const inner = (k: number, side: number): string => {
     const pts = capsulePts(L, r0 * k, r1 * k).map((p): SplinePoint => [p[0] + side * (1 - k) * 0.85 * lerp(r0, r1, clamp01(p[1] / Math.max(1, L))), p[1]]);
     return spline(pts);
   };
-  const shading = `<path d="${inner(0.62, -lit)}" fill="${colors.deep}" opacity="0.38"/><path d="${inner(0.5, lit)}" fill="${colors.light}" opacity="0.5"/>`;
+  // The fur lying along the limb, lighter and darker locks, so it reads as hair and not as cloth.
+  let darkLocks = '';
+  let lightLocks = '';
+  const n = Math.max(2, Math.round(L / 12));
+  for (let i = 0; i < n; i++) {
+    const y = lerp(-r0 * 0.2, L - r1 * 0.2, (i + 0.5 * rnd(i, `${seed}y`)) / n);
+    const x = srnd(i, `${seed}x`) * lerp(r0, r1, clamp01(y / Math.max(1, L))) * 0.6;
+    const d = lock([x, y], [g[0] * mx * 2 + srnd(i, `${seed}d`) * 0.15, 1], lerp(r0, r1, 0.5) * 1.2, 3, 1.6, `${seed}k${i}`, 12, srnd(i, `${seed}b`) * 0.15);
+    if (rnd(i, `${seed}c`) < 0.5) darkLocks += d;
+    else lightLocks += d;
+  }
+  const shading =
+    `<path d="${inner(0.66, -lit)}" fill="${colors.deep}" opacity="0.42"/><path d="${inner(0.5, lit)}" fill="${colors.light}" opacity="0.55"/>` +
+    `<path d="${darkLocks}" fill="${colors.deep}" opacity="0.4"/><path d="${lightLocks}" fill="${colors.tip}" opacity="0.32"/>`;
   return furShape(capsulePts(L, r0, r1), {
     seed,
     fill: colors.base,
     deep: colors.root,
-    tip: colors.light,
-    gap: opts.gap ?? 6.2,
-    len: opts.len ?? 15,
-    width: 4.4,
+    tip: colors.tip,
+    gap: opts.gap ?? 5.8,
+    len: opts.len ?? 17,
+    width: 3,
     clump: 2,
-    spread: 10,
-    bend: 0.14,
-    vary: 0.25,
+    spread: 15,
+    bend: 0.2,
+    vary: 0.36,
     per: 3,
-    litAlpha: 0.45,
+    litAlpha: 0.5,
     flow: () => [g[0] * mx, g[1]],
     lod: opts.lod,
     shading,
@@ -330,13 +261,17 @@ const chain = (base: V, angles: readonly number[], lengths: readonly number[]): 
   return pts;
 };
 
+/** The fingers of a macaque: long and slender, the thumb short. Their widths, in the hand's units. */
+const FINGER_W = 8.6;
+const THUMB_W = 9;
+
 export function handParts(grip: Grip): HandParts {
   if (grip === 'open' || grip === 'wave') {
     const H = PALMS[grip];
     // Index by the thumb (+x), little finger on the far side; the middle finger longest.
     const bases: V[] = [[10, 36], [3, 39], [-4, 38], [-11, 34]];
     const lengths = [[19, 14, 11], [21, 15, 12], [20, 14, 11], [16, 11, 9]];
-    const widths = [10, 10.4, 10, 8.6];
+    const widths = [FINGER_W, FINGER_W + 0.4, FINGER_W, FINGER_W - 1.2];
     const front = bases.map((base, i): Digit => {
       const a = H.fan[i]!;
       return {pts: chain(base, [a, a + 2 * Math.sign(a), a + 3 * Math.sign(a)], lengths[i]!), w: widths[i]!};
@@ -346,7 +281,7 @@ export function handParts(grip: Grip): HandParts {
       palm: [[-14, -4], [-17, 14], [-16, 30], [-10, 40, 0.8], [2, 42], [13, 39], [17, 28], [16, 12], [12, -4]],
       back: [],
       front,
-      thumb: {pts: chain([14, 12], [H.thumb, H.thumb - 14], [15, 12]), w: 10.4},
+      thumb: {pts: chain([14, 12], [H.thumb, H.thumb - 14], [15, 12]), w: THUMB_W},
     };
   }
   const H = SIDE_HANDS[grip];
@@ -356,7 +291,7 @@ export function handParts(grip: Grip): HandParts {
     const lens = [21 - i * 1.3, 15 - i * 0.9, 12 - i * 0.7];
     const fan = (i - 1.5) * H.spread * -1;
     const angles = [fan + bends[0]!, fan + bends[0]! + bends[1]!, fan + bends[0]! + bends[1]! + bends[2]!];
-    return {pts: chain(base, angles, lens), w: 10 - i * 0.7};
+    return {pts: chain(base, angles, lens), w: FINGER_W - i * 0.55};
   };
   const [t0, t1] = H.th;
   return {
@@ -366,66 +301,76 @@ export function handParts(grip: Grip): HandParts {
     front: [finger(1), finger(0)],
     // A tucked thumb lies across the front of the curled fingers, square to the pointing finger, so the fist reads
     // as one round shape with a single finger out of it.
-    thumb: H.tuck ? {pts: chain([14, 21], [-64, -92], [12, 8]), w: 9.2} : {pts: chain([11, 16], [t0, t0 + t1], [15, 12]), w: 10.4},
+    thumb: H.tuck ? {pts: chain([14, 21], [-64, -92], [12, 8]), w: THUMB_W - 0.8} : {pts: chain([11, 16], [t0, t0 + t1], [15, 12]), w: THUMB_W},
   };
 }
 
 /** The outline added round a finger's width. */
-const DIGIT_LINE = 4.4;
+const DIGIT_LINE = 3.4;
 
 /**
- * A big, bare macaque hand (grey-pink skin, long slender fingers, a short thumb, flat nails), with the wrist at the
+ * A big, bare macaque hand (dark grey skin, long slender fingers, a short thumb, flat nails), with the wrist at the
  * origin and the fingers toward +y; mx = -1 mirrors it. Seen from the side (the palm facing +x) for most shapes; an
  * open hand and a wave face the viewer with the palm, the fingers apart.
  */
 function drawHand(grip: Grip, mx: number, worldRot: number): string {
+  const K = tones();
   const H = handParts(grip);
   const Ll = localLight(worldRot, mx);
   const lit = Ll[0] * mx < 0;
-  const skin = SKIN.palm;
+  const skin = H.view === 'palm' ? K.hand.palm : K.hand.base;
+  const knuckleLight = mixCol(skin, K.hand.light, 0.7);
   const digit = (f: Digit, nail: boolean): string => {
     const path = `M${f.pts.map((p) => P(p)).join('L')}`;
-    let d = `<path d="${path}" fill="none" stroke="${SKIN.line}" stroke-width="${fx(f.w + DIGIT_LINE)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    let d = `<path d="${path}" fill="none" stroke="${K.hand.line}" stroke-width="${fx(f.w + DIGIT_LINE)}" stroke-linecap="round" stroke-linejoin="round"/>`;
     d += `<path d="${path}" fill="none" stroke="${skin}" stroke-width="${fx(f.w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    // The light along the finger, on its side toward the light.
+    const off = (lit ? -1 : 1) * f.w * 0.22;
+    d += `<path d="M${f.pts.map((p, i) => {
+      const q = f.pts[Math.min(f.pts.length - 1, i + 1)]!;
+      const o = f.pts[Math.max(0, i - 1)]!;
+      const n = unit(perp(sub(q, o)));
+      return P(add(p, mul(n, off)));
+    }).join('L')}" fill="none" stroke="${knuckleLight}" stroke-width="${fx(f.w * 0.32)}" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>`;
     if (nail) {
       const n = f.pts.length;
       const td = unit(sub(f.pts[n - 1]!, f.pts[n - 2]!));
-      const nailC = add(f.pts[n - 1]!, add(mul(td, -2.6), mul(perp(td), 2.4)));
-      d += `<ellipse cx="${fx(nailC[0])}" cy="${fx(nailC[1])}" rx="2" ry="3.4" transform="rotate(${fx(-Math.atan2(td[0], td[1]) * DEG)} ${fx(nailC[0])} ${fx(nailC[1])})" fill="${SKIN.nail}" opacity="0.9"/>`;
+      const nailC = add(f.pts[n - 1]!, add(mul(td, -2.4), mul(perp(td), 2.2)));
+      d += `<ellipse cx="${fx(nailC[0])}" cy="${fx(nailC[1])}" rx="1.8" ry="3.1" transform="rotate(${fx(-Math.atan2(td[0], td[1]) * DEG)} ${fx(nailC[0])} ${fx(nailC[1])})" fill="${K.hand.nail}" opacity="0.9"/>`;
     }
     return d;
   };
   let s = `<g transform="scale(${mx} 1)">`;
   if (H.view === 'palm') {
     // The palm to the viewer: the fingers and the thumb from under the palm's edge, the palm over their roots, its
-    // soft middle and its creases; a finger's pad shows, not its nail.
+    // soft pads and its creases; a finger's pad shows, not its nail.
     for (const f of H.front) s += digit(f, false);
     s += digit(H.thumb, false);
-    s += `<path d="${spline(H.palm)}" fill="${skin}" stroke="${SKIN.line}" stroke-width="3.6"/>`;
-    s += `<ellipse cx="0" cy="20" rx="10" ry="12" fill="${SKIN.palmLight}" opacity="0.55"/>`;
-    s += `<path d="M-12,26 Q-2,20 10,24 M-11,33 Q0,30 12,31" fill="none" stroke="${SKIN.palmDeep}" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>`;
+    s += `<path d="${spline(H.palm)}" fill="${skin}" stroke="${K.hand.line}" stroke-width="3"/>`;
+    s += `<ellipse cx="0" cy="20" rx="10" ry="12" fill="${K.hand.light}" opacity="0.45"/>`;
+    s += `<path d="M-12,26 Q-2,20 10,24 M-11,33 Q0,30 12,31" fill="none" stroke="${K.hand.deep}" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>`;
     for (const f of H.front) {
       const tip = f.pts[f.pts.length - 1]!;
       const before = f.pts[f.pts.length - 2]!;
       const pad = add(tip, mul(unit(sub(before, tip)), 3));
-      s += `<circle cx="${fx(pad[0])}" cy="${fx(pad[1])}" r="${fx(f.w * 0.3)}" fill="${SKIN.palmLight}" opacity="0.5"/>`;
+      s += `<circle cx="${fx(pad[0])}" cy="${fx(pad[1])}" r="${fx(f.w * 0.3)}" fill="${K.hand.light}" opacity="0.5"/>`;
     }
     return s + `</g>`;
   }
   for (const f of H.back) s += digit(f, true);
-  s += `<path d="${spline(H.palm)}" fill="${skin}" stroke="${SKIN.line}" stroke-width="3.6"/>`;
-  // The palm's light toward the light and its shade away from it.
-  s += `<path d="M${lit ? -9 : 10},4 Q${lit ? -11 : 12},20 ${lit ? -8 : 9},34" fill="none" stroke="${lit ? SKIN.palmLight : SKIN.palmDeep}" stroke-width="5" stroke-linecap="round" opacity="0.55"/>`;
-  s += `<path d="M-9,31 Q-1,37 9,31" fill="none" stroke="${SKIN.palmDeep}" stroke-width="1.3" opacity="0.5"/>`;
+  s += `<path d="${spline(H.palm)}" fill="${skin}" stroke="${K.hand.line}" stroke-width="3"/>`;
+  // The back of the hand's light toward the light and its shade away from it, and its knuckles.
+  s += `<path d="M${lit ? -9 : 10},4 Q${lit ? -11 : 12},20 ${lit ? -8 : 9},34" fill="none" stroke="${lit ? K.hand.light : K.hand.deep}" stroke-width="5" stroke-linecap="round" opacity="0.6"/>`;
+  s += `<path d="M-9,31 Q-1,37 9,31" fill="none" stroke="${K.hand.deep}" stroke-width="1.3" opacity="0.6"/>`;
   for (const f of H.front) s += digit(f, true);
   // The thumb: short, set low on the palm side; its nail faces out.
   const tp = `M${H.thumb.pts.map((p) => P(p)).join('L')}`;
-  s += `<path d="${tp}" fill="none" stroke="${SKIN.line}" stroke-width="${fx(H.thumb.w + DIGIT_LINE)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s += `<path d="${tp}" fill="none" stroke="${K.hand.line}" stroke-width="${fx(H.thumb.w + DIGIT_LINE)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   s += `<path d="${tp}" fill="none" stroke="${skin}" stroke-width="${fx(H.thumb.w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const [, p1, p2] = H.thumb.pts as [V, V, V];
   const tn = unit(sub(p2, p1));
-  const tnc = add(p2, add(mul(tn, -2.6), mul(perp(tn), -2.4)));
-  s += `<ellipse cx="${fx(tnc[0])}" cy="${fx(tnc[1])}" rx="2.2" ry="3.4" transform="rotate(${fx(-Math.atan2(tn[0], tn[1]) * DEG)} ${fx(tnc[0])} ${fx(tnc[1])})" fill="${SKIN.nail}" opacity="0.9"/>`;
+  const tnc = add(p2, add(mul(tn, -2.4), mul(perp(tn), -2.2)));
+  s += `<ellipse cx="${fx(tnc[0])}" cy="${fx(tnc[1])}" rx="2" ry="3.1" transform="rotate(${fx(-Math.atan2(tn[0], tn[1]) * DEG)} ${fx(tnc[0])} ${fx(tnc[1])})" fill="${K.hand.nail}" opacity="0.9"/>`;
   s += `</g>`;
   return s;
 }
@@ -463,26 +408,28 @@ export const POINT_KNUCKLE: V = [-11, 40];
 export const POINT_TIP: V = [-11, 88];
 
 /**
- * A bare macaque foot seen from the side (sole down, toes toward +x), origin at the ankle, sole `ankle` below it. `k`
- * foreshortens it (1 in profile, about 0.5 seen from the front) and turns it (negative: toes toward -x).
+ * A bare macaque foot seen from the side (sole down, toes toward +x), origin at the ankle, sole `ankle` below it: dark
+ * grey, long, with long toes and the big toe set apart like a thumb. `k` foreshortens it (1 in profile, about 0.5 seen
+ * from the front) and turns it (negative: toes toward -x).
  */
 function drawFoot(k: number): string {
+  const K = tones();
   let s = `<g transform="scale(${fx(Math.abs(k) < 0.08 ? 0.08 * Math.sign(k || 1) : k)} 1)">`;
   const A = DR.ankle;
-  const skin = SKIN.palm;
+  const skin = K.hand.base;
   // The big toe, set apart on the inside, peeks from behind.
-  s += `<path d="M44,${A - 6} Q62,${A - 2} 70,${A + 2} Q74,${A + 6} 66,${A + 6} Q52,${A + 6} 40,${A + 2} Z" fill="${SKIN.palmDeep}" stroke="${SKIN.line}" stroke-width="3.4"/>`;
+  s += `<path d="M44,${A - 6} Q62,${A - 2} 70,${A + 2} Q74,${A + 6} 66,${A + 6} Q52,${A + 6} 40,${A + 2} Z" fill="${K.hand.deep}" stroke="${K.hand.line}" stroke-width="3"/>`;
   const sole = spline([[-18, -10], [-28, 6], [-24, A - 1], [0, A + 1], [36, A + 1], [58, A - 1], [72, A - 5], [74, A - 13], [62, A - 20], [40, A - 24], [18, -16], [2, -20]]);
-  s += `<path d="${sole}" fill="${skin}" stroke="${SKIN.line}" stroke-width="3.6"/>`;
-  s += `<path d="M-6,-8 Q14,-14 34,${A - 20}" fill="none" stroke="${SKIN.palmLight}" stroke-width="4" stroke-linecap="round" opacity="0.5"/>`;
+  s += `<path d="${sole}" fill="${skin}" stroke="${K.hand.line}" stroke-width="3"/>`;
+  s += `<path d="M-6,-8 Q14,-14 34,${A - 20}" fill="none" stroke="${K.hand.light}" stroke-width="4" stroke-linecap="round" opacity="0.55"/>`;
   for (let i = 0; i < 3; i++) {
     const x0 = 50 + i * 4;
     const y0 = A - 15 + i * 5;
-    s += `<path d="M${x0},${y0} Q${x0 + 14},${y0 - 3} ${x0 + 22 - i * 3},${y0 + 4}" fill="none" stroke="${SKIN.line}" stroke-width="${fx(13.4 - i)}" stroke-linecap="round"/>`;
-    s += `<path d="M${x0},${y0} Q${x0 + 14},${y0 - 3} ${x0 + 22 - i * 3},${y0 + 4}" fill="none" stroke="${skin}" stroke-width="${fx(9.6 - i)}" stroke-linecap="round"/>`;
-    s += `<ellipse cx="${x0 + 20 - i * 3}" cy="${y0 + 1.5}" rx="3.4" ry="2.2" fill="${SKIN.nail}" opacity="0.85"/>`;
+    s += `<path d="M${x0},${y0} Q${x0 + 14},${y0 - 3} ${x0 + 22 - i * 3},${y0 + 4}" fill="none" stroke="${K.hand.line}" stroke-width="${fx(11.6 - i)}" stroke-linecap="round"/>`;
+    s += `<path d="M${x0},${y0} Q${x0 + 14},${y0 - 3} ${x0 + 22 - i * 3},${y0 + 4}" fill="none" stroke="${skin}" stroke-width="${fx(8.4 - i)}" stroke-linecap="round"/>`;
+    s += `<ellipse cx="${x0 + 20 - i * 3}" cy="${y0 + 1.5}" rx="3" ry="2" fill="${K.hand.nail}" opacity="0.85"/>`;
   }
-  s += `<path d="M6,${A - 3} Q26,${A + 1} 44,${A - 3}" fill="none" stroke="${SKIN.palmDeep}" stroke-width="1.4" opacity="0.5"/>`;
+  s += `<path d="M6,${A - 3} Q26,${A + 1} 44,${A - 3}" fill="none" stroke="${K.hand.deep}" stroke-width="1.4" opacity="0.6"/>`;
   s += `</g>`;
   return s;
 }
@@ -513,10 +460,9 @@ export type DrPose = {
   armR: DrArm;
   legL: DrLeg;
   legR: DrLeg;
-  /** The coat's swing at the hem (units), how much it lifts (0..1), the toy links' swing (units), the tail's swing (degrees). */
-  coat: number;
-  coatLift: number;
-  chain: number;
+  /** The coat's follow-through: how far its long fur swings at the belly (units) and how much it lifts (0..1); the tail's swing (degrees). */
+  swing: number;
+  lift: number;
   tail: number;
   lod: number;
 };
@@ -551,8 +497,9 @@ export function hipOf(turn: number, side: number): V {
 /** The local transform of every group, from the pose: the drawing and the skeleton both read these. */
 export function drLocals(p: DrPose): DrLocals {
   const B = bodyProjector(p.turn);
-  const breathY = 1 + 0.012 * p.chest;
-  const breathX = 1 + 0.006 * p.chest;
+  // A baby's breath shows in the round of his belly: it fills a little, the chest lifting with it.
+  const breathY = 1 + 0.014 * p.chest;
+  const breathX = 1 + 0.009 * p.chest;
   const arm = (a: DrArm, side: number): DrLocals['armL'] => {
     const [x, y] = shoulderOf(p.turn, side, p.shoulders);
     const sq = clamp(a.squash, -0.6, 0.6);
@@ -569,7 +516,7 @@ export function drLocals(p: DrPose): DrLocals {
     root: node(p.x, p.y, 0, p.s, p.s),
     torso: node(0, 0, p.torso),
     chest: node(0, 0, 0, breathX, breathY),
-    head: node(neckX, -DR.neck * breathY - 1.2 * p.shoulders + p.bob, p.tilt),
+    head: node(neckX, -DR.neck * (1 + 0.012 * p.chest) - 1.2 * p.shoulders + p.bob, p.tilt),
     armL: arm(p.armL, -1),
     armR: arm(p.armR, 1),
     legL: leg(p.legL, -1),
@@ -633,8 +580,9 @@ export function doctorSkeleton(T: DrLocals): DrSkeleton {
 // ------------------------------------------------------------------------------------------------ drawing the doctor
 
 /**
- * One arm: a too-big sleeve rolled twice at the cuff, the furry wrist, the big bare hand. `part` draws the sleeve and
- * wrist alone, or the hand alone (in the same place), for an arm raised behind his head with its hand in front.
+ * One arm: the furry upper arm (darker, like the shoulders), the forearm (lighter on its inside) whose fur stops at
+ * the wrist, the big bare hand. `part` draws the arm alone, or the hand alone (in the same place), for an arm raised
+ * behind his head with its hand in front.
  */
 function drawArm(T: DrLocals, side: number, part: 'all' | 'sleeve' | 'hand' = 'all'): string {
   const a = side < 0 ? T.armL : T.armR;
@@ -647,292 +595,199 @@ function drawArm(T: DrLocals, side: number, part: 'all' | 'sleeve' | 'hand' = 'a
   if (part === 'hand') return `<g transform="${a.upper.str}"><g transform="${a.fore.str}">${hand}</g></g>`;
   const U = DR.upperArm;
   const F = DR.foreArm;
-  const cuff = F * 0.5;
-  const upperD = spline([[-31, -10], [-33, 20], [-32, U * 0.6], [-29, U + 8], [0, U + 16], [29, U + 8], [32, U * 0.6], [32, 18], [27, -13], [0, -28]]);
-  const foreD = spline([[-29, -12], [-30, cuff * 0.5], [-31, cuff + 6], [0, cuff + 10], [31, cuff + 6], [30, cuff * 0.5], [29, -12], [0, -22]]);
-  const furWrist = furLimb(F - cuff - 4, 21, 18, wF, mx, `dr-w${side}`, {len: 12, gap: 6, lod: T.p.lod});
-  // The outline's shadow side, and the sleeve's shade, away from the light.
-  const Ll = localLight(wU, mx);
-  const shU = mul(unit([-Ll[0] * mx, -Ll[1]]), LINE.shadow);
-  const Lf = localLight(wF, mx);
-  const shF = mul(unit([-Lf[0] * mx, -Lf[1]]), LINE.shadow);
-  const darkU = -Ll[0] * mx < 0 ? -1 : 1;
-  const darkF = -Lf[0] * mx < 0 ? -1 : 1;
-  const outlined = (d: string, sh: V): string =>
-    `<path d="${d}" fill="${LINE.coatShadow}" stroke="${LINE.coatShadow}" stroke-width="${LINE.w}" stroke-linejoin="round" transform="translate(${fx(sh[0])} ${fx(sh[1])})"/>` +
-    `<path d="${d}" fill="${COAT.light}" stroke="${LINE.coat}" stroke-width="${LINE.w}" stroke-linejoin="round"/>`;
-  const roll = (y: number, w: number, h: number): string =>
-    `<rect x="${fx(-w / 2)}" y="${fx(y)}" width="${fx(w)}" height="${fx(h)}" rx="${fx(h / 2)}" fill="${COAT.light}" stroke="${LINE.coat}" stroke-width="4"/>` +
-    `<path d="M${fx(-w / 2 + 7)},${fx(y + h * 0.35)} H${fx(w / 2 - 7)}" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>` +
-    `<path d="M${fx(darkF * (w / 2 - 9))},${fx(y + 3)} V${fx(y + h - 3)}" stroke="${COAT.deep}" stroke-width="5" stroke-linecap="round" opacity="0.6"/>`;
   let s = `<g transform="${a.upper.str}">`;
-  s += outlined(upperD, shU);
-  s += `<path d="M${fx(darkU * 21)},-6 Q${fx(darkU * 25)},${fx(U * 0.5)} ${fx(darkU * 19)},${fx(U + 4)}" fill="none" stroke="${COAT.shade}" stroke-width="13" stroke-linecap="round" opacity="0.9"/>`;
-  s += `<path d="M${fx(-darkU * 18)},0 Q${fx(-darkU * 22)},${fx(U * 0.45)} ${fx(-darkU * 17)},${fx(U * 0.85)}" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.9"/>`;
-  s += `<path d="M-13,${fx(U * 0.35)} Q-4,${fx(U * 0.6)} -9,${fx(U * 0.85)}" fill="none" stroke="${COAT.fold}" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>`;
+  s += furLimb(U + 6, 25, 21, wU, mx, `dr-u${side}`, {len: 19, gap: 5.2, lod: T.p.lod, sway: T.p.swing}, limbTones(0));
+  // The shoulder's fur falls over the top of the arm, so the arm grows out of the coat rather than out of a seam.
+  s += shoulderTuft(wU, mx, `dr-st${side}`);
   s += `<g transform="${a.fore.str}">`;
-  s += `<g transform="translate(0 ${fx(cuff + 2)})">${furWrist}</g>`;
   if (part === 'all') s += hand;
-  s += outlined(foreD, shF);
-  s += `<path d="M${fx(darkF * 19)},-8 Q${fx(darkF * 22)},${fx(cuff * 0.5)} ${fx(darkF * 19)},${fx(cuff + 2)}" fill="none" stroke="${COAT.shade}" stroke-width="12" stroke-linecap="round" opacity="0.9"/>`;
-  s += roll(cuff - 4, 68, 14) + roll(cuff + 7, 66, 13);
-  s += `<path d="M11,-6 Q2,${fx(cuff * 0.4)} 9,${fx(cuff * 0.8)}" fill="none" stroke="${COAT.fold}" stroke-width="2.2" stroke-linecap="round" opacity="0.6"/>`;
+  s += furLimb(F - 12, 21, 15, wF, mx, `dr-f${side}`, {len: 16, gap: 5.2, lod: T.p.lod, sway: T.p.swing}, limbTones(0.35));
   s += `</g></g>`;
   return s;
 }
 
-/** One leg: a chunky furry thigh (mostly under the coat), the shin, the bare foot. */
+/** Long locks of the shoulder's darker fur hanging over the root of an arm, in the arm's own frame. */
+function shoulderTuft(worldRot: number, mx: number, seed: string): string {
+  const K = tones();
+  const down = rotLocal([0, 1], -worldRot);
+  let d = '';
+  for (let i = 0; i < 7; i++) {
+    const x = lerp(-22, 22, i / 6) + srnd(i, seed) * 3;
+    d += lock([x, -18 + 6 * rnd(i, `${seed}y`)], [down[0] * mx + srnd(i, `${seed}d`) * 0.2, down[1]], 30 + 10 * rnd(i, `${seed}l`), 3, 2.6, `${seed}${i}`, 14, 0.15);
+  }
+  return `<path d="${d}" fill="${mixCol(K.fur.mid, K.fur.deep, 0.45)}" opacity="0.9"/>`;
+}
+
+/** One leg: a chunky furry thigh, the shin, the bare foot. */
 function drawLeg(T: DrLocals, side: number): string {
   const l = side < 0 ? T.legL : T.legR;
   const lp = side < 0 ? T.p.legL : T.p.legR;
   const wT = lp.thigh;
   const wS = wT + lp.shin;
   let s = `<g transform="${l.thigh.str}">`;
-  s += furLimb(Math.max(8, lp.thighLength), 48, 41, wT, 1, `dr-t${side}`, {len: 16, lod: T.p.lod});
+  s += furLimb(Math.max(8, lp.thighLength), 40, 33, wT, 1, `dr-t${side}`, {len: 19, lod: T.p.lod, sway: T.p.swing}, limbTones(0.12));
   s += `<g transform="${l.shin.str}">`;
   s += `<g transform="${l.foot.str}">${drawFoot(lp.footK)}</g>`;
-  s += furLimb(Math.max(8, lp.shinLength - 6), 41, 31, wS, 1, `dr-s${side}`, {len: 15, lod: T.p.lod});
+  s += furLimb(Math.max(8, lp.shinLength - 6), 33, 24, wS, 1, `dr-s${side}`, {len: 16, lod: T.p.lod, sway: T.p.swing * 0.5}, limbTones(0.05));
   s += `</g></g>`;
   return s;
 }
 
-/** The torso: the coat's lining behind, the fluffy tummy, the open coat with lapels, pockets and buttons. */
-function drawTorso(T: DrLocals, part: 'lining' | 'body'): string {
+/**
+ * The body: a round, furry barrel of a baby, its long coat hanging with its weight. The lighter grey of the chest and
+ * the belly toward us, the shoulders and flanks darker, the side away from the light in shade, long locks lying down
+ * the coat and swinging on with it.
+ */
+function drawBody(T: DrLocals): string {
+  const K = tones();
   const B = T.B;
-  const swing = T.p.coat;
-  let s = '';
-  if (part === 'lining') {
-    const left: V[] = [];
-    const right: V[] = [];
-    for (let y = -250; y <= DR.hem; y += 20) {
-      const [l, r] = B.extent(COATS_ASC, y);
-      const sh = swing * smooth(-40, DR.hem, y);
-      left.push([l + 8 + sh, y * TY]);
-      right.push([r - 8 + sh, y * TY]);
-    }
-    return `<path d="${spline(right.concat(left.reverse()))}" fill="#BCC5CF"/>`;
-  }
-  // The furry torso: a pale, fluffy tummy where the coat is open.
-  const tc = B.at(TORSO_ASC, -100, 90, 0);
+  const p = T.p;
   const contour = torsoContour(B);
   const within = hull(contour);
-  const tummy =
-    glow([tc[0] - 8, -100], 150, 150, FUR.cream, 0.85, 0, within) +
-    glow([tc[0] - 18, -120 * TY], 70, 80, '#F6EBDD', 0.55, 0, within) +
-    glow([tc[0] + 30, -10 * TY], 80, 46, '#9A7B62', 0.28, 0, within);
-  s += furShape(contour, {seed: 'dr-torso', fill: FUR.tip, strandFill: FUR.mid, deep: FUR.root, tip: FUR.cream, gap: 6, len: 18, width: 4.6, clump: 2, spread: 10, bend: 0.14, per: 4, flow: () => [0, 0.45], litAlpha: 0.5, lod: T.p.lod, shading: tummy});
-  let locks = '';
-  for (let i = 0; i < 22; i++) {
-    const phi = 90 + srnd(i, 'tum') * 34;
-    const y = lerp(-200, 10, rnd(i, 'tum2'));
-    const p = B.at(TORSO_ASC, y, phi, 0);
-    if (p[2] < 20) continue;
-    const q = B.at(TORSO_ASC, y + 30, phi + (phi - 90) * 0.4, 2);
-    locks += lock([p[0], p[1]], sub([q[0], q[1]], [p[0], p[1]]), 36, 3, 2.4, `tum${i}`, 12, 0.18);
+  const chest = B.at(TORSO_ASC, -130, 90, 0);
+  const belly = B.at(TORSO_ASC, -40, 90, 0);
+  const [l, r] = B.extent(TORSO_ASC, -232);
+  const [, rb] = B.extent(TORSO_ASC, -90);
+  const lift = p.lift;
+  const shading =
+    glow([chest[0] - 4, chest[1] + 18], 100, 150, K.fur.chest, 0.9, 0, within, 12) +
+    glow([belly[0] - 4, belly[1] - 4 * lift], 80, 60, K.fur.chest, 0.5, 0, within, 9) +
+    glow([chest[0] - 22, chest[1] - 36], 54, 58, K.fur.tip, 0.3, 0, within, 9) +
+    glow([l + 34, -238 * TY], 64, 48, K.fur.deep, 0.62, 0, within, 9) +
+    glow([r - 34, -238 * TY], 64, 48, K.fur.deep, 0.7, 0, within, 9) +
+    glow([rb - 18, -90 * TY], 58, 150, K.light.shade, 0.16, 0, within, 9);
+  let s = furShape(contour, {
+    seed: 'dr-torso',
+    fill: K.fur.mid,
+    strandFill: mixCol(K.fur.mid, K.fur.chest, 0.25),
+    deep: K.fur.deep,
+    tip: K.fur.tip,
+    gap: 5,
+    len: 26,
+    width: 3,
+    clump: 3,
+    spread: 16,
+    bend: 0.2,
+    vary: 0.36,
+    per: 4,
+    flow: () => [p.swing * 0.012, 0.75 - 0.25 * lift],
+    litAlpha: 0.5,
+    lod: p.lod,
+    shading,
+  });
+  // The coat's lie: long locks down the chest and belly in the lighter grey, darker ones on the flanks, swinging on.
+  let light = '';
+  let dark = '';
+  for (let i = 0; i < 64; i++) {
+    const phi = 90 + srnd(i, 'tum') * 70;
+    const y = lerp(-240, 20, rnd(i, 'tum2'));
+    const a = B.at(TORSO_ASC, y, phi, 0);
+    if (a[2] < 12) continue;
+    const b = B.at(TORSO_ASC, y + 34, phi + (phi - 90) * 0.3, 2);
+    const d = lock([a[0], a[1]], [b[0] - a[0] + p.swing * 0.25, b[1] - a[1]], 28 + 14 * rnd(i, 'tum3'), 3, 1.7, `tum${i}`, 12, 0.16);
+    if (Math.abs(phi - 90) < 34) light += d;
+    else dark += d;
   }
-  s += `<path d="${locks}" fill="#F3EADC" opacity="0.38"/>`;
-  // The coat: two panels round the open front, shaded as a cylinder lit from the upper left, outlined in cool grey
-  // (the coat is white on a white board), the outline heavier on the side away from the light.
-  const [cl, cr] = B.extent(COATS_ASC, -100);
-  const coatStops: Array<[number, string]> = [
-    [0, '#E3E9EF'],
-    [0.14, '#FFFFFF'],
-    [0.5, '#F4F6F9'],
-    [0.82, '#D6DEE6'],
-    [1, '#BFC9D4'],
-  ];
-  const panels = [-1, 1].map((side) => coatPanel(B, side, swing));
-  const shD = mul(unit([-LIGHT[0], -LIGHT[1]]), LINE.shadow);
-  for (const pnl of panels) {
-    if (!pnl) continue;
-    s += `<path d="${spline(pnl.pts.map((q): SplinePoint => [q[0], q[1], 1]))}" fill="${LINE.coatShadow}" stroke="${LINE.coatShadow}" stroke-width="${LINE.w}" stroke-linejoin="round" transform="translate(${fx(shD[0])} ${fx(shD[1])})"/>`;
-  }
-  const lift = T.p.coatLift;
-  for (const pnl of panels) {
-    if (!pnl) continue;
-    const d = spline(pnl.pts.map((q): SplinePoint => [q[0], q[1], 1]));
-    s += `<path d="${d}" fill="#F4F6F9"/>`;
-    s += stripes(pnl.lo, pnl.hi, cl, cr, (t) => ramp(coatStops, t));
-    s += `<path d="${d}" fill="none" stroke="${LINE.coat}" stroke-width="${LINE.w}" stroke-linejoin="round"/>`;
-    const side = pnl === panels[0] ? -1 : 1;
-    const edge = side < 0 ? pnl.hi : pnl.lo;
-    const inward = side < 0 ? -1 : 1;
-    if (edge.length > 2) s += `<path d="${spline(edge.map((q): SplinePoint => [q[0] + inward * 5, q[1]]), false)}" fill="none" stroke="${COAT.shade}" stroke-width="7" stroke-linecap="round" opacity="0.8"/>`;
-  }
-  // Folds on the skirt of the coat; it flares a little as he walks.
-  for (const [phi, y0] of [
-    [150, -10],
-    [128, 30],
-    [40, 20],
-    [62, -20],
-    [200, 10],
-    [-20, 0],
-  ] as const) {
-    const a = onCoat(B, y0, phi, 0, swing);
-    const b = onCoat(B, DR.hem - 6, phi + 3, 0, swing);
-    if (a[2] < 8 || b[2] < 8) continue;
-    s += `<path d="M${P(a)} Q${fx((a[0] + b[0]) / 2 + 4 + lift * 6)},${fx((a[1] + b[1]) / 2)} ${P(b)}" fill="none" stroke="${COAT.fold}" stroke-width="2.8" stroke-linecap="round" opacity="0.6"/>`;
-  }
-  // Lapels: the collar folds back at the top of each front edge.
-  for (const side of [-1, 1]) {
-    const r0 = section(COATS_ASC, -268);
-    const r1 = section(COATS_ASC, -168);
-    const e0 = 90 - side * r0[4]!;
-    const e1 = 90 - side * r1[4]!;
-    const top = onCoat(B, -270, e0 - side * 4, 2);
-    const tip = onCoat(B, -168, e1, 2);
-    const notch = onCoat(B, -236, e0 - side * 34, 3);
-    const out = onCoat(B, -214, e1 - side * 30, 3);
-    if (Math.min(top[2], tip[2], notch[2]) < 0) continue;
-    const lap = spline([
-      [top[0], top[1], 0.4],
-      [notch[0], notch[1], 0.2],
-      [out[0], out[1], 0.6],
-      [tip[0], tip[1], 0.1],
-    ]);
-    s += `<path d="${lap}" fill="#EEF2F6" stroke="${LINE.coat}" stroke-width="4.4" stroke-linejoin="round"/>`;
-    s += `<path d="M${P(notch)} L${fx(notch[0] + side * 7)},${fx(notch[1] - 5)}" stroke="${LINE.coat}" stroke-width="3.6" stroke-linecap="round"/>`;
-  }
-  // Pockets low on both panels, a breast pocket with a pen on the wearer's left (screen right).
-  const pocket = (y0: number, y1: number, phiC: number, w: number, pen: boolean): string => {
-    const c = (
-      [
-        [phiC - w, y0],
-        [phiC + w, y0],
-        [phiC + w * 0.94, y1],
-        [phiC - w * 0.94, y1],
-      ] as const
-    ).map(([ph, y]) => onCoat(B, y, ph, 1, swing));
-    if (c.some((q) => q[2] < 18)) return '';
-    const [c0, c1, c2, c3] = c as [V3, V3, V3, V3];
-    let t = `<path d="M${P(c0)} L${P(c3)} Q${fx((c3[0] + c2[0]) / 2)},${fx(c3[1] + 4)} ${P(c2)} L${P(c1)}" fill="#F3F6F9" stroke="${LINE.coat}" stroke-width="3.6" stroke-linejoin="round"/>`;
-    t += `<path d="M${P(c0)} L${P(c1)}" stroke="${LINE.coat}" stroke-width="4" stroke-linecap="round"/>`;
-    t += `<path d="M${fx(c0[0] + 3)},${fx(c0[1] + 6)} L${fx(c1[0] - 3)},${fx(c1[1] + 6)}" stroke="${COAT.fold}" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.8"/>`;
-    if (pen) {
-      const px = lerp(c0[0], c1[0], 0.35);
-      t = `<rect x="${fx(px - 4)}" y="${fx(c0[1] - 26)}" width="8" height="34" rx="3" fill="${ACC.teal}"/><rect x="${fx(px - 4)}" y="${fx(c0[1] - 26)}" width="8" height="8" rx="3" fill="${ACC.tealDeep}"/><rect x="${fx(px + 2)}" y="${fx(c0[1] - 20)}" width="2.4" height="20" rx="1" fill="${ACC.steel}"/>` + t;
-    }
-    return t;
-  };
-  const ry = section(COATS_ASC, 50);
-  s += pocket(30, 84, 90 + ry[4]! + 40, 17, false);
-  s += pocket(30, 84, 90 - ry[4]! - 40, 17, false);
-  const rb = section(COATS_ASC, -190);
-  s += pocket(-196, -164, 90 - rb[4]! - 30, 13, true);
-  for (const y of [-150, -92, -34]) {
-    const r = section(COATS_ASC, y);
-    const b = onCoat(B, y, 90 + r[4]! + 9, 1, swing);
-    if (b[2] < 10) continue;
-    s += `<circle cx="${fx(b[0])}" cy="${fx(b[1])}" r="7" fill="#FFFFFF" stroke="${LINE.coat}" stroke-width="3.2"/><circle cx="${fx(b[0] - 1.5)}" cy="${fx(b[1] - 1.5)}" r="1.6" fill="${COAT.fold}"/>`;
-  }
+  s += `<path d="${dark}" fill="${K.fur.deep}" opacity="0.38"/><path d="${light}" fill="${K.fur.tip}" opacity="0.36"/>`;
   return s;
 }
 
 /**
- * The coat's ink as discs in the frame: its outline row by row from the collar to the hem, as the body is turned and
- * as the hem swings, each edge grown by the outline and its shadow. The reach reads these.
+ * The body's ink as discs in the frame: its outline row by row from the neck to under the belly, as the body is
+ * turned, each edge grown by its strands as they swing. The reach reads these.
  */
-export function coatInk(T: DrLocals): Array<[x: number, y: number, r: number]> {
+export function bodyInk(T: DrLocals): Array<[x: number, y: number, r: number]> {
   const torso = mat.mul(mat.mul(T.root.m, T.torso.m), T.chest.m);
   const out: Array<[number, number, number]> = [];
-  for (const y of [-278, -256, -205, -150, -92, -30, 30, 80, DR.hem]) {
-    const [l, r] = T.B.extent(COATS_ASC, y);
-    const sh = T.p.coat * smooth(-40, DR.hem, y);
-    for (const x of [l + sh, r + sh]) {
+  const reach = (BODY_FUR + 4 + Math.abs(T.p.swing) * 0.3) * T.p.s;
+  for (const y of TORSO_ROWS) {
+    const [l, r] = T.B.extent(TORSO_ASC, y);
+    for (const x of [l, r]) {
       const p = mat.apply(torso, [x, y * TY]);
-      // The outline, its shadow, and the spline rounding a little past its rows at the hem's corners.
-      out.push([p[0], p[1], (LINE.w / 2 + LINE.shadow + 5) * T.p.s]);
+      out.push([p[0], p[1], reach]);
     }
   }
+  const bottom = mat.apply(torso, [T.B.at(TORSO_ASC, 46, 90, 0)[0], 48 * TY]);
+  out.push([bottom[0], bottom[1], reach]);
   return out;
 }
 
-/** The stethoscope (teal, sized for a baby) round the neck, and the toy-link necklace with its heart, swinging as he moves. */
-function drawNeck(T: DrLocals): string {
+/**
+ * The stethoscope, small enough for a baby: the teal tube round the back of his neck, sunk in the fur of his
+ * shoulders, its two ends hanging down his chest (the chest piece on one side, the ear tubes on the other), swinging
+ * a little with his coat.
+ */
+function drawScope(T: DrLocals): string {
+  const K = tones();
   const B = T.B;
+  const swing = T.p.swing;
   let s = '';
-  const tube = (pts: ReadonlyArray<readonly [number, number, number]>): V3[] => pts.map(([y, phi, off]) => onCoat(B, y, phi, off)).filter((q) => q[2] > -10);
+  const tube = (pts: ReadonlyArray<readonly [number, number, number]>): V3[] =>
+    pts
+      .map(([y, phi, off]) => {
+        const q = B.at(TORSO_ASC, y, phi, off);
+        q[0] += swing * 0.4 * smooth(-270, -150, y);
+        return q;
+      })
+      .filter((q) => q[2] > -10);
   const left = tube([
-    [-282, 128, 2],
-    [-262, 142, 4],
-    [-228, 146, 6],
-    [-190, 140, 7],
-    [-150, 134, 7],
+    [-286, 126, 12],
+    [-266, 138, 14],
+    [-236, 142, 16],
+    [-204, 138, 17],
+    [-176, 131, 17],
   ]);
   const right = tube([
-    [-282, 52, 2],
-    [-262, 38, 4],
-    [-226, 34, 6],
-    [-196, 38, 7],
+    [-286, 54, 12],
+    [-266, 42, 14],
+    [-238, 38, 16],
+    [-212, 41, 16],
   ]);
   const stroke = (pts: V3[]): string => {
     if (pts.length < 2) return '';
     const d = spline(pts.map((q): SplinePoint => [q[0], q[1]]), false);
-    return `<path d="${d}" fill="none" stroke="${ACC.tealDeep}" stroke-width="11" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${ACC.teal}" stroke-width="8" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${ACC.tealLight}" stroke-width="2.6" stroke-linecap="round" opacity="0.8" transform="translate(-1.5 -1.5)"/>`;
+    return (
+      `<path d="${d}" fill="none" stroke="${K.scope.tubeDeep}" stroke-width="10" stroke-linecap="round"/>` +
+      `<path d="${d}" fill="none" stroke="${K.scope.tube}" stroke-width="7" stroke-linecap="round"/>` +
+      `<path d="${d}" fill="none" stroke="${K.scope.tubeLight}" stroke-width="2.2" stroke-linecap="round" opacity="0.8" transform="translate(-1.4 -1.4)"/>`
+    );
   };
   s += stroke(left) + stroke(right);
   if (left.length > 3) {
+    // The chest piece, hanging from its stem: a small steel bell.
     const e = left[left.length - 1]!;
-    s += `<g transform="translate(${fx(e[0])} ${fx(e[1] + 12)})"><circle r="15" fill="${ACC.steelDeep}"/><circle r="12.5" fill="${ACC.steel}"/><circle r="8" fill="${ACC.steelLight}"/><circle cx="-3.5" cy="-3.5" r="3" fill="#FFFFFF" opacity="0.9"/><rect x="-3" y="-20" width="6" height="9" rx="2" fill="${ACC.steelDeep}"/></g>`;
+    s += `<g transform="translate(${fx(e[0])} ${fx(e[1] + 11)}) rotate(${fx(-swing * 0.6)})"><rect x="-2.6" y="-17" width="5.2" height="8" rx="2" fill="${K.scope.steelDeep}"/><circle r="13" fill="${K.scope.steelDeep}"/><circle r="10.5" fill="${K.scope.steel}"/><circle r="6.5" fill="${K.scope.steelLight}"/><circle cx="-3" cy="-3" r="2.6" fill="${K.light.key}" opacity="0.9"/></g>`;
   }
   if (right.length > 2) {
+    // The ear tubes: two short steel tubes, each with a soft tip.
     const e = right[right.length - 1]!;
-    s += `<path d="M${fx(e[0])},${fx(e[1])} l-9,26 M${fx(e[0])},${fx(e[1])} l9,26" stroke="${ACC.steelDeep}" stroke-width="4.2" stroke-linecap="round"/><circle cx="${fx(e[0] - 9)}" cy="${fx(e[1] + 28)}" r="5" fill="${ACC.tealDeep}"/><circle cx="${fx(e[0] + 9)}" cy="${fx(e[1] + 28)}" r="5" fill="${ACC.tealDeep}"/>`;
+    s += `<path d="M${fx(e[0])},${fx(e[1])} l-8,22 M${fx(e[0])},${fx(e[1])} l8,22" stroke="${K.scope.steelDeep}" stroke-width="3.6" stroke-linecap="round"/>`;
+    s += `<circle cx="${fx(e[0] - 8)}" cy="${fx(e[1] + 24)}" r="5" fill="${K.scope.tubeDeep}"/><circle cx="${fx(e[0] + 8)}" cy="${fx(e[1] + 24)}" r="5" fill="${K.scope.tubeDeep}"/>`;
   }
-  // The necklace: chunky plastic toy links in the channel's colours, a chain of nodes. Its low middle swings on.
-  const cols = [ACC.cyan, ACC.violet, ACC.amber, ACC.green];
-  const N = 13;
-  const swing = T.p.chain;
-  const pts: V3[] = [];
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    const phi = 90 + 46 * (1 - 2 * t);
-    const y = -276 + 66 * Math.sin(Math.PI * t);
-    const p = B.at(TORSO_ASC, y, phi, 10 + 8 * Math.sin(Math.PI * t));
-    p[0] += swing * Math.sin(Math.PI * t);
-    pts.push(p);
+  // Fur over the tube where it goes round his neck, so it sits in the coat.
+  let collar = '';
+  for (let i = 0; i < 12; i++) {
+    const phi = lerp(30, 150, (i + 0.5) / 12) + srnd(i, 'scc') * 4;
+    const a = B.at(TORSO_ASC, -292 + 8 * rnd(i, 'scc1'), phi, 6);
+    if (a[2] < 6) continue;
+    collar += lock([a[0], a[1]], [srnd(i, 'scc2') * 0.2, 1], 26 + 8 * rnd(i, 'scc3'), 3, 2.6, `scc${i}`, 16, 0.12);
   }
-  let links = '';
-  for (let i = 0; i < N; i++) {
-    const a = pts[i]!;
-    const b = pts[i + 1]!;
-    if (a[2] < 5 || b[2] < 5) continue;
-    const c: V = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * DEG;
-    const col = cols[i % 4]!;
-    const lt = mixCol(col, '#FFFFFF', 0.45);
-    if (i % 2 === 0) {
-      links += `<g transform="translate(${fx(c[0])} ${fx(c[1])}) rotate(${fx(ang)})"><rect x="-11" y="-8.5" width="22" height="17" rx="8.5" fill="none" stroke="${mixCol(col, '#000000', 0.3)}" stroke-width="7.4"/><rect x="-11" y="-8.5" width="22" height="17" rx="8.5" fill="none" stroke="${col}" stroke-width="5.4"/><path d="M-6,-6.5 H5" stroke="${lt}" stroke-width="2" stroke-linecap="round"/></g>`;
-    } else {
-      links += `<g transform="translate(${fx(c[0])} ${fx(c[1])}) rotate(${fx(ang)})"><rect x="-12" y="-3.6" width="24" height="7.2" rx="3.6" fill="${col}" stroke="${mixCol(col, '#000000', 0.3)}" stroke-width="1.6"/><path d="M-8,-1.6 H6" stroke="${lt}" stroke-width="1.6" stroke-linecap="round"/></g>`;
-    }
-  }
-  s += links;
-  const mid = pts[Math.round(N / 2)]!;
-  if (mid[2] > 5) {
-    // The pendant: a small teal enamel heart on a plastic loop, a toy's badge (no metal, no coin, no emblem).
-    const m: V = [mid[0] + swing * 0.35, mid[1] + 20];
-    s += `<path d="M${fx(mid[0])},${fx(mid[1] + 2)} L${fx(m[0])},${fx(m[1] - 11)}" stroke="${ACC.tealDeep}" stroke-width="3.4" stroke-linecap="round"/>`;
-    const heart = 'M0,11 C-15,2 -14,-11 -6.5,-11 C-2.5,-11 -0.5,-8 0,-6 C0.5,-8 2.5,-11 6.5,-11 C14,-11 15,2 0,11Z';
-    s += `<g transform="translate(${fx(m[0])} ${fx(m[1])}) rotate(${fx(-swing * 0.8)})"><path d="${heart}" fill="${ACC.tealDeep}" stroke="${ACC.tealDeep}" stroke-width="5" stroke-linejoin="round"/>`;
-    s += `<path d="${heart}" fill="${ACC.teal}"/><path d="M-8,-6 Q-9,-1 -5,3" fill="none" stroke="#9ED7DB" stroke-width="2.6" stroke-linecap="round" opacity="0.9"/>`;
-    s += `<circle cx="5" cy="-5" r="1.8" fill="#FFFFFF" opacity="0.85"/></g>`;
-  }
+  s += `<path d="${collar}" fill="${mixCol(K.fur.mid, K.fur.deep, 0.3)}" opacity="0.9"/>`;
   return s;
 }
 
-/** The short furry stub of a tail, under the back of the coat (only seen from the side). */
+/** The short furry stub of a tail, under the back of his coat (only seen from the side). */
 function drawTail(T: DrLocals): string {
   const tail = tailOf(T);
   if (!tail) return '';
-  return `<g transform="translate(${fx(tail.x)} ${fx(46 * TY)}) rotate(${fx(-tail.ang)})">${furLimb(30, 16, 13, -tail.ang, 1, 'dr-tail', {len: 12, gap: 5, lod: T.p.lod})}</g>`;
+  return `<g transform="translate(${fx(tail.x)} ${fx(46 * TY)}) rotate(${fx(-tail.ang)})">${furLimb(30, 16, 13, -tail.ang, 1, 'dr-tail', {len: 14, gap: 5, lod: T.p.lod})}</g>`;
 }
 /** Where the tail grows from (x in the root's frame) and its angle, or null when he faces the viewer and it is hidden. */
 function tailOf(T: DrLocals): {x: number; ang: number} | null {
   const turn = T.p.turn;
   if (Math.abs(turn) < 0.25) return null;
   const back = -Math.sign(turn);
-  return {x: back * (section(COATS_ASC, 40)[2]! * Math.abs(Math.sin(turn * 90 * (Math.PI / 180))) + 4), ang: back * (62 + T.p.tail)};
+  return {x: back * (section(TORSO_ASC, 30)[2]! * Math.abs(Math.sin(turn * 90 * (Math.PI / 180))) + 4), ang: back * (62 + T.p.tail)};
 }
 /** The tail's ink as discs in the frame: its root and its tip, with its fur. The reach reads these. */
 export function tailInk(T: DrLocals): Array<[x: number, y: number, r: number]> {
@@ -945,13 +800,13 @@ export function tailInk(T: DrLocals): Array<[x: number, y: number, r: number]> {
 }
 
 /**
- * One of his arms as drawn, and where it goes in the drawing order: behind his body; its sleeve behind his head
- * ('sleeveBack', an arm raised high that the engine marks z 'back'); beside his head under his face ('raised'); its
- * hand over his head but under his face ('handUnder') or over everything ('handOver'); or in front of him.
+ * One of his arms as drawn, and where it goes in the drawing order: behind his body; behind his head ('sleeveBack',
+ * an arm raised high that the engine marks z 'back'); beside his head under his face ('raised'); its hand over his
+ * head but under his face ('handUnder') or over everything ('handOver'); or in front of him.
  */
 export type ArmLayer = {side: 'L' | 'R'; svg: string; layer: 'behind' | 'sleeveBack' | 'raised' | 'handUnder' | 'handOver' | 'front'};
 
-/** The middle of his face in the head's frame, and how far round it his face reaches (bare skin and cheek ruffs), in units. */
+/** The middle of his face in the head's frame, and how far round it his face reaches (bare skin and its fringe), in units. */
 export const FACE_MIDDLE: V = [0, -HEAD.HC + 30];
 export const FACE_REACH = 122;
 
@@ -970,11 +825,11 @@ export function handOverFace(T: DrLocals, key: 'L' | 'R'): boolean {
 
 /**
  * The doctor in layers, so his plush's arm can sit between them and his face is never covered: the arms drawn behind
- * his body; his body (tail, lining, legs, torso, necklace); the sleeves of arms raised behind his head; the back of his
- * head; an arm raised beside his head in front of it (over the fur at its side, under his face); his face; the hands
- * of the arms raised behind his head, clear of his face; and the arms in front of him, in order.
+ * his body; his body (tail, legs, torso, the stethoscope when he wears it); the arms raised behind his head; the back
+ * of his head; an arm raised beside his head in front of it (over the fur at its side, under his face); his face; the
+ * hands of the arms raised behind his head, clear of his face; and the arms in front of him, in order.
  */
-export function doctorLayers(T: DrLocals): {body: string; headBack: string; face: string; arms: ArmLayer[]} {
+export function doctorLayers(T: DrLocals, costume: Costume = COSTUME): {body: string; headBack: string; face: string; arms: ArmLayer[]} {
   const p = T.p;
   const near = p.turn >= 0 ? -1 : 1;
   const far = -near;
@@ -1003,10 +858,9 @@ export function doctorLayers(T: DrLocals): {body: string; headBack: string; face
   const head = drawHead(p.head);
   let body = `<g transform="${T.root.str}">`;
   body += drawTail(T);
-  body += `<g transform="${T.torso.str}"><g transform="${T.chest.str}">${drawTorso(T, 'lining')}</g></g>`;
   body += drawLeg(T, far);
   body += drawLeg(T, near);
-  body += `<g transform="${T.torso.str}"><g transform="${T.chest.str}">${drawTorso(T, 'body')}${drawNeck(T)}</g></g>`;
+  body += `<g transform="${T.torso.str}"><g transform="${T.chest.str}">${drawBody(T)}${costume.stethoscope ? drawScope(T) : ''}</g></g>`;
   body += `</g>`;
   const headBack = `<g transform="${T.root.str}"><g transform="${T.torso.str}"><g transform="${T.head.str}">${head.back}</g></g></g>`;
   const face = `<g transform="${T.root.str}"><g transform="${T.torso.str}"><g transform="${T.head.str}">${head.front}</g></g></g>`;

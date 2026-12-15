@@ -2,7 +2,7 @@ import type {CastSetting, TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
 import {FORMATS, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
 import type {ColorName, NodeKind} from '../core/storyboard';
-import {STEADY_TEMPO, TEMPLATES, type Look, type Tempo} from './templates';
+import {STEADY_TEMPO, TEMPLATES, type CastLook, type Look, type Tempo} from './templates';
 
 /**
  * The look in use. It starts as the default template and is switched, in place,
@@ -28,9 +28,21 @@ export type Theme = Look & {
  */
 export const tempoOf = (look: Look, format: FormatId | undefined): Tempo => (format === 'short3' ? (look.motion.tempo ?? STEADY_TEMPO) : STEADY_TEMPO);
 
+/** The cast's colours of a look, copied: drawing never changes the template's own. */
+const castOf = (cast: CastLook): CastLook => ({
+  fur: {...cast.fur},
+  skin: {...cast.skin},
+  hand: {...cast.hand},
+  eye: {...cast.eye},
+  plush: {...cast.plush},
+  scope: {...cast.scope},
+  light: {...cast.light},
+});
+
 const themeOf = (look: Look, format?: FormatId): Theme => ({
   ...look,
   colors: {...look.colors},
+  cast: castOf(look.cast),
   card: {...look.card},
   chips: {...look.chips},
   stroke: {...look.stroke},

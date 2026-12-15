@@ -2,7 +2,8 @@
  * The storybook design's figures as the engine sees them (`RIG`), and the engine's state turned into this design's
  * pose: the reaches it is handed solved with its own bones (two-bone reaches for the arms and legs, each joint turned
  * by its own share of the reach), the facing as the turn of the 3D head and body, the face's weights mapped onto its
- * brows, lids, mouth corners and cheeks, and the follow-through onto the coat, the toy links, the crown and the fur.
+ * brows, lids, mouth corners and cheeks, and the follow-through onto his long fur, the crown, the loose wisps and the
+ * plush's shag.
  *
  * It never moves, resizes or retimes anything: a hand goes where it is sent (as far as the arm reaches), a figure
  * stands where it is put. The drawing (Cast.tsx) and the reach the tests hold inside the lane (`reachOf`) both read
@@ -14,8 +15,8 @@ import type {Box} from '../../kit/geometry';
 import {PLUSH_HEIGHT} from '../acting';
 import type {ArmState, CastRig, CastState, Expression, PlushArmState, Side} from '../types';
 import type {Face, HeadPose} from './head';
-import {HEAD, mouthSize} from './head';
-import {type DrArm, type DrLeg, type DrPose, DR, DR_HIP_UNITS, GRIP_OF, type Grip, TY, coatInk, doctorSkeleton, tailInk, drLocals, handInk, handPoint, hipOf, shoulderOf, type DrLocals} from './doctor';
+import {HEAD, HEAD_REACH, mouthSize} from './head';
+import {type DrArm, type DrLeg, type DrPose, DR, DR_HIP_UNITS, GRIP_OF, type Grip, TY, bodyInk, doctorSkeleton, tailInk, drLocals, handInk, handPoint, hipOf, shoulderOf, type DrLocals} from './doctor';
 import {type V, DEG, clamp, clamp01, lerp, mat, smooth} from './kit';
 import {PL, type PlArm, type PlPose, plLocals, plShoulder, plushSkeleton, type PlLocals} from './plush';
 
@@ -24,7 +25,7 @@ import {PL, type PlArm, type PlPose, plLocals, plShoulder, plushSkeleton, type P
 /** Soles to the top of the crown's fur, standing at rest, in rig units (measured on the drawing: 151 to the hip joint, 248 to the neck, 324 to the top of the crown). */
 const DOCTOR_HEIGHT_UNITS = 723;
 /**
- * The plush's measures, in plush units (the sheet's, before PL.size): its ink reaches 588 above its seat (the cap) and
+ * The plush's measures, in plush units (the sheet's, before PL.size): its ink reaches at most 588 above its seat and
  * 66 below it (its feet, splayed toward the viewer), and 205 to either side. The engine stands it on the floor by its
  * seat, so the seat is drawn lifted by what its feet take below it; its rig is measured from that point on the floor.
  */
@@ -78,8 +79,8 @@ export const RIG: CastRig = {
  * and the lower lid is held well short of closing (`bottom` at most 0.62), so the eyes stay open and warm.
  */
 const FACES: Record<Expression | 'neutral', Face> = {
-  neutral: {brow: 0.1, knit: 0, worry: 0, top: 1, bottom: 0.12, smile: 0.35, pupil: 1, ears: 0, blush: 0, asym: 0},
-  curious: {brow: 0.85, knit: 0, worry: 0.15, top: 1.12, bottom: 0, smile: 0.25, pupil: 0.95, ears: 0, blush: 0.1, asym: 0.55},
+  neutral: {brow: 0.1, knit: 0, worry: 0, top: 1, bottom: 0.12, smile: 0.12, pupil: 1, ears: 0, blush: 0, asym: 0},
+  curious: {brow: 0.85, knit: 0, worry: 0.15, top: 1.12, bottom: 0, smile: 0.12, pupil: 0.95, ears: 0, blush: 0.1, asym: 0.55},
   surprised: {brow: 1.3, knit: 0, worry: 0.1, top: 1.22, bottom: 0, smile: 0.05, pupil: 0.74, ears: 0.6, blush: 0, asym: 0},
   worried: {brow: 0.3, knit: 0.35, worry: 0.9, top: 1.06, bottom: 0.05, smile: -0.6, pupil: 0.92, ears: 0.4, blush: 0, asym: 0},
   happy: {brow: 0.5, knit: 0, worry: 0, top: 1, bottom: 0.5, smile: 1, pupil: 1.04, ears: 0, blush: 0.8, asym: 0},
@@ -302,9 +303,9 @@ export function doctorPose(state: CastState): DrLocals {
     lid: clamp01(d.face.blink),
     face: faceOf(state),
     mouth: {shape: d.face.mouth.shape, open: clamp01(d.face.mouth.open)},
-    tufts: [22 * tuft, 18 * tuft, 15 * tuft, 17 * tuft, 20 * tuft],
+    tufts: [22 * tuft, 18 * tuft, 15 * tuft, 17 * tuft, 20 * tuft, 19 * tuft],
     sway: [30 * d.follow.fur + 12 * tuft, 0],
-    shades: clamp01(d.shades),
+    frame: state.frame,
     lod: 1.45,
   };
   const base: DrPose = {
@@ -322,9 +323,9 @@ export function doctorPose(state: CastState): DrLocals {
     armR: STILL_ARM,
     legL: STILL_LEG,
     legR: STILL_LEG,
-    coat: 2.6 * d.follow.coatSwing,
-    coatLift: clamp01(d.follow.coatLift),
-    chain: clamp(2.2 * d.follow.coatSwing + 10 * d.follow.fur, -26, 26),
+    // The engine's coat swing is the long fur's follow-through: it hangs and swings on as he moves and stops.
+    swing: clamp(2.6 * d.follow.coatSwing + 6 * d.follow.fur, -26, 26),
+    lift: clamp01(d.follow.coatLift),
     tail: d.follow.tail,
     lod: 1.45,
   };
@@ -472,7 +473,7 @@ export function plushPose(state: CastState, doctor: DrLocals = doctorPose(state)
     legR: [-60 + P.legs.R.swing, 10, 40],
     legFore: 1,
     sway: [25 * P.follow.fur, 0],
-    cap: clamp(P.follow.cap, -8, 8),
+    tuft: clamp(2.2 * P.follow.cap + 12 * P.follow.fur, -18, 18),
     lod: 1.35,
   };
   const T0 = plLocals(base);
@@ -535,14 +536,13 @@ export function reachOfPoses(state: CastState, T: DrLocals, Q: PlLocals): {docto
     ];
   };
   const doctor = boxOf([
-    // The head with its fur, ears, crown and the shades on it.
+    // The head with its fur, ears, crown and the loose wisps of it.
     [head[0], head[1], HEAD_INK * s],
-    // The coat to its hem, as it swings: its outline row by row, and the body under it.
-    [sk.hip[0] + T.p.coat * s, sk.hip[1] - 50 * s, 150 * s, 104 * s],
-    ...coatInk(T).map(([x, y, r]): Disc => [x, y, r]),
+    // The body's long fur, row by row as it swings, and the belly under it.
+    ...bodyInk(T).map(([x, y, r]): Disc => [x, y, r]),
     // The stub of a tail, seen when he turns side-on.
     ...tailInk(T).map(([x, y, r]): Disc => [x, y, r]),
-    [sk.neck[0], sk.neck[1] + 20 * s, 116 * s, 40 * s],
+    [sk.neck[0], sk.neck[1] + 20 * s, 110 * s, 40 * s],
     ...(['L', 'R'] as const).flatMap((side): Disc[] => [
       [sk.shoulder[side][0], sk.shoulder[side][1], 42 * s],
       [sk.elbow[side][0], sk.elbow[side][1], 42 * s],
@@ -602,11 +602,11 @@ export function reachOfPoses(state: CastState, T: DrLocals, Q: PlLocals): {docto
   return {doctor, plush};
 }
 
-/** How far the plush's head reaches from its middle: to either side (its shag flares at the cheeks) and up (its cap). */
+/** How far the plush's head reaches from its middle, at most: to either side (its shag flares at the cheeks and its ears) and up. */
 const PLUSH_HEAD_INK = {side: 212, above: 192} as const;
 
-/** How far the head's ink reaches from the skull's centre, in any turn, nod and tilt (measured: 172 to the side, 174 up). */
-const HEAD_INK = 176;
+/** How far the head's ink reaches from the skull's centre, in any turn, nod and tilt, with a margin (head.ts keeps its wisps and crown inside `HEAD_REACH`). */
+const HEAD_INK = Math.max(176, HEAD_REACH + 2);
 
 export function reachOf(state: CastState): {doctor: Box; plush: Box} {
   const doctor = doctorPose(state);

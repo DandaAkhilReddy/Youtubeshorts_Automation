@@ -1,7 +1,8 @@
 /**
- * The storybook design: Dr. AgentChains and Fuzz in the lifelike storybook finish (fur of fine strands, a modelled
- * bare face, eyes with depth, a shaggy stitched plush), adapted to the cast engine: it draws whatever state the engine
- * hands it, with its own bones and face, and tells the engine its measures (`RIG`) and where its ink reaches.
+ * The storybook design: the doctor, a baby Japanese macaque drawn as the animal he is (long wispy fur in layered
+ * strands, a bare pink face in a dark fringe, warm brown eyes with depth, a small stethoscope his only doctor's thing),
+ * and Fuzz, his big shaggy plush orangutan, adapted to the cast engine: it draws whatever state the engine hands it,
+ * with its own bones and face, and tells the engine its measures (`RIG`) and where its ink reaches.
  */
 import type {Box} from '../../kit/geometry';
 import type {CastDesign, CastState} from '../types';

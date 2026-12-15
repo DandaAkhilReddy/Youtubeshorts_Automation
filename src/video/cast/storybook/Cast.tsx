@@ -1,7 +1,8 @@
 /**
- * The storybook design: Dr. AgentChains, a baby macaque doctor in a coat three sizes too big, and Fuzz, his big plush
- * orangutan, drawn from the engine's state in frame coordinates. The figures are built as markup by the design's
- * builders (head.ts, doctor.ts, plush.ts) from the pose pose.ts makes of the state, and set in one group.
+ * The storybook design: the doctor, a baby Japanese macaque in his winter coat with a small stethoscope round his neck,
+ * and Fuzz, his big plush orangutan, drawn from the engine's state in frame coordinates. The figures are built as
+ * markup by the design's builders (head.ts, doctor.ts, plush.ts) from the pose pose.ts makes of the state, and set in
+ * one group.
  *
  * Drawing order: the shadows; the plush (its body, head and far arm); then the doctor, with a plush arm he holds
  * between his body and the hand that holds it. An arm he raises high beside his head passes behind it, and only its
@@ -9,22 +10,24 @@
  * it; the plush's near arm goes round his back, behind him, and its mitt shows on his far side, under his arm.
  *
  * What it keeps to, as every design must: no text, no ids or references, no filter or blur, the eyes always open but
- * for a blink, no teeth. The characters' colours are their own (palette.ts); the floor shadow takes the template's.
+ * for a blink, no teeth. Every colour is the look's: the characters' from its cast colours (palette.ts), the floor
+ * shadow from its shadow.
  */
 import React from 'react';
 import {shadowColor} from '../../theme';
 import type {CastState} from '../types';
+import {COSTUME, type Costume} from './costume';
 import {type ArmLayer, doctorLayers} from './doctor';
 import {fx} from './kit';
 import {PL} from './plush';
 import {plushParts} from './plush';
 import {SHADOW, doctorPose, plushPose} from './pose';
 
-/** The whole cast at a state, as SVG markup in frame coordinates. Pure. */
-export function castMarkup(state: CastState): string {
+/** The whole cast at a state, as SVG markup in frame coordinates, the doctor in his costume (costume.ts). Pure. */
+export function castMarkup(state: CastState, costume: Costume = COSTUME): string {
   const T = doctorPose(state);
   const Q = plushPose(state, T);
-  const doctor = doctorLayers(T);
+  const doctor = doctorLayers(T, costume);
   const plush = plushParts(Q);
   const shadow = (x: number, half: number): string =>
     `<ellipse cx="${fx(x)}" cy="${fx(state.floor + SHADOW.drop)}" rx="${fx(half)}" ry="${fx(SHADOW.depth)}" fill="${shadowColor(0.2)}"/>`;
