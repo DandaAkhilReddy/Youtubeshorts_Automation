@@ -35,7 +35,7 @@ import {muxShort} from '../render/mux';
 import {renderLesson, renderLessonStills} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {findCachedTake, narrationRequest, takeCacheKey, type TtsTake} from '../tts/cache';
-import {PersonaError, narrationPace, paceOf, speaksInClone, storyboardNarrator} from '../tts/persona';
+import {PersonaError, narrationPace, paceOf, speaksInClone, storyboardNarrator, voiceTempoOf} from '../tts/persona';
 import {playTake} from '../tts/played';
 import {buildNarrationScript, timingFromAlignment} from '../tts/take';
 import {stageFor} from '../video/theme';
@@ -235,7 +235,7 @@ function loadChapters(topics: readonly string[], options: LessonOptions): Loaded
   const records = voicedNarrations();
   // A narration the lesson is cut from has its take: held to it, not to the estimate, as produce holds it with --cached.
   const voiced = (storyboard: AnyStoryboard, other: Language): boolean => (other === language && options.voice === 'cached') || recordedTake(storyboard, other, config) !== null || records(storyboard, other);
-  const checks = {format: 'short3' as const, stage, pace: paceOf(config), voiced};
+  const checks = {format: 'short3' as const, stage, pace: paceOf(config), voiceTempo: voiceTempoOf(config), voiced};
   return topics.map((topic) => {
     if (isFile(topic)) {
       const file = path.resolve(topic);

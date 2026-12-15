@@ -20,7 +20,7 @@ import type {AnyStoryboard} from '../core/storyboard';
 import type {VoiceTiming} from '../core/timing';
 import {sceneCueRefs, validateStoryboard, type ValidationResult} from '../core/validate';
 import {narrationTakeKey} from '../tts/narrate';
-import {narrationPace, narrationTempo, paceOf} from '../tts/persona';
+import {narrationPace, narrationTempo, paceOf, voiceTempoOf} from '../tts/persona';
 import type {SheetTile} from '../video/Sheet';
 import {stageFor, type Rect} from '../video/theme';
 import {brandFor, spokenBrandOf, type Config} from './config';
@@ -61,7 +61,7 @@ export function previewOf(topicId: string, language: Language, config: Config, o
   const stage = stageFor(brand);
   const format: FormatId = options.format ?? 'short59';
   // Nothing is voiced for a preview: a narration with a recorded take is held to that take, as a run would hold it.
-  const {storyboard, warnings} = loadStoryboard<FormatId>(topicId, config.languages, {stage, pace: paceOf(config), voiced: voicedAlready([language], 'silent', config), format, series: spokenBrandOf(config)});
+  const {storyboard, warnings} = loadStoryboard<FormatId>(topicId, config.languages, {stage, pace: paceOf(config), voiceTempo: voiceTempoOf(config), voiced: voicedAlready([language], 'silent', config), format, series: spokenBrandOf(config)});
   const out = outputPaths(topicId, language, 'final', format);
   // A saved timing is the take's only while the narration would be recorded as that same take now.
   const {timing, reason} = previewTiming(storyboard, language, out.timing, {takeKey: narrationTakeKey(storyboard, language, config), pace: narrationPace(config, storyboard, language), tempo: narrationTempo(config, storyboard, language)});
@@ -181,7 +181,7 @@ export async function stills(topicId: string, request: StillsRequest, config: Co
  * the take stops no preview; a narration still to be voiced has to fit the estimate.
  */
 export function checkPreviewFile(input: unknown, language: Language, config: Config): ValidationResult {
-  return validateStoryboard(input, {pace: paceOf(config), voiced: voicedAlready([language], 'silent', config)});
+  return validateStoryboard(input, {pace: paceOf(config), voiceTempo: voiceTempoOf(config), voiced: voicedAlready([language], 'silent', config)});
 }
 
 /**
@@ -194,5 +194,5 @@ export function checkPreviewFile(input: unknown, language: Language, config: Con
  */
 export function checkPreviewFileOfAnyFormat(input: unknown, language: Language, config: Config): ValidationResult<AnyStoryboard> {
   const format: FormatId = typeof input === 'object' && input !== null && (input as {schemaVersion?: unknown}).schemaVersion === 2 ? 'short3' : 'short59';
-  return validateStoryboard<FormatId>(input, {pace: paceOf(config), voiced: voicedAlready([language], 'silent', config), format});
+  return validateStoryboard<FormatId>(input, {pace: paceOf(config), voiceTempo: voiceTempoOf(config), voiced: voicedAlready([language], 'silent', config), format});
 }

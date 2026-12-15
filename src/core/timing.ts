@@ -190,6 +190,9 @@ export const videoLengthOf = (timing: Pick<VoiceTiming, 'scenes'>, format: Forma
 /** Characters a voice speaks per second at a pace. */
 const charsPerSecondAt = (language: Language, pace: number): number => LANGUAGE_INFO[language].charsPerSecond * pace;
 
+/** How long the estimate gives one scene's spoken text at a pace, before a take exists: never under 0.4 s. */
+export const estimatedSceneSeconds = (text: string, language: Language, pace = 1): number => Math.max(0.4, codePointLength(text) / charsPerSecondAt(language, pace));
+
 /**
  * Guess the timing from text length alone, at the pace of the voice that will
  * read it, on the timeline of the storyboard's format. Used for previews, tests
@@ -209,7 +212,6 @@ export function estimateTiming(storyboard: AnyStoryboard, language: Language, pa
 export function estimateTake(storyboard: AnyStoryboard, language: Language, pace = 1): {timing: VoiceTiming; plan: TimelinePlan} {
   const format = formatOf(storyboard);
   const maxVoice = maxVoiceSeconds(format);
-  const cps = charsPerSecondAt(language, pace);
   const parsed = storyboard.scenes.map((scene) => {
     const raw = scene.narration[language];
     if (raw === undefined) {
@@ -221,7 +223,7 @@ export function estimateTake(storyboard: AnyStoryboard, language: Language, pace
   const segments: TakeSegment[] = [];
   let cursor = 0;
   for (const p of parsed) {
-    const duration = Math.max(0.4, codePointLength(p.text) / cps);
+    const duration = estimatedSceneSeconds(p.text, language, pace);
     segments.push({speechStart: cursor, speechEnd: cursor + duration});
     cursor += duration + ESTIMATED_PAUSE_S;
   }

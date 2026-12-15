@@ -13,6 +13,7 @@ import type {SpokenBrand} from '../../src/core/brand';
 import type {Language} from '../../src/core/languages';
 import {codePointLength, parseNarration} from '../../src/core/narration';
 import {storyboardV2Schema, type RecapVisual, type SceneRole, type StoryboardV2} from '../../src/core/storyboard';
+import {playedPace} from '../../src/core/timing';
 import {SHORT3_RULES, asSaid, checkStoryboard, contentWords, isSeries, openingOf, sentencesOf, soundsLike, validateStoryboard, wordsOf, type CheckOptions, type Issue} from '../../src/core/validate';
 import {lintStoryboard} from '../../src/video/lint';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
@@ -1119,6 +1120,32 @@ describe('the outro', () => {
     ]);
     // A channel that is no series is not held to it.
     expect(outroOf("Want to know? Next video: MCP. Subscribe to Doctor Punch so you don't miss it.", {series: {}})).toEqual([]);
+  });
+
+  it('takes exactly the same lines from a voice played faster: the window is held at the pace the voice records at', () => {
+    // The owner's voice as config/channel.json plays it: recorded at 0.9, played at a tempo of 1.1, heard at 0.99.
+    const faster: CheckOptions = {pace: () => playedPace(PACE, 1.1), voiceTempo: () => 1.1};
+    /** The topics the line can name after "Next video:", by their length, with nothing said of how long the outro is spoken. */
+    const taken = (options: CheckOptions): number[] =>
+      Array.from({length: 40}, (_, index) => index + 1).filter(
+        (count) => outroOf(`Want to know? Next video: ${'t'.repeat(count)}. Subscribe to Doctor Punch so you don't miss it.`, options).every((line) => !/the outro is spoken in/.test(line)),
+      );
+    const asRecorded = taken({});
+    expect(asRecorded).toEqual(Array.from({length: 17}, (_, index) => index + 7));
+    expect(taken(faster)).toEqual(asRecorded);
+    // And at other tempos, of this voice and of one that speaks at the language's rate.
+    for (const tempo of [0.9, 1.05, 1.25]) expect(taken({pace: () => playedPace(PACE, tempo), voiceTempo: () => tempo}), `tempo ${tempo}`).toEqual(asRecorded);
+    for (const tempo of [1.1, 1.2]) expect(taken({pace: () => playedPace(1, tempo), voiceTempo: () => tempo}), `pace 1, tempo ${tempo}`).toEqual(taken({pace: () => 1}));
+    // Held at the pace as heard instead, the window would take other lines.
+    expect(taken({pace: () => 0.99})).not.toEqual(asRecorded);
+    // What is said gives both: as heard, and at the pace its voice records at, where the window is.
+    expect(outroOf("Want to know? Next video: MCP. Subscribe to Doctor Punch so you don't miss it.", faster)).toEqual([
+      `warning: the outro is spoken in 5.0s (estimated at its voice's pace of 0.99), 5.5s at the pace its voice records at (0.9, before its tempo of 1.1); the series' outro takes 5.8 to 6.9s at that pace, over the full subscribe card: ${LINE} Add about 5 characters.`,
+    ]);
+    // The 4.5 s the closing animation needs is a time of the video: it goes by the voice as heard.
+    expect(matching(check(saying('outro', 'Want to know? Next video: MCP. Subscribe to Doctor Punch.'), faster), path('outro'), /spoken in/)).toEqual([
+      expect.stringMatching(/^error: the outro is spoken in 3\.\ds \(estimated at its voice's pace of 0\.99\); the closing subscribe animation plays over it and needs at least 4\.5s\./),
+    ]);
   });
 
   it('speaks to a Hindi or Telugu narrator of their own line, and says that a voiced take decides', () => {

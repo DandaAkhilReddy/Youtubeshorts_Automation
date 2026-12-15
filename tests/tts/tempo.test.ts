@@ -52,6 +52,7 @@ function problems(voice: Record<string, unknown>): string[] {
   const result = configSchema.safeParse({...config, voice: {...config.voice, ...voice}});
   return result.success ? [] : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
 }
+
 describe('a tempo in config/channel.json', () => {
   const voices = testConfig().voice.voices;
 
@@ -285,6 +286,24 @@ describe('the report of a video', () => {
       const asRecorded = channelAt(0.9, undefined);
       project.writeConfig(asRecorded);
       expect(await reportOf('silent', stages, asRecorded)).not.toHaveProperty('tempo');
+    } finally {
+      project.remove();
+    }
+  });
+});
+
+describe('the checks of a 3-minute narration, at the tempo of its voice', () => {
+  it("are the channel's when nobody names a pace: inspect reads the tempo with the pace from config/channel.json", () => {
+    const project = scratchProject();
+    try {
+      project.writeConfig(channelAt(0.9, 1.1));
+      const inspection = inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false});
+      // Held to the budget of a voice played at 1.1.
+      expect(inspection.issues.filter((issue) => issue.path === 'narration.en').map((issue) => issue.message)).toEqual([
+        'English narration is 2301 spoken characters; a 3-minute Short takes 2375 to 2575 from a voice played at a tempo of 1.1. Add about 74.',
+      ]);
+      // A caller that names a pace alone is taken at its word: a voice played as recorded.
+      expect(inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false, pace: () => 0.99}).issues.filter((issue) => issue.path === 'narration.en')).toEqual([]);
     } finally {
       project.remove();
     }

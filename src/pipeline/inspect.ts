@@ -17,9 +17,9 @@ import type {FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardV2Schema, type AnyStoryboard, type Storyboard, type StoryboardOf} from '../core/storyboard';
-import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type VoiceTiming} from '../core/timing';
+import {estimateSpeechSeconds, estimateTiming, formatOf, type PaceOf, type TempoOf, type VoiceTiming} from '../core/timing';
 import {formatIssues, storyboardLanguages, validateStoryboard, type ComesNextOf, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
-import {paceOf, withPersonaProblems} from '../tts/persona';
+import {paceOf, voiceTempoOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
@@ -33,7 +33,11 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, load
  * it. Only what is drawn otherwise, such as a template sample with captions, names one.
  *
  * `pace` is the pace of the voice that reads each language (src/core/timing.ts), which the length estimate and the
- * timing of the layout checks go by. Without it, the channel's (`channelPace`), for the same reason.
+ * timing of the layout checks go by. Without it, the channel's (`channelPace`), for the same reason. It is the pace as
+ * heard, at the voice's tempo; `voiceTempo` is that tempo (`TempoOf`), which the budget of a 3-minute Short and the
+ * outro's window go by (src/core/validate.ts). It goes with the pace: without either, both are the channel's
+ * (`channelVoiceTempo`); a caller that names a pace names the tempo with it, from the same config, or every voice is
+ * taken to be played as recorded.
  *
  * `voiced` says which narrations are voiced already, which the length estimate is not for (src/core/validate.ts).
  * Without it, those the records of their video count (`voicedNarrations`), so that no caller refuses a published
@@ -58,6 +62,7 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, load
 export type InspectOptions<F extends FormatId = 'short59'> = {
   stage?: Rect;
   pace?: PaceOf;
+  voiceTempo?: TempoOf;
   voiced?: VoicedOf;
   format?: F;
   series?: SpokenBrand;
@@ -80,9 +85,16 @@ export const channelTempo = (storyboard: AnyStoryboard): Tempo => tempoOf(TEMPLA
 
 /**
  * The pace each language of a storyboard is read at, as config/channel.json has it now: that of the voice of the
- * narrator the storyboard names (`paceOf` in src/tts/persona.ts), 1 for a voice without a measured pace.
+ * narrator the storyboard names (`paceOf` in src/tts/persona.ts), as heard at its tempo, 1 for a voice without a
+ * measured pace or a tempo.
  */
 export const channelPace = (): PaceOf => paceOf(loadConfig());
+
+/**
+ * The tempo each language of a storyboard is played at, as config/channel.json has it now: that of the voice of the
+ * narrator the storyboard names (`voiceTempoOf` in src/tts/persona.ts), 1 for a voice played as recorded.
+ */
+export const channelVoiceTempo = (): TempoOf => voiceTempoOf(loadConfig());
 
 /**
  * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
@@ -207,11 +219,13 @@ export type Inspection<S extends AnyStoryboard = Storyboard> = {
  */
 export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown, languages: readonly Language[], options: InspectOptions<F> = {}): Inspection<StoryboardOf<F>> {
   const pace = options.pace ?? channelPace();
+  // The tempo goes with the pace: the channel's with the channel's, and none with a pace a caller names alone.
+  const voiceTempo = options.voiceTempo ?? (options.pace === undefined ? channelVoiceTempo() : undefined);
   // Only a 3-minute Short is held to the series: the check of a 59-second storyboard reads nothing more for it.
   const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
   const previousNext = options.previousNext ?? (options.format === 'short3' ? channelPreviousNext() : undefined);
   const comesNext = options.comesNext ?? (options.format === 'short3' ? channelComesNext() : undefined);
-  const validated = validateStoryboard(input, {pace, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext, comesNext});
+  const validated = validateStoryboard(input, {pace, voiceTempo, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext, comesNext});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.

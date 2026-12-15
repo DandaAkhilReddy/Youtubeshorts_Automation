@@ -33,7 +33,7 @@ import {
   type StoryboardOf,
   type StoryboardV2,
 } from './storyboard';
-import {estimateSpeechSeconds, estimateTiming, type PaceOf} from './timing';
+import {estimateSpeechSeconds, estimateTiming, estimatedSceneSeconds, recordedPace, type PaceOf, type TempoOf} from './timing';
 
 export type Issue = {
   level: 'error' | 'warning';
@@ -459,9 +459,19 @@ export type ComesNextOf = (storyboard: StoryboardV2) => ComesNext | undefined;
 export type CheckOptions = {
   /**
    * The pace of the voice that reads each language (src/core/timing.ts), which its 59-second estimate goes by. Without
-   * it every voice speaks at its language's rate. src/pipeline/inspect.ts gives the channel's (`channelPace`).
+   * it every voice speaks at its language's rate. src/pipeline/inspect.ts gives the channel's (`channelPace`). It is the
+   * pace as heard: a voice played faster than it was recorded (`voiceTempo`) is estimated at that faster pace.
    */
   pace?: PaceOf;
+  /**
+   * How much faster than it was recorded the voice that reads each language is played (`tempo` in
+   * config/channel.json). Its pace above already includes it; the tempo is for what has to know it apart: the budget
+   * of a 3-minute Short's characters, which grows with it (`narrationCharsAt`), and the outro's window, which bounds a
+   * line of the series and is held at the pace the voice records at, so that a voice played faster keeps exactly the
+   * lines it had. Without it every voice is played as recorded. src/pipeline/inspect.ts gives the channel's
+   * (`channelVoiceTempo`).
+   */
+  voiceTempo?: TempoOf;
   /**
    * Which narrations are voiced already, as they stand. The estimate is for a narration still to be voiced: once there
    * is a take, the take says whether it fits (NarrationTooLongError when it is laid on the timeline,
@@ -649,10 +659,22 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
 /**
  * The numbers of the template every 3-minute Short follows. The narration budget and the times are for the voice
  * the channel records with, and are meant to be set again from its first 3-minute take.
+ *
+ * What a voice played faster than it was recorded (its `tempo` in config/channel.json) changes is told apart. The times
+ * a viewer lives through (the length of the format and the estimate's cap, when the subscribe line starts, how long it
+ * and the outro play for, how long the picture may stand, how long the hook may take) are seconds of the video, and a
+ * faster voice says more in them. The budget of characters stands for the length of the video, so it grows with the
+ * tempo (`narrationCharsAt`). The outro's window bounds a line, the series' own words, which no tempo makes longer or
+ * shorter, so it is in seconds of the voice as it records, and holds exactly the same lines at any tempo.
  */
 export const SHORT3_RULES = {
-  /** Spoken characters of the whole narration: cue markers and the breaks between scenes excluded, spaces included. */
-  narrationChars: {min: 2150, max: 2350},
+  /**
+   * Spoken characters of the whole narration (cue markers and the breaks between scenes excluded, spaces included) for
+   * a voice played as it was recorded: 2,150 to 2,350, which the channel's English voice at its pace of 0.9 says in a
+   * video of about 2:40 to 2:55. A voice played at a tempo says that many times as much in the same time, so its budget is
+   * these times its tempo, rounded inwards to a multiple of `step` (`narrationCharsAt`): 2,375 to 2,575 at 1.1.
+   */
+  narrationChars: {min: 2150, max: 2350, step: 25},
   /** The longest a video may be estimated at, in seconds: 3 under the 179 the format allows, for a voice that reads slower than its pace. */
   maxEstimatedSeconds: 176,
   /** When the line that asks to subscribe starts, in seconds from the start of the video. */
@@ -686,20 +708,36 @@ export const SHORT3_RULES = {
     /** Spoken characters of the next scene, about 4 to 5 s: a warning outside the first range, an error outside the second. */
     nextChars: {warning: {min: 55, max: 70}, error: {min: 45, max: 80}},
     /**
-     * How long the outro is spoken for, as estimated, over the full subscribe card: a warning outside. The window of
-     * the owner's line ("Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don't miss it.")
-     * with a topic of 7 to 23 characters (6 to 22 after "Next lesson:"), 82 to 98 spoken characters, at the pace of the
-     * channel's English voice (0.9).
+     * How long the outro is spoken for, as estimated at the pace its voice records at (before its tempo), over the full
+     * subscribe card: a warning outside. The window of the owner's line ("Want to know? Next video: [the next topic].
+     * Subscribe to Doctor Punch so you don't miss it.") with a topic of 7 to 23 characters (6 to 22 after "Next
+     * lesson:"), 82 to 98 spoken characters, at the pace the channel's English voice records at (0.9). Held at that pace,
+     * it admits exactly those lines however fast the voice is played: about 5.3 to 6.3 s as heard at a tempo of 1.1.
      */
     outroSeconds: {min: 5.8, max: 6.9},
     /**
      * The most characters of the topic the outro names after "Next video:" and after "Next lesson:", in English: the most
-     * that keeps the owner's line inside `outroSeconds`, 98 spoken characters at the pace of the channel's English
-     * voice. "Next lesson:" is a character longer, so the title it names is a character shorter.
+     * that keeps the owner's line inside `outroSeconds`, 98 spoken characters at the pace the channel's English voice
+     * records at, whatever its tempo. "Next lesson:" is a character longer, so the title it names is a character shorter.
      */
     outroTopicChars: {video: 23, lesson: 22},
   },
 } as const;
+
+/**
+ * The budget of spoken characters of a 3-minute Short whose voice is played at `tempo`: `SHORT3_RULES.narrationChars`
+ * times the tempo, rounded inwards to a multiple of its step, so that a narration it takes is never estimated shorter
+ * or longer than one the budget takes from a voice played as recorded. 2,150 to 2,350 at a tempo of 1; at the 1.1 of
+ * the channel's English voice, 2,365 to 2,585 rounded in to 2,375 to 2,575, which keeps every scene count the schema
+ * allows inside the estimate's cap (2,600 would not, from 24 scenes).
+ */
+export function narrationCharsAt(tempo: number): {min: number; max: number} {
+  const {min, max, step} = SHORT3_RULES.narrationChars;
+  if (tempo === 1) return {min, max};
+  // A product of decimals is a hair off: 2,150 times 1.1 is 2365.0000000000005, and a multiple of the step is one.
+  const steps = (value: number): number => Math.round(value * 1e6) / 1e6 / step;
+  return {min: Math.ceil(steps(min * tempo)) * step, max: Math.floor(steps(max * tempo)) * step};
+}
 
 /** A length of 59 seconds as a post text writes it: "59s", "59 sec", "59-second", "59 seconds". */
 const NAMES_59_SECONDS = /\b59[\s-]?(?:s|secs?|seconds?)\b/i;
@@ -1837,10 +1875,13 @@ function checkShort3Narration(
   // A scene without this language's narration is reported where it is; nothing of the language can be counted or timed.
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) return;
   const spoken = storyboard.scenes.map((scene) => parseNarration(scene.narration[language]!).text);
+  // How much faster than recorded the voice is played: its pace above is already as heard.
+  const tempo = options.voiceTempo?.(storyboard, language) ?? 1;
 
-  const {min, max} = SHORT3_RULES.narrationChars;
+  // A voice played faster says more in the same time: its budget grows with its tempo.
+  const {min, max} = narrationCharsAt(tempo);
   const characters = spoken.reduce((sum, text) => sum + codePointLength(text), 0);
-  const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short takes ${min} to ${max}.`;
+  const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short takes ${min} to ${max}${tempo === 1 ? '' : ` from a voice played at a tempo of ${tempo}`}.`;
   if (characters < min) add(level, where, `${budget} Add about ${min - characters}.${sinceVoiced}`);
   else if (characters > max) add(level, where, `${budget} Cut about ${characters - max}.${sinceVoiced}`);
 
@@ -1890,19 +1931,23 @@ function checkShort3Narration(
     const short = Math.ceil((SHORT3_RULES.minOutroSeconds - close) * LANGUAGE_INFO[language].charsPerSecond * pace);
     add(level, `scenes[${outro}].narration.${language}`, `the outro is spoken in ${close.toFixed(1)}s (${estimated}); the closing subscribe animation plays over it and needs at least ${SHORT3_RULES.minOutroSeconds}s. Add about ${short} characters.${sinceVoiced}`);
   } else if (series) {
-    // The outro of a series, as long in every video: to a tenth of a second, as it is said.
+    // The outro of a series, as long in every video: to a tenth of a second, as it is said. Its window bounds the series'
+    // line, which no tempo lengthens: it is held at the pace the voice records at, the outro's own estimate at that pace,
+    // so that a voice played faster keeps exactly the lines it had. A voice played as recorded is held as it always was.
     const {min: shortest, max: longest} = SHORT3_RULES.series.outroSeconds;
-    const said = Math.round(close * 10) / 10;
+    const recorded = recordedPace(pace, tempo);
+    const length = tempo === 1 ? close : estimatedSceneSeconds(spoken[outro]!, language, recorded);
+    const said = Math.round(length * 10) / 10;
     if (said < shortest || said > longest) {
-      const off = Math.max(1, Math.ceil((said < shortest ? shortest - close : close - longest) * LANGUAGE_INFO[language].charsPerSecond * pace));
+      const off = Math.max(1, Math.ceil((said < shortest ? shortest - length : length - longest) * LANGUAGE_INFO[language].charsPerSecond * recorded));
       const line = `"${outroLine(series)}"`;
       // Hindi and Telugu say the line in the narrator's words, with the channel's name as it is.
       const says = language === 'en' ? line : `the narrator's own words for ${line}`;
-      add(
-        'warning',
-        `scenes[${outro}].narration.${language}`,
-        `the outro is spoken in ${said.toFixed(1)}s (${estimated}); the series' outro takes ${shortest} to ${longest}s, over the full subscribe card: ${says} ${said < shortest ? 'Add' : 'Cut'} about ${off} characters.${sinceVoiced}`,
-      );
+      const spokenFor =
+        tempo === 1
+          ? `the outro is spoken in ${said.toFixed(1)}s (${estimated}); the series' outro takes ${shortest} to ${longest}s`
+          : `the outro is spoken in ${(Math.round(close * 10) / 10).toFixed(1)}s (${estimated}), ${said.toFixed(1)}s at the pace its voice records at (${recorded}, before its tempo of ${tempo}); the series' outro takes ${shortest} to ${longest}s at that pace`;
+      add('warning', `scenes[${outro}].narration.${language}`, `${spokenFor}, over the full subscribe card: ${says} ${said < shortest ? 'Add' : 'Cut'} about ${off} characters.${sinceVoiced}`);
     }
   }
 
