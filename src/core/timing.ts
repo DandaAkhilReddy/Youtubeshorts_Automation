@@ -159,6 +159,24 @@ export const ESTIMATED_PAUSE_S = 0.35;
  */
 export type PaceOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language) => number;
 
+/**
+ * How much faster than it was recorded the voice that reads a storyboard's narration in a language is played: its
+ * `tempo` in config/channel.json, 1 for a voice played as recorded. src/tts/persona.ts (`voiceTempoOf`) gives the one
+ * of the narrator a storyboard names. Its pace (`PaceOf`) is already the pace as played; the tempo says how much of
+ * that the playing adds, for the few rules that bound a fixed line at the pace the voice records it at.
+ */
+export type TempoOf = (storyboard: Pick<Storyboard, 'persona'>, language: Language) => number;
+
+/**
+ * The pace of a voice as it is heard: the pace it speaks at when recorded (`yts pace` measures it from takes, which
+ * are all recorded at speed 1), times the tempo its takes are played at. Rounded to six decimals, so that a pace of 0.9
+ * played at 1.1 is 0.99 and not 0.9900000000000001; a voice played as recorded keeps its pace exactly.
+ */
+export const playedPace = (pace: number, tempo: number): number => (tempo === 1 ? pace : Math.round(pace * tempo * 1e6) / 1e6);
+
+/** The pace a voice played at `tempo` was recorded at, from its pace as played: `playedPace` undone, to the same six decimals. */
+export const recordedPace = (played: number, tempo: number): number => (tempo === 1 ? played : Math.round((played / tempo) * 1e6) / 1e6);
+
 /** The format a storyboard's video is made in, with its numbers: the 59-second Short for a storyboard of version 1. */
 export const formatOf = (storyboard: Parameters<typeof formatIdOf>[0]): ShortFormat => FORMATS[formatIdOf(storyboard)];
 

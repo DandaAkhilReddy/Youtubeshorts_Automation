@@ -399,7 +399,11 @@ program
       // What someone writing the storyboard by hand needs: the tone of each narration and the field that records it.
       const {narrators: cast, personaField} = topicNarrators(config, written(topicId), {topicId, day, episode: episodeNumber(curriculum, topicId)}, config.languages);
       for (const [language, narrator] of Object.entries(cast)) {
-        console.log('problem' in narrator ? `  ${language}  cannot be voiced: ${narrator.problem}` : `  ${language}  ${narrator.name}, ${narrator.tone} tone, voice ${narrator.voice}${narrator.pace === 1 ? '' : `, pace ${narrator.pace}`}`);
+        console.log(
+          'problem' in narrator
+            ? `  ${language}  cannot be voiced: ${narrator.problem}`
+            : `  ${language}  ${narrator.name}, ${narrator.tone} tone, voice ${narrator.voice}${narrator.pace === 1 ? '' : `, pace ${narrator.pace}`}${narrator.tempo === 1 ? '' : ` (played at tempo ${narrator.tempo})`}`,
+        );
       }
       console.log(
         personaField

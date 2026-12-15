@@ -142,7 +142,7 @@ export function createServer(deps: Partial<ServerDeps> = {}): McpServer {
     {
       title: 'Who narrates a topic',
       description:
-        "Who narrates each language of a topic and in which tone: the narrator persona the channel's rotation picks for the day the video is published, or the one its storyboard already records for a language it has. Call it before writing a storyboard yourself. Then set the storyboard's persona field to personaField (leave the field out when it is null), and write each narration in its narrator's tone: section 10 of the guide says what each tone does and never does. Free: reads the config, the curriculum and the storyboard.",
+        "Who narrates each language of a topic and in which tone: the narrator persona the channel's rotation picks for the day the video is published, or the one its storyboard already records for a language it has. Call it before writing a storyboard yourself. Then set the storyboard's persona field to personaField (leave the field out when it is null), and write each narration in its narrator's tone: section 10 of the guide says what each tone does and never does. Each narrator's pace is its voice's as heard, its measured pace times the tempo its takes are played at (tempo): budget its narration at it. Free: reads the config, the curriculum and the storyboard.",
       inputSchema: {
         topicId,
         day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("The day the video is published, YYYY-MM-DD. Default: today in the rotation's time zone"),

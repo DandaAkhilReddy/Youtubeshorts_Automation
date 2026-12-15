@@ -109,6 +109,9 @@ describe('config: voice.personas and voice.rotation', () => {
         style: '',
         voice: {id: base.voice.voices[language].id, name: base.voice.voices[language].name, clone: base.voice.voices[language].clone === true},
         pace: base.voice.voices[language].pace ?? 1,
+        // Played as recorded: a config written before there were tempos has none.
+        recordedPace: base.voice.voices[language].pace ?? 1,
+        tempo: 1,
         settings: {stability: base.voice.stability, similarityBoost: base.voice.similarityBoost},
       });
     }
@@ -266,6 +269,8 @@ describe('narrators', () => {
       style: 'Deadpan and quick.',
       voice: {id: 'voice-roast-en', name: 'Gravel', clone: false},
       pace: 1,
+      recordedPace: 1,
+      tempo: 1,
       settings: {stability: 0.35, similarityBoost: base.voice.similarityBoost},
     });
     expect(narratorFor(config, 'roast', 'hi').settings).toEqual({stability: base.voice.stability, similarityBoost: 0.9});
@@ -338,7 +343,7 @@ describe('narrators', () => {
 
   it('tells someone writing a storyboard by hand who narrates, in which tone, and the persona field to write', () => {
     const fresh = topicNarrators(config, null, {topicId: 'caching', day: '2026-12-05', episode: 9}, LANGUAGES);
-    expect(fresh.narrators.en).toEqual({persona: 'roast', name: 'The Roaster', tone: 'roast', style: 'Deadpan and quick.', voice: 'Gravel', pace: 1});
+    expect(fresh.narrators.en).toEqual({persona: 'roast', name: 'The Roaster', tone: 'roast', style: 'Deadpan and quick.', voice: 'Gravel', pace: 1, tempo: 1});
     expect(fresh.narrators.te).toMatchObject({persona: 'default', name: 'Default narrator', tone: 'teacher'});
     expect(fresh.personaField).toEqual({en: 'roast', hi: 'roast'});
     // A written storyboard keeps the narrators it records; one the config cannot voice is reported rather than thrown.

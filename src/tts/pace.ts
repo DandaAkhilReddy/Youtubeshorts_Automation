@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {LANGUAGE_INFO, isLanguage, type Language} from '../core/languages';
 import {codePointLength} from '../core/narration';
-import {ESTIMATED_PAUSE_S} from '../core/timing';
+import {ESTIMATED_PAUSE_S, playedPace} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import type {Alignment} from './elevenlabs';
 import {SCENE_SEPARATOR} from './take';
@@ -133,11 +133,13 @@ function usesOf(config: Config, found: MeasuredPace): {uses: string[]; elsewhere
   const {language, voiceId} = found;
   const shared: TakeSettings = {stability: voice.stability, similarityBoost: voice.similarityBoost};
   const recorded = (id: string, settings: TakeSettings): boolean => id === voiceId && found.modelId === voice.model && sameSettings(found.settings, settings);
-  const own = (pace: number | undefined, otherwise = 'no pace set, so 1'): string => (pace === undefined ? otherwise : `pace ${pace}`);
+  // A tempo plays the takes faster than they were recorded; the pace measured here is still the one to write.
+  const played = (tempo: number | undefined, pace: number | undefined): string => (tempo === undefined || tempo === 1 ? '' : `, played at tempo ${tempo}, so heard at ${playedPace(pace ?? 1, tempo)}`);
+  const own = (pace: number | undefined, tempo: number | undefined, otherwise = 'no pace set, so 1', heard = pace): string => `${pace === undefined ? otherwise : `pace ${pace}`}${played(tempo, heard)}`;
   const fallback = voice.voices[language];
   const uses: string[] = [];
   let elsewhere = fallback.id === voiceId;
-  if (recorded(fallback.id, shared)) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback.pace)})`);
+  if (recorded(fallback.id, shared)) uses.push(`voice.voices.${language} "${fallback.name}" (${own(fallback.pace, fallback.tempo)})`);
   for (const persona of voice.personas ?? []) {
     const entry = persona.voices[language];
     if (entry === undefined) continue;
@@ -151,9 +153,11 @@ function usesOf(config: Config, found: MeasuredPace): {uses: string[]; elsewhere
     elsewhere ||= id === voiceId;
     if (!recorded(id, settings)) continue;
     const where = `persona "${persona.id}", voices.${language}`;
-    if (entry.id !== undefined) uses.push(`${where} (${own(entry.pace)})`);
-    else if (sameSettings(settings, shared)) uses.push(`${where}, which follows voice.voices.${language}`);
-    else uses.push(`${where}, the default voice with settings of its own (${own(entry.pace, `no pace of its own, so voice.voices.${language}'s ${fallback.pace ?? 1}`)})`);
+    // Without an id, the persona's voice is played at the default voice's tempo unless it has one of its own.
+    const tempo = entry.id !== undefined ? entry.tempo : (entry.tempo ?? fallback.tempo);
+    if (entry.id !== undefined) uses.push(`${where} (${own(entry.pace, tempo)})`);
+    else if (sameSettings(settings, shared)) uses.push(`${where}, which follows voice.voices.${language}${played(tempo, fallback.pace)}`);
+    else uses.push(`${where}, the default voice with settings of its own (${own(entry.pace, tempo, `no pace of its own, so voice.voices.${language}'s ${fallback.pace ?? 1}`, entry.pace ?? fallback.pace)})`);
   }
   return {uses, elsewhere};
 }
@@ -188,6 +192,7 @@ export function describePaces(measured: readonly MeasuredPace[], config: Config,
     'To have scripts for a voice budgeted and estimated at its own rate, write its pace where the takes are used, in config/channel.json, such as "pace": 0.95.',
     "A persona's voice without an id takes a pace of its own when it has settings of its own; one that follows voice.voices has the pace set there.",
     'Within a few percent of 1 it changes little. One take is a rough measure; a few full narrations are a better one.',
+    'Every take is recorded at speed 1, so this is the pace as recorded, whatever "tempo" a voice is played at: write it as it is. Scripts are estimated at the pace times the tempo.',
   );
   return lines;
 }
