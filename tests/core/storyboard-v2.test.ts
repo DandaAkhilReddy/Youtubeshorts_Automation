@@ -8,6 +8,7 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS} from '../../src/core/constants';
 import {LANGUAGE_INFO} from '../../src/core/languages';
+import {parseNarration, pauseSecondsOf} from '../../src/core/narration';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {SCENE_ROLES, anyStoryboardSchema, formatIdOf, storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {ESTIMATED_PAUSE_S, estimateTiming} from '../../src/core/timing';
@@ -355,7 +356,13 @@ describe('the narration of a 3-minute Short', () => {
     });
 
   it('is 2,225 to 2,425 spoken characters for 21 scenes from a voice played as recorded, and the budget of its own scenes for a storyboard of others', () => {
-    expect(SHORT3_RULES.budget).toEqual({seconds: {min: 160, max: 175}, pace: 0.94, scenes: 21, ending: {characters: 169, pauseSeconds: 2.1}, step: 25});
+    expect(SHORT3_RULES.budget).toEqual({seconds: {min: 160, max: 175}, pace: 0.94, scenes: 21, ending: {characters: 174, pauseSeconds: 2.1}, step: 25});
+    // The standard ending it is worked out with is video 1 remade's: its next scene and outro, and their pause tags.
+    const template = storyboardV2Schema.parse(read('tests/fixtures/shorts3/the-template.json'));
+    const ending = template.scenes.slice(-2).map((scene) => parseNarration(scene.narration.en));
+    expect(ending.reduce((sum, scene) => sum + Array.from(scene.text).length, 0)).toBe(SHORT3_RULES.budget.ending.characters);
+    expect(ending.reduce((sum, scene) => sum + scene.tags.reduce((seconds, tag) => seconds + pauseSecondsOf(tag.name), 0), 0)).toBeCloseTo(SHORT3_RULES.budget.ending.pauseSeconds, 9);
+    expect(template.scenes).toHaveLength(SHORT3_RULES.budget.scenes);
     expect(narrationCharsAt(1)).toEqual({min: 2225, max: 2425});
     // The fixture has 13 scenes, so 8 breaks fewer: its budget is that many pauses longer.
     expect(fixture().scenes).toHaveLength(13);
@@ -375,7 +382,7 @@ describe('the narration of a 3-minute Short', () => {
   it('keeps the top of the budget inside the cap of the estimate, and its bottom inside 2:40, whatever the number of scenes', () => {
     // The estimate of a video of `scenes` scenes from the owner's voice, ending on the standard ending, as below.
     const seconds = (characters: number, scenes: number): number =>
-      0.3 + (characters - 169) / (LANGUAGE_INFO.en.charsPerSecond * 0.987) + 169 / (LANGUAGE_INFO.en.charsPerSecond * 0.94) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
+      0.3 + (characters - 174) / (LANGUAGE_INFO.en.charsPerSecond * 0.987) + 174 / (LANGUAGE_INFO.en.charsPerSecond * 0.94) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
     for (let scenes = 8; scenes <= 28; scenes++) {
       const {min, max} = narrationCharsAt(1.05, 1, scenes);
       expect(seconds(min, scenes), `${scenes} scenes`).toBeGreaterThanOrEqual(160);
@@ -395,9 +402,9 @@ describe('the narration of a 3-minute Short', () => {
     expect(narrationCharsAt(1.05)).toEqual({min: 2350, max: 2550});
     expect(narrationCharsAt(1.1)).toEqual({min: 2450, max: 2675});
     // The estimate of a video of 21 scenes from the owner's voice: its teaching at 0.94 played at 1.05, and the standard
-    // ending's 169 characters as recorded with its three pause tags. The budget lands it inside 2:40 to 2:55.
+    // ending's 174 characters as recorded with its three pause tags. The budget lands it inside 2:40 to 2:55.
     const seconds = (characters: number, scenes = 21): number =>
-      0.3 + (characters - 169) / (LANGUAGE_INFO.en.charsPerSecond * 0.987) + 169 / (LANGUAGE_INFO.en.charsPerSecond * 0.94) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
+      0.3 + (characters - 174) / (LANGUAGE_INFO.en.charsPerSecond * 0.987) + 174 / (LANGUAGE_INFO.en.charsPerSecond * 0.94) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
     expect(seconds(2325)).toBeGreaterThanOrEqual(160);
     expect(seconds(2325) - 160).toBeLessThan(1);
     expect(seconds(2550)).toBeLessThanOrEqual(175);

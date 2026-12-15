@@ -765,7 +765,8 @@ export const SHORT3_RULES = {
     seconds: {min: 160, max: 175},
     pace: 0.94,
     scenes: 21,
-    ending: {characters: 169, pauseSeconds: DELIVERY_TAGS.pause.pauseSeconds * 2 + DELIVERY_TAGS['long pause'].pauseSeconds},
+    // Video 1 remade's next scene and outro say 69 and 105 spoken characters.
+    ending: {characters: 174, pauseSeconds: DELIVERY_TAGS.pause.pauseSeconds * 2 + DELIVERY_TAGS['long pause'].pauseSeconds},
     step: 25,
   },
   /** The longest a video may be estimated at, in seconds: 3 under the 179 the format allows, for a voice that reads slower than its pace. */
