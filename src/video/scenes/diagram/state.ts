@@ -7,8 +7,8 @@
  * lets any frame be drawn without having drawn the ones before it.
  */
 import {keyOf, namedBy, withEnds} from '../../../core/build';
-import type {Counting, ResolvedDiagram} from '../../../core/resolve';
-import type {ColorName, NodeKind} from '../../../core/storyboard';
+import {countFigure, type Counting, type Reading, type ResolvedDiagram} from '../../../core/resolve';
+import type {ColorName, Medium, NodeKind, StampType} from '../../../core/storyboard';
 import {bell, clamp01, cssEase, easeIn, easeInOut, easeOut, pop, popAt, ramp, shake, swell} from '../../kit/anim';
 import {STEADY_TEMPO, type Tempo} from '../../templates';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
@@ -35,12 +35,40 @@ const NOTE_FRAMES = 84;
 const FADE = 8;
 
 /**
+ * How a stamp comes and goes, in frames: it comes in over `enter` (swelling to the size of a mark as `markSize` has
+ * it), holds, and goes over `leave`. An open padlock is stamped closed, stands closed for `shut` frames once it is in
+ * whole, and springs open over `opens`; stamped over a closed one already there, it springs open at once.
+ */
+export const STAMP = {enter: 8, leave: 8, shut: 4, opens: 6} as const;
+/** How long a box takes to be drawn again when a `set` changes its kind, on a board: the old symbol goes, the new one is drawn in. */
+export const REDRAW_FRAMES = 12;
+/** How long after a reading has stopped counting its slice of the dial keeps the count's colour, fading into the box's. */
+export const READING_SETTLE = 20;
+/** How long the crown of a stopwatch stays pressed when a reading starts. */
+export const CROWN_PRESS = 6;
+
+/** What a mark by a box is: a message's tick or cross, or a stamp, which also may be a closed or an open padlock. */
+export type MarkType = 'ok' | 'fail' | StampType;
+
+/**
+ * The tick or cross a message leaves by a box, or the stamp that stays there. A stamp is `held` (it stands until a
+ * `clear`, another stamp or "none"); an open padlock says how far its shackle has swung open (`open`, 0 to 1).
+ */
+export type MarkState = {type: MarkType; strength: number; held?: true; open?: number};
+
+/**
  * The dial of a box whose second line is a reading (a count written there): where its hand points (`reading`, in the
  * count's unit; once round every `turn`), where the count started (`from`), how much it is counting (`run`: 1 while
- * it counts, falling to 0 once it has counted), the colour of the count, and how far its crown is
+ * it counts, falling to 0 over `READING_SETTLE` frames after), the colour of the count, and how far its crown is
  * pressed (`press`, 1 for the first frames of a count).
  */
 export type Dial = {reading: number; from: number; run: number; turn: number; color: string; press: number};
+
+/**
+ * What a box was before a `set` changed its kind, while it is drawn again (`REDRAW_FRAMES`): its kind, its text and the
+ * colour it was drawn in, which it fades out in; and how far into that it is.
+ */
+export type Redraw = {kind: NodeKind; label: string; sub: string | undefined; color: string; elapsed: number};
 
 export type NodeState = {
   id: string;
@@ -70,9 +98,18 @@ export type NodeState = {
    */
   badge: {text: string; color: string; appear: number; says?: string; pop?: {scale: number; opacity: number}} | null;
   rows: Array<{text: string; appear: number}>;
-  mark: {type: 'ok' | 'fail'; strength: number} | null;
+  mark: MarkState | null;
   /** What it is doing, for a design that draws it acting (`Activity`); `toward` names the box at the other end. */
   activity: NodeActivity;
+  /**
+   * Its second line is a reading, which a count writes (`sub` is what it reads at this frame, padded to the width of
+   * what it ends on): set in figures that stand still while they change. Left out otherwise.
+   */
+  reading?: true;
+  /** The dial of a box whose second line is a reading: see `Dial`. Left out for a box no count has written on. */
+  dial?: Dial;
+  /** While a box is drawn again after a `set` changed its kind, on a board: what it was. Left out otherwise. */
+  was?: Redraw;
 };
 
 /** What a box is doing at a frame (see `Activity` in design/types.ts), with the id of the box at the other end of it. */
@@ -112,6 +149,8 @@ export type EdgeState = {
   /** 0..1 while a message is on the line. */
   active: number;
   activeColor: string;
+  /** What the arrow is, when it is a medium: the air a radio wave crosses, or a glass fiber. Left out for a plain arrow. */
+  medium?: Medium;
 };
 
 export type PacketState = {
@@ -124,6 +163,11 @@ export type PacketState = {
   color: string;
   label: string | undefined;
   opacity: number;
+  /** The medium of the arrow it is crossing, which it takes the look of, and frames since it set off along it. Left out on a plain arrow. */
+  medium?: Medium;
+  elapsed?: number;
+  /** It travels locked: drawn as a padlock. Left out otherwise. */
+  lock?: true;
 };
 
 export type NoteState = {key: string; text: string; color: string; near: string | undefined; appear: number};
@@ -186,14 +230,24 @@ export type DiagramStateOptions = {
 type Way = {starts: number[]; frames: number[]; total: number};
 
 /**
+ * Where a count is `elapsed` frames after it started counting over `frames`: quickly at first, slowing into the last
+ * figures, and once it has counted, exactly where it ends (which the sum of its start and its run need not be: 0.88
+ * and 1.09 make 1.9699999999999998).
+ */
+export const countValue = (count: Counting, elapsed: number, frames: number): number => {
+  const progress = clamp01(elapsed / Math.max(1, frames));
+  return progress >= 1 ? count.to : count.from + (count.to - count.from) * cssEase(progress);
+};
+
+/**
  * What a badge reads `elapsed` frames after its number started to count: the number on its way from `from` to `to`,
- * quickly at first and slowing into the last figures, with its unit, and spaces in front to make it as long as what
- * it ends on. Set in a font whose characters are all one width, the figures then stand still while they change.
+ * quickly at first and slowing into the last figures, written whole or with its decimals, with its unit, and spaces in
+ * front to make it as long as what it ends on. Set in a font whose characters are all one width, the figures then
+ * stand still while they change.
  */
 export function countText(count: Counting, elapsed: number, frames: number): string {
-  const final = `${count.to}${count.unit}`;
-  const value = Math.round(count.from + (count.to - count.from) * cssEase(clamp01(elapsed / Math.max(1, frames))));
-  return `${value}${count.unit}`.padStart(final.length, ' ');
+  const final = countFigure(count.to, count);
+  return countFigure(countValue(count, elapsed, frames), count).padStart(final.length, ' ');
 }
 
 /** One change of visibility of a node, group or arrow. */
@@ -320,6 +374,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     }
     return null;
   };
+  /** The medium of the arrow between two nodes, whichever way round it was declared: what a message crossing it looks like. */
+  const mediumOf = (a: string, b: string): Medium | undefined => edgesDef.find((edge) => (edge.from === a && edge.to === b) || (edge.from === b && edge.to === a))?.medium;
   const refKey = (ref: string): string => {
     if (!ref.includes('>')) return ref;
     const [a, b] = ref.split('>') as [string, string];
@@ -428,13 +484,25 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
 
   const acting = activityOf(visual, frame, [...hopsOf(visual, {burstGapOf, wayOf, isDownAt}), ...(options.around ?? [])], options.origin ?? 0);
 
-  const overrides = new Map<string, {label?: string; sub?: string; kind?: NodeKind; color?: string; frame: number}>();
+  const overrides = new Map<string, {label?: string; sub?: string; kind?: NodeKind; color?: string; frame: number; subFrame?: number}>();
   const badges = new Map<string, {text: string; color: string | null; frame: number; count?: Counting}>();
   const rows = new Map<string, Array<{text: string; frame: number}>>();
   const marks = new Map<string, {type: 'ok' | 'fail'; strength: number}>();
+  /** The stamp on each box: what it is, when it was stamped and when it went, and whether it was stamped over a closed padlock still standing. */
+  const stamps = new Map<string, {type: StampType; frame: number; end: number | null; overLock: boolean}>();
+  /** The reading written as each box's second line by its latest count, and the count's colour. */
+  const readings = new Map<string, {count: Reading; frame: number; color: string | null}>();
+  /** The latest change of kind of each box (on a board it is drawn again): what it was until then. */
+  const redraws = new Map<string, {kind: NodeKind; label: string; sub: string | undefined; color: string; frame: number}>();
   const notes: Array<{key: string; text: string; color: string; near: string | undefined; start: number; end: number}> = [];
   const packets: PacketState[] = [];
   const edgeActivity = new Map<string, {strength: number; color: string}>();
+
+  /** How strong the stamp on a box is at this frame: come in, standing, or going. A stamp over a padlock standing there is in at once. */
+  const stampStrength = (stamp: {frame: number; end: number | null; overLock: boolean}, at: number): number => {
+    const up = stamp.overLock ? 1 : easeOut(ramp(at, stamp.frame, STAMP.enter));
+    return stamp.end === null ? up : up * (1 - easeOut(ramp(at, stamp.end, STAMP.leave)));
+  };
 
   const fly = (
     stepIndex: number,
@@ -446,6 +514,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     label: string | undefined,
     outcome: 'ok' | 'fail' | undefined,
     isLast: boolean,
+    lock: boolean,
   ): void => {
     for (let hop = 0; hop < path.length - 1; hop++) {
       const from = path[hop]!;
@@ -466,6 +535,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         // On a board it stops about its own length short of the box it is going to, where it fades out.
         const length = board ? options.hopLength?.(from, to) : undefined;
         const reach = length === undefined || !board ? 1 : 1 - Math.min(0.4, board.travel.short / Math.max(1, length));
+        // A message takes the look of the medium it crosses, and a locked one travels as a padlock: neither changes when it goes or where.
+        const medium = mediumOf(from, to);
         packets.push({
           key: `${stepIndex}-${k}-${hop}`,
           from,
@@ -474,6 +545,8 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
           color: lost && raw > 0.6 ? theme.fail : color,
           label: k === 0 ? label : undefined,
           opacity: shown * (lost ? 1 - clamp01((raw - 0.75) * 4) : 1),
+          ...(medium ? {medium, elapsed: frame - hopStart} : {}),
+          ...(lock ? {lock: true as const} : {}),
         });
       }
       const key = findEdge(from, to);
@@ -521,6 +594,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       case 'clear':
         for (const span of [...glows.values(), ...dims.values()]) if (span.end === null) span.end = s.frame;
         for (const note of notes) note.end = Math.min(note.end, s.frame);
+        for (const stamp of stamps.values()) if (stamp.end === null) stamp.end = s.frame;
         break;
       case 'pulse':
         for (const ref of s.ids) {
@@ -535,16 +609,39 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       case 'badge':
         badges.set(s.id, {text: s.text, color: s.color ? COLOR_HEX[s.color] : null, frame: s.frame, ...(s.count ? {count: s.count} : {})});
         break;
-      case 'set':
+      case 'set': {
+        const before = overrides.get(s.id);
+        const node = visual.nodes[nodeIndex.get(s.id) ?? -1];
+        // A change of kind is drawn on a board as the box drawn again: what it was until now goes as the new one comes.
+        const kind = before?.kind ?? node?.kind;
+        if (board && node && s.kind !== undefined && s.kind !== kind) {
+          // In the colour it had: its own, a set's, or the one its kind is drawn in unless told.
+          const color = before?.color ?? COLOR_HEX[node.color ?? KIND_COLOR[kind!]];
+          redraws.set(s.id, {kind: kind!, label: before?.label ?? node.label, sub: before?.sub ?? node.sub, color, frame: s.frame});
+        }
         overrides.set(s.id, {
-          ...overrides.get(s.id),
+          ...before,
           ...(s.label !== undefined ? {label: s.label} : {}),
-          ...(s.sub !== undefined ? {sub: s.sub} : {}),
+          ...(s.sub !== undefined ? {sub: s.sub, subFrame: s.frame} : {}),
           ...(s.kind !== undefined ? {kind: s.kind} : {}),
           ...(s.color !== undefined ? {color: COLOR_HEX[s.color]} : {}),
           frame: s.frame,
         });
         break;
+      }
+      case 'count':
+        // A reading written as the second line: it counts there, with no badge and no flash.
+        readings.set(s.id, {count: s.count, frame: s.frame, color: s.color ? COLOR_HEX[s.color] : null});
+        break;
+      case 'stamp': {
+        const standing = stamps.get(s.id);
+        if (standing && standing.end === null) standing.end = s.frame;
+        if (s.stamp === 'none') break;
+        // An open padlock stamped over a closed one that stands there is the same padlock, springing open.
+        const overLock = s.stamp === 'unlocked' && standing !== undefined && standing.type === 'locked' && stampStrength({...standing, end: null}, s.frame) >= 0.999;
+        stamps.set(s.id, {type: s.stamp, frame: s.frame, end: null, overLock});
+        break;
+      }
       case 'store': {
         const list = rows.get(s.id) ?? [];
         list.push({text: s.text, frame: s.frame});
@@ -562,14 +659,14 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
         const gap = burstGapOf(s.frame, s.path.length - 1, count);
         const way = wayOf(s.frame, s.path, count, gap);
         for (let k = 0; k < count; k++) {
-          fly(stepIndex, k, s.path, s.frame + k * gap, way, color, s.label, s.outcome, k === count - 1);
+          fly(stepIndex, k, s.path, s.frame + k * gap, way, color, s.label, s.outcome, k === count - 1, s.lock === true);
         }
         break;
       }
       case 'broadcast': {
         const source = visual.nodes[nodeIndex.get(s.from) ?? 0];
         const color = hex(s.color, source ? COLOR_HEX[source.color ?? KIND_COLOR[source.kind]] : COLOR_HEX.cyan);
-        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, wayOf(s.frame, [s.from, target], 1, 0), color, k === 0 ? s.label : undefined, s.outcome, true));
+        s.to.forEach((target, k) => fly(stepIndex, k, [s.from, target], s.frame, wayOf(s.frame, [s.from, target], 1, 0), color, k === 0 ? s.label : undefined, s.outcome, true, s.lock === true));
         // Every broadcast message carries the label, but it is drawn once to keep the frame calm.
         break;
       }
@@ -599,6 +696,36 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     return {appear: shown, pop: {scale: 1, opacity: shown}, says: countText(badge.count, elapsed - board.count.fade, tempo.count)};
   };
 
+  /** The stamp by a box at this frame, as a mark, or null when there is none to see. */
+  const stampOf = (id: string): MarkState | null => {
+    const stamp = stamps.get(id);
+    if (!stamp) return null;
+    const strength = stampStrength(stamp, frame);
+    if (strength <= 0) return null;
+    if (stamp.type !== 'unlocked') return {type: stamp.type, strength, held: true};
+    // Stamped closed: it stands closed a moment once it is in whole, then springs open; over a closed padlock, at once.
+    const opens = stamp.frame + (stamp.overLock ? 0 : STAMP.shut + Math.ceil(STAMP.enter / 2));
+    return {type: 'unlocked', strength, held: true, open: easeOut(ramp(frame, opens, STAMP.opens))};
+  };
+
+  /** What a box's reading says at this frame, padded to what it ends on, and its dial. */
+  const readingOf = (id: string, nodeColor: string): {sub: string; dial: Dial} | null => {
+    const written = readings.get(id);
+    if (!written) return null;
+    const {count} = written;
+    const elapsed = frame - written.frame;
+    // A reading that stands still (its start is its end) is in place at once: nothing is counted.
+    const still = count.from === count.to;
+    const value = still ? count.to : countValue(count, elapsed, tempo.count);
+    const final = countFigure(count.to, count);
+    const run = still ? 0 : elapsed < tempo.count ? 1 : 1 - clamp01((elapsed - tempo.count) / READING_SETTLE);
+    return {
+      sub: countFigure(value, count).padStart(final.length, ' '),
+      // The crown is pressed as a count starts to run: a reading that only stands where it is presses nothing.
+      dial: {reading: value, from: count.from, run, turn: count.turn, color: written.color ?? nodeColor, press: !still && elapsed >= 0 && elapsed < CROWN_PRESS ? 1 : 0},
+    };
+  };
+
   const nodes: NodeState[] = visual.nodes.map((node) => {
     const override = overrides.get(node.id);
     const kind = override?.kind ?? node.kind;
@@ -607,11 +734,20 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
     const event = lastFailEvent(node.id);
     const failed = event === null ? 0 : event.down ? easeOut(ramp(frame, event.frame, 8)) : 1 - easeOut(ramp(frame, event.frame, 10));
     const badge = badges.get(node.id);
+    // The second line keeps the last reading written on it until another count, or a `set` that writes it.
+    const reading = readingOf(node.id, color);
+    const readingWritten = reading !== null && readings.get(node.id)!.frame >= (override?.subFrame ?? -Infinity);
+    // A message's own tick or cross shows over a stamp only while it is the stronger.
+    const stamp = stampOf(node.id);
+    const message = marks.get(node.id) ?? null;
+    const mark = stamp && (!message || stamp.strength >= message.strength) ? stamp : message;
+    const redraw = redraws.get(node.id);
+    const redrawn = redraw && frame >= redraw.frame && frame - redraw.frame < REDRAW_FRAMES ? redraw : null;
     return {
       id: node.id,
       kind,
       label: override?.label ?? node.label,
-      sub: override?.sub ?? node.sub,
+      sub: readingWritten ? reading.sub : (override?.sub ?? node.sub),
       color,
       appear: appearOf(node.id),
       failed,
@@ -624,8 +760,11 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       changed: override ? bell(frame, override.frame, 22) : 0,
       badge: badge && badge.text !== '' ? {text: badge.text, color: badge.color ?? color, ...badgeAt(badge)} : null,
       rows: (rows.get(node.id) ?? []).slice(-3).map((row) => ({text: row.text, appear: pop(frame, row.frame)})),
-      mark: marks.get(node.id) ?? null,
+      mark,
       activity: acting(node.id, failed),
+      ...(readingWritten ? {reading: true as const} : {}),
+      ...(reading ? {dial: reading.dial} : {}),
+      ...(redrawn ? {was: {kind: redrawn.kind, label: redrawn.label, sub: redrawn.sub, color: redrawn.color, elapsed: frame - redrawn.frame}} : {}),
     };
   });
 
@@ -657,6 +796,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
       dim: Math.max(dimmed(dims.get(key)), dimmed(dims.get(edge.from)) * 0.6, dimmed(dims.get(edge.to)) * 0.6),
       active: activity?.strength ?? 0,
       activeColor: activity?.color ?? COLOR_HEX.cyan,
+      ...(edge.medium ? {medium: edge.medium} : {}),
     };
   });
 

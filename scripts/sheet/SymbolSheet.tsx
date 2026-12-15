@@ -4,7 +4,7 @@ import type {NodeKind} from '../../src/core/storyboard';
 import {design} from '../../src/video/design';
 import {IDLE, type Activity} from '../../src/video/design/types';
 import {NodeCard} from '../../src/video/kit/NodeCard';
-import type {Dial} from '../../src/video/scenes/diagram/state';
+import type {Dial, MarkType, Redraw} from '../../src/video/scenes/diagram/state';
 import {COLOR_HEX, KIND_COLOR, applyTemplate, theme} from '../../src/video/theme';
 import '../../src/video/fonts.gen';
 
@@ -25,10 +25,16 @@ export type SheetTile = {
   dim?: number;
   badge?: string;
   rows?: string[];
-  mark?: 'ok' | 'fail';
+  mark?: MarkType;
+  /** For an open padlock: how far its shackle has swung open, 0 to 1. */
+  open?: number;
+  /** A mark that is held as a stamp is, at full strength; a message's is drawn as it fades. */
+  held?: boolean;
   activity?: Partial<Activity>;
   /** The dial of a stopwatch (`NodeState.dial`); its second line is then its reading. */
   dial?: Partial<Dial>;
+  /** Drawn again as another kind: what it was (`NodeState.was`), in the colour of its kind unless given one. */
+  was?: Omit<Redraw, 'color' | 'sub'> & Partial<Pick<Redraw, 'color' | 'sub'>>;
   /** The frame of the video's clock the box is drawn at, when it is not the sheet's. */
   clock?: number;
 };
@@ -75,9 +81,10 @@ export const SymbolSheet: React.FC<SymbolSheetProps> = (props) => {
               dim={tile.dim ?? 0}
               badge={tile.badge ? {text: tile.badge, color: COLOR_HEX.amber, appear: 1, pop: {scale: 1, opacity: 1}} : null}
               rows={(tile.rows ?? []).map((text) => ({text, appear: 1}))}
-              mark={tile.mark ? {type: tile.mark, strength: 0.6} : null}
+              mark={tile.mark ? {type: tile.mark, strength: tile.held ? 1 : 0.6, ...(tile.held ? {held: true as const} : {}), ...(tile.open !== undefined ? {open: tile.open} : {})} : null}
               activity={{...IDLE, ...tile.activity}}
               {...(tile.dial ? {dial: {reading: 0, from: 0, run: 0, turn: 1, color: COLOR_HEX.violet, press: 0, ...tile.dial}, reading: true} : {})}
+              {...(tile.was ? {was: {sub: undefined, color: COLOR_HEX[KIND_COLOR[tile.was.kind]], ...tile.was}} : {})}
               {...(tile.clock !== undefined ? {clock: tile.clock} : {})}
             />
             {tile.caption ? (

@@ -867,3 +867,44 @@ describe('sceneFade', () => {
     expect(sceneFade(LENGTH + CARRY_FRAMES / 2, LENGTH, middle).additive).toBe(false);
   });
 });
+
+describe('a reading on the second line, carried into a scene (the critic\'s B5)', () => {
+  /** The clock of a 3-minute Short's trip board, carried from the scene before: it stands there, reading what that scene left. */
+  const clock = (steps: ResolvedDiagram['steps']): ResolvedDiagram => ({
+    type: 'diagram',
+    rows: [['phone', 'watch']],
+    nodes: [
+      {id: 'phone', kind: 'mobile', label: 'Phone'},
+      {id: 'watch', kind: 'stopwatch', label: 'Clock', sub: '0.00 s'},
+    ],
+    edges: [],
+    steps,
+    build: true,
+    kept: ['phone', 'watch'],
+  });
+  const reading = (frame: number, from: number, to: number): ResolvedDiagram['steps'][number] => ({do: 'count', id: 'watch', frame, count: {from, to, unit: ' s', decimals: 2, turn: 2}});
+  const watch = (visual: ResolvedDiagram, frame: number) => computeDiagramState(preRoll(visual, CARRY_PRE_ROLL), CARRY_PRE_ROLL + frame).nodes.find((node) => node.id === 'watch')!;
+
+  it('stands in place from the first frame when it starts where it ends: it is how a reading is carried on', () => {
+    const carried = clock([reading(0, 0.88, 0.88), {frame: 0, do: 'pulse', ids: ['phone']}]);
+    expect(preRoll(carried, CARRY_PRE_ROLL).steps.map((step) => step.frame)).toEqual([0, CARRY_PRE_ROLL]);
+    for (const frame of [0, 1, 10]) {
+      expect(watch(carried, frame).sub).toBe('0.88 s');
+      expect(watch(carried, frame).dial).toMatchObject({reading: 0.88, run: 0, press: 0});
+    }
+    // So the scene that ended on 0.88 s opens on nothing new.
+    const before = clock([reading(30, 0.03, 0.88)]);
+    expect(changesAtStart(before, carried, STAGE)).toBe(false);
+    expect(changesAtStart(before, clock([reading(0, 0.03, 0.03)]), STAGE)).toBe(true);
+  });
+
+  it('is watched counting from the first frame when it runs: it is not in place, as a counting badge is not', () => {
+    const running = clock([reading(0, 0.03, 0.88)]);
+    expect(preRoll(running, CARRY_PRE_ROLL).steps.map((step) => step.frame)).toEqual([CARRY_PRE_ROLL]);
+    expect(watch(running, 0).sub).toBe('0.03 s');
+    expect(watch(running, 0).dial).toMatchObject({reading: 0.03, run: 1, press: 1});
+    expect(watch(running, 200).sub).toBe('0.88 s');
+    // At its start the scene shows the second line it declares, not what the scene before left: a change at the cut.
+    expect(changesAtStart(clock([reading(30, 0.03, 0.88)]), running, STAGE)).toBe(true);
+  });
+});

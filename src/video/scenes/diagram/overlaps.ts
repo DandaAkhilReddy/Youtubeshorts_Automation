@@ -31,7 +31,7 @@ import {
   hopLengths,
 } from './layout';
 import type {Tempo} from '../../templates';
-import {BURST_STAGGER, HOP_FRAMES, computeDiagramState, edgeKey, type NodeState} from './state';
+import {BURST_STAGGER, HOP_FRAMES, computeDiagramState, edgeKey, type MarkType, type NodeState} from './state';
 
 type Step = ResolvedDiagram['steps'][number];
 
@@ -40,7 +40,8 @@ export type Covered =
   | {kind: 'box'; id: string}
   | {kind: 'badge'; id: string; text: string}
   | {kind: 'row'; id: string; text: string}
-  | {kind: 'mark'; id: string; type: 'ok' | 'fail'}
+  /** A message's tick or cross, or a stamp, which stays (`held`). */
+  | {kind: 'mark'; id: string; type: MarkType; held: boolean}
   | {kind: 'arrow label'; from: string; to: string; text: string}
   | {kind: 'group title'; id: string; text: string}
   | {kind: 'note'; near: string; text: string}
@@ -559,7 +560,7 @@ export function sceneOverlaps({play, durationInFrames, layout, stage, clashes, t
       const at = layout.marks[node.id];
       if (node.mark && at && markShown(node.mark.strength) >= THERE) {
         const size = markSize(node.mark.strength);
-        onCard({kind: 'mark', id: node.id, type: node.mark.type}, {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size});
+        onCard({kind: 'mark', id: node.id, type: node.mark.type, held: node.mark.held === true}, {cx: card.cx - card.w / 2 + at.x, cy: card.cy - card.h / 2 + at.y, w: size, h: size});
       }
       if (!node.badge || node.badge.appear < THERE) continue;
       const pill = badgeBox(node.badge.text, card);

@@ -6,7 +6,7 @@ import {unit} from '../../kit/seed';
 import {ARROW_HEAD, arrowHeadShown} from '../../scenes/diagram/layout';
 import {theme} from '../../theme';
 import type {WireProps} from '../types';
-import {boilOf, handCurve, handDash, revealPattern} from './hand';
+import {boilOf, handCurve, handDash, revealPattern, smooth, smoothSamples} from './hand';
 
 /** How far each stroke of an arrowhead opens from the line, in degrees, and how much that varies from head to head. */
 const SPREAD = 25;
@@ -55,15 +55,88 @@ export function barbs(tip: Point, angle: number, size: number, seed: number, boi
   });
 }
 
+/** The air path of a radio link: a dot every `RADIO_DOT.every` px along its curve, as wide as this share of the marker. */
+export const RADIO_DOT = {every: 14, radius: 0.55, opacity: 0.5} as const;
+/**
+ * A fiber: two lines of marker `FIBER.apart` px apart, each `FIBER.edge` of the marker wide, the board between them
+ * white, and the glass core in the middle: faint at rest, `FIBER.lit` px wide in the colour it is lit in.
+ */
+export const FIBER = {apart: 8, edge: 0.8, core: 1.6, rest: 0.28, lit: 3} as const;
+
+/** Points along a hand-drawn line, with how far along it each is and the way across it there (a unit normal). */
+function along(points: readonly Point[]): Array<Point & {at: number; nx: number; ny: number}> {
+  const dense = smoothSamples(points, 8);
+  let at = 0;
+  return dense.map((p, index) => {
+    if (index > 0) at += Math.hypot(p.x - dense[index - 1]!.x, p.y - dense[index - 1]!.y);
+    const a = dense[Math.max(0, index - 1)]!;
+    const b = dense[Math.min(dense.length - 1, index + 1)]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return {...p, at, nx: -(b.y - a.y) / length, ny: (b.x - a.x) / length};
+  });
+}
+
+/**
+ * A radio link: no line, only the air the waves cross, as a path of small dots along the curve the arrow would take,
+ * revealed from its start as it is drawn. Lit, the dots take the colour of what lights it.
+ */
+const RadioWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number; color: string; seed: number; boil: number}> = ({curve, draw, lit, color, seed, boil}) => {
+  const line = handCurve(curve, {seed, boil, bow: 5, jitter: 0.9});
+  const points = along(line.points);
+  const length = points[points.length - 1]!.at;
+  const r = theme.stroke.width * RADIO_DOT.radius;
+  const dots: Point[] = [];
+  // A dot every so many px, the first half a step in from the start, as far as the line is drawn.
+  for (let d = RADIO_DOT.every / 2, k = 0; d <= length * clamp01(draw); d += RADIO_DOT.every) {
+    while (k < points.length - 2 && points[k + 1]!.at < d) k++;
+    const [a, b] = [points[k]!, points[k + 1]!];
+    const t = b.at > a.at ? (d - a.at) / (b.at - a.at) : 0;
+    dots.push({x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t});
+  }
+  const dot = (p: Point, index: number, fill: string, opacity: number): React.ReactNode => <circle key={index} cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={r.toFixed(2)} fill={fill} opacity={opacity} />;
+  return (
+    <>
+      {dots.map((p, index) => dot(p, index, theme.line, RADIO_DOT.opacity * (1 - clamp01(lit))))}
+      {lit > 0.02 ? <g opacity={clamp01(lit)}>{dots.map((p, index) => dot(p, index, color, 1))}</g> : null}
+    </>
+  );
+};
+
+/**
+ * A fiber link: a cable, two hand-drawn lines a few px apart with the board white between them and a glass core in the
+ * middle, drawn in from its start. Lit, its core shines in the colour of what lights it.
+ */
+const FiberWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number; color: string; seed: number; boil: number}> = ({curve, draw, lit, color, seed, boil}) => {
+  const line = handCurve(curve, {seed, boil, bow: 5, jitter: 0.9});
+  const points = along(line.points);
+  const side = (offset: number): string => smooth(points.filter((_, index) => index % 4 === 0 || index === points.length - 1).map((p) => ({x: p.x + p.nx * offset, y: p.y + p.ny * offset})));
+  const share = clamp01(draw);
+  const reveal = share >= 0.999 ? undefined : revealPattern(line.length * share, line.length, null, 0);
+  const width = theme.stroke.width;
+  return (
+    <>
+      <path d={line.d} fill="none" stroke={theme.panel} strokeWidth={FIBER.apart} strokeLinecap="round" strokeDasharray={reveal} />
+      {[-1, 1].map((sign) => (
+        <path key={sign} d={side((sign * FIBER.apart) / 2)} fill="none" stroke={theme.line} strokeWidth={width * FIBER.edge} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={reveal} />
+      ))}
+      <path d={line.d} fill="none" stroke={theme.line} strokeWidth={FIBER.core} strokeLinecap="round" opacity={FIBER.rest} strokeDasharray={reveal} />
+      {lit > 0.02 ? <path d={line.d} fill="none" stroke={color} strokeWidth={FIBER.lit} strokeLinecap="round" opacity={clamp01(lit)} strokeDasharray={reveal} /> : null}
+    </>
+  );
+};
+
 /**
  * An arrow on the whiteboard: a marker line in black ink that bows and wavers a little, with an open arrowhead
  * of two separate strokes. It draws itself in from its start. While a message is on it (or it is highlighted)
  * it is gone over again, bolder, in the message's colour: a second stroke of its own, so the two never quite
- * coincide, as when a presenter traces a path with another marker.
+ * coincide, as when a presenter traces a path with another marker. A medium is drawn as what it is, with no heads:
+ * radio as the dotted air its waves cross, a fiber as a cable with a glass core.
  */
-export const SketchWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed, heads, seed}) => {
+export const SketchWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed, heads, seed, medium}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
+  if (medium === 'radio') return <RadioWire curve={curve} draw={draw} lit={lit} color={color} seed={seed} boil={boil} />;
+  if (medium === 'fiber') return <FiberWire curve={curve} draw={draw} lit={lit} color={color} seed={seed} boil={boil} />;
   const width = theme.stroke.width;
   const line = handCurve(curve, {seed, boil, bow: 5, jitter: 0.9});
   const share = clamp01(draw);

@@ -1,6 +1,7 @@
 /**
  * The machines of the hardware of a request on the whiteboard of a 3-minute Short (src/video/design/sketch/symbols):
- * a cell tower, a router, a data center, an AI chip, a processor and a stopwatch, and the screen of a phone.
+ * a cell tower, a router, a data center, an AI chip, a processor and a stopwatch, the screen of a phone, and a box
+ * drawn again when a `set` changes its kind.
  *
  *  - Each new kind is held where tests/scenes/symbols.test.ts holds every symbol, here in everything it can be doing
  *    (waiting, sending and receiving each of the four ways, cheering, busy), lit, changed, down and dimmed, and with a
@@ -12,22 +13,30 @@
  *    before drew lit draws as it did.
  *  - A stopwatch's hand points at 360 degrees times the reading over its `turn`; a phone's screen shows what it is
  *    doing on a board, and its apps in a 59-second Short.
+ *  - A box whose kind a `set` changes is drawn again over `REDRAW_FRAMES` on a board: its old body fades as the new
+ *    one is drawn in; anywhere else it changes at once, as it always has.
  */
+import fs from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
-import {NODE_KINDS, type NodeKind} from '../../src/core/storyboard';
-import {CLEAR} from '../../src/video/design/sketch/Shell';
+import {resolveStoryboard, type ResolvedDiagram} from '../../src/core/resolve';
+import {NODE_KINDS, storyboardV2Schema, type NodeKind} from '../../src/core/storyboard';
+import {estimateTiming} from '../../src/core/timing';
+import {inspectStoryboard} from '../../src/pipeline/inspect';
+import {CLEAR, keepOut} from '../../src/video/design/sketch/Shell';
 import {CPU_CORES, GPU_CORES, RACK_LIGHTS, ROUTER_LIGHTS, SPINNER, STOPWATCH, TOWER_WAVES, dialOf, handAngle, symbolOf, working, type Mark, type SymbolContext} from '../../src/video/design/sketch/symbols/kinds';
-import {symbolContext} from '../../src/video/design/sketch/symbols/Symbol';
+import {symbolContext, symbolPasses, textInkOf} from '../../src/video/design/sketch/symbols/Symbol';
 import {IDLE, type Activity} from '../../src/video/design/types';
 import {fitCardText} from '../../src/video/kit/card';
 import type {Box, Point} from '../../src/video/kit/geometry';
-import {NodeCard, nodeCardText} from '../../src/video/kit/NodeCard';
+import {NodeCard, REDRAW_FADE, REDRAW_SHRINK, nodeCardText} from '../../src/video/kit/NodeCard';
+import {CARRY_PRE_ROLL, preRoll, samePicture} from '../../src/video/scenes/carry';
 import {seedOf} from '../../src/video/kit/seed';
-import type {Dial} from '../../src/video/scenes/diagram/state';
-import {COLOR_HEX, applyTemplate, theme} from '../../src/video/theme';
+import {computeDiagramState, REDRAW_FRAMES, type Dial, type Redraw} from '../../src/video/scenes/diagram/state';
+import {STEADY_TEMPO} from '../../src/video/templates';
+import {COLOR_HEX, STAGE, applyTemplate, theme} from '../../src/video/theme';
 import {inkedIn} from './inked';
 
 const clock = vi.hoisted(() => ({frame: 0}));
@@ -417,5 +426,138 @@ describe("a phone's screen", () => {
     } finally {
       applyTemplate('sketch', 'short3');
     }
+  });
+});
+
+describe('a box whose kind a set changes', () => {
+  const visual = (): ResolvedDiagram => ({
+    type: 'diagram',
+    rows: [['dc']],
+    nodes: [{id: 'dc', kind: 'datacenter', label: 'Data Center'}],
+    edges: [],
+    steps: [
+      {frame: 30, do: 'set', id: 'dc', kind: 'gpu', label: 'Model'},
+      {frame: 90, do: 'set', id: 'dc', label: 'Model 2'},
+      {frame: 150, do: 'set', id: 'dc', kind: 'gpu', sub: 'busy'},
+    ],
+  });
+  const was = (frame: number, tempo = theme.tempo): Redraw | undefined => computeDiagramState(visual(), frame, {sceneFrames: 300, tempo}).nodes[0]!.was;
+
+  it(`is drawn again on a board for ${REDRAW_FRAMES} frames after its kind changes, and only then`, () => {
+    expect(was(29)).toBeUndefined();
+    // In the colour it was drawn in: its kind's, the data center's violet.
+    for (let elapsed = 0; elapsed < REDRAW_FRAMES; elapsed++) expect(was(30 + elapsed)).toEqual({kind: 'datacenter', label: 'Data Center', sub: undefined, color: COLOR_HEX.violet, elapsed});
+    expect(was(30 + REDRAW_FRAMES)).toBeUndefined();
+    // A new label, or a set that names the kind it already is, is no change of kind.
+    for (const frame of [90, 95, 150, 155]) expect(was(frame)).toBeUndefined();
+    // Off a board, it changes at once, as it always has.
+    for (const frame of [30, 35, 41]) expect(was(frame, STEADY_TEMPO)).toBeUndefined();
+  });
+
+  it('fades and shrinks its old body inside its box while the new one is drawn in, and then draws only the new one', () => {
+    const [w, h, scale] = [270, 212, 1.08];
+    /** The first pass round the body of a kind with its label, as the box of id "dc" draws it at a frame. */
+    const outline = (kind: NodeKind, label: string, frame: number): string => {
+      const seed = seedOf('dc');
+      const set = nodeCardText({w, h, scale, label, kind, seed});
+      const emblem = set.icon > 0 ? {cx: w / 2, cy: set.place.top + set.icon / 2, w: set.icon, h: set.icon} : null;
+      const c = symbolContext({w, h, scale, seed, text: set.place, emblem, activity: IDLE}, frame);
+      return symbolPasses(c, symbolOf(kind)!, keepOut(w, h, {...set.place, ink: textInkOf(set.place)}, c.border)).first.d;
+    };
+    const card = (frame: number, redraw?: Redraw): string => {
+      clock.frame = frame;
+      return renderToStaticMarkup(React.createElement(NodeCard, {box: {cx: w / 2, cy: h / 2, w, h}, id: 'dc', scale, kind: 'gpu', label: 'Model', color: COLOR_HEX.violet, appear: 1, activity: IDLE, ...(redraw ? {was: redraw} : {})}));
+    };
+    let opacity = 2;
+    for (let elapsed = 0; elapsed < REDRAW_FRAMES; elapsed++) {
+      const html = card(40 + elapsed, {kind: 'datacenter', label: 'Data Center', sub: undefined, color: COLOR_HEX.violet, elapsed});
+      // Both bodies, the old under the new, which is drawn in from nothing as an entering box is.
+      const old = outline('datacenter', 'Data Center', 40 + elapsed);
+      const now = outline('gpu', 'Model', 40 + elapsed);
+      expect(html, `${elapsed}`).toContain(`d="${old}"`);
+      if (elapsed === 0) expect(html).not.toContain(`d="${now}"`);
+      else {
+        expect(html, `${elapsed}`).toContain(`d="${now}"`);
+        expect(html.indexOf(`d="${old}"`)).toBeLessThan(html.indexOf(`d="${now}"`));
+      }
+      const style = /opacity:([\d.]+);transform:scale\(([\d.]+)\)/.exec(html)!;
+      const [fade, shrink] = [Number(style[1]), Number(style[2])];
+      expect(fade, `${elapsed}`).toBeLessThanOrEqual(opacity);
+      expect(shrink).toBeGreaterThanOrEqual(1 - REDRAW_SHRINK - 1e-9);
+      expect(shrink).toBeLessThanOrEqual(1);
+      if (elapsed >= REDRAW_FADE) expect(fade).toBe(0);
+      opacity = fade;
+      // Everything of both stays inside the box: the old body shrinks towards its middle.
+      for (const shape of inkedIn(html)) for (const p of shape.points) expect(Math.min(p.x, w - p.x, p.y, h - p.y) - shape.half, `${elapsed}: ${shape.what}`).toBeGreaterThanOrEqual(-SLACK);
+    }
+    expect(opacity).toBe(0);
+  });
+
+  it('stands as the new kind from the first frame of a carried scene that restates it at "@start": nothing is drawn again', () => {
+    // The fixture's recap zooms into the building's chip; the next scene carries the picture on and restates the chip.
+    const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/hardware.json', 'utf8')));
+    const props = resolveStoryboard(story, estimateTiming(story, 'en', 0.99), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
+    const [recap, next] = ['recap', 'next'].map((id) => props.scenes.find((scene) => scene.id === id)!.visual as ResolvedDiagram) as [ResolvedDiagram, ResolvedDiagram];
+    expect(samePicture(recap, next, STAGE)).toBe(true);
+    const rolled = preRoll(next, CARRY_PRE_ROLL);
+    for (const frame of [0, 1, 6, 11]) {
+      const dc = computeDiagramState(rolled, CARRY_PRE_ROLL + frame, {sceneFrames: 300, tempo: theme.tempo}).nodes.find((node) => node.id === 'dc')!;
+      expect(dc.kind, `${frame}`).toBe('gpu');
+      expect(dc.was, `${frame}`).toBeUndefined();
+    }
+  });
+});
+
+describe('the test storyboard of the hardware (tests/fixtures/shorts3/hardware.json)', () => {
+  const FIXTURE = 'tests/fixtures/shorts3/hardware.json';
+  const read = (): unknown => JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+  const story = storyboardV2Schema.parse(read());
+  const diagrams = story.scenes.flatMap((scene) => (scene.visual.type === 'diagram' ? [scene.visual] : []));
+  const steps = diagrams.flatMap((visual) => visual.steps ?? []);
+
+  it('uses every new piece: the six kinds, both media, a locked message and broadcast, every stamp, a reading, a redraw and the phone', () => {
+    const kinds = new Set(diagrams.flatMap((visual) => visual.nodes.map((node) => node.kind)));
+    for (const kind of ['tower', 'router', 'datacenter', 'gpu', 'cpu', 'stopwatch', 'mobile'] as const) expect(kinds, kind).toContain(kind);
+    const media = new Set(diagrams.flatMap((visual) => (visual.edges ?? []).flatMap((edge) => ('medium' in edge && edge.medium ? [edge.medium] : []))));
+    expect([...media].sort()).toEqual(['fiber', 'radio']);
+    expect(steps.some((step) => step.do === 'send' && step.lock === true)).toBe(true);
+    expect(steps.some((step) => step.do === 'broadcast' && step.lock === true)).toBe(true);
+    expect(new Set(steps.flatMap((step) => (step.do === 'stamp' ? [step.stamp] : [])))).toEqual(new Set(['ok', 'fail', 'locked', 'unlocked', 'none']));
+    const readings = steps.flatMap((step) => (step.do === 'count' && step.where === 'sub' ? [step] : []));
+    expect(readings.some((step) => step.decimals === 2 && step.turn === 2 && (step.from ?? 0) < step.to)).toBe(true);
+    expect(readings.some((step) => step.from === step.to)).toBe(true);
+    expect(steps.some((step) => step.do === 'set' && step.kind !== undefined)).toBe(true);
+  });
+
+  it('passes the checks of the channel, at the pace and tempo of its voice, with no error and no warning, on the full stage and on the 656 px stage', () => {
+    for (const stage of [undefined, {...STAGE, height: 656}]) {
+      const inspection = inspectStoryboard(read(), ['en'], {format: 'short3', voiced: () => false, ...(stage ? {stage} : {})});
+      expect(inspection.issues, `stage ${stage?.height ?? 'of the channel'}`).toEqual([]);
+      expect(inspection.ok).toBe(true);
+    }
+  });
+
+  it('draws its phone typing, waiting and cheering, and its boxes lit, as the scenes act it out; each frame a pure function of the frame', () => {
+    const props = resolveStoryboard(story, estimateTiming(story, 'en', 0.99), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
+    const seen = new Set<string>();
+    for (const scene of props.scenes) {
+      if (scene.visual.type !== 'diagram') continue;
+      const visual = scene.visual;
+      const frames = Array.from({length: Math.ceil(scene.durationInFrames / 6)}, (_, k) => 6 * k);
+      const states = new Map(frames.map((frame) => [frame, JSON.stringify(computeDiagramState(visual, frame, {sceneFrames: scene.durationInFrames, tempo: theme.tempo}))]));
+      for (const frame of [...frames].reverse()) expect(JSON.stringify(computeDiagramState(visual, frame, {sceneFrames: scene.durationInFrames, tempo: theme.tempo})), `${scene.id} ${frame}`).toBe(states.get(frame));
+      for (const frame of frames) {
+        for (const node of computeDiagramState(visual, frame, {sceneFrames: scene.durationInFrames, tempo: theme.tempo}).nodes) {
+          if (node.kind === 'mobile') for (const doing of ['sending', 'waiting', 'happy'] as const) if (node.activity[doing] > 0.3) seen.add(`phone ${doing}`);
+          if (node.glow > 0.3 && MACHINES.includes(node.kind)) seen.add(`lit ${node.kind}`);
+          if (node.dial && node.dial.run > 0.5) seen.add('dial running');
+          if (node.was) seen.add('redraw');
+          if (node.mark?.held) seen.add(`stamp ${node.mark.type}`);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(
+      expect.arrayContaining(['dial running', 'lit datacenter', 'lit gpu', 'lit router', 'phone happy', 'phone sending', 'phone waiting', 'redraw', 'stamp fail', 'stamp locked', 'stamp ok', 'stamp unlocked']),
+    );
   });
 });

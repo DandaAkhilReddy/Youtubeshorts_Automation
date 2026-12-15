@@ -15,7 +15,8 @@ import type {
   AnyStoryboard,
   CodeStep,
   CodeVisual,
-  DiagramStep,
+  ColorName,
+  DiagramStepV2,
   DiagramVisual,
   DiagramVisualV2,
   LogStep,
@@ -39,17 +40,39 @@ import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTim
  */
 export type WithFrame<T> = T extends unknown ? Omit<T, 'at'> & {frame: number; listed?: number} : never;
 
-/** A number that counts up on a box: from where to where, and the unit written after it. */
-export type Counting = {from: number; to: number; unit: string};
+/**
+ * A number that counts up on a box: from where to where, the unit written after it, and how many decimals it is
+ * written with (`decimals`; whole numbers when there is none).
+ */
+export type Counting = {from: number; to: number; unit: string; decimals?: number};
+
+/**
+ * A count written as a box's second line (`"where": "sub"` in the storyboard): a reading, such as a stopwatch's. Its
+ * hand goes once round for every `turn` of the reading.
+ */
+export type Reading = Counting & {turn: number};
+
+/** A number of a count as it is written: with its decimals, or whole, and its unit straight after it. */
+export const countFigure = (value: number, count: Pick<Counting, 'unit' | 'decimals'>): string =>
+  `${count.decimals === undefined ? Math.round(value) : value.toFixed(count.decimals)}${count.unit}`;
+
+/** A resolved step of a 3-minute Short's diagram as its author wrote it (a message may travel locked, a box be stamped). */
+type DiagramStepAt = WithFrame<DiagramStepV2>;
 
 /**
  * A step of a resolved diagram. A `count` step of a 3-minute Short is resolved to the badge it is drawn as: the
  * badge of its box, saying what the count ends on (which is what places and sizes it), with `count` for the drawing
- * code to run the number up to it.
+ * code to run the number up to it. A count written as the box's second line stays a `count`, with its `Reading`.
  */
-export type ResolvedDiagramStep = Exclude<WithFrame<DiagramStep>, {do: 'badge'}> | (Extract<WithFrame<DiagramStep>, {do: 'badge'}> & {count?: Counting});
+export type ResolvedDiagramStep =
+  | Exclude<DiagramStepAt, {do: 'badge' | 'count'}>
+  | (Extract<DiagramStepAt, {do: 'badge'}> & {count?: Counting})
+  | ResolvedReading;
 
-export type ResolvedDiagram = Omit<DiagramVisual, 'steps'> & {
+/** A count resolved as the reading its box's second line shows: what it reads, and when. */
+export type ResolvedReading = {do: 'count'; id: string; color?: ColorName; frame: number; listed?: number; count: Reading};
+
+export type ResolvedDiagram = Omit<DiagramVisualV2, 'steps' | 'build'> & {
   steps: ResolvedDiagramStep[];
   /**
    * True for a diagram of a 3-minute Short that is built as it is explained: nothing is on its stage until a step
@@ -280,12 +303,15 @@ function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seco
   switch (visual.type) {
     case 'diagram': {
       // A diagram of a 59-second Short is resolved as it always was, key for key.
-      if (!('role' in scene)) return {...visual, steps: withFrames(visual.steps ?? [], sceneTiming, toFrame, where)} as ResolvedDiagram;
+      if (!('role' in scene)) return {...visual, steps: withFrames((visual as DiagramVisual).steps ?? [], sceneTiming, toFrame, where)} as ResolvedDiagram;
       const {build, steps, ...rest} = visual as DiagramVisualV2;
       const resolved = withFrames(steps ?? [], sceneTiming, toFrame, where).map((step): ResolvedDiagramStep => {
         if (step.do !== 'count') return step;
-        const {do: _count, to, from, unit, ...kept} = step;
-        return {...kept, do: 'badge', text: `${to}${unit ?? ''}`, count: {from: from ?? 0, to, unit: unit ?? ''}};
+        const {do: _count, to, from, unit, decimals, where: place, turn, ...kept} = step;
+        const count: Counting = {from: from ?? 0, to, unit: unit ?? '', ...(decimals !== undefined ? {decimals} : {})};
+        // A reading on the second line stays a count; any other is drawn as the badge it ends on.
+        if (place === 'sub') return {...kept, do: 'count', count: {...count, turn: turn ?? 1}};
+        return {...kept, do: 'badge', text: countFigure(to, count), count};
       });
       // A teach scene is built as it is explained unless it says otherwise; any other scene only when it asks.
       return {...rest, steps: resolved, ...((build ?? scene.role === 'teach') ? {build: true} : {})};

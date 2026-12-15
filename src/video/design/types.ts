@@ -11,14 +11,14 @@
 import type React from 'react';
 import type {Language} from '../../core/languages';
 import type {CaptionPage, SubscribeSize} from '../../core/resolve';
-import type {NodeKind} from '../../core/storyboard';
+import type {Medium, NodeKind} from '../../core/storyboard';
 import type {EndCardProps} from '../chrome/EndCard';
 import type {HeaderProps} from '../chrome/Header';
 import type {HookProps} from '../chrome/Hook';
 import type {RailChapter, RailState} from '../chrome/rail';
 import type {Entrance} from '../kit/entrance';
 import type {Box, Curve, Point} from '../kit/geometry';
-import type {Dial} from '../scenes/diagram/state';
+import type {Dial, MarkType} from '../scenes/diagram/state';
 import type {CellState} from '../scenes/log/state';
 import type {MessageGeometry} from '../scenes/sequence/layout';
 import type {MessageState} from '../scenes/sequence/state';
@@ -133,6 +133,11 @@ export type WireProps = {
   /** An arrowhead where it ends, or at both ends. */
   heads: 'end' | 'both';
   seed: number;
+  /**
+   * What the arrow is, when it is a medium (`edges[].medium`): radio waves cross the air, light runs in a glass fiber.
+   * A medium carries both ways and has no heads. Left out for a plain arrow.
+   */
+  medium?: Medium;
 };
 
 export type PacketProps = {
@@ -143,6 +148,14 @@ export type PacketProps = {
   color: string;
   /** Strength of the soft light around it, 0 to 1. */
   halo?: number;
+  /**
+   * The medium of the arrow it is crossing, whose look it takes (radio waves, or streaks of light), and where it set off
+   * along that arrow and how many frames ago. Left out on a plain arrow: a dot.
+   */
+  medium?: Medium;
+  hop?: {from: Point; elapsed: number};
+  /** It travels locked: its head is a padlock, whatever it crosses. Everything of it stays within 2 radii of its head. */
+  lock?: boolean;
 };
 
 /** A message of a sequence scene at one moment: what it is, how far it has got, and where its line runs. */
@@ -228,8 +241,12 @@ export type DataRowsProps = {
   seed: number;
 };
 
-/** The tick or cross a message leaves on a card: its centre and its size now (`markSize`), in the card's own coordinates. */
-export type MarkProps = {type: 'ok' | 'fail'; strength: number; box: Box; seed: number};
+/**
+ * The tick or cross a message leaves on a card, or a stamp that stays by it (a tick, a cross, a closed or an open
+ * padlock): its centre and its size now (`markSize`), in the card's own coordinates. An open padlock says how far its
+ * shackle has swung open (`open`, 0 closed to 1 open).
+ */
+export type MarkProps = {type: MarkType; strength: number; box: Box; seed: number; open?: number};
 
 /**
  * The narration written out word by word, when the channel burns captions in (`brand.burnCaptions`). Each page is

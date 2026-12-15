@@ -126,12 +126,19 @@ describe('the schemas of the pictures of a 3-minute Short', () => {
     expect(ok(code({steps: Array.from({length: 19}, () => ({at: '@start', do: 'mark', lines: [1]}))}))).toBe(false);
   });
 
-  it('takes a count on a box: whole numbers up to six figures, a unit of at most 4 characters', () => {
+  it('takes a count on a box: numbers up to six figures, with up to 3 decimals, written on the badge or as the second line, a unit of at most 4 characters', () => {
     const ok = (step: object): boolean => countStepSchema.safeParse({at: '@start', do: 'count', id: 'app', ...step}).success;
     expect(ok({to: 10000})).toBe(true);
     expect(ok({to: 999999, from: 100, unit: 'ms', color: 'amber'})).toBe(true);
     expect(ok({to: 1000000})).toBe(false);
-    expect(ok({to: 3.5})).toBe(false);
+    // A number with a fraction is the schema's to take: whether it has more decimals than the count writes is for
+    // validate to say (a discriminated union cannot hold a refined object).
+    expect(ok({to: 3.5})).toBe(true);
+    expect(ok({to: 0.88, from: 0.03, decimals: 2, unit: ' s', where: 'sub', turn: 2})).toBe(true);
+    expect(ok({to: 1, decimals: 4})).toBe(false);
+    expect(ok({to: 1, decimals: 1.5})).toBe(false);
+    expect(ok({to: 1, where: 'corner'})).toBe(false);
+    expect(ok({to: 1, turn: 0})).toBe(false);
     expect(ok({to: -1})).toBe(false);
     expect(ok({to: 10, from: -1})).toBe(false);
     expect(ok({to: 10, unit: ' rps '})).toBe(false);

@@ -177,25 +177,40 @@ export const ClassicDataRows: React.FC<DataRowsProps> = ({rows, color, card, dim
   );
 };
 
-export const ClassicMark: React.FC<MarkProps> = ({type, strength, box}) => (
-  <div
-    style={{
-      position: 'absolute',
-      left: box.cx - MARK.size / 2,
-      top: box.cy - MARK.size / 2,
-      width: MARK.size,
-      height: MARK.size,
-      borderRadius: '50%',
-      background: theme.chip,
-      border: `3.5px solid ${chipEdge(type === 'ok' ? theme.ok : theme.fail)}`,
-      boxShadow: chipDrop() ?? undefined,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      opacity: markShown(strength),
-      transform: `scale(${(markSize(strength) / MARK.size).toFixed(3)})`,
-    }}
-  >
-    <StatusMark type={type} size={34} color={type === 'ok' ? theme.ok : theme.fail} />
-  </div>
+/** A padlock on the 48 grid, its shackle lifted and swung open `open` of the way: the classic design's stamp of a lock. */
+const PadlockGlyph: React.FC<{size: number; color: string; open: number}> = ({size, color, open}) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round">
+    {/* Lifted and turned clockwise about its right foot, so that its left leg comes up out of the body. */}
+    <g transform={`translate(0 ${(-5 * open).toFixed(2)}) rotate(${(25 * open).toFixed(2)} 31 22)`}>
+      <path d="M17 22v-6a7 7 0 0 1 14 0v6" />
+    </g>
+    <rect x="11" y="22" width="26" height="19" rx="3" fill={color} />
+  </svg>
 );
+
+export const ClassicMark: React.FC<MarkProps> = ({type, strength, box, open}) => {
+  // A padlock is no failure: it is drawn in the colour of what is safe.
+  const color = type === 'fail' ? theme.fail : theme.ok;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: box.cx - MARK.size / 2,
+        top: box.cy - MARK.size / 2,
+        width: MARK.size,
+        height: MARK.size,
+        borderRadius: '50%',
+        background: theme.chip,
+        border: `3.5px solid ${chipEdge(color)}`,
+        boxShadow: chipDrop() ?? undefined,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: markShown(strength),
+        transform: `scale(${(markSize(strength) / MARK.size).toFixed(3)})`,
+      }}
+    >
+      {type === 'ok' || type === 'fail' ? <StatusMark type={type} size={34} color={color} /> : <PadlockGlyph size={34} color={color} open={type === 'unlocked' ? (open ?? 1) : 0} />}
+    </div>
+  );
+};
