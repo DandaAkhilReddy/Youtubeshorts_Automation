@@ -3197,6 +3197,9 @@
         "type": "diagram",
         "rows": [
           [
+            "you"
+          ],
+          [
             "chat"
           ],
           [
@@ -3205,9 +3208,16 @@
         ],
         "nodes": [
           {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
             "id": "chat",
             "kind": "client",
-            "label": "Chat App"
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
             "id": "srv",
@@ -3216,6 +3226,11 @@
           }
         ],
         "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
           {
             "from": "chat",
             "to": "srv",
@@ -3227,11 +3242,12 @@
             "at": "@start",
             "do": "show",
             "ids": [
+              "you>chat",
               "chat>srv"
             ]
           },
           {
-            "at": "found",
+            "at": "order",
             "do": "send",
             "path": [
               "chat",
@@ -3242,52 +3258,45 @@
           },
           {
             "at": "order",
-            "do": "pulse",
-            "ids": [
-              "srv"
-            ]
+            "do": "count",
+            "id": "you",
+            "from": 0,
+            "to": 2000,
+            "unit": "ms",
+            "color": "amber"
           },
           {
-            "at": "never",
+            "at": "back",
             "do": "send",
             "path": [
               "srv",
-              "chat"
+              "chat",
+              "you"
             ],
             "label": "shipped",
             "color": "amber",
             "outcome": "ok"
           },
           {
-            "at": "whole",
-            "do": "send",
-            "path": [
-              "chat",
-              "srv"
-            ],
-            "label": "whole chat",
-            "color": "amber",
-            "outcome": "fail"
-          },
-          {
-            "at": "how",
+            "at": "go",
             "do": "dim",
             "ids": [
+              "you",
               "chat",
               "srv"
             ]
           },
           {
-            "at": "how",
+            "at": "go",
             "do": "note",
-            "text": "Who keeps the chat?",
+            "text": "Where did the time go?",
             "color": "slate"
           }
         ],
         "build": true
       },
       "narration": {
-        "en": "{found}The server found {order}order forty two, but {never}never saw your {whole}whole chat. {how}How?"
+        "en": "{order}Order forty two {back}came back in two seconds. {go}Where did those seconds go?"
       }
     },
     {
@@ -3326,7 +3335,7 @@
         ]
       },
       "narration": {
-        "en": "{next}Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series."
+        "en": "{next}Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
       }
     }
   ],
