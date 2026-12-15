@@ -142,6 +142,14 @@ describe('video 1, remade on the template of 14 December', () => {
 
 describe('video 1, its ending remade to lead into video 2', () => {
   const NEXT = 'Order forty two came back in two seconds. Where did those seconds go?';
+  /** The tempo the owner's English voice is played at (config/channel.json): 10% faster than recorded, pitch kept. */
+  const TEMPO = 1.1;
+  /** The sentences video 1 gained, scene by scene, to stay near 3 minutes at that tempo. */
+  const ADDED: Record<string, string[]> = {
+    pileup: ['Move your orders to a new database, and both apps need new links.'],
+    tool: ['The model never sees how it works, only these few lines.'],
+    consent: ['This tool changes nothing, but another tool could cancel an order.', 'It gets only that request, not your whole chat.'],
+  };
   const OUTRO = "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
   /** The stage the channel's cast leaves the picture where it is drawn, 656 px tall (`STAGE_WITH_CAST` on the cast branch): video 1 lays out on it too. */
   const CAST_STAGE = {...STAGE, height: 656};
@@ -150,17 +158,34 @@ describe('video 1, its ending remade to lead into video 2', () => {
   const sceneOf = (board: StoryboardV2, role: SceneRole) => board.scenes.find((scene) => scene.role === role)!;
   const pathOf = (board: StoryboardV2, role: SceneRole): string => `scenes[${board.scenes.findIndex((scene) => scene.role === role)}].narration.en`;
   /** What validating video 1 finds, held to the series at a pace, as the first episode and with what the plan has next. */
-  const validated = (input: unknown, pace: number) => validateStoryboard(input, {format: 'short3', pace: () => pace, series: SERIES, previousNext: () => undefined, comesNext: channelComesNext()});
+  const validated = (input: unknown, pace: number) => validateStoryboard(input, {format: 'short3', pace: () => pace, voiceTempo: () => TEMPO, series: SERIES, previousNext: () => undefined, comesNext: channelComesNext()});
 
-  it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went', () => {
+  it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went, and the four sentences three scenes gained for the faster voice', () => {
     const {scenes, ...rest} = video1();
     const {scenes: before, ...restBefore} = parse(REMADE);
     // Its title, hook, parts, terms and YouTube text, which names the channel Dr. Punch.
     expect(rest).toEqual(restBefore);
     expect(rest.youtube.en!.tags).toContain('Dr. Punch');
     expect(scenes.map((scene) => `${scene.id} ${scene.role}`)).toEqual(before.map((scene) => `${scene.id} ${scene.role}`));
-    const changed = scenes.filter((scene, index) => JSON.stringify(scene) !== JSON.stringify(before[index])).map((scene) => scene.role);
-    expect(changed).toEqual(['next', 'outro']);
+    const changed = scenes.filter((scene, index) => JSON.stringify(scene) !== JSON.stringify(before[index])).map((scene) => scene.id);
+    expect(changed).toEqual(['pileup', 'tool', 'consent', 'next', 'outro']);
+    // With the voice 10% faster, three scenes say a sentence or two more, inserted between words they already said: take
+    // the new sentences out and the words of 14 December come back, and every step and box they drew is still drawn.
+    for (const [id, sentences] of Object.entries(ADDED)) {
+      const now = scenes.find((scene) => scene.id === id)!;
+      const then = before.find((scene) => scene.id === id)!;
+      const words = (raw: string): string => parseNarration(raw).text.replace(/\s+/gu, ' ').trim();
+      let said = words(now.narration.en);
+      for (const sentence of sentences) {
+        expect(said, `${id}: ${sentence}`).toContain(sentence);
+        said = said.replace(sentence, '').replace(/\s+/gu, ' ').trim();
+      }
+      expect(said, id).toBe(words(then.narration.en));
+      const {steps, ...picture} = now.visual as {steps: unknown[]};
+      const {steps: stepsThen, ...pictureThen} = then.visual as {steps: unknown[]};
+      expect(picture, id).toEqual(pictureThen);
+      for (const step of stepsThen) expect(steps, id).toContainEqual(step);
+    }
     // The outro changed only its words: under the full subscribe card it keeps the picture of 14 December.
     expect(scenes.at(-1)!.visual).toEqual(before.at(-1)!.visual);
     expect(sceneSays(video1(), 'next')).toBe(NEXT);
@@ -226,7 +251,8 @@ describe('video 1, its ending remade to lead into video 2', () => {
   it("passes every rule of the series with no finding at all, at the rate of English and at the owner's pace, as the first episode and with what the plan has next, and lays out with nothing to say, on a stage as short as the cast's too", () => {
     // The first video of the MCP day: no episode before it, and the day's next video after it.
     expect(channelComesNext()(video1())).toEqual({kind: 'video'});
-    for (const pace of [1, PACE]) {
+    // Paces as heard: the rate of English, and the owner's voice recorded at 0.9 and played at its tempo of 1.1.
+    for (const pace of [1, Number((PACE * TEMPO).toFixed(6))]) {
       const result = validated(raw(), pace);
       expect(result.issues, `pace ${pace}`).toEqual([]);
       expect(result.ok).toBe(true);

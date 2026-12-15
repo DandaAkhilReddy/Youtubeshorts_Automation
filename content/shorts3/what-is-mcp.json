@@ -867,11 +867,51 @@
             "do": "note",
             "text": "2 apps x 3 systems = 6 custom links",
             "color": "red"
+          },
+          {
+            "at": "move",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "newdb",
+            "do": "badge",
+            "id": "db",
+            "text": "moved",
+            "color": "red"
+          },
+          {
+            "at": "newdb",
+            "do": "send",
+            "path": [
+              "chat",
+              "db"
+            ],
+            "color": "amber",
+            "outcome": "fail"
+          },
+          {
+            "at": "newdb",
+            "do": "send",
+            "path": [
+              "helper",
+              "db"
+            ],
+            "color": "amber",
+            "outcome": "fail"
+          },
+          {
+            "at": "both",
+            "do": "note",
+            "text": "1 change = 2 rewrites",
+            "color": "red"
           }
         ]
       },
       "narration": {
-        "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links."
+        "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. {move}Move your orders to a {newdb}new database, and {both}both apps need new links."
       }
     },
     {
@@ -2312,11 +2352,29 @@
             "lines": [
               5
             ]
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "Its code stays on the server",
+            "color": "slate"
+          },
+          {
+            "at": "only",
+            "do": "mark",
+            "lines": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number."
+        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number. The model {never}never sees how it works, {only}only these few lines."
       }
     },
     {
@@ -2626,6 +2684,26 @@
             "color": "slate"
           },
           {
+            "at": "tool",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "another",
+            "do": "note",
+            "text": "Other tools can change things",
+            "color": "red"
+          },
+          {
+            "at": "cancel",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
             "at": "yes",
             "do": "send",
             "path": [
@@ -2652,11 +2730,25 @@
             "ids": [
               "srv"
             ]
+          },
+          {
+            "at": "only",
+            "do": "note",
+            "text": "Only the request, not the chat",
+            "color": "cyan"
+          },
+          {
+            "at": "whole",
+            "do": "highlight",
+            "ids": [
+              "you>chat"
+            ],
+            "color": "blue"
           }
         ]
       },
       "narration": {
-        "en": "{check}Your app should check with {first}you first, for {safety}safety. {yes}You say yes, and the app {sends}sends the request {server}to the server."
+        "en": "{check}Your app should check with {first}you first, for {safety}safety. {tool}This tool changes nothing, but {another}another tool could {cancel}cancel an order. {yes}You say yes, and the app {sends}sends the request {server}to the server. It gets {only}only that request, not your {whole}whole chat."
       }
     },
     {
