@@ -27,7 +27,7 @@ const parse = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.pars
 const sceneSays = (board: StoryboardV2, role: SceneRole): string => parseNarration(board.scenes.find((scene) => scene.role === role)!.narration.en).text;
 
 describe('video 1, remade with the line and the ending of 15 December', () => {
-  const NEXT = 'Order forty two came back in two seconds. Where... did those seconds go?';
+  const NEXT = 'Order forty two came back in two seconds. Where... did the seconds go?';
   /** The tempo the owner's English voice teaches at (config/channel.json): a twentieth faster than recorded, pitch kept. */
   const TEMPO = 1.05;
   /** The tempo its ending is played at: as recorded. */
@@ -83,7 +83,7 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
     });
     // The standard ending, as the guide writes it (section 8.7): the cliffhanger, its open question and the long pause
     // where it hangs, then the series' outro.
-    expect(sceneOf(board, 'next').narration.en).toBe('[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did those {gone}seconds go? [long pause]');
+    expect(sceneOf(board, 'next').narration.en).toBe('[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did the {gone}seconds go? [long pause]');
     expect(sceneSays(board, 'next')).toBe(NEXT);
     // As the template's model does, the outro opens on its marker, and the step on it clears a picture whose boxes are
     // hidden and joined by nothing.
@@ -129,15 +129,12 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
   it("passes the line and the ending of 15 December, at the rate of English and at the owner's pace, and lays out with nothing to say, on a stage as short as the cast's too", () => {
     // The first video of the MCP day: no episode before it, and the day's next video after it.
     expect(channelComesNext()(video1())).toEqual({kind: 'video'});
-    const next = pathOf(video1(), 'next');
-    // The owner's voice recorded at 0.94 and played at its tempo of 1.05, as new and as voiced: only the next scene's
-    // length, two characters over the series' 70 with the question's ellipsis, which the owner wrote.
+    // The owner's voice recorded at 0.94 and played at its tempo of 1.05, as new and as voiced: nothing to say. The next
+    // scene keeps the question's ellipsis, which the owner wrote, and asks after "the" seconds, at 70 characters.
     const pace = Number((PACE * TEMPO).toFixed(6));
     for (const voiced of [false, true]) {
       const result = validated(raw(), pace, voiced);
-      expect(result.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`), voiced ? 'voiced' : 'new').toEqual([
-        `warning ${next}: the next scene is 72 spoken characters; the series says it in 55 to 70. Cut about 2.`,
-      ]);
+      expect(result.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`), voiced ? 'voiced' : 'new').toEqual([]);
       expect(result.ok).toBe(true);
     }
     for (const lintPace of [1, pace]) {
@@ -154,7 +151,7 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
     // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records.
     const inspection = inspectStoryboard(raw(), ['en'], {format: 'short3'});
     expect(inspection.ok).toBe(true);
-    expect(inspection.issues.map((issue) => `${issue.level} ${issue.path}`)).toEqual([`warning ${next}`]);
+    expect(inspection.issues.map((issue) => `${issue.level} ${issue.path}`)).toEqual([]);
   }, 60_000);
 
   it('is refused with an ending that does not lead into video 2: the outro of 14 December, or a next scene that asks nothing', () => {

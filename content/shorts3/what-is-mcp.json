@@ -3410,7 +3410,7 @@
         "build": true
       },
       "narration": {
-        "en": "[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did those {gone}seconds go? [long pause]"
+        "en": "[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did the {gone}seconds go? [long pause]"
       }
     },
     {

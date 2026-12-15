@@ -242,11 +242,22 @@ export function placeDoctor(state: CastState): DoctorPlacement {
   return {frame: frameOf(face), m, ink: boxOfRect(m, P.outline)};
 }
 
+/** The plush's head in its picture: its columns and the row through its middle (the face). */
+const HEAD = {x0: 243, x1: 425, mid: 130} as const;
+/** The press: how far it leans into the button, in degrees; how far its head goes past the button's near end, in px. */
+const PRESS_LEAN = 14;
+const PRESS_INTO = 12;
+/** The press's frames: the hop up to the button, the push held from the press frame on, the drop back. */
+const PRESS_MOVE = 7;
+const PRESS_HOLD = 5;
+/** How far into the press the plush is, 0..1, `d` frames from the press frame. */
+const pressOf = (d: number): number => (d < 0 ? smooth((d + PRESS_MOVE) / PRESS_MOVE) : d <= PRESS_HOLD ? 1 : 1 - smooth((d - PRESS_HOLD) / PRESS_MOVE));
+
 export type PlushPlacement = {m: Affine; opacity: number; ink: Box; why: 'subscribe' | 'recap' | 'outro'};
 
 /**
- * The plush, at its moments only: the subscribe window (it hops in beside the button, hops up against the button's
- * near end on the press, and hops out), the recap (it sits beside him), and the outro (it sits beside him and waves
+ * The plush, at its moments only: the subscribe window (it hops in beside the button, hops up and pushes the
+ * button's near end with its head on the press, holding the push a few frames, and hops out), the recap (it sits beside him), and the outro (it sits beside him and waves
  * by rocking). Null at every other frame: it is not drawn.
  */
 export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoctor(state)): PlushPlacement | null {
@@ -278,13 +289,19 @@ export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoct
     const rest = prop.tap.x - out * (half + PLUSH_ROOM);
     // The hop in and the hop out: a small arc as it comes and goes.
     const arc = 16 * Math.sin(Math.PI * clamp01(1 - vis));
-    // The press: up and toward the button, its head against the near end on the press frame, a squash as it lands.
-    const u = (t - (prop.press - 9)) / 18;
-    const hop = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
-    const top = PLUSH_PX - P.ink.y0 * k;
-    const reach = Math.max(0, state.floor - top - prop.tap.y + 6);
-    const land = t >= prop.press + 9 && t < prop.press + 15 ? 0.06 * Math.sin((Math.PI * (t - prop.press - 9)) / 6) : 0;
-    const m = sit(rest + out * 20 * hop, arc + reach * hop, out * 6 * hop, 0.85 + 0.15 * vis, land);
+    // The press: it hops up toward the button, leans into it and pushes the button's near end with its head and
+    // shoulder, holds the push a few frames so the eye sees it land, drops back and squashes as it lands. The pushed
+    // pose is solved on the picture: the near side of its head goes PRESS_INTO px past the button's near end, its top
+    // a little above the button's middle.
+    const hop = pressOf(t - prop.press);
+    const lean = out * PRESS_LEAN;
+    const pushed = sit(rest, 0, lean, 1, 0);
+    const near = apply(pushed, {x: out < 0 ? HEAD.x0 : HEAD.x1, y: HEAD.mid});
+    const crown = apply(pushed, {x: (HEAD.x0 + HEAD.x1) / 2, y: P.ink.y0});
+    const dx = prop.tap.x + out * PRESS_INTO - near.x;
+    const lift = Math.max(0, crown.y - (prop.tap.y - 8));
+    const land = t >= prop.press + PRESS_HOLD + PRESS_MOVE && t < prop.press + PRESS_HOLD + PRESS_MOVE + 6 ? 0.06 * Math.sin((Math.PI * (t - prop.press - PRESS_HOLD - PRESS_MOVE)) / 6) : 0;
+    const m = sit(rest + dx * hop, arc + lift * hop, lean * hop, 0.85 + 0.15 * vis, land);
     return vis > 0.001 ? result(m, vis, 'subscribe') : null;
   }
   const scene = state.scene;
