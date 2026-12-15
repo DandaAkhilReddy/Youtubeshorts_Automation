@@ -26,7 +26,7 @@ import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/
 const TOPICS = fs.readdirSync('content/shorts3').map((name) => path.basename(name, '.json'));
 const VIDEO_1 = JSON.parse(fs.readFileSync('tests/fixtures/cast/video-1.json', 'utf8')) as {storyboard: unknown; timing: VoiceTiming; levels: string};
 
-type Played = {topic: string; props: RenderProps; plan: BoardPlan; acting: ActingPlan; states: CastState[]};
+type Played = {topic: string; props: RenderProps; plan: BoardPlan; acting: ActingPlan; readonly states: CastState[]};
 
 const inside = (inner: Box, outer: {x: number; y: number; width: number; height: number}, margin: number): boolean =>
   inner.cx - inner.w / 2 >= outer.x + margin &&
@@ -53,8 +53,19 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
     const resolved = resolveStoryboard(parsed, timing(parsed), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: id}}, episode: 1});
     const props = levels !== undefined ? {...resolved, speechLevels: levels} : resolved;
     const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
-    const states = Array.from({length: plan.frames}, (_, frame) => castAt(plan, rig, frame));
-    return {topic, props, plan, acting: actingFor(plan, rig), states};
+    // Every frame's state is worked out when a test first asks for them, not in the hook: it is most of the work, and
+    // a busy machine would otherwise run the hook past its time and skip every test of the file.
+    let states: CastState[] | undefined;
+    return {
+      topic,
+      props,
+      plan,
+      acting: actingFor(plan, rig),
+      get states(): CastState[] {
+        states ??= Array.from({length: plan.frames}, (_, frame) => castAt(plan, rig, frame));
+        return states;
+      },
+    };
   };
 
   beforeAll(() => {
