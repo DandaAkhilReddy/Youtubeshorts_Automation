@@ -484,3 +484,30 @@ describe('the MCP day as content/lessons.json plans it, before its videos 2 and 
     expect(other.plan.chapters.map((chapter) => chapter.topicId)).toEqual(LESSON.topics);
   });
 });
+
+describe.skipIf(!hasFfmpeg)('a lesson of a voice played faster than it was recorded', () => {
+  afterEach(() => project.remove());
+
+  it("plays each chapter's take at the tempo of its narrator's voice, as its Short does, and records it", async () => {
+    setUp();
+    // The takes are recorded once: a tempo changes no request, so they are the takes found at any tempo.
+    SHORTS.forEach((short) => record(short, 20));
+    const before = await made('cached', stagesFor().stages);
+    const asRecorded = JSON.parse(fs.readFileSync(lessonPaths(LESSON.id, 'final').report, 'utf8')) as LessonReport;
+    expect(asRecorded.chapters.map((chapter) => chapter.take)).toEqual(asRecorded.chapters.map(() => expect.not.objectContaining({voiceTempo: expect.anything()})));
+    expect(fs.existsSync(PATHS.tempoCache)).toBe(false);
+
+    project.config.voice.voices.en = {...project.config.voice.voices.en, tempo: 1.1};
+    const after = await made('cached', stagesFor().stages);
+    const report = JSON.parse(fs.readFileSync(lessonPaths(LESSON.id, 'final').report, 'utf8')) as LessonReport;
+    expect(report.chapters.map((chapter) => chapter.take?.voiceTempo)).toEqual([1.1, 1.1, 1.1]);
+    expect(report.chapters.map((chapter) => chapter.take?.key)).toEqual(asRecorded.chapters.map((chapter) => chapter.take?.key));
+    // Each chapter's voice, from its first word to its last, a tenth sooner over; the lesson shorter for it.
+    const spoken = (chapter: (typeof after.plan.chapters)[number]): number => chapter.timing.scenes.at(-1)!.end - chapter.timing.scenes[0]!.start;
+    after.plan.chapters.forEach((chapter, index) => expect(spoken(chapter), chapter.topicId).toBeCloseTo(spoken(before.plan.chapters[index]!) / 1.1, 1));
+    expect(after.plan.length.frames).toBeLessThan(before.plan.length.frames);
+    // Stretched once each, beside the take cache and never in it.
+    expect(fs.readdirSync(PATHS.tempoCache).filter((file) => file.endsWith('.f32'))).toHaveLength(3);
+    expect(fs.readdirSync(PATHS.ttsCache)).toHaveLength(3);
+  }, 300_000);
+});

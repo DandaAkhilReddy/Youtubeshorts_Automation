@@ -17,7 +17,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {applyTempo, decodeTake, placeVoice} from '../audio/assemble';
+import {applyTempo, placeVoice} from '../audio/assemble';
 import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
 import {writeWav} from '../audio/pcm';
 import {SPLICE_QUIET_DB, SPLICE_REACH_S, peakAround, voicePauses, voiceTrackProblem} from '../audio/quiet';
@@ -36,6 +36,7 @@ import {renderLesson, renderLessonStills} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {findCachedTake, narrationRequest, takeCacheKey, type TtsTake} from '../tts/cache';
 import {PersonaError, narrationPace, paceOf, speaksInClone, storyboardNarrator} from '../tts/persona';
+import {playTake} from '../tts/played';
 import {buildNarrationScript, timingFromAlignment} from '../tts/take';
 import {stageFor} from '../video/theme';
 import {buildLessonMetadata, chapterListProblem} from '../youtube/metadata';
@@ -95,8 +96,12 @@ export type LessonReportChapter = {
   /** The scenes of its Short it keeps and those it leaves out, by id. */
   kept: string[];
   dropped: string[];
-  /** The take its voice was cut from: its key in .cache/tts, and how it was laid out. Null in a preview. */
-  take: {key: string; folder: string; characters: number; tempo: number; approximate: boolean} | null;
+  /**
+   * The take its voice was cut from: its key in .cache/tts, and how it was laid out. `voiceTempo` is how much faster
+   * than recorded it was played, the tempo of its narrator's voice (src/tts/played.ts), left out when 1; `tempo` is the
+   * timeline's own speed-up of it, as its Short's. Null in a preview.
+   */
+  take: {key: string; folder: string; characters: number; voiceTempo?: number; tempo: number; approximate: boolean} | null;
   /**
    * Where it cuts its take and joins it to something else than the take has there (`chapterSplices`), in seconds of
    * the take, with the loudest the take is within 20 ms of each, which is never above -50 dBFS. None in a preview.
@@ -248,24 +253,28 @@ function loadChapters(topics: readonly string[], options: LessonOptions): Loaded
   });
 }
 
-/** A chapter's take, found and read, with the timing its Short laid it out with. */
-type ChapterTake = {key: string; folder: string; characters: number; samples: Float32Array; tempo: number; approximate: boolean; source: ChapterSource};
+/** A chapter's take, found and read, played at its voice's tempo, with the timing its Short laid it out with. */
+type ChapterTake = {key: string; folder: string; characters: number; samples: Float32Array; voiceTempo: number; tempo: number; approximate: boolean; source: ChapterSource};
 
 /**
  * The take of every chapter, or a refusal that names each chapter without one, before anything is decoded, written or
  * rendered. A take is found by its narration's request, so one recorded for other words, or by another narrator or
  * voice settings, is not found; one whose own record of the words it was recorded for differs is refused too.
  */
-function findTakes(chapters: readonly LoadedChapter[], options: LessonOptions): Array<{take: TtsTake; key: string; characters: number}> {
+function findTakes(chapters: readonly LoadedChapter[], options: LessonOptions): Array<{take: TtsTake; key: string; characters: number; voiceTempo: number}> {
   const {config, language} = options;
   const problems: string[] = [];
   const found = chapters.map((chapter, index) => {
     const where = `chapter ${index + 1} (${chapter.storyboard.topicId})`;
     let script;
     let request;
+    let voiceTempo: number;
     try {
       script = buildNarrationScript(chapter.storyboard, language);
-      request = narrationRequest(script.text, language, storyboardNarrator(config, chapter.storyboard, language), config);
+      const narrator = storyboardNarrator(config, chapter.storyboard, language);
+      request = narrationRequest(script.text, language, narrator, config);
+      // Its Short plays its take at its narrator's tempo, and so does its chapter.
+      voiceTempo = narrator.tempo;
     } catch (error) {
       problems.push(`${where}: ${(error as Error).message.split('\n')[0]}`);
       return null;
@@ -286,10 +295,10 @@ function findTakes(chapters: readonly LoadedChapter[], options: LessonOptions): 
       problems.push(`${where}: the take in ${shown(path.dirname(take.audioFile))} was recorded for other words than its narration has now. Nothing is cut from it.`);
       return null;
     }
-    return {take, key: takeCacheKey(request), characters: Array.from(script.text).length};
+    return {take, key: takeCacheKey(request), characters: Array.from(script.text).length, voiceTempo};
   });
   if (problems.length > 0) throw new LessonTakeError(problems);
-  return found as Array<{take: TtsTake; key: string; characters: number}>;
+  return found as Array<{take: TtsTake; key: string; characters: number; voiceTempo: number}>;
 }
 
 /** The bed under a lesson: the generated pad of its own length, the configured file, or none. */
@@ -355,7 +364,7 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
   const music = config.audio.music;
   if (music !== 'none' && music !== 'pad') await run.checkMusic(path.isAbsolute(music) ? music : path.join(PATHS.root, music));
 
-  // Each chapter's take laid out as its Short lays it out; for a preview, the estimate of it.
+  // Each chapter's take played and laid out as its Short plays and lays it out; for a preview, the estimate of it.
   const takes: Array<ChapterTake | null> = [];
   for (const [index, chapter] of chapters.entries()) {
     const take = found?.[index];
@@ -363,15 +372,17 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
       takes.push(null);
       continue;
     }
-    const raw = await decodeTake(take.take.audioFile);
+    // At its voice's tempo, as its Short plays it: the audio stretched, and every time of its alignment with it.
+    const played = await playTake(take.take, take.voiceTempo);
     const script = buildNarrationScript(chapter.storyboard, language);
-    const fitted = timingFromAlignment(script, take.take.alignment, raw.length / SAMPLE_RATE, raw, FORMATS.short3);
+    const fitted = timingFromAlignment(script, played.alignment, played.samples.length / SAMPLE_RATE, played.samples, FORMATS.short3);
     if (fitted.approximate) warnings.push(`${chapter.storyboard.topicId}: the voice model changed some characters of the script, so cue timings were interpolated and may be slightly off.`);
     takes.push({
       key: take.key,
       folder: shown(path.dirname(take.take.audioFile)),
       characters: take.characters,
-      samples: await applyTempo(raw, fitted.timeline.tempo),
+      samples: await applyTempo(played.samples, fitted.timeline.tempo),
+      voiceTempo: played.tempo,
       tempo: fitted.timeline.tempo,
       approximate: fitted.approximate,
       source: {storyboard: chapter.storyboard, timing: fitted.timing, plan: fitted.timeline},
@@ -494,7 +505,7 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
         startSeconds: marks[index]!.seconds,
         kept: chapter.kept,
         dropped: chapter.dropped,
-        take: take ? {key: take.key, folder: take.folder, characters: take.characters, tempo: take.tempo, approximate: take.approximate} : null,
+        take: take ? {key: take.key, folder: take.folder, characters: take.characters, ...(take.voiceTempo !== 1 ? {voiceTempo: take.voiceTempo} : {}), tempo: take.tempo, approximate: take.approximate} : null,
         splices: splices[index]!.map((splice) => ({take: Number(splice.take.toFixed(3)), why: splice.why, peakDb: Number(splice.peakDb.toFixed(1))})),
       };
     }),

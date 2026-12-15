@@ -328,6 +328,11 @@ export type SavedTiming = {
   narrationSha256?: string;
   /** `narrationTakeKey` (src/tts/narrate.ts) of the take it was measured from: the narration, its narrator's voice and settings. */
   takeKey?: string;
+  /**
+   * The tempo that take was played at (src/tts/played.ts), which every time of the timing is at. Left out for a take
+   * played as recorded, as in the timings saved before voices had a tempo.
+   */
+  tempo?: number;
 };
 
 export type PreviewTiming = {
@@ -343,8 +348,13 @@ export type VoiceNow = {
    * voice, the model and every setting), or null when the config cannot voice its narrator.
    */
   takeKey: string | null;
-  /** The pace of that narrator's voice (`narrationPace` in src/tts/persona.ts), which an estimate goes by. */
+  /** The pace of that narrator's voice as heard (`narrationPace` in src/tts/persona.ts), which an estimate goes by. */
   pace: number;
+  /**
+   * The tempo that voice is played at now (`narrationTempo` in src/tts/persona.ts). The take does not change with it, but
+   * every time of its timing does. Without it, 1.
+   */
+  tempo?: number;
 };
 
 /**
@@ -379,6 +389,12 @@ export function previewTiming(storyboard: AnyStoryboard, language: Language, tim
   }
   if (saved.takeKey !== voice.takeKey) {
     return estimate("the narrator, its voice, the model or the voice settings changed after the voice take was recorded, so the next voice-over will not keep that take's timing");
+  }
+  const tempo = voice.tempo ?? 1;
+  if ((saved.tempo ?? 1) !== tempo) {
+    return estimate(
+      `the saved timing is of the take played at a tempo of ${saved.tempo ?? 1}, and its voice is played at ${tempo} now (produce it again with --cached, which is free, to preview with its timing)`,
+    );
   }
   return {timing: saved.timing, reason: 'Measured from the recorded voice take of this narration.'};
 }

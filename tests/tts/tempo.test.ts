@@ -13,6 +13,7 @@ import path from 'node:path';
 import {afterAll, describe, expect, it} from 'vitest';
 import {applyTempo, assembleVoice, decodeTake} from '../../src/audio/assemble';
 import {readWavMono, writeWav} from '../../src/audio/pcm';
+import {stretchedLength} from '../../src/audio/stretch';
 import {SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS} from '../../src/core/format';
 import {storyboardSchema, storyboardV2Schema, type Storyboard} from '../../src/core/storyboard';
@@ -27,6 +28,7 @@ import type {Alignment, TtsTake} from '../../src/tts/cache';
 import {narrate, narrationTakeKey, type VoiceService} from '../../src/tts/narrate';
 import {describePaces} from '../../src/tts/pace';
 import {TEMPO_RANGE, describePersonas, narrationPace, narrationTempo, narratorFor, paceOf, topicNarrators, voiceTempoOf} from '../../src/tts/persona';
+import {playTake, playedAlignment} from '../../src/tts/played';
 import {buildNarrationScript, timingFromAlignment} from '../../src/tts/take';
 import {NARRATION_STATS, TOPIC, fakeStages, sampleStoryboard, scratchProject, testConfig} from '../pipeline/project';
 
@@ -127,5 +129,164 @@ describe('the estimates of a narration, at the pace as heard', () => {
     const at = (config: Config) => checkStoryboard(board, {pace: paceOf(config)}).filter((issue) => issue.path === 'narration.en');
     expect(at(slow)).toEqual([expect.objectContaining({level: 'error', message: expect.stringMatching(/at the pace of its voice \(0\.8 times the English rate\); at most \d+s fits/)})]);
     expect(at(faster)).toEqual([]);
+  });
+});
+
+describe('the saved timing of a preview', () => {
+  const storyboard = sample59();
+  const file = path.join(tmp, 'timing.json');
+  /** A timing measured from the take of this very narration, played at `tempo`: only the tempo is in question. */
+  const save = (tempo?: number): void => {
+    const timing = {language: 'en' as const, source: 'tts' as const, scenes: storyboard.scenes.map(() => ({start: 0, end: 1, cueTimes: {}, words: []}))};
+    const saved: SavedTiming = {timing, narrationSha256: narrationFingerprint(storyboard, 'en'), takeKey: 'take-a', ...(tempo !== undefined ? {tempo} : {})};
+    fs.writeFileSync(file, JSON.stringify(saved));
+  };
+
+  it('is kept only while the voice is played at the tempo it was measured at', () => {
+    save(1.1);
+    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.99, tempo: 1.1}).reason).toBe('Measured from the recorded voice take of this narration.');
+    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.9, tempo: 1}).reason).toMatch(/played at a tempo of 1\.1, and its voice is played at 1 now \(produce it again with --cached/);
+    save();
+    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 1}).reason).toBe('Measured from the recorded voice take of this narration.');
+    expect(previewTiming(storyboard, 'en', file, {takeKey: 'take-a', pace: 0.99, tempo: 1.1}).reason).toMatch(/played at a tempo of 1, and its voice is played at 1\.1 now/);
+  });
+});
+
+describe.skipIf(!hasRubberband)('a take played at its voice\'s tempo', () => {
+  const script = buildNarrationScript(short3, 'en');
+  const characters = Array.from(script.text);
+
+  /** A take that says the script at 14.2 characters a second (the owner's voice, as recorded), pausing between scenes: a tone while it speaks. */
+  const take = ((): TtsTake => {
+    const starts: number[] = [];
+    const ends: number[] = [];
+    let clock = 0.15;
+    characters.forEach((char, index) => {
+      const length = char === '\n' ? (characters[index - 1] === '\n' ? 0 : 0.45) : 1 / 14.2;
+      starts.push(clock);
+      clock += length;
+      ends.push(clock);
+    });
+    const track = new Float32Array(Math.round((clock + 0.4) * SAMPLE_RATE));
+    for (const scene of script.scenes) {
+      for (let i = Math.round(starts[scene.start]! * SAMPLE_RATE); i < Math.round(ends[scene.end - 1]! * SAMPLE_RATE); i++) track[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+    }
+    const audioFile = path.join(tmp, 'take', 'take.wav');
+    writeWav(audioFile, [track]);
+    const alignment: Alignment = {characters, starts, ends};
+    return {audioFile, alignment, creditsCharged: null, requestId: null, cached: true};
+  })();
+
+  const service: VoiceService = {
+    findCachedTake: () => take,
+    synthesize: async () => {
+      throw new Error('a test must never record a take');
+    },
+    creditStatus: async () => {
+      throw new Error('a test must never ask for the credit balance');
+    },
+  };
+  const narrated = (config: Config, name: string, tempoCacheDir = path.join(tmp, 'tempo-cache')) =>
+    narrate({storyboard: short3, language: 'en', config, outputFile: path.join(tmp, name, 'voice.wav'), cacheDir: path.join(tmp, 'never-recorded'), tempoCacheDir, cachedOnly: true, service});
+
+  it('has its alignment divided by the tempo, every start and end of it, and its audio exactly its length divided by the tempo', async () => {
+    const played = playedAlignment(take.alignment, 1.1);
+    expect(played.characters).toBe(take.alignment.characters);
+    take.alignment.starts.forEach((start, index) => expect(played.starts[index]).toBe(start / 1.1));
+    take.alignment.ends.forEach((end, index) => expect(played.ends[index]).toBe(end / 1.1));
+    expect(playedAlignment(take.alignment, 1)).toBe(take.alignment);
+
+    const recorded = await decodeTake(take.audioFile);
+    const result = await playTake(take, 1.1, path.join(tmp, 'tempo-cache'));
+    expect(result.samples.length).toBe(stretchedLength(recorded.length, 1.1));
+    expect(Math.abs(result.samples.length - recorded.length / 1.1)).toBeLessThanOrEqual(1);
+    expect(result.alignment.starts).toEqual(played.starts);
+  }, 120_000);
+
+  it('is the same voice and timing as before there were tempos at a tempo of 1, said or not, and stretches nothing', async () => {
+    // Narration as it was made before there were tempos, step by step: the take decoded, its own alignment, the timeline,
+    // the timeline's fit and the track.
+    const recorded = await decodeTake(take.audioFile);
+    const fitted = timingFromAlignment(script, take.alignment, recorded.length / SAMPLE_RATE, recorded, FORMATS.short3);
+    const before = path.join(tmp, 'before', 'voice.wav');
+    writeWav(before, [assembleVoice(await applyTempo(recorded, fitted.timeline.tempo), fitted.timeline, videoLengthOf(fitted.timing, FORMATS.short3).samples)]);
+
+    const untouched = path.join(tmp, 'untouched-cache');
+    for (const [name, config] of [['unsaid', channelAt(0.9, undefined)], ['said', channelAt(0.9, 1)]] as const) {
+      const result = await narrated(config, name, untouched);
+      expect(fs.readFileSync(result.voiceFile).equals(fs.readFileSync(before)), name).toBe(true);
+      expect(JSON.stringify(result.timing), name).toBe(JSON.stringify(fitted.timing));
+      expect(result.stats, name).not.toHaveProperty('voiceTempo');
+      expect(result.stats.rawSpeechSeconds, name).toBe(fitted.rawSpeechSeconds);
+    }
+    expect(fs.existsSync(untouched)).toBe(false);
+  }, 120_000);
+
+  it("is timed at its tempo: every cue and word a tenth sooner, as one exact scaling of the take's own times", async () => {
+    const asRecorded = await narrated(channelAt(0.9, undefined), 'recorded');
+    const faster = await narrated(channelAt(0.9, 1.1), 'faster');
+    expect(faster.stats.voiceTempo).toBe(1.1);
+    // The request, and so the take and its key, are the same at any tempo: nothing is recorded again.
+    expect(narrationTakeKey(short3, 'en', channelAt(0.9, 1.1))).toBe(narrationTakeKey(short3, 'en', channelAt(0.9, undefined)));
+
+    // A 3-minute Short lays its take out as it is spoken, after the lead-in, from where its first cut falls. So each time
+    // at 1.1, less the lead-in, is the same time at 1 less the lead-in divided by 1.1, and one shift for the whole take:
+    // how far the first cut, found in the stretched audio, is from the first cut of the take divided by 1.1. The cut keeps
+    // 0.05 s before the first word at any tempo, and falls on a 5 ms step: the shift is under half a frame, and the voice
+    // track is laid by the same plan, so the picture and the sound move by it together.
+    const lead = FORMATS.short3.leadInSeconds;
+    const shifts: number[] = [];
+    asRecorded.timing.scenes.forEach((scene, index) => {
+      const other = faster.timing.scenes[index]!;
+      scene.words.forEach((word, at) => shifts.push(other.words[at]!.start - lead - (word.start - lead) / 1.1));
+      for (const [id, time] of Object.entries(scene.cueTimes)) shifts.push(other.cueTimes[id]! - lead - (time - lead) / 1.1);
+    });
+    expect(shifts.length).toBeGreaterThan(400);
+    expect(Math.max(...shifts) - Math.min(...shifts)).toBeLessThan(1e-9);
+    expect(Math.abs(shifts[0]!)).toBeLessThan(1 / 60);
+
+    // The voice track is the video's length to the sample, a tenth shorter, and sounds where each scene is said.
+    const voice = readWavMono(faster.voiceFile)!;
+    const length = videoLengthOf(faster.timing, FORMATS.short3);
+    expect(voice).toHaveLength(length.samples);
+    expect(faster.stats.rawSpeechSeconds).toBeCloseTo(asRecorded.stats.rawSpeechSeconds / 1.1, 6);
+    expect(faster.timing.scenes.at(-1)!.end - lead).toBeCloseTo((asRecorded.timing.scenes.at(-1)!.end - lead) / 1.1, 1);
+    for (const scene of faster.timing.scenes) {
+      const middle = Math.round(((scene.start + scene.end) / 2) * SAMPLE_RATE);
+      let peak = 0;
+      for (let i = middle - 2400; i < middle + 2400; i++) peak = Math.max(peak, Math.abs(voice[i]!));
+      expect(peak).toBeGreaterThan(0.1);
+    }
+    // Made again, from the stretch kept in .cache/tempo, it is the same track.
+    const again = await narrated(channelAt(0.9, 1.1), 'again');
+    expect(fs.readFileSync(again.voiceFile).equals(fs.readFileSync(faster.voiceFile))).toBe(true);
+    expect(JSON.stringify(again.timing)).toBe(JSON.stringify(faster.timing));
+  }, 180_000);
+});
+
+describe('the report of a video', () => {
+  it('records the tempo its voice was played at, and nothing for a voice played as recorded', async () => {
+    const project = scratchProject();
+    try {
+      project.writeStoryboard(sampleStoryboard());
+      const faster = channelAt(0.9, 1.1);
+      project.writeConfig(faster);
+      const {stages} = fakeStages();
+      // What narrate reports of a take played at 1.1, and of one played as recorded.
+      const played: typeof stages = {...stages, narrate: async (options) => ({...(await stages.narrate(options)), stats: {...NARRATION_STATS, voiceTempo: 1.1}})};
+      const reportOf = async (voice: 'cached' | 'silent', withStages: typeof stages, config: Config = faster): Promise<ProduceReport> => {
+        await produceShort({topicId: TOPIC, language: 'en', config, voice}, withStages);
+        return JSON.parse(fs.readFileSync(outputPaths(TOPIC, 'en', voice === 'silent' ? 'preview' : 'final').report, 'utf8')) as ProduceReport;
+      };
+      expect((await reportOf('cached', played)).tempo).toBe(1.1);
+      expect(await reportOf('cached', stages)).not.toHaveProperty('tempo');
+      // A preview without a voice says the tempo its estimate assumed.
+      expect((await reportOf('silent', stages)).tempo).toBe(1.1);
+      const asRecorded = channelAt(0.9, undefined);
+      project.writeConfig(asRecorded);
+      expect(await reportOf('silent', stages, asRecorded)).not.toHaveProperty('tempo');
+    } finally {
+      project.remove();
+    }
   });
 });

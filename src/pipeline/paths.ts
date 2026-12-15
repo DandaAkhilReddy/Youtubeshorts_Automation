@@ -26,6 +26,11 @@ export const projectPaths = (root: string) => ({
   /** Cached voice takes. Never committed; deleting it only costs credits to regenerate. */
   ttsCache: path.join(root, '.cache', 'tts'),
   audioCache: path.join(root, '.cache', 'audio'),
+  /**
+   * Takes played at a voice's tempo (src/audio/stretch.ts), by the hash of the take's audio, the tempo and the filter.
+   * Never inside .cache/tts, whose takes it only reads; deleting it costs a few seconds of FFmpeg to make again.
+   */
+  tempoCache: path.join(root, '.cache', 'tempo'),
 });
 
 export const PATHS: Readonly<ReturnType<typeof projectPaths>> = projectPaths(ROOT);

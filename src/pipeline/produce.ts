@@ -32,7 +32,7 @@ import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '../tts/narrate';
-import {PersonaError, narrationPace, paceOf} from '../tts/persona';
+import {PersonaError, narrationPace, narrationTempo, paceOf} from '../tts/persona';
 import {stageFor} from '../video/theme';
 import {brandFor, spokenBrandOf, type Config} from './config';
 import {narrationFingerprint, spokenFingerprint, takeOnlyIssues, voicedNarrations, type SavedTiming} from './inspect';
@@ -129,6 +129,13 @@ export type ProduceReport = {
    * video over records it in content/manual-posts.json, which then counts that narration as voiced.
    */
   spokenSha256?: string;
+  /**
+   * How much faster than it was recorded the voice is played: the tempo of its narrator's voice in config/channel.json
+   * as it was when the video was made. The take was stretched to it, its pitch kept, and the whole video was timed from
+   * the take so played (src/tts/played.ts); a preview without a voice was estimated at its pace. Left out when 1, for
+   * a voice played as recorded, as in the reports written before voices had a tempo.
+   */
+  tempo?: number;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -250,19 +257,22 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     // The storyboard was checked with timing estimated from its text. Now it is known when things really happen.
     for (const issue of takeOnlyIssues(storyboard, timing, {stage: diagramStage, pace: paceOf(config)})) warnings.push(`${issue.path}: ${issue.message}`);
   } else {
-    // At the pace of the voice that will read it, as validate estimated it.
+    // At the pace of the voice that will read it, as validate estimated it: as it is heard, at its tempo.
     timing = estimateTiming(storyboard, language, narrationPace(config, storyboard, language));
   }
+  // The tempo the voice was played at: the take's, as narrate played it, or for a preview the one its estimate assumed.
+  const tempo = narration !== null ? (narration.stats.voiceTempo ?? 1) : narrationTempo(config, storyboard, language);
   // How long this video is, to the frame: 59 s, or in a format that fits its narration, a tail after the last word of this timing.
   const length = videoLengthOf(timing, format);
   if (!narrated) writeWav(out.voice, [new Float32Array(length.samples)]);
-  // Which take it is, so that a preview keeps this timing only while the same take would be recorded.
+  // Which take it is, so that a preview keeps this timing only while the same take would be recorded and played at the same tempo.
   const takeKey = narrated ? narrationTakeKey(storyboard, language, config) : null;
   const savedTiming: SavedTiming & {narration: NarrationResult['stats'] | null} = {
     timing,
     narration: narration?.stats ?? null,
     narrationSha256: narrationFingerprint(storyboard, language),
     ...(takeKey !== null ? {takeKey} : {}),
+    ...(narrated && tempo !== 1 ? {tempo} : {}),
   };
   fs.writeFileSync(out.timing, JSON.stringify(savedTiming, null, 2));
 
@@ -324,6 +334,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     format: format.id,
     frames: length.frames,
     ...(spoken !== null ? {spokenSha256: spoken} : {}),
+    ...(tempo !== 1 ? {tempo} : {}),
   };
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);

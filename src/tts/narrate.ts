@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {applyTempo, assembleVoice, decodeTake} from '../audio/assemble';
+import {applyTempo, assembleVoice} from '../audio/assemble';
 import {writeWav} from '../audio/pcm';
 import {voiceTrackProblem} from '../audio/quiet';
 import {MIN_VOICE_S, SAMPLE_RATE} from '../core/constants';
@@ -19,6 +19,7 @@ import {PATHS} from '../pipeline/paths';
 import {narrationRequest} from './cache';
 import {creditStatus, findCachedTake, synthesize, takeCacheKey, type TtsRequest, type TtsTake} from './elevenlabs';
 import {PersonaError, storyboardNarrator} from './persona';
+import {playTake} from './played';
 import {buildNarrationScript, timingFromAlignment} from './take';
 
 export type NarrationResult = {
@@ -39,10 +40,17 @@ export type NarrationResult = {
     /** Credits the API reported for this take. Null when the take came from the cache. */
     creditsCharged: number | null;
     cached: boolean;
-    /** Length of speech in the raw take, in seconds. */
+    /**
+     * How much faster than it was recorded the take is played: the tempo of the narrator's voice in config/channel.json
+     * (src/tts/played.ts). Every time below is of the take as played. Left out for a take played as recorded, as in
+     * the reports written before voices had a tempo.
+     */
+    voiceTempo?: number;
+    /** Length of speech in the take as played (at `voiceTempo`), before the timeline's own fit, in seconds. */
     rawSpeechSeconds: number;
-    /** Characters per second actually spoken; use it to tune LANGUAGE_INFO.charsPerSecond. */
+    /** Characters per second heard in the take as played. `yts pace` measures a voice's pace as recorded, from the takes themselves. */
     charsPerSecond: number;
+    /** The timeline's own speed-up of the take as played, for a take that runs past the longest video of its format: 1 for none. */
     tempo: number;
     extraGapSeconds: number;
     voiceEndSeconds: number;
@@ -64,6 +72,8 @@ export type NarrateOptions = {
   config: Config;
   outputFile: string;
   cacheDir?: string;
+  /** Where takes played at their voice's tempo are kept (src/audio/stretch.ts): .cache/tempo unless given. Never the take cache. */
+  tempoCacheDir?: string;
   /** Reuse the take already recorded for this exact narration and fail if there is none, instead of paying for a new one. */
   cachedOnly?: boolean;
   /** Defaults to the take cache and ElevenLabs. Tests pass recordings of their own. */
@@ -131,14 +141,17 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
   const service: VoiceService = {findCachedTake, synthesize, creditStatus, ...options.service};
   const warnings: string[] = [];
 
+  // The request, and so the take and the key it is kept under, are the same whatever tempo the voice is played at.
   const request = narrationRequest(script.text, language, narrator, config);
   const take = await synthesizeWithBudget(service, request, cacheDir, characters, options.cachedOnly ?? false);
-  const samples = await decodeTake(take.audioFile);
+  // From here on, the take as the video plays it: stretched to the voice's tempo, and its alignment with it.
+  const played = await playTake(take, narrator.tempo, options.tempoCacheDir ?? PATHS.tempoCache);
+  const samples = played.samples;
   const takeSeconds = samples.length / SAMPLE_RATE;
 
   // Throws NarrationTooLongError when the script cannot fit; the caller decides whether to shorten and retry.
   const format = formatOf(storyboard);
-  const fitted = timingFromAlignment(script, take.alignment, takeSeconds, samples, format);
+  const fitted = timingFromAlignment(script, played.alignment, takeSeconds, samples, format);
   if (fitted.approximate) {
     warnings.push('The voice model changed some characters of the script, so cue timings were interpolated and may be slightly off.');
   }
@@ -185,6 +198,8 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
       characters,
       creditsCharged: take.creditsCharged,
       cached: take.cached,
+      // Said only when it is not 1, so that a voice played as recorded is reported exactly as before there were tempos.
+      ...(played.tempo !== 1 ? {voiceTempo: played.tempo} : {}),
       rawSpeechSeconds: fitted.rawSpeechSeconds,
       charsPerSecond: characters / fitted.rawSpeechSeconds,
       tempo: fitted.timeline.tempo,
