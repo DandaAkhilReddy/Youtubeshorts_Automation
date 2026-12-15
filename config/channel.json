@@ -31,8 +31,9 @@
         "name": "Bunty - Punchy, Crisp and Reel King"
       },
       "te": {
-        "id": "ge94MQm6fYaUCnxz1us6",
-        "name": "Srinu - Energetic, Confident Telugu"
+        "id": "mpczT0cSl1ToZqjDaMcq",
+        "name": "Owner clone (Telugu)",
+        "clone": true
       }
     },
     "personas": [

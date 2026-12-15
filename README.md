@@ -159,13 +159,13 @@ A template is one file of settings in `src/video/templates/`. Its drawing code i
 
 ## Languages and voices
 
-`config/channel.json` holds the voice per language, and under `languages` the ones the channel publishes in. For now that is English alone, narrated in the owner's own cloned voice; the Hindi and Telugu voices stay in place for their channels, which come later:
+`config/channel.json` holds the voice per language, and under `languages` the ones the channel publishes in. For now that is English alone, narrated in the owner's own cloned voice. Telugu videos are narrated in the owner's Telugu clone, whenever the owner asks for one; the Hindi voice stays in place for its channel, which comes later:
 
 | Language | Default voice | Rate scripts are written to |
 |---|---|---|
 | English | Owner clone: the owner's cloned voice, marked `"clone": true` (see [Your own voice](#your-own-voice)) | 15.8 characters a second; 14.2 for the clone, which carries its measured `"pace": 0.9` |
 | Hindi | Bunty - Punchy, Crisp and Reel King | 14.5 characters a second |
-| Telugu | Srinu - Energetic, Confident Telugu | 14.5 characters a second |
+| Telugu | Owner clone (Telugu): the owner's own voice cloned in Telugu, marked `"clone": true` | 14.5 characters a second, until its first take measures its own `pace` |
 
 The rates are in `src/core/languages.ts`. A voice that speaks faster or slower than its language's rate carries its own `pace` (see [A voice's own pace](#narrator-personas)).
 
