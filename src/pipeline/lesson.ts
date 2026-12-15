@@ -379,6 +379,7 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
     const script = buildNarrationScript(chapter.storyboard, language);
     const ending = endingFrom(chapter.storyboard);
     const played = await playNarration(take.take, script, {tempo: take.voiceTempo, ...(ending !== null ? {ending: {tempo: take.endingTempo, scene: ending}} : {})});
+    if (played.warning !== undefined) warnings.push(`${chapter.storyboard.topicId}: ${played.warning}`);
     const fitted = timingFromAlignment(script, played.alignment, played.samples.length / SAMPLE_RATE, played.samples, FORMATS.short3);
     if (fitted.approximate) warnings.push(`${chapter.storyboard.topicId}: the voice model changed some characters of the script, so cue timings were interpolated and may be slightly off.`);
     takes.push({

@@ -5,7 +5,8 @@
  * at its own tempo (src/tts/played.ts, src/audio/stretch.ts), and every time of its alignment is mapped piece by piece,
  * so that the cuts, cues, words and captions are all on the take as played. A voice without one, and a 59-second Short,
  * which has no ending, are played as they were. Takes are generated tones with a made-up alignment, as in
- * tempo.test.ts; the voice service is never called.
+ * tempo.test.ts, and one with the alignment of a real take whose alignment lags its pause
+ * (tests/fixtures/tts/late-ending.json); the voice service is never called.
  */
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -14,6 +15,7 @@ import path from 'node:path';
 import {afterAll, describe, expect, it} from 'vitest';
 import {decodeTake} from '../../src/audio/assemble';
 import {readWavMono, writeWav} from '../../src/audio/pcm';
+import {SPLICE_QUIET_DB, peakAround, silentStretches} from '../../src/audio/quiet';
 import {JOIN_FADE_SAMPLES, piecewiseLength, piecesKey, stretchKey, stretchPieces, stretchedLength} from '../../src/audio/stretch';
 import {SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS} from '../../src/core/format';
@@ -225,6 +227,35 @@ describe.skipIf(!hasRubberband)("a narration's take played with its ending at a 
     expect(fs.readFileSync(again.voiceFile).equals(fs.readFileSync(owner.voiceFile))).toBe(true);
   }, 180_000);
 
+  it('plays a take with no silence before its ending at the voice\'s tempo throughout, and says why', async () => {
+    // The same take, its voice running on through the pause before the next scene.
+    const before = script.scenes[ending - 1]!;
+    const samples = readWavMono(take.audioFile)!;
+    for (let i = Math.round(take.alignment.ends[before.end - 1]! * SAMPLE_RATE); i < Math.round(take.alignment.starts[script.scenes[ending]!.start]! * SAMPLE_RATE); i++) {
+      samples[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+    }
+    const runOn: TtsTake = {...take, audioFile: path.join(tmp, 'run-on', 'take.wav')};
+    writeWav(runOn.audioFile, [samples]);
+    const result = await narrate({
+      storyboard: short3,
+      language: 'en',
+      config: channelAt(0.94, 1.05, 1),
+      outputFile: path.join(tmp, 'run-on', 'voice.wav'),
+      cacheDir: path.join(tmp, 'never-recorded'),
+      tempoCacheDir: path.join(tmp, 'tempo-cache'),
+      cachedOnly: true,
+      service: {...service, findCachedTake: () => runOn},
+    });
+    expect(result.stats).toMatchObject({voiceTempo: 1.05});
+    expect(result.stats).not.toHaveProperty('endingTempo');
+    expect(result.warnings).toEqual([
+      `The ending is played at the voice's tempo of 1.05, not at its own of 1: the take is not silent anywhere in the pause before scene ${ending + 1} of ${script.scenes.length}, where the ending starts ` +
+        '(-50 dBFS or quieter within 20 ms either side), so the two tempos cannot be joined there without cutting a sound. Recording the narration again, which costs credits, may give a take that pauses there.',
+    ]);
+    const played = await playNarration(runOn, script, {tempo: 1.05, ending: {tempo: 1, scene: ending}}, path.join(tmp, 'tempo-cache'));
+    expect(played.samples).toEqual((await playTake(runOn, 1.05, path.join(tmp, 'tempo-cache'))).samples);
+  }, 120_000);
+
   it('leaves a voice played at one tempo as it was, and a 59-second Short, which has no ending', async () => {
     const one = await narrated(channelAt(0.94, 1.05), 'one');
     const same = await narrated(channelAt(0.94, 1.05, 1.05), 'same');
@@ -233,6 +264,68 @@ describe.skipIf(!hasRubberband)("a narration's take played with its ending at a 
     expect(JSON.stringify(same.timing)).toBe(JSON.stringify(one.timing));
     expect(fs.readFileSync(same.voiceFile).equals(fs.readFileSync(one.voiceFile))).toBe(true);
   }, 120_000);
+});
+
+describe.skipIf(!hasRubberband)('a take whose alignment lags the pause before its ending', () => {
+  /**
+   * Video 3's take of 14 December 2026 around the break before its ending (tests/fixtures/tts/late-ending.json): the
+   * last sentence of its recap and its next scene, the alignment ElevenLabs returned for them (140 s earlier than in
+   * the take), where the voice is heard, and where it is silent between them, with no sample over -50 dBFS. The
+   * alignment puts "message." at 5.64 to 6.12 s and "Order" from 6.16 s, but the voice is silent from 5.696 to 6.076 s,
+   * so the gap the alignment leaves between them is inside "Order". The take is made again as a tone where the voice
+   * is heard.
+   */
+  const LATE = JSON.parse(fs.readFileSync('tests/fixtures/tts/late-ending.json', 'utf8')) as {text: string; heard: [number, number]; silent: [number, number]; alignment: Alignment};
+  const [recap, next] = LATE.text.split('\n\n') as [string, string];
+  const script = buildNarrationScript({topicId: 'late-ending', scenes: [{id: 'recap', narration: {en: recap}}, {id: 'next', narration: {en: next}}]}, 'en');
+  const tone = (track: Float32Array, from: number, to: number): void => {
+    for (let i = Math.round(from * SAMPLE_RATE); i < Math.round(to * SAMPLE_RATE); i++) track[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+  };
+  const recorded = new Float32Array(Math.round((LATE.heard[1] + 0.3) * SAMPLE_RATE));
+  tone(recorded, LATE.heard[0], LATE.silent[0]);
+  tone(recorded, LATE.silent[1], LATE.heard[1]);
+  const take: TtsTake = {audioFile: path.join(tmp, 'late', 'take.wav'), alignment: LATE.alignment, creditsCharged: null, requestId: null, cached: true};
+  writeWav(take.audioFile, [recorded]);
+  const playing = {tempo: 1.05, ending: {tempo: 1, scene: 1}};
+
+  it('is cut where the voice is silent, not in the gap the alignment leaves, and its pieces meet in silence once played', async () => {
+    expect(script.text).toBe(LATE.text);
+    // The recap ends on "message.", and the next scene starts after the break with "Order".
+    const dot = Array.from(recap).length - 1;
+    expect(LATE.alignment.characters.slice(dot - 7, dot + 4).join('')).toBe('message.\n\nO');
+    // The alignment's gap, from the end of the last letter of "message" to the start of "Order", is all sound.
+    const gap = {from: LATE.alignment.ends[dot - 1]!, to: LATE.alignment.starts[dot + 3]!};
+    expect(gap).toEqual({from: 6.08, to: 6.16});
+    // The take as the video decodes it.
+    const decoded = await decodeTake(take.audioFile);
+    expect(silentStretches(decoded, gap.from, gap.to)).toEqual([]);
+    const cut = endingCut(script, LATE.alignment, decoded, 1)!;
+    expect(cut).toBeGreaterThan(LATE.silent[0] + 0.02);
+    expect(cut).toBeLessThan(LATE.silent[1] - 0.02);
+    expect(peakAround(decoded, cut)).toBeLessThanOrEqual(SPLICE_QUIET_DB);
+    // Played a twentieth faster up to it and as recorded after it: where the pieces meet, nothing is heard within 20 ms,
+    // and the voice after it is the recording itself, never faded.
+    const played = await playNarration(take, script, playing, path.join(tmp, 'tempo-cache'));
+    expect(played.warning).toBeUndefined();
+    expect(played.ending!.cut.recorded).toBe(cut);
+    const join = Math.round(played.ending!.cut.played * SAMPLE_RATE);
+    expect(peakAround(played.samples, played.ending!.cut.played)).toBeLessThanOrEqual(SPLICE_QUIET_DB);
+    const [from, back] = [Math.round(cut * SAMPLE_RATE), Math.round(LATE.silent[1] * SAMPLE_RATE)];
+    expect(Array.from(played.samples.subarray(join + back - from, join + back - from + 4800))).toEqual(Array.from(decoded.subarray(back, back + 4800)));
+  }, 60_000);
+
+  it("is played at the voice's tempo throughout, and says why, when the voice never pauses there", async () => {
+    const runOn = recorded.slice();
+    tone(runOn, LATE.silent[0], LATE.silent[1]);
+    expect(endingCut(script, LATE.alignment, runOn, 1)).toBeNull();
+    const file = path.join(tmp, 'late', 'run-on.wav');
+    writeWav(file, [runOn]);
+    const played = await playNarration({...take, audioFile: file}, script, playing, path.join(tmp, 'tempo-cache'));
+    expect(played.ending).toBeUndefined();
+    expect(played.warning).toMatch(/^The ending is played at the voice's tempo of 1\.05, not at its own of 1: the take is not silent anywhere in the pause before scene 2 of 2, where the ending starts/);
+    expect(played.samples).toEqual((await playTake({...take, audioFile: file}, 1.05, path.join(tmp, 'tempo-cache'))).samples);
+    expect(played.alignment).toEqual(playedAlignment(LATE.alignment, 1.05));
+  }, 60_000);
 });
 
 describe('the saved timing of a preview of a 3-minute Short', () => {

@@ -156,6 +156,8 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
   // ending's when it has one of its own, and its alignment with it.
   const ending = endingFrom(storyboard);
   const played = await playNarration(take, script, {tempo: narrator.tempo, ...(ending !== null ? {ending: {tempo: narrator.endingTempo, scene: ending}} : {})}, options.tempoCacheDir ?? PATHS.tempoCache);
+  // An ending that could not be cut from the take in silence is played at the voice's tempo, and the report says why.
+  if (played.warning !== undefined) warnings.push(played.warning);
   const samples = played.samples;
   const takeSeconds = samples.length / SAMPLE_RATE;
 
