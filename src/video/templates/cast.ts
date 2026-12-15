@@ -4,12 +4,12 @@ import type {CastLook} from './types';
  * The cast's colours, which every look shares: the characters are the same on every board. A baby Japanese macaque
  * in his winter coat (long, wispy grey-brown fur, darkest in the fringe round his face and on his crown and
  * shoulders, a lighter grey on his chest, belly and inner arms; a bare pink face with a pinker nose and muzzle;
- * warm brown eyes; dark grey hands and feet), and his big plush orangutan (long shaggy rust-orange fur, a cream face
+ * warm brown eyes; grey hands and feet), and his big plush orangutan (long shaggy rust-orange fur, a cream face
  * and muzzle, round blue eyes in white rims, pink-tan palms and soles). The stethoscope is the channel's teal. The
  * light is warm and its shade a cool dark, laid over them thinly.
  */
 export const CAST_LOOK: CastLook = {
-  fur: {fringe: '#2A211C', deep: '#4E4136', mid: '#766656', light: '#978673', chest: '#AEA496', tip: '#D0C6B8'},
+  fur: {fringe: '#211B19', deep: '#4B423D', mid: '#756B63', light: '#988D83', chest: '#AFA79E', tip: '#D4CDC5'},
   skin: {
     face: '#E6BDB3',
     faceEdge: '#D2A79E',
@@ -23,11 +23,11 @@ export const CAST_LOOK: CastLook = {
     ear: '#DDA096',
     earIn: '#C27F78',
     lip: '#BE7B76',
-    mouth: '#4A2124',
+    mouth: '#57292B',
     tongue: '#D46F78',
     crease: '#B8857E',
   },
-  hand: {base: '#5B524D', light: '#7C716B', deep: '#423B37', palm: '#6B605A', nail: '#9C918B', line: '#2E2825'},
+  hand: {base: '#655D60', light: '#8F8689', deep: '#463F42', palm: '#7A6C6E', nail: '#B5ABAA', line: '#2F292B'},
   eye: {iris: '#93622F', amber: '#C08A4A', rim: '#3A2617', pupil: '#110C0A', ball: '#231711', lid: '#3E2B27', fold: '#A47F78'},
   plush: {
     root: '#74321A',

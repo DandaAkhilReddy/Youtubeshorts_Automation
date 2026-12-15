@@ -27,8 +27,8 @@
 import type {Beat, BoardPlan, ScenePlan, Target} from '../scenes/board';
 import type {Box, Point} from '../kit/geometry';
 import {subscribeButton} from '../chrome/Subscribe';
-import {planMouth, type MouthTrack} from './lipsync';
-import {clamp, hash01} from './motion';
+import {mouthAt, planMouth, type MouthTrack} from './lipsync';
+import {clamp, hash01, lidCurve} from './motion';
 import {spanAt, stressFrame, wordWeight} from './speech';
 import type {CastRig, Expression, HandShape, Side} from './types';
 
@@ -1546,28 +1546,52 @@ function findName(words: MouthTrack['words'], outro: ScenePlan): [number, number
   return null;
 }
 
+/** The mouth's opening that the lids, mostly shut in a blink, never share: shut eyes over an open vowel read as a yawn. */
+const BLINK_OPEN = 0.25;
+
 /**
- * Blinks: 4 to 6 frames, every 2 to 6 s, sometimes double, moved to the nearest pause in the words within 12 frames;
- * one that then falls inside a window to avoid is dropped. Extra blinks ride big turns (`at`).
+ * Blinks: 4 to 6 frames, every 2 to 6 s, sometimes double, moved to the nearest pause in the words within 12 frames,
+ * or else to the nearest frames within 16 where the mouth is nearly shut while the lids are mostly down (a blink over
+ * an open vowel reads as a yawn); one that then falls inside a window to avoid, or still over an open mouth, is
+ * dropped. Extra blinks ride big turns (`at`), on the same terms.
  */
 function blinkSchedule(frames: number, mouth: MouthTrack, at: readonly number[], avoid: ReadonlyArray<[number, number]>): Array<{start: number; frames: number}> {
   const seed = SEEDS.doctor;
   const out: Array<{start: number; frames: number}> = [];
-  const blocked = (start: number, length: number): boolean => avoid.some(([a, b]) => start < b && start + length > a);
+  const shut = (start: number, length: number): boolean => {
+    for (let t = 1; t < length; t++) if (lidCurve(t, length) > 0.5 && mouthAt(mouth, start + t).open >= BLINK_OPEN) return false;
+    return true;
+  };
+  const blocked = (start: number, length: number): boolean => avoid.some(([a, b]) => start < b && start + length > a) || !shut(start, length);
   const quiet = (frame: number): boolean => spanAt(mouth.phrases, frame) === null;
   const cell = 4 * 30;
   for (let c = 0; c * cell < frames; c++) {
     let start = Math.floor(c * cell + 30 + hash01(c, seed) * 60);
     const length = 4 + Math.floor(hash01(c, `${seed}:length`) * 3);
-    // Toward a pause in the words, when one is near.
+    // Toward a pause in the words, when one is near; else toward the nearest moment the mouth stays shut.
+    let paused = false;
     for (let d = 0; d <= 12; d++) {
       if (quiet(start + d)) {
         start += d;
+        paused = true;
         break;
       }
       if (quiet(start - d)) {
         start -= d;
+        paused = true;
         break;
+      }
+    }
+    if (!paused || !shut(start, length)) {
+      for (let d = 0; d <= 16; d++) {
+        if (shut(start + d, length)) {
+          start += d;
+          break;
+        }
+        if (shut(start - d, length)) {
+          start -= d;
+          break;
+        }
       }
     }
     if (start < 3 || start + length >= frames - 20 || blocked(start, length)) continue;

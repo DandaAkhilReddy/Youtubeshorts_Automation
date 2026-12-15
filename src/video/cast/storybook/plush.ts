@@ -404,16 +404,13 @@ function plushHead(T: PlLocals): string {
     s += `<circle cx="-6" cy="-7" r="5.2" fill="${K.light.key}" opacity="0.95"/><circle cx="6" cy="6" r="2.2" fill="${K.light.key}" opacity="0.7"/></g>`;
     s += `</g>`;
   }
-  // The nose: two small stitched nostrils. The mouth: a gentle stitched curve, a small round "o", or a glad wide smile.
+  // The nose: two small stitched nostrils. The mouth is stitched, so it never opens: a gentle curve; a "glad" one a
+  // little wider and deeper; an "o" (a toy's surprise) only a shorter, rounder one. It never looks as if it speaks.
   s += `<ellipse cx="${fx(mz[0] - 11 * kx)}" cy="${fx(mz[1] - 22)}" rx="5" ry="3.6" fill="${K.plush.mouth}"/><ellipse cx="${fx(mz[0] + 11 * kx)}" cy="${fx(mz[1] - 22)}" rx="5" ry="3.6" fill="${K.plush.mouth}"/>`;
-  if (q.mouth === 'o') {
-    s += `<ellipse cx="${fx(mz[0])}" cy="${fx(mz[1] + 14)}" rx="9" ry="11" fill="${mixCol(K.plush.mouth, K.plush.mid, 0.25)}" stroke="${K.plush.mouth}" stroke-width="2.6"/>`;
-  } else {
-    const sm = q.mouth === 'glad' ? 1.4 : 1;
-    const w = (q.mouth === 'glad' ? 40 : 32) * kx;
-    s += `<path d="M${fx(mz[0] - w)},${fx(mz[1] + 6)} Q${fx(mz[0])},${fx(mz[1] + 6 + 18 * sm)} ${fx(mz[0] + w)},${fx(mz[1] + 6)}" fill="none" stroke="${K.plush.mouth}" stroke-width="3" stroke-linecap="round"/>`;
-    s += `<path d="M${fx(mz[0])},${fx(mz[1] - 16)} L${fx(mz[0])},${fx(mz[1] + 6 + 15 * sm)}" stroke="${K.plush.mouth}" stroke-width="2" stroke-linecap="round" opacity="0.5"/>`;
-  }
+  const sm = q.mouth === 'glad' ? 1.35 : q.mouth === 'o' ? 0.8 : 1;
+  const w = (q.mouth === 'glad' ? 38 : q.mouth === 'o' ? 24 : 32) * kx;
+  s += `<path d="M${fx(mz[0] - w)},${fx(mz[1] + 6)} Q${fx(mz[0])},${fx(mz[1] + 6 + 18 * sm)} ${fx(mz[0] + w)},${fx(mz[1] + 6)}" fill="none" stroke="${K.plush.mouth}" stroke-width="3" stroke-linecap="round"/>`;
+  s += `<path d="M${fx(mz[0])},${fx(mz[1] - 16)} L${fx(mz[0])},${fx(mz[1] + 6 + 15 * sm)}" stroke="${K.plush.mouth}" stroke-width="2" stroke-linecap="round" opacity="0.5"/>`;
   return s;
 }
 

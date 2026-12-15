@@ -293,7 +293,7 @@ export type CastLook = {
     tongue: string;
     crease: string;
   };
-  /** His hands and feet, bare and dark grey: their skin, its light and its deep, the palms and soles, the nails, the outline. */
+  /** His hands and feet, bare and grey: their skin, its light and its deep, the palms and soles, the nails, the outline. */
   hand: {base: string; light: string; deep: string; palm: string; nail: string; line: string};
   /** His eyes: the warm brown iris, the amber light in it, its dark rim, the pupil, the dark of the eye round the iris, the lid's edge and its fold. */
   eye: {iris: string; amber: string; rim: string; pupil: string; ball: string; lid: string; fold: string};
