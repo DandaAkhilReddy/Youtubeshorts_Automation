@@ -12,8 +12,9 @@
  * What this module adds is only when each word is written, from the voice timing, so it is worked out once in the
  * resolver and handed to the renderer as frames (`CaseNote` in src/core/resolve.ts).
  *
- * A written word is written when the voice says the same word: it is matched, in order, to the words spoken in its
- * stretch of narration (an English hook line shortens the spoken question in its own words, and says most of them).
+ * A written word is written when the voice says the same word (`matchable`: "Finds" is "find"): it is matched, in
+ * order, to the words spoken in its stretch of narration (an English hook line shortens the spoken question in its
+ * own words, and says most of them).
  * A word the voice does not say is put between the words around it that it does say, or a little before the first or
  * after the last of them. A line the voice says none of (a Hindi or Telugu narration of an English line) is written
  * by the scene's cue markers, which every language's narration marks at the same words: each word as far between the
@@ -41,6 +42,18 @@ export const UNSAID_STEP_S = 0.25;
 
 /** A word as it is compared: in small letters, without its punctuation ("Here's" is "heres", "order?" is "order"). */
 export const comparable = (word: string): string => word.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * A word as it is matched to the words said: `comparable`, its plain English ending taken off, so that a written
+ * "Finds" or "orders?" is written as the voice says "find" or "order" (an "s" not after another "s" on a word of four
+ * letters or more, or an "ed" on one of five or more). For matching only: the word is written as it is written.
+ */
+export const matchable = (word: string): string => {
+  const key = comparable(word);
+  if (key.length >= 4 && /[a-z]s$/u.test(key) && !key.endsWith('ss')) return key.slice(0, -1);
+  if (key.length >= 5 && /[a-z]ed$/u.test(key)) return key.slice(0, -2);
+  return key;
+};
 
 /**
  * How to write a line the voice says none of: by the cue markers of its scene. `source` is the scene's narration in
@@ -76,8 +89,8 @@ function byCues(written: readonly string[], guide: CueGuide, span: {from: number
   const places: Array<number | undefined> = [];
   let next = 0;
   for (const word of written) {
-    const key = comparable(word);
-    const found = key === '' ? -1 : said.findIndex((candidate, index) => index >= next && comparable(candidate.text) === key);
+    const key = matchable(word);
+    const found = key === '' ? -1 : said.findIndex((candidate, index) => index >= next && matchable(candidate.text) === key);
     places.push(found >= 0 ? said[found]!.start : undefined);
     if (found >= 0) next = found + 1;
   }
@@ -128,8 +141,8 @@ export function writeAlong(text: string, spoken: readonly TimedWord[], span: {fr
   const anchors: Array<number | undefined> = [];
   let next = 0;
   for (const word of written) {
-    const key = comparable(word);
-    const found = key === '' ? -1 : said.findIndex((candidate, index) => index >= next && comparable(candidate.text) === key);
+    const key = matchable(word);
+    const found = key === '' ? -1 : said.findIndex((candidate, index) => index >= next && matchable(candidate.text) === key);
     anchors.push(found >= 0 ? said[found]!.start : undefined);
     if (found >= 0) next = found + 1;
   }

@@ -24,7 +24,7 @@ import {parseNarration, pauseSecondsOf, splitWords} from '../../src/core/narrati
 import {caseNotesOf, resolveStoryboard, type CaseNote, type RenderProps} from '../../src/core/resolve';
 import {storyboardV2Schema, type SceneRole, type StoryboardV2} from '../../src/core/storyboard';
 import {endingFrom, estimateTake, estimateTiming, type Pacing, type VoiceTiming} from '../../src/core/timing';
-import {comparable, questionSpan, writeAlong} from '../../src/core/written';
+import {comparable, matchable, questionSpan, writeAlong} from '../../src/core/written';
 import {GUIDE3_CHANNEL, GUIDE3_PACING, GUIDE3_VOICE} from '../../src/llm/guide3';
 import {configSchema, loadConfig, type Config} from '../../src/pipeline/config';
 import {channelTempo, inspectStoryboard} from '../../src/pipeline/inspect';
@@ -129,6 +129,10 @@ describe('the case notes of a narration with delivery tags', () => {
     // "Only writes words" is said in the hook, after [curious], and again in the why scene, after [curious].
     expect(framesOf(hook).slice(0, 3)).toEqual(['only', 'writes', 'words'].map((word) => saidAt(board, timing, 'hook', word)));
     expect(framesOf(asked).slice(0, 3)).toEqual(['only', 'writes', 'words'].map((word) => saidAt(board, timing, 'why', word)));
+    // "Finds orders?" is written as the voice says "find" and "order": a plain English ending is no other word.
+    expect(framesOf(hook).slice(3)).toEqual(['find', 'order'].map((word) => saidAt(board, timing, 'hook', word)));
+    expect(framesOf(asked).slice(3)).toEqual(['find', 'order'].map((word) => saidAt(board, timing, 'why', word)));
+    expect(['Finds', 'orders?', 'ordered', 'class', 'is', 'goes'].map(matchable)).toEqual(['find', 'order', 'order', 'class', 'is', 'goe']);
     // The next case is cued on the question's first word, "But", after a [pause]: "Where", "did" and "go?" are written as
     // they are said, and "the time", which is not said, between "did" and "go?".
     const where = saidAt(board, timing, 'next', 'where');
