@@ -18,6 +18,7 @@ import {
   GUIDE3_CHANNEL,
   GUIDE3_CODE,
   GUIDE3_DIAGRAM,
+  GUIDE3_HARDWARE,
   GUIDE3_FLOW,
   GUIDE3_HOOK,
   GUIDE3_HOOK_MIN_CHARS,
@@ -57,6 +58,12 @@ describe('short3Guide', () => {
     for (const option of codeStepSchema.options) expect(guide).toContain(`| \`${option.shape.do.value}\` |`);
     expect(guide).toContain('**`count`.**');
     expect(guide).toContain('**`build`.**');
+    // What a diagram of a 3-minute Short says beyond version 1: every field of a count, a stamp, a medium and a lock.
+    for (const field of ['decimals', 'where', 'turn']) expect(guide).toContain(`| \`${field}\` |`);
+    expect(guide).toContain('**`stamp`.**');
+    for (const stamp of ['ok', 'fail', 'locked', 'unlocked', 'none']) expect(guide).toContain(`"${stamp}"`);
+    expect(guide).toContain('**`medium` on an arrow.**');
+    expect(guide).toContain('**`"lock": true` on `send` and `broadcast`.**');
     expect(guide).toContain('- `terms`: the words the video teaches');
   });
 
@@ -254,7 +261,7 @@ describe('short3Guide', () => {
   });
 
   it('shows scenes the schema takes, whose every cue is a marker of the narration', () => {
-    for (const scene of [GUIDE3_HOOK, GUIDE3_RECAP, GUIDE3_AGENDA, GUIDE3_CODE, GUIDE3_DIAGRAM]) {
+    for (const scene of [GUIDE3_HOOK, GUIDE3_RECAP, GUIDE3_AGENDA, GUIDE3_CODE, GUIDE3_DIAGRAM, GUIDE3_HARDWARE]) {
       expect(sceneV2Schema.safeParse(scene).success, scene.id).toBe(true);
       const markers = new Set(Object.keys(parseNarration(scene.narration.en).cues));
       const cued = cuedOf(scene.visual);
