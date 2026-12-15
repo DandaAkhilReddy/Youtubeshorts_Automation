@@ -3,11 +3,13 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
 import {sectionTitle, sectionsOf} from '../core/sections';
+import {caseNoteAt, casePlan, caseZoomAt, stripsWritten, type CasePlan} from './chrome/caseNote';
 import {subscribeBox, subscribeWindows} from './chrome/Subscribe';
 import {END_CARD_DELAY} from './chrome/EndCard';
 import {HOOK_FRAMES} from './chrome/Hook';
 import {design} from './design';
 import './fonts.gen';
+import {seedOf} from './kit/seed';
 import {sceneActing} from './scenes/acting';
 import {SceneVisual} from './scenes/SceneVisual';
 import {sceneRuns} from './scenes/runs';
@@ -70,8 +72,19 @@ export const Short: React.FC<RenderProps> = (props) => {
  */
 export const ShortBoard: React.FC<RenderProps> = (props) => {
   const {Hook, Captions, EndCard} = design();
+  const frame = useCurrentFrame();
   const accent = accentColor(props.brand.accent);
   const stage = stageFor(props.brand);
+  // A 3-minute Short writes its case on a note at the top of the stage (chrome/caseNote.ts); the picture steps back under it.
+  const {caseNotes, scenes, subscribe: windows, durationInFrames} = props;
+  const signature = props.brand.signature;
+  const cases = useMemo(
+    () => (caseNotes && caseNotes.length > 0 ? casePlan({caseNotes, scenes, subscribe: windows, durationInFrames, brand: {signature}}, stage) : null),
+    [caseNotes, scenes, windows, durationInFrames, signature, stage],
+  );
+  // Its question is the hook line, written there instead of on the note in the strip.
+  const written = cases?.notes.some(({note}) => note.kind === 'question' && note.size === 'headline') ?? false;
+  const hook = props.hook && !written ? props.hook : null;
   const lastIndex = props.scenes.length - 1;
   // A scene that draws the same picture as the one before it continues it instead of replacing it, and a picture
   // carried on is one picture: its entries, keys and stored rows are set alike over every scene that draws it.
@@ -83,12 +96,14 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   // The strip under the stage is shared: the hook has it at the start, the end card (in a format that has one) from
   // the last word on. A small subscribe animation is in that strip too, so it is kept to the frames the others leave it.
   const stripEnd = format.endCard ? props.voiceEndFrame + END_CARD_DELAY : Infinity;
-  const subscribe = useMemo(() => subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: stripEnd}), [props.subscribe, props.hook, stripEnd]);
-  // It takes the strip for its window.
+  const subscribe = useMemo(() => subscribeWindows(props.subscribe ?? [], {from: hook ? HOOK_FRAMES : 0, to: stripEnd}), [props.subscribe, hook, stripEnd]);
+  // It takes the strip for its window. So does a case note for the scene whose notes it writes instead: the recap's are
+  // the lines of its prescription, and the next scene's is the next case's question.
   const taken: Array<[number, number]> = [
-    ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
+    ...(hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
     ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
     ...(format.endCard ? [[stripEnd, Infinity] as [number, number]] : []),
+    ...(cases ? writtenStrips(cases, props.scenes) : []),
   ];
   // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
   // comes, so that nothing shows through the card or pokes out round it.
@@ -99,7 +114,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   return (
     <>
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
-      <AbsoluteFill style={{isolation: 'isolate'}}>
+      <AbsoluteFill style={{isolation: 'isolate', ...(cases ? steppedBack(cases, frame) : {})}}>
         {props.scenes.map((scene, index) => (
           // A scene that is continued stays on while the next one dissolves in over it.
           <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : 0)}>
@@ -119,12 +134,41 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
           </Sequence>
         ))}
       </AbsoluteFill>
-      {props.hook ? <Hook text={props.hook} accent={accent} stage={stage} /> : null}
+      {hook ? <Hook text={hook} accent={accent} stage={stage} /> : null}
+      {cases ? <CaseNotesAt plan={cases} accent={accent} /> : null}
       {props.captions.length > 0 ? <Captions pages={props.captions} language={props.language} accent={accent} /> : null}
       {subscribe.map((window, index) => (
         <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />
       ))}
       {format.endCard ? <EndCard from={props.voiceEndFrame} line={props.brand.endCard} handle={props.brand.handle} accent={accent} stage={stage} /> : null}
+    </>
+  );
+};
+
+/**
+ * How the scenes are stepped back at `frame` to make room for a case note: scaled about the foot of the strip under
+ * the stage, then moved down (`caseZoomAt`).
+ */
+const steppedBack = (plan: CasePlan, frame: number): React.CSSProperties => {
+  const {scale, drop} = caseZoomAt(plan, frame);
+  return {transform: `translateY(${drop.toFixed(2)}px) scale(${scale.toFixed(4)})`, transformOrigin: `${plan.origin.x}px ${plan.origin.y}px`};
+};
+
+/** The scenes whose notes a case note writes, as stretches of the strip under the stage that their notes leave free. */
+function writtenStrips(plan: CasePlan, scenes: RenderProps['scenes']): Array<[number, number]> {
+  return [...stripsWritten(plan.notes, scenes)].map((index) => [scenes[index]!.from, scenes[index]!.from + scenes[index]!.durationInFrames] as [number, number]);
+}
+
+/** The case notes on the board at this frame, each drawn by the design in use. */
+const CaseNotesAt: React.FC<{plan: CasePlan; accent: string}> = ({plan, accent}) => {
+  const frame = useCurrentFrame();
+  const {CaseNote} = design();
+  return (
+    <>
+      {plan.notes.map((planned, index) => {
+        const state = caseNoteAt(planned, frame);
+        return state ? <CaseNote key={`case-${index}`} layout={planned.layout} state={state} accent={accent} seed={seedOf(`case ${index} ${planned.note.kind}`)} /> : null;
+      })}
     </>
   );
 };

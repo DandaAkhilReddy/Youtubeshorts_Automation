@@ -200,8 +200,12 @@ describe('a small subscribe animation and the strip under the stage', () => {
   const asks = (html: string): number => html.split('data-subscribe=""').length - 1;
 
   it('is kept out of the strip by Short while the hook line has it, and drawn from the frame the hook has gone', () => {
+    // A 59-second Short writes its hook line on the sticky in the strip for its first frames. A 3-minute Short writes it
+    // on its case note at the top of the stage (src/video/chrome/caseNote.ts), and has the strip free from its first frame.
     expect(props.hook).not.toBeNull();
-    const early: RenderProps = {...props, subscribe: [small(20, 150)]};
+    expect(asks(draw({...props, subscribe: [small(20, 150)]}, 40))).toBe(1);
+    const {format: _format, width: _width, height: _height, durationInFrames: _frames, parts: _parts, caseNotes: _notes, ...fixed} = props;
+    const early: RenderProps = {...fixed, subscribe: [small(20, 150)]};
     for (const frame of [20, 40, HOOK_FRAMES - 1]) {
       const html = draw(early, frame);
       expect(asks(html), `frame ${frame}`).toBe(0);

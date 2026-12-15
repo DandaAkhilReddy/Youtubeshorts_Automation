@@ -1,4 +1,5 @@
 import {Background} from '../../chrome/Background';
+import {PlainCaseNote} from '../../chrome/PlainCaseNote';
 import {Captions} from '../../chrome/Captions';
 import {ChapterCard} from '../../chrome/ChapterCard';
 import {EndCard} from '../../chrome/EndCard';
@@ -39,6 +40,7 @@ export const classic: Design = {
   Captions,
   Footer,
   Subscribe: PlainSubscribe,
+  CaseNote: PlainCaseNote,
   lineLayer: () => ({}),
   entrance,
   Note: ClassicNote,

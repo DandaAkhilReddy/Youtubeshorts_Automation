@@ -49,6 +49,16 @@ export const configSchema = z.strictObject({
     subscribeLine: z.string().min(1).max(80).optional(),
     /** The line every outro of a 3-minute Short opens with, word for word, after the next scene's open question: "Want to know?". Optional. */
     outroAsk: z.string().min(1).max(80).optional(),
+    /**
+     * The name the channel's doctor signs the prescription of every 3-minute Short's recap with, as it is written on
+     * it (`Brand.signature`). Optional: without it the prescription is signed with `spokenName`. Plain Latin characters.
+     */
+    signature: z
+      .string()
+      .min(1)
+      .max(24)
+      .regex(/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/, 'the signature is written on screen: plain Latin characters, one space between words')
+      .optional(),
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),
@@ -121,11 +131,16 @@ export function loadConfig(file: string = PATHS.config): Config {
 
 /**
  * The brand as the renderer wants it, with the end-card handle of the language's own channel. What the narration says
- * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any.
+ * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any. The
+ * one thing of it a video writes is the doctor's signature on the prescription of a 3-minute Short: `signature`, or
+ * the spoken name when the channel gives none. The resolver hands it on to a 3-minute Short only, so the props of a
+ * 59-second Short stay key for key what they were. Which name it is is the owner's choice, made in
+ * config/channel.json alone: nothing else names it.
  */
 export const brandFor = (config: Config, language: Language): Brand => {
-  const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, ...look} = config.brand;
-  return {...look, handle: config.youtube.channels[language].handle};
+  const {spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, signature, ...look} = config.brand;
+  const signed = signature ?? spokenName;
+  return {...look, handle: config.youtube.channels[language].handle, ...(signed !== undefined ? {signature: signed} : {})};
 };
 
 /** What the channel's narration says the same way in every 3-minute Short (`SpokenBrand` in src/core/brand.ts). */

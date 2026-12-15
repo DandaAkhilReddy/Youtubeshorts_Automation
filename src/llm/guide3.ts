@@ -30,6 +30,10 @@ import {
 } from '../core/storyboard';
 import {ESTIMATED_PAUSE_S, endingPace, pacingAt, playedPace, teachingPace, type Pacing} from '../core/timing';
 import {SHORT3_RULES, TAG_RULES, narrationCharsAt, outroClose, outroLine, outroNext} from '../core/validate';
+import {RX_LINES_MOST} from '../core/written';
+import {QUESTION_SIZE, RX_LINE_SIZE} from '../video/chrome/caseNote';
+import {CASE_TEXT_LEAST} from '../video/lint';
+import {TYPE} from '../video/theme';
 
 type Json = Record<string, unknown>;
 const json = (schema: z.ZodType): Json => z.toJSONSchema(schema) as Json;
@@ -450,7 +454,7 @@ The models:
 (The scenes and the YouTube text are left out here.)
 
 - \`topicId\`, \`title\`, \`kicker\`, \`persona\` and \`youtube\` are as in version 1. The title and the kicker are in the header from the first frame.
-- \`hook\`: the written hook line, drawn large for the first two and a half seconds. It says the spoken question, shortened, in its own words: at most ${writtenHookWords} words and ${max(board.hook, 'maxLength', 'the hook')} characters ("Only writes words. Finds orders?"). Never a second riddle.
+- \`hook\`: the written hook line. It is written large in marker on a sticky note at the top of the stage, word by word as the voice says each word, and stays up until "Here's how." ends the hook; the why scene writes it again as it asks it back, and the recap ticks it (section 8.8). It says the spoken question, shortened, in its own words: at most ${writtenHookWords} words and ${max(board.hook, 'maxLength', 'the hook')} characters ("Only writes words. Finds orders?"). Keep to words the question says, so that each is written as it is said. Never a second riddle.
 - \`parts\`: each is \`{id, title}\`, the title at most ${max(part.title, 'maxLength', 'a part title')} plain Latin characters. The header's chapter line writes the title of the part being taught, and no number. Name them like chapter labels a viewer would understand ("Out of reach", "One plug for every app", "Follow order 42"), not "The problem" or "How it works". The narration never says them.
 - \`terms\`: the words the video teaches, as the narration says them: at most ${termsMost}, each at most ${termMost} characters. The hook's question says none of them, and a teach scene says each one (section 7).
 - \`scenes\`: each is \`{id, role, part?, visual, narration}\`. \`role\` is one of ${SCENE_ROLES.map((role) => `\`${role}\``).join(', ')}. \`visual\` is one of ${VISUAL_V2_TYPES.map((type) => `\`${type}\``).join(', ')}.
@@ -569,7 +573,7 @@ The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and
 | By | Said | On screen |
 |---|---|---|
 | 0.3 s | The voice has started on the question's first word. | Something already moving at frame 0: the question's subject drawing on. No title card, no empty board. |
-| about 2.5 s | The subject and its limit ("Can an AI that only writes words..."). | The limit acted out on its word. The written hook line is up and says the same. |
+| about 2.5 s | The subject and its limit ("Can an AI that only writes words..."). | The limit acted out on its word. The written hook line is being written at the top of the stage, each word as it is said. |
 | about 4 s | The impossible part ("...find a real order..."). | Both sides of the paradox are on the board: a muted viewer can read the stake. |
 | about 5 s | The question is complete. | The barrier lands on its word: a dashed link, a message that fails with the red cross. |
 | about 7 s | "${hookLine}" | A step on "Want" (the gap pulses). On "Here's" the picture turns decisively: everything but where the answer starts dims, and that is highlighted. |
@@ -628,7 +632,7 @@ Counting **content** is fine and often the best picture: "Two apps, three system
 
 ### 8.1 The why scene
 
-One question, ${whyChars.min} to ${whyChars.max} characters, that asks the hook back in the past tense of the story: "So how did <the hook's subject> <the hook's impossible part>?" It shares at least two words with the hook's question. Its picture returns to the hook's two sides (dim the rest, pulse each side on its word), so the viewer sees the full circle. The pause between it and the recap is the beat in which the viewer answers in their head.
+One question, ${whyChars.min} to ${whyChars.max} characters, that asks the hook back in the past tense of the story: "So how did <the hook's subject> <the hook's impossible part>?" It shares at least two words with the hook's question. Its picture returns to the hook's two sides (dim the rest, pulse each side on its word), so the viewer sees the full circle, and the hook's written question comes back on its note, written again as this scene asks it (section 8.8). The pause between it and the recap is the beat in which the viewer answers in their head.
 
 ### 8.2 The recap, without counting
 
@@ -639,7 +643,9 @@ Three or four plain sentences, ${recapChars.min} to ${recapChars.max} characters
 3. The idea that makes it work ("One server per system, built once, for every app.").
 4. One line the viewer can repeat to a friend ("That shared plug is MCP.").
 
-The picture is the story's \`diagram\`, carried over from the why scene (a scene that is not a \`teach\` scene shows its whole picture at once), with the running example travelling the whole path once, a green tick at the end, and one \`note\` with the line to remember. No numbered cards:
+The picture is the story's \`diagram\`, carried over from the why scene (a scene that is not a \`teach\` scene shows its whole picture at once), with the running example travelling the whole path once, a green tick at the end, and a \`note\` with the line to remember. No numbered cards.
+
+**The prescription.** The recap's notes are not written in the strip: each is a line of the prescription the question's note grows into (section 8.8), with a green tick, in the order they are cued, ${RX_LINES_MOST} at most. So write one short note for each sentence of the recap, cued on the words that say it, each a few plain words: video 1 writes "AI writes one short request", "Your app carries it to a server", "Built once, used by every app" and "MCP: one shared plug", the line to remember, last. The model below writes only that line, a prescription of one:
 
 ${block(GUIDE3_RECAP)}
 
@@ -650,6 +656,8 @@ The channel's line, word for word, as its own scene among the teach scenes: "${s
 ### 8.4 The next scene
 
 The cliffhanger: what the running example just did, the twist the next video explains, and a short question the viewer now wants answered: ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters, ending on "?". Leave it open: the outro answers it only with "${outroAsk}" and the next video's name, and the next video's hook asks it back. Read it as the standard ending does (section 8.7): \`[thoughtful]\` on the cliffhanger, a \`[pause]\` before the open question, and a \`[long pause]\` after it, where the question hangs. Video 1: "${GUIDE3_SERIES.next}"
+
+Its \`note\` is the next case: the open question in a few words, cued on the question's first word ("Where did the time go?"). It is not written in the strip but on a new note at the top of the stage, under a "NEXT CASE" stamp, word by word as the question is said (section 8.8).
 
 ### 8.5 The outro
 
@@ -714,6 +722,19 @@ Video 1's: "${GUIDE3_SERIES.next}" then "${GUIDE3_SERIES.outro}", heard for abou
 
 **A narration voiced already** keeps counting as voiced when tags are added to it: what makes it voiced is the words it says (\`spokenSha256\`, section 9), and a tag changes none of them. It does change what the voice is sent, so producing it again records a new take, which costs credits.
 
+### 8.8 The case note
+
+Every 3-minute Short writes its case by hand on a sticky note at the top of the stage, inside it, in marker. Nothing new is written in the storyboard for it: it is made of the \`hook\` line and of the notes of the recap and of the next scene.
+
+| When | On the note |
+|---|---|
+| The hook | The written hook line, large, word by word as the voice says each word, from the first frame until "Here's how." ends the hook |
+| The why scene | The same question, smaller, written again as the why scene asks it back |
+| The recap | The note grows under the question into a prescription, a line at a time: "Rx", a line for each note of the recap with a green tick, the doctor's signature (\`brand.signature\` in \`config/channel.json\`, or the spoken name), and a green tick after the question. Once complete it stands still about two seconds, through the end of the recap and into the next scene when it is completed late |
+| The next scene | A new note: "NEXT CASE" stamped on it, and the next scene's note written under it word by word as the question is said, up over the outro's subscribe card when the stage leaves it room |
+
+A written word goes up as the voice says the same word; a word the voice does not say goes between the words around it that it does. A line the voice says none of (an English line over a Hindi or Telugu narration) is written by the scene's cue markers, which every language marks at the same words: each word as far between the two cues around it as the English narration says it there. So mark the hook's cues in every language at the words that mean the same, and put one inside the question. The note never covers the picture: while it is up, the whole picture steps back just far enough to clear it, and no further, stop by stop as the prescription grows: first moved down into the strip under the stage when nothing is written there, then scaled down towards the foot of the strip. It steps forward once the note has gone. The layout checks say when a question would be written under ${QUESTION_SIZE.least} px, a line of the prescription under ${RX_LINE_SIZE.least} px, or the picture stepped back so far that its smallest words (${TYPE.small} px) would be drawn under ${CASE_TEXT_LEAST} px: shorten what is written on the note, or write fewer lines on the prescription. Cue the recap's last note early enough that the prescription is complete about two seconds before the recap ends: it then stands still over the recap's own last words, and leaves the next scene's opening to the next case.
+
 ## 9. What \`validate --format short3\` checks
 
 \`validate\`, \`stills\` and \`produce\` hold every 3-minute storyboard to the template's order before they draw or spend anything. A channel with \`brand.spokenName\`, \`brand.hookLine\`, \`brand.subscribeLine\` or \`brand.outroAsk\` in \`config/channel.json\` is a series, and every storyboard is held to the rest too.
@@ -736,6 +757,8 @@ Video 1's: "${GUIDE3_SERIES.next}" then "${GUIDE3_SERIES.outro}", heard for abou
 |---|---|
 | \`hook\` first; the teach scenes with one \`subscribe\` scene among them; a \`why\` scene, if any, right before the \`recap\`; \`recap\`, \`next\`, \`outro\` last. An \`agenda\` is taken only as the second scene, for an older storyboard | error |
 | Every teach scene names its part; parts are taught in order, each in one run of scenes, each by a teach scene | error |
+| The recap writes ${RX_LINES_MOST} notes at most: they are the lines of its prescription (section 8.8) | warning |
+| A next scene drawn as a \`diagram\` writes a note: the next case's question (section 8.8) | warning |
 | The first sentence of the hook asks a question or names a failure (a channel that is no series) | error |
 
 **The series**
@@ -926,7 +949,8 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] Every new word has a gloss of three to six words and is listed in \`terms\`; no sentence over ${sentenceWords} words.
 - [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run, named like chapter labels.
 - [ ] The subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}, right after the fix has been shown, and a re-hook question follows it.
-- [ ] A \`why\` scene asks the hook back; the \`recap\` answers it in three or four sentences over the story's picture, with no numbers.
+- [ ] A \`why\` scene asks the hook back; the \`recap\` answers it in three or four sentences over the story's picture, with no numbers, and writes one short note for each sentence, ${RX_LINES_MOST} at most: the lines of its prescription.
+- [ ] The next scene writes the open question as its note, in a few words, cued on the question's first word: the next case.
 - [ ] The next scene is a cliffhanger of ${nextChars.warning.min} to ${nextChars.warning.max} characters that ends on a question mark; the outro is "${outroLine(GUIDE3_CHANNEL)}", its topic at most ${outroTopicChars} characters, the next lesson's title after the last video of a day.
 - [ ] The ending is the standard one, with its tags: "${GUIDE3_ENDING}", heard for ${endingSeconds.warning} s or more.
 - [ ] About one delivery tag a scene, where the mood turns, and a [pause] before a reveal; never more than ${TAG_RULES.mostPerScene} in a scene, and none on screen.

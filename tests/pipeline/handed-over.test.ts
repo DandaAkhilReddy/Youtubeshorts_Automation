@@ -186,7 +186,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
       comesNext: channelComesNext(),
     });
 
-  it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went, and the four sentences three scenes gained for the faster voice', () => {
+  it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went, the four sentences three scenes gained for the faster voice, and the lines of its prescription', () => {
     const {scenes, ...rest} = video1();
     const {scenes: before, ...restBefore} = parse(REMADE);
     // Its title, hook, parts, terms and YouTube text, which names the channel Dr. Punch.
@@ -194,7 +194,18 @@ describe('video 1, its ending remade to lead into video 2', () => {
     expect(rest.youtube.en!.tags).toContain('Dr. Punch');
     expect(scenes.map((scene) => `${scene.id} ${scene.role}`)).toEqual(before.map((scene) => `${scene.id} ${scene.role}`));
     const changed = scenes.filter((scene, index) => JSON.stringify(scene) !== JSON.stringify(before[index])).map((scene) => scene.id);
-    expect(changed).toEqual(['pileup', 'tool', 'consent', 'next', 'outro']);
+    expect(changed).toEqual(['pileup', 'tool', 'consent', 'recap', 'next', 'outro']);
+    // The recap writes three notes more, on cues it had, which are the lines of its prescription (15 December): take them
+    // out and it is the recap of 14 December, step for step and word for word.
+    const recapNow = scenes.find((scene) => scene.id === 'recap')!;
+    const recapThen = before.find((scene) => scene.id === 'recap')!;
+    const {steps: recapSteps, ...recapPicture} = recapNow.visual as {steps: Array<{do: string; text?: string}>};
+    const {steps: recapStepsThen, ...recapPictureThen} = recapThen.visual as {steps: unknown[]};
+    expect(recapPicture).toEqual(recapPictureThen);
+    expect(recapNow.narration).toEqual(recapThen.narration);
+    const added = ['AI writes one short request', 'Your app carries it to a server', 'Built once, used by every app'];
+    expect(recapSteps.filter((step) => step.do === 'note').map((step) => step.text)).toEqual([...added, 'MCP: one shared plug']);
+    expect(recapSteps.filter((step) => !(step.do === 'note' && added.includes(step.text!)))).toEqual(recapStepsThen);
     // With the voice 10% faster, three scenes say a sentence or two more, inserted between words they already said: take
     // the new sentences out and the words of 14 December come back, and every step and box they drew is still drawn.
     for (const [id, sentences] of Object.entries(ADDED)) {
@@ -299,7 +310,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
     expect(publishedNarrations()(reworded, 'en')).toBe(false);
   });
 
-  it("is held to the line and the ending of 15 December, which came after it: warnings as it is voiced, errors for a new narration, at the rate of English and at the owner's pace, and lays out with nothing to say, on a stage as short as the cast's too", () => {
+  it("is held to the line and the ending of 15 December, which came after it: warnings as it is voiced, errors for a new narration, at the rate of English and at the owner's pace, and lays out with nothing to say, on a stage as short as the cast's with nothing but its prescription", () => {
     // The first video of the MCP day: no episode before it, and the day's next video after it.
     expect(channelComesNext()(video1())).toEqual({kind: 'video'});
     const outro = pathOf(video1(), 'outro');
@@ -318,7 +329,13 @@ describe('video 1, its ending remade to lead into video 2', () => {
       const board = validated(raw(), pace, true).storyboard!;
       for (const tempo of [undefined, channelTempo(board)]) {
         const at = `pace ${pace}, ${tempo ? "the channel's tempo" : 'the steady tempo'}`;
-        for (const stage of [STAGE, CAST_STAGE]) expect(lintStoryboard(board, {stage, pace: () => pace, ...(tempo ? {tempo} : {})}), `${at}, a ${stage.height} px stage`).toEqual([]);
+        expect(lintStoryboard(board, {stage: STAGE, pace: () => pace, ...(tempo ? {tempo} : {})}), `${at}, a ${STAGE.height} px stage`).toEqual([]);
+        // On the stage the cast leaves, the one thing it says is that the prescription of its four lines steps the recap's
+        // picture back further than its smallest words can be read (src/video/chrome/caseNote.ts), so that it is seen
+        // before the cast is drawn.
+        const onCast = lintStoryboard(board, {stage: CAST_STAGE, pace: () => pace, ...(tempo ? {tempo} : {})});
+        expect(onCast.map((issue) => `${issue.level} ${issue.path}`), `${at}, a ${CAST_STAGE.height} px stage`).toEqual([`warning scenes[${board.scenes.findIndex((scene) => scene.role === 'recap')}].visual.steps`]);
+        expect(onCast[0]!.message).toMatch(/^the picture steps back to \d+% of its size to make room for the case note on a stage 656 px tall/);
         expect(lintStoryboard(board, {stage: STAGE_WITH_CAPTIONS, pace: () => pace, ...(tempo ? {tempo} : {})}).filter((issue) => issue.level === 'error'), at).toEqual([]);
       }
     }
