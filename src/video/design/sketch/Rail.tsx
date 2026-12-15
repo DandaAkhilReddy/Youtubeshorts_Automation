@@ -9,7 +9,7 @@ import type {RailProps} from '../types';
 import {faceFor, type SetFace} from './faces';
 import {FooterInk, sketchFooterLayout, sketchFooterWidth, type SketchFooterLayout} from './Footer';
 import {boilOf, drawn, handCurve, handRing, revealPattern} from './hand';
-import {LATIN_MIDDLE, LineWritten, PART_MARK, PART_MARK_GAP, PART_MARKS_GAP, PartMark, SECTION_UNDER} from './Header';
+import {LATIN_MIDDLE, LineWritten, SECTION_UNDER} from './Header';
 import {MarkInk} from './Writing';
 
 /** The channel's mark at the top of the rail: as small as a Short's header writes it, in the grey of quiet text. */
@@ -62,8 +62,8 @@ export type SketchRailLayout = {
   rows: Array<{cy: number; ring: Point; titleX: number; tick: Point; partBaseline: number}>;
   /** The chapters' titles, at one size: the one the longest fits. */
   chapter: {size: number; face: SetFace; widths: number[]};
-  /** The part lines of every chapter: their size, where the marks start, and where the words start, under the titles. */
-  part: {size: number; marksX: number; textX: number};
+  /** The part lines of every chapter: their size, and where the words start, under the titles. */
+  part: {size: number; textX: number};
   /** How far the ink of a part line reaches under its baseline: its marker line, its width and its bow. */
   partDown: number;
   /** The channel's second mark, signed from the left edge of the rail as everything above it starts. */
@@ -98,12 +98,8 @@ export function sketchRailLayout(p: Pick<RailProps, 'box' | 'title' | 'watermark
   const tickX = Math.min(width - TICK / 2 - 2, titleX + Math.max(0, ...widths) + TICK_GAP + TICK / 2);
 
   // The part lines, written under the titles as a Short's header writes its section line under its title: the words
-  // where the titles start, the progress marks before them under the ring (as many as the chapter with the most
-  // parts has), and every line of every chapter at one size.
-  const most = Math.max(0, ...p.chapters.map((chapter) => chapter.sections.length));
-  const marksW = most * PART_MARK + Math.max(0, most - 1) * PART_MARK_GAP;
-  const textX = most > 0 ? Math.max(titleX, 2 + marksW + PART_MARKS_GAP) : titleX;
-  const marksX = textX - PART_MARKS_GAP - marksW;
+  // where the titles start, nothing that counts the parts before them, and every line of every chapter at one size.
+  const textX = titleX;
   const lines = p.chapters.flatMap((chapter) => [...chapter.sections.map((section) => section.title), ...(chapter.topic ? [chapter.topic] : [])]);
   const partSize = lines.length > 0 ? Math.min(PART_MOST, ...lines.map((line) => fitFontSize(line, width - textX - SECTION_UNDER.after - 4, PART_MOST, faceFor(line, 'latin').metrics))) : PART_MOST;
   const partDown = SECTION_UNDER.drop * partSize + SECTION_UNDER.width / 2 + PART_UNDER_BEND;
@@ -126,7 +122,7 @@ export function sketchRailLayout(p: Pick<RailProps, 'box' | 'title' | 'watermark
     under,
     rows,
     chapter: {size: chapterSize, face: chapterFace, widths},
-    part: {size: partSize, marksX, textX},
+    part: {size: partSize, textX},
     partDown,
     foot: footLayout ? {top: footTop, layout: footLayout} : null,
   };
@@ -238,9 +234,8 @@ const ChapterNumber: React.FC<{text: string; at: Point; size: number; color: str
 };
 
 /**
- * The part line of the chapter on the board, under its title, as its Short's header writes it under its own: a
- * progress mark for each part, filled once its part is done, and the part being taught written in after them with
- * a marker line under it; the topic of the chapter while none is.
+ * The part line of the chapter on the board, under its title, as its Short's header writes it under its own: the
+ * part being taught, by its title, written in with a marker line under it; the topic of the chapter while none is.
  */
 const PartLine: React.FC<{
   chapter: RailProps['chapters'][number];
@@ -252,20 +247,9 @@ const PartLine: React.FC<{
   boil: number;
 }> = ({chapter, state, opacity, layout, accent, seed, boil}) => {
   if (opacity <= 0.001) return null;
-  const middle = layout.baseline - LATIN_MIDDLE * layout.size;
   const underY = layout.baseline + SECTION_UNDER.drop * layout.size;
   return (
     <g opacity={Number(clamp01(opacity).toFixed(4))}>
-      {chapter.sections.map((_, index) => (
-        <PartMark
-          key={`mark-${index}`}
-          place={{cx: layout.marksX + PART_MARK / 2 + index * (PART_MARK + PART_MARK_GAP), cy: middle, r: PART_MARK / 2}}
-          state={state.marks[index]!}
-          accent={accent}
-          seed={seed + 61 + index}
-          boil={boil}
-        />
-      ))}
       {chapter.topic ? <LineWritten text={chapter.topic} x={layout.textX} baseline={layout.baseline} size={layout.size} face={faceFor(chapter.topic, 'latin')} color={accent} state={state.topic} /> : null}
       {chapter.sections.map((section, index) => {
         const line = state.lines[index]!;

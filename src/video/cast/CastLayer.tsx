@@ -2,8 +2,9 @@ import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import type {RenderProps} from '../../core/resolve';
 import type {Tempo} from '../templates';
+import {design} from '../design';
 import {planBoard, type BoardPlan} from '../scenes/board';
-import {theme, type Rect} from '../theme';
+import {accentColor, theme, type Rect} from '../theme';
 import {castAt} from './engine';
 import {castDesign} from './index';
 
@@ -32,13 +33,21 @@ function planOf(props: RenderProps, stage: Rect, lane: Rect, tempo: Tempo): Boar
  */
 export const CastLayer: React.FC<{props: RenderProps; stage: Rect; lane: Rect}> = ({props, stage, lane}) => {
   const frame = useCurrentFrame();
-  const design = castDesign(props.brand.cast!.design);
+  const cast = castDesign(props.brand.cast!.design);
   const plan = planOf(props, stage, lane, theme.tempo);
-  const state = castAt(plan, design.rig, frame);
+  const state = castAt(plan, cast.rig, frame);
+  const prop = state.prop;
+  const {Subscribe} = design();
   return (
     <div style={{position: 'absolute', left: lane.x, top: lane.y, width: lane.width, height: lane.height, overflow: 'hidden'}}>
+      {/* The small subscribe, standing in the lane as a button behind the doctor's pressing hand: the template's own piece, without its hand. */}
+      {prop && prop.kind === 'subscribe' ? (
+        <div style={{position: 'absolute', left: -lane.x, top: -lane.y, width: lane.x + lane.width, height: lane.y + lane.height}}>
+          <Subscribe box={prop.box} size="small" frame={prop.frame} durationInFrames={prop.durationInFrames} accent={accentColor(props.brand.accent)} seed={1} hand={false} />
+        </div>
+      ) : null}
       <svg width={lane.width} height={lane.height} viewBox={`${lane.x} ${lane.y} ${lane.width} ${lane.height}`} style={{position: 'absolute', left: 0, top: 0}}>
-        <design.Cast state={state} />
+        <cast.Cast state={state} />
       </svg>
     </div>
   );

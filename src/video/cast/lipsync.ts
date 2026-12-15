@@ -149,6 +149,13 @@ export type MouthTrack = {
 
 export const VISEMES: readonly Viseme[] = ['rest', 'MBP', 'FV', 'AA', 'EH', 'EE', 'OO'];
 
+/**
+ * How far the jaw drops for an opening the syllables ask for: lifted toward wide, so that a mouth reads on a phone at
+ * the size the cast is drawn (cast-v2/verdicts: three in four open frames showed 6 px or less). 0 stays 0, 1 stays 1,
+ * and a wider opening is always drawn wider.
+ */
+export const jaw = (open: number): number => (open <= 0 ? 0 : Math.min(1, 1 - Math.pow(1 - Math.min(1, open), 1.6)));
+
 /** Below this an open mouth draws as closed in both designs (they test `open < 0.08`), so an open shape never goes lower. */
 export const MIN_OPEN = 0.12;
 /** The most the opening changes from one frame to the next. */
@@ -700,6 +707,10 @@ export function planMouth(words: readonly TimedWord[], options: LipSyncOptions =
       else want[f] = Math.max(want[f]!, (tail[f] ? 0.3 * sounding[f]! : 0.35 * voiced[f]!));
     }
   }
+
+  // the jaw: an opening is lifted toward wide (0.3 shows as about 0.44, 0.45 as about 0.6), so that every syllable
+  // reads on a phone; nothing that was shut opens, and the order of openings is kept
+  for (let f = 0; f < frames; f++) want[f] = jaw(want[f]!);
 
   // each frame's cost for each shape
   const S = LIP_SHAPES.length;

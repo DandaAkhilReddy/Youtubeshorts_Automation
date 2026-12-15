@@ -48,12 +48,6 @@ const LINE_DROP = 18;
 const TAG_CLEAR = 16;
 /** How far above its baseline the middle of a handwritten name sits, in em: about half a capital. */
 export const LATIN_MIDDLE = 0.36;
-/** A progress mark, one for each part of a video that has parts: how wide it is, and the room between two. */
-export const PART_MARK = 18;
-export const PART_MARK_GAP = 8;
-/** Between the last progress mark and what is written after it, and between the marks and the ring over them. */
-export const PART_MARKS_GAP = 14;
-const PART_MARKS_CLEAR = 10;
 /** The marker underline of a section line: how far under the baseline it runs, in em, and how far past the two ends. */
 export const SECTION_UNDER = {drop: 0.3, before: 2, after: 8, width: 4} as const;
 /** Room a line that is being written keeps round its letters, beside them and above and below its baseline in em. */
@@ -98,10 +92,9 @@ export type SketchHeaderLayout = {
   mark: {right: number; size: number; width: number; face: SetFace} | null;
   /**
    * For a video with parts: the line of each section, written where the topic is and at its size, with the marker
-   * underline drawn under it; and the progress marks, one for each part. Empty for a video without parts.
+   * underline drawn under it. Empty for a video without parts.
    */
   sections: Array<{text: string; x: number; width: number; face: SetFace; under: {from: Point; to: Point}}>;
-  marks: Array<{cx: number; cy: number; r: number}>;
 };
 
 /**
@@ -110,10 +103,10 @@ export type SketchHeaderLayout = {
  * on every video and the tag on every Hindi or Telugu one, so the topic is the one that gives way: it is fitted to
  * what the two leave, with the mark kept at `MARK_LEAST` or more.
  *
- * A video with parts writes the part being taught on the topic's line instead of the topic, with a progress mark
- * for each part in front: under the ring of the episode number, or at the start of the line when there is none.
- * The topic and every section line are fitted together, at the one size the longest of them fits, and the tag and
- * the mark are placed after the longest: nothing in the header moves or changes size when the part changes.
+ * A video with parts writes the part being taught on the topic's line instead of the topic, where the topic starts:
+ * the title of the part, and nothing that counts the parts. The topic and every section line are fitted together, at
+ * the one size the longest of them fits, and the tag and the mark are placed after the longest: nothing in the header
+ * moves or changes size when the part changes.
  */
 export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'episode' | 'watermark' | 'language' | 'sections'>): SketchHeaderLayout {
   const seed = seedOf(p.title);
@@ -134,13 +127,8 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
   const from = {x: Math.max(4, left - 6), y: underY + 2};
   const to = {x: Math.min(HEADER.width - 4, left + Math.max(titleWidth + 18, UNDER_LEAST * (HEADER.width - left))), y: underY - 3};
 
-  // The progress marks of a video with parts go under the ring, centred on it, or without a ring at the start of the line.
   const sectionTexts = (p.sections ?? []).map((section) => section.title);
-  const parts = sectionTexts.length;
-  const marksW = parts * PART_MARK + Math.max(0, parts - 1) * PART_MARK_GAP;
-  const marksX = numberText ? Math.max(2, RING_INSET + ringW / 2 - marksW / 2) : RING_INSET;
-
-  const lineStart = Math.max(left + 2, parts > 0 ? marksX + marksW + PART_MARKS_GAP : 0);
+  const lineStart = left + 2;
   const lineEnd = HEADER.width - LINE_INSET;
   const lineMost = Math.min(TOPIC_MAX, 0.75 * fontSize);
 
@@ -166,8 +154,6 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
     underY + LINE_DROP + lineSize,
     // The topic line drops a little further when the tag would otherwise reach up to the underline: under a small title.
     tagName ? underY + TAG_CLEAR + TAG_HEIGHT / 2 + LATIN_MIDDLE * lineSize : 0,
-    // And when the progress marks would otherwise reach up to the ring they are under.
-    parts > 0 && numberText ? numberCy + RING_H / 2 + PART_MARKS_CLEAR + PART_MARK / 2 + LATIN_MIDDLE * lineSize : 0,
   );
 
   const tagX = lines.length > 0 ? lineStart + widest + TAG_GAP : lineStart;
@@ -195,7 +181,6 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
     p.watermark && markFace && markFit >= MARK_LEAST - 0.5 ? {right: lineEnd, size: markSize, width: textWidth(p.watermark, markSize, markFace.metrics), face: markFace} : null;
 
   const sectionUnderY = lineBaseline + SECTION_UNDER.drop * lineSize;
-  const markCy = lineBaseline - LATIN_MIDDLE * lineSize;
   return {
     number: numberText && numberFace ? {text: numberText, face: numberFace, size: numberSize, ringW, cx: RING_INSET + ringW / 2, cy: numberCy} : null,
     title: {x: left, baseline, size: fontSize, width: titleWidth, face: titleFace},
@@ -212,7 +197,6 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
       // A quick marker line under the words, rising a little, as the one under the title does.
       under: {from: {x: lineStart - SECTION_UNDER.before, y: sectionUnderY + 1}, to: {x: lineStart + sectionWidths[index]! + SECTION_UNDER.after, y: sectionUnderY - 1}},
     })),
-    marks: sectionTexts.map((_, index) => ({cx: marksX + PART_MARK / 2 + index * (PART_MARK + PART_MARK_GAP), cy: markCy, r: PART_MARK / 2})),
   };
 }
 
@@ -224,9 +208,10 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
  * in grey at the right. All of it is on the board from the first frame, so whichever frame a feed shows as the
  * video's picture says what it is about, in which language, and whose it is.
  *
- * A video with parts (`sections`) has a small mark for each of them in front of that line, filled in as its part is
- * done, and while a part is taught the line names it instead of the topic: "1 · Part title", written in when the
- * part starts, with a marker line drawn under it (`sectionsAt`).
+ * While a part of a video with parts (`sections`) is taught, that line names it instead of the topic, by its title
+ * alone ("One plug for every app"), written in when the part starts, with a marker line drawn under it (`sectionsAt`).
+ * Nothing counts the parts: the episode number marks the series, and the title's underline says how far the video
+ * has got.
  */
 export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent, watermark = null, language = null, totalFrames = TOTAL_FRAMES, sections = []}) => {
   const frame = useCurrentFrame();
@@ -277,9 +262,6 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
       ) : null}
       {parts ? (
         <g>
-          {layout.marks.map((place, index) => (
-            <PartMark key={`mark-${index}`} place={place} state={parts.marks[index]!} accent={accent} seed={seed + 61 + index} boil={boil} />
-          ))}
           {kicker && topic ? <LineWritten text={kicker} x={topic.x} baseline={line.baseline} size={line.size} face={topic.face} color={accent} state={parts.topic} /> : null}
           {layout.sections.map((section, index) => {
             const state = parts.lines[index]!;
@@ -334,22 +316,6 @@ export const LineWritten: React.FC<{text: string; x: number; baseline: number; s
         {text}
       </text>
     </svg>
-  );
-};
-
-/**
- * The progress mark of one part: a small ring, grey while its part is still to come, in the video's colour while it
- * is taught, and filled in once it is done.
- */
-export const PartMark: React.FC<{place: {cx: number; cy: number; r: number}; state: {fill: number; current: boolean}; accent: string; seed: number; boil: number}> = ({place, state, accent, seed, boil}) => {
-  const reached = state.current || state.fill > 0.001;
-  // The largest ring whose stroke, opened out a little as it is drawn, stays inside the mark's square.
-  const ring = handRing({x: place.cx, y: place.cy}, (place.r - 1.5) / 1.1, {seed, boil, turns: 1.08, open: 0.06});
-  return (
-    <g>
-      {state.fill > 0.001 ? <circle cx={place.cx} cy={place.cy} r={(place.r - 3) * clamp01(state.fill)} fill={accent} /> : null}
-      <path d={ring.d} fill="none" stroke={reached ? accent : theme.textDim} strokeWidth={3} strokeLinecap="round" opacity={reached ? 1 : 0.7} />
-    </g>
   );
 };
 

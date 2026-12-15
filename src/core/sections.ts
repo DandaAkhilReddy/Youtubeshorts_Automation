@@ -1,11 +1,11 @@
 /**
  * The sections of a 3-minute Short: the stretch of the video each of its parts is taught in.
  *
- * The header of the video names the part being taught and marks how many are done, so it has to know, for any
- * frame, which part that frame belongs to. That is read here, once, from the scenes as they are resolved: a part
- * has the video from the first `teach` scene that names it until the next part's first, and the last part until
- * the scene that follows its last `teach` scene and is neither a `teach` nor the `subscribe` scene (the recap).
- * The `subscribe` scene interrupts a part for a few seconds and does not end it.
+ * The header of the video names the part being taught, so it has to know, for any frame, which part that frame
+ * belongs to. That is read here, once, from the scenes as they are resolved: a part has the video from the first
+ * `teach` scene that names it until the next part's first, and the last part until the scene that follows its last
+ * `teach` scene and is neither a `teach` nor the `subscribe` scene (the why scene, or the recap). The `subscribe` scene
+ * interrupts a part for a few seconds and does not end it.
  *
  * Pure, and no Node APIs: it is bundled into the browser.
  */
@@ -41,5 +41,8 @@ export function sectionsOf(scenes: readonly SectionScene[], parts: readonly Part
   });
 }
 
-/** What the header writes for a section: the number of its part and its title. */
-export const sectionTitle = (section: Pick<Section, 'number' | 'title'>): string => `${section.number} · ${section.title}`;
+/**
+ * What the header writes for a section: its part's title, and no number. The video never counts its parts, in words
+ * or on the board (the template of 14 December 2026): the chapter line is a quiet label of where the story is.
+ */
+export const sectionTitle = (section: Pick<Section, 'title'>): string => section.title;

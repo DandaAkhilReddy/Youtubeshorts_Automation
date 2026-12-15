@@ -1,12 +1,14 @@
 /**
  * The guide to the storyboard of a 3-minute Short (schemaVersion 2, content/shorts3), for whoever writes one by
- * hand. docs/STORYBOARD_GUIDE_3MIN.md is this text, written by `npm run guide`; tests/llm/guide3.test.ts fails
- * while that file is stale.
+ * hand: the writer of its narration and the author of its pictures. docs/STORYBOARD_GUIDE_3MIN.md is this text,
+ * written by `npm run guide`; tests/llm/guide3.test.ts fails while that file is stale.
  *
  * It is a chapter of its own, not a part of `storyboardGuide()`: that text is also the prompt the 59-second
  * storyboards are written from, and stays as it is. Everything a version 2 storyboard shares with version 1 (cue
  * markers, the four pictures, the layout rules, the language rules, the YouTube text) is said there and only
- * pointed at here. The numbers come from the template's rules and the schemas, so they cannot drift from them.
+ * pointed at here. The template it gives is the owner's of 14 December 2026, and video 1 remade on it
+ * (tests/fixtures/shorts3/the-template.json) is its model, quoted scene by scene. The numbers come from the template's
+ * rules and the schemas, so they cannot drift from them.
  */
 import {z} from 'zod';
 import type {SpokenBrand} from '../core/brand';
@@ -39,7 +41,78 @@ const num = (value: unknown, what: string): number => {
 /** The pace the 3-minute budget is written for: the channel's recorded voice reads at nine tenths of the language's rate. */
 export const GUIDE3_PACE = 0.9;
 
-/** An agenda, as the guide shows one. */
+/**
+ * The hook of video 1 remade (tests/fixtures/shorts3/the-template.json): the question built on its words, a step on
+ * "Want" and the turn on "Here's".
+ */
+export const GUIDE3_HOOK: SceneV2 = {
+  id: 'hook',
+  role: 'hook',
+  visual: {
+    type: 'diagram',
+    rows: [['you'], ['chat'], ['github', 'db', 'files']],
+    nodes: [
+      {id: 'you', kind: 'user', label: 'You'},
+      {id: 'chat', kind: 'client', label: 'Chat App', sub: 'model inside'},
+      {id: 'github', kind: 'cloud', label: 'GitHub', color: 'violet'},
+      {id: 'db', kind: 'database', label: 'Orders DB', sub: 'order 42'},
+      {id: 'files', kind: 'storage', label: 'Files'},
+    ],
+    edges: [
+      {from: 'you', to: 'chat', both: true},
+      {from: 'chat', to: 'db', dashed: true},
+    ],
+    steps: [
+      {at: 'can', do: 'show', ids: ['chat']},
+      {at: 'writes', do: 'show', ids: ['you', 'you>chat']},
+      {at: 'writes', do: 'send', path: ['chat', 'you'], label: 'words', color: 'amber'},
+      {at: 'find', do: 'show', ids: ['db']},
+      {at: 'db', do: 'show', ids: ['chat>db']},
+      {at: 'db', do: 'send', path: ['chat', 'db'], label: 'order 42?', color: 'amber', outcome: 'fail'},
+      {at: 'want', do: 'pulse', ids: ['chat>db']},
+      {at: 'here', do: 'dim', ids: ['you', 'db', 'you>chat', 'chat>db']},
+      {at: 'here', do: 'highlight', ids: ['chat'], color: 'cyan'},
+    ],
+    build: true,
+  },
+  narration: {en: "{can}Can an AI that only {writes}writes words {find}find a real order in a {db}real database? {want}Want to know how? {here}Here's how."},
+};
+
+/** The recap of video 1 remade: the story's picture, carried over from the why scene, with the running example sent along the whole path once. */
+export const GUIDE3_RECAP: SceneV2 = {
+  id: 'recap',
+  role: 'recap',
+  visual: {
+    type: 'diagram',
+    rows: [['you'], ['chat'], ['server'], ['db']],
+    nodes: [
+      {id: 'you', kind: 'user', label: 'You'},
+      {id: 'chat', kind: 'client', label: 'Chat App', sub: 'model inside'},
+      {id: 'server', kind: 'mcp', label: 'MCP Server'},
+      {id: 'db', kind: 'database', label: 'Orders DB', sub: 'order 42'},
+    ],
+    edges: [
+      {from: 'you', to: 'chat', both: true},
+      {from: 'chat', to: 'server', both: true},
+      {from: 'server', to: 'db', both: true},
+    ],
+    steps: [
+      {at: 'wrote', do: 'clear'},
+      {at: 'wrote', do: 'pulse', ids: ['chat']},
+      {at: 'carried', do: 'send', path: ['chat', 'server'], label: 'find_order 42', color: 'amber'},
+      {at: 'found', do: 'send', path: ['server', 'db'], color: 'amber'},
+      {at: 'once', do: 'send', path: ['db', 'server', 'chat'], label: 'shipped', color: 'amber', outcome: 'ok'},
+      {at: 'every', do: 'highlight', ids: ['chat>server'], color: 'cyan'},
+      {at: 'mcp', do: 'note', text: 'MCP: one shared plug', color: 'cyan'},
+    ],
+  },
+  narration: {en: '{wrote}It wrote one short request. {carried}Your app carried it to a server, {found}and the server found the order. {once}One server per system, built once, {every}for every app. {mcp}That shared plug is MCP.'},
+};
+
+/**
+ * The cards of an agenda, as the storyboards made before the template of 14 December 2026 have them as their second
+ * scene. A series refuses an agenda in a new narration: this is how to read an older storyboard, not how to write one.
+ */
 export const GUIDE3_AGENDA: SceneV2 = {
   id: 'agenda',
   role: 'agenda',
@@ -52,22 +125,7 @@ export const GUIDE3_AGENDA: SceneV2 = {
     ],
     sweep: 'all',
   },
-  narration: {en: 'Three parts. {one}Why one server breaks, {two}how a balancer shares the load, {three}and how it skips a {sick}sick server. {all}All of it in three minutes.'},
-};
-
-/** A recap of the same parts. */
-export const GUIDE3_RECAP: SceneV2 = {
-  id: 'recap',
-  role: 'recap',
-  visual: {
-    type: 'recap',
-    cards: [
-      {part: 'one', at: 'single', takeaway: 'A single point of failure', takeawayAt: 'one'},
-      {part: 'share', at: 'spreads', takeaway: 'Requests spread over copies', takeawayAt: 'two'},
-      {part: 'health', at: 'route', takeaway: 'Sick servers get no traffic', takeawayAt: 'three'},
-    ],
-  },
-  narration: {en: 'Three things to keep. {one}One server alone is a {single}single point of failure. {two}A load balancer {spreads}spreads requests over the copies. {three}And health checks let it {route}route around a server that breaks.'},
+  narration: {en: '{one}One server breaks under load. {two}A balancer shares it {three}between copies, and {sick}skips a sick one. {all}Watch each happen.'},
 };
 
 /** A panel of code that is written in and then read line by line. */
@@ -122,88 +180,139 @@ export const GUIDE3_DIAGRAM: SceneV2 = {
 
 /**
  * What the narration of the channel's 3-minute Shorts says the same way in every video, as config/channel.json has it
- * (`brand.spokenName`, `brand.subscribeLine`): the lines the guide asks for. tests/llm/guide3.test.ts fails when the
- * config says otherwise.
+ * (`brand.spokenName`, `brand.hookLine`, `brand.subscribeLine`): the lines the guide asks for. tests/llm/guide3.test.ts
+ * fails when the config says otherwise.
  */
-export const GUIDE3_CHANNEL = {spokenName: 'Doctor Agent Chains', subscribeLine: 'If this is helping, tap subscribe.'} as const satisfies Required<SpokenBrand>;
+export const GUIDE3_CHANNEL = {
+  spokenName: 'Doctor Agent Chains',
+  hookLine: "Want to know how? Here's how.",
+  subscribeLine: 'If this is helping, tap subscribe.',
+} as const satisfies Required<SpokenBrand>;
 
 /**
- * The opening and ending of video 1, What Is MCP? (content/shorts3/what-is-mcp.json), as it is spoken: the series'
- * example of each of its lines, by the role of the scene that says it.
+ * Video 1 remade on the template (tests/fixtures/shorts3/the-template.json), scene by scene: what each scene does and
+ * what it says, with its cue markers left out. tests/llm/guide3.test.ts holds every line to the storyboard.
  */
-export const GUIDE3_SERIES = {
-  hook: 'Why can your AI chat app write a poem, but not find order forty two in your database? Nothing connects the two. MCP does.',
-  agenda: 'Three parts: the problem, what MCP is, and how your app finally finds that order.',
-  subscribe: 'If this is helping, tap subscribe.',
-  next: 'The server found order forty two, but never saw your whole chat. How?',
-  outro: 'Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series.',
-} as const satisfies Partial<Record<SceneRole, string>>;
+export const GUIDE3_FLOW: ReadonlyArray<{id: string; role: SceneRole; does: string; says: string}> = [
+  {id: 'hook', role: 'hook', does: 'The question, then the hook line', says: "Can an AI that only writes words find a real order in a real database? Want to know how? Here's how."},
+  {id: 'model', role: 'teach', does: 'The limit, in plain words, with a gloss for the first new word', says: 'Inside every AI chat app is a model, the AI that writes the replies. It reads and writes text.'},
+  {id: 'shop', role: 'teach', does: 'The running example, anchored once: who, what, one concrete value', says: "Say you run an online shop. Its orders sit in a database, like order number forty two. The model can't reach them."},
+  {id: 'connector', role: 'teach', does: 'The obvious way: the fix a person would try first', says: 'So someone writes a connector, custom code from this app to this database. Your files, and your code on GitHub, need two more.'},
+  {id: 'pileup', role: 'teach', does: 'What it costs, counted on the board', says: 'Now add a second AI app, one that helps you write code. It needs three connectors of its own. Two apps, three systems: six connectors.'},
+  {id: 'fix', role: 'teach', does: 'The turn: a question in the viewer\'s words, and one everyday comparison', says: 'So how do you stop rewriting the same code? Phones had all kinds of chargers, until USB-C gave them one shared plug.'},
+  {id: 'server', role: 'teach', does: 'The fix, shown before it is named', says: 'AI apps got the same idea. One small program sits next to your database: a server. Every AI app plugs into it the same way.'},
+  {id: 'ask', role: 'subscribe', does: 'The subscribe line, right after the first payoff', says: 'If this is helping, tap subscribe.'},
+  {id: 'three', role: 'teach', does: 'The fix at full size', says: 'Do the same for your files and for GitHub. Three servers, each built once, for every app.'},
+  {id: 'name', role: 'teach', does: 'Its name, with a gloss, and the comparison once more', says: 'That shared way of plugging in is called a protocol. This one is MCP, the Model Context Protocol: a USB-C port for AI apps.'},
+  {id: 'swap', role: 'teach', does: 'Why it matters', says: 'Its rules are public, so any AI app can use them. Switch apps, and the same servers still work.'},
+  {id: 'rehook', role: 'teach', does: 'The re-hook: the hook\'s limit said again, and a new question', says: 'But the model only writes words. So how does it get your order? The server offers tools: actions the model can ask for, like find order.'},
+  {id: 'list', role: 'teach', does: 'Follow the example: one hop per sentence', says: 'First, your app asks the server which tools it has. Back comes a short description of each one.'},
+  {id: 'tool', role: 'teach', does: 'One step closer: the panel of code', says: "Here's one, called find order. Its description tells the model when to use it. Its input is an order number."},
+  {id: 'request', role: 'teach', does: 'The worked example: the value travels the picture', says: 'Now you ask: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It runs nothing. It only writes.'},
+  {id: 'consent', role: 'teach', does: 'The next hop', says: 'Your app should check with you first. You say yes, and the app sends the request to the server.'},
+  {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: 'The server finds the order in the database and sends back the result. And your AI tells you: order forty two shipped yesterday.'},
+  {id: 'why', role: 'why', does: 'The hook, asked back', says: 'So how did an AI that only writes words find a real order?'},
+  {id: 'recap', role: 'recap', does: 'The answer, in plain sentences, with no numbers', says: 'It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP.'},
+  {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: 'The server found order forty two, but never saw your whole chat. How?'},
+  {id: 'outro', role: 'outro', does: 'What comes next, then subscribe', says: 'Next episode: host, client, server. Subscribe to Doctor Agent Chains to follow the series.'},
+];
 
 /**
- * The chapter on the opening and ending every video of the series shares: the owner's template, line by line, video
- * 1's lines, and what `validate` checks of them. The numbers it checks come from `SHORT3_RULES.series`; the others (how
- * long the hook and the agenda are, how long the next topic and the open question) are the template's, for the writer.
+ * The beats of the story, in order (the template, section 4.3): what each does, how many scenes of which role it takes,
+ * and the scenes of video 1 remade that play it, every scene in one beat. The guide times them by video 1's estimate.
  */
-function seriesChapter(): string {
-  const {hookQuestionWords, nextChars, outroSeconds} = SHORT3_RULES.series;
-  const {warning, error} = nextChars;
-  const {spokenName, subscribeLine} = GUIDE3_CHANNEL;
-  const line = (role: keyof typeof GUIDE3_SERIES): string => `| \`${role}\` | ${GUIDE3_SERIES[role]} |`;
-  return `## 4. The series: one opening, one ending
+export const GUIDE3_BEATS: ReadonlyArray<{beat: string; scenes: string; does: string; ids: readonly string[]}> = [
+  {beat: 'Hook', scenes: '`hook`', does: 'The question and the hook line', ids: ['hook']},
+  {beat: 'Start', scenes: '1 or 2 `teach`', does: 'The limit in plain words, and the running example, anchored once', ids: ['model', 'shop']},
+  {beat: 'The obvious way', scenes: '2 `teach`', does: 'The first try, then its cost on the board. Bridges: "So ...", "Now add ..."', ids: ['connector', 'pileup']},
+  {beat: 'The turn', scenes: '1 or 2 `teach`', does: 'A question, one everyday comparison, the fix shown, then named in a word', ids: ['fix', 'server']},
+  {beat: 'Subscribe', scenes: '`subscribe`', does: "The channel's line, word for word", ids: ['ask']},
+  {beat: 'Name it', scenes: '2 or 3 `teach`', does: 'The fix at full size, its name with a gloss, why it matters', ids: ['three', 'name', 'swap']},
+  {beat: 'Re-hook', scenes: '1 `teach`', does: "The hook's limit said again, and a new question", ids: ['rehook']},
+  {beat: 'Follow the example', scenes: '4 or 5 `teach`', does: 'One hop per sentence; the value travels in the picture', ids: ['list', 'tool', 'request', 'consent']},
+  {beat: 'Payoff', scenes: '1 `teach`', does: 'The example completes, in words anyone understands', ids: ['answer']},
+  {beat: 'Why', scenes: '`why`', does: 'The hook, asked back', ids: ['why']},
+  {beat: 'Recap', scenes: '`recap`', does: 'The answer, in three or four sentences with no numbers, while the path replays', ids: ['recap']},
+  {beat: 'Next', scenes: '`next`', does: 'What the example just did, the twist, a short question', ids: ['next']},
+  {beat: 'Outro', scenes: '`outro`', does: 'What comes next, then subscribe', ids: ['outro']},
+];
 
-Every 3-minute Short opens and ends the same way, so that the three videos of a day read as one series and each ending makes the viewer curious about the next. The channel's name as the voice says it and its subscribe line are settings: \`brand.spokenName\` and \`brand.subscribeLine\` in \`config/channel.json\`. A channel that has either is a series, and \`validate --format short3\` holds every storyboard to the checks the last table of this section lists, as \`stills\` and \`produce\` do before they draw or spend anything. The rest of the template (how long the hook and the agenda are, the open question's one to eight words, the next topic's 22 characters) is for the writer to keep. Video 1, \`content/shorts3/what-is-mcp.json\`, is the model.
+/**
+ * The fewest characters of a hook, by the template: a question of twelve words and the hook line. It is advice, which
+ * `validate` does not check; the most is `SHORT3_RULES.series.hookSeconds` at the voice's pace.
+ */
+export const GUIDE3_HOOK_MIN_CHARS = 95;
+/** When the subscribe line is best started, inside the window `validate` holds it to: right after the first payoff. */
+export const GUIDE3_SUBSCRIBE_AIM = {min: 50, max: 60} as const;
 
-| Scene | How long | What it says |
-|---|---|---|
-| \`hook\` | 8 to 10 s: 115 to 140 spoken characters | Three sentences: "Why can [the running example] [what already works], but [not / never] [what today's video closes]? [The cause, six words or fewer.] [Today's concept named as the answer, six words or fewer.]" |
-| \`agenda\` | about 5.5 s | "Three parts: [part one], [part two], and [part three]." |
-| \`subscribe\` | the line | The channel's line, word for word: "${subscribeLine}" |
-| \`next\` | 4 to 5 s: ${warning.min} to ${warning.max} spoken characters | "[What the running example just did, and the twist the next episode explains.] [The open question, one to eight words]?" |
-| \`outro\` | ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card | "Next episode: [the next topic, at most 22 characters]. Subscribe to ${spokenName} to follow the series." After the last video of a lesson: "Next lesson: [the next lesson's title]. Subscribe to ${spokenName} to follow the series." |
-
-Video 1 says, with its cue markers left out:
-
-| Scene | Narration |
-|---|---|
-${line('hook')}
-${line('agenda')}
-${line('subscribe')}
-${line('next')}
-${line('outro')}
-
-- **The hook asks back the open question.** Its first sentence is a question of at most ${hookQuestionWords} words: the one the \`next\` scene of the episode before left open, asked as if for the first time. Never open with "last time", a greeting or a welcome, the channel's name or an episode number, even after whom it speaks to ("Guys, last time..."): a viewer who comes from the feed must never feel behind. Words of the running example are its own: "Why can episode one of your show stream at once...?" opens on the question.
-- **The next scene is the open loop.** What the running example just did, the twist the next episode explains, and a short question to end on. It ends on a question mark, and the next video's hook asks it back.
-- **The outro says what comes next, then asks to subscribe** to the channel by the name the voice says: "${spokenName}", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
-- **In Hindi and Telugu** the narrator says these lines in their own words, and the channel's name as it is, in Latin letters.
-
-What \`validate --format short3\` checks of it:
-
-| Check | Level |
-|---|---|
-| The hook's first sentence is a question: it ends on a question mark | error |
-| The hook's first sentence has at most ${hookQuestionWords} words (English) | warning |
-| The hook does not open with a greeting, the episode before ("last time", "in the last episode"), the channel's name or an episode number; the name counts anywhere in the first sentence | error |
-| The subscribe scene says \`brand.subscribeLine\` word for word (English) | warning |
-| The next scene ends on a question mark | error |
-| The next scene is ${warning.min} to ${warning.max} spoken characters | warning; an error under ${error.min} or over ${error.max} (a warning once the narration is voiced) |
-| The outro starts with "Next episode:" or "Next lesson:" (English) | error |
-| The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error |
-| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |
-
-Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and its opening (the English words code-mixed narration uses, and a few plain words of their own), the channel's name, the next scene's question mark and length, and how long the outro is.
-
-`;
-}
+/** The lines of the series every video has in its place, by the role of the scene that says them: video 1's. */
+export const GUIDE3_SERIES = Object.fromEntries(
+  (['hook', 'subscribe', 'why', 'recap', 'next', 'outro'] as const).map((role) => [role, GUIDE3_FLOW.find((scene) => scene.role === role)!.says]),
+) as Record<'hook' | 'subscribe' | 'why' | 'recap' | 'next' | 'outro', string>;
 
 const block = (value: unknown): string => ['```json', JSON.stringify(value, null, 2), '```'].join('\n');
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
+const tenths = (seconds: number): string => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`;
+/** A time as a player shows it, in whole seconds gone by, of the time to a tenth as the guide gives it: 7.7 s is 0:07, 42.0 s is 0:42. */
+const shown = (seconds: number): string => clock(Math.floor(Math.round(seconds * 10) / 10));
+
+/** The beats of video 1, each with when it starts and ends by video 1's estimate, and its scenes. */
+function video1Beats(rate: number): Array<(typeof GUIDE3_BEATS)[number] & {start: number; end: number}> {
+  const {scenes} = video1Estimate(rate);
+  const at = (id: string): {start: number; end: number} => scenes[GUIDE3_FLOW.findIndex((scene) => scene.id === id)]!;
+  return GUIDE3_BEATS.map((beat) => ({...beat, start: at(beat.ids[0]!).start, end: at(beat.ids.at(-1)!).end}));
+}
+
+/**
+ * Video 1 as the budget estimates it: its spoken characters, its length, when its subscribe line and its first teaching
+ * sentence start, and each scene's characters, start and end, in the order of `GUIDE3_FLOW`.
+ */
+export function video1Estimate(rate: number): {
+  characters: number;
+  seconds: number;
+  subscribe: number;
+  firstTeach: number;
+  question: number;
+  scenes: Array<{characters: number; start: number; end: number}>;
+} {
+  const format = FORMATS.short3;
+  const lengths = GUIDE3_FLOW.map((scene) => Array.from(scene.says).length);
+  const startOf = (index: number): number => format.leadInSeconds + lengths.slice(0, index).reduce((sum, length) => sum + length / rate + ESTIMATED_PAUSE_S, 0);
+  const characters = lengths.reduce((sum, length) => sum + length, 0);
+  const question = GUIDE3_FLOW[0]!.says.indexOf('?') + 1;
+  return {
+    characters,
+    seconds: startOf(lengths.length - 1) + lengths.at(-1)! / rate + format.tailSeconds,
+    subscribe: startOf(GUIDE3_FLOW.findIndex((scene) => scene.role === 'subscribe')),
+    firstTeach: startOf(1),
+    question: format.leadInSeconds + question / rate,
+    scenes: lengths.map((length, index) => ({characters: length, start: startOf(index), end: startOf(index) + length / rate})),
+  };
+}
 
 export function short3Guide(): string {
   const format = FORMATS.short3;
   if (format.length.kind !== 'fitted') throw new Error('The 3-minute guide is written for a format that fits its narration');
   const {narrationChars, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
+  const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds} = SHORT3_RULES.series;
   const rate = LANGUAGE_INFO.en.charsPerSecond * GUIDE3_PACE;
   const at = (seconds: number): number => Math.round((seconds * rate) / 10) * 10;
+  const hookMost = Math.floor(hookSeconds * rate);
+  const {spokenName, hookLine, subscribeLine} = GUIDE3_CHANNEL;
+  const estimate = video1Estimate(rate);
+  const aim = `aim for ${clock(GUIDE3_SUBSCRIBE_AIM.min)} to ${clock(GUIDE3_SUBSCRIBE_AIM.max)}`;
+  /** What a beat's scenes are held to, after what it does. */
+  const held: Readonly<Record<string, string>> = {
+    Hook: `: ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters`,
+    Subscribe: `. It starts between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}; ${aim}, right after the fix is shown`,
+    Why: `: ${whyChars.min} to ${whyChars.max} characters`,
+    Recap: `: ${recapChars.min} to ${recapChars.max} characters`,
+    Next: `: ${nextChars.warning.min} to ${nextChars.warning.max} characters`,
+    Outro: `: spoken for ${outroSeconds.min} to ${outroSeconds.max} s`,
+  };
+  const beats = video1Beats(rate).map(
+    (beat) => `| ${beat.beat} | ${beat.scenes} | ${shown(beat.start)} to ${shown(beat.end)}: ${beat.ids.map((id) => `\`${id}\``).join(', ')} | ${beat.does}${held[beat.beat] ?? ''} |`,
+  );
 
   const board = props(json(storyboardV2Schema));
   const part = props(json(partSchema));
@@ -212,12 +321,20 @@ export function short3Guide(): string {
   const code = props(json(codeVisualSchema));
   const count = props(json(countStepSchema));
   const max = (node: Json | undefined, key: 'maxLength' | 'maxItems' | 'minItems' | 'maximum', what: string): number => num(node?.[key], what);
+  const termsMost = max(board.terms, 'maxItems', 'terms');
+  const termMost = max(itemOf(board.terms!), 'maxLength', 'a term');
+  const line = (role: keyof typeof GUIDE3_SERIES): string => `| \`${role}\` | ${GUIDE3_SERIES[role]} |`;
 
   return `# Storyboard guide: the 3-minute Short
 
 This is the chapter for a storyboard of **schemaVersion 2**: a ${format.name} of ${format.length.minSeconds} to ${format.length.maxSeconds} seconds, in \`content/shorts3/<topicId>.json\`. Read \`docs/STORYBOARD_GUIDE.md\` first. Everything it says about cue markers, the pictures \`diagram\`, \`sequence\`, \`ring\` and \`log\`, their layout rules, on-screen text, language, accuracy and the YouTube text holds here too. This chapter says only what is different. A 59-second storyboard (schemaVersion 1, \`content/storyboards\`) can use none of it.
 
-Two fixtures are valid models of the pictures and the budget: \`tests/fixtures/shorts3/every-picture.json\` (every new picture, no warning) and \`tests/fixtures/shorts3/load-balancing.json\`. Both are older than the series' opening and ending (section 4), which video 1, \`content/shorts3/what-is-mcp.json\`, shows.
+Every 3-minute Short follows one template, the owner's of 14 December 2026: **one question, asked in the hook, answered by the whole video, and never a plan read aloud.** Sections 3 to 8 are the template, for the writer of the narration and the author of the pictures alike; section 9 is what \`validate --format short3\` checks of it.
+
+The models:
+
+- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template. It validates with no error and no warning, and its layout has nothing to say. Section 4 quotes it scene by scene.
+- \`tests/fixtures/shorts3/every-picture.json\` (every picture, no warning) and \`tests/fixtures/shorts3/load-balancing.json\`: models of the pictures and the budget. Both are older than the template, as are the three videos handed over on 13 December in \`content/shorts3\`: their agenda, their spoken part numbers and their counted recap are what the template removed.
 
 ## 1. What is different
 
@@ -227,8 +344,8 @@ Two fixtures are valid models of the pictures and the budget: \`tests/fixtures/s
 | \`schemaVersion\` | 1 | 2, with \`"format": "short3"\` |
 | Length | exactly 59.000 s | as long as its narration: ${format.length.minSeconds} to ${format.length.maxSeconds} s |
 | Scenes | free | ${max(board.scenes, 'minItems', 'scenes')} to ${max(board.scenes, 'maxItems', 'scenes')}, each with a \`role\`, in the order of the template |
-| Parts | none | ${max(board.parts, 'minItems', 'parts')} to ${max(board.parts, 'maxItems', 'parts')} numbered \`parts\`; the header names the one being taught |
-| Pictures | \`diagram\`, \`sequence\`, \`ring\`, \`log\` | those, and \`agenda\`, \`recap\`, \`code\` |
+| Parts | none | ${max(board.parts, 'minItems', 'parts')} to ${max(board.parts, 'maxItems', 'parts')} \`parts\`; the header writes the one being taught as a quiet chapter line, by its title, never numbered |
+| Pictures | \`diagram\`, \`sequence\`, \`ring\`, \`log\` | those, and \`code\`; the \`agenda\` and \`recap\` cards are for older storyboards only |
 | Diagram | whole from the start | built as it is explained; a \`count\` step |
 | End | the channel's end card | the subscribe card, over the outro, to the last frame |
 | Commands | as in the guide | the same, each with \`--format short3\` |
@@ -239,14 +356,16 @@ Two fixtures are valid models of the pictures and the budget: \`tests/fixtures/s
 {
   "schemaVersion": 2,
   "format": "short3",
-  "topicId": "load-balancing",
-  "title": "Load Balancing",
-  "kicker": "Scaling",
+  "topicId": "what-is-mcp",
+  "title": "What Is MCP?",
+  "kicker": "MCP",
+  "hook": "Only writes words. Finds orders?",
   "parts": [
-    {"id": "one", "title": "One server breaks"},
-    {"id": "share", "title": "Share the load"},
-    {"id": "health", "title": "Skip a sick server"}
+    {"id": "reach", "title": "Out of reach"},
+    {"id": "plug", "title": "One plug for every app"},
+    {"id": "follow", "title": "Follow order 42"}
   ],
+  "terms": ["model", "connector", "server", "protocol", "MCP", "tool"],
   "scenes": [],
   "youtube": {"en": {"title": "", "description": "", "tags": [], "hashtags": []}}
 }
@@ -254,37 +373,296 @@ Two fixtures are valid models of the pictures and the budget: \`tests/fixtures/s
 
 (The scenes and the YouTube text are left out here.)
 
-- \`topicId\`, \`title\`, \`kicker\`, \`hook\`, \`persona\` and \`youtube\` are as in version 1.
-- \`parts\`: each is \`{id, title}\`. The title is at most ${max(part.title, 'maxLength', 'a part title')} plain Latin characters. It is drawn on the agenda and recap cards and, as "1 · title", under the header while that part is taught.
+- \`topicId\`, \`title\`, \`kicker\`, \`persona\` and \`youtube\` are as in version 1. The title and the kicker are in the header from the first frame.
+- \`hook\`: the written hook line, drawn large for the first two and a half seconds. It says the spoken question, shortened, in its own words: at most ${writtenHookWords} words and ${max(board.hook, 'maxLength', 'the hook')} characters ("Only writes words. Finds orders?"). Never a second riddle.
+- \`parts\`: each is \`{id, title}\`, the title at most ${max(part.title, 'maxLength', 'a part title')} plain Latin characters. The header's chapter line writes the title of the part being taught, and no number. Name them like chapter labels a viewer would understand ("Out of reach", "One plug for every app", "Follow order 42"), not "The problem" or "How it works". The narration never says them.
+- \`terms\`: the words the video teaches, as the narration says them: at most ${termsMost}, each at most ${termMost} characters. The hook's question says none of them, and a teach scene says each one (section 7).
 - \`scenes\`: each is \`{id, role, part?, visual, narration}\`. \`role\` is one of ${SCENE_ROLES.map((role) => `\`${role}\``).join(', ')}. \`visual\` is one of ${VISUAL_V2_TYPES.map((type) => `\`${type}\``).join(', ')}.
 - The episode number in the header comes from \`content/lessons.json\`, by \`topicId\`. A topic that is not listed there has none.
 - The YouTube text must not call the video a 59-second one: \`validate\` warns on "59 seconds", "59s" and "59-second".
 
-## 3. The template
+## 3. The template: one question, one answer
 
-Every 3-minute Short has the same order. \`validate --format short3\` refuses any other.
+### 3.1 The viewer and the promise
+
+**The viewer** uses ChatGPT or Claude and has never heard the words the video teaches. They are on a phone, they did not choose this video, and they can swipe away at any second.
+
+**The promise.** The video is one answer to one question. The hook asks the question. Every scene after it moves the answer one step forward. The \`why\` scene asks the question back, the \`recap\` answers it, and the \`next\` scene opens the next question.
+
+**Three laws:**
+
+1. **A question first.** The first words are the question, and nothing comes before it.
+2. **Never announce the structure.** No plan, no part numbers, no count of what is left. The story moves by questions and by "but" and "so". The header's chapter line and the changing board show where we are, silently.
+3. **Every word a newcomer can follow.** Plain words. A new word gets a short explanation the first time, and the picture shows it on the same word.
+
+### 3.2 The order of the scenes
 
 | Scene | \`role\` | What it does | Usual picture |
 |---|---|---|---|
-| first | \`hook\` | Asks the question the video answers (section 4) | Something already moving |
-| second | \`agenda\` | Names the parts | \`agenda\` |
-| then | \`teach\` | The scenes of part 1, then part 2, and so on | \`diagram\`, \`code\`, \`sequence\`, \`ring\`, \`log\` |
-| among them, once | \`subscribe\` | The channel's subscribe line (section 4) | The picture of the part it sits in |
-| third from the end | \`recap\` | One thing to remember of each part | \`recap\` |
-| second from the end | \`next\` | The open question the next video answers (section 4) | A small \`diagram\` |
-| last | \`outro\` | Names the next episode and asks to subscribe (section 4) | Any: the closing card covers it |
+| first | \`hook\` | The question, then the hook line: "${hookLine}" (section 5) | A \`diagram\` built on the words (\`"build": true\`) |
+| then | \`teach\` | The story: the answer, one step at a time, part by part | \`diagram\`, \`code\`, \`sequence\`, \`ring\`, \`log\` |
+| among them, once | \`subscribe\` | The channel's subscribe line, right after the first payoff (section 8) | The picture of the part it sits in |
+| fourth from the end | \`why\` | Asks the hook's question back, in one short question (section 8) | The hook's two sides again, the rest dimmed |
+| third from the end | \`recap\` | Answers it in plain sentences, with no numbers (section 8) | The story's \`diagram\`, replayed once |
+| second from the end | \`next\` | The open question the next video answers (section 8) | A small \`diagram\` |
+| last | \`outro\` | Names what comes next and asks to subscribe (section 8) | Any: the closing card covers it |
 
 Rules of the order:
 
-- Every \`teach\` scene names its \`part\`. The \`subscribe\` scene may name one, to keep that part's picture on the board. No other role may.
-- Parts are taught in the order of \`parts\`, each in one unbroken run of scenes, each by at least one \`teach\` scene.
-- There is exactly one \`subscribe\` scene, and it is among the \`teach\` scenes.
-- **The first sentence of the hook** ends in a question mark, or has a word for a failure (crash, fails, wrong, never, can't and the like). When unsure, ask a question. In a series it is a question (section 4).
-- **The outro's picture is not seen.** The full subscribe card comes on the outro's first word and stays to the last frame; the picture under it is cleared. Do not put anything the viewer has to read in the outro's picture. Give it a step at \`"@start"\` all the same.
+- \`validate --format short3\` refuses any other order. There is **no \`agenda\` scene**: go from the hook's "Here's how." straight into the first step of the answer. (A storyboard voiced before 14 December may have one as its second scene; a new narration may not.)
+- Every \`teach\` scene names its \`part\`. Parts are taught in the order of \`parts\`, each in one unbroken run of scenes, each by at least one \`teach\` scene. The \`subscribe\` scene may name one, to keep that part's picture on the board. No other role may.
+- There is exactly one \`subscribe\` scene, among the \`teach\` scenes, and one \`why\` scene, right before the \`recap\`.
+- **The outro's picture is not seen.** The full subscribe card comes on the outro's first word and stays to the last frame; the picture under it is cleared. Put nothing the viewer has to read in it. Give it a step at \`"@start"\` all the same.
 - A small subscribe button is tapped in the strip under the picture during the \`subscribe\` scene. The picture stays.
-- **Every Short is also a chapter of its day's lesson** (\`content/lessons.json\`, \`yts lesson\`): one long video of the day's three Shorts, cut from their recorded takes. It leaves the \`subscribe\` scene out of every chapter but the first, and the \`next\` and \`outro\` scenes out of every chapter but the last. So the \`subscribe\` scene adds nothing to the picture that the scene after it goes on from, the \`recap\` closes what the Short teaches, and the \`hook\` of the next Short may ask back the question this \`next\` line poses.
+- **Every Short is also a chapter of its day's lesson** (\`content/lessons.json\`, \`yts lesson\`): one long video of the day's three Shorts, cut from their recorded takes. It leaves the \`subscribe\` scene out of every chapter but the first, and the \`next\` and \`outro\` scenes out of every chapter but the last; it keeps the \`why\` scene in every chapter, as it keeps a \`teach\` scene. So the \`subscribe\` scene adds nothing to the picture that the scene after it goes on from, the \`recap\` closes what the Short teaches, and the \`hook\` of the next Short may ask back the question this \`next\` line poses.
 
-${seriesChapter()}## 5. The budget
+### 3.3 The story
+
+One running example, one question, and a chain of fixes. Every idea arrives as the fix for the problem just shown, and every step changes one thing in the picture.
+
+1. **Start.** The limit that makes the question hard, and the running example, anchored once: who, what, and one concrete value.
+2. **The obvious way.** The fix a person would try first, and what it costs, shown as a count or red lines.
+3. **The turn.** A question in the viewer's words, one everyday comparison, then the better idea, **shown before it is named**.
+4. **Subscribe.** The line, now that something has been delivered.
+5. **Name it.** The term, with a gloss of three to six words, and why it matters.
+6. **Re-hook.** Call back the hook's limit and ask again: "But [the limit]. So how does it [the hook's verb]?"
+7. **Follow the example.** One hop per sentence. The example's value travels through the picture.
+8. **Payoff.** The example completes, in words anyone understands.
+9. **Why, recap, next, outro.**
+
+### 3.4 Beat by beat
+
+When each beat comes and how many scenes it takes. The times are video 1's (section 4), as the budget estimates it at the voice's pace, for a video of about ${Math.round(estimate.seconds)} s; a longer or shorter video moves them with its length, and keeps their order and the windows \`validate\` holds.
+
+| Beat | Scenes | In video 1 | What it does |
+|---|---|---|---|
+${beats.join('\n')}
+
+## 4. Video 1, scene by scene
+
+Video 1 remade, \`tests/fixtures/shorts3/the-template.json\`, follows the story above. Its parts are "Out of reach", "One plug for every app" and "Follow order 42"; its \`terms\` are model, connector, server, protocol, MCP and tool. With its cue markers left out it says, with each scene's spoken characters and when it starts by the estimate:
+
+| Scene | \`role\` | What it does | Narration | Characters | Starts |
+|---|---|---|---|---|---|
+${GUIDE3_FLOW.map((scene, index) => `| \`${scene.id}\` | \`${scene.role}\` | ${scene.does} | ${scene.says} | ${estimate.scenes[index]!.characters} | ${tenths(estimate.scenes[index]!.start)} |`).join('\n')}
+
+At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken characters and about ${Math.round(estimate.seconds)} s. The question ends at about ${estimate.question.toFixed(1)} s, the first teaching sentence starts at about ${estimate.firstTeach.toFixed(1)} s, and the subscribe line at about ${tenths(estimate.subscribe)}.
+
+## 5. The hook
+
+### 5.1 The formula
+
+> **[Can] + [something the viewer already uses or knows] + [doing something that sounds impossible for it]?**
+> **${hookLine}**
+
+Then straight into the story: no plan, no promise of parts. Video 1: "${GUIDE3_SERIES.hook}"
+
+### 5.2 The question
+
+| Rule | Why |
+|---|---|
+| One sentence, ending on "?". | \`validate\` refuses anything else. |
+| Opens with "Can". "Could" or "What if" also work. Never "Why": a why question starts a lecture, and "Want to know how?" cannot follow it. Avoid "How": then "how" is said three times. | The hook line confirms the answer is yes. |
+| ${Math.max(12, hookQuestionWords.warning - 4)} to ${hookQuestionWords.warning} words, never more than ${hookQuestionWords.error}: about 4 to 6 seconds. | A viewer from the feed takes it in at once. |
+| Only words a newcomer has: AI, chat app, your order, your files, your chat, database, server at most. No acronym but AI (USB, USB-C, TV, PC and OK are known too), and none of the storyboard's \`terms\`. | An answer that ends on an unknown word loses everyone. |
+| Concrete: one real thing the viewer can picture (a real order, your whole chat). Never "connect to everything", "systems", "integrations". | A vague gap makes confusion, not curiosity. |
+| A paradox whose two halves both stay true after the answer. "Only writes words" stays true: the AI writes a request. Never a half the answer takes back ("can't reach your database" stops being true once it can). | The viewer must not feel tricked. |
+| Literally true: check it against the specification of the topic before writing it down. | A hook the video does not pay off is clickbait, and trust goes. |
+| The whole video answers it: the \`why\` scene asks it back, and the \`recap\` answers it. Do not hook on something the video never shows, however spectacular. | The video delivers what the opening promised. |
+| In a series, it asks back the open question of the \`next\` scene of the episode before, as if for the first time. Never "last time", a greeting, the channel's name or an episode number. | Each ending makes the viewer curious about the next video, and the next video pays it off. |
+| A new question every video. The hook line stays; the question never repeats its shape word for word. | The same question every day wears thin. |
+
+### 5.3 The hook line
+
+> **${hookLine}**
+
+It is said word for word after the question, in every video: a channel setting, \`brand.hookLine\` in \`config/channel.json\`, like the subscribe line. "Want to know how?" names the gap and invites a silent yes; "Here's how." promises the answer and starts it in the same breath. Hindi and Telugu say it in the narrator's own words.
+
+### 5.4 What the hook never says
+
+- Anything between the question and the hook line, or after the hook line. The hook is exactly the question, then "${hookLine}" A sentence in between answers the question before the picture does ("Nothing connects the two. MCP does.").
+- A greeting, "today", "in this video", the channel's name, an episode number, "last time".
+- A plan or a part's name.
+- An acronym other than AI, or a word the video exists to explain.
+- "Have you ever wondered...?", or "Did you know [a term]...?".
+
+### 5.5 The first ten seconds
+
+The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s at the voice's pace, so the first teaching sentence starts by 10 s, and enough for a question of twelve words or more. Video 1's is ${Array.from(GUIDE3_SERIES.hook).length}.
+
+| By | Said | On screen |
+|---|---|---|
+| 0.3 s | The voice has started on the question's first word. | Something already moving at frame 0: the question's subject drawing on. No title card, no empty board. |
+| about 2.5 s | The subject and its limit ("Can an AI that only writes words..."). | The limit acted out on its word. The written hook line is up and says the same. |
+| about 4 s | The impossible part ("...find a real order..."). | Both sides of the paradox are on the board: a muted viewer can read the stake. |
+| about 5 s | The question is complete. | The barrier lands on its word: a dashed link, a message that fails with the red cross. |
+| about 7 s | "${hookLine}" | A step on "Want" (the gap pulses). On "Here's" the picture turns decisively: everything but where the answer starts dims, and that is highlighted. |
+| by 10 s | The first teaching sentence is under way, in plain words. | At least five steps have landed since frame 0, and nothing has stood still for more than 3 s. |
+
+The hook of video 1, its picture built on its words, with a step on "Want" and the turn on "Here's":
+
+${block(GUIDE3_HOOK)}
+
+### 5.6 How to find the question
+
+1. Write the video's answer in one sentence. Video 1: "The model writes one short request, and the app carries it to a server, built once for every app, that finds the order."
+2. Find what the viewer believes that makes the answer surprising. Video 1: an AI only writes words; a word cannot open a database.
+3. Put the belief and the result in one "Can ...?": "Can an AI that only writes words find a real order in a real database?"
+4. Check that both halves stay true after the answer, and check the claim against the specification.
+5. Check that the picture can show both halves within 5 seconds.
+6. Check that the \`why\` scene can ask it back and the \`recap\` can answer it in three sentences.
+7. In a series, check that it asks back the \`next\` question of the episode before.
+8. Count: ${hookQuestionWords.warning} words at most. Read it aloud once, fast. If any word makes you say "what?", replace it.
+
+## 6. Moving between ideas, with no numbers
+
+Open each idea with the question it answers, in the viewer's words, or join it to the last with "but" or "so", never "and then".
+
+| Line | Job |
+|---|---|
+| "So someone writes a ..." | The natural next move |
+| "But there's a catch." | Turns something that works into a problem |
+| "Now add a second ..." | Raises the stakes |
+| "So how do you stop ...?" | From the problem to the fix |
+| "That ... is called a ..." | Names what was just shown |
+| "But [the hook's limit]. So how does it ...?" | The re-hook, before the last stretch |
+| "Now you ask: ...?" | Starts the worked example |
+| "Watch what the server gets." | Points the eye before a reveal |
+| "So who actually sends it?" | Hands over from one actor to the next |
+| "Here's the part most people miss." | A re-hook before a real surprise, at most once a video |
+
+**Never say:** a count of the video's parts ("three parts"), a part's number ("part two"), "the first part", "in this video", "today we'll", "let's start with", "we will follow ...", "it has three roles" (a count before the content), a list read out by number ("One: ... Two: ... Three:"), "so, to recap", "in summary", "that's it", "back in episode one".
+
+Counting **content** is fine and often the best picture: "Two apps, three systems: six connectors." Counting **the video** is not.
+
+## 7. Plain words
+
+- **Words a newcomer has:** AI, chat app, app, your order, your files, your code, your chat, database, program, request, answer, plug, server (once said what it is), tool (once said what it is).
+- **Words the video has to earn** (explain them, with the picture, before using them): model, connector, server, protocol, MCP, host, client, tool, tool call, schema, GitHub, code editor.
+- **A gloss for every new word,** three to six words, the first time: "a model, the AI that writes the replies"; "a connector, custom code from this app to this database"; "a server, one small program next to your database"; "GitHub, where your code lives". List the video's new words in \`terms\`; aim for eight at most.
+- **Show it, then name it.** Draw the thing and say what it does; only then give its name ("One small program sits next to your database: a server.").
+- **One idea per sentence.** At most ${sentenceWords} words; aim for about 10. Words joined by a hyphen count as two.
+- **Anchor the running example once,** before any use: "Say you run an online shop. Its orders sit in a database, like order number forty two." Say "order number forty two" the first time; on screen it is "order 42".
+- **No pronoun without a clear owner** in the first ten seconds ("the two", "it").
+- **One everyday comparison a video, at the turn.** Video 1: USB-C, the MCP documentation's own. Say it once at the turn and once more when the idea is named, and push it no further.
+- **Cut detours.** A term defined and dropped costs the viewer more than it gives: leave it to the episode that is about it.
+- **"Should" stays "should".** Where the specification says SHOULD (a person in the loop before a tool runs), say "should".
+
+## 8. The close: why, recap, next, outro
+
+### 8.1 The why scene
+
+One question, ${whyChars.min} to ${whyChars.max} characters, that asks the hook back in the past tense of the story: "So how did [the hook's subject] [the hook's impossible part]?" It shares at least two words with the hook's question. Its picture returns to the hook's two sides (dim the rest, pulse each side on its word), so the viewer sees the full circle. The pause between it and the recap is the beat in which the viewer answers in their head.
+
+### 8.2 The recap, without counting
+
+Three or four plain sentences, ${recapChars.min} to ${recapChars.max} characters, that answer the why scene. It opens on the answer, never on a question:
+
+1. The answer to the hook, in one sentence ("It wrote one short request.").
+2. The path, told once, while the picture replays it ("Your app carried it to a server, and the server found the order.").
+3. The idea that makes it work ("One server per system, built once, for every app.").
+4. One line the viewer can repeat to a friend ("That shared plug is MCP.").
+
+The picture is the story's \`diagram\`, carried over from the why scene (a scene that is not a \`teach\` scene shows its whole picture at once), with the running example travelling the whole path once, a green tick at the end, and one \`note\` with the line to remember. No numbered cards:
+
+${block(GUIDE3_RECAP)}
+
+### 8.3 The subscribe scene
+
+The channel's line, word for word, as its own scene among the teach scenes: "${subscribeLine}" (\`brand.subscribeLine\`). Put it right after the first payoff, when the fix has been shown, starting between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}; ${aim}. Never before anything has been delivered.
+
+### 8.4 The next scene
+
+What the running example just did, the twist the next episode explains, and a short question: ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters, ending on "?". The next video's hook asks it back. Video 1: "${GUIDE3_SERIES.next}"
+
+### 8.5 The outro
+
+"Next episode: [the next topic, at most 22 characters]. Subscribe to ${spokenName} to follow the series." After the last video of a lesson: "Next lesson: [the next lesson's title]. Subscribe to ${spokenName} to follow the series." It is spoken for ${outroSeconds.min} to ${outroSeconds.max} s, over the full subscribe card. The channel's name is written as the voice says it, \`brand.spokenName\`: "${spokenName}", never "Dr. AgentChains", which a voice could misread at "Dr." or read as one joined word.
+
+### 8.6 The lines of the series
+
+| Scene | What it says, the same way in every video |
+|---|---|
+| \`hook\`, after the question | ${hookLine} (\`brand.hookLine\`) |
+| \`subscribe\` | The channel's line, word for word: "${subscribeLine}" (\`brand.subscribeLine\`) |
+| \`next\` | Not fixed: "[What the running example just did, and the twist.] [The open question, one to eight words]?" |
+| \`outro\` | "Next episode: [the next topic]. Subscribe to ${spokenName} to follow the series." (\`brand.spokenName\`) |
+
+Video 1 says, with its cue markers left out:
+
+| Scene | Narration |
+|---|---|
+${line('hook')}
+${line('subscribe')}
+${line('why')}
+${line('recap')}
+${line('next')}
+${line('outro')}
+
+In Hindi and Telugu the narrator says the hook line and the subscribe line in their own words, and the channel's name as it is, in Latin letters.
+
+## 9. What \`validate --format short3\` checks
+
+\`validate\`, \`stills\` and \`produce\` hold every 3-minute storyboard to the template's order before they draw or spend anything. A channel with \`brand.spokenName\`, \`brand.hookLine\` or \`brand.subscribeLine\` in \`config/channel.json\` is a series, and every storyboard is held to the rest too.
+
+**"An error, a warning once voiced"** means an error for a new or changed narration, and a warning for one already recorded and handed over. Such a narration is told of each rule of the template once, where it is found first, with how many more places do the same: it keeps validating until the owner asks for a remake.
+
+**The order, for every 3-minute storyboard**
+
+| Check | Level |
+|---|---|
+| \`hook\` first; the teach scenes with one \`subscribe\` scene among them; a \`why\` scene, if any, right before the \`recap\`; \`recap\`, \`next\`, \`outro\` last. An \`agenda\` is taken only as the second scene, for an older storyboard | error |
+| Every teach scene names its part; parts are taught in order, each in one run of scenes, each by a teach scene | error |
+| The first sentence of the hook asks a question or names a failure (a channel that is no series) | error |
+
+**The series**
+
+| Check | Level |
+|---|---|
+| The hook's first sentence is a question: it ends on a question mark | error |
+| The hook does not open with a greeting, the episode before ("last time", "in the last episode"), the channel's name or an episode number; the name counts anywhere in the first sentence | error |
+| The hook ends with \`brand.hookLine\`, word for word (English) | error, a warning once voiced |
+| The hook is its question and the hook line, nothing else (English); at most three sentences (Hindi, Telugu) | error, a warning once voiced |
+| The question does not open with "Why" (English) | error, a warning once voiced |
+| The question does not open with "How" (English) | warning |
+| The question has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} (a warning once voiced) |
+| No acronym in the question but AI, USB, USB-C, TV, PC and OK (English) | warning |
+| None of the storyboard's \`terms\` in the question (English) | warning |
+| The hook is estimated at ${hookSeconds} s or less: about ${hookMost} characters in English | warning |
+| A step lands on "Here's how": a cue marker on its words, used by a step (English) | warning |
+| The question shares a word with the \`next\` scene of the episode before, as \`content/lessons.json\` orders them (English) | warning |
+| The written hook line (\`hook\`) shares a word with the spoken question and has at most ${writtenHookWords} words | warning |
+| No \`agenda\` scene | error, a warning once voiced |
+| No \`agenda\` cards, and no numbered \`recap\` cards: the recap replays the story's picture | warning |
+| No plan or part read aloud: a part with a number ("Part two", "part 2", "पार्ट 2", "పార్ట్ 2", "भाग एक"), a count of parts that opens a sentence and stands alone ("Three parts.", "Three parts:") or comes before a colon ("... has two parts:"), "in this video", "this video has" or "covers", "today we'll", "three things to remember" (every scene; the English words in every language) | error, a warning once voiced |
+| No words that sound like a plan or an ending: another count of parts ("Two parts make up each request"), "the first part" or "the next part", "let's start", "to recap", "in summary", "to sum up", "that's it", "that's all" (English) | warning |
+| No list read aloud: a sentence that opens on a number and a colon ("One:", "3:"), or sentences of one scene that open on successive count words ("One," then "Two,"; "First," then "Second,") | error, a warning once voiced |
+| No look back at a numbered episode past the hook ("episode one", "video 2") (English) | warning |
+| No sentence over ${sentenceWords} words, past the hook (English) | warning |
+| A teach scene after the subscribe scene asks a question: the re-hook (English) | warning |
+| Every word of \`terms\` is said in a teach scene (English) | warning |
+| The subscribe scene says \`brand.subscribeLine\` word for word (English) | error, a warning once voiced |
+| A \`why\` scene, right before the recap | error, a warning once voiced |
+| The why scene is one sentence that ends on a question mark | error |
+| The why scene is ${whyChars.min} to ${whyChars.max} characters, and shares at least two words with the hook's question (English) | warning |
+| The recap opens on an answer, not a question, and is ${recapChars.min} to ${recapChars.max} characters (English) | warning |
+| The next scene ends on a question mark | error |
+| The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} spoken characters | warning; an error under ${nextChars.error.min} or over ${nextChars.error.max} (a warning once voiced) |
+| The outro starts with "Next episode:" or "Next lesson:" (English) | error |
+| The outro says the phrase "Subscribe to ${spokenName}": \`brand.spokenName\` right after "Subscribe to", in quotes or not (English); in Hindi and Telugu, it says \`brand.spokenName\` | error |
+| The outro is estimated at ${outroSeconds.min} to ${outroSeconds.max} s | warning |
+
+The words a hook and a why scene are compared by are the ones that say what a text is about: words of three letters or more that are not small words (a, the, your, can, how, never and the like), with "-s", "-es", "-ed" and "-ing" taken off.
+
+What counts, and what does not: "one part of each request" and "Two apps, three systems: six connectors" count no part of the video, and "part number 42" and "in this video game" are no plan. The hook line and the subscribe line are compared as the voice says them, so a typographic apostrophe ("Here’s") is a plain one; a hook line said another way ("Here is how.", "here's how!") is told as that alone, and words after the line are quoted by themselves.
+
+Hindi and Telugu are checked for what does not hang on English words: the hook's question mark and opening, its three sentences at most and its length, a part with a number in their own script or in English, a sentence that opens on a number and a colon, the why scene's question mark, the next scene's question mark and length, the channel's name in the outro, and how long the outro is. A number in their own words numbers a part only where it closes the phrase, before a colon or a postposition or with a case ending joined to it ("भाग एक:", "भाग दो में", "పార్ట్ రెండులో"), or where the phrase opens its sentence and ends a clause ("भाग दो।", "అయితే భాగం మూడు,"). So "Request का पहला भाग एक method है" ("एक" is also "a"), "ఈ భాగం రెండు పనులు చేస్తుంది" ("this part does two jobs") and "मुझे इसका एक भाग दो।" ("give me a part of it") pass.
+
+**How a narration counts as voiced.** A 3-minute Short handed over is recorded in \`content/manual-posts.json\` with \`"format": "short3"\` and \`spokenSha256\`, the fingerprint of its narration as spoken: the words of every scene, cue markers left out. A voiced run of \`produce\` writes it into its \`report.json\`, so recording a hand-over is a copy. A storyboard whose narration says those words now counts as voiced: moving a cue marker keeps it voiced, since it re-times a step and keeps the take; changing a word, or moving one across scenes, makes a new narration, held to every rule. A post counts for its own format only. The three videos handed over on 13 December are voiced this way, so they pass with warnings; a remake is handed over as a second post beside the first.
+
+The scenes are shared by every language. So where any language of a storyboard is voiced, what the template asks of the scenes as a whole (no agenda scene, a why scene, no cards) is a warning, as for a voiced narration: changing the scenes would mean recording that language again. A new narration in another language is still held to every rule of its own words.
+
+## 10. The budget
 
 The numbers are for the channel's recorded English voice, which reads about ${rate.toFixed(1)} characters a second (pace ${GUIDE3_PACE}), with ${ESTIMATED_PAUSE_S} s between scenes. They are estimates: the real length is known only from the take.
 
@@ -292,28 +670,34 @@ The numbers are for the channel's recorded English voice, which reads about ${ra
 |---|---|
 | Spoken characters in all (spaces counted, cue markers not) | ${narrationChars.min} to ${narrationChars.max} |
 | Estimated length | at most ${maxEstimatedSeconds} s |
-| The subscribe line starts | between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}: about ${at(subscribeStart.min)} to ${at(subscribeStart.max)} characters in |
+| The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s |
+| The hook's question | at most ${hookQuestionWords.warning} words, never over ${hookQuestionWords.error} |
+| The subscribe line starts | between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}: about ${at(subscribeStart.min)} to ${at(subscribeStart.max)} characters in; ${aim} |
 | The subscribe line is spoken for | about ${minSubscribeSeconds} s or more (a warning under it) |
-| The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * rate)} characters |
+| The why scene | ${whyChars.min} to ${whyChars.max} characters |
+| The recap | ${recapChars.min} to ${recapChars.max} characters |
+| The next scene | ${nextChars.warning.min} to ${nextChars.warning.max} characters |
+| The outro is spoken for | at least ${minOutroSeconds} s: about ${Math.ceil(minOutroSeconds * rate)} characters; ${outroSeconds.min} to ${outroSeconds.max} s in a series |
+| Any sentence | at most ${sentenceWords} words |
 | The picture stands without a step | never over ${still.errorSeconds} s (an error); ${still.warningSeconds} to ${still.errorSeconds} s is a warning |
 
 A script that is too long cannot be fixed in the mix: a take that does not fit in ${format.length.maxSeconds} s is refused after it is paid for. A script that is too short gives a video of ${format.length.minSeconds} s whose closing card holds for the time left over. Stay inside the budget.
 
-## 6. Movement
+## 11. Movement
 
 Something new is drawn about every 2 seconds. This is the rule a first draft breaks most.
 
 - **A scene change is not a step.** Put a step on \`"@start"\`, or on the first words, of every scene.
-- Cue a step about every 25 to 35 characters of narration.
+- Cue a step about every 25 to 35 characters of narration, and one on "Here's" in the hook.
 - Steps that count: every step of a diagram, ring, log or code panel, every message of a sequence, every card, tag, takeaway and sweep of an agenda or a recap. The subscribe animations count for their whole time.
 - A \`send\` takes longer the longer its arrows are, and a \`count\` of several messages is a stream, not a burst. A \`send\` with a high \`count\`, or a path of several hops, can run past the next cue. Look at such a scene on a contact sheet.
 - Run \`validate --format short3 <topic>\`; it names each still stretch with its times. Then look at the contact sheets.
 
-## 7. \`diagram\` in a 3-minute Short
+## 12. \`diagram\` in a 3-minute Short
 
 It is the diagram of version 1 with two additions.
 
-**\`build\`.** A \`teach\` scene's diagram starts empty. A box, an arrow or a group frame comes in when a step first names it: a \`show\`, a message along it, a highlight, a badge, a count. What the scene before left standing in the same picture stays. So order the steps as the picture should grow, and name every box in some step, or it never appears. \`"build": false\` shows the whole picture at once; any scene that is not a \`teach\` scene does that anyway.
+**\`build\`.** A \`teach\` scene's diagram starts empty. A box, an arrow or a group frame comes in when a step first names it: a \`show\`, a message along it, a highlight, a badge, a count. What the scene before left standing in the same picture stays: keep the same \`rows\` and nodes across the scenes of one picture, so that it carries over. So order the steps as the picture should grow, and name every box in some step, or it never appears. \`"build": false\` shows the whole picture at once; any scene that is not a \`teach\` scene does that anyway, unless it says \`"build": true\`, as the hook does.
 
 **\`count\`.** A number that counts up on a box, where a badge would be. It replaces the badge of that box.
 
@@ -329,34 +713,7 @@ ${block(GUIDE3_DIAGRAM)}
 
 Keep it sparse. The layout lint warns when a version 2 diagram holds more than five boxes, one group frame and four small things written over them (badges, counts, notes, stored rows) at once. Split such a scene in two.
 
-## 8. \`agenda\`: the parts on cards
-
-One card for each part, in the order of \`parts\`. Each card comes in on its cue; a highlighter is then pulled over the titles.
-
-| Field | Meaning |
-|---|---|
-| \`cards[].part\` | The part's id |
-| \`cards[].at\` | When the card comes in: about a second after the one before |
-| \`cards[].tag\` | Optional. One to three plain words under the title, at most ${max(agendaCard.tag, 'maxLength', 'an agenda tag')} characters |
-| \`cards[].tagAt\` | Optional. When the tag is written, for a card that is talked about for a while |
-| \`sweep\` | Optional. When the highlighter is pulled over the titles; left out, straight after the last card |
-
-${block(GUIDE3_AGENDA)}
-
-## 9. \`recap\`: the same cards, ticked
-
-All cards are there as the scene starts. Each is ticked on its cue, and its takeaway is written on it. A ticked card steps back when the next is talked about.
-
-| Field | Meaning |
-|---|---|
-| \`cards[].part\` | The part's id |
-| \`cards[].at\` | When the card is ticked |
-| \`cards[].takeaway\` | What to remember of the part, at most ${max(recapCard.takeaway, 'maxLength', 'a takeaway')} characters |
-| \`cards[].takeawayAt\` | Optional. When the takeaway is written, if not with the tick |
-
-${block(GUIDE3_RECAP)}
-
-## 10. \`code\`: a panel of code
+## 13. \`code\`: a panel of code
 
 A panel with a title tab and a few short lines in a monospace face, and a strip for one note under it.
 
@@ -376,7 +733,32 @@ A line that no \`show\` names is never written. Show the outer lines first, then
 
 ${block(GUIDE3_CODE)}
 
-## 11. Commands
+## 14. \`agenda\` and \`recap\` cards: older storyboards only
+
+The storyboards made before the template (the fixtures and the three videos of 13 December) name their parts on numbered cards: an \`agenda\` as their second scene, and a \`recap\` that ticks each card. A new video uses neither: a series refuses an \`agenda\` scene in a new narration and warns of the cards. This is how to read them.
+
+**\`agenda\`.** One card for each part, in the order of \`parts\`. Each card comes in on its cue; a highlighter is then pulled over the titles.
+
+| Field | Meaning |
+|---|---|
+| \`cards[].part\` | The part's id |
+| \`cards[].at\` | When the card comes in |
+| \`cards[].tag\` | Optional. One to three plain words under the title, at most ${max(agendaCard.tag, 'maxLength', 'an agenda tag')} characters |
+| \`cards[].tagAt\` | Optional. When the tag is written |
+| \`sweep\` | Optional. When the highlighter is pulled over the titles; left out, straight after the last card |
+
+${block(GUIDE3_AGENDA)}
+
+**\`recap\`.** The same cards, all there as the scene starts. Each is ticked on its cue, and its takeaway is written on it.
+
+| Field | Meaning |
+|---|---|
+| \`cards[].part\` | The part's id |
+| \`cards[].at\` | When the card is ticked |
+| \`cards[].takeaway\` | What to remember of the part, at most ${max(recapCard.takeaway, 'maxLength', 'a takeaway')} characters |
+| \`cards[].takeawayAt\` | Optional. When the takeaway is written, if not with the tick |
+
+## 15. Commands
 
 All of these are free except the one marked.
 
@@ -395,16 +777,24 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - Plain \`validate\` checks only \`content/storyboards\`.
 - \`stills\` prints each scene's frame range and step frames. With \`--sheet\` and no \`-f\` it draws a tile 12 frames after every cue.
 - The request for a take is sent once and never again. If it fails with a timeout, 408 or 5xx, the take may be charged all the same: run \`npm run yts -- credits\` before producing again.
-- \`upload\` and the publish job do not post a 3-minute Short yet: \`upload\` refuses one.
+- \`upload\` and the publish job do not post a 3-minute Short yet: \`upload\` refuses one. A Short handed over by hand goes into \`content/manual-posts.json\` with its \`spokenSha256\` from the run's \`report.json\`.
 
-## 12. Checklist
+## 16. Checklist
 
 - [ ] \`schemaVersion\` is 2 and \`format\` is \`"short3"\`; the file is in \`content/shorts3\`.
-- [ ] Scenes are in the template's order: hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro.
-- [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run.
-- [ ] The hook's first sentence is a question or names a failure.
-- [ ] The series' lines follow section 4: a hook whose first sentence is its question, in ${SHORT3_RULES.series.hookQuestionWords} words or fewer, and opens on nothing else; the channel's subscribe line; a next scene of ${SHORT3_RULES.series.nextChars.warning.min} to ${SHORT3_RULES.series.nextChars.warning.max} characters that ends on a question mark; an outro that starts "Next episode:" or "Next lesson:" and ends "Subscribe to ${GUIDE3_CHANNEL.spokenName} to follow the series."
-- [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}; the outro is spoken for ${minOutroSeconds} s or more.
+- [ ] Scenes are in the template's order: hook, the teach scenes with one subscribe scene among them, why, recap, next, outro. No agenda.
+- [ ] The hook is exactly one question of at most ${hookQuestionWords.warning} words that opens with "Can", then "${hookLine}"
+- [ ] The question is literally true, concrete, free of acronyms (but AI) and of the video's \`terms\`, and the video answers it; in a series it asks back the \`next\` question of the episode before, with no "last time".
+- [ ] The written hook line says the same question in ${writtenHookWords} words or fewer.
+- [ ] By 3 s both sides of the paradox are on the board; a step lands on "Want" and on "Here's".
+- [ ] No spoken plan, part number, "first part", "in this video", "to recap", or list read out by number.
+- [ ] The running example is anchored once, before any use, and travels the whole picture.
+- [ ] Every new word has a gloss of three to six words and is listed in \`terms\`; no sentence over ${sentenceWords} words.
+- [ ] Every \`teach\` scene names its part; parts are taught in order, each in one run, named like chapter labels.
+- [ ] The subscribe line starts ${clock(subscribeStart.min)} to ${clock(subscribeStart.max)}, right after the fix has been shown, and a re-hook question follows it.
+- [ ] A \`why\` scene asks the hook back; the \`recap\` answers it in three or four sentences over the story's picture, with no numbers.
+- [ ] The next scene is ${nextChars.warning.min} to ${nextChars.warning.max} characters and ends on a question mark; the outro starts "Next episode:" or "Next lesson:" and ends "Subscribe to ${spokenName} to follow the series."
+- [ ] ${narrationChars.min} to ${narrationChars.max} spoken characters; the outro is spoken for ${minOutroSeconds} s or more.
 - [ ] Every scene has a step at \`"@start"\` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a \`show\`.
 - [ ] Nothing the viewer must read is in the outro's picture.

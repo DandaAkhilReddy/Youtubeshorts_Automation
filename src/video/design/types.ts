@@ -392,6 +392,11 @@ export type SubscribeProps = {
   seed: number;
   /** It stays whole to the last frame of its window instead of going before it: the one a video ends on. */
   hold?: boolean;
+  /**
+   * False: it draws no hand of its own, and its bell and button fill the box between them. The channel's cast presses
+   * the button in its lane (src/video/cast), so the drawn hand would be a second one.
+   */
+  hand?: boolean;
 };
 
 /**
@@ -408,8 +413,8 @@ export type BackdropProps = {accent: string; frame?: {width: number; height: num
  * The rail of a lesson, filling `box` (`RAIL` in theme.ts): the channel's mark small at its top, the lesson's title
  * written large with a line under it that grows with the lesson (as a Short's title is underlined), the chapters as a
  * list (each with its number and title, the one being taught marked, those that are over ticked), under the title of
- * the chapter on the board its part line as its Short's header writes it under its own title (its progress marks,
- * and "2 · What MCP is" while that part is taught, its topic otherwise), and the channel's second mark low at its
+ * the chapter on the board its part line as its Short's header writes it under its own title (the title of the part
+ * being taught, "One plug for every app", and its topic otherwise), and the channel's second mark low at its
  * bottom. A design lays these out inside the box itself, as it lays out its header, and keeps every line at one size
  * whichever chapter or part is on: nothing on the rail moves or changes size as the lesson goes on, and nothing on it
  * is louder than the board beside it.

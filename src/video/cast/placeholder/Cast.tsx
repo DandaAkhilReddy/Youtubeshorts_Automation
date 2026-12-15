@@ -12,7 +12,7 @@ import type {Point} from '../../kit/geometry';
 import {shadowColor} from '../../theme';
 import {clamp} from '../motion';
 import type {CastState, Expression, HandShape} from '../types';
-import {LOOK, SHADOW, poseDoctor, posePlush, type ArmPose, type DoctorPose, type LegPose, type PlushArmPose, type PlushPose} from './rig';
+import {LOOK, SHADOW, pointHand, poseDoctor, posePlush, type ArmPose, type DoctorPose, type LegPose, type PlushArmPose, type PlushPose} from './rig';
 
 /** The characters' own colours. */
 export const PALETTE = {
@@ -35,14 +35,14 @@ export const PALETTE = {
   tongue: '#D27475',
   blush: '#E98F8A',
   links: ['#0B7A84', '#6A3BC2', '#BD5208', '#1D7A33'],
-  plush: '#C4602C',
-  plushTip: '#E38E52',
-  plushDark: '#8E421F',
-  plushLine: '#6E3218',
-  plushFace: '#B98563',
-  plushMuzzle: '#E2BE98',
-  plushMitt: '#D8A878',
-  stitch: '#5A2A12',
+  plush: '#C99A78',
+  plushTip: '#E3BE9E',
+  plushDark: '#9E7A62',
+  plushLine: '#7C5E4C',
+  plushFace: '#C9A486',
+  plushMuzzle: '#EAD2B8',
+  plushMitt: '#E0BE98',
+  stitch: '#5A3A2A',
 } as const;
 
 const f1 = (n: number): string => n.toFixed(1);
@@ -58,8 +58,12 @@ const Leg: React.FC<{leg: LegPose; k: number}> = ({leg, k}) => (
   </g>
 );
 
-/** A hand of a shape at the end of the forearm, its fingers along the forearm's direction. */
-const Hand: React.FC<{arm: ArmPose; k: number; side: 'L' | 'R'}> = ({arm, k, side}) => {
+/**
+ * A hand of a shape at the end of the forearm. A point is a fist with the index finger out, the thumb tucked over the
+ * curled fingers, the finger turned to what it aims at (`aim`): never an L, never horns. An open hand and a wave show
+ * the palm with the fingers apart.
+ */
+const Hand: React.FC<{arm: ArmPose; k: number; side: 'L' | 'R'; aim: Point | null}> = ({arm, k, side, aim}) => {
   const a = (arm.angle * Math.PI) / 180;
   const dir = {x: Math.sin(a), y: Math.cos(a)};
   const across = {x: -dir.y, y: dir.x};
@@ -70,15 +74,34 @@ const Hand: React.FC<{arm: ArmPose; k: number; side: 'L' | 'R'}> = ({arm, k, sid
     return `M${pt(from)} l${f1(Math.sin(r) * length)},${f1(Math.cos(r) * length)}`;
   };
   const shape: HandShape = arm.shape;
+  if (shape === 'point') {
+    // The fingertip is where the arm ends; the fist sits behind it on the finger's line.
+    const {tip, knuckle, fist, to} = pointHand(arm, k, aim);
+    // The thumb lies across the front of the fist, on the side away from the finger's bend.
+    const thumbFrom = {x: fist.x - to.y * out * 5 * k - to.x * 2 * k, y: fist.y + to.x * out * 5 * k - to.y * 2 * k};
+    return (
+      <g>
+        <circle cx={f1(fist.x)} cy={f1(fist.y)} r={f1(8.5 * k)} fill={PALETTE.face} stroke={PALETTE.line} strokeWidth={1.6} />
+        <path d={`M${pt(knuckle)} L${pt(tip)}`} stroke={PALETTE.line} strokeWidth={f1(7.4 * k)} strokeLinecap="round" />
+        <path d={`M${pt(knuckle)} L${pt(tip)}`} stroke={PALETTE.face} strokeWidth={f1(5 * k)} strokeLinecap="round" />
+        <path d={`M${pt(thumbFrom)} q${f1(to.x * 4 * k)},${f1(to.y * 4 * k)} ${f1(to.x * 7 * k + to.y * out * 3 * k)},${f1(to.y * 7 * k - to.x * out * 3 * k)}`} stroke={PALETTE.faceDeep} strokeWidth={f1(2.2 * k)} strokeLinecap="round" fill="none" />
+      </g>
+    );
+  }
   const radius = (shape === 'fist' || shape === 'grip' ? 8.5 : 9.5) * k;
   return (
     <g>
-      {shape === 'point' ? <path d={finger(palm, 0, 15 * k)} stroke={PALETTE.face} strokeWidth={5.5 * k} strokeLinecap="round" /> : null}
       {shape === 'open' || shape === 'wave' ? (
-        <path d={[-0.55, -0.18, 0.18, 0.55].map((spread) => finger(palm, spread, 12 * k)).join(' ')} stroke={PALETTE.face} strokeWidth={4.5 * k} strokeLinecap="round" fill="none" />
+        <path
+          d={[...[-0.5, -0.17, 0.17, 0.5].map((spread) => finger(palm, spread, 13 * k)), finger(palm, out * 1.25, 9 * k)].join(' ')}
+          stroke={PALETTE.face}
+          strokeWidth={f1(4.6 * k)}
+          strokeLinecap="round"
+          fill="none"
+        />
       ) : null}
-      {shape === 'thumbsUp' ? <path d={`M${pt({x: palm.x + across.x * 2 * k, y: palm.y + across.y * 2 * k})} l0,${f1(-15 * k)}`} stroke={PALETTE.face} strokeWidth={6 * k} strokeLinecap="round" /> : null}
-      <circle cx={palm.x} cy={palm.y} r={radius} fill={PALETTE.face} stroke={PALETTE.line} strokeWidth={1.6} />
+      {shape === 'thumbsUp' ? <path d={`M${pt({x: palm.x + across.x * 2 * k, y: palm.y + across.y * 2 * k})} l0,${f1(-15 * k)}`} stroke={PALETTE.face} strokeWidth={f1(6 * k)} strokeLinecap="round" /> : null}
+      <circle cx={f1(palm.x)} cy={f1(palm.y)} r={f1(radius)} fill={PALETTE.face} stroke={PALETTE.line} strokeWidth={1.6} />
       {shape === 'grip' || shape === 'fist' || shape === 'thumbsUp' ? (
         <path d={`M${pt({x: palm.x - out * 4 * k, y: palm.y - 3 * k})} q${f1(out * 4 * k)},${f1(3 * k)} ${f1(out * 8 * k)},0`} stroke={PALETTE.faceDeep} strokeWidth={1.5} fill="none" />
       ) : null}
@@ -86,13 +109,13 @@ const Hand: React.FC<{arm: ArmPose; k: number; side: 'L' | 'R'}> = ({arm, k, sid
   );
 };
 
-const Arm: React.FC<{arm: ArmPose; k: number; side: 'L' | 'R'}> = ({arm, k, side}) => (
+const Arm: React.FC<{arm: ArmPose; k: number; side: 'L' | 'R'; aim: Point | null; hand?: boolean}> = ({arm, k, side, aim, hand = true}) => (
   <g>
     {/* The sleeve, rolled up twice above the wrist: the coat is too big for him. */}
     <path d={`M${pt(arm.shoulder)} L${pt(arm.elbow)} L${pt(arm.wrist)}`} fill="none" stroke={PALETTE.coatLine} strokeWidth={21 * k} strokeLinecap="round" strokeLinejoin="round" />
     <path d={`M${pt(arm.shoulder)} L${pt(arm.elbow)} L${pt(arm.wrist)}`} fill="none" stroke={PALETTE.coat} strokeWidth={18 * k} strokeLinecap="round" strokeLinejoin="round" />
     <circle cx={arm.wrist.x} cy={arm.wrist.y} r={10 * k} fill={PALETTE.coatShade} stroke={PALETTE.coatLine} strokeWidth={1.4} />
-    <Hand arm={arm} k={k} side={side} />
+    {hand ? <Hand arm={arm} k={k} side={side} aim={aim} /> : null}
   </g>
 );
 
@@ -145,26 +168,43 @@ function brows(state: CastState): {lift: number; inner: number; tilt: number} {
   return {lift, inner, tilt};
 }
 
+/** Where the mouth's top lip sits, under the nose. */
+const mouthCentre = (faceAt: Point, k: number): Point => ({x: faceAt.x, y: faceAt.y + 14 * k});
+
 const Mouth: React.FC<{at: Point; k: number; state: CastState}> = ({at, k, state}) => {
-  const {shape, open} = state.doctor.face.mouth;
+  const {shape} = state.doctor.face.mouth;
   const e = state.doctor.face.expression;
   const smile = clamp(w(e, 'happy') + w(e, 'proud') + w(e, 'joy') + 0.25 * w(e, 'curious') - 0.8 * w(e, 'worried'), -0.8, 1.2);
-  if (shape === 'closed' || (shape !== 'smile' && open < 0.08)) {
-    const curve = 4 * k * smile;
-    return <path d={`M${f1(at.x - 9 * k)},${f1(at.y)} Q${f1(at.x)},${f1(at.y + curve)} ${f1(at.x + 9 * k)},${f1(at.y)}`} fill="none" stroke={PALETTE.mouth} strokeWidth={2.6 * k} strokeLinecap="round" />;
+  const opening = mouthOpening(state.doctor.face.mouth, k);
+  if (opening === null) {
+    if (shape === 'smile') {
+      return <path d={`M${f1(at.x - 12 * k)},${f1(at.y - 2 * k)} Q${f1(at.x)},${f1(at.y + 9 * k)} ${f1(at.x + 12 * k)},${f1(at.y - 2 * k)}`} fill="none" stroke={PALETTE.mouth} strokeWidth={f1(3 * k)} strokeLinecap="round" />;
+    }
+    const curve = 5 * k * smile;
+    return <path d={`M${f1(at.x - 10 * k)},${f1(at.y)} Q${f1(at.x)},${f1(at.y + curve)} ${f1(at.x + 10 * k)},${f1(at.y)}`} fill="none" stroke={PALETTE.mouth} strokeWidth={f1(2.8 * k)} strokeLinecap="round" />;
   }
-  if (shape === 'smile') {
-    return <path d={`M${f1(at.x - 11 * k)},${f1(at.y - 2 * k)} Q${f1(at.x)},${f1(at.y + 8 * k)} ${f1(at.x + 11 * k)},${f1(at.y - 2 * k)}`} fill="none" stroke={PALETTE.mouth} strokeWidth={2.8 * k} strokeLinecap="round" />;
-  }
-  const size = {half: [9, 3 + 8 * open], open: [11, 4 + 12 * open], oo: [6, 4 + 8 * open], ee: [13, 2.2 + 5 * open]}[shape];
-  const [rx, ry] = size.map((value) => value * k) as [number, number];
+  // The jaw drops: the opening hangs from the top lip, a little above it and mostly below.
+  const {w: width, h: height} = opening;
+  const cy = at.y + 0.2 * height;
   return (
     <g>
-      <ellipse cx={at.x} cy={at.y + ry * 0.35} rx={rx} ry={ry} fill={PALETTE.mouth} />
-      {ry > 5 * k ? <ellipse cx={at.x} cy={at.y + ry * 0.35 + ry * 0.45} rx={rx * 0.55} ry={ry * 0.38} fill={PALETTE.tongue} /> : null}
+      <ellipse cx={f1(at.x)} cy={f1(cy)} rx={f1(width / 2)} ry={f1(height / 2)} fill={PALETTE.mouth} />
+      {height > 9 * k ? <ellipse cx={f1(at.x)} cy={f1(cy + height * 0.24)} rx={f1(width * 0.3)} ry={f1(height * 0.2)} fill={PALETTE.tongue} /> : null}
     </g>
   );
 };
+
+/**
+ * How large the open mouth is drawn, in px, for its shape and opening at scale `k`, or null when it is drawn closed.
+ * At the size the engine draws him an opening of 0.3 shows about 10 px and one of 0.5 at least 18 px.
+ */
+export function mouthOpening(mouth: {shape: string; open: number}, k: number): {w: number; h: number} | null {
+  if (mouth.shape === 'closed' || mouth.shape === 'smile' || mouth.open < 0.08) return null;
+  const open = mouth.open;
+  const size: Record<string, [number, number]> = {half: [22, 4 + 30 * open], open: [26, 5 + 34 * open], oo: [15, 6 + 26 * open], ee: [30, 4 + 28 * open]};
+  const [width, height] = size[mouth.shape] ?? size.half!;
+  return {w: width * k, h: height * k};
+}
 
 /** An eye: dark and round with a catchlight, looking where it is told; the lid comes down only in a blink. */
 const Eye: React.FC<{at: Point; k: number; look: Point; blink: number}> = ({at, k, look, blink}) => {
@@ -195,7 +235,7 @@ const Head: React.FC<{pose: DoctorPose; state: CastState}> = ({pose, state}) => 
   const d = state.doctor;
   const {head} = pose;
   const r = LOOK.head.r * k;
-  const turn = clamp(d.head.turn + 0.4 * d.facing, -0.75, 0.75);
+  const turn = clamp(d.head.turn + d.facing, -0.75, 0.75);
   const nod = d.head.nod;
   // The face sits low in the head and moves with its turn and nod; the far ear shrinks as he turns.
   const faceAt = {x: head.x + turn * 16 * k, y: head.y + 11 * k + nod * 0.5 * k};
@@ -208,10 +248,10 @@ const Head: React.FC<{pose: DoctorPose; state: CastState}> = ({pose, state}) => 
   const browAt = (side: 'L' | 'R'): string => {
     const eye = eyes[side];
     const out = side === 'R' ? 1 : -1;
-    const lift = (brow.lift + (side === 'R' ? brow.tilt : 0)) * 5.5 * k;
-    const y = eye.y - 16 * k - lift;
-    const innerY = y - brow.inner * 4.5 * k;
-    const outerY = y + brow.inner * 2.5 * k;
+    const lift = (brow.lift + (side === 'R' ? brow.tilt : 0)) * 7.5 * k;
+    const y = eye.y - 17 * k - lift;
+    const innerY = y - brow.inner * 6 * k;
+    const outerY = y + brow.inner * 3 * k;
     return `M${f1(eye.x - out * 2 * k)},${f1(innerY)} Q${f1(eye.x + out * 5 * k)},${f1(Math.min(innerY, outerY) - 3 * k)} ${f1(eye.x + out * 10 * k)},${f1(outerY)}`;
   };
   const happy = w(d.face.expression, 'happy') + w(d.face.expression, 'joy') + w(d.face.expression, 'proud');
@@ -234,7 +274,7 @@ const Head: React.FC<{pose: DoctorPose; state: CastState}> = ({pose, state}) => 
       <path d={`${tuft(-12, -4)} ${tuft(0, 1)} ${tuft(11, 5)}`} fill={PALETTE.fur} stroke={PALETTE.line} strokeWidth={1.8} strokeLinejoin="round" />
       {/* The fur round his face. */}
       <circle cx={head.x} cy={head.y} r={r} fill={PALETTE.fur} stroke={PALETTE.line} strokeWidth={2} />
-      <ellipse cx={faceAt.x} cy={faceAt.y} rx={39 * k} ry={35 * k} fill={PALETTE.face} stroke={PALETTE.faceDeep} strokeWidth={1.4} />
+      <ellipse cx={faceAt.x} cy={faceAt.y} rx={44 * k} ry={41 * k} fill={PALETTE.face} stroke={PALETTE.faceDeep} strokeWidth={1.4} />
       {happy > 0.4 ? (
         <g opacity={clamp((happy - 0.4) * 1.2, 0, 0.55)}>
           <ellipse cx={faceAt.x - 25 * k} cy={faceAt.y + 9 * k} rx={6.5 * k} ry={4.2 * k} fill={PALETTE.blush} />
@@ -243,11 +283,11 @@ const Head: React.FC<{pose: DoctorPose; state: CastState}> = ({pose, state}) => 
       ) : null}
       <Eye at={eyes.L} k={k} look={look} blink={blink} />
       <Eye at={eyes.R} k={k} look={look} blink={blink} />
-      <path d={browAt('L')} fill="none" stroke={PALETTE.furDark} strokeWidth={4 * k} strokeLinecap="round" />
-      <path d={browAt('R')} fill="none" stroke={PALETTE.furDark} strokeWidth={4 * k} strokeLinecap="round" />
-      <circle cx={faceAt.x - 3 * k} cy={faceAt.y + 5 * k} r={1.6 * k} fill={PALETTE.line} />
-      <circle cx={faceAt.x + 3 * k} cy={faceAt.y + 5 * k} r={1.6 * k} fill={PALETTE.line} />
-      <Mouth at={{x: faceAt.x, y: faceAt.y + 18 * k}} k={k} state={state} />
+      <path d={browAt('L')} fill="none" stroke={PALETTE.furDark} strokeWidth={f1(6 * k)} strokeLinecap="round" />
+      <path d={browAt('R')} fill="none" stroke={PALETTE.furDark} strokeWidth={f1(6 * k)} strokeLinecap="round" />
+      <circle cx={f1(faceAt.x - 3 * k)} cy={f1(faceAt.y + 3 * k)} r={f1(1.6 * k)} fill={PALETTE.line} />
+      <circle cx={f1(faceAt.x + 3 * k)} cy={f1(faceAt.y + 3 * k)} r={f1(1.6 * k)} fill={PALETTE.line} />
+      <Mouth at={mouthCentre(faceAt, k)} k={k} state={state} />
     </g>
   );
 };
@@ -372,11 +412,14 @@ export const PlaceholderCast: React.FC<{state: CastState}> = ({state}) => {
       <Leg leg={doctor.legs.L} k={k} />
       <Leg leg={doctor.legs.R} k={k} />
       <Body pose={doctor} state={state} />
+      {/* An arm raised high beside his head passes behind it: it never crosses his face. */}
+      {(['L', 'R'] as const).map((side) => (state.doctor.arms[side].z === 'back' ? <Arm key={`back-${side}`} arm={doctor.arms[side]} k={k} side={side} aim={state.doctor.arms[side].aim} hand={false} /> : null))}
       <Head pose={doctor} state={state} />
+      {/* Its hand, clear of his head, in front of it. */}
+      {(['L', 'R'] as const).map((side) => (state.doctor.arms[side].z === 'back' ? <Hand key={`hand-${side}`} arm={doctor.arms[side]} k={k} side={side} aim={state.doctor.arms[side].aim} /> : null))}
       {/* A held plush arm sits between his body and his near arm. */}
       {hug ? null : nearPlushArm}
-      <Arm arm={doctor.arms.L} k={k} side="L" />
-      <Arm arm={doctor.arms.R} k={k} side="R" />
+      {(['L', 'R'] as const).map((side) => (state.doctor.arms[side].z === 'back' ? null : <Arm key={`front-${side}`} arm={doctor.arms[side]} k={k} side={side} aim={state.doctor.arms[side].aim} />))}
       {/* In the hug only the plush's mitt shows, at his far side. */}
       {hug ? <ellipse cx={plush.arms.R.mitt.x} cy={plush.arms.R.mitt.y} rx={16 * q} ry={13 * q} fill={PALETTE.plushMitt} stroke={PALETTE.plushLine} strokeWidth={1.8} /> : null}
     </g>

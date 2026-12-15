@@ -383,6 +383,16 @@ describe('a lesson without a voice, or of other topics', () => {
     expect(report.chapters[1]!.storyboard).toBe(file);
   });
 
+  it('can be made of Shorts on the template of 14 December, with a why scene and no agenda', async () => {
+    const {stages, handed} = stagesFor();
+    const file = path.join(ROOT, 'tests', 'fixtures', 'shorts3', 'the-template.json');
+    const result = await made('silent', stages, {topics: [file, 'load-balancing']});
+    expect(result.plan.chapters.map((chapter) => chapter.topicId)).toEqual(['what-is-mcp', 'load-balancing']);
+    const why = fixture('the-template').scenes.find((scene) => scene.role === 'why')!.id;
+    expect(result.plan.chapters[0]!.kept).toContain(why);
+    expect(handed.render[0]!.chapters[0]!.video.scenes.some((scene) => scene.role === 'why')).toBe(true);
+  });
+
   it('names no command that records a chapter made from a storyboard file, which no command records', async () => {
     const {stages, calls} = stagesFor();
     // A file of the same topic as a storyboard of content/shorts3: making that Short would record the other file.

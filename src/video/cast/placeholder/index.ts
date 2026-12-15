@@ -5,7 +5,7 @@
  */
 import type {Box} from '../../kit/geometry';
 import type {CastDesign, CastState} from '../types';
-import {PlaceholderCast} from './Cast';
+import {PlaceholderCast, mouthOpening} from './Cast';
 import {RIG, reachOf} from './rig';
 
 /** The box both figures' ink reaches. */
@@ -18,4 +18,7 @@ const reach = (state: CastState): Box => {
   return {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top};
 };
 
-export const placeholder: CastDesign = {id: 'placeholder', rig: RIG, Cast: PlaceholderCast, reach, reachOf};
+/** The doctor's mouth as drawn: its opening in px, none when closed. */
+const mouthOf = (state: CastState): {w: number; h: number} => mouthOpening(state.doctor.face.mouth, state.doctor.scale) ?? {w: 0, h: 0};
+
+export const placeholder: CastDesign = {id: 'placeholder', rig: RIG, Cast: PlaceholderCast, reach, reachOf, mouthOf};

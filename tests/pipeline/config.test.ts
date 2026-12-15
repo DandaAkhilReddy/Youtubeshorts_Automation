@@ -39,29 +39,32 @@ describe('brand.template', () => {
   });
 });
 
-describe('brand.spokenName and brand.subscribeLine', () => {
-  const OWNERS = {spokenName: 'Doctor Agent Chains', subscribeLine: 'If this is helping, tap subscribe.'};
+describe('brand.spokenName, brand.hookLine and brand.subscribeLine', () => {
+  const OWNERS = {spokenName: 'Doctor Agent Chains', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.'};
   const withoutThem = (): Config => {
-    const {spokenName: _spokenName, subscribeLine: _subscribeLine, ...brand} = shipped.brand;
+    const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, ...brand} = shipped.brand;
     return configSchema.parse({...shipped, brand});
   };
 
-  it("are the channel's name as the voice says it and its subscribe line, as the owner chose them", () => {
+  it("are the channel's name as the voice says it, its hook line and its subscribe line, as the owner chose them", () => {
     expect(spokenBrandOf(shipped)).toEqual(OWNERS);
   });
 
-  it('are optional: a config without them loads, and has neither', () => {
+  it('are optional: a config without them loads, and has none', () => {
     const config = withoutThem();
     expect(config.brand.spokenName).toBeUndefined();
+    expect(config.brand.hookLine).toBeUndefined();
     expect(config.brand.subscribeLine).toBeUndefined();
     expect(JSON.parse(JSON.stringify(spokenBrandOf(config)))).toEqual({});
-    // Either one alone is a setting of its own.
-    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, subscribeLine: OWNERS.subscribeLine}}))).toEqual({spokenName: undefined, subscribeLine: OWNERS.subscribeLine});
+    // Each one alone is a setting of its own.
+    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, subscribeLine: OWNERS.subscribeLine}}))).toEqual({spokenName: undefined, hookLine: undefined, subscribeLine: OWNERS.subscribeLine});
+    expect(spokenBrandOf(configSchema.parse({...config, brand: {...config.brand, hookLine: OWNERS.hookLine}}))).toEqual({spokenName: undefined, hookLine: OWNERS.hookLine, subscribeLine: undefined});
   });
 
   it('are not drawn: the brand the renderer is handed is the same with them and without them', () => {
     const drawn = brandFor(shipped, 'en');
     expect(drawn).not.toHaveProperty('spokenName');
+    expect(drawn).not.toHaveProperty('hookLine');
     expect(drawn).not.toHaveProperty('subscribeLine');
     expect(drawn).toEqual(brandFor(withoutThem(), 'en'));
     expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'handle']);
@@ -76,6 +79,14 @@ describe('brand.spokenName and brand.subscribeLine', () => {
       'brand.spokenName: the channel\'s name as the voice says it is words, one space between them, with no full stop to misread: "Doctor Agent Chains", not "Dr.AgentChains"',
     ]);
     expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, subscribeLine: ''}}).success).toBe(false);
+  });
+
+  it('take a hook line as they take the subscribe line: some words, at most 80 characters', () => {
+    const lined = (hookLine: string): boolean => configSchema.safeParse({...shipped, brand: {...shipped.brand, hookLine}}).success;
+    expect(lined(OWNERS.hookLine)).toBe(true);
+    expect(lined('x'.repeat(80))).toBe(true);
+    expect(lined('')).toBe(false);
+    expect(lined('x'.repeat(81))).toBe(false);
   });
 });
 

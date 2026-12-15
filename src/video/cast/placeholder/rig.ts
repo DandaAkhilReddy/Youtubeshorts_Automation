@@ -18,7 +18,8 @@ export const RIG: CastRig = {
     width: 136,
     shoulder: {L: {x: -38, y: -80}, R: {x: 38, y: -80}},
     eyes: {x: 0, y: -134},
-    head: {x: 0, y: -136, r: 55},
+    // The head and its ears as one circle: a raised hand stays outside it, beside the head, never over the face.
+    head: {x: 0, y: -136, r: 63},
     arm: {upper: 42, fore: 38, hand: 16},
     leg: {thigh: 50, shin: 45, ankle: 10},
     stance: 30,
@@ -101,6 +102,22 @@ function armPose(side: Side, shoulder: Point, arm: ArmState, scale: number): Arm
   ]) as [Point, Point, Point];
   const wrist = {x: lerp(elbow.x, tip.x, RIG.doctor.arm.fore / (RIG.doctor.arm.fore + RIG.doctor.arm.hand)), y: lerp(elbow.y, tip.y, RIG.doctor.arm.fore / (RIG.doctor.arm.fore + RIG.doctor.arm.hand))};
   return {shoulder: s, elbow, wrist, tip, shape: arm.shape, angle: fore};
+}
+
+/** The direction a pointing finger takes: from its tip (the end of the arm, where the engine sends it) toward what it aims at, else along the forearm. */
+export function pointFinger(arm: ArmPose, k: number, aim: Point | null): Point {
+  const a = (arm.angle * Math.PI) / 180;
+  const along = {x: Math.sin(a), y: Math.cos(a)};
+  if (!aim) return along;
+  const d = Math.hypot(aim.x - arm.tip.x, aim.y - arm.tip.y);
+  return d > 1 ? {x: (aim.x - arm.tip.x) / d, y: (aim.y - arm.tip.y) / d} : along;
+}
+
+/** A pointing hand: the fingertip where the arm ends, the knuckle and the fist behind it along the finger's line. */
+export function pointHand(arm: ArmPose, k: number, aim: Point | null): {tip: Point; knuckle: Point; fist: Point; to: Point} {
+  const to = pointFinger(arm, k, aim);
+  const knuckle = {x: arm.tip.x - to.x * 15 * k, y: arm.tip.y - to.y * 15 * k};
+  return {tip: arm.tip, knuckle, fist: {x: knuckle.x - to.x * 5 * k, y: knuckle.y - to.y * 5 * k}, to};
 }
 
 /** A leg from the hip to its sole, the knee bending forward (toward the facing) and a little out. */
@@ -205,6 +222,7 @@ export function reachOf(state: CastState): {doctor: Box; plush: Box} {
     ...(['L', 'R'] as const).flatMap((side): Array<[Point, number, number?]> => [
       [d.arms[side].elbow, 10 * k],
       [d.arms[side].tip, 13 * k],
+      ...(state.doctor.arms[side].shape === 'point' ? [[pointHand(d.arms[side], k, state.doctor.arms[side].aim).fist, 11 * k] as [Point, number]] : []),
       [d.legs[side].knee, 10 * k],
       [{x: d.legs[side].sole.x, y: d.legs[side].sole.y - 5}, 16 * k, 6],
     ]),

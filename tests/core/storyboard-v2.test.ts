@@ -72,8 +72,8 @@ describe('the schema of version 2', () => {
     expect(ok({...board, scenes: board.scenes.slice(0, 7)})).toBe(false);
   });
 
-  it('gives every scene one of the seven roles, and takes no other format', () => {
-    expect(SCENE_ROLES).toEqual(['hook', 'agenda', 'teach', 'subscribe', 'recap', 'next', 'outro']);
+  it('gives every scene one of the eight roles, and takes no other format', () => {
+    expect(SCENE_ROLES).toEqual(['hook', 'agenda', 'teach', 'subscribe', 'why', 'recap', 'next', 'outro']);
     const board = fixture();
     const withScene = (scene: unknown) => ({...board, scenes: [scene, ...board.scenes.slice(1)]});
     const {role: _role, ...noRole} = board.scenes[0]!;
@@ -81,6 +81,21 @@ describe('the schema of version 2', () => {
     expect(storyboardV2Schema.safeParse(withScene({...board.scenes[0]!, role: 'intro'})).success).toBe(false);
     expect(storyboardV2Schema.safeParse({...board, format: 'short59'}).success).toBe(false);
     expect(storyboardV2Schema.safeParse({...board, format: 'lesson'}).success).toBe(false);
+  });
+
+  it('takes the words a video teaches as its terms: up to ten, each up to 24 characters, and none at all', () => {
+    const ok = (terms: unknown): boolean => storyboardV2Schema.safeParse({...fixture(), terms}).success;
+    expect(fixture().terms).toBeUndefined();
+    expect(ok(['load balancer', 'health check', 'round robin'])).toBe(true);
+    expect(ok([])).toBe(true);
+    expect(ok(Array.from({length: 10}, (_, index) => `term ${index}`))).toBe(true);
+    expect(ok(Array.from({length: 11}, (_, index) => `term ${index}`))).toBe(false);
+    expect(ok(['x'.repeat(24)])).toBe(true);
+    expect(ok(['x'.repeat(25)])).toBe(false);
+    expect(ok([''])).toBe(false);
+    expect(ok('server')).toBe(false);
+    // A 59-second storyboard has none.
+    expect(storyboardSchema.safeParse({...storyboardSchema.parse(v1()), terms: ['server']}).success).toBe(false);
   });
 });
 
@@ -135,14 +150,14 @@ describe('validating a storyboard as a format', () => {
 describe('the order of the roles', () => {
   const roleErrors = (board: StoryboardV2): string[] => errors(checkStoryboard(board)).filter((issue) => /^scenes(\[\d+\]\.role)?$/.test(issue.path)).map((issue) => `${issue.path}: ${issue.message}`);
 
-  it('wants the hook first, the agenda second, and recap, next and outro to close, in that order', () => {
+  it('wants the hook first, and recap, next and outro to close, in that order', () => {
     expect(roleErrors(fixture())).toEqual([]);
     const swapped = changed((board) => {
       [board.scenes[0], board.scenes[1]] = [board.scenes[1]!, board.scenes[0]!];
     });
     expect(roleErrors(swapped)).toEqual([
-      expect.stringMatching(/^scenes\[0\]\.role: the first scene of a 3-minute Short is its hook, not a "agenda" scene\. The order is: hook, agenda, the teach scenes with one subscribe scene among them, recap, next, outro\.$/),
-      expect.stringMatching(/^scenes\[1\]\.role: the second scene of a 3-minute Short is its agenda, not a "hook" scene\./),
+      expect.stringMatching(/^scenes\[0\]\.role: the first scene of a 3-minute Short is its hook, not a "agenda" scene\. The order is: hook, the teach scenes with one subscribe scene among them, why, recap, next, outro\.$/),
+      expect.stringMatching(/^scenes\[1\]\.role: a "hook" scene cannot come here: after the hook there are only teach scenes and the one subscribe scene, then the why scene right before the recap\./),
     ]);
     const closing = changed((board) => {
       const last = board.scenes.length - 1;
@@ -159,12 +174,46 @@ describe('the order of the roles', () => {
     expect(roleErrors(noNext)).toEqual([expect.stringMatching(/^scenes\[11\]\.role: the scene before the last of a 3-minute Short is its next, not a "teach" scene\./)]);
   });
 
-  it('wants only teach scenes and the one subscribe scene between the agenda and the recap', () => {
+  it('wants only teach scenes and the one subscribe scene between the hook and the recap, and the why scene right before the recap', () => {
     const second = changed((board) => {
       board.scenes[6]!.role = 'recap';
       delete board.scenes[6]!.part;
     });
-    expect(roleErrors(second)).toEqual([expect.stringMatching(/^scenes\[6\]\.role: a "recap" scene cannot come here: between the agenda and the recap there are only teach scenes and the one subscribe scene\./)]);
+    expect(roleErrors(second)).toEqual([expect.stringMatching(/^scenes\[6\]\.role: a "recap" scene cannot come here: after the hook there are only teach scenes and the one subscribe scene, then the why scene right before the recap\./)]);
+    // The why scene asks the hook back right before the recap answers it, and nowhere else.
+    const why = changed((board) => {
+      board.scenes[9]!.role = 'why';
+      delete board.scenes[9]!.part;
+    });
+    expect(roleErrors(why)).toEqual([]);
+    const early = changed((board) => {
+      board.scenes[8]!.role = 'why';
+      delete board.scenes[8]!.part;
+    });
+    expect(roleErrors(early)).toEqual([
+      "scenes[8].role: the why scene comes right before the recap: it asks the hook's question back, and the recap answers it. The order is: hook, the teach scenes with one subscribe scene among them, why, recap, next, outro.",
+    ]);
+    // Nor does a why scene belong to a part.
+    const inPart = changed((board) => {
+      board.scenes[9]!.role = 'why';
+    });
+    expect(errors(checkStoryboard(inPart)).map((issue) => `${issue.path}: ${issue.message}`)).toContain(
+      'scenes[9].part: a "why" scene belongs to no part: only teach scenes name one, and the subscribe scene when it keeps the picture of a part.',
+    );
+  });
+
+  it('takes a storyboard without an agenda, and an agenda as the second scene only, as the storyboards made before it was dropped have it', () => {
+    const without = changed((board) => {
+      board.scenes.splice(1, 1);
+    });
+    expect(without.scenes.map((scene) => scene.role)).toEqual(['hook', 'teach', 'teach', 'subscribe', 'teach', 'teach', 'teach', 'teach', 'teach', 'recap', 'next', 'outro']);
+    expect(roleErrors(without)).toEqual([]);
+    const later = changed((board) => {
+      [board.scenes[1], board.scenes[2]] = [board.scenes[2]!, board.scenes[1]!];
+    });
+    expect(roleErrors(later)).toEqual([
+      'scenes[2].role: an agenda scene can only be the second scene, right after the hook, as in the storyboards made before it was dropped. The order is: hook, the teach scenes with one subscribe scene among them, why, recap, next, outro.',
+    ]);
   });
 
   it('wants exactly one subscribe scene', () => {
