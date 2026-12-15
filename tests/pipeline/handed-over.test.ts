@@ -15,7 +15,7 @@ import type {SpokenBrand} from '../../src/core/brand';
 import {parseNarration} from '../../src/core/narration';
 import {storyboardV2Schema, type SceneRole, type StoryboardV2} from '../../src/core/storyboard';
 import {validateStoryboard} from '../../src/core/validate';
-import {channelComesNext, channelTempo, inspectStoryboard, spokenFingerprint, voicedNarrations} from '../../src/pipeline/inspect';
+import {channelComesNext, channelTempo, inspectStoryboard, spokenFingerprint} from '../../src/pipeline/inspect';
 import {handedOverSpoken, loadManualPosts} from '../../src/pipeline/topics';
 import {lintStoryboard} from '../../src/video/lint';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
@@ -143,8 +143,11 @@ describe('video 1, remade on the template of 14 December', () => {
 describe('video 1, its ending remade to lead into video 2', () => {
   const NEXT = 'Order forty two came back in two seconds. Where did those seconds go?';
   const OUTRO = "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
+  /** The stage the channel's cast leaves the picture where it is drawn, 656 px tall (`STAGE_WITH_CAST` on the cast branch): video 1 lays out on it too. */
+  const CAST_STAGE = {...STAGE, height: 656};
   const raw = (): unknown => JSON.parse(fs.readFileSync(VIDEO_1, 'utf8'));
   const video1 = (): StoryboardV2 => parse(VIDEO_1);
+  const sceneOf = (board: StoryboardV2, role: SceneRole) => board.scenes.find((scene) => scene.role === role)!;
   const pathOf = (board: StoryboardV2, role: SceneRole): string => `scenes[${board.scenes.findIndex((scene) => scene.role === role)}].narration.en`;
   /** What validating video 1 finds, held to the series at a pace, as the first episode and with what the plan has next. */
   const validated = (input: unknown, pace: number) => validateStoryboard(input, {format: 'short3', pace: () => pace, series: SERIES, previousNext: () => undefined, comesNext: channelComesNext()});
@@ -158,22 +161,69 @@ describe('video 1, its ending remade to lead into video 2', () => {
     expect(scenes.map((scene) => `${scene.id} ${scene.role}`)).toEqual(before.map((scene) => `${scene.id} ${scene.role}`));
     const changed = scenes.filter((scene, index) => JSON.stringify(scene) !== JSON.stringify(before[index])).map((scene) => scene.role);
     expect(changed).toEqual(['next', 'outro']);
+    // The outro changed only its words: under the full subscribe card it keeps the picture of 14 December.
+    expect(scenes.at(-1)!.visual).toEqual(before.at(-1)!.visual);
     expect(sceneSays(video1(), 'next')).toBe(NEXT);
     expect(sceneSays(video1(), 'outro')).toBe(OUTRO);
-    // Spoken, it names the channel as it is named now, and never as it was.
+    // It names the channel as it is named now, and never as it was: spoken, and in its labels, notes and YouTube text.
     expect(scenes.map((scene) => scene.narration.en).join(' ')).not.toMatch(OLD_NAME);
+    expect(JSON.stringify([rest, scenes.map(({narration: _narration, ...scene}) => scene)])).not.toMatch(OLD_NAME);
   });
 
-  it('is a new narration: no post in content/manual-posts.json records the words it says', () => {
+  it('asks where the seconds went over You, the Chat App and the MCP Server, one under the other, and draws nothing to read under the full subscribe card', () => {
+    const board = video1();
+    // find_order 42 goes down to the server, "shipped" comes back up to You, a count on You runs to 2000 ms, and the
+    // three boxes dim under the question.
+    expect(sceneOf(board, 'next').visual).toEqual({
+      type: 'diagram',
+      rows: [['you'], ['chat'], ['srv']],
+      nodes: [
+        {id: 'you', kind: 'user', label: 'You', sub: 'shop owner'},
+        {id: 'chat', kind: 'client', label: 'Chat App', sub: 'model inside'},
+        {id: 'srv', kind: 'mcp', label: 'MCP Server'},
+      ],
+      edges: [
+        {from: 'you', to: 'chat', both: true},
+        {from: 'chat', to: 'srv', both: true},
+      ],
+      steps: [
+        {at: '@start', do: 'show', ids: ['you>chat', 'chat>srv']},
+        {at: 'order', do: 'send', path: ['chat', 'srv'], label: 'find_order 42', color: 'amber'},
+        {at: 'order', do: 'count', id: 'you', from: 0, to: 2000, unit: 'ms', color: 'amber'},
+        {at: 'back', do: 'send', path: ['srv', 'chat', 'you'], label: 'shipped', color: 'amber', outcome: 'ok'},
+        {at: 'go', do: 'dim', ids: ['you', 'chat', 'srv']},
+        {at: 'go', do: 'note', text: 'Where did the time go?', color: 'slate'},
+      ],
+      build: true,
+    });
+    // As the template's model does, the outro opens on its marker, and the step on it clears a picture whose boxes are
+    // hidden and joined by nothing.
+    const outro = sceneOf(board, 'outro');
+    expect(outro.narration.en).toBe(`{next}${OUTRO}`);
+    expect(outro.visual).toEqual({
+      type: 'diagram',
+      rows: [['chat'], ['srv']],
+      nodes: [
+        {id: 'chat', kind: 'client', label: 'Chat App', hidden: true},
+        {id: 'srv', kind: 'mcp', label: 'MCP Server', hidden: true},
+      ],
+      edges: [],
+      steps: [{at: 'next', do: 'clear'}],
+    });
+  });
+
+  it('is a new narration: neither post of video 1 handed over before its ending was remade, on 13 or on 14 December, records the words it says', () => {
     const spoken = spokenFingerprint(video1(), 'en')!;
-    const posts = loadManualPosts();
-    expect(posts.filter((post) => post.spokenSha256 !== undefined)).not.toHaveLength(0);
-    expect(posts.map((post) => post.spokenSha256)).not.toContain(spoken);
-    expect(handedOverSpoken(posts, 'what-is-mcp', 'en', spoken)).toBeUndefined();
-    expect(voicedNarrations()(video1(), 'en')).toBe(false);
+    // Its own post, once it is recorded and handed over, comes beside these two, as the second came beside the first.
+    const before = loadManualPosts().filter((post) => post.topicId === 'what-is-mcp' && post.format === 'short3' && post.date <= '2026-12-14');
+    expect(before.map((post) => [post.date, post.spokenSha256])).toEqual([
+      ['2026-12-13', spokenFingerprint(read('what-is-mcp'), 'en')],
+      ['2026-12-14', spokenFingerprint(parse(REMADE), 'en')],
+    ]);
+    expect(before.map((post) => post.spokenSha256)).not.toContain(spoken);
   });
 
-  it("passes every rule of the series with no finding at all, at the rate of English and at the owner's pace, as the first episode and with what the plan has next, and lays out with nothing to say", () => {
+  it("passes every rule of the series with no finding at all, at the rate of English and at the owner's pace, as the first episode and with what the plan has next, and lays out with nothing to say, on a stage as short as the cast's too", () => {
     // The first video of the MCP day: no episode before it, and the day's next video after it.
     expect(channelComesNext()(video1())).toEqual({kind: 'video'});
     for (const pace of [1, PACE]) {
@@ -183,7 +233,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
       const board = result.storyboard!;
       for (const tempo of [undefined, channelTempo(board)]) {
         const at = `pace ${pace}, ${tempo ? "the channel's tempo" : 'the steady tempo'}`;
-        expect(lintStoryboard(board, {stage: STAGE, pace: () => pace, ...(tempo ? {tempo} : {})}), at).toEqual([]);
+        for (const stage of [STAGE, CAST_STAGE]) expect(lintStoryboard(board, {stage, pace: () => pace, ...(tempo ? {tempo} : {})}), `${at}, a ${stage.height} px stage`).toEqual([]);
         expect(lintStoryboard(board, {stage: STAGE_WITH_CAPTIONS, pace: () => pace, ...(tempo ? {tempo} : {})}).filter((issue) => issue.level === 'error'), at).toEqual([]);
       }
     }
@@ -206,10 +256,12 @@ describe('video 1, its ending remade to lead into video 2', () => {
       ]);
     }
     expect(inspectStoryboard(withOldOutro, ['en'], {format: 'short3'}).ok).toBe(false);
-    // A next scene that ends on a statement leaves nothing open for video 2 to ask back.
+    // A next scene that ends on a statement leaves nothing open for video 2 to ask back. Its last question mark made a
+    // full stop, wherever its cue markers stand.
     const statement = video1();
-    const next = statement.scenes.find((scene) => scene.role === 'next')!;
-    next.narration.en = next.narration.en.replace('those seconds go?', 'those seconds go.');
+    const next = sceneOf(statement, 'next');
+    next.narration.en = next.narration.en.replace(/\?([^?]*)$/u, '.$1');
+    expect(sceneSays(statement, 'next')).toBe(NEXT.replace(/\?$/u, '.'));
     expect(validated(statement, PACE).issues.filter((issue) => issue.path === pathOf(statement, 'next')).map((issue) => issue.message)).toEqual([
       expect.stringMatching(/^the next scene does not end on a question mark/),
     ]);
