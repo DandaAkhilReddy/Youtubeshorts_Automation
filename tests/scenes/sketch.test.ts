@@ -810,7 +810,7 @@ describe('the ink of a box\'s icon, as NodeCard hands it to the shell', () => {
   const KINDS = Object.keys(ICON_LINES) as NodeKind[];
 
   it('reads how far the lines of every icon reach from the shapes the kit draws', () => {
-    expect(KINDS.length).toBe(25);
+    expect(KINDS.length).toBe(31);
     for (const kind of KINDS) {
       const points = iconLines(render(React.createElement(KindIcon, {kind, size: 48, color: '#000'})));
       const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];

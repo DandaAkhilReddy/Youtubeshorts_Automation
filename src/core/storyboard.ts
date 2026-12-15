@@ -80,6 +80,12 @@ export const NODE_KINDS = [
   'tool',
   'file',
   'key',
+  'tower',
+  'router',
+  'datacenter',
+  'gpu',
+  'cpu',
+  'stopwatch',
   'box',
 ] as const;
 export const nodeKindSchema = z.enum(NODE_KINDS);

@@ -18,6 +18,7 @@ import type {HookProps} from '../chrome/Hook';
 import type {RailChapter, RailState} from '../chrome/rail';
 import type {Entrance} from '../kit/entrance';
 import type {Box, Curve, Point} from '../kit/geometry';
+import type {Dial} from '../scenes/diagram/state';
 import type {CellState} from '../scenes/log/state';
 import type {MessageGeometry} from '../scenes/sequence/layout';
 import type {MessageState} from '../scenes/sequence/state';
@@ -89,6 +90,11 @@ export type CardShellProps = CardState & {
    * into the next do while they dissolve, then draw it in one pose.
    */
   clock?: number;
+  /**
+   * The dial of a box whose second line is a reading (`NodeState.dial`): where the hand of a stopwatch points, the
+   * slice a running count adds, and its crown. Only a design that draws a stopwatch draws it; left out for any other box.
+   */
+  dial?: Dial;
   /** A clip for the body while the box is being drawn in, from the design's own `entrance`. */
   clip: string | undefined;
   /**

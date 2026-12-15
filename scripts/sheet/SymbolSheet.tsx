@@ -4,6 +4,7 @@ import type {NodeKind} from '../../src/core/storyboard';
 import {design} from '../../src/video/design';
 import {IDLE, type Activity} from '../../src/video/design/types';
 import {NodeCard} from '../../src/video/kit/NodeCard';
+import type {Dial} from '../../src/video/scenes/diagram/state';
 import {COLOR_HEX, KIND_COLOR, applyTemplate, theme} from '../../src/video/theme';
 import '../../src/video/fonts.gen';
 
@@ -26,6 +27,10 @@ export type SheetTile = {
   rows?: string[];
   mark?: 'ok' | 'fail';
   activity?: Partial<Activity>;
+  /** The dial of a stopwatch (`NodeState.dial`); its second line is then its reading. */
+  dial?: Partial<Dial>;
+  /** The frame of the video's clock the box is drawn at, when it is not the sheet's. */
+  clock?: number;
 };
 
 export type SymbolSheetProps = {title: string; columns: number; cell: {w: number; h: number}; tiles: SheetTile[]};
@@ -72,6 +77,8 @@ export const SymbolSheet: React.FC<SymbolSheetProps> = (props) => {
               rows={(tile.rows ?? []).map((text) => ({text, appear: 1}))}
               mark={tile.mark ? {type: tile.mark, strength: 0.6} : null}
               activity={{...IDLE, ...tile.activity}}
+              {...(tile.dial ? {dial: {reading: 0, from: 0, run: 0, turn: 1, color: COLOR_HEX.violet, press: 0, ...tile.dial}, reading: true} : {})}
+              {...(tile.clock !== undefined ? {clock: tile.clock} : {})}
             />
             {tile.caption ? (
               <div style={{position: 'absolute', left: cx - props.cell.w / 2, width: props.cell.w, top: 96 + row * props.cell.h + props.cell.h - 46, textAlign: 'center', fontFamily: '"JetBrains Mono"', fontSize: 20, color: theme.textDim}}>{tile.caption}</div>

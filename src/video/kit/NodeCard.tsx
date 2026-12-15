@@ -3,6 +3,7 @@ import type {NodeKind} from '../../core/storyboard';
 import {design} from '../design';
 import type {Activity} from '../design/types';
 import {dataRowBox} from '../scenes/diagram/layout';
+import type {Dial} from '../scenes/diagram/state';
 import {theme, dimTo} from '../theme';
 import {clamp01} from './anim';
 import type {Box} from './geometry';
@@ -156,6 +157,10 @@ export type NodeCardProps = {
   activity?: Activity;
   /** The frame of the whole video the box is drawn at (`CardShellProps.clock`): the scene's own frame when left out. */
   clock?: number;
+  /** Its second line is a reading a count writes, padded to the width of what it ends on: it is set as it is, spaces and all. */
+  reading?: boolean;
+  /** The dial of a box whose second line is a reading (`NodeState.dial`), for a design that draws a stopwatch. */
+  dial?: Dial;
 };
 
 /**
@@ -204,6 +209,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
   markAt,
   activity,
   clock,
+  reading,
+  dial,
 }) => {
   if (appear <= 0.001) return null;
 
@@ -256,6 +263,7 @@ export const NodeCard: React.FC<NodeCardProps> = ({
         emblem={iconSize > 0 ? {cx: box.w / 2, cy: text.top + iconSize / 2, w: iconSize, h: iconSize} : null}
         {...(activity ? {activity} : {})}
         {...(clock !== undefined ? {clock} : {})}
+        {...(dial ? {dial} : {})}
       >
         <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: GAP}}>
           {iconSize > 0 ? (
@@ -278,7 +286,8 @@ export const NodeCard: React.FC<NodeCardProps> = ({
             ))}
           </div>
           {sub ? (
-            <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: CARD.subLineHeight, color: ink.sub, whiteSpace: 'nowrap'}}>
+            // A reading keeps the spaces it is padded with, so that its figures stand still while they change.
+            <div style={{fontFamily: theme.fontMono, fontWeight: 500, fontSize: subSize, lineHeight: CARD.subLineHeight, color: ink.sub, whiteSpace: reading ? 'pre' : 'nowrap'}}>
               {sub}
             </div>
           ) : null}

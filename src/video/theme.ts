@@ -104,6 +104,13 @@ export const KIND_COLOR: Record<NodeKind, ColorName> = {
   tool: 'amber',
   file: 'slate',
   key: 'amber',
+  tower: 'green',
+  router: 'green',
+  // Where the AI lives: the model's violet. Teal stays MCP's.
+  datacenter: 'violet',
+  gpu: 'violet',
+  cpu: 'blue',
+  stopwatch: 'slate',
   box: 'slate',
 };
 

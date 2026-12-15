@@ -18,9 +18,10 @@
 import type {NodeKind} from '../../../../core/storyboard';
 import type {Box, Point} from '../../../kit/geometry';
 import {unit} from '../../../kit/seed';
+import type {Dial} from '../../../scenes/diagram/state';
 import type {Activity} from '../../types';
 import type {RimPoint} from '../hand';
-import {CLEAR} from '../marker';
+import {CLEAR, UNDERLINE, underlineBox} from '../marker';
 import {circleRim, cloudRim, cylinderRim, ellipseArc, joinRim, polygonRim, straight, type Corner} from './rim';
 
 /** Everything a symbol is drawn from. Lengths are px of the box, from its top left corner. */
@@ -43,6 +44,8 @@ export type SymbolContext = {
   bottom: number;
   left: number;
   right: number;
+  /** Where the column of the text ends, as NodeCard sets it (`TextPlace.bottom`): a highlighted box is underlined under it. */
+  below: number;
   seed: number;
   boil: number;
   /**
@@ -52,10 +55,24 @@ export type SymbolContext = {
   frame: number;
   t: number;
   activity: Activity;
+  /** How strongly the box is highlighted, 0 to 1: a machine that is lit runs (`working`). */
+  glow: number;
+  /** How far the box is down, 0 to 1. */
+  down: number;
+  /**
+   * Whether the box is drawn on the board of a 3-minute Short, where a symbol acts out more of what it does (a phone
+   * shows it on its screen). A 59-second Short draws every symbol as it always has.
+   */
+  board: boolean;
+  /** The dial of a box whose second line is a reading, for a stopwatch; null for any other box. */
+  dial: Dial | null;
 };
 
-/** Who a mark is drawn by: the box's own marker, the black one, the highlight's, the board's white, a grey. */
-export type Ink = 'box' | 'text' | 'glow' | 'panel' | 'neutral' | 'fail';
+/**
+ * Who a mark is drawn by: the box's own marker, the black one, the highlight's, the board's white, a grey, the red of
+ * failure, and the colour of the count that is running on the box (a stopwatch's dial).
+ */
+export type Ink = 'box' | 'text' | 'glow' | 'panel' | 'neutral' | 'fail' | 'dial';
 /** A filled shape: the board's white with `share` of an ink mixed in. */
 export type Fill = {ink: Ink; share: number};
 
@@ -92,6 +109,11 @@ export type SymbolDef = {
   under?: (c: SymbolContext) => Mark[];
   marks?: (c: SymbolContext) => Mark[];
   ring?: (c: SymbolContext) => Region;
+  /**
+   * The top left corner of the part of the symbol a changed value is flicked into, when that is not the corner of the
+   * whole outline: the cabinet of a tower, under its mast. Left out, the corner of the outline (`flickCorner`).
+   */
+  corner?: (c: SymbolContext) => Point;
   /** A character: drawn alive by Person.tsx (a person) over its outline; never scribbled out, it looks worried instead. */
   character?: 'person';
 };
@@ -480,10 +502,54 @@ const mobile: SymbolDef = {
       // The edges of its screen at both ends, where the text leaves room for them.
       {kind: 'line', points: [{x: i + 18, y: i + 7}, {x: i + 18, y: c.h - i - 7}], width: 0.55, whole: true},
       {kind: 'line', points: [{x: c.w - i - 18, y: i + 7}, {x: c.w - i - 18, y: c.h - i - 7}], width: 0.55, whole: true},
-      ...appGrid(emblemOf(c)),
+      ...(c.board ? phoneScreen(c, emblemOf(c)) : appGrid(emblemOf(c))),
     ];
   },
 };
+
+/** How a phone's spinner turns: eight dots, one lit, the next every this many frames. */
+export const SPINNER = {dots: 8, step: 4} as const;
+
+/**
+ * What a phone's screen shows, on the board of a 3-minute Short, for what the phone is doing: a chat bubble with
+ * three bouncing dots while it sends, a spinner while it waits for an answer, the bubble with a tick when an answer it
+ * waited for comes in (`happy`), and its apps otherwise.
+ */
+function phoneScreen(c: SymbolContext, e: Box | null): Mark[] {
+  if (!e) return [];
+  const a = c.activity;
+  if (a.sending > 0.3 || a.happy > 0.3) {
+    const [x0, x1] = [e.cx - e.w * 0.42, e.cx + e.w * 0.42];
+    const [y0, y1] = [e.cy - e.h * 0.3, e.cy + e.h * 0.2];
+    const r = Math.min(6, (y1 - y0) * 0.3);
+    const bubble: Point[] = [
+      ...arc(x0 + r, y0 + r, r, r, Math.PI, 1.5 * Math.PI, 4),
+      ...arc(x1 - r, y0 + r, r, r, 1.5 * Math.PI, 2 * Math.PI, 4),
+      ...arc(x1 - r, y1 - r, r, r, 0, 0.5 * Math.PI, 4),
+      // The tail, down at the bottom left.
+      {x: x0 + e.w * 0.3, y: y1},
+      {x: x0 + e.w * 0.12, y: y1 + e.h * 0.16},
+      {x: x0 + e.w * 0.14, y: y1},
+      ...arc(x0 + r, y1 - r, r, r, 0.5 * Math.PI, Math.PI, 4),
+    ];
+    const marks: Mark[] = [{kind: 'line', points: bubble, closed: true, width: 0.7, fill: {ink: 'panel', share: 0}, whole: true, jitter: 0.25}];
+    const inside = {cx: e.cx, cy: (y0 + y1) / 2, w: e.w * 0.84, h: y1 - y0};
+    if (a.sending > 0.3) return [...marks, ...typing({...inside, cy: inside.cy - inside.h * 0.08}, c.t, a.sending)];
+    // The answer it waited for: a tick in the bubble.
+    const k = Math.min(inside.w, inside.h) * 0.32;
+    marks.push({kind: 'line', points: [{x: inside.cx - k, y: inside.cy}, {x: inside.cx - k * 0.3, y: inside.cy + k * 0.7}, {x: inside.cx + k, y: inside.cy - k * 0.7}], width: 0.9, ink: 'glow', whole: true, sharp: true, jitter: 0.15});
+    return marks;
+  }
+  if (a.waiting > 0.3) {
+    const r = e.w * 0.28;
+    const lit = Math.floor(c.t / SPINNER.step) % SPINNER.dots;
+    return Array.from({length: SPINNER.dots}, (_, k): Mark => {
+      const angle = (k / SPINNER.dots) * 2 * Math.PI - Math.PI / 2;
+      return {kind: 'dot', c: {x: e.cx + Math.cos(angle) * r, y: e.cy + Math.sin(angle) * r}, r: clamp(e.w * 0.045, 1.6, 3.4), ink: k === lit ? 'glow' : 'box', hollow: k !== lit, opacity: a.waiting};
+    });
+  }
+  return appGrid(e);
+}
 
 /** Apps on a phone's screen, in the square `e`: two rows of three. */
 function appGrid(e: Box | null): Mark[] {
@@ -1067,6 +1133,625 @@ const worker: SymbolDef = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
+// The hardware a request crosses: the tower and the router it flies and runs through, the building the model lives
+// in, the chips that do the work, and the stopwatch that times it all
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * A rectangle as a sharp line round it, back to its first corner: checked against the text as it is drawn. (A closed
+ * mark is checked as the smooth loop through its corners, which bows a tall narrow rectangle well out of its sides.)
+ */
+const rectLine = (x0: number, y0: number, x1: number, y1: number): Point[] => [
+  {x: x0, y: y0},
+  {x: x1, y: y0},
+  {x: x1, y: y1},
+  {x: x0, y: y1},
+  {x: x0, y: y0},
+];
+
+/**
+ * How high a mark under the text may start: under the text, and under the room a highlighted box's underline takes
+ * there (`underlineBox`), which every mark keeps clear of whether the box is highlighted or not.
+ */
+const belowUnderline = (c: SymbolContext): number => {
+  const under = underlineBox(c.w, c.h, c.below, c.border * UNDERLINE);
+  return Math.max(belowText(c, 1), under ? under.cy + under.h / 2 + CLEAR + c.border / 2 + 1 : 0);
+};
+
+/**
+ * Whether a machine is at work: busy with a message, sending or receiving one, or lit. A highlighted machine runs, so
+ * an author makes a chip compute on a word with a `highlight`, with no message needed. Only the machines drawn for the
+ * hardware of a request (`tower`, `router`, `datacenter`, `gpu`, `cpu`) go by it: the symbols that already acted on
+ * what a box does keep their own rules, so a highlighted server, model or worker of the videos made before draws as it did.
+ */
+export const working = (c: SymbolContext): boolean => Math.max(c.activity.busy, c.activity.sending, c.activity.receiving, c.glow) > 0.3;
+
+/** How wide an arc is, in radians, and points along it round `centre`, from `from` to `to` (clockwise on screen from the right). */
+const arcAround = (centre: Point, radius: number, from: number, to: number, count = 8): Point[] => arc(centre.x, centre.y, radius, radius, from, to, count);
+
+/**
+ * The side of a box a way points to (`Activity.toward`, a unit vector): the one it leaves or enters by. Null when there
+ * is no way.
+ */
+const sideOf = (toward: Point | null): 'left' | 'right' | 'top' | 'bottom' | null => {
+  if (!toward) return null;
+  if (Math.abs(toward.x) >= Math.abs(toward.y)) return toward.x >= 0 ? 'right' : 'left';
+  return toward.y >= 0 ? 'bottom' : 'top';
+};
+
+/** A cell tower: the top of its cabinet (just above its label, as a padlock's body is), and the half widths of its mast at its foot and at its tip. */
+const towerOf = (c: SymbolContext): {body: number; foot: number; tip: number} => ({
+  body: Math.max(c.inset + 12, aboveText(c, 3)),
+  foot: clamp(0.16 * c.w, 18, 46),
+  tip: clamp(0.035 * c.w, 5, 10),
+});
+
+/** How long a sending tower's arcs take to grow, and a lit one's to pulse, in frames; and how wide each arc is, in radians. */
+export const TOWER_WAVES = {grow: 12, pulse: 30, spread: (70 * Math.PI) / 180, beacon: {every: 46, lit: 6}} as const;
+
+/** Where a tower's antenna panels are, and the middle its arcs are drawn round: null when the mast has no room for them whole. */
+function panelsOf(c: SymbolContext): {top: number; height: number; width: number; centre: Point} | null {
+  const {body} = towerOf(c);
+  const top = c.inset + 7;
+  const room = body - c.inset;
+  const height = clamp(0.32 * room, 10, 28);
+  if (top + height > body - 4) return null;
+  return {top, height, width: clamp(0.045 * c.w, 6, 12), centre: {x: c.w / 2, y: top + height / 2}};
+}
+
+/**
+ * Where a tower's radio waves are drawn round, and the largest of them: round its panels, or lower on the mast, as
+ * far down as the largest wave needs to stay inside the box (a wave reaches `sin(spread / 2)` of its radius above and
+ * below its middle), and no larger than the room left above and below that middle, clear of the label, allows.
+ */
+function wavesOf(c: SymbolContext): {centre: Point; most: number} | null {
+  const e = emblemOf(c);
+  if (!e) return null;
+  const {body} = towerOf(c);
+  const reach = Math.sin(TOWER_WAVES.spread / 2);
+  const panels = panelsOf(c);
+  const wanted = 0.75 * e.w;
+  const y = Math.min(Math.max(panels ? panels.centre.y : c.inset + 8, wanted * reach + c.border + 2), body - 6);
+  const most = Math.min(wanted, (y - c.border - 1) / reach, (c.top - CLEAR - c.border - 2 - y) / reach, c.w / 2 - c.border - 1);
+  return most >= 10 ? {centre: {x: c.w / 2, y}, most} : null;
+}
+
+/**
+ * A tower's radio waves, left and right of its mast, at these shares of the largest (`wavesOf`): each
+ * `TOWER_WAVES.spread` wide and opening outward, inside the box and clear of the label.
+ */
+function towerArcs(c: SymbolContext, shares: readonly number[], opacity: number): Mark[] {
+  const waves = wavesOf(c);
+  if (!waves || opacity < 0.05) return [];
+  const half = TOWER_WAVES.spread / 2;
+  const marks: Mark[] = [];
+  for (const share of shares) {
+    const r = waves.most * share;
+    if (r < 6) continue;
+    for (const facing of [0, Math.PI]) marks.push({kind: 'line', points: arcAround(waves.centre, r, facing - half, facing + half, 6), width: 0.6, ink: 'glow', opacity, whole: true, jitter: 0.2});
+  }
+  return marks;
+}
+
+const tower: SymbolDef = {
+  // A lattice mast standing on its cabinet, as one outline: the cabinet as wide as the box at the label's height, so
+  // that an arrow from the side ends on it and one from above on the tip of the mast.
+  outline: (c, i) => {
+    const {body, foot, tip} = towerOf(c);
+    const d = i - c.inset;
+    const cx = c.w / 2;
+    return polygonRim([
+      {x: cx - tip + d, y: i, r: 1},
+      {x: cx + tip - d, y: i, r: 1},
+      {x: cx + foot - d, y: body + d, r: 3},
+      {x: c.w - i, y: body + d, r: c.radius * 0.4},
+      {x: c.w - i, y: c.h - i, r: c.radius * 0.4},
+      {x: i, y: c.h - i, r: c.radius * 0.4},
+      {x: i, y: body + d, r: c.radius * 0.4},
+      {x: cx - foot + d, y: body + d, r: 3},
+    ]);
+  },
+  marks: (c) => {
+    const {body, foot, tip} = towerOf(c);
+    const i = c.inset;
+    const cx = c.w / 2;
+    const marks: Mark[] = [];
+    const panels = panelsOf(c);
+    // The half width of the mast at a height: from its tip down to its foot.
+    const half = (y: number): number => tip + ((foot - tip) * (y - i)) / Math.max(1, body - i);
+    // Its bracing: a rung every so far down, and an X between rungs, from the cabinet up to under the panels.
+    const room = body - i;
+    const step = clamp(0.2 * room, 10, 16);
+    const ceiling = panels ? panels.top + panels.height + 3 : i + 6;
+    const rungs: number[] = [];
+    for (let y = body - step; y >= ceiling; y -= step) rungs.push(y);
+    let below = body;
+    for (const y of rungs) {
+      const [a, b] = [half(y) - 1.5, half(below) - 1.5];
+      marks.push({kind: 'line', points: [{x: cx - a, y}, {x: cx + a, y}], width: 0.45, jitter: 0.2});
+      marks.push({kind: 'line', points: [{x: cx - b, y: below}, {x: cx + a, y}], width: 0.4, jitter: 0.2});
+      marks.push({kind: 'line', points: [{x: cx + b, y: below}, {x: cx - a, y}], width: 0.4, jitter: 0.2});
+      below = y;
+    }
+    const busy = working(c);
+    const a = c.activity;
+    if (panels) {
+      // Three antenna panels at the top: one facing out, two turned to the sides. They fill with the glow as it catches a message.
+      const fill: Fill = {ink: a.receiving > 0.3 ? 'glow' : 'box', share: a.receiving > 0.3 ? 0.6 : 0.35};
+      const {top, height, width} = panels;
+      const panel = (x0: number, x1: number, skew: number): Point[] => [
+        {x: x0, y: top + skew},
+        {x: x1, y: top},
+        {x: x1, y: top + height},
+        {x: x0, y: top + height + skew},
+      ];
+      marks.push({kind: 'line', points: panel(cx - width / 2, cx + width / 2, 0), closed: true, width: 0.55, fill, whole: true, sharp: true, jitter: 0.2});
+      const side = width * 0.62;
+      const lean = Math.tan((25 * Math.PI) / 180) * side;
+      marks.push({kind: 'line', points: panel(cx - width / 2 - 2 - side, cx - width / 2 - 2, lean), closed: true, width: 0.5, fill, whole: true, sharp: true, jitter: 0.2});
+      marks.push({kind: 'line', points: panel(cx + width / 2 + 2 + side, cx + width / 2 + 2, lean), closed: true, width: 0.5, fill, whole: true, sharp: true, jitter: 0.2});
+    }
+    // Radio waves at its mast: caught as a message lands, sent out as it leaves, pulsing slowly while it is lit.
+    if (a.sending > 0.3) {
+      for (const lag of [0, 0.5]) {
+        const phase = (((c.t / TOWER_WAVES.grow + lag) % 1) + 1) % 1;
+        marks.push(...towerArcs(c, [(0.35 + 0.4 * phase) / 0.75], a.sending * (1 - phase)));
+      }
+    } else if (a.receiving > 0.05) {
+      marks.push(...towerArcs(c, [0.6, 0.93], a.receiving));
+    } else if (busy) {
+      const pulse = 0.5 + 0.5 * Math.sin((c.t / TOWER_WAVES.pulse) * 2 * Math.PI);
+      marks.push(...towerArcs(c, [0.6, 0.93], 0.3 + 0.5 * pulse));
+    }
+    // The beacon at its tip blinks now and then.
+    const beacon = (c.t + 2 * Math.floor(unit(c.seed, 41) * 23)) % TOWER_WAVES.beacon.every < TOWER_WAVES.beacon.lit;
+    marks.push({kind: 'dot', c: {x: cx, y: i + 3.5}, r: clamp(0.012 * c.w, 2, 3), ink: beacon ? 'glow' : 'box', hollow: !beacon});
+    return marks;
+  },
+  ring: (c) => {
+    const {body} = towerOf(c);
+    return {x: 0, y: body - 2, w: c.w, h: c.h - body + 2};
+  },
+  // A changed value is flicked into its cabinet: the top left corner of the outline is bare board beside the mast.
+  corner: (c) => ({x: c.inset, y: towerOf(c).body}),
+};
+
+/** How large a router's ports are, and how many of them there are in a row. */
+const portSize = (c: SymbolContext): {count: number; size: {w: number; h: number}} => {
+  const size = {w: clamp(0.05 * c.w, 9, 15), h: clamp(0.04 * c.h, 6, 9)};
+  return {count: clamp(Math.floor((c.w - 2 * c.inset - 40) / (size.w * 1.9)), 4, 6), size};
+};
+
+/** Whether a router's row of ports fits under its label (and the room a highlight's underline keeps there): where it stands best. */
+const portsUnder = (c: SymbolContext): number | null => {
+  const {size} = portSize(c);
+  const from = belowUnderline(c);
+  const floor = c.h - c.inset - c.border - 2;
+  return floor - from >= size.h ? from + (floor - from - size.h) / 2 : null;
+};
+
+/**
+ * The puck of a router in its emblem: the middle of its top face, its radii, the band of its side, and how low it
+ * reaches. Where its ports cannot go under the label it stands higher in the emblem, to leave them room under it.
+ */
+function puckOf(c: SymbolContext): {x: number; y: number; rx: number; ry: number; band: number; bottom: number} | null {
+  const e = emblemOf(c);
+  if (!e) return null;
+  const [rx, ry, band] = [e.w * 0.42, e.w * 0.16, e.w * 0.18];
+  const y = e.cy - band / 2 - (portsUnder(c) === null ? e.w * 0.12 : 0);
+  return {x: e.cx, y, rx, ry, band, bottom: y + band + ry};
+}
+
+/**
+ * Where a router's ports run: under its label when there is room; else in its emblem, under the puck; else along its
+ * top, over the emblem. And how many there are, and how large. Null when none of those has room.
+ */
+function portsOf(c: SymbolContext): {y: number; count: number; size: {w: number; h: number}} | null {
+  const {count, size} = portSize(c);
+  const under = portsUnder(c);
+  if (under !== null) return {y: under, count, size};
+  const e = emblemOf(c);
+  const puck = puckOf(c);
+  if (e && puck) {
+    const from = puck.bottom + 3;
+    const to = Math.min(e.cy + e.h / 2, aboveText(c, 1));
+    if (to - from >= size.h) return {y: from + (to - from - size.h) / 2, count, size};
+  }
+  const ceiling = (e ? e.cy - e.h / 2 : aboveText(c, 1)) - 3;
+  const top = c.inset + c.border + 2;
+  if (ceiling - top >= size.h) return {y: top + (ceiling - top - size.h) / 2, count, size};
+  return null;
+}
+
+/** How often an idle router blinks a light, in frames, and for how long; how many frames each light of a chase is on. */
+export const ROUTER_LIGHTS = {every: 50, lit: 4, chase: 4} as const;
+
+const router: SymbolDef = {
+  outline: plainBox,
+  marks: (c) => {
+    const marks: Mark[] = [];
+    const busy = working(c);
+    // The router mark: a flat puck, four arrows on its top face, two pointing in and two out.
+    const puck = puckOf(c);
+    if (puck) {
+      const {rx, ry, band} = puck;
+      const top = {x: puck.x, y: puck.y};
+      const lower = top.y + band;
+      marks.push({kind: 'line', points: [{x: top.x - rx, y: top.y}, ...arc(top.x, lower, rx, ry, Math.PI, 0, 14).reverse().slice(1, -1).reverse(), {x: top.x + rx, y: top.y}, ...arc(top.x, top.y, rx, ry, 0, Math.PI, 14)], closed: true, width: 0.75, fill: {ink: 'box', share: 0.3}, whole: true, jitter: 0.3});
+      marks.push({kind: 'line', points: arc(top.x, top.y, rx, ry, 0, 2 * Math.PI, 20), closed: true, width: 0.75, fill: {ink: 'panel', share: 0}, whole: true, jitter: 0.3});
+      const ink: Ink = busy ? 'glow' : 'box';
+      const arrow = (from: Point, to: Point): void => {
+        const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+        const [ux, uy] = [(to.x - from.x) / length, (to.y - from.y) / length];
+        const barb = Math.min(4.5, length * 0.45);
+        marks.push({kind: 'line', points: [from, to], width: 0.6, ink, whole: true, jitter: 0.15});
+        marks.push({kind: 'line', points: [{x: to.x - ux * barb - uy * barb * 0.6, y: to.y - uy * barb + ux * barb * 0.6}, to, {x: to.x - ux * barb + uy * barb * 0.6, y: to.y - uy * barb - ux * barb * 0.6}], width: 0.6, ink, whole: true, sharp: true, jitter: 0.1});
+      };
+      // Out to the sides, in from front and back (foreshortened on the face of the puck).
+      arrow({x: top.x - rx * 0.18, y: top.y}, {x: top.x - rx * 0.78, y: top.y});
+      arrow({x: top.x + rx * 0.18, y: top.y}, {x: top.x + rx * 0.78, y: top.y});
+      arrow({x: top.x, y: top.y - ry * 0.85}, {x: top.x, y: top.y - ry * 0.2});
+      arrow({x: top.x, y: top.y + ry * 0.85}, {x: top.x, y: top.y + ry * 0.2});
+    }
+    // A row of ports, each with its light: the first one on (power), one blinking now and then; a chase while it works.
+    const ports = portsOf(c);
+    if (ports) {
+      const {count, size, y} = ports;
+      const gap = size.w * 0.9;
+      const row = count * size.w + (count - 1) * gap;
+      const x0 = c.w / 2 - row / 2;
+      const blink = 1 + Math.floor(unit(c.seed, 43) * (count - 1));
+      const blinking = (c.t + 2 * Math.floor(unit(c.seed, 44) * 25)) % ROUTER_LIGHTS.every < ROUTER_LIGHTS.lit;
+      const chase = Math.floor(c.t / ROUTER_LIGHTS.chase) % count;
+      for (let k = 0; k < count; k++) {
+        const x = x0 + k * (size.w + gap);
+        marks.push({kind: 'line', points: rectLine(x, y, x + size.w, y + size.h), width: 0.45, fill: {ink: 'box', share: 0.12}, whole: true, sharp: true, jitter: 0.15});
+        const on = busy ? k === chase : k === 0 || (k === blink && blinking);
+        marks.push({kind: 'dot', c: {x: x + size.w / 2, y: y + size.h / 2}, r: clamp(size.h * 0.22, 1.2, 2), ink: on ? 'glow' : 'box', hollow: !on});
+      }
+    }
+    return marks;
+  },
+  ring: (c) => {
+    const ports = portsOf(c);
+    return ports && ports.y > c.h / 2 ? {x: 0, y: 0, w: c.w, h: ports.y - 2} : {x: 0, y: 0, w: c.w, h: c.h};
+  },
+};
+
+/** How tall the roof line of a data center is over the top of its box. */
+const roofOf = (c: SymbolContext): number => clamp(0.08 * c.h, 5, 12);
+
+/** How a data center's racks blink: each light on its own slow beat at rest; a wave across the racks while it works. */
+export const RACK_LIGHTS = {least: 40, most: 90, lit: 4, wave: 2, fan: 6} as const;
+
+/** The racks in a data center's window: where each stands, and the lights stacked in it. */
+function racksOf(c: SymbolContext): {racks: Array<{x: number; w: number}>; top: number; bottom: number; lights: number} | null {
+  const e = emblemOf(c);
+  if (!e) return null;
+  const width = Math.min(c.w - 2 * (c.inset + 14), e.w * 1.7);
+  const n = clamp(Math.floor(e.w / 14), 3, 7);
+  const rack = width / (n + 0.45 * (n - 1));
+  // In the facade, under the roof line, however little room that leaves above the label.
+  const top = Math.max(e.cy - e.h * 0.44, c.inset + roofOf(c) + c.border + 2);
+  const bottom = Math.min(e.cy + e.h * 0.44, aboveText(c, 2));
+  if (bottom - top < 12 || rack < 5) return null;
+  const x0 = c.w / 2 - width / 2;
+  return {racks: Array.from({length: n}, (_, k) => ({x: x0 + k * rack * 1.45, w: rack})), top, bottom, lights: clamp(Math.floor((bottom - top) / 9), 3, 5)};
+}
+
+const datacenter: SymbolDef = {
+  outline: (c, i) => {
+    const roof = roofOf(c);
+    const d = i - c.inset;
+    return polygonRim(rr(i, c.inset + roof + d, c.w - i, c.h - i, c.radius * 0.25));
+  },
+  marks: (c) => {
+    const i = c.inset;
+    const roof = roofOf(c);
+    const marks: Mark[] = [];
+    const busy = working(c);
+    // Cooling units on the roof, each with a fan that turns while the building works.
+    if (roof >= 7) {
+      const units = c.w >= 200 ? [0.28, 0.72] : [0.5];
+      const turn = busy ? c.t / RACK_LIGHTS.fan : unit(c.seed, 45) * 3;
+      for (const share of units) {
+        const cx = c.w * share;
+        const half = roof * 1.15;
+        const [y0, y1] = [i + 1, i + roof + 1];
+        marks.push({kind: 'line', points: [{x: cx - half, y: y1}, {x: cx - half, y: y0}, {x: cx + half, y: y0}, {x: cx + half, y: y1}], width: 0.55, fill: {ink: 'box', share: 0.15}, whole: true, sharp: true, jitter: 0.2});
+        const fan = {x: cx, y: (y0 + y1) / 2};
+        const r = Math.max(1.6, roof * 0.32);
+        marks.push({kind: 'line', points: arc(fan.x, fan.y, r, r, 0, 2 * Math.PI, 10), closed: true, width: 0.4, whole: true, jitter: 0.1});
+        for (const a of [turn, turn + Math.PI / 2]) marks.push({kind: 'line', points: [{x: fan.x - Math.cos(a) * r, y: fan.y - Math.sin(a) * r}, {x: fan.x + Math.cos(a) * r, y: fan.y + Math.sin(a) * r}], width: 0.35, whole: true, jitter: 0.05});
+      }
+    }
+    // Its window: racks of servers, their lights blinking each on a beat of its own; a wave runs across them while it
+    // works; every light flashes as a message lands.
+    const placed = racksOf(c);
+    if (placed) {
+      const {racks, top, bottom, lights} = placed;
+      const n = racks.length;
+      const flash = c.activity.receiving > 0.6;
+      racks.forEach((rack, k) => {
+        marks.push({kind: 'line', points: rectLine(rack.x, top, rack.x + rack.w, bottom), width: 0.55, fill: {ink: 'box', share: 0.12}, whole: true, sharp: true, jitter: 0.2});
+        const waved = (((c.t / RACK_LIGHTS.wave - k) % (n + 4)) + (n + 4)) % (n + 4) < 2;
+        for (let j = 0; j < lights; j++) {
+          const period = RACK_LIGHTS.least + 2 * Math.floor(unit(c.seed, 50 + 7 * k + j) * ((RACK_LIGHTS.most - RACK_LIGHTS.least) / 2));
+          const resting = (c.t + 2 * Math.floor(unit(c.seed, 90 + 7 * k + j) * 45)) % period < RACK_LIGHTS.lit;
+          const on = flash || (busy ? waved : resting);
+          const y = top + ((bottom - top) * (j + 0.5)) / lights;
+          marks.push({kind: 'dot', c: {x: rack.x + rack.w / 2, y}, r: clamp(rack.w * 0.16, 1.2, 2.4), ink: on ? 'glow' : 'box', hollow: !on});
+        }
+      });
+    }
+    // A door at the foot of the building, under its label (and the room its underline keeps), where there is room.
+    const top = Math.max(belowUnderline(c), c.h - i - 24);
+    if (c.h - i - 1 - top >= 8) {
+      const half = clamp(0.045 * c.w, 6, 12);
+      marks.push({kind: 'line', points: [{x: c.w / 2 - half, y: c.h - i - 1}, {x: c.w / 2 - half, y: top}, {x: c.w / 2 + half, y: top}, {x: c.w / 2 + half, y: c.h - i - 1}], width: 0.6, whole: true, sharp: true, jitter: 0.2});
+    }
+    return marks;
+  },
+  ring: (c) => {
+    const roof = roofOf(c);
+    return {x: 0, y: c.inset + roof - 2, w: c.w, h: c.h - c.inset - roof + 2};
+  },
+};
+
+/** How a chip's pins light: the side a message leaves by chases, the side one comes in by flashes. */
+export const CHIP_PINS = {chase: 3} as const;
+
+/** The pins of a chip, on all four sides, those on the side it sends from chasing and those on the side a message reaches it by flashing. */
+function chipPins(c: SymbolContext): Mark[] {
+  const pin = pinOf(c);
+  const i = c.inset;
+  const a = c.activity;
+  const side = sideOf(a.toward);
+  const sending = a.sending > 0.3;
+  const flashing = a.receiving > 0.5;
+  const marks: Mark[] = [];
+  const pinLine = (from: Point, to: Point, where: 'left' | 'right' | 'top' | 'bottom', index: number): Mark => {
+    const lit = side === where && (flashing || (sending && (Math.floor(c.t / 2) + index) % CHIP_PINS.chase === 0));
+    return {kind: 'line', points: [from, to], width: lit ? 0.8 : 0.6, ink: lit ? 'glow' : 'box', whole: true, jitter: 0.2};
+  };
+  let index = 0;
+  for (let x = i + pin + 9; x <= c.w - i - pin - 9; x += 15, index++) {
+    marks.push(pinLine({x, y: i}, {x, y: i + pin - 1}, 'top', index));
+    marks.push(pinLine({x, y: c.h - i - pin + 1}, {x, y: c.h - i}, 'bottom', index));
+  }
+  index = 0;
+  for (let y = i + pin + 9; y <= c.h - i - pin - 9; y += 15, index++) {
+    marks.push(pinLine({x: i, y}, {x: i + pin - 1, y}, 'left', index));
+    marks.push(pinLine({x: c.w - i - pin + 1, y}, {x: c.w - i, y}, 'right', index));
+  }
+  marks.push({kind: 'dot', c: {x: i + pin + 9, y: i + pin + 9}, r: 2.2, ink: 'box', hollow: true});
+  return marks;
+}
+
+/** The package of a chip, as a model's (`llm`) is: a rounded square inside its pins. */
+const chipOutline = (c: SymbolContext, i: number): RimPoint[] => {
+  const pin = pinOf(c);
+  return polygonRim(rr(i + pin, i + pin, c.w - i - pin, c.h - i - pin, 6));
+};
+const chipRing = (c: SymbolContext): Region => {
+  const pin = pinOf(c);
+  return {x: pin, y: pin, w: c.w - 2 * pin, h: c.h - 2 * pin};
+};
+
+/** How the cores of an AI chip light: one glints now and then at rest; waves run across them while it works. */
+export const GPU_CORES = {glintEvery: 40, glintLit: 4, wave: 2, lit: 4, gap: 0, cross: 3} as const;
+
+/** The grid of tiny cores of an AI chip, in its emblem's room: their size, how many columns and rows, and where the first is. */
+function coresOf(c: SymbolContext): {side: number; pitch: number; cols: number; rows: number; x0: number; y0: number} | null {
+  const e = emblemOf(c);
+  if (!e) return null;
+  const pin = pinOf(c);
+  const width = Math.min(c.w - 2 * (c.inset + pin + 12), e.w * 1.8);
+  const top = e.cy - e.h * 0.42;
+  const bottom = Math.min(e.cy + e.h * 0.42, aboveText(c, 3));
+  const side = clamp(e.w / 9, 4, 9);
+  const pitch = side * 1.35;
+  const cols = Math.min(10, Math.floor((width + pitch - side) / pitch));
+  const rows = Math.min(6, Math.floor((bottom - top + pitch - side) / pitch));
+  if (cols < 4 || rows < 2) return null;
+  return {side, pitch, cols, rows, x0: c.w / 2 - ((cols - 1) * pitch + side) / 2, y0: (top + bottom) / 2 - ((rows - 1) * pitch + side) / 2};
+}
+
+const gpu: SymbolDef = {
+  outline: chipOutline,
+  marks: (c) => {
+    const marks = chipPins(c);
+    const grid = coresOf(c);
+    if (!grid) return marks;
+    const {side, pitch, cols, rows, x0, y0} = grid;
+    const busy = working(c);
+    // The die: an outline round the grid.
+    marks.push({kind: 'line', points: rectLine(x0 - 3, y0 - 3, x0 + (cols - 1) * pitch + side + 3, y0 + (rows - 1) * pitch + side + 3), width: 0.55, fill: {ink: 'box', share: 0.06}, whole: true, sharp: true, jitter: 0.2});
+    // Thousands of tiny calculators: waves run across them while it works, every third lit one multiplying (an x).
+    const glint = Math.floor(unit(c.seed, 47) * cols * rows);
+    const glinting = (c.t + 2 * Math.floor(unit(c.seed, 48) * 20)) % GPU_CORES.glintEvery < GPU_CORES.glintLit;
+    let lit = 0;
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const x = x0 + col * pitch;
+        const y = y0 + row * pitch;
+        const period = cols + rows + GPU_CORES.gap;
+        const on = busy ? (((Math.floor(c.t / GPU_CORES.wave) - col - row) % period) + period) % period < GPU_CORES.lit : row * cols + col === glint && glinting;
+        marks.push({kind: 'line', points: rectLine(x, y, x + side, y + side), width: on ? 0.4 : 0.3, ink: 'box', fill: on ? {ink: 'glow', share: 0.7} : {ink: 'box', share: 0.06}, whole: true, sharp: true, jitter: 0.1});
+        if (on && lit++ % GPU_CORES.cross === 0 && side >= 5) {
+          const k = side * 0.28;
+          marks.push({kind: 'line', points: [{x: x + k, y: y + k}, {x: x + side - k, y: y + side - k}], width: 0.3, ink: 'text', whole: true, jitter: 0});
+          marks.push({kind: 'line', points: [{x: x + side - k, y: y + k}, {x: x + k, y: y + side - k}], width: 0.3, ink: 'text', whole: true, jitter: 0});
+        }
+      }
+    }
+    return marks;
+  },
+  ring: chipRing,
+};
+
+/** How the cores of a processor light: each in turn while it works, for this many frames, a line of code sliding across the lit one. */
+export const CPU_CORES = {each: 6, code: 12} as const;
+
+const cpu: SymbolDef = {
+  outline: chipOutline,
+  marks: (c) => {
+    const marks = chipPins(c);
+    const e = emblemOf(c);
+    if (!e) return marks;
+    const room = Math.min(e.h, aboveText(c, 3) - (e.cy - e.h / 2));
+    // Four big cores, two by two, with a die square inside each, and a thin cache bar under them: few big cores.
+    const q = Math.min(e.w * 0.38, room * 0.4);
+    const gap = q * 0.18;
+    const bar = Math.max(3, q * 0.18);
+    const total = 2 * q + gap + gap + bar;
+    if (q < 7) return marks;
+    const x0 = e.cx - q - gap / 2;
+    const y0 = e.cy - e.h / 2 + (room - total) / 2;
+    const busy = working(c);
+    const turn = Math.floor(c.t / CPU_CORES.each) % 4;
+    const resting = Math.floor(unit(c.seed, 49) * 4);
+    const flash = c.activity.receiving > 0.6;
+    for (let k = 0; k < 4; k++) {
+      const x = x0 + (k % 2) * (q + gap);
+      const y = y0 + Math.floor(k / 2) * (q + gap);
+      const lit = flash || (busy ? k === turn : false);
+      const dim = !busy && !flash && k === resting;
+      marks.push({kind: 'line', points: rectLine(x, y, x + q, y + q), width: 0.6, fill: {ink: lit ? 'glow' : 'box', share: lit ? 0.6 : dim ? 0.3 : 0.1}, whole: true, sharp: true, jitter: 0.2});
+      const die = q * 0.25;
+      marks.push({kind: 'line', points: rectLine(x + die, y + die, x + q - die, y + q - die), width: 0.4, whole: true, sharp: true, jitter: 0.1});
+      // A line of code runs across the core at work: three short dashes, sliding along it.
+      if (busy && k === turn && !flash) {
+        const slide = ((c.t % CPU_CORES.code) / CPU_CORES.code) * q * 0.5;
+        for (let j = 0; j < 3; j++) {
+          const cy = y + q * (0.3 + 0.2 * j);
+          const from = x + q * 0.12 + slide * (j === 1 ? 0.6 : 1);
+          marks.push({kind: 'line', points: [{x: from, y: cy}, {x: Math.min(x + q * 0.88, from + q * (0.3 - 0.06 * j)), y: cy}], width: 0.35, ink: 'text', whole: true, jitter: 0});
+        }
+      }
+    }
+    // The cache bar under them.
+    const by = y0 + 2 * q + 2 * gap;
+    marks.push({kind: 'line', points: rectLine(x0, by, x0 + 2 * q + gap, by + bar), width: 0.45, fill: {ink: 'box', share: 0.25}, whole: true, sharp: true, jitter: 0.15});
+    return marks;
+  },
+  ring: chipRing,
+};
+
+/** A stopwatch: how tall its crown is over its body, and where its body starts. */
+const watchOf = (c: SymbolContext): {crown: number; top: number} => {
+  const crown = clamp(0.1 * c.h, 6, 16);
+  return {crown, top: c.inset + crown};
+};
+
+/** How far a stopwatch's crown goes down when a count starts, in px; how strong the wedge of what it has read stands. */
+export const STOPWATCH = {press: 2, rest: 0.22, again: 0.42, slice: 0.55} as const;
+
+/** The angle of a stopwatch's hand for a reading, in radians clockwise from twelve: once round every `turn`. */
+export const handAngle = (reading: number, turn: number): number => (reading / Math.max(1e-9, turn)) * 2 * Math.PI;
+
+/** A slice of a dial from one angle to another, clockwise from twelve, as a closed shape round its middle. */
+const wedge = (centre: Point, radius: number, from: number, to: number): Point[] => {
+  const count = Math.max(2, Math.ceil(((to - from) / (2 * Math.PI)) * 36));
+  return [centre, ...Array.from({length: count + 1}, (_, k) => {
+    const a = from + ((to - from) * k) / count;
+    return {x: centre.x + Math.sin(a) * radius, y: centre.y - Math.cos(a) * radius};
+  })];
+};
+
+/** The smallest dial worth drawing above the reading; under it, the dial stands beside the reading if it is larger there. */
+export const DIAL_LEAST = 14;
+
+/**
+ * Where a stopwatch's dial is: in the room above its label and reading, as an icon is; or, in a box too short for
+ * that (a second line on a crowded stage leaves no square for an icon), on the left of the text, in the middle of the
+ * body, as large as the room there allows. Null when neither has room for one of 7 px.
+ */
+export function dialOf(c: SymbolContext): {centre: Point; radius: number} | null {
+  const {top} = watchOf(c);
+  const e = emblemOf(c);
+  const above = e ? Math.min(e.w * 0.46, (aboveText(c, 2) - top - 3) / 2) : 0;
+  const high = {centre: {x: e?.cx ?? c.w / 2, y: aboveText(c, 2) - above}, radius: above};
+  // Beside the text: from inside the body's left side to clear of the text, and inside its top and bottom.
+  const x0 = c.inset + c.border + 3;
+  const x1 = c.left - CLEAR - c.border / 2 - 3;
+  const middle = (top + c.h - c.inset) / 2;
+  const side = Math.min((x1 - x0) / 2, (c.h - c.inset - top) / 2 - c.border - 3, 30);
+  const low = {centre: {x: x0 + side, y: middle}, radius: side};
+  const best = above >= DIAL_LEAST || above >= side ? high : low;
+  return best.radius >= 7 ? best : null;
+}
+
+const stopwatch: SymbolDef = {
+  // The wide round body of a clock, with no legs, under its crown.
+  outline: (c, i) => {
+    const {top} = watchOf(c);
+    const d = i - c.inset;
+    const height = c.h - c.inset - top;
+    return polygonRim(rr(i, top + d, c.w - i, c.h - i, Math.min(0.45 * height, 0.3 * c.w) - d * 0.5));
+  },
+  marks: (c) => {
+    const {crown, top} = watchOf(c);
+    const i = c.inset;
+    const cx = c.w / 2;
+    const dial = c.dial;
+    const press = dial ? dial.press * STOPWATCH.press : 0;
+    const marks: Mark[] = [];
+    // Its crown: a stem and a rounded cap on top in the middle, pressed down when a count starts.
+    const cap = {half: 0.07 * c.w, top: i + 0.5 + press, bottom: i + crown * 0.5 + press};
+    const r = (cap.bottom - cap.top) / 2;
+    marks.push({kind: 'line', points: [...arc(cx - cap.half + r, cap.top + r, r, r, Math.PI / 2, 1.5 * Math.PI, 6), ...arc(cx + cap.half - r, cap.top + r, r, r, -Math.PI / 2, Math.PI / 2, 6)], closed: true, width: 0.7, fill: {ink: 'box', share: 0.4}, whole: true, jitter: 0.2});
+    for (const side of [-1, 1]) marks.push({kind: 'line', points: [{x: cx + side * 0.02 * c.w, y: cap.bottom}, {x: cx + side * 0.02 * c.w, y: top + 1}], width: 0.6, whole: true, jitter: 0.1});
+    // A small button on its upper right shoulder, turned 30 degrees.
+    const height = c.h - c.inset - top;
+    const round = Math.min(0.45 * height, 0.3 * c.w);
+    const shoulder = {x: c.w - i - round + Math.cos(-Math.PI / 3) * (round + 2.5), y: top + round + Math.sin(-Math.PI / 3) * (round + 2.5)};
+    const tilt = Math.PI / 6;
+    const button = (dx: number, dy: number): Point => ({x: shoulder.x + dx * Math.cos(tilt) - dy * Math.sin(tilt), y: shoulder.y + dx * Math.sin(tilt) + dy * Math.cos(tilt)});
+    const bw = clamp(0.03 * c.w, 4, 8);
+    marks.push({kind: 'line', points: [button(-bw, -2), button(bw, -2), button(bw, 2.5), button(-bw, 2.5)], closed: true, width: 0.55, fill: {ink: 'box', share: 0.4}, whole: true, sharp: true, jitter: 0.15});
+    // Its dial, in the room above its reading or, where that is too tight, beside it: the hand goes once round for
+    // every turn of the reading.
+    const place = dialOf(c);
+    if (!place) return marks;
+    const {centre, radius} = place;
+    marks.push({kind: 'line', points: arc(centre.x, centre.y, radius, radius, 0, 2 * Math.PI, 24), closed: true, width: 0.7, fill: {ink: 'panel', share: 0}, whole: true});
+    const face = radius - c.border * 0.45;
+    if (dial) {
+      // What it has read stands as a light wedge from twelve, the full dial and a stronger one once it has gone round;
+      // the slice a running count adds is in the count's colour, settling into the wedge when it stops.
+      const turns = dial.reading / Math.max(1e-9, dial.turn);
+      if (turns >= 1) marks.push({kind: 'line', points: arc(centre.x, centre.y, face, face, 0, 2 * Math.PI, 24), closed: true, width: 0, fill: {ink: 'box', share: STOPWATCH.rest}, whole: true});
+      const part = turns >= 1 ? turns - Math.floor(turns) : turns;
+      if (part > 0.004) marks.push({kind: 'line', points: wedge(centre, face, 0, part * 2 * Math.PI), closed: true, width: 0, fill: {ink: 'box', share: turns >= 1 ? STOPWATCH.again : STOPWATCH.rest}, whole: true, sharp: true});
+      const from = Math.max(dial.from, Math.floor(turns) * dial.turn);
+      if (dial.run > 0.01 && dial.reading - from > 1e-6) {
+        const a0 = handAngle(from, dial.turn) % (2 * Math.PI);
+        const a1 = a0 + handAngle(dial.reading - from, dial.turn);
+        marks.push({kind: 'line', points: wedge(centre, face, a0, Math.min(a1, a0 + 2 * Math.PI)), closed: true, width: 0, fill: {ink: 'dial', share: STOPWATCH.slice * dial.run}, whole: true, sharp: true});
+      }
+    }
+    // Ticks round the dial, every third one longer: four of them on a small dial.
+    const ticks = radius >= 16 ? 12 : 4;
+    for (let k = 0; k < ticks; k++) {
+      const a = (k / ticks) * 2 * Math.PI;
+      const long = ticks === 4 || k % 3 === 0;
+      const r0 = radius * (long ? 0.68 : 0.8);
+      marks.push({kind: 'line', points: [{x: centre.x + Math.sin(a) * r0, y: centre.y - Math.cos(a) * r0}, {x: centre.x + Math.sin(a) * radius * 0.9, y: centre.y - Math.cos(a) * radius * 0.9}], width: long ? 0.5 : 0.35, whole: true, jitter: 0.1});
+    }
+    const angle = handAngle(dial?.reading ?? 0, dial?.turn ?? 1);
+    const reach = radius * 0.78;
+    marks.push({kind: 'line', points: [centre, {x: centre.x + Math.sin(angle) * reach, y: centre.y - Math.cos(angle) * reach}], width: 0.85, ink: c.down > 0.5 ? 'fail' : 'text', whole: true, jitter: 0.1});
+    marks.push({kind: 'dot', c: centre, r: 1.8, ink: c.down > 0.5 ? 'fail' : 'text'});
+    return marks;
+  },
+  ring: (c) => {
+    const {top} = watchOf(c);
+    return {x: 0, y: top, w: c.w, h: c.h - top};
+  },
+};
+
+// ---------------------------------------------------------------------------------------------------------------
 // People
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -1164,6 +1849,12 @@ export const SYMBOLS: Readonly<Partial<Record<NodeKind, SymbolDef>>> = {
   tool,
   file,
   key,
+  tower,
+  router,
+  datacenter,
+  gpu,
+  cpu,
+  stopwatch,
 };
 
 export const symbolOf = (kind: NodeKind | null | undefined): SymbolDef | null => (kind ? (SYMBOLS[kind] ?? null) : null);

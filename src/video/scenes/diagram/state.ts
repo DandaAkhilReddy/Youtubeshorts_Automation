@@ -34,6 +34,14 @@ const ENTRANCE_STAGGER = 3;
 const NOTE_FRAMES = 84;
 const FADE = 8;
 
+/**
+ * The dial of a box whose second line is a reading (a count written there): where its hand points (`reading`, in the
+ * count's unit; once round every `turn`), where the count started (`from`), how much it is counting (`run`: 1 while
+ * it counts, falling to 0 once it has counted), the colour of the count, and how far its crown is
+ * pressed (`press`, 1 for the first frames of a count).
+ */
+export type Dial = {reading: number; from: number; run: number; turn: number; color: string; press: number};
+
 export type NodeState = {
   id: string;
   kind: NodeKind;
