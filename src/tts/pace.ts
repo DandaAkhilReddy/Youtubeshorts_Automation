@@ -6,14 +6,16 @@
  * A voice's pace is its speaking rate against its language's
  * (`LANGUAGE_INFO[language].charsPerSecond`), the rate scripts are budgeted
  * at. It is measured the way the validator estimates a narration: spoken
- * characters, scene breaks left out, over the seconds of speech less the pause
- * the estimate allows between scenes. A voice given its measured pace in
+ * characters, scene breaks and delivery tags left out, over the seconds of
+ * speech less the pause the estimate allows between scenes and the pauses it
+ * gives the take's pause tags ([pause], [long pause]: `DELIVERY_TAGS` in
+ * src/core/narration.ts). A voice given its measured pace in
  * config/channel.json is then estimated at about the length its takes have.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import {LANGUAGE_INFO, isLanguage, type Language} from '../core/languages';
-import {codePointLength} from '../core/narration';
+import {codePointLength, parseNarration, pauseSecondsOf} from '../core/narration';
 import {ESTIMATED_PAUSE_S, playedPace} from '../core/timing';
 import type {Config} from '../pipeline/config';
 import type {Alignment} from './elevenlabs';
@@ -21,31 +23,56 @@ import {SCENE_SEPARATOR} from './take';
 
 /** What a recorded take holds, as the validator would count it. */
 export type TakeSpeech = {
-  /** Spoken characters, scene breaks left out. */
+  /** Spoken characters, scene breaks and delivery tags left out. */
   characters: number;
   scenes: number;
-  /** From the first spoken character to the end of the last letter, the pauses between scenes included. */
+  /** From the first spoken character to the end of the last letter, the pauses between scenes and of the pause tags included. */
   seconds: number;
+  /** The seconds the estimate gives the pause tags of the text it was recorded from: none for a take recorded without any. */
+  pauseSeconds: number;
 };
 
 /** A letter, a digit or a mark that belongs to one (Devanagari and Telugu vowel signs are marks): what is spoken. */
 const isSpoken = (char: string): boolean => /[\p{L}\p{N}\p{M}]/u.test(char);
 
+/** For each character of an alignment, whether it is part of a delivery tag: a bracket and what it holds up to the bracket that closes it. */
+function tagMask(characters: readonly string[]): boolean[] {
+  const mask = characters.map(() => false);
+  for (let open = 0; open < characters.length; open++) {
+    if (characters[open] !== '[') continue;
+    let close = open + 1;
+    while (close < characters.length && characters[close] !== ']' && characters[close] !== '[') close++;
+    if (characters[close] !== ']') continue;
+    for (let i = open; i <= close; i++) mask[i] = true;
+    open = close;
+  }
+  return mask;
+}
+
 /**
  * The speech in one take: the text it was recorded from, and the voice model's alignment of it. Null when the
- * alignment has no spoken character or does not hang together.
+ * alignment has no spoken character or does not hang together. A delivery tag is no speech: its characters are not
+ * counted, a take that opens on one starts with the word after it, and the pauses its pause tags were given are told
+ * apart (`pauseSeconds`), as the estimate adds them.
  */
 export function takeSpeech(text: string, alignment: Alignment): TakeSpeech | null {
   const {characters, starts, ends} = alignment;
   if (!Array.isArray(characters) || characters.length === 0 || starts?.length !== characters.length || ends?.length !== characters.length) return null;
-  const first = characters.findIndex((char) => !/^\s*$/u.test(char));
+  const tag = tagMask(characters);
+  const first = characters.findIndex((char, index) => !tag[index] && !/^\s*$/u.test(char));
   let last = characters.length - 1;
-  while (last >= 0 && !isSpoken(characters[last]!)) last--;
+  while (last >= 0 && (tag[last] || !isSpoken(characters[last]!))) last--;
   if (first < 0 || last < first) return null;
   const seconds = ends[last]! - starts[first]!;
   if (!(seconds > 0)) return null;
-  const scenes = text.split(SCENE_SEPARATOR).length;
-  return {characters: codePointLength(text) - codePointLength(SCENE_SEPARATOR) * (scenes - 1), scenes, seconds};
+  // Each scene's text as it was sent, its tags in it: what of it is spoken, and the pauses its tags ask for.
+  const scenes = text.split(SCENE_SEPARATOR).map(parseNarration);
+  return {
+    characters: scenes.reduce((sum, scene) => sum + codePointLength(scene.text), 0),
+    scenes: scenes.length,
+    seconds,
+    pauseSeconds: scenes.reduce((sum, scene) => sum + scene.tags.reduce((total, each) => total + pauseSecondsOf(each.name), 0), 0),
+  };
 }
 
 /** The settings a take was recorded with, as the take cache tells takes apart. */
@@ -109,8 +136,8 @@ export function measurePaces(cacheDir: string): MeasuredPace[] {
     .map((takes): MeasuredPace => {
       const {voiceId, language, modelId, settings} = takes[0]!;
       const characters = takes.reduce((sum, take) => sum + take.speech.characters, 0);
-      // The estimate counts a fixed pause per scene break; whatever the real pauses take beyond it is the voice's pace too.
-      const seconds = takes.reduce((sum, take) => sum + take.speech.seconds - ESTIMATED_PAUSE_S * (take.speech.scenes - 1), 0);
+      // The estimate counts a fixed pause per scene break and per pause tag; whatever the real pauses take beyond them is the voice's pace too.
+      const seconds = takes.reduce((sum, take) => sum + take.speech.seconds - ESTIMATED_PAUSE_S * (take.speech.scenes - 1) - take.speech.pauseSeconds, 0);
       const charsPerSecond = characters / seconds;
       return {voiceId, language, modelId, settings, takes: takes.length, characters, seconds, charsPerSecond, pace: charsPerSecond / LANGUAGE_INFO[language].charsPerSecond};
     })

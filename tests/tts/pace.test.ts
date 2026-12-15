@@ -381,3 +381,60 @@ describe('a pace written after a narration was voiced', () => {
     }
   });
 });
+
+describe('measuring a voice from takes recorded with delivery tags', () => {
+  /**
+   * A take of the sample with tags in two of its scenes, as a paid run would leave it: every spoken character at a pace
+   * of 0.94, the letters of a tag in no time, and each pause tag the seconds the estimate gives it, on its letters.
+   */
+  function recordTagged(cacheDir: string): string {
+    const storyboard = sample();
+    storyboard.scenes[0]!.narration.en = `[curious] ${storyboard.scenes[0]!.narration.en.replace('Then it goes viral.', '[pause] Then it goes viral.')}`;
+    storyboard.scenes[1]!.narration.en = `${storyboard.scenes[1]!.narration.en} [long pause]`;
+    const script = buildNarrationScript(storyboard, 'en');
+    const perChar = 1 / (LANGUAGE_INFO.en.charsPerSecond * 0.94);
+    const characters = Array.from(script.text);
+    const starts: number[] = [];
+    const ends: number[] = [];
+    let at = 0.2;
+    for (let index = 0; index < characters.length; ) {
+      const tag = characters[index] === '[' ? /^\[([^\]]*)\]/u.exec(characters.slice(index).join('')) : null;
+      if (tag) {
+        const length = Array.from(tag[0]).length;
+        const seconds = {pause: 0.5, 'long pause': 1.1}[tag[1] as 'pause' | 'long pause'] ?? 0;
+        for (let i = 0; i < length; i++) {
+          starts.push(at);
+          at += seconds / length;
+          ends.push(at);
+        }
+        index += length;
+        continue;
+      }
+      const isBreak = characters[index] === '\n';
+      starts.push(at);
+      at += isBreak ? ESTIMATED_PAUSE_S / 2 : perChar;
+      ends.push(at);
+      index += 1;
+    }
+    const request: TtsRequest = {text: script.text, voiceId: 'voice-tagged', modelId: base.voice.model, language: 'en', stability: 0.5, similarityBoost: 0.75, seed: 59};
+    const folder = fs.mkdtempSync(path.join(cacheDir, 'take-'));
+    fs.writeFileSync(path.join(folder, 'take.mp3'), 'audio');
+    fs.writeFileSync(path.join(folder, 'alignment.json'), JSON.stringify({characters, starts, ends}));
+    fs.writeFileSync(path.join(folder, 'request.json'), JSON.stringify(request));
+    return folder;
+  }
+
+  it('counts its spoken characters alone, and takes the pauses its tags were given out of its seconds, as the estimate adds them', () => {
+    const cacheDir = fs.mkdtempSync(path.join(tmp, 'tagged-'));
+    const folder = recordTagged(cacheDir);
+    const request = JSON.parse(fs.readFileSync(path.join(folder, 'request.json'), 'utf8')) as TtsRequest;
+    expect(request.text).toContain('[curious] ');
+    const speech = takeSpeech(request.text, JSON.parse(fs.readFileSync(path.join(folder, 'alignment.json'), 'utf8')))!;
+    const spoken = sample().scenes.reduce((sum, scene) => sum + codePointLength(parseNarration(scene.narration.en).text), 0);
+    expect(speech.characters).toBe(spoken);
+    expect(speech.pauseSeconds).toBeCloseTo(1.6, 9);
+    const [measured] = measurePaces(cacheDir);
+    expect(measured!.voiceId).toBe('voice-tagged');
+    expect(measured!.pace).toBeCloseTo(0.94, 2);
+  });
+});

@@ -36,6 +36,7 @@ export type NarrationResult = {
      */
     clonedVoice?: boolean;
     model: string;
+    /** Characters sent to the voice service, delivery tags included: what a take costs, about a credit each. */
     characters: number;
     /** Credits the API reported for this take. Null when the take came from the cache. */
     creditsCharged: number | null;
@@ -48,7 +49,7 @@ export type NarrationResult = {
     voiceTempo?: number;
     /** Length of speech in the take as played (at `voiceTempo`), before the timeline's own fit, in seconds. */
     rawSpeechSeconds: number;
-    /** Characters per second heard in the take as played. `yts pace` measures a voice's pace as recorded, from the takes themselves. */
+    /** Spoken characters (delivery tags left out) per second heard in the take as played. `yts pace` measures a voice's pace as recorded, from the takes themselves. */
     charsPerSecond: number;
     /** The timeline's own speed-up of the take as played, for a take that runs past the longest video of its format: 1 for none. */
     tempo: number;
@@ -201,7 +202,7 @@ export async function narrate(options: NarrateOptions): Promise<NarrationResult>
       // Said only when it is not 1, so that a voice played as recorded is reported exactly as before there were tempos.
       ...(played.tempo !== 1 ? {voiceTempo: played.tempo} : {}),
       rawSpeechSeconds: fitted.rawSpeechSeconds,
-      charsPerSecond: characters / fitted.rawSpeechSeconds,
+      charsPerSecond: script.scenes.reduce((sum, scene) => sum + codePointLength(scene.parsed.text), 0) / fitted.rawSpeechSeconds,
       tempo: fitted.timeline.tempo,
       extraGapSeconds: fitted.timeline.extraGap,
       voiceEndSeconds: fitted.timeline.voiceEnd,

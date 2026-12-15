@@ -226,3 +226,72 @@ describe('validateStoryboard', () => {
     expect(result.issues.some((issue) => issue.level === 'warning' && issue.message.includes('{unused}'))).toBe(true);
   });
 });
+
+describe('the delivery tags of a narration', () => {
+  const issuesOf = (storyboard: Storyboard): string[] => validateStoryboard(storyboard).issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`);
+  const LIST = '[pause], [long pause], [curious], [thoughtful], [excited], [warmly], [calm], [serious]';
+  /** The sample with its first scene's English narration given a tag before its first word. */
+  const tagged = (tag: string, scene = 0): Storyboard => {
+    const storyboard = load();
+    storyboard.scenes[scene]!.narration.en = `${tag} ${storyboard.scenes[scene]!.narration.en}`;
+    return storyboard;
+  };
+
+  it('takes the tags of the list, in any language, and finds nothing else new', () => {
+    const plain = issuesOf(load());
+    for (const tag of ['[pause]', '[long pause]', '[curious]', '[thoughtful]', '[excited]', '[warmly]', '[calm]', '[serious]']) expect(issuesOf(tagged(tag)), tag).toEqual(plain);
+    const storyboard = load();
+    storyboard.scenes[1]!.narration.hi = `[curious] ${storyboard.scenes[1]!.narration.hi}`;
+    expect(issuesOf(storyboard)).toEqual(plain);
+  });
+
+  it('refuses a word in brackets that is not one, with the list in the message', () => {
+    expect(errors(tagged('[laughs]'))).toEqual([`scenes[0].narration.en: "[laughs]" is not a delivery tag of the series: a narration uses ${LIST}, and nothing else in square brackets, which the voice would take as a direction it may not follow, or read aloud.`]);
+    expect(errors(tagged('[Long Pause]'))).toEqual([
+      `scenes[0].narration.en: "[Long Pause]" is not a delivery tag of the series: a narration uses ${LIST}, and nothing else in square brackets, which the voice would take as a direction it may not follow, or read aloud. Write it "[long pause]", as the list has it.`,
+    ]);
+    expect(errors(tagged('[the next topic]'))).toEqual([expect.stringMatching(/^scenes\[0\]\.narration\.en: "\[the next topic\]" is not a delivery tag of the series/)]);
+  });
+
+  it('refuses a tag inside a cue marker or a word, and a bracket that closes none', () => {
+    const inMarker = load();
+    inMarker.scenes[0]!.narration.en = inMarker.scenes[0]!.narration.en.replace('{flood}', '{flo[pause]od}');
+    expect(errors(inMarker)).toContain('scenes[0].narration.en: "[pause]" is written inside a cue marker, or a cue marker inside it: write them one after the other, the tag first, "[pause] {where}Where".');
+    const splits = load();
+    splits.scenes[0]!.narration.en = splits.scenes[0]!.narration.en.replace('machine', 'mach[pause]ine');
+    expect(errors(splits)).toEqual([
+      'scenes[0].narration.en: "mach[pause]ine,": the tag runs the words on both sides of it together, and splits a word or two. Put it between words, with a space before or after it: "go? [pause] Next".',
+    ]);
+    expect(errors(tagged('[pause'))).toEqual([expect.stringMatching(/^scenes\[0\]\.narration\.en: "\[pause .*" opens or closes no delivery tag: a tag is one of \[pause\],/)]);
+  });
+
+  it('refuses a tag in on-screen text, where it would be drawn as it is written', () => {
+    const storyboard = load();
+    const visual = firstDiagram(storyboard);
+    visual.nodes[0]!.label = 'Users [pause]';
+    storyboard.title = '[curious] Load balancing';
+    expect(errors(storyboard)).toEqual([
+      'title: "[curious] Load balancing" has "[curious]", a delivery tag, which is for the voice and only ever written in narration. On-screen text is short labels: leave the tag out.',
+      'scenes[0].visual.nodes[0].label: "Users [pause]" has "[pause]", a delivery tag, which is for the voice and only ever written in narration. On-screen text is short labels: leave the tag out.',
+    ]);
+    // A word in brackets that is no tag is a label like any other.
+    const indexed = load();
+    firstDiagram(indexed).nodes[0]!.label = 'Users [1]';
+    expect(errors(indexed)).toEqual([]);
+  });
+
+  it('warns of more than three tags in a scene, or more than one and a half a scene over the narration: too many can make the voice unstable', () => {
+    const crowded = tagged('[curious] [pause] [thoughtful] [calm]');
+    const warnings = validateStoryboard(crowded).issues.filter((issue) => issue.level === 'warning' && /delivery tags/.test(issue.message));
+    expect(warnings.map((issue) => `${issue.path}: ${issue.message}`)).toEqual([
+      'scenes[0].narration.en: the scene has 4 delivery tags; more than 3 in one scene can make the voice unstable. Keep one where the mood turns and a pause before a reveal: the standard ending has three in each of its two scenes.',
+    ]);
+    // Three in every scene: within each scene, too many over the narration.
+    const everywhere = load();
+    for (const scene of everywhere.scenes) scene.narration.en = `[curious] [pause] ${scene.narration.en} [calm]`;
+    const over = validateStoryboard(everywhere).issues.filter((issue) => /delivery tags/.test(issue.message));
+    expect(over.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`)).toEqual([
+      `warning narration.en: the English narration has ${3 * everywhere.scenes.length} delivery tags over ${everywhere.scenes.length} scenes, more than 1.5 a scene (${Math.floor(1.5 * everywhere.scenes.length)}): it is recorded as one take, and too many tags in one take can make the voice unstable. Keep about one a scene, where the mood turns.`,
+    ]);
+  });
+});

@@ -12,7 +12,7 @@ import {forbiddenMessage, forbiddenWords} from './forbidden';
 import {FORMATS, shortestLength, type FormatId} from './format';
 import {CAPTION_RANGES, DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
-import {codePointLength, parseNarration} from './narration';
+import {DELIVERY_TAG_NAMES, codePointLength, isDeliveryTag, parseNarration, type ParsedNarration, type TagProblem} from './narration';
 import {resolveStoryboard, type RenderProps} from './resolve';
 import {
   cuedOf,
@@ -144,6 +144,19 @@ function checkWords(text: string, path: string, language: Language, add: (level:
   if (words.length > 0) add('error', path, forbiddenMessage(words));
 }
 
+/** The delivery tags written in some text, in any case: "[pause]", "[Curious]". A word in brackets that names none ("[0]") is no tag. */
+const tagsIn = (text: string): string[] => Array.from(text.matchAll(/\[([^[\]]*)\]/gu), (match) => match[0]).filter((tag) => isDeliveryTag(tag.slice(1, -1).trim().replace(/\s+/gu, ' ').toLowerCase()));
+
+/**
+ * A delivery tag written where text is drawn. It is a direction for the voice (src/core/narration.ts): on screen it
+ * would be drawn as it is written, and nothing on screen is read aloud.
+ */
+function checkNoTags(text: string, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const tags = tagsIn(text);
+  if (tags.length === 0) return;
+  add('error', path, `"${text}" has ${tags.map((tag) => `"${tag}"`).join(', ')}, a delivery tag, which is for the voice and only ever written in narration. On-screen text is short labels: leave the tag out.`);
+}
+
 /** Every piece of on-screen text inside a visual, wherever the format puts it. */
 function checkVisualText(value: unknown, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
   if (Array.isArray(value)) {
@@ -153,10 +166,50 @@ function checkVisualText(value: unknown, path: string, add: (level: Issue['level
       if (typeof child === 'string') {
         if (ON_SCREEN_FIELDS.has(key)) {
           checkDrawable(child, `${path}.${key}`, add);
+          checkNoTags(child, `${path}.${key}`, add);
           checkWords(child, `${path}.${key}`, 'en', add);
         }
       } else checkVisualText(child, `${path}.${key}`, add);
     }
+  }
+}
+
+/**
+ * How many delivery tags a narration may use before `validate` warns: more than this in one scene, or more than this
+ * many a scene over the whole narration. ElevenLabs: too many audio tags in one generation can make the voice unstable,
+ * and one take is the whole narration. About one a scene, where the mood turns, is what the guide asks for.
+ */
+export const TAG_RULES = {mostPerScene: 3, mostPerSceneOverall: 1.5} as const;
+
+/** The delivery tags, as a message lists them. */
+const TAG_LIST = DELIVERY_TAG_NAMES.map((name) => `[${name}]`).join(', ');
+
+/** What is wrong with a narration's delivery tags, said: each an error, voiced or not, as a broken cue marker is. */
+function tagMessage(problem: TagProblem): string {
+  switch (problem.kind) {
+    case 'unknown': {
+      const near = problem.tag.slice(1, -1).trim().replace(/\s+/gu, ' ').toLowerCase();
+      const meant = isDeliveryTag(near) ? ` Write it "[${near}]", as the list has it.` : '';
+      return `"${problem.tag}" is not a delivery tag of the series: a narration uses ${TAG_LIST}, and nothing else in square brackets, which the voice would take as a direction it may not follow, or read aloud.${meant}`;
+    }
+    case 'in-marker':
+      return `"${problem.tag}" is written inside a cue marker, or a cue marker inside it: write them one after the other, the tag first, "[pause] {where}Where".`;
+    case 'joins':
+      return `"${problem.said}": the tag runs the words on both sides of it together, and splits a word or two. Put it between words, with a space before or after it: "go? [pause] Next".`;
+    case 'unclosed':
+      return `"${problem.fragment}" opens or closes no delivery tag: a tag is one of ${TAG_LIST}, in square brackets.`;
+  }
+}
+
+/** A narration's delivery tags, in one scene and in one language: what is wrong with them, and how many there are. */
+function checkTags(parsed: ParsedNarration, path: string, add: (level: Issue['level'], p: string, m: string) => void): void {
+  for (const problem of parsed.tagProblems) add('error', path, tagMessage(problem));
+  if (parsed.tags.length > TAG_RULES.mostPerScene) {
+    add(
+      'warning',
+      path,
+      `the scene has ${parsed.tags.length} delivery tags; more than ${TAG_RULES.mostPerScene} in one scene can make the voice unstable. Keep one where the mood turns and a pause before a reveal: the standard ending has three in each of its two scenes.`,
+    );
   }
 }
 
@@ -522,7 +575,9 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
   if (storyboard.kicker !== undefined) checkDrawable(storyboard.kicker, 'kicker', add);
   if (storyboard.hook !== undefined) checkDrawable(storyboard.hook, 'hook', add);
   for (const [field, text] of [['title', storyboard.title], ['kicker', storyboard.kicker], ['hook', storyboard.hook]] as const) {
-    if (text !== undefined) checkWords(text, field, 'en', add);
+    if (text === undefined) continue;
+    checkNoTags(text, field, add);
+    checkWords(text, field, 'en', add);
   }
 
   storyboard.scenes.forEach((scene, index) => {
@@ -572,6 +627,7 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
       for (const fragment of parsed.malformed) {
         add('error', p, `"${fragment}" looks like a broken cue marker; markers are written {like-this}`);
       }
+      checkTags(parsed, p, add);
       if (parsed.text.length === 0) add('error', p, 'narration has no spoken text');
       checkWords(parsed.text, p, language, add);
       checkCaptionDrawable(parsed.text, p, add);
@@ -598,6 +654,20 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
       }
     }
   });
+
+  // Over the whole narration of a language, which is one take: about one tag a scene, never many more.
+  for (const language of languages) {
+    if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) continue;
+    const count = storyboard.scenes.reduce((sum, scene) => sum + parseNarration(scene.narration[language]!).tags.length, 0);
+    const most = TAG_RULES.mostPerSceneOverall * storyboard.scenes.length;
+    if (count > most) {
+      add(
+        'warning',
+        `narration.${language}`,
+        `the ${LANGUAGE_INFO[language].name} narration has ${count} delivery tags over ${storyboard.scenes.length} scenes, more than ${TAG_RULES.mostPerSceneOverall} a scene (${Math.floor(most)}): it is recorded as one take, and too many tags in one take can make the voice unstable. Keep about one a scene, where the mood turns.`,
+      );
+    }
+  }
 
   for (const language of LANGUAGES) {
     const meta = storyboard.youtube[language];
@@ -798,6 +868,7 @@ function checkTemplate(storyboard: StoryboardV2, add: (level: Issue['level'], p:
   for (const id of duplicates(ids)) add('error', 'parts', `part id "${id}" is used more than once`);
   parts.forEach((part, index) => {
     checkDrawable(part.title, `parts[${index}].title`, add);
+    checkNoTags(part.title, `parts[${index}].title`, add);
     checkWords(part.title, `parts[${index}].title`, 'en', add);
   });
   const named = ids.map((id) => `"${id}"`).join(', ');
