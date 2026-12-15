@@ -144,6 +144,15 @@ describe('video 1, its ending remade to lead into video 2', () => {
   const NEXT = 'Order forty two came back in two seconds. Where did those seconds go?';
   /** The tempo the owner's English voice is played at (config/channel.json): 10% faster than recorded, pitch kept. */
   const TEMPO = 1.1;
+  /**
+   * The one older step that changed: the "yes" You sends in the consent scene no longer ends on a tick, because at the
+   * recorded voice's timing the tick sat under "find_order 42" as that message left the Chat App.
+   */
+  const isYes = (step: unknown): boolean => JSON.stringify(step) === JSON.stringify({at: 'yes', do: 'send', path: ['you', 'chat'], label: 'yes', color: 'amber', outcome: 'ok'});
+  const withoutOutcome = (step: unknown): unknown => {
+    const {outcome: _outcome, ...rest} = step as {outcome?: string};
+    return rest;
+  };
   /** The sentences video 1 gained, scene by scene, to stay near 3 minutes at that tempo. */
   const ADDED: Record<string, string[]> = {
     pileup: ['Move your orders to a new database, and both apps need new links.'],
@@ -184,7 +193,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
       const {steps, ...picture} = now.visual as {steps: unknown[]};
       const {steps: stepsThen, ...pictureThen} = then.visual as {steps: unknown[]};
       expect(picture, id).toEqual(pictureThen);
-      for (const step of stepsThen) expect(steps, id).toContainEqual(step);
+      for (const step of stepsThen) expect(steps, id).toContainEqual(id === 'consent' && isYes(step) ? withoutOutcome(step) : step);
     }
     // The outro changed only its words: under the full subscribe card it keeps the picture of 14 December.
     expect(scenes.at(-1)!.visual).toEqual(before.at(-1)!.visual);

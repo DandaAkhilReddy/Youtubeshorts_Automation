@@ -2711,8 +2711,7 @@
               "chat"
             ],
             "label": "yes",
-            "color": "amber",
-            "outcome": "ok"
+            "color": "amber"
           },
           {
             "at": "sends",
