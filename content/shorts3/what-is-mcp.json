@@ -3200,6 +3200,11 @@
             "color": "amber"
           },
           {
+            "at": "request",
+            "do": "note",
+            "text": "AI writes one short request"
+          },
+          {
             "at": "carried",
             "do": "send",
             "path": [
@@ -3208,6 +3213,11 @@
             ],
             "label": "find_order 42",
             "color": "amber"
+          },
+          {
+            "at": "carried",
+            "do": "note",
+            "text": "Your app carries it to a server"
           },
           {
             "at": "server",
@@ -3236,6 +3246,11 @@
             "ids": [
               "srv"
             ]
+          },
+          {
+            "at": "built",
+            "do": "note",
+            "text": "Built once, used by every app"
           },
           {
             "at": "helper",

@@ -12,6 +12,7 @@ import type React from 'react';
 import type {Language} from '../../core/languages';
 import type {CaptionPage, SubscribeSize} from '../../core/resolve';
 import type {NodeKind} from '../../core/storyboard';
+import type {CaseNoteLayout, CaseNoteState} from '../chrome/caseNote';
 import type {EndCardProps} from '../chrome/EndCard';
 import type {HeaderProps} from '../chrome/Header';
 import type {HookProps} from '../chrome/Hook';
@@ -415,6 +416,23 @@ export type CodeLineProps = {
 /** The channel's second mark (`brand.footer`), written in the line at the bottom of the frame (`FOOTER` in theme.ts). HTML. */
 export type FooterProps = {text: string};
 
+/**
+ * A case note of a 3-minute Short (src/video/chrome/caseNote.ts): a note at the top of the stage on which a question
+ * is written word by word as the voice says it, under a "NEXT CASE" stamp for the next case, and which grows into a
+ * prescription at the recap: a rule under the question, the "Rx" mark, a line for each note of the recap with a tick
+ * before it, the doctor's signature, and a tick after the question. Everything is handed in place (`layout`, in px of
+ * the frame) and how far it is at this frame (`state`): the paper with the question alone is `layout.paper`, and
+ * grown it is `layout.grown`, `state.grown` of the way. A design draws inside `caseNoteReach(layout)`, its landing,
+ * leaving and tilt included, and nothing outside it. HTML.
+ */
+export type CaseNoteProps = {
+  layout: CaseNoteLayout;
+  state: CaseNoteState;
+  /** The colour that leads in the video. */
+  accent: string;
+  seed: number;
+};
+
 export type {SubscribeSize} from '../../core/resolve';
 
 /**
@@ -527,6 +545,8 @@ export type Design = {
   Footer: React.FC<FooterProps>;
   /** The subscribe animation. Only drawn in the windows a video asks for it (`RenderProps.subscribe`). */
   Subscribe: React.FC<SubscribeProps>;
+  /** A case note of a 3-minute Short. Only drawn while one is on the board (`RenderProps.caseNotes`). */
+  CaseNote: React.FC<CaseNoteProps>;
 
   /** Attributes for the SVG group that holds the lines of a scene, such as a filter from `Defs`. */
   lineLayer: () => React.SVGAttributes<SVGGElement>;

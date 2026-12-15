@@ -169,7 +169,7 @@ describe('video 1, its ending remade to lead into video 2', () => {
   /** What validating video 1 finds, held to the series at a pace, as the first episode and with what the plan has next. */
   const validated = (input: unknown, pace: number) => validateStoryboard(input, {format: 'short3', pace: () => pace, voiceTempo: () => TEMPO, series: SERIES, previousNext: () => undefined, comesNext: channelComesNext()});
 
-  it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went, and the four sentences three scenes gained for the faster voice', () => {
+  it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went, the four sentences three scenes gained for the faster voice, and the lines of its prescription', () => {
     const {scenes, ...rest} = video1();
     const {scenes: before, ...restBefore} = parse(REMADE);
     // Its title, hook, parts, terms and YouTube text, which names the channel Dr. Punch.
@@ -177,7 +177,18 @@ describe('video 1, its ending remade to lead into video 2', () => {
     expect(rest.youtube.en!.tags).toContain('Dr. Punch');
     expect(scenes.map((scene) => `${scene.id} ${scene.role}`)).toEqual(before.map((scene) => `${scene.id} ${scene.role}`));
     const changed = scenes.filter((scene, index) => JSON.stringify(scene) !== JSON.stringify(before[index])).map((scene) => scene.id);
-    expect(changed).toEqual(['pileup', 'tool', 'consent', 'next', 'outro']);
+    expect(changed).toEqual(['pileup', 'tool', 'consent', 'recap', 'next', 'outro']);
+    // The recap writes three notes more, on cues it had, which are the lines of its prescription (15 December): take them
+    // out and it is the recap of 14 December, step for step and word for word.
+    const recapNow = scenes.find((scene) => scene.id === 'recap')!;
+    const recapThen = before.find((scene) => scene.id === 'recap')!;
+    const {steps: recapSteps, ...recapPicture} = recapNow.visual as {steps: Array<{do: string; text?: string}>};
+    const {steps: recapStepsThen, ...recapPictureThen} = recapThen.visual as {steps: unknown[]};
+    expect(recapPicture).toEqual(recapPictureThen);
+    expect(recapNow.narration).toEqual(recapThen.narration);
+    const added = ['AI writes one short request', 'Your app carries it to a server', 'Built once, used by every app'];
+    expect(recapSteps.filter((step) => step.do === 'note').map((step) => step.text)).toEqual([...added, 'MCP: one shared plug']);
+    expect(recapSteps.filter((step) => !(step.do === 'note' && added.includes(step.text!)))).toEqual(recapStepsThen);
     // With the voice 10% faster, three scenes say a sentence or two more, inserted between words they already said: take
     // the new sentences out and the words of 14 December come back, and every step and box they drew is still drawn.
     for (const [id, sentences] of Object.entries(ADDED)) {

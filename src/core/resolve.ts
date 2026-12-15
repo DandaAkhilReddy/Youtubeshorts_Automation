@@ -15,6 +15,7 @@ import type {
   AnyStoryboard,
   CodeStep,
   CodeVisual,
+  ColorName,
   DiagramStep,
   DiagramVisual,
   DiagramVisualV2,
@@ -26,8 +27,11 @@ import type {
   SceneRole,
   SequenceVisual,
   Storyboard,
+  StoryboardV2,
 } from './storyboard';
+import {splitWords} from './narration';
 import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTiming} from './timing';
+import {questionSpan, writeAlong, type TimedWriting} from './written';
 
 /**
  * A step with its cue replaced by a frame number relative to the start of its scene.
@@ -182,6 +186,42 @@ export type RenderProps<V = AnyResolvedVisual> = {
   durationInFrames?: number;
   /** The numbered parts of a 3-minute Short, in order. Its scenes say which they belong to (`ResolvedScene.part`). */
   parts?: Part[];
+  /**
+   * The sticky notes a 3-minute Short writes its case on, in the order they come (`CaseNote`): its question, written
+   * as the hook asks it and again as the why scene asks it back, with the prescription of the recap; and the next
+   * case's question. Left out when there is none, and always by a 59-second Short.
+   */
+  caseNotes?: CaseNote[];
+};
+
+/** A word of a case note, with the frame of the video at which the marker starts to write it. */
+export type CaseWord = {text: string; frame: number};
+
+/** A line of the prescription: one of the notes the recap would write in the strip, with the frame of the video its step is cued at. */
+export type CaseLine = {text: string; frame: number; color?: ColorName};
+
+/**
+ * A sticky note a 3-minute Short writes on at the top of its stage (src/core/written.ts says what goes on it, and
+ * src/video/chrome/caseNote.ts where it goes and how it is written). Its words are written as the voice says them.
+ *
+ * - `question`, `headline`: the hook's written question (`hook`), on from the first frame until "Here's how." ends.
+ * - `question`, `asked`: the same question as the why scene asks it back, written again as it is said, on through the
+ *   recap, where it grows into a prescription (`rx`): the recap's notes as its lines, ticked one by one, the doctor's
+ *   signature, and a tick on the question.
+ * - `next`: the next case's question, the note of the next scene, written as it is said under "NEXT CASE", on until the
+ *   outro's subscribe card comes.
+ */
+export type CaseNote = {
+  kind: 'question' | 'next';
+  /** The frames of the video it is on the board: it is put on at `from`, and taken off from `to`. */
+  from: number;
+  to: number;
+  /** "headline": written large, as a hook or a next case puts it; "asked": smaller, as the why scene asks it back. */
+  size: 'headline' | 'asked';
+  /** The words written on it, in order, each with the frame its marker starts. */
+  words: CaseWord[];
+  /** The prescription it grows into at the recap: the recap's first frame, and its lines in the order they are cued. */
+  rx?: {from: number; lines: CaseLine[]};
 };
 
 /**
@@ -552,5 +592,77 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
   // The props of a 59-second Short are, key for key, what they were before there were formats: nothing downstream
   // of them (the renderer, a saved props.json, a test that fingerprints them) can tell the difference.
   if (storyboard.schemaVersion === 1) return props;
-  return {...props, format: format.id, width: format.width, height: format.height, durationInFrames: totalFrames, parts: storyboard.parts, subscribe: subscribeWindows(scenes)};
+  const caseNotes = caseNotesOf(storyboard, timing, scenes);
+  return {
+    ...props,
+    format: format.id,
+    width: format.width,
+    height: format.height,
+    durationInFrames: totalFrames,
+    parts: storyboard.parts,
+    subscribe: subscribeWindows(scenes),
+    ...(caseNotes.length > 0 ? {caseNotes} : {}),
+  };
+}
+
+/**
+ * The case notes of a 3-minute Short (`CaseNote`), from its storyboard, its timing and its resolved scenes: the
+ * hook's question, as the hook asks it; the same question as the why scene asks it back, which stays through the
+ * recap and grows into the prescription of the recap's notes; and the next case, the note of the next scene. Each
+ * comes only where its scene is: a chapter of a lesson that leaves the next scene out has no next case.
+ */
+export function caseNotesOf(storyboard: StoryboardV2, timing: VoiceTiming, scenes: readonly AnyResolvedScene[]): CaseNote[] {
+  const notes: CaseNote[] = [];
+  const at = (role: SceneRole): number => storyboard.scenes.findIndex((scene) => scene.role === role);
+  const end = (index: number): number => scenes[index]!.from + scenes[index]!.durationInFrames;
+  const inFrames = (written: readonly TimedWriting[]): CaseWord[] => written.map((word) => ({text: word.text, frame: framesFromSeconds(word.at)}));
+  /** What a diagram would write in the strip under the stage: its notes about no box, with the frame of the video each is cued at. */
+  const stripNotes = (index: number): CaseLine[] => {
+    const {visual, from} = scenes[index]!;
+    if (visual.type !== 'diagram') return [];
+    return visual.steps.flatMap((step) => (step.do === 'note' && step.near === undefined ? [{text: step.text, frame: from + step.frame, ...(step.color ? {color: step.color} : {})}] : []));
+  };
+  /** The stretch of a scene's narration, in seconds of the video: its first word to its last. */
+  const spokenSpan = (index: number): {from: number; to: number} => {
+    const words = timing.scenes[index]!.words;
+    const start = (scenes[index]!.from + scenes[index]!.speechStart) / FPS;
+    return {from: words[0]?.start ?? start, to: words.at(-1)?.end ?? start};
+  };
+  const question = storyboard.hook;
+  const hook = at('hook');
+  if (question !== undefined && hook >= 0) {
+    // Written as the hook asks it, and on until "Here's how." ends the hook.
+    const words = timing.scenes[hook]!.words;
+    notes.push({kind: 'question', size: 'headline', from: scenes[hook]!.from, to: scenes[hook]!.from + scenes[hook]!.speechEnd, words: inFrames(writeAlong(question, words, questionSpan(words)))});
+  }
+  const why = at('why');
+  const recap = at('recap');
+  let asked: CaseNote | null = null;
+  if (question !== undefined && why >= 0) {
+    asked = {kind: 'question', size: 'asked', from: scenes[why]!.from, to: end(why), words: inFrames(writeAlong(question, timing.scenes[why]!.words, spokenSpan(why)))};
+    notes.push(asked);
+  }
+  const lines = recap >= 0 ? stripNotes(recap) : [];
+  if (lines.length > 0) {
+    const rx = {from: scenes[recap]!.from, lines};
+    if (asked && why === recap - 1) {
+      // The question asked back stays on, and grows into the prescription.
+      asked.to = end(recap);
+      asked.rx = rx;
+    } else {
+      // Without a why scene just before it, the question is put on whole as the recap starts.
+      const words = question === undefined ? [] : splitWords(question).map((word) => ({text: word.text, frame: scenes[recap]!.from}));
+      notes.push({kind: 'question', size: 'asked', from: scenes[recap]!.from, to: end(recap), words, rx});
+    }
+  }
+  const next = at('next');
+  const asks = next >= 0 ? stripNotes(next)[0] : undefined;
+  if (asks) {
+    const outro = at('outro');
+    // On until the outro's subscribe card comes over the stage, on the outro's first word.
+    const to = outro >= 0 ? scenes[outro]!.from + scenes[outro]!.speechStart : end(next);
+    const span = spokenSpan(next);
+    notes.push({kind: 'next', size: 'headline', from: scenes[next]!.from, to, words: inFrames(writeAlong(asks.text, timing.scenes[next]!.words, {from: Math.min(span.to, asks.frame / FPS), to: span.to}))});
+  }
+  return notes;
 }

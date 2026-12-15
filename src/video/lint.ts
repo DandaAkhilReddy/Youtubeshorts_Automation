@@ -19,7 +19,9 @@ import {DEFAULT_BRAND} from '../core/brand';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {
   resolveStoryboard,
+  type AnyResolvedScene,
   type AnyResolvedVisual,
+  type RenderProps,
   type ResolvedAgenda,
   type ResolvedCode,
   type ResolvedDiagram,
@@ -32,6 +34,7 @@ import {
 import type {AnyStoryboard, SequenceVisual} from '../core/storyboard';
 import {estimateTiming, type PaceOf, type VoiceTiming} from '../core/timing';
 import type {Issue} from '../core/validate';
+import {CASE_FRAMES, CLEAR, QUESTION_SIZE, RX_LINE_SIZE, casePlan, caseZoomAt, paperReach, sceneTop, type PlannedNote} from './chrome/caseNote';
 import {BADGE, CARD, badgeBox, canBreak, cardIconSize, fitCardText, sharedLabelSize} from './kit/card';
 import {route, type Box, type Curve} from './kit/geometry';
 import {textWidth} from './kit/text';
@@ -892,7 +895,9 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   // When a step happens depends on the words before its cue, so each language plays the scenes at its own moments.
   const narrated = LANGUAGES.filter((language) => storyboard.scenes.every((scene) => scene.narration[language] !== undefined));
   const timings = options.timing ? [options.timing] : narrated.map((language) => estimateTiming(storyboard, language, options.pace?.(storyboard, language) ?? 1));
-  const played = timings.map((timing) => resolveStoryboard(storyboard, timing, {brand: DEFAULT_BRAND}).scenes);
+  // Resolved as drawn, with a signature on the prescription of a 3-minute Short: the shortest name signs it largest.
+  const videos = timings.map((timing) => resolveStoryboard(storyboard, timing, {brand: {...DEFAULT_BRAND, signature: SIGNED_IN_CHECKS}}));
+  const played = videos.map((video) => video.scenes);
   // Where things are and how large does not depend on when they happen: any language shows it.
   const scenes = played[0]!;
   const carried = scenes.map((scene, index) => index > 0 && samePicture(scenes[index - 1]!.visual, scene.visual, stage));
@@ -956,6 +961,9 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
     }
   });
 
+  // A 3-minute Short writes its case on a note at the top of the stage, and the picture steps back under it.
+  if (storyboard.schemaVersion === 2) videos.forEach((video) => lintCaseNotes(video, stage, add));
+
   // A scene that declares what the scene before it shows is meant to continue its picture. When
   // it does not, the stage empties and fills again for no reason the author can see.
   scenes.forEach((scene, index) => {
@@ -972,6 +980,86 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   });
   return issues;
 }
+
+/** The name the prescription of a 3-minute Short is signed with in the checks: a short one, which is written largest. */
+const SIGNED_IN_CHECKS = 'Dr. X';
+
+/** The least a picture may be stepped back to under a case note and still be followed: a warning under it. */
+export const CASE_STEP_BACK_LEAST = 0.4;
+
+/**
+ * The case notes of a 3-minute Short (src/video/chrome/caseNote.ts), on `stage`: every word written on one large
+ * enough to read; the picture stepped back under it no further than it can be followed; and nothing a scene draws
+ * under it at any frame it is on, the picture stepped back as the renderer steps it back. What goes on a note comes
+ * from the storyboard (the hook line, the notes of the recap, the note of the next scene), so that is where each issue
+ * is said.
+ */
+function lintCaseNotes(video: RenderProps, stage: Rect, add: Add): void {
+  if (!video.caseNotes || video.caseNotes.length === 0) return;
+  const plan = casePlan(video, stage);
+  const tops = new Map<number, number>();
+  /** How high a scene draws (`sceneTop`), worked out once for each scene. */
+  const topOf = (index: number): number => {
+    const known = tops.get(index) ?? sceneTop(video.scenes[index]!, stage);
+    tops.set(index, known);
+    return known;
+  };
+  const sceneOf = (frame: number): number => video.scenes.findIndex((scene) => scene.from <= frame && frame < scene.from + scene.durationInFrames);
+  const notePath = (frame: number, text: string): string => {
+    const index = sceneOf(frame);
+    const visual = video.scenes[index]?.visual;
+    const step = visual?.type === 'diagram' ? visual.steps.find((each) => each.do === 'note' && each.near === undefined && each.text === text) : undefined;
+    return step ? `scenes[${index}].visual.steps[${step.listed ?? 0}]` : `scenes[${index}].visual`;
+  };
+  for (const planned of plan.notes) {
+    const {note, layout} = planned;
+    const where = note.kind === 'next' ? notePath(note.from, note.words.map((word) => word.text).join(' ')) : 'hook';
+    if (layout.question.lines.length > 0 && layout.question.size < QUESTION_SIZE.least) {
+      add('warning', where, `${note.kind === 'next' ? 'the next case' : 'the written question'} "${note.words.map((word) => word.text).join(' ')}" is written at ${px(layout.question.size)} px on its note to fit the stage, under the ${QUESTION_SIZE.least} px a phone reads it at: shorten it.`);
+    }
+    if (layout.rx && layout.rx.size < RX_LINE_SIZE.least) {
+      const longest = layout.rx.lines.reduce((a, b) => (textWidth(a.text, 1) >= textWidth(b.text, 1) ? a : b));
+      add('warning', notePath(note.rx!.from, longest.text), `the prescription's lines are written at ${px(layout.rx.size)} px to fit the note, under the ${RX_LINE_SIZE.least} px a phone reads them at: shorten "${longest.text}", the longest.`);
+    }
+    for (const [from, to, height, grown] of notePhases(planned)) {
+      const reach = paperReach(layout, height);
+      const bottom = reach.y + reach.height;
+      let least = 1;
+      /** How far each scene drawn while the note is on reaches under it, at the worst frame. */
+      const under = new Map<number, number>();
+      for (let frame = from; frame < to; frame++) {
+        const zoom = caseZoomAt(plan, frame);
+        least = Math.min(least, zoom);
+        for (const index of scenesAround(video.scenes, frame)) {
+          const reached = bottom + CLEAR - (plan.origin.y - (plan.origin.y - topOf(index)) * zoom);
+          if (reached > 0.5) under.set(index, Math.max(under.get(index) ?? 0, reached));
+        }
+      }
+      for (const [index, reached] of under) {
+        add('error', `scenes[${index}].visual`, `the picture of scene "${video.scenes[index]!.id}" reaches ${px(reached)} px under the case note at the top of the stage: the note covers what the scene draws.`);
+      }
+      if (least < CASE_STEP_BACK_LEAST) {
+        // Grown, the note is the prescription: its lines are the recap's notes.
+        const said = grown && note.rx ? notePath(note.rx.from, note.rx.lines[0]!.text).replace(/\.steps\[\d+\]$/u, '.steps') : where;
+        add('warning', said, `the picture steps back to ${Math.round(least * 100)}% of its size to make room for the case note on a stage ${Math.round(stage.height)} px tall, too small to follow: shorten what is written on the note${grown ? ', or write fewer lines on the prescription' : ''}.`);
+      }
+    }
+  }
+}
+
+/** The stretches of frames a planned note is on the board, each with the height its paper reaches in it, and whether it is grown into a prescription. */
+function notePhases(planned: PlannedNote): Array<[number, number, number, boolean]> {
+  const till = planned.leave + CASE_FRAMES.leave;
+  if (!planned.rx || !planned.layout.grown) return [[planned.enter, till, planned.layout.paper.height, false]];
+  return [
+    [planned.enter, planned.rx.grow, planned.layout.paper.height, false],
+    [planned.rx.grow, till, planned.layout.grown.height, true],
+  ];
+}
+
+/** The scenes drawn at `frame`, a dissolve's worth either side. */
+const scenesAround = (scenes: readonly AnyResolvedScene[], frame: number): number[] =>
+  scenes.flatMap((scene, index) => (scene.from - 12 <= frame && frame < scene.from + scene.durationInFrames + 12 ? [index] : []));
 
 /** What each kind of scene is made of, as its author thinks of it. */
 const CAST: Record<AnyResolvedVisual['type'], string> = {diagram: 'boxes', sequence: 'actors', ring: 'ring nodes', log: 'lanes', agenda: 'cards', recap: 'cards', code: 'listing'};

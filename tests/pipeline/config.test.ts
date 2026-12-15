@@ -60,8 +60,13 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
 
   it("are the channel's name as the voice says it, its hook line, its subscribe line and its outro ask, as the owner chose them", () => {
     expect(spokenBrandOf(shipped)).toEqual(OWNERS);
-    // Nothing of the channel's settings names it as it was named before, or names the owner: its web address stays.
-    const settings = fs.readFileSync('config/channel.json', 'utf8');
+    // Nothing of the channel's settings names it as it was named before, or names the owner: its web address stays. The
+    // one exception is the doctor's signature on the prescription of a 3-minute Short's recap, which the owner chose on
+    // 15 December to be "Dr.AgentChains" (brand.signature), written there and nowhere else.
+    const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: Record<string, unknown>};
+    expect(raw.brand.signature).toBe('Dr.AgentChains');
+    const {signature: _signature, ...brand} = raw.brand;
+    const settings = JSON.stringify({...raw, brand});
     expect(settings).not.toMatch(/AgentChains|Agent Chains|Akhil|Reddy|Danda/);
     expect(settings.match(/agentchains/gi)).toEqual(['agentchains']);
   });
@@ -99,7 +104,8 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
     expect(drawn).not.toHaveProperty('subscribeLine');
     expect(drawn).not.toHaveProperty('outroAsk');
     expect(drawn).toEqual(brandFor(withoutThem(), 'en'));
-    expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'handle']);
+    // And the signature of the prescription, which the renderer writes: the channel's own, or else its spoken name.
+    expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'handle', 'signature']);
   });
 
   it('take a name the voice cannot misread: words, one space between them, no full stop', () => {

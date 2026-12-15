@@ -124,7 +124,7 @@ describe('the video, as Short draws it', () => {
 });
 
 describe("the channel's marks, as config/channel.json has them", () => {
-  it('are one, "agentchains.ai", written at the foot of every frame of a 3-minute Short, with nothing at the top and no other name', () => {
+  it('are one, "agentchains.ai", written at the foot of every frame of a 3-minute Short, with nothing at the top and no other name but the signature on the prescription', () => {
     const brand = brandFor(loadConfig(), 'en');
     expect([brand.watermark, brand.footer]).toEqual([null, 'agentchains.ai']);
     const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
@@ -138,5 +138,12 @@ describe("the channel's marks, as config/channel.json has them", () => {
       expect(html.split('agentchains.ai').length - 1, `at ${frame}`).toBe(1);
       expect(html, `at ${frame}`).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
     }
+    // The doctor signs the prescription of the recap with the name the settings give (brand.signature): once, there.
+    const recap = props.scenes[storyboard.scenes.findIndex((scene) => scene.role === 'recap')]!;
+    clock.frame = recap.from + recap.durationInFrames - 1;
+    const signed = renderToStaticMarkup(React.createElement(Short, props));
+    expect(signed.split('agentchains.ai').length - 1).toBe(1);
+    expect(signed.match(/AgentChains|AkhilReddyDanda|Doctor|Punch/g)).toEqual(['AgentChains']);
+    expect(signed).toContain(`>${brand.signature}</text>`);
   });
 });

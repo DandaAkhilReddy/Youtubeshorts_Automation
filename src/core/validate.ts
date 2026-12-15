@@ -13,6 +13,7 @@ import {FORMATS, shortestLength, type FormatId} from './format';
 import {CAPTION_RANGES, DRAWABLE_CHARS} from './glyphs.gen';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from './languages';
 import {codePointLength, parseNarration} from './narration';
+import {RX_LINES_MOST} from './written';
 import {resolveStoryboard, type RenderProps} from './resolve';
 import {
   cuedOf,
@@ -823,6 +824,24 @@ function checkTemplate(storyboard: StoryboardV2, add: (level: Issue['level'], p:
   });
   parts.forEach((part, index) => {
     if (!scenes.some((scene) => scene.role === 'teach' && scene.part === part.id)) add('error', `parts[${index}]`, `no teach scene belongs to part "${part.id}": every part is taught by at least one scene, or is not a part.`);
+  });
+  checkCaseNotes(storyboard, add);
+}
+
+/**
+ * What a 3-minute Short writes on its case note (src/core/written.ts): the notes its recap writes in the strip are the
+ * lines of the prescription, four at most, and the note of its next scene is the next case's question, so a next
+ * scene drawn as a diagram has one.
+ */
+function checkCaseNotes(storyboard: StoryboardV2, add: (level: Issue['level'], p: string, m: string) => void): void {
+  const stripNotes = (scene: StoryboardV2['scenes'][number]): number => (scene.visual.type === 'diagram' ? (scene.visual.steps ?? []).filter((step) => step.do === 'note' && step.near === undefined).length : 0);
+  storyboard.scenes.forEach((scene, index) => {
+    if (scene.role === 'recap' && stripNotes(scene) > RX_LINES_MOST) {
+      add('warning', `scenes[${index}].visual.steps`, `the recap writes ${stripNotes(scene)} notes, and they are the lines of its prescription, which holds ${RX_LINES_MOST}: the notes after the fourth are not written. One short note for each sentence of the recap, four at most.`);
+    }
+    if (scene.role === 'next' && scene.visual.type === 'diagram' && stripNotes(scene) === 0) {
+      add('warning', `scenes[${index}].visual.steps`, 'the next scene writes no note, and its note is the next case: the question written in marker under "NEXT CASE" as it is said. Add a note of a few words that asks it, on the question\'s first word ("Where did the time go?").');
+    }
   });
 }
 
