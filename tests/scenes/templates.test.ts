@@ -279,6 +279,7 @@ describe('designs', () => {
     'GroupFrame',
     'Footer',
     'Subscribe',
+    'CaseNote',
     'lineLayer',
     'entrance',
     'Note',

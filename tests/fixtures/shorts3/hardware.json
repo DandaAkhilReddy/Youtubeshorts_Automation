@@ -1886,11 +1886,17 @@
               "phone"
             ],
             "color": "blue"
+          },
+          {
+            "at": "but",
+            "do": "note",
+            "text": "What did the chip write?",
+            "color": "slate"
           }
         ]
       },
       "narration": {
-        "en": "{but}But what did the chip {write}write for you, and who {read}read it first?"
+        "en": "[thoughtful] The chip did the math. [pause] {but}But what did it {write}write, and who {read}read it first? [long pause]"
       }
     },
     {
@@ -1971,7 +1977,7 @@
         ]
       },
       "narration": {
-        "en": "Want to know? Next video: what the chip wrote. Subscribe to Doctor Punch so you don't miss it."
+        "en": "[curious] Want to know? [pause] Watch the next video: what the chip wrote. [warmly] Subscribe to Doctor Punch so you don't miss it."
       }
     }
   ],

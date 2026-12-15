@@ -22,7 +22,8 @@ import type {Palette} from './Symbol';
  * It is drawn in two layers. Its arms go behind its body (`PersonArms`, under the wash, so the body hides where they
  * start, and an arm that is coming up shows only as much of itself as has come out from behind the shoulder); its
  * head, its face and what floats by it go in front (`PersonFigure`). The shell fades the whole person as one drawing,
- * and the white of its head is drawn whole, so the line of its neck never shows through its face.
+ * and draws its body clipped clear of its head (`bodyRegion`), so the line of its neck never shows through its face
+ * and the white of its head fades in and out with the rest of it.
  */
 
 const f = (n: number): string => n.toFixed(1);
@@ -206,6 +207,38 @@ export const PersonArms: React.FC<{c: SymbolContext; place: PersonPlace; palette
   );
 };
 
+/** How a person's head moves: shifted by `dx`, `dy` and tipped by `tilt` degrees about the middle of its shoulders. */
+export function headMotion(c: SymbolContext): {dx: number; dy: number; tilt: number} {
+  const pose = poseOf(c);
+  const {t, seed} = c;
+  // At ease it breathes and sways; it leans to the side it talks to, tips its head while it waits, bobs with joy, shakes when worried.
+  const breath = 0.6 * Math.sin((t / 96) * 2 * Math.PI + unit(seed, 45) * 6);
+  const sway = 2.2 * Math.sin((t / 170) * 2 * Math.PI + unit(seed, 46) * 6) * (1 - 0.6 * pose.talk);
+  const tilt = sway + pose.way * 5 * pose.talk + GLASS_SIDE * 7 * pose.wait + pose.way * 3 * pose.notice;
+  const dx = pose.way * 2.2 * pose.talk + 1.1 * pose.worry * Math.sin((t / 6) * 2 * Math.PI);
+  const dy = -breath + 1.2 * pose.wait - 1.2 * pose.notice - 1.2 * pose.cheer * Math.abs(Math.sin((t / 20) * 2 * Math.PI));
+  return {dx, dy, tilt};
+}
+
+/**
+ * The region a person's body is drawn in: everything in `area` but its head, where the head has moved to. The body is
+ * clipped to it, so the line of its neck, which runs inside the head, never shows through the face, however faint the
+ * head is drawn as it comes in or goes, and the white of the head can fade with the rest of its drawing.
+ */
+export function bodyRegion(c: SymbolContext, p: PersonPlace, area: {x: number; y: number; w: number; h: number}): string {
+  // As the head's transform writes it, so the hole sits exactly under the head.
+  const motion = headMotion(c);
+  const [dx, dy, tilt] = [Number(f(motion.dx)), Number(f(motion.dy)), Number(motion.tilt.toFixed(2))];
+  const angle = (tilt * Math.PI) / 180;
+  const reach = p.hy - p.shoulders;
+  const cx = p.hx - reach * Math.sin(angle) + dx;
+  const cy = p.shoulders + reach * Math.cos(angle) + dy;
+  const r = p.r;
+  const box = `M ${f(area.x)} ${f(area.y)} H ${f(area.x + area.w)} V ${f(area.y + area.h)} H ${f(area.x)} Z`;
+  const hole = `M ${f(cx - r)} ${f(cy)} A ${f(r)} ${f(r)} 0 1 0 ${f(cx + r)} ${f(cy)} A ${f(r)} ${f(r)} 0 1 0 ${f(cx - r)} ${f(cy)} Z`;
+  return `${box} ${hole}`;
+}
+
 /** A person's head, face and hair, and the hourglass or the strokes of joy by it, over the body its shell drew. */
 export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palette: Palette; opacity: number}> = ({c, place, palette, opacity}) => {
   const p = place;
@@ -215,12 +248,7 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
   const ink = palette.box;
   const pen = theme.text;
 
-  // At ease it breathes and sways; it leans to the side it talks to, tips its head while it waits, bobs with joy, shakes when worried.
-  const breath = 0.6 * Math.sin((t / 96) * 2 * Math.PI + unit(seed, 45) * 6);
-  const sway = 2.2 * Math.sin((t / 170) * 2 * Math.PI + unit(seed, 46) * 6) * (1 - 0.6 * pose.talk);
-  const tilt = sway + pose.way * 5 * pose.talk + GLASS_SIDE * 7 * pose.wait + pose.way * 3 * pose.notice;
-  const dx = pose.way * 2.2 * pose.talk + 1.1 * pose.worry * Math.sin((t / 6) * 2 * Math.PI);
-  const dy = -breath + 1.2 * pose.wait - 1.2 * pose.notice - 1.2 * pose.cheer * Math.abs(Math.sin((t / 20) * 2 * Math.PI));
+  const {dx, dy, tilt} = headMotion(c);
 
   const head = handRim(circleRim({x: p.hx, y: p.hy}, p.r, p.r, 14), {seed: seed + 51, boil, start: 0.62 + 0.1 * unit(seed, 47), overshoot: 12, drift: -1.2, bow: 0.7, jitter: 0.45});
   const hair = hairOf(seed, p.hx, p.hy, p.r);
@@ -288,9 +316,9 @@ export const PersonFigure: React.FC<{c: SymbolContext; place: PersonPlace; palet
     <g>
       <g opacity={opacity}>{hourglass}</g>
       <g transform={`translate(${f(dx)} ${f(dy)}) rotate(${tilt.toFixed(2)} ${f(p.hx)} ${f(p.shoulders)})`}>
-        {/* The white of its head is drawn whole however faint the rest is, over the line of its neck, which it hides. */}
-        <circle cx={f(p.hx)} cy={f(p.hy)} r={f(p.r)} fill={theme.panel} />
         <g opacity={opacity}>
+          {/* The white of its head fades with its drawing: the body under it is clipped clear of it (`bodyRegion`). */}
+          <circle cx={f(p.hx)} cy={f(p.hy)} r={f(p.r)} fill={theme.panel} />
           {hair.shapes.map((shape, k) => (
             <path key={`hair${k}`} d={smooth(shape, true)} fill={hairFill} stroke={hairInk} strokeWidth={width * 0.7} strokeLinejoin="round" />
           ))}

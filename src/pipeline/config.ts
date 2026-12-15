@@ -60,6 +60,16 @@ export const configSchema = z.strictObject({
      * none. Never together with burned-in captions, which are written where the cast stands.
      */
     cast: z.union([z.literal(false), z.strictObject({design: z.enum(CAST_DESIGN_IDS)})]).optional(),
+    /**
+     * The name the channel's doctor signs the prescription of every 3-minute Short's recap with, as it is written on
+     * it (`Brand.signature`). Optional: without it the prescription is signed with `spokenName`. Plain Latin characters.
+     */
+    signature: z
+      .string()
+      .min(1)
+      .max(24)
+      .regex(/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/, 'the signature is written on screen: plain Latin characters, one space between words')
+      .optional(),
   }).superRefine((brand, context) => {
     if (brand.cast && brand.burnCaptions) {
       context.addIssue({code: 'custom', path: ['cast'], message: CAST_WITH_CAPTIONS});
@@ -136,12 +146,17 @@ export function loadConfig(file: string = PATHS.config): Config {
 
 /**
  * The brand as the renderer wants it, with the end-card handle of the language's own channel. What the narration says
- * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any.
+ * (`spokenBrandOf`) is not drawn, and is left out: the props of a video are what they were before there was any. The
+ * one thing of it a video writes is the doctor's signature on the prescription of a 3-minute Short: `signature`, or
+ * the spoken name when the channel gives none. The resolver hands it on to a 3-minute Short only, so the props of a
+ * 59-second Short stay key for key what they were. Which name it is is the owner's choice, made in
+ * config/channel.json alone: nothing else names it.
  */
 export const brandFor = (config: Config, language: Language): Brand => {
-  const {spokenName: _spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, cast, ...look} = config.brand;
+  const {spokenName, hookLine: _hookLine, subscribeLine: _subscribeLine, outroAsk: _outroAsk, signature, cast, ...look} = config.brand;
+  const signed = signature ?? spokenName;
   // The cast is handed over only when the channel has one: without it the brand is key for key what it always was.
-  return {...look, ...(cast ? {cast} : {}), handle: config.youtube.channels[language].handle};
+  return {...look, ...(cast ? {cast} : {}), handle: config.youtube.channels[language].handle, ...(signed !== undefined ? {signature: signed} : {})};
 };
 
 /** The channel's cast, when it has one: `false` in config/channel.json, and no key, both mean none. */

@@ -31,7 +31,7 @@ import {CAST_WITH_CAPTIONS, brandFor, loadConfig} from '../src/pipeline/config';
 import {checkPreviewFileOfAnyFormat, sheetTiles} from '../src/pipeline/stills';
 import {renderSheets, renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
-import {narrationPace, paceOf} from '../src/tts/persona';
+import {narrationPacing, pacingOf} from '../src/tts/persona';
 import {TEMPLATES} from '../src/video/templates';
 import {stageFor, tempoOf} from '../src/video/theme';
 
@@ -81,9 +81,9 @@ console.log(`Template: ${brand.template}${template ? '' : ", the channel's (conf
 // Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
 // It is laid out on the stage these frames are drawn on, the shorter one when captions are burned in, and played at
 // the tempo they are drawn at.
-const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand, formatOf(result.storyboard).id), pace: paceOf(config), tempo: tempoOf(TEMPLATES[brand.template], formatOf(result.storyboard).id)});
+const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand, formatOf(result.storyboard).id), pace: pacingOf(config), tempo: tempoOf(TEMPLATES[brand.template], formatOf(result.storyboard).id)});
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
-const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language, narrationPace(config, result.storyboard, language)), {brand, episode: 1});
+const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language, narrationPacing(config, result.storyboard, language)), {brand, episode: 1});
 for (const scene of props.scenes) {
   const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
   console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);

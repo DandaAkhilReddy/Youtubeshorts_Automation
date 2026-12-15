@@ -8,7 +8,7 @@ import {IDLE, type CardShellProps} from '../../types';
 import {ROOM_SLACK, boilOf, drawn, handLoop, handPatchRim, handRim, hatch, smooth, type Room, type Stroke} from '../hand';
 import {CLEAR, FIRST_PASS, Flicks, HIT_RING, PAD, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from '../marker';
 import {headRing, personPlace, type Ink, type Mark, type SymbolContext, type SymbolDef} from './kinds';
-import {PersonArms, PersonFigure} from './Person';
+import {PersonArms, PersonFigure, bodyRegion} from './Person';
 
 /** The boxes the ink of the text of a box reaches: what NodeCard hands as `text.ink`, without the square of an icon it does not draw. */
 export const textInkOf = (text: CardShellProps['text']): Box[] => text.ink.filter((box) => box.w > 0 && box.h > 0);
@@ -253,9 +253,16 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   }
 
   // The symbol itself: what stands behind it, the wash, the passes of the marker and its marks, in that order. A
-  // person is faded as one drawing (its arms, its body, its head): its head then hides the line of its neck however
-  // faint the person is drawn, dimmed or coming in, where faded piece by piece the line would show through its face.
+  // person is faded as one drawing (its arms, its body, its head), and its body is clipped clear of its head, so the
+  // line of its neck never shows through its face however faint the person is drawn, dimmed, coming in or going.
+  const headClipId = `${clipId}-head`;
   const body = (fadeOf: number, washOf: number): React.ReactNode => (
+    <>
+      <g clipPath={person ? `url(#${headClipId})` : undefined}>{bodyOf(fadeOf, washOf)}</g>
+      {person ? <PersonFigure c={c} place={person} palette={palette} opacity={inkIn} /> : null}
+    </>
+  );
+  const bodyOf = (fadeOf: number, washOf: number): React.ReactNode => (
     <>
       <g opacity={inkIn * fadeOf}>{marksOf(def.behind?.(c), 0)}</g>
       {person ? <PersonArms c={c} place={person} palette={palette} sleeve={tone(wash, ink, 0.12)} opacity={inkIn * fadeOf} /> : null}
@@ -265,7 +272,6 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
       {strokeOf(first, firstDrawn, border * FIRST_PASS.width, ink, fadeOf, 'first')}
       {strokeOf(second, secondDrawn, border * (SECOND_PASS.width + SECOND_LIT * lit), secondInk, (0.8 + 0.2 * lit) * fadeOf, 'second')}
       <g opacity={inkIn * fadeOf}>{marksOf(def.marks?.(c), 200)}</g>
-      {person ? <PersonFigure c={c} place={person} palette={palette} opacity={inkIn} /> : null}
     </>
   );
 
@@ -276,6 +282,11 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
           <clipPath id={clipId}>
             <path d={smooth(silhouette.map((p) => ({x: p.x - p.nx * 2, y: p.y - p.ny * 2})), true)} />
           </clipPath>
+          {person ? (
+            <clipPath id={headClipId}>
+              <path d={bodyRegion(c, person, {x: -PAD, y: -PAD, w: w + 2 * PAD, h: h + 2 * PAD})} clipRule="evenodd" />
+            </clipPath>
+          ) : null}
         </defs>
         {/* On a board a dimmed wash is as faint as a dimmed line, so the person's group takes the dimming whole. */}
         {person ? <g opacity={fade}>{body(1, Math.min(1, washFade / fade))}</g> : body(fade, washFade)}

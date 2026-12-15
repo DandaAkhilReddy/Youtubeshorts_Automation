@@ -13,6 +13,7 @@ export type {
   CardInk,
   CardLineProps,
   CardShellProps,
+  CaseNoteProps,
   CardState,
   ChapterCardProps,
   CodeBandProps,

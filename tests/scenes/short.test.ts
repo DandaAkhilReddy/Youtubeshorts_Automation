@@ -92,9 +92,11 @@ describe('the video, as Short draws it', () => {
     // It was bc9d57c6f3def692 while the header of an English video carried a language tag. Taking the tag off is the
     // one thing that changed it: with the tag put back, this markup hashes to that again. It was 03133031ff0ebe30 until
     // the boxes of the whiteboard were drawn as the things they are (src/video/design/sketch/symbols), which made it
-    // 655adf8e0d658e7f, and the hook's note was held to the strip's band as it peels off (frame 75 is one of its last
-    // ten frames), which made it 0dd9919ee3d18a5b before the symbols. Both together make it this.
-    const FINGERPRINT = '2391e67793fc2c1e';
+    // 655adf8e0d658e7f. Three things changed it since, each on a branch of its own: the hook's note held to the strip's
+    // band as it peels off (frame 75 is one of its last ten frames), which with the symbols made it 2391e67793fc2c1e;
+    // the white of a person's head faded with its drawing, its body clipped clear of the head, which with the symbols
+    // made it 2f378f942821aba3; and all of them together make it this.
+    const FINGERPRINT = 'a3854877064a63a4';
     const storyboard = validateStoryboard(CARRIED).storyboard!;
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai'}, episode: 1});
     const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];
@@ -126,7 +128,7 @@ describe('the video, as Short draws it', () => {
 });
 
 describe("the channel's marks, as config/channel.json has them", () => {
-  it('are one, "agentchains.ai", written at the foot of every frame of a 3-minute Short, with nothing at the top and no other name', () => {
+  it('are one, "agentchains.ai", written at the foot of every frame of a 3-minute Short, with nothing at the top and no other name but the signature on the prescription', () => {
     const brand = brandFor(loadConfig(), 'en');
     expect([brand.watermark, brand.footer]).toEqual([null, 'agentchains.ai']);
     const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
@@ -140,5 +142,16 @@ describe("the channel's marks, as config/channel.json has them", () => {
       expect(html.split('agentchains.ai').length - 1, `at ${frame}`).toBe(1);
       expect(html, `at ${frame}`).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
     }
+    // The doctor signs the prescription of the recap with the name the settings give (brand.signature, or else the
+    // spoken name), whichever it is: once, there. Without that one word the frame names nothing but the web address.
+    const recap = props.scenes[storyboard.scenes.findIndex((scene) => scene.role === 'recap')]!;
+    clock.frame = recap.from + recap.durationInFrames - 1;
+    const signed = renderToStaticMarkup(React.createElement(Short, props));
+    expect(brand.signature).toBeTruthy();
+    const signature = `>${brand.signature}</text>`;
+    expect(signed.split(signature).length - 1).toBe(1);
+    const rest = signed.split(signature).join('');
+    expect(rest.split('agentchains.ai').length - 1).toBe(1);
+    expect(rest).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
   });
 });

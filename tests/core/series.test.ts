@@ -30,10 +30,10 @@ const HANDED_OVER = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flo
 );
 const HOOK_LINE = "Want to know how? Here's how.";
 const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: HOOK_LINE, subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
-/** The pace of the owner's English voice, as config/channel.json has it. */
-const PACE = 0.9;
+/** The pace of the owner's English voice as recorded, as config/channel.json has it, which is how its ending is heard. */
+const PACE = 0.94;
 const VOICED = ' It is voiced already, as it was handed over: this matters only if the narration is written again.';
-const FORMULA = '"Can [something the viewer already uses] [do something that sounds impossible for it]?"';
+const FORMULA = '"Can <something the viewer already uses> <do something that sounds impossible for it>?"';
 const PLAN = 'Never say the plan or count the parts: move to the next idea with a question in the viewer\'s words ("So how does it get your order?"), and let the header\'s chapter line show where we are.';
 const QUESTION = 'Can an AI that only writes words find a real order in a real database?';
 
@@ -83,6 +83,8 @@ const errorsAt = (issues: readonly Issue[], where: string): string[] => at(issue
 /** What the hook is found to open with: a greeting, the episode before, an episode's number or the channel's name. */
 const openedWith = (issues: readonly Issue[], where: string): string[] => at(issues, where).filter((line) => /^error: the hook opens with (?!"Why")/.test(line));
 const matching = (issues: readonly Issue[], where: string, pattern: RegExp): string[] => at(issues, where).filter((line) => pattern.test(line));
+/** What is found at a place but how long the ending is heard for, which a changed next scene or outro may make short. */
+const besidesEnding = (lines: readonly string[]): string[] => lines.filter((line) => !/the ending, the next scene and the outro, is heard for/.test(line));
 
 describe('the series of a channel', () => {
   it('is a channel with a spoken name, a hook line, a subscribe line or an outro ask', () => {
@@ -830,7 +832,7 @@ describe('the agenda', () => {
 describe('the subscribe scene', () => {
   it("says the channel's line word for word, in English: an error, a warning once voiced", () => {
     expect(at(check(video()), path('subscribe'))).toEqual([]);
-    for (const line of ['If this helps, hit subscribe.', 'If this is helping, tap subscribe. It is free.', 'if this is helping, tap subscribe.']) {
+    for (const line of ['If this helps, hit the subscribe.', 'If this is helping, tap subscribe. It is free.', 'if this is helping, tap subscribe.']) {
       const LINE = `the subscribe scene says "${line}"; every video of the series says the channel's line (brand.subscribeLine), word for word: "If this is helping, tap subscribe."`;
       expect(at(check(saying('subscribe', line)), path('subscribe')), line).toEqual([`error: ${LINE}`]);
       expect(at(check(saying('subscribe', line), {voiced: () => true}), path('subscribe')), line).toEqual([`warning: ${LINE}${VOICED}`]);
@@ -838,7 +840,7 @@ describe('the subscribe scene', () => {
     // Hindi and Telugu say it in the narrator's words, which no setting holds.
     expect(at(check(saying('subscribe', 'अगर ये helpful लग रहा है, तो subscribe कर दो।', 'hi', alsoIn('hi')), {pace: () => 1}), path('subscribe', 'hi'))).toEqual([]);
     // A channel without a subscribe line holds it to none.
-    expect(at(check(saying('subscribe', 'If this helps, hit subscribe.'), {series: {spokenName: SERIES.spokenName}}), path('subscribe'))).toEqual([]);
+    expect(at(check(saying('subscribe', 'If this helps, hit the subscribe.'), {series: {spokenName: SERIES.spokenName}}), path('subscribe'))).toEqual([]);
     // As the voice says it: a typographic apostrophe is a plain one, on either side; a capital is not.
     for (const [line, spoken] of [
       ["If it's helping, tap subscribe.", 'If it’s helping, tap subscribe.'],
@@ -861,7 +863,7 @@ describe('the stretch after the subscribe line', () => {
       sayingIn('rehook', 'But the model only writes words. It gets your order another way. The server offers tools: actions the model can ask for.'),
     );
     const first = `scenes[${indexOf(video(), 'subscribe') + 1}].narration.en`;
-    expect(at(check(flat), first)).toEqual(['warning: no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But [the limit]. So how does it [the hook\'s verb]?"']);
+    expect(at(check(flat), first)).toEqual(['warning: no teach scene after the subscribe scene asks a question. Call back the hook before the last stretch: "But <the limit>. So how does it <the hook\'s verb>?"']);
     expect(at(check(video()), first)).toEqual([]);
   });
 });
@@ -886,15 +888,15 @@ describe('the next scene', () => {
   it('ends on a question mark, in every language: an error, voiced or not', () => {
     expect(at(check(video()), path('next'))).toEqual([]);
     const statement = 'The server found order forty two, but never saw your whole chat.';
-    const NOT = 'error: the next scene does not end on a question mark: it is the open loop the next video\'s hook asks back. End it on that question, in one to eight words: "[what the running example just did, and the twist]. [the open question]?"';
-    for (const voiced of [false, true]) expect(at(check(saying('next', statement), {voiced: () => voiced}), path('next'))).toEqual([NOT]);
+    const NOT = 'error: the next scene does not end on a question mark: it is the open loop the next video\'s hook asks back. End it on that question, in one to eight words: "<what the running example just did, and the twist>. <the open question>?"';
+    for (const voiced of [false, true]) expect(besidesEnding(at(check(saying('next', statement), {voiced: () => voiced}), path('next')))).toEqual([NOT]);
     for (const language of ['hi', 'te'] as const) {
       expect(errorsAt(check(saying('next', 'Server को order forty two मिला, पर पूरी chat नहीं दिखी।', language, alsoIn(language)), {pace: () => 1}), path('next', language)), language).toEqual([NOT]);
     }
     // A closing quote after it is still a question, and so is an exclamation mark, which the voice reads as one.
-    expect(at(check(saying('next', 'The server found order forty two, but never saw your chat. "How?"')), path('next'))).toEqual([]);
-    expect(at(check(saying('next', 'The server found order forty two, but never saw your chat. How?!')), path('next'))).toEqual([]);
-    expect(at(check(saying('next', 'The server found order forty two, but never saw your chat. How!')), path('next'))).toEqual([NOT]);
+    expect(besidesEnding(at(check(saying('next', 'The server found order forty two, but never saw your chat. "How?"')), path('next')))).toEqual([]);
+    expect(besidesEnding(at(check(saying('next', 'The server found order forty two, but never saw your chat. How?!')), path('next')))).toEqual([]);
+    expect(besidesEnding(at(check(saying('next', 'The server found order forty two, but never saw your chat. How!')), path('next')))).toEqual([NOT]);
   });
 
   it('is 55 to 70 spoken characters: a warning outside, an error under 45 or over 80 (a warning once voiced)', () => {
@@ -902,7 +904,7 @@ describe('the next scene', () => {
     const found = (count: number, options: CheckOptions = {}): string[] => {
       const board = saying('next', nextOf(count));
       expect(codePointLength(parseNarration(board.scenes[indexOf(board, 'next')]!.narration.en).text)).toBe(count);
-      return at(check(board, options), path('next'));
+      return besidesEnding(at(check(board, options), path('next')));
     };
     for (const count of [55, 69, 70]) expect(found(count), `${count}`).toEqual([]);
     expect(found(54)).toEqual(['warning: the next scene is 54 spoken characters; the series says it in 55 to 70. Add about 1.']);
@@ -919,14 +921,66 @@ describe('the next scene', () => {
   });
 });
 
+describe('the ending', () => {
+  /** What is found of how long the ending is heard for, at the next scene. */
+  const ending = (board: StoryboardV2, options: CheckOptions = {}): string[] => matching(check(board, options), path('next'), /the ending, the next scene and the outro/);
+  const WRITE = 'Write it as the standard ending: a [pause] before the open question, a [long pause] after it and a [pause] after the ask, or a few more words in the next scene.';
+  const ESTIMATE = ' It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.';
+  /** Video 1 remade, its next scene and its outro saying their words without their tags. */
+  const untagged = (): StoryboardV2 => {
+    const board = video();
+    for (const role of ['next', 'outro'] as const) {
+      const scene = board.scenes[indexOf(board, role)]!;
+      scene.narration.en = scene.narration.en.replace(/\[[^\]]*\] ?/gu, '').trim();
+    }
+    return board;
+  };
+
+  it('is heard for 13 s or more, from the next scene\'s first word to the outro\'s last, its pauses included: a warning under 13 s, an error under 10 (a warning once voiced)', () => {
+    expect(SHORT3_RULES.series.endingSeconds).toEqual({warning: 13, error: 10});
+    // Video 1 remade, as the standard ending has it, at the owner's pace and at the English rate.
+    expect(ending(video())).toEqual([]);
+    expect(ending(video(), {pace: () => 1})).toEqual([]);
+    // Its words without their pauses fall short.
+    expect(ending(untagged())).toEqual([`warning: the ending, the next scene and the outro, is heard for 12.1s (estimated at its voice's pace of 0.94); the series gives it 13s or more, so that it lands slow and curious. ${WRITE}`]);
+    // Much shorter is an error for a new narration, and a warning for one voiced already.
+    const short = saying('outro', "Want to know? Watch the next video: AI. Subscribe to Doctor Punch so you don't miss it.", 'en', saying('next', 'It came back in two seconds. Where did they go?'));
+    const SHORT = `the ending, the next scene and the outro, is heard for 9.4s (estimated at its voice's pace of 0.94); the series gives it 13s or more, and never under 10s, so that it lands slow and curious. ${WRITE}`;
+    expect(ending(short)).toEqual([`error: ${SHORT}`]);
+    expect(ending(short, {voiced: () => true})).toEqual([`warning: ${SHORT}${ESTIMATE}`]);
+    // A channel that is no series is not held to it.
+    expect(ending(untagged(), {series: {}})).toEqual([]);
+  });
+
+  it('is estimated at the pace it is heard at: the owner\'s voice teaches at a tempo of 1.05 and ends as recorded', () => {
+    const owner: CheckOptions = {pace: () => playedPace(PACE, 1.05), voiceTempo: () => 1.05, endingTempo: () => 1};
+    const throughout: CheckOptions = {pace: () => playedPace(PACE, 1.05), voiceTempo: () => 1.05};
+    expect(ending(video(), owner)).toEqual([]);
+    // Without its pauses: as recorded, 12.1 s, as at the pace of the voice as recorded; played at the voice's tempo throughout, shorter.
+    expect(ending(untagged(), owner)).toEqual([`warning: the ending, the next scene and the outro, is heard for 12.1s (estimated at its voice's pace of 0.987, 0.94 in its ending); the series gives it 13s or more, so that it lands slow and curious. ${WRITE}`]);
+    expect(ending(untagged(), throughout)).toEqual([`warning: the ending, the next scene and the outro, is heard for 11.5s (estimated at its voice's pace of 0.987); the series gives it 13s or more, so that it lands slow and curious. ${WRITE}`]);
+  });
+
+  it('is held to every rule of the series by its words, whatever tags it is read with', () => {
+    // Video 1 remade with the tags of its next scene and outro taken out is found the same, but for how long the ending is heard.
+    expect(besidesEnding(at(check(untagged()), path('next')))).toEqual([]);
+    expect(at(check(untagged()), path('outro'))).toEqual([]);
+    // And with tags of its own in other places, as the guide's standard ending puts them.
+    const retagged = saying('outro', "[warmly] Want to know? [pause] Watch the next video: where the seconds go. [curious] Subscribe to Doctor Punch so you don't miss it.");
+    expect(at(check(retagged), path('outro'))).toEqual([]);
+  });
+});
+
 describe('the outro', () => {
   /** What video 1 remade says: the channel's ask, the next video (the MCP day's network layer), and the close. */
-  const OUTRO = "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
-  const LINE = '"Want to know? Next video: [the next topic]. Subscribe to Doctor Punch so you don\'t miss it."';
-  const LESSON = 'after the last video of a lesson, "Next lesson: [the next lesson\'s title]."';
+  const OUTRO = "Want to know? Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
+  const LINE = '"Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don\'t miss it."';
+  const LESSON = "(after the last video of a day, the topic is the next lesson's title).";
   const CLOSE = "Subscribe to Doctor Punch so you don't miss it.";
   /** The outro of the remade video 1 saying `text` instead, as `check` finds it, at the owner's pace unless told otherwise. */
   const outroOf = (text: string, options: CheckOptions = {}): string[] => at(check(saying('outro', text), options), path('outro'));
+  /** What is found of an outro's words but how long they are spoken for, which a line made up for a test may miss. */
+  const worded = (lines: readonly string[]): string[] => lines.filter((line) => !/^warning: the outro is spoken in/.test(line));
   /** The outro saying `text` in Hindi or Telugu, its errors only, at the language's rate. */
   const inOwnWords = (language: 'hi' | 'te', text: string, options: CheckOptions = {}): string[] =>
     errorsAt(check(saying('outro', text, language, alsoIn(language)), {pace: () => 1, ...options}), path('outro', language));
@@ -936,12 +990,15 @@ describe('the outro', () => {
     expect(parseNarration(video().scenes[indexOf(video(), 'outro')]!.narration.en).text).toBe(OUTRO);
     expect(at(check(video()), path('outro'))).toEqual([]);
     for (const outro of [
-      // After the last video of a lesson, the next lesson.
-      "Want to know? Next lesson: MCP on the wire. Subscribe to Doctor Punch so you don't miss it.",
+      OUTRO,
+      // After the last video of a day, the next lesson's title.
+      "Want to know? Watch the next video: MCP on the wire. Subscribe to Doctor Punch so you don't miss it.",
       // The name in quotes, which the voice does not say, and the apostrophe a writer's keyboard types.
-      "Want to know? Next video: host, client, server. Subscribe to “Doctor Punch” so you don't miss it.",
-      'Want to know? Next video: host, client, server. Subscribe to "Doctor Punch" so you don’t miss it.',
-      "Want to know? Next video: where the seconds go. Subscribe to 'Doctor Punch' so you don't miss it.",
+      "Want to know? Watch the next video: host, client, server. Subscribe to “Doctor Punch” so you don't miss it.",
+      'Want to know? Watch the next video: host, client, server. Subscribe to "Doctor Punch" so you don’t miss it.',
+      "Want to know? Watch the next video: where the seconds go. Subscribe to 'Doctor Punch' so you don't miss it.",
+      // Its delivery tags, which say how to read the words and change none of them.
+      "[curious] Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it.",
     ]) {
       expect(outroOf(outro), outro).toEqual([]);
     }
@@ -949,16 +1006,16 @@ describe('the outro', () => {
 
   it("opens with the channel's ask, word for word (brand.outroAsk): an error, a warning once voiced", () => {
     const ASK = (first: string): string => `the outro opens with "${first}"; every video of the series opens it with the channel's ask, word for word (brand.outroAsk): ${LINE}`;
-    expect(outroOf("So, want to know? Next video: hosts. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${ASK('So, want to know?')}`]);
-    expect(outroOf("Want to know more? Next video: hosts. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${ASK('Want to know more?')}`]);
+    expect(outroOf("So, want to know? Watch the next video: hosts. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${ASK('So, want to know?')}`]);
+    expect(outroOf("Want to know more? Watch the next video: hosts. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${ASK('Want to know more?')}`]);
     // The outros voiced before the ask, as they were handed over.
-    expect(outroOf("Next video: how a tool call flows. Subscribe to Doctor Punch so you don't miss it.", {voiced: () => true})).toEqual([`warning: ${ASK('Next video: how a tool call flows.')}${VOICED}`]);
+    expect(outroOf("Watch the next video: how a tool call flows. Subscribe to Doctor Punch so you don't miss it.", {voiced: () => true})).toEqual([`warning: ${ASK('Watch the next video: how a tool call flows.')}${VOICED}`]);
   });
 
   it('says what comes next: one that does not is an error, voiced or not, as it was before the ask', () => {
-    const NOTHING = `error: the outro does not say what comes next. After its ask, every video of the series names the next video: ${LINE} Or, ${LESSON}`;
+    const NOTHING = `error: the outro does not say what comes next. After its ask, every video of the series names the next video: ${LINE} ${LESSON}`;
     for (const voiced of [false, true]) {
-      expect(outroOf("Want to know? It comes down to one program. Subscribe to Doctor Punch so you don't miss it.", {voiced: () => voiced}), `voiced: ${voiced}`).toEqual([NOTHING]);
+      expect(worded(outroOf("Want to know? It comes down to one program. Subscribe to Doctor Punch so you don't miss it.", {voiced: () => voiced})), `voiced: ${voiced}`).toEqual([NOTHING]);
     }
     // An outro of before the series, which names nothing next and asks for no one: every rule of it.
     expect(outroOf('That was MCP, the protocol, in three minutes. Subscribe, and I will see you in the next one.')).toEqual([
@@ -968,76 +1025,70 @@ describe('the outro', () => {
     ]);
   });
 
-  it('names the next video, "Next video:", or the next lesson, "Next lesson:", never an episode: an error, a warning once voiced', () => {
-    const EPISODE = `the outro says "Next episode: host, client, server.": the series names the next video, "Next video: [the next topic].", or, ${LESSON}`;
-    const episode = "Want to know? Next episode: host, client, server. Subscribe to Doctor Punch so you don't miss it.";
-    expect(outroOf(episode)).toEqual([`error: ${EPISODE}`]);
-    expect(outroOf(episode, {voiced: () => true})).toEqual([`warning: ${EPISODE}${VOICED}`]);
+  it('names the next video, "Watch the next video:", never "Next video:", "Next lesson:" or "Next episode:" as the outros voiced before did: an error, a warning once voiced', () => {
+    const SAYS = (said: string): string => `the outro says "${said}"; the series says "Watch the next video: <the next topic>."`;
+    for (const said of ['Next episode: host, client, server.', 'Next video: where the seconds go.', 'Next lesson: MCP on the wire.']) {
+      const outro = `Want to know? ${said} Subscribe to Doctor Punch so you don't miss it.`;
+      expect(worded(outroOf(outro)), said).toEqual([`error: ${SAYS(said)}`]);
+      expect(worded(outroOf(outro, {voiced: () => true})), said).toEqual([`warning: ${SAYS(said)}${VOICED}`]);
+    }
     // The voice reads them the same in any case.
-    expect(outroOf("Want to know? next video: host, client, server. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
+    expect(outroOf("Want to know? watch the next video: host, client, server. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
   });
 
-  it('names what the plan of the series has next: the next video, or after the last video of a day the next day by its title (an error, a warning once voiced)', () => {
+  it('names what the plan of the series has next: after the last video of a day, the next lesson by its title (an error, a warning once voiced)', () => {
     const video: CheckOptions = {comesNext: () => ({kind: 'video'})};
     const day: CheckOptions = {comesNext: () => ({kind: 'lesson', title: 'MCP, on the wire'})};
     const naming = (next: string): string => `Want to know? ${next} Subscribe to Doctor Punch so you don't miss it.`;
-    // As the plan has it: the title as the voice says it, in any case, with or without its commas or quotes.
-    expect(outroOf(naming('Next video: where the seconds go.'), video)).toEqual([]);
-    for (const title of ['MCP, on the wire', 'MCP on the wire', 'mcp on the wire', '“MCP on the wire”']) expect(outroOf(naming(`Next lesson: ${title}.`), day), title).toEqual([]);
-    // Another kind of thing next than the plan has.
-    expect(outroOf(naming('Next lesson: MCP on the wire.'), video)).toEqual([
-      'error: the outro says "Next lesson: MCP on the wire.", but the video after this one in content/lessons.json is of the same day: the series names it, "Next video: [the next topic]."',
-    ]);
-    const LAST = 'but this is the last video of its day in content/lessons.json: the series names the next day\'s lesson by its title, "Next lesson: MCP, on the wire."';
-    expect(outroOf(naming('Next video: how models use tools.'), day)).toEqual([`error: the outro says "Next video: how models use tools.", ${LAST}`]);
-    expect(outroOf(naming('Next video: how models use tools.'), {...day, voiced: () => true})).toEqual([`warning: the outro says "Next video: how models use tools.", ${LAST}${VOICED}`]);
-    // Another lesson than the plan has next.
-    expect(outroOf(naming('Next lesson: MCP over the wire.'), day)).toEqual([
-      'error: the outro names the next lesson "MCP over the wire", which content/lessons.json calls "MCP, on the wire": the series names it by that title, "Next lesson: MCP, on the wire."',
-    ]);
-    // "Next episode:" is told once, with what the plan has next.
-    expect(outroOf(naming('Next episode: MCP on the wire.'), day)).toEqual([
-      'error: the outro says "Next episode: MCP on the wire.": this is the last video of its day in content/lessons.json, and the series names the next day\'s lesson by its title: "Next lesson: MCP, on the wire."',
-    ]);
-    expect(outroOf(naming('Next episode: hosts.'), video)).toEqual(['error: the outro says "Next episode: hosts.": the series names the next video, "Next video: [the next topic]."']);
+    // As the plan has it: the next video of the day by its topic, and after the last, the next lesson by its title as
+    // the voice says it, in any case, with or without its commas or quotes.
+    expect(outroOf(naming('Watch the next video: where the seconds go.'), video)).toEqual([]);
+    for (const title of ['MCP, on the wire', 'MCP on the wire', 'mcp on the wire', '“MCP on the wire”']) expect(outroOf(naming(`Watch the next video: ${title}.`), day), title).toEqual([]);
+    // Another topic than the next lesson's title, after the last video of a day.
+    const LAST = (topic: string): string =>
+      `the outro names "${topic}", but this is the last video of its day in content/lessons.json, and the next video starts the next lesson: the series names it by that lesson's title, "Watch the next video: MCP, on the wire."`;
+    expect(outroOf(naming('Watch the next video: how models use tools.'), day)).toEqual([`error: ${LAST('how models use tools')}`]);
+    expect(outroOf(naming('Watch the next video: how models use tools.'), {...day, voiced: () => true})).toEqual([`warning: ${LAST('how models use tools')}${VOICED}`]);
+    expect(outroOf(naming('Watch the next video: MCP over the wire.'), day)).toEqual([`error: ${LAST('MCP over the wire')}`]);
+    // A line voiced before is told once, with what the plan has next.
+    const BEFORE = (said: string): string => `error: the outro says "${said}"; this is the last video of its day in content/lessons.json, and the series names the next lesson by its title: "Watch the next video: MCP, on the wire."`;
+    expect(worded(outroOf(naming('Next lesson: MCP on the wire.'), day))).toEqual([BEFORE('Next lesson: MCP on the wire.')]);
+    expect(worded(outroOf(naming('Next episode: MCP on the wire.'), day))).toEqual([BEFORE('Next episode: MCP on the wire.')]);
+    expect(worded(outroOf(naming('Next episode: hosts.'), video))).toEqual(['error: the outro says "Next episode: hosts."; the series says "Watch the next video: <the next topic>."']);
     // With nothing planned next, as for a topic no day lists, the line alone.
-    expect(outroOf(naming('Next lesson: anything at all.'), {comesNext: () => undefined})).toEqual([]);
-    // Hindi and Telugu say "Next lesson" in their own words, which are not held to the plan.
-    expect(inOwnWords('hi', 'जानना है? अगला video: host, client, server. Doctor Punch को subscribe करें, ताकि कुछ miss न हो।', day)).toEqual([]);
+    expect(outroOf(naming('Watch the next video: anything at all.'), {comesNext: () => undefined})).toEqual([]);
+    // Hindi and Telugu say "Watch the next video" in their own words, which are not held to the plan.
+    expect(inOwnWords('hi', 'जानना है? अगला video देखिए: host, client, server. Doctor Punch को subscribe करें, ताकि कुछ miss न हो।', day)).toEqual([]);
   });
 
   it('is held to none of the line when it says nothing: that it has no words is the finding', () => {
     expect(outroOf('').filter((line) => !/outro is spoken in/.test(line))).toEqual(['error: narration has no spoken text']);
   });
 
-  it('names a topic of at most 23 characters after "Next video:" and 22 after "Next lesson:", a character longer: an error, a warning once voiced', () => {
-    expect(SHORT3_RULES.series.outroTopicChars).toEqual({video: 23, lesson: 22});
-    const naming = (topic: string, next = 'video'): string => `Want to know? Next ${next}: ${topic}. Subscribe to Doctor Punch so you don't miss it.`;
-    // As many as the line keeps inside the outro's time, 98 spoken characters: 6.9 s at the owner's pace.
-    expect(Array.from('where every second goes')).toHaveLength(23);
-    expect(outroOf(naming('where every second goes'))).toEqual([]);
-    expect(Array.from('host, client or server')).toHaveLength(22);
-    expect(outroOf(naming('host, client or server', 'lesson'))).toEqual([]);
+  it('names a topic of at most 24 characters: an error, a warning once voiced', () => {
+    expect(SHORT3_RULES.series.outroTopicChars).toBe(24);
+    const naming = (topic: string): string => `Want to know? Watch the next video: ${topic}. Subscribe to Doctor Punch so you don't miss it.`;
+    // As many as the line keeps inside the outro's time, 109 spoken characters: 7.3 s at the owner's pace.
+    expect(Array.from('where did the seconds go')).toHaveLength(24);
+    expect(outroOf(naming('where did the seconds go'))).toEqual([]);
     // One more is said in more than the outro's time as well.
-    const TIME = /^warning: the outro is spoken in 7\.0s/;
-    const VIDEO = 'the outro names the next video in 24 characters ("where every seconds goes"); the series names it in 23 or fewer, in a few plain words. Cut about 1.';
-    expect(outroOf(naming('where every seconds goes'))).toEqual([`error: ${VIDEO}`, expect.stringMatching(TIME)]);
-    const LESSON = 'the outro names the next lesson in 23 characters ("hosts, client or server"); the series names it in 22 or fewer, in a few plain words. Cut about 1.';
-    expect(outroOf(naming('hosts, client or server', 'lesson'))).toEqual([`error: ${LESSON}`, expect.stringMatching(TIME)]);
-    expect(matching(check(saying('outro', naming('hosts, client or server', 'lesson')), {voiced: () => true}), path('outro'), /names the next/)).toEqual([`warning: ${LESSON}${VOICED}`]);
-    expect(outroOf(naming('the whole MCP specification', 'lesson'))).toEqual([
-      'error: the outro names the next lesson in 27 characters ("the whole MCP specification"); the series names it in 22 or fewer, in a few plain words. Cut about 5.',
-      expect.stringMatching(/^warning: the outro is spoken in 7\.2s/),
+    const TIME = /^warning: the outro is spoken in 7\.4s/;
+    const TOPIC = 'the outro names the next video in 25 characters ("where all of seconds went"); the series names it in 24 or fewer, in a few plain words. Cut about 1.';
+    expect(outroOf(naming('where all of seconds went'))).toEqual([`error: ${TOPIC}`, expect.stringMatching(TIME)]);
+    expect(matching(check(saying('outro', naming('where all of seconds went')), {voiced: () => true}), path('outro'), /names the next/)).toEqual([`warning: ${TOPIC}${VOICED}`]);
+    expect(outroOf(naming('the whole MCP specification'))).toEqual([
+      'error: the outro names the next video in 27 characters ("the whole MCP specification"); the series names it in 24 or fewer, in a few plain words. Cut about 3.',
+      expect.stringMatching(/^warning: the outro is spoken in 7\.5s/),
     ]);
     // A colon and nothing after it names nothing.
-    expect(matching(check(saying('outro', "Want to know? Next video:. Subscribe to Doctor Punch so you don't miss it.")), path('outro'), /names nothing/)).toEqual([
-      'error: the outro says "Next video:." and names nothing: name the next video in a few plain words, 23 characters at most.',
+    expect(matching(check(saying('outro', "Want to know? Watch the next video:. Subscribe to Doctor Punch so you don't miss it.")), path('outro'), /names nothing/)).toEqual([
+      'error: the outro says "Watch the next video:." and names nothing: name the next video in a few plain words, 24 characters at most.',
     ]);
   });
 
   it('asks to subscribe to the channel by the name the voice says: an error, a warning once voiced', () => {
     const NAME = `Every video of the series ends on it, with the channel's name as the voice says it (brand.spokenName): "${CLOSE}"`;
-    const closing = (close: string): string => `Want to know? Next video: host, client, server. ${close}`;
+    const closing = (close: string): string => `Want to know? Watch the next video: host, client, server. ${close}`;
     expect(outroOf(closing("Subscribe to this channel so you don't miss it."))).toEqual([`error: the outro does not say "Subscribe to Doctor Punch". ${NAME}`]);
     expect(outroOf(closing("Follow Doctor Punch so you don't miss a thing."))).toEqual([`error: the outro does not say "Subscribe to Doctor Punch". ${NAME}`]);
     // Written short or joined, the name is what the voice may misread, and that is said, in quotes or not.
@@ -1050,7 +1101,7 @@ describe('the outro', () => {
     // Voiced already under the name the channel had then: a warning.
     expect(outroOf(closing("Subscribe to this channel so you don't miss it."), {voiced: () => true})).toEqual([`warning: the outro does not say "Subscribe to Doctor Punch". ${NAME}${VOICED}`]);
     // The words of the name without the title are no name: "punch" is a word the narration may use.
-    expect(outroOf("Want to know? Next video: hosts. One punch. Subscribe to Doctor Punch so you don't miss it.")).toEqual([
+    expect(outroOf("Want to know? Watch the next video: hosts. One punch. Subscribe to Doctor Punch so you don't miss it.")).toEqual([
       expect.stringMatching(/^error: the outro says more than its ask, what comes next and its close \("One punch\."\)/),
     ]);
     // Without a spoken name, the outro is held to its ask, its next video and its length.
@@ -1061,27 +1112,27 @@ describe('the outro', () => {
   it('ends on the close, word for word, and says nothing else: an error, a warning once voiced', () => {
     const ENDS = (last: string): string => `the outro ends "${last}"; every video of the series ends on the same words, with the channel's name as the voice says it (brand.spokenName): "${CLOSE}"`;
     for (const last of ['Subscribe to Doctor Punch to follow the series.', "So subscribe to Doctor Punch so you don't miss it.", "Subscribe to doctor punch so you don't miss it.", 'Subscribe to Doctor Punch so you never miss it.']) {
-      expect(outroOf(`Want to know? Next video: host, client, server. ${last}`), last).toEqual([`error: ${ENDS(last)}`]);
+      expect(outroOf(`Want to know? Watch the next video: host, client, server. ${last}`), last).toEqual([`error: ${ENDS(last)}`]);
     }
-    expect(outroOf('Want to know? Next video: host, client, server. Subscribe to Doctor Punch to follow the series.', {voiced: () => true})).toEqual([
+    expect(outroOf('Want to know? Watch the next video: host, client, server. Subscribe to Doctor Punch to follow the series.', {voiced: () => true})).toEqual([
       `warning: ${ENDS('Subscribe to Doctor Punch to follow the series.')}${VOICED}`,
     ]);
     // A sentence more, between the ask, the next video and the close.
     const MORE = (said: string): string => `the outro says more than its ask, what comes next and its close ("${said}"): every video of the series says exactly ${LINE}`;
-    expect(outroOf("Want to know? Next video: hosts. It is a big one. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${MORE('It is a big one.')}`]);
-    expect(outroOf("Want to know? Stay with me. Next video: hosts. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${MORE('Stay with me.')}`]);
-    expect(outroOf("Want to know? Stay with me. Next video: hosts. Subscribe to Doctor Punch so you don't miss it.", {voiced: () => true})).toEqual([`warning: ${MORE('Stay with me.')}${VOICED}`]);
+    expect(outroOf("Want to know? Watch the next video: hosts. It is a big one. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${MORE('It is a big one.')}`]);
+    expect(outroOf("Want to know? Stay with me. Watch the next video: hosts. Subscribe to Doctor Punch so you don't miss it.")).toEqual([`error: ${MORE('Stay with me.')}`]);
+    expect(outroOf("Want to know? Stay with me. Watch the next video: hosts. Subscribe to Doctor Punch so you don't miss it.", {voiced: () => true})).toEqual([`warning: ${MORE('Stay with me.')}${VOICED}`]);
   });
 
   it('opens on what comes next on a channel with no ask: an error, voiced or not, as before the ask', () => {
     const asking = {spokenName: SERIES.spokenName, hookLine: HOOK_LINE, subscribeLine: SERIES.subscribeLine};
-    const NO_ASK = '"Next video: [the next topic]. Subscribe to Doctor Punch so you don\'t miss it."';
+    const NO_ASK = '"Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don\'t miss it."';
     const said = (text: string, voiced = false): string[] => errorsAt(check(saying('outro', text), {series: asking, voiced: () => voiced}), path('outro'));
-    expect(said("Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
-    expect(said("Next lesson: MCP on the wire. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
+    expect(said("Watch the next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
+    expect(said("Watch the next video: MCP on the wire. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
     for (const voiced of [false, true]) {
       expect(said("That was MCP, the protocol. Subscribe to Doctor Punch so you don't miss it.", voiced), `voiced: ${voiced}`).toEqual([
-        `error: the outro opens with "That was MCP, the protocol."; every video of the series opens it on what comes next: ${NO_ASK} Or, ${LESSON}`,
+        `error: the outro opens with "That was MCP, the protocol."; every video of the series opens it on what comes next: ${NO_ASK} ${LESSON}`,
       ]);
     }
   });
@@ -1099,71 +1150,83 @@ describe('the outro', () => {
     expect(voiced.filter((line) => /does not name the channel/.test(line))).toEqual([`${NOT.replace(/^error/, 'warning')}${VOICED}`]);
   });
 
-  it('is spoken for 5.8 to 6.9 s, as estimated at the pace of its voice: a warning outside', () => {
-    expect(SHORT3_RULES.series.outroSeconds).toEqual({min: 5.8, max: 6.9});
-    // Video 1's, at the English rate (6.0 s) and at the owner's pace (6.7 s).
+  it('is spoken for 6.2 to 7.3 s, its words as estimated at the pace its voice records at: a warning outside', () => {
+    expect(SHORT3_RULES.series.outroSeconds).toEqual({min: 6.2, max: 7.3});
+    // Video 1's, at the English rate (6.6 s) and at the owner's pace (7.1 s).
     for (const pace of [1, PACE]) expect(at(check(video(), {pace: () => pace}), path('outro')), `pace ${pace}`).toEqual([]);
-    // The line with a topic of 7 to 23 characters, or 6 to 22 after "Next lesson:", at the owner's pace.
-    expect(outroOf("Want to know? Next video: tracing. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
-    expect(outroOf("Want to know? Next lesson: host, client or server. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
-    expect(outroOf("Want to know? Next video: MCP. Subscribe to Doctor Punch so you don't miss it.")).toEqual([
-      `warning: the outro is spoken in 5.5s (estimated at its voice's pace of 0.9); the series' outro takes 5.8 to 6.9s, over the full subscribe card: ${LINE} Add about 5 characters.`,
+    // The line with a topic of 7 to 24 characters, at the owner's pace.
+    expect(outroOf("Want to know? Watch the next video: tracing. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
+    expect(outroOf("Want to know? Watch the next video: where did the seconds go. Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
+    expect(outroOf("Want to know? Watch the next video: MCP. Subscribe to Doctor Punch so you don't miss it.")).toEqual([
+      `warning: the outro is spoken in 5.9s (estimated at its voice's pace of 0.94); the series' outro takes 6.2 to 7.3s, over the full subscribe card: ${LINE} Add about 5 characters.`,
     ]);
     // Only a topic longer than the series names one in says it in more than the card's time.
-    expect(outroOf("Want to know? Next video: the whole MCP specification. Subscribe to Doctor Punch so you don't miss it.")).toEqual([
+    expect(outroOf("Want to know? Watch the next video: the whole MCP specification. Subscribe to Doctor Punch so you don't miss it.")).toEqual([
       expect.stringMatching(/^error: the outro names the next video in 27 characters/),
-      `warning: the outro is spoken in 7.2s (estimated at its voice's pace of 0.9); the series' outro takes 5.8 to 6.9s, over the full subscribe card: ${LINE} Cut about 4 characters.`,
+      `warning: the outro is spoken in 7.5s (estimated at its voice's pace of 0.94); the series' outro takes 6.2 to 7.3s, over the full subscribe card: ${LINE} Cut about 4 characters.`,
+    ]);
+    // Its words are held, not its pauses: a [pause] lengthens the outro as heard, and takes no line the window refuses.
+    expect(outroOf("[curious] Want to know? [pause] Watch the next video: tracing. [warmly] Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
+    expect(outroOf("[curious] Want to know? [pause] Watch the next video: MCP. [warmly] Subscribe to Doctor Punch so you don't miss it.")).toEqual([
+      `warning: the outro is spoken in 6.4s (estimated at its voice's pace of 0.94), its words in 5.9s at the pace its voice records at (0.94, without the pauses of its tags); the series' outro takes 6.2 to 7.3s at that pace, over the full subscribe card: ${LINE} Add about 5 characters.`,
     ]);
     // Under the 4.5 s the closing animation needs, that error is all that is said of its length.
-    expect(matching(check(saying('outro', 'Want to know? Next video: MCP. Subscribe to Doctor Punch.')), path('outro'), /spoken in/)).toEqual([
-      expect.stringMatching(/^error: the outro is spoken in 4\.\ds \(estimated at its voice's pace of 0\.9\); the closing subscribe animation plays over it and needs at least 4\.5s\./),
+    expect(matching(check(saying('outro', 'Want to know? Watch the next video: AI. Subscribe to Doctor Punch.')), path('outro'), /spoken in/)).toEqual([
+      expect.stringMatching(/^error: the outro is spoken in 4\.4s \(estimated at its voice's pace of 0\.94\); the closing subscribe animation plays over it and needs at least 4\.5s\./),
     ]);
     // A channel that is no series is not held to it.
-    expect(outroOf("Want to know? Next video: MCP. Subscribe to Doctor Punch so you don't miss it.", {series: {}})).toEqual([]);
+    expect(outroOf("Want to know? Watch the next video: MCP. Subscribe to Doctor Punch so you don't miss it.", {series: {}})).toEqual([]);
   });
 
-  it('takes exactly the same lines from a voice played faster: the window is held at the pace the voice records at', () => {
-    // The owner's voice as config/channel.json plays it: recorded at 0.9, played at a tempo of 1.1, heard at 0.99.
+  it('takes exactly the same lines from a voice played faster, its ending too or not: the window is held at the pace the voice records at', () => {
+    // The owner's voice played a tenth faster, its ending too: recorded at 0.94, heard at 1.034.
     const faster: CheckOptions = {pace: () => playedPace(PACE, 1.1), voiceTempo: () => 1.1};
-    /** The topics the line can name after "Next video:", by their length, with nothing said of how long the outro is spoken. */
+    // As config/channel.json plays it: a twentieth faster while it teaches, its ending as recorded.
+    const owner: CheckOptions = {pace: () => playedPace(PACE, 1.05), voiceTempo: () => 1.05, endingTempo: () => 1};
+    /** The topics the line can name after "Watch the next video:", by their length, with nothing said of how long the outro is spoken. */
     const taken = (options: CheckOptions): number[] =>
       Array.from({length: 40}, (_, index) => index + 1).filter(
-        (count) => outroOf(`Want to know? Next video: ${'t'.repeat(count)}. Subscribe to Doctor Punch so you don't miss it.`, options).every((line) => !/the outro is spoken in/.test(line)),
+        (count) => outroOf(`Want to know? Watch the next video: ${'t'.repeat(count)}. Subscribe to Doctor Punch so you don't miss it.`, options).every((line) => !/the outro is spoken in/.test(line)),
       );
     const asRecorded = taken({});
-    expect(asRecorded).toEqual(Array.from({length: 17}, (_, index) => index + 7));
+    expect(asRecorded).toEqual(Array.from({length: 18}, (_, index) => index + 7));
     expect(taken(faster)).toEqual(asRecorded);
+    expect(taken(owner)).toEqual(asRecorded);
     // And at other tempos, of this voice and of one that speaks at the language's rate.
     for (const tempo of [0.9, 1.05, 1.25]) expect(taken({pace: () => playedPace(PACE, tempo), voiceTempo: () => tempo}), `tempo ${tempo}`).toEqual(asRecorded);
     for (const tempo of [1.1, 1.2]) expect(taken({pace: () => playedPace(1, tempo), voiceTempo: () => tempo}), `pace 1, tempo ${tempo}`).toEqual(taken({pace: () => 1}));
     // Held at the pace as heard instead, the window would take other lines.
-    expect(taken({pace: () => 0.99})).not.toEqual(asRecorded);
+    expect(taken({pace: () => playedPace(PACE, 1.1)})).not.toEqual(asRecorded);
     // What is said gives both: as heard, and at the pace its voice records at, where the window is.
-    expect(outroOf("Want to know? Next video: MCP. Subscribe to Doctor Punch so you don't miss it.", faster)).toEqual([
-      `warning: the outro is spoken in 5.0s (estimated at its voice's pace of 0.99), 5.5s at the pace its voice records at (0.9, before its tempo of 1.1); the series' outro takes 5.8 to 6.9s at that pace, over the full subscribe card: ${LINE} Add about 5 characters.`,
+    expect(outroOf("Want to know? Watch the next video: MCP. Subscribe to Doctor Punch so you don't miss it.", faster)).toEqual([
+      `warning: the outro is spoken in 5.4s (estimated at its voice's pace of 1.034), its words in 5.9s at the pace its voice records at (0.94, before its tempo of 1.1); the series' outro takes 6.2 to 7.3s at that pace, over the full subscribe card: ${LINE} Add about 5 characters.`,
+    ]);
+    // The owner's ending is heard as recorded: the outro as heard is its words at that pace.
+    expect(outroOf("Want to know? Watch the next video: MCP. Subscribe to Doctor Punch so you don't miss it.", owner)).toEqual([
+      `warning: the outro is spoken in 5.9s (estimated at its voice's pace of 0.987, 0.94 in its ending); the series' outro takes 6.2 to 7.3s, over the full subscribe card: ${LINE} Add about 5 characters.`,
     ]);
     // The 4.5 s the closing animation needs is a time of the video: it goes by the voice as heard.
-    expect(matching(check(saying('outro', 'Want to know? Next video: MCP. Subscribe to Doctor Punch.'), faster), path('outro'), /spoken in/)).toEqual([
-      expect.stringMatching(/^error: the outro is spoken in 3\.\ds \(estimated at its voice's pace of 0\.99\); the closing subscribe animation plays over it and needs at least 4\.5s\./),
+    expect(matching(check(saying('outro', 'Want to know? Watch the next video: AI. Subscribe to Doctor Punch.'), faster), path('outro'), /spoken in/)).toEqual([
+      expect.stringMatching(/^error: the outro is spoken in 4\.0s \(estimated at its voice's pace of 1\.034\); the closing subscribe animation plays over it and needs at least 4\.5s\./),
     ]);
   });
 
   it('speaks to a Hindi or Telugu narrator of their own line, and says that a voiced take decides', () => {
-    const CARD = 'the series\' outro takes 5.8 to 6.9s, over the full subscribe card:';
+    const CARD = 'the series\' outro takes 6.2 to 7.3s, over the full subscribe card:';
     const ESTIMATE = ' It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.';
     const hindi = 'जानना है? अगला video: host, client और server, तीनों एक साथ, step by step. Doctor Punch को subscribe करें, ताकि कुछ भी miss न हो।';
     for (const voiced of [false, true]) {
       expect(at(check(saying('outro', hindi, 'hi', alsoIn('hi')), {pace: () => 1, voiced: () => voiced}), path('outro', 'hi')), `voiced: ${voiced}`).toEqual([
-        `warning: the outro is spoken in 8.8s (estimated, in Hindi); ${CARD} the narrator's own words for ${LINE} Cut about 28 characters.${voiced ? ESTIMATE : ''}`,
+        `warning: the outro is spoken in 8.8s (estimated, in Hindi); ${CARD} the narrator's own words for ${LINE} Cut about 23 characters.${voiced ? ESTIMATE : ''}`,
       ]);
     }
     const telugu = 'తెలుసుకోవాలా? తదుపరి video: host, client, server అన్నీ కలిపి, step by step. Doctor Punchని subscribe చేయండి, ఏదీ miss అవ్వకుండా.';
     expect(at(check(saying('outro', telugu, 'te', alsoIn('te')), {pace: () => 1}), path('outro', 'te'))).toEqual([
-      `warning: the outro is spoken in 8.8s (estimated, in Telugu); ${CARD} the narrator's own words for ${LINE} Cut about 28 characters.`,
+      `warning: the outro is spoken in 8.8s (estimated, in Telugu); ${CARD} the narrator's own words for ${LINE} Cut about 23 characters.`,
     ]);
     // In English, voiced, the line itself and the note.
-    expect(matching(check(saying('outro', "Want to know? Next video: the whole MCP specification. Subscribe to Doctor Punch so you don't miss it."), {voiced: () => true}), path('outro'), /spoken in/)).toEqual([
-      `warning: the outro is spoken in 7.2s (estimated at its voice's pace of 0.9); ${CARD} ${LINE} Cut about 4 characters.${ESTIMATE}`,
+    expect(matching(check(saying('outro', "Want to know? Watch the next video: the whole MCP specification. Subscribe to Doctor Punch so you don't miss it."), {voiced: () => true}), path('outro'), /spoken in/)).toEqual([
+      `warning: the outro is spoken in 7.5s (estimated at its voice's pace of 0.94); ${CARD} ${LINE} Cut about 4 characters.${ESTIMATE}`,
     ]);
   });
 });

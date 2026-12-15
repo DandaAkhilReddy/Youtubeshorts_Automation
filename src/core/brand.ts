@@ -46,6 +46,12 @@ export type Brand = {
    * of every video are what they were before there was one.
    */
   cast?: CastSetting;
+  /**
+   * The name the channel's doctor signs the prescription of a 3-minute Short's recap with, written as it is drawn
+   * (src/video/chrome/caseNote.ts): `brand.signature` in config/channel.json, or the channel's spoken name when it has
+   * none. Left out, the prescription is not signed. Plain Latin characters.
+   */
+  signature?: string;
 };
 
 /**

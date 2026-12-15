@@ -22,7 +22,7 @@
 import {z} from 'zod';
 import {LANGUAGES, LANGUAGE_INFO, type Language} from '../core/languages';
 import {idSchema, type AnyStoryboard, type Storyboard} from '../core/storyboard';
-import {playedPace, type PaceOf, type TempoOf} from '../core/timing';
+import {pacingAt, playedPace, type PaceOf, type Pacing, type PacingOf, type TempoOf} from '../core/timing';
 import type {Issue, VoicedOf} from '../core/validate';
 import {TONE_IDS, type ToneId} from '../llm/tone';
 import type {Config} from '../pipeline/config';
@@ -71,6 +71,15 @@ export const TEMPO_RANGE = {min: 0.8, max: 1.25} as const;
 const tempoSchema = z.number().min(TEMPO_RANGE.min).max(TEMPO_RANGE.max);
 
 /**
+ * The tempo a voice's takes are played at in the ending of a 3-minute Short, its next scene and its outro, written on
+ * the voice: 1 plays the ending as it was recorded, slower and more curious than the teaching before it, as the owner
+ * chose on 15 December 2026 ("make it slow at last"). Left out, the ending is played at the voice's own tempo, as the
+ * rest of the take is, and a 59-second Short, which has no ending, never uses it. The take is cut in the pause before
+ * the next scene and each side stretched at its own tempo (src/tts/played.ts); like the tempo, it records nothing again.
+ */
+const endingTempoSchema = tempoSchema;
+
+/**
  * A voice that is a clone of a real person's voice, such as the owner's own. Every video narrated in it is uploaded
  * with YouTube's altered or synthetic content label, whatever `youtube.containsSyntheticMedia` says. Marked on one
  * entry, the voice counts as a clone wherever its id is used.
@@ -92,6 +101,8 @@ export const defaultVoiceSchema = z.strictObject({
   pace: paceSchema.optional(),
   /** How much faster than recorded its takes are played, such as 1.1 for a tenth faster, its pitch kept. Without it, 1: as recorded. */
   tempo: tempoSchema.optional(),
+  /** The tempo of the ending of a 3-minute Short, its next scene and outro, such as 1 for as recorded. Without it, the voice's `tempo`. */
+  endingTempo: endingTempoSchema.optional(),
   /** True for a clone of a real person's voice: its videos carry YouTube's altered or synthetic content label. */
   clone: cloneSchema.optional(),
 });
@@ -128,6 +139,11 @@ export const personaVoiceSchema = z
      * voice without an id, and 1 for one with.
      */
     tempo: tempoSchema.optional(),
+    /**
+     * The tempo of the ending of a 3-minute Short played in this persona's voice. Left out, its own `tempo` when it has
+     * one, and otherwise, for a voice without an id, the default voice's ending tempo, and 1 for one with.
+     */
+    endingTempo: endingTempoSchema.optional(),
     /** With an `id`: true for a clone of a real person's voice. Without one, the default voice's mark counts. */
     clone: cloneSchema.optional(),
   })
@@ -326,6 +342,11 @@ export type Narrator = {
   recordedPace: number;
   /** How much faster than recorded its takes are played, its pitch kept: the voice's `tempo` in config/channel.json, or 1. */
   tempo: number;
+  /**
+   * The tempo the ending of a 3-minute Short (its next scene and outro) is played at: the voice's `endingTempo`, or its
+   * `tempo` when it has none, so that a voice without one is played at one tempo throughout.
+   */
+  endingTempo: number;
   /** What the voice service is sent with the text, besides the model and the seed. */
   settings: {stability: number; similarityBoost: number; style?: number; speed?: number};
 };
@@ -351,8 +372,13 @@ export function cloneVoiceIds(config: Config): Set<string> {
   return new Set(entries.filter((entry) => entry.clone === true && entry.id !== undefined).map((entry) => entry.id!));
 }
 
-/** A narrator's paces: as heard, which its scripts go by, as recorded, and the tempo between them. */
-const paces = (recorded: number, tempo: number): Pick<Narrator, 'pace' | 'recordedPace' | 'tempo'> => ({pace: playedPace(recorded, tempo), recordedPace: recorded, tempo});
+/** A narrator's paces: as heard, which its scripts go by, as recorded, and the tempos between them, in its teaching and in its ending. */
+const paces = (recorded: number, tempo: number, endingTempo: number): Pick<Narrator, 'pace' | 'recordedPace' | 'tempo' | 'endingTempo'> => ({
+  pace: playedPace(recorded, tempo),
+  recordedPace: recorded,
+  tempo,
+  endingTempo,
+});
 
 /** The narrator a persona id stands for in one language. Throws PersonaError when the config cannot voice it. */
 export function narratorFor(config: Config, personaId: string, language: Language): Narrator {
@@ -366,7 +392,7 @@ export function narratorFor(config: Config, personaId: string, language: Languag
       tone: 'teacher',
       style: '',
       voice: {id: own.id, name: own.name, clone: clones.has(own.id)},
-      ...paces(own.pace ?? 1, own.tempo ?? 1),
+      ...paces(own.pace ?? 1, own.tempo ?? 1, own.endingTempo ?? own.tempo ?? 1),
       settings: {stability: voice.stability, similarityBoost: voice.similarityBoost},
     };
   }
@@ -383,18 +409,24 @@ export function narratorFor(config: Config, personaId: string, language: Languag
   }
   // Without an id of its own, the persona speaks with the default narrator's voice of the language, as it is now, at its
   // pace, unless settings of its own give it a pace of its own, and played at its tempo, unless it is given one of its own.
+  // Its ending is played at the default voice's ending tempo, unless it has a tempo or an ending tempo of its own.
   const fallback = voice.voices[language];
   const spoken =
     own.id === undefined
-      ? {...fallback, pace: own.pace ?? fallback.pace, tempo: own.tempo ?? fallback.tempo}
-      : {id: own.id, name: own.name ?? '', pace: own.pace, tempo: own.tempo};
+      ? {
+          ...fallback,
+          pace: own.pace ?? fallback.pace,
+          tempo: own.tempo ?? fallback.tempo,
+          endingTempo: own.endingTempo ?? (own.tempo !== undefined ? own.tempo : (fallback.endingTempo ?? fallback.tempo)),
+        }
+      : {id: own.id, name: own.name ?? '', pace: own.pace, tempo: own.tempo, endingTempo: own.endingTempo ?? own.tempo};
   return {
     persona: persona.id,
     name: persona.name,
     tone: persona.tone,
     style: persona.style ?? '',
     voice: {id: spoken.id, name: spoken.name, clone: clones.has(spoken.id)},
-    ...paces(spoken.pace ?? 1, spoken.tempo ?? 1),
+    ...paces(spoken.pace ?? 1, spoken.tempo ?? 1, spoken.endingTempo ?? spoken.tempo ?? 1),
     settings: {
       stability: own.stability ?? voice.stability,
       similarityBoost: own.similarityBoost ?? voice.similarityBoost,
@@ -433,6 +465,35 @@ export function narrationTempo(config: Config, storyboard: Pick<Storyboard, 'per
     throw error;
   }
 }
+
+/**
+ * The tempo the ending of a storyboard's narration in a language, its next scene and outro, is played at: that of the
+ * voice of the narrator the storyboard names for it (`endingTempo`, or its tempo). A persona the config cannot voice
+ * counts as 1, as for its tempo. A storyboard without an ending, any 59-second one, never plays at it.
+ */
+export function narrationEndingTempo(config: Config, storyboard: Pick<Storyboard, 'persona'>, language: Language): number {
+  try {
+    return narratorFor(config, personaOf(storyboard, language), language).endingTempo;
+  } catch (error) {
+    if (error instanceof PersonaError) return 1;
+    throw error;
+  }
+}
+
+/**
+ * How a storyboard's narration in a language is heard, scene by scene (`Pacing` in src/core/timing.ts): at its voice's
+ * pace as heard, and in a 3-minute Short's ending at the pace that voice is heard at there, when the ending is played
+ * at another tempo. What a preview and the layout checks estimate it at.
+ */
+export function narrationPacing(config: Config, storyboard: Pick<Storyboard, 'persona'>, language: Language): Pacing {
+  return pacingAt(narrationPace(config, storyboard, language), narrationTempo(config, storyboard, language), narrationEndingTempo(config, storyboard, language));
+}
+
+/** `narrationPacing` for a config, in the form the layout checks and a preview take it, beside `paceOf`. */
+export const pacingOf = (config: Config): PacingOf => (storyboard, language) => narrationPacing(config, storyboard, language);
+
+/** `narrationEndingTempo` for a config, in the form the validator takes it, beside `voiceTempoOf`. */
+export const endingTempoOf = (config: Config): TempoOf => (storyboard, language) => narrationEndingTempo(config, storyboard, language);
 
 /** `narrationPace` for a config, in the form the validator, the layout checks and the writer's review take it. */
 export const paceOf = (config: Config): PaceOf => (storyboard, language) => narrationPace(config, storyboard, language);
@@ -685,18 +746,23 @@ export function topicNarrators(
 // ---------------------------------------------------------------------------
 
 const settingsInWords = (own: PersonaVoice): string =>
-  (['stability', 'similarityBoost', 'style', 'speed', 'pace', 'tempo', 'clone'] as const)
+  (['stability', 'similarityBoost', 'style', 'speed', 'pace', 'tempo', 'endingTempo', 'clone'] as const)
     .filter((key) => own[key] !== undefined)
     .map((key) => `${key} ${own[key]}`)
     .join(', ');
 
 /**
- * A voice's pace and tempo in words, for listings: "pace 0.9, tempo 1.1, so heard at 0.99". Empty for a voice with
- * neither, which speaks at its language's rate as recorded.
+ * A voice's pace and tempos in words, for listings: "pace 0.9, tempo 1.1, so heard at 0.99", and with an ending tempo
+ * of its own, "pace 0.94, tempo 1.05, ending at tempo 1, so heard at 0.987 and at 0.94 in the ending". Empty for a voice
+ * with none of them, which speaks at its language's rate as recorded.
  */
-export function paceInWords(pace: number | undefined, tempo: number | undefined): string {
-  const facts = [...(pace !== undefined ? [`pace ${pace}`] : []), ...(tempo !== undefined ? [`tempo ${tempo}`] : [])];
-  if (tempo !== undefined && tempo !== 1) facts.push(`so heard at ${playedPace(pace ?? 1, tempo)}`);
+export function paceInWords(pace: number | undefined, tempo: number | undefined, endingTempo?: number): string {
+  const facts = [...(pace !== undefined ? [`pace ${pace}`] : []), ...(tempo !== undefined ? [`tempo ${tempo}`] : []), ...(endingTempo !== undefined ? [`ending at tempo ${endingTempo}`] : [])];
+  const teaching = tempo ?? 1;
+  const ending = endingTempo ?? teaching;
+  if (teaching !== 1 || ending !== teaching) {
+    facts.push(`so heard at ${playedPace(pace ?? 1, teaching)}${ending === teaching ? '' : ` and at ${playedPace(pace ?? 1, ending)} in the ending`}`);
+  }
   return facts.join(', ');
 }
 
@@ -724,7 +790,7 @@ export function describePersonas(config: Config): string[] {
   const lines = ['"default": the default narrator, teacher tone'];
   for (const language of LANGUAGES) {
     const own = voice.voices[language];
-    const paced = paceInWords(own.pace, own.tempo);
+    const paced = paceInWords(own.pace, own.tempo, own.endingTempo);
     const facts = [...(paced !== '' ? [paced] : []), ...(own.clone !== undefined ? [`clone ${own.clone}`] : [])].join(', ');
     lines.push(`  ${language}  ${own.name || '(unnamed)'} (${own.id})${facts ? `  ${facts}` : ''}`);
   }

@@ -12,6 +12,12 @@
  * the same tempo is the same samples, run after run: the filter is deterministic, and its result is kept in
  * .cache/tempo under the hash of the take's audio, the tempo and the filter (`stretchTake`), never in .cache/tts. A
  * tempo of 1 is not a stretch: the take is used as it is.
+ *
+ * A take may also be played in pieces, each at a tempo of its own (`stretchPieces`): the ending of a 3-minute Short, its
+ * next scene and outro, as recorded, after teaching played faster (`endingTempo` in config/channel.json,
+ * src/tts/played.ts). The take is cut where it is silent, each piece is stretched as a take of its own is, and the
+ * pieces are joined end to end, each faded over a few milliseconds where they meet (`JOIN_FADE_SAMPLES`), so that the
+ * join never clicks. The whole is exactly as long as its pieces each played at its tempo (`piecewiseLength`).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -108,6 +114,52 @@ export async function stretchSamples(samples: Float32Array, tempo: number): Prom
   return fitLength(stretched, stretchedLength(samples.length, tempo));
 }
 
+/**
+ * A stretch of a take played at a tempo of its own: from the sample `from` of the take as recorded up to the next
+ * piece's, or to the end of the take. The first piece starts at 0.
+ */
+export type TempoPiece = {from: number; tempo: number};
+
+/** Samples faded out at the end of a piece, and in at the start of the next, where two pieces of a take meet: 5 ms, as a splice of the timeline is. */
+export const JOIN_FADE_SAMPLES = Math.round(0.005 * SAMPLE_RATE);
+
+/** Each piece of a take of `samples` samples: where it starts and ends in the take as recorded, and its tempo. Throws for pieces that do not cut the take in order. */
+function spans(samples: number, pieces: readonly TempoPiece[]): Array<{from: number; to: number; tempo: number}> {
+  if (pieces.length === 0 || pieces[0]!.from !== 0) throw new Error('The pieces of a take start with one at its first sample');
+  return pieces.map((piece, index) => {
+    const to = pieces[index + 1]?.from ?? samples;
+    if (!Number.isInteger(piece.from) || !(to > piece.from) || to > samples) throw new Error(`The pieces of a take cut it in order, within its ${samples} samples: ${JSON.stringify(pieces)}`);
+    return {from: piece.from, to, tempo: piece.tempo};
+  });
+}
+
+/** How long a take of `samples` samples is once each of its pieces is played at its own tempo: each piece's length divided by its tempo, to the sample, added up. */
+export const piecewiseLength = (samples: number, pieces: readonly TempoPiece[]): number => spans(samples, pieces).reduce((sum, span) => sum + stretchedLength(span.to - span.from, span.tempo), 0);
+
+/**
+ * Mono 48 kHz float samples played in pieces, each at its own tempo, pitch kept: exactly `piecewiseLength` samples
+ * long. Each piece is stretched as a take of its own is (`stretchSamples`), a piece at a tempo of 1 is its samples as
+ * they are, and where two pieces meet each is faded over `JOIN_FADE_SAMPLES`, so that the cut, which is made where the
+ * take is silent, never clicks. A single piece is the take stretched whole, with no fade.
+ */
+export async function stretchPieces(samples: Float32Array, pieces: readonly TempoPiece[]): Promise<Float32Array> {
+  const parts = spans(samples.length, pieces);
+  if (parts.length === 1) return stretchSamples(samples, parts[0]!.tempo);
+  const stretched: Float32Array[] = [];
+  for (const part of parts) stretched.push(await stretchSamples(samples.slice(part.from, part.to), part.tempo));
+  const out = new Float32Array(stretched.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  stretched.forEach((part, index) => {
+    out.set(part, at);
+    const fade = Math.min(JOIN_FADE_SAMPLES, Math.floor(part.length / 2));
+    // Faded in where it follows another piece, and out where another follows it.
+    if (index > 0) for (let i = 0; i < fade; i++) out[at + i]! *= i / fade;
+    if (index < stretched.length - 1) for (let i = 0; i < fade; i++) out[at + part.length - 1 - i]! *= i / fade;
+    at += part.length;
+  });
+  return out;
+}
+
 /** What a stretched take is kept under: the version of this recipe, the hash of the take's audio, how it is decoded, its silence, the tempo and the filter. */
 const RECIPE = 1;
 /** How a take is decoded before it is stretched: `decodeMono` in src/audio/pcm.ts, which the key has to follow. */
@@ -119,6 +171,39 @@ export function stretchKey(audioSha256: string, tempo: number): string {
 }
 
 const sha256File = (file: string): string => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+/**
+ * What a take played in pieces is kept under: a recipe of its own, the hash of the take's audio, how it is decoded, the
+ * silence each piece is stretched with, the pieces, the filter of each and the fade of a join. A single piece is kept as
+ * the take stretched whole is (`stretchKey`).
+ */
+export function piecesKey(audioSha256: string, pieces: readonly TempoPiece[]): string {
+  if (pieces.length === 1) return stretchKey(audioSha256, pieces[0]!.tempo);
+  const padded = `${STRETCH_PAD_SAMPLES} samples of silence after each piece, to an odd length`;
+  const filters = pieces.map((piece) => ({from: piece.from, tempo: piece.tempo, filter: piece.tempo === 1 ? 'none' : stretchFilter(piece.tempo)}));
+  return crypto.createHash('sha256').update(JSON.stringify([RECIPE, 'pieces', audioSha256, DECODED, padded, filters, `fade ${JOIN_FADE_SAMPLES} samples at each join`])).digest('hex').slice(0, 24);
+}
+
+/**
+ * The samples of a take (`samples`, decoded from `audioFile`) played in pieces, each at its tempo (`stretchPieces`),
+ * from .cache/tempo (`cacheDir`) when this take has been played so before, and otherwise stretched and kept there. A
+ * single piece is the take stretched whole (`stretchTake`), kept and found under the same name.
+ */
+export async function stretchTakePieces(audioFile: string, samples: Float32Array, pieces: readonly TempoPiece[], cacheDir: string): Promise<Float32Array> {
+  if (pieces.length === 1) return stretchTake(audioFile, samples, pieces[0]!.tempo, cacheDir);
+  const expected = piecewiseLength(samples.length, pieces);
+  const file = path.join(cacheDir, `${piecesKey(sha256File(audioFile), pieces)}.f32`);
+  if (fs.existsSync(file)) {
+    const kept = fs.readFileSync(file);
+    if (kept.byteLength === expected * 4) return toSamples(kept);
+  }
+  const stretched = await stretchPieces(samples, pieces);
+  fs.mkdirSync(cacheDir, {recursive: true});
+  const partial = `${file}.${process.pid}.partial`;
+  fs.writeFileSync(partial, Buffer.from(stretched.buffer, stretched.byteOffset, stretched.byteLength));
+  fs.renameSync(partial, file);
+  return stretched;
+}
 
 /**
  * The samples of a take (`samples`, decoded from `audioFile`) played at `tempo`, from .cache/tempo (`cacheDir`) when

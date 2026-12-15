@@ -3,9 +3,11 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
 import {sectionTitle, sectionsOf} from '../core/sections';
+import {RX_DIM, caseDimAt, caseNoteAt, caseZoomAt, type CasePlan} from './chrome/caseNote';
 import {subscribeBox} from './chrome/Subscribe';
 import {design} from './design';
 import './fonts.gen';
+import {seedOf} from './kit/seed';
 import {sceneActing} from './scenes/acting';
 import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
@@ -69,6 +71,7 @@ export const Short: React.FC<RenderProps> = (props) => {
  */
 export const ShortBoard: React.FC<RenderProps> = (props) => {
   const {Hook, Captions, EndCard} = design();
+  const frame = useCurrentFrame();
   const accent = accentColor(props.brand.accent);
   const stage = stageFor(props.brand, props.format);
   // Where the channel's cast is drawn, in a video that draws it.
@@ -76,7 +79,9 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   const lastIndex = props.scenes.length - 1;
   // When the board changes: what each scene carries on, when the strip is taken, when a card covers the stage, which
   // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
-  const {runs, subscribe, stripTaken: taken, covers, opens} = useMemo(() => shortSchedule(props, stage), [props, stage]);
+  // A 3-minute Short writes its case on a note at the top of the stage (chrome/caseNote.ts), and its question there
+  // instead of in the strip; the picture steps back under it.
+  const {runs, subscribe, stripTaken: taken, covers, opens, cases, hook} = useMemo(() => shortSchedule(props, stage), [props, stage]);
   // A box acts on the video's clock, and goes on doing in a scene what it started in the scene whose picture it carries on.
   const acting = useMemo(() => sceneActing(props.scenes, runs, stage, theme.tempo), [props.scenes, runs, stage]);
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
@@ -85,7 +90,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   return (
     <>
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
-      <AbsoluteFill style={{isolation: 'isolate'}}>
+      <AbsoluteFill style={{isolation: 'isolate', ...(cases ? steppedBack(cases, frame) : {})}}>
         {props.scenes.map((scene, index) => (
           // A scene that is continued stays on while the next one dissolves in over it.
           <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : 0)}>
@@ -107,7 +112,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
       </AbsoluteFill>
       {/* The cast, over the scenes and under the strip's pieces, in its lane. */}
       {lane ? <CastLayer props={props} stage={stage} lane={lane} /> : null}
-      {props.hook ? <Hook text={props.hook} accent={accent} stage={stage} {...(lane ? {castBelow: true} : {})} /> : null}
+      {hook ? <Hook text={hook} accent={accent} stage={stage} {...(lane ? {castBelow: true} : {})} /> : null}
+      {cases ? <CaseNotesAt plan={cases} accent={accent} /> : null}
       {props.captions.length > 0 ? <Captions pages={props.captions} language={props.language} accent={accent} /> : null}
       {/* With the cast, the small one stands in its lane as a button the doctor presses (cast/CastLayer.tsx). */}
       {subscribe.map((window, index) =>
@@ -120,6 +126,35 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
 
 // Where a card covers the stage, and which scenes open a part, are worked out with the rest of the board's schedule.
 export {coveredFrom, partOpenings};
+
+/**
+ * How the scenes are stepped back at `frame` to make room for a case note: scaled about the foot of the strip under
+ * the stage, then moved down (`caseZoomAt`); and on a stage too short to step back for a prescription, dimmed under it
+ * instead (`caseDimAt`).
+ */
+const steppedBack = (plan: CasePlan, frame: number): React.CSSProperties => {
+  const {scale, drop} = caseZoomAt(plan, frame);
+  const dim = caseDimAt(plan, frame);
+  return {
+    transform: `translateY(${drop.toFixed(2)}px) scale(${scale.toFixed(4)})`,
+    transformOrigin: `${plan.origin.x}px ${plan.origin.y}px`,
+    ...(dim > 0 ? {opacity: Number((1 - (1 - RX_DIM) * dim).toFixed(4))} : {}),
+  };
+};
+
+/** The case notes on the board at this frame, each drawn by the design in use. */
+const CaseNotesAt: React.FC<{plan: CasePlan; accent: string}> = ({plan, accent}) => {
+  const frame = useCurrentFrame();
+  const {CaseNote} = design();
+  return (
+    <>
+      {plan.notes.map((planned, index) => {
+        const state = caseNoteAt(planned, frame);
+        return state ? <CaseNote key={`case-${index}`} layout={planned.layout} state={state} accent={accent} seed={seedOf(`case ${index} ${planned.note.kind}`)} /> : null;
+      })}
+    </>
+  );
+};
 
 /** One subscribe animation, drawn by the design in use in its box, from the first frame of its window to the last. */
 const SubscribeAt: React.FC<{window: SubscribeWindow; stage: Rect; accent: string; seed: number}> = ({window, stage, accent, seed}) => {

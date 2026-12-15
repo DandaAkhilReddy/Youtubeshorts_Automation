@@ -195,9 +195,9 @@ program
         if (result.narration) {
           const n = result.narration;
           console.log(
-            `[${language}] voice ${n.voice} (${n.model}): ${n.characters} chars, ${n.voiceTempo !== undefined ? `played at tempo ${n.voiceTempo} (pitch kept), ` : ''}${n.rawSpeechSeconds.toFixed(1)} s of speech, ` +
+            `[${language}] voice ${n.voice} (${n.model}): ${n.characters} chars, ${n.voiceTempo !== undefined || n.endingTempo !== undefined ? `played at tempo ${n.voiceTempo ?? 1}${n.endingTempo !== undefined ? `, its ending at ${n.endingTempo}` : ''} (pitch kept), ` : ''}${n.rawSpeechSeconds.toFixed(1)} s of speech, ` +
               // The timeline's own speed-up comes on top of the voice's tempo, and is told apart from it when there is one.
-              `${n.charsPerSecond.toFixed(1)} chars/s, ${n.voiceTempo !== undefined ? 'fitted' : 'tempo'} x${n.tempo.toFixed(3)}, ends at ${n.voiceEndSeconds.toFixed(1)} s, ` +
+              `${n.charsPerSecond.toFixed(1)} chars/s, ${n.voiceTempo !== undefined || n.endingTempo !== undefined ? 'fitted' : 'tempo'} x${n.tempo.toFixed(3)}, ends at ${n.voiceEndSeconds.toFixed(1)} s, ` +
               `${n.cached ? 'cached take (0 credits)' : `${n.creditsCharged ?? '?'} credits`}`,
           );
         }

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {rmsDb} from '../../src/audio/pcm';
-import {findCuts, quietRuns, voicePauses} from '../../src/audio/quiet';
+import {SPLICE_QUIET_DB, findCuts, peakAround, quietRuns, silentStretches, voicePauses} from '../../src/audio/quiet';
 import {SAMPLE_RATE} from '../../src/core/constants';
 
 const at = (seconds: number): number => Math.round(seconds * SAMPLE_RATE);
@@ -56,6 +56,38 @@ describe('quietRuns', () => {
   it('has nothing to say about a range shorter than one window', () => {
     expect(quietRuns(take(1, []), 0.5, 0.51)).toEqual([]);
     expect(quietRuns(take(1, []), 0.9, 0.2)).toEqual([]);
+  });
+});
+
+describe('silentStretches', () => {
+  it('is every point with nothing audible within 20 ms either side, to the sample, as peakAround hears it', () => {
+    const samples = take(3, [[0, 1], [1.6, 3]]);
+    // From 20 ms and a sample after the last audible sample of the first tone to 20 ms before the first of the second.
+    const audible = (i: number): boolean => Math.abs(samples[i]!) > 10 ** (SPLICE_QUIET_DB / 20);
+    let lastHeard = at(1);
+    while (!audible(lastHeard)) lastHeard--;
+    let firstHeard = at(1);
+    while (!audible(firstHeard)) firstHeard++;
+    expect(silentStretches(samples, 0.5, 2.5)).toEqual([{start: (lastHeard + 961) / SAMPLE_RATE, end: (firstHeard - 960) / SAMPLE_RATE}]);
+    const [stretch] = silentStretches(samples, 0.5, 2.5);
+    for (const point of [stretch!.start, (stretch!.start + stretch!.end) / 2, stretch!.end]) expect(peakAround(samples, point)).toBeLessThanOrEqual(SPLICE_QUIET_DB);
+    for (const point of [stretch!.start - 1 / SAMPLE_RATE, stretch!.end + 1 / SAMPLE_RATE]) expect(peakAround(samples, point)).toBeGreaterThan(SPLICE_QUIET_DB);
+    // Clipped to the range asked for.
+    expect(silentStretches(samples, 1.2, 1.3)).toEqual([{start: 1.2, end: 1.3}]);
+  });
+
+  it('finds none in a range that is all sound, where quietRuns calls the quietest of it quiet', () => {
+    const samples = take(2, [[0, 2]]);
+    expect(silentStretches(samples, 0.5, 1.5)).toEqual([]);
+    expect(quietRuns(samples, 0.5, 1.5).length).toBeGreaterThan(0);
+  });
+
+  it('finds none in a pause too short to cut in, and none under room tone over -50 dBFS', () => {
+    expect(silentStretches(take(2, [[0, 1], [1.039, 2]]), 0.5, 1.5)).toEqual([]);
+    expect(silentStretches(take(2, [[0, 1], [1.041, 2]]), 0.5, 1.5)).toHaveLength(1);
+    // About -45 dB of room tone: quiet for its range, not silent.
+    expect(silentStretches(take(3, [[0, 1], [1.6, 3]], 0.01), 0.5, 2.5)).toEqual([]);
+    expect(silentStretches(take(3, [[0, 1], [1.6, 3]], 0.001), 0.5, 2.5)).toHaveLength(1);
   });
 });
 

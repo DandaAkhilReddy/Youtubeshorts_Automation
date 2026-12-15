@@ -3,9 +3,9 @@
  * videos, whose videos 2 and 3 have no storyboard yet, then the days planned before 14 December. Nothing that reads the
  * plan refuses for a topic still to be written: the episode numbers, the question the episode before left open, the
  * check of a storyboard of the day. The lesson command refuses that one day only, naming what is missing
- * (tests/pipeline/lesson.test.ts). The outro of each video names what the plan has after it: the next video of its
- * day, or after the last, the next day by its title. Read from the committed plan and storyboards, and the owner's
- * channel.
+ * (tests/pipeline/lesson.test.ts). The outro of each video names what the plan has after it, "Watch the next video:":
+ * the next video of its day, or after the last, the next day's lesson by its title. Read from the committed plan and
+ * storyboards, and the owner's channel.
  */
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
@@ -44,15 +44,15 @@ describe('the days of the series as content/lessons.json plans them', () => {
     expect(lessons.lessons[0]!.topics.slice(0, 2)).toEqual([model().topicId, 'mcp-call-network']);
     expect(lessons.about).toContain('video 2 its network layer (where the seconds go');
     expect(said('next')).toMatch(/where did those seconds go\?$/);
-    expect(said('outro')).toContain('Next video: where the seconds go.');
+    expect(said('outro')).toContain('Watch the next video: where the seconds go.');
   });
 
   it('number every topic of them, written or not', () => {
     expect(['what-is-mcp', 'mcp-call-network', 'mcp-call-hardware', 'mcp-json-rpc'].map((topic) => episodeOf(topic, 'short3'))).toEqual([1, 2, 3, 4]);
   });
 
-  it('give every day after the first a title the outro of the day before can name, "Next lesson: [title]."', () => {
-    for (const lesson of lessons.lessons.slice(1)) expect(Array.from(lesson.title).length, lesson.title).toBeLessThanOrEqual(SHORT3_RULES.series.outroTopicChars.lesson);
+  it('give every day after the first a title the outro of the day before can name, "Watch the next video: [title]."', () => {
+    for (const lesson of lessons.lessons.slice(1)) expect(Array.from(lesson.title).length, lesson.title).toBeLessThanOrEqual(SHORT3_RULES.series.outroTopicChars);
   });
 
   it('hold a hook to the question the episode before left open only where that episode is written', () => {
@@ -72,9 +72,9 @@ describe('the days of the series as content/lessons.json plans them', () => {
   it('let a storyboard of the MCP day be checked while the video before it is not written', () => {
     // As video 3 would be checked before video 2 exists: held to the series as the channel has it, and to nothing else.
     // The last video of the day, it names the next day by its title. The model was written for the channel's English
-    // voice as recorded (pace 0.9, tempo 1), before it was played faster, so it is checked at that voice, whose budget
-    // it was written to: at the tempo the voice is played at now, it is a little short of the budget.
-    const inspection = inspectStoryboard({...ending(`Next lesson: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 0.9, voiceTempo: () => 1});
+    // voice as recorded (pace 0.94, tempo 1), so it is checked at that voice, whose budget it was written to: at the
+    // tempo the voice teaches at now, it is a little short of the budget.
+    const inspection = inspectStoryboard({...ending(`Watch the next video: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 0.94, voiceTempo: () => 1});
     expect(inspection.ok).toBe(true);
     expect(inspection.issues).toEqual([]);
   }, 60_000);
@@ -103,18 +103,18 @@ describe('the days of the series as content/lessons.json plans them', () => {
       const found: Issue[] = inspectStoryboard(board, ['en'], {format: 'short3'}).issues;
       return found.filter((issue) => issue.path === at).map((issue) => `${issue.level}: ${issue.message}`);
     };
-    expect(outroOf('mcp-call-network', 'Next video: inside the hardware.')).toEqual([]);
-    expect(outroOf('mcp-call-hardware', `Next lesson: ${title}.`)).toEqual([]);
-    expect(outroOf('mcp-call-hardware', 'Next video: how models use tools.')).toEqual([
-      `error: the outro says "Next video: how models use tools.", but this is the last video of its day in content/lessons.json: the series names the next day's lesson by its title, "Next lesson: ${title}."`,
-    ]);
-    expect(outroOf('mcp-call-hardware', 'Next lesson: a title nobody planned.')).toEqual([
-      `error: the outro names the next lesson "a title nobody planned", which content/lessons.json calls "${title}": the series names it by that title, "Next lesson: ${title}."`,
-    ]);
-    expect(outroOf('mcp-call-network', `Next lesson: ${title}.`)).toEqual([
-      `error: the outro says "Next lesson: ${title}.", but the video after this one in content/lessons.json is of the same day: the series names it, "Next video: [the next topic]."`,
+    expect(outroOf('mcp-call-network', 'Watch the next video: inside the hardware.')).toEqual([]);
+    expect(outroOf('mcp-call-hardware', `Watch the next video: ${title}.`)).toEqual([]);
+    const LAST = (topic: string): string =>
+      `error: the outro names "${topic}", but this is the last video of its day in content/lessons.json, and the next video starts the next lesson: the series names it by that lesson's title, "Watch the next video: ${title}."`;
+    expect(outroOf('mcp-call-hardware', 'Watch the next video: how models use tools.')).toEqual([LAST('how models use tools')]);
+    expect(outroOf('mcp-call-hardware', 'Watch the next video: a title nobody planned.')).toEqual([LAST('a title nobody planned')]);
+    // The line the outros voiced before said, with the title the plan has: said once, with the line it is now.
+    expect(outroOf('mcp-call-hardware', `Next lesson: ${title} next.`)).toEqual([
+      `error: the outro says "Next lesson: ${title} next."; this is the last video of its day in content/lessons.json, and the series names the next lesson by its title: "Watch the next video: ${title}."`,
+      LAST(`${title} next`),
     ]);
     // A topic no day lists names what it will.
-    expect(outroOf('not-in-a-day', 'Next lesson: a title nobody planned.')).toEqual([]);
+    expect(outroOf('not-in-a-day', 'Watch the next video: a title nobody planned.')).toEqual([]);
   }, 60_000);
 });

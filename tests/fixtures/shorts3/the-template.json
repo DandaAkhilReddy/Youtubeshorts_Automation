@@ -168,7 +168,7 @@
         "build": true
       },
       "narration": {
-        "en": "{can}Can an AI that only {writes}writes words {find}find a real order in a {db}real database? {want}Want to know how? {here}Here's how."
+        "en": "[curious] {can}Can an AI that only {writes}writes words {find}find a real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how."
       }
     },
     {
@@ -888,7 +888,7 @@
         ]
       },
       "narration": {
-        "en": "{how}So how do you stop {rewriting}rewriting the same code? {phones}Phones had all kinds of {chargers}chargers, until {usbc}USB-C gave them {plug}one shared plug."
+        "en": "[curious] {how}So how do you stop {rewriting}rewriting the same code? {phones}Phones had all kinds of {chargers}chargers, until {usbc}USB-C gave them {plug}one shared plug."
       }
     },
     {
@@ -1454,7 +1454,7 @@
         ]
       },
       "narration": {
-        "en": "{called}That shared way of plugging in is {proto}called a protocol. {mcp}This one is MCP, {full}the Model Context Protocol: {port}a USB-C port for AI apps."
+        "en": "{called}That shared way of plugging in is {proto}called a protocol. [pause] {mcp}This one is MCP, {full}the Model Context Protocol: {port}a USB-C port for AI apps."
       }
     },
     {
@@ -1728,7 +1728,7 @@
         ]
       },
       "narration": {
-        "en": "{but}But the model only {words}writes words. {how}So how does it {get}get your order? {offers}The server offers tools: {actions}actions the model can ask for, {find}like find order."
+        "en": "{but}But the model only {words}writes words. [curious] {how}So how does it {get}get your order? {offers}The server offers tools: {actions}actions the model can ask for, {find}like find order."
       }
     },
     {
@@ -2316,7 +2316,7 @@
         ]
       },
       "narration": {
-        "en": "{finds}The server finds the order {db}in the database and {back}sends back the result. {tells}And your AI tells you: {order}order forty two {shipped}shipped yesterday."
+        "en": "{finds}The server finds the order {db}in the database and {back}sends back the result. {tells}And your AI tells you: [pause] {order}order forty two {shipped}shipped yesterday."
       }
     },
     {
@@ -2408,7 +2408,7 @@
         ]
       },
       "narration": {
-        "en": "{how}So how did an AI that {words}only writes words {find}find a real order?"
+        "en": "[curious] {how}So how did an AI that {words}only writes words {find}find a real order?"
       }
     },
     {
@@ -2531,7 +2531,7 @@
         ]
       },
       "narration": {
-        "en": "{wrote}It wrote one short request. {carried}Your app carried it to a server, {found}and the server found the order. {once}One server per system, built once, {every}for every app. {mcp}That shared plug is MCP."
+        "en": "[calm] {wrote}It wrote one short request. {carried}Your app carried it to a server, {found}and the server found the order. {once}One server per system, built once, {every}for every app. {mcp}That shared plug is MCP."
       }
     },
     {
@@ -2612,24 +2612,24 @@
             ]
           },
           {
+            "at": "but",
+            "do": "note",
+            "text": "Where did the time go?",
+            "color": "slate"
+          },
+          {
             "at": "go",
             "do": "dim",
             "ids": [
               "chat",
               "server"
             ]
-          },
-          {
-            "at": "go",
-            "do": "note",
-            "text": "Where did the time go?",
-            "color": "slate"
           }
         ],
         "build": true
       },
       "narration": {
-        "en": "{order}Order forty two {back}came back {secs}in seconds. {but}But where did {go}those seconds go?"
+        "en": "[thoughtful] {order}Order forty two {back}came back {secs}in seconds. [pause] {but}But where did {go}those seconds go? [long pause]"
       }
     },
     {
@@ -2688,7 +2688,7 @@
         ]
       },
       "narration": {
-        "en": "{next}Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it."
       }
     }
   ],

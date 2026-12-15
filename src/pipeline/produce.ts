@@ -26,13 +26,13 @@ import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
 import type {AnyStoryboard} from '../core/storyboard';
-import {estimateTiming, formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
+import {endingFrom, estimateTiming, formatOf, videoLengthOf, type VoiceTiming} from '../core/timing';
 import {SHORT3_RULES, stillStretches, type VoicedOf} from '../core/validate';
 import {muxShort} from '../render/mux';
 import {renderShort} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '../tts/narrate';
-import {PersonaError, narrationPace, narrationTempo, paceOf, voiceTempoOf} from '../tts/persona';
+import {PersonaError, endingTempoOf, narrationEndingTempo, narrationPacing, narrationTempo, paceOf, pacingOf, voiceTempoOf} from '../tts/persona';
 import {encodeLevels, levelsOf} from '../video/cast/lipsync';
 import {stageFor} from '../video/theme';
 import {CAST_WITH_CAPTIONS, brandFor, spokenBrandOf, type Config} from './config';
@@ -146,6 +146,13 @@ export type ProduceReport = {
    * is, and apart from `narration.tempo`, the timeline's own fit of the take as played.
    */
   voiceTempo?: number;
+  /**
+   * The tempo the ending of a 3-minute Short, its next scene and outro, was played at, when it was another than the
+   * voice's tempo (`endingTempo` of its voice in config/channel.json, src/tts/played.ts): the take was cut in the pause
+   * before the ending and each side played at its own tempo, or, for a preview, its estimate heard the ending so. Left
+   * out when the whole video is played at one tempo, as in the reports written before endings had a tempo of their own.
+   */
+  endingTempo?: number;
 };
 
 /** The stages that take a browser, minutes or money. Tests replace them. */
@@ -259,7 +266,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   // A narration made from its recorded take is held to that take, not to the estimate (`voicedAlready`): a pace measured
   // after it was voiced changes neither. One about to be voiced, even again because its take is gone, is estimated.
   const voiced = voicedAlready([language], options.voice, config);
-  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard<FormatId>(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiceTempo: voiceTempoOf(config), voiced, format: wanted, series: spokenBrandOf(config)});
+  const {storyboard, warnings, sha256: storyboardSha256} = loadStoryboard<FormatId>(topicId, config.languages, {stage: diagramStage, pace: paceOf(config), voiceTempo: voiceTempoOf(config), endingTempo: endingTempoOf(config), voiced, format: wanted, series: spokenBrandOf(config)});
   if (storyboard.scenes.some((scene) => scene.narration[language] === undefined)) {
     throw new Error(`Storyboard "${topicId}" has no ${LANGUAGE_INFO[language].name} narration (narration.${language}). Add it to every scene, with a youtube.${language} block.`);
   }
@@ -280,13 +287,16 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     timing = narration.timing;
     warnings.push(...narration.warnings);
     // The storyboard was checked with timing estimated from its text. Now it is known when things really happen.
-    for (const issue of takeOnlyIssues(storyboard, timing, {stage: diagramStage, pace: paceOf(config)})) warnings.push(`${issue.path}: ${issue.message}`);
+    for (const issue of takeOnlyIssues(storyboard, timing, {stage: diagramStage, pace: pacingOf(config)})) warnings.push(`${issue.path}: ${issue.message}`);
   } else {
-    // At the pace of the voice that will read it, as validate estimated it: as it is heard, at its tempo.
-    timing = estimateTiming(storyboard, language, narrationPace(config, storyboard, language));
+    // At the pace of the voice that will read it, as validate estimated it: as it is heard, at its tempo, and its ending at the ending's.
+    timing = estimateTiming(storyboard, language, narrationPacing(config, storyboard, language));
   }
   // The tempo the voice was played at: the take's, as narrate played it, or for a preview the one its estimate assumed.
   const voiceTempo = narration !== null ? (narration.stats.voiceTempo ?? 1) : narrationTempo(config, storyboard, language);
+  // And its ending's, when it was played at another: only a 3-minute Short has an ending.
+  const endingTempo =
+    narration !== null ? narration.stats.endingTempo : endingFrom(storyboard) !== null && narrationEndingTempo(config, storyboard, language) !== voiceTempo ? narrationEndingTempo(config, storyboard, language) : undefined;
   // How long this video is, to the frame: 59 s, or in a format that fits its narration, a tail after the last word of this timing.
   const length = videoLengthOf(timing, format);
   if (!narrated) writeWav(out.voice, [new Float32Array(length.samples)]);
@@ -298,6 +308,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     narrationSha256: narrationFingerprint(storyboard, language),
     ...(takeKey !== null ? {takeKey} : {}),
     ...(narrated && voiceTempo !== 1 ? {voiceTempo} : {}),
+    ...(narrated && endingTempo !== undefined ? {endingTempo} : {}),
   };
   fs.writeFileSync(out.timing, JSON.stringify(savedTiming, null, 2));
 
@@ -364,6 +375,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     frames: length.frames,
     ...(spoken !== null ? {spokenSha256: spoken} : {}),
     ...(voiceTempo !== 1 ? {voiceTempo} : {}),
+    ...(endingTempo !== undefined ? {endingTempo} : {}),
   };
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished video failed verification and must not be published:\n${formatReport(verify)}`);

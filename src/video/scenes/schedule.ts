@@ -1,7 +1,8 @@
 /**
  * When the board of a Short changes, worked out once from its props: which scenes carry a picture on, when the strip
- * under the stage is taken (by the hook, a small subscribe animation or the end card), when a full-size subscribe card
- * covers the stage, and which scenes open a new part. `ShortBoard` draws from it, and the cast's plan of the board
+ * under the stage is taken (by the hook, a small subscribe animation, the end card or a case note that writes a scene's
+ * notes), when a full-size subscribe card covers the stage, which scenes open a new part, and the case notes of a
+ * 3-minute Short (`casePlan` in chrome/caseNote.ts). `ShortBoard` draws from it, and the cast's plan of the board
  * (board.ts) reads it too, so the cast can never disagree with the picture about when a scene changes, when the strip
  * is busy or when the closing card comes.
  *
@@ -9,6 +10,7 @@
  */
 import {formatFor} from '../../core/format';
 import type {RenderProps, SubscribeWindow} from '../../core/resolve';
+import {casePlan, stripsWritten, type CasePlan} from '../chrome/caseNote';
 import {END_CARD_DELAY} from '../chrome/EndCard';
 import {HOOK_FRAMES} from '../chrome/Hook';
 import {subscribeWindows} from '../chrome/Subscribe';
@@ -26,6 +28,10 @@ export type ShortSchedule = {
   covers: SubscribeWindow[];
   /** The scenes that open a new part of the video, or its recap (`partOpenings`). */
   opens: boolean[];
+  /** The case notes of a 3-minute Short, planned on the stage, or null for a video that writes none. */
+  cases: CasePlan | null;
+  /** The hook line drawn in the strip: none when a case note writes the question instead. */
+  hook: string | null;
 };
 
 export function shortSchedule(props: RenderProps, stage: Rect): ShortSchedule {
@@ -35,23 +41,32 @@ export function shortSchedule(props: RenderProps, stage: Rect): ShortSchedule {
     props.scenes.map((scene) => scene.visual),
     stage,
   );
+  // A 3-minute Short writes its case on a note at the top of the stage (chrome/caseNote.ts).
+  const {caseNotes, scenes, subscribe: windows, durationInFrames} = props;
+  const cases =
+    caseNotes && caseNotes.length > 0 ? casePlan({caseNotes, scenes, subscribe: windows, durationInFrames, brand: {signature: props.brand.signature}}, stage) : null;
+  // Its question is the hook line, written there instead of in the strip.
+  const written = cases?.notes.some(({note}) => note.kind === 'question' && note.size === 'headline') ?? false;
+  const hook = props.hook && !written ? props.hook : null;
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
   const format = formatFor(props.format);
   // The strip under the stage is shared: the hook has it at the start, the end card (in a format that has one) from
   // the last word on. A small subscribe animation is in that strip too, so it is kept to the frames the others leave it.
   const stripEnd = format.endCard ? props.voiceEndFrame + END_CARD_DELAY : Infinity;
-  const subscribe = subscribeWindows(props.subscribe ?? [], {from: props.hook ? HOOK_FRAMES : 0, to: stripEnd});
-  // It takes the strip for its window.
+  const subscribe = subscribeWindows(props.subscribe ?? [], {from: hook ? HOOK_FRAMES : 0, to: stripEnd});
+  // It takes the strip for its window. So does a case note for the scene whose notes it writes instead: the recap's are
+  // the lines of its prescription, and the next scene's is the next case's question.
   const stripTaken: Array<[number, number]> = [
-    ...(props.hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
+    ...(hook ? [[0, HOOK_FRAMES] as [number, number]] : []),
     ...subscribe.filter((window) => window.size === 'small').map((window) => [window.from, window.from + window.durationInFrames] as [number, number]),
     ...(format.endCard ? [[stripEnd, Infinity] as [number, number]] : []),
+    ...(cases ? [...stripsWritten(cases.notes, scenes)].map((index) => [scenes[index]!.from, scenes[index]!.from + scenes[index]!.durationInFrames] as [number, number]) : []),
   ];
   // A full-size subscribe animation is a card over the middle of the stage: the picture under it is cleared as it
   // comes, so that nothing shows through the card or pokes out round it.
   const covers = subscribe.filter((window) => window.size === 'full');
   // The scenes that open a part of the video, or its recap: the first teach scene of each part, and the recap.
-  return {runs, subscribe, stripTaken, covers, opens: partOpenings(props.scenes)};
+  return {runs, subscribe, stripTaken, covers, opens: partOpenings(props.scenes), cases, hook};
 }
 
 /**
