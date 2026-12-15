@@ -120,6 +120,15 @@
       "title": "Can an AI that only writes words find a real order? | What is MCP in 3 minutes",
       "format": "short3",
       "spokenSha256": "7da06ce2446a16826ef2784968e48884c25b7591d1bbd10d2318fc2571bc6941"
+    },
+    {
+      "date": "2026-12-15",
+      "topicId": "what-is-mcp",
+      "language": "en",
+      "episode": 1,
+      "title": "Can an AI that only writes words find a real order? | What is MCP in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "b96101ac003989b2ec73943540a604b616b589af65db83ce5524fff4674a501e"
     }
   ]
 }
