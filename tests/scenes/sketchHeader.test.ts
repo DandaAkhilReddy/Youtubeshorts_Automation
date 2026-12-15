@@ -13,9 +13,9 @@ import {HEADER, applyTemplate, theme} from '../../src/video/theme';
 
 type Topic = {title: string; kicker: string | null};
 const curriculum = JSON.parse(fs.readFileSync('content/curriculum.json', 'utf8')) as {topics: Topic[]};
-/** The channel's mark as config/channel.json has it, and the one it had before. */
+/** The channel's mark as config/channel.json has it, and a longer one of the length it had before. */
 const config = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {watermark: string | null}};
-const MARKS = [...new Set(['agentchains.ai', ...(config.brand.watermark ? [config.brand.watermark] : [])])];
+const MARKS = [...new Set(['punchdoctor.ai', ...(config.brand.watermark ? [config.brand.watermark] : [])])];
 
 /** The cases: every topic of the curriculum, and a few made to be as hard as they come. */
 const CASES: Array<{title: string; kicker: string | null; episode: number | null}> = [
@@ -78,12 +78,12 @@ describe('the Sketch header', () => {
   });
 
   it('names the language of a Hindi or a Telugu video and leaves an English one unnamed', () => {
-    const tagOf = (language: (typeof LANGUAGES)[number]) => sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scalability', episode: 1, watermark: 'agentchains.ai', language}).tag;
+    const tagOf = (language: (typeof LANGUAGES)[number]) => sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scalability', episode: 1, watermark: 'punchdoctor.ai', language}).tag;
     expect(tagOf('en')).toBeNull();
     expect(tagOf('hi')?.text).toBe(LANGUAGE_INFO.hi.nativeName);
     expect(tagOf('te')?.text).toBe(LANGUAGE_INFO.te.nativeName);
     // Without the tag the topic is written at its full size, as on a board that names no language at all.
-    expect(sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scalability', episode: 1, watermark: 'agentchains.ai', language: 'en'}).topic?.size).toBe(34);
+    expect(sketchHeaderLayout({title: 'Load Balancing', kicker: 'Scalability', episode: 1, watermark: 'punchdoctor.ai', language: 'en'}).topic?.size).toBe(34);
   });
 
   it('draws no tag and no mark when it is given neither', () => {

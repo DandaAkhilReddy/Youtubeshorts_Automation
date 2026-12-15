@@ -175,7 +175,7 @@ describe('the footer', () => {
   });
 
   const config = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: {footer?: string | null}};
-  const MARKS = [...new Set([config.brand.footer ?? 'agentchains.ai', 'agentchains.ai', 'WWWWWWWWWWWWWWWWWWWWWWWW', 'i'])];
+  const MARKS = [...new Set([config.brand.footer ?? 'example.org', 'example.org', 'WWWWWWWWWWWWWWWWWWWWWWWW', 'i'])];
 
   it('writes the channel\'s mark, and any mark the config allows, whole inside its line', () => {
     for (const id of ['sketch', 'blackboard'] as const) {
@@ -209,8 +209,8 @@ describe('the footer', () => {
   it('is written by every design, and by none when the channel has no footer', () => {
     for (const id of ['sketch', 'blackboard', 'midnight'] as const) {
       applyTemplate(id);
-      const html = renderToStaticMarkup(React.createElement(DESIGNS[TEMPLATES[id].design].Footer, {text: 'agentchains.ai'}));
-      expect(html, id).toContain('agentchains.ai');
+      const html = renderToStaticMarkup(React.createElement(DESIGNS[TEMPLATES[id].design].Footer, {text: 'example.org'}));
+      expect(html, id).toContain('example.org');
     }
   });
 });

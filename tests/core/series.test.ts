@@ -2,9 +2,10 @@
  * The series: every 3-minute Short of a channel with a spoken name, a hook line or a subscribe line (brand.spokenName,
  * brand.hookLine, brand.subscribeLine) follows one template (`checkSeries` and `checkSeriesShape` in
  * src/core/validate.ts), the owner's of 14 December 2026. It is tried on tests/fixtures/shorts3/the-template.json,
- * video 1 remade on that template, which passes with no finding at all, and on copies of it with one thing changed; and
- * on the three videos handed over on 13 December, before the template, which keep validating once their narration
- * counts as voiced. A changed scene keeps every cue marker it had, all before its first word, so nothing else is found
+ * video 1 remade on that template, which passes with no finding at all, and on copies of it with one thing changed.
+ * (The videos handed over on 13 December, before the template, said the channel's old name, and are gone from the
+ * repository; what a voiced narration is spared is tried on video 1 as it is now, in tests/pipeline/handed-over.test.ts.)
+ * A changed scene keeps every cue marker it had, all before its first word, so nothing else is found
  * at its narration.
  */
 import fs from 'node:fs';
@@ -20,14 +21,6 @@ import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
 
 /** Video 1, remade on the template. */
 const TEMPLATE = 'tests/fixtures/shorts3/the-template.json';
-/** The three videos handed over on 13 December, in the order of the series, before the template. */
-/**
- * The three Shorts handed over on 13 December, as they were recorded. Video 1 was remade on 14 December, so its handed-over
- * storyboard is kept as a fixture; videos 2 and 3 are still the repository's own.
- */
-const HANDED_OVER = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flow'].map((topic) =>
-  topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : `content/shorts3/${topic}.json`,
-);
 const HOOK_LINE = "Want to know how? Here's how.";
 const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: HOOK_LINE, subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
 /** The pace of the owner's English voice as recorded, as config/channel.json has it, which is how its ending is heard. */
@@ -159,78 +152,6 @@ describe('the series of a channel', () => {
       const board = read(`content/storyboards/${topic}.json`);
       expect(validateStoryboard(board, {series: SERIES}).issues, topic).toEqual(validateStoryboard(board).issues);
     }
-  });
-});
-
-describe('the videos handed over before the template', () => {
-  /** The next scene of the episode before each, as the series has it. */
-  const previous = (index: number): string | undefined => {
-    if (index === 0) return undefined;
-    const before = storyboardV2Schema.parse(read(HANDED_OVER[index - 1]!));
-    return parseNarration(before.scenes[indexOf(before, 'next')]!.narration.en).text;
-  };
-  const validated = (index: number, voiced: boolean) =>
-    validateStoryboard(read(HANDED_OVER[index]!), {format: 'short3', pace: () => PACE, series: SERIES, voiced: () => voiced, previousNext: () => previous(index)});
-
-  it('pass with warnings only once their narration is voiced, told of each rule of the template once', () => {
-    HANDED_OVER.forEach((file, index) => {
-      const result = validated(index, true);
-      expect(result.ok, file).toBe(true);
-      expect(result.issues.filter((issue) => issue.level === 'error'), file).toEqual([]);
-      const said = result.issues.map((issue) => issue.message);
-      // Each rule once, where it is found first, with how many more places do the same.
-      expect(said.filter((message) => /counts the parts of the video|names a part of the video/.test(message)), file).toEqual([
-        expect.stringMatching(/^"Three parts:" counts the parts of the video\. .* 3 more places of this narration do the same\. It is voiced already/),
-      ]);
-      expect(said.filter((message) => message.startsWith('the recap counts')), file).toHaveLength(1);
-      for (const found of ['the hook opens with "Why"', 'an agenda reads the plan aloud', 'there is no why scene', 'the recap shows the parts on numbered cards']) {
-        expect(said.filter((message) => message.startsWith(found)), `${file}: ${found}`).toHaveLength(1);
-      }
-      expect(said.filter((message) => message.startsWith('the hook ends')), file).toEqual([
-        expect.stringMatching(/Every video of the series asks its question and then says the channel's hook line, word for word \(brand\.hookLine\): "Want to know how\? Here's how\."/),
-      ]);
-      // The ending they were voiced with, before the ask and under the name the channel had then: each rule of the
-      // outro once, as a warning, and "Next episode:" where they say it.
-      const outro = result.issues.filter((issue) => issue.path === `scenes[${indexOf(storyboardV2Schema.parse(read(file)), 'outro')}].narration.en`);
-      expect(outro.map((issue) => issue.level), file).not.toContain('error');
-      for (const found of [/^the outro opens with "Next (episode|lesson): /, /^the outro does not say "Subscribe to Doctor Punch"\. /]) {
-        expect(outro.filter((issue) => found.test(issue.message)), `${file}: ${found}`).toHaveLength(1);
-      }
-      const episode = /Next episode:/.test(JSON.stringify(read(file)));
-      expect(outro.filter((issue) => issue.message.startsWith('the outro says "Next episode:')), file).toHaveLength(episode ? 1 : 0);
-    });
-  });
-
-  it('keep their scenes when a narration in another language is added: the new words are held to every rule, the shared scenes are not', () => {
-    const board = alsoIn('hi', storyboardV2Schema.parse(read(HANDED_OVER[0]!)));
-    const result = validateStoryboard(board, {format: 'short3', pace: () => PACE, series: SERIES, voiced: (_, language) => language === 'en'});
-    const found = (pattern: RegExp): string[] => result.issues.filter((issue) => pattern.test(issue.message)).map((issue) => `${issue.level} ${issue.path}`);
-    // Hindi is not voiced: its "Part one" and the rest are errors, while the English take's are warnings.
-    expect(found(/names a part of the video|counts the parts of the video/)).toEqual(['warning scenes[1].narration.en', 'error scenes[1].narration.hi', 'error scenes[2].narration.hi', 'error scenes[5].narration.hi', 'error scenes[11].narration.hi']);
-    // The scenes are the English take's too: changing them would mean recording it again.
-    expect(found(/^an agenda reads the plan aloud|^there is no why scene/)).toEqual(['warning scenes[1].role', 'warning scenes']);
-  });
-
-  it('are held to every rule of the template, as errors, as soon as they are not voiced as they stand', () => {
-    HANDED_OVER.forEach((file, index) => {
-      const result = validated(index, false);
-      expect(result.ok, file).toBe(false);
-      const errors = result.issues.filter((issue) => issue.level === 'error').map((issue) => issue.message);
-      for (const found of [
-        /^the hook ends /,
-        /^the hook says more than its question and the hook line/,
-        /^the hook opens with "Why"/,
-        /^"Three parts:" counts the parts/,
-        /^"Part one" names a part/,
-        /^the recap counts/,
-        /^an agenda reads the plan aloud/,
-        /^there is no why scene/,
-        /^the outro opens with "Next (episode|lesson): /,
-        /^the outro does not say "Subscribe to Doctor Punch"/,
-      ]) {
-        expect(errors.filter((message) => found.test(message)), `${file}: ${found}`).toHaveLength(1);
-      }
-    });
   });
 });
 

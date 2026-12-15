@@ -44,7 +44,7 @@ const BALANCING = read('tests/fixtures/shorts3/load-balancing.json');
 const sources: ChapterSource[] = [MCP, BALANCING, MCP].map((storyboard) => ({storyboard, ...estimateTake(storyboard, 'en', 0.9)}));
 const plan = planLesson(sources);
 /** The channel's look and marks, as config/channel.json has them: one mark, at the foot, and none at the top. */
-const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: null, footer: 'agentchains.ai'};
+const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: null, footer: 'example.org'};
 const props = lessonProps(plan, sources, {lessonId: 'mcp-end-to-end', title: 'MCP, end to end', brand});
 const [first, middle, last] = props.chapters as [(typeof props.chapters)[0], (typeof props.chapters)[0], (typeof props.chapters)[0]];
 
@@ -270,9 +270,8 @@ describe('the rail', () => {
       for (const frame of [0, middle.card!.from + 20, last.from + 100]) {
         const html = draw(frame, {...props, brand: {...brand, template: id}});
         expect(html, `${id} at ${frame}`).toContain('MCP, end to end');
-        // The channel's one mark, at the rail's foot, and nothing written above the title.
-        expect(html.split('agentchains.ai').length - 1, `${id} at ${frame}`).toBe(1);
-        expect(html, `${id} at ${frame}`).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor/);
+        // A mark at the rail's foot, once, and nothing written above the title.
+        expect(html.split('example.org').length - 1, `${id} at ${frame}`).toBe(1);
         // A channel with a mark at the top as well has it written there.
         expect(draw(frame, {...props, brand: {...brand, template: id, watermark: 'example.com'}}), `${id} at ${frame}`).toContain('example.com');
       }

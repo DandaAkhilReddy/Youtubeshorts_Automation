@@ -35,7 +35,7 @@ vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}))
 afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 
 const long = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
-const video = resolveStoryboard(long, estimateTiming(long, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', footer: 'agentchains.ai'}, episode: 1});
+const video = resolveStoryboard(long, estimateTiming(long, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', footer: 'example.org'}, episode: 1});
 const short = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
 
 const drawShort = (frame: number): string => {

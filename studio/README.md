@@ -1,6 +1,6 @@
-# AgentChains Studio
+# Dr. Punch Studio
 
-An agent company for [Paperclip](https://github.com/paperclipai/paperclip), in the Agent Companies package format (`agentcompanies/v1`): the team behind the agentchains.ai Shorts channels. It plans, writes, checks and promotes one 59-second system design Short a day in English, Hindi and Telugu. The GitHub Actions pipeline of this repository makes and publishes the videos; the owner approves every spend and every post.
+An agent company for [Paperclip](https://github.com/paperclipai/paperclip), in the Agent Companies package format (`agentcompanies/v1`): the team behind the Dr. Punch Shorts channels. It plans, writes, checks and promotes one 59-second system design Short a day in English, Hindi and Telugu. The GitHub Actions pipeline of this repository makes and publishes the videos; the owner approves every spend and every post.
 
 How to run it, import it and what it costs: `docs/PAPERCLIP.md` in this repository.
 
@@ -14,7 +14,7 @@ agents/                          17 agents (manager in brackets)
   strategist/                    growth strategy, series and narrators, monthly goals          (CEO)
   marketer/                      titles, descriptions, hashtags, cross-posting drafts          (Strategist)
   seo/                           keywords per language, playlists and series names             (Marketer)
-  web-editor/                    agentchains.ai episode pages and newsletter drafts            (Marketer)
+  web-editor/                    Dr. Punch episode pages and newsletter drafts            (Marketer)
   community/                     comment reply drafts, questions worth a video                 (Strategist)
   partnerships/                  media kit, partner list, outreach drafts                      (Strategist)
   researcher/                    weekly trend scan, fact-checks every storyboard               (CEO)
@@ -56,7 +56,7 @@ skills/
   compliance-check/              policy, disclosure and employer confidentiality
   first-frame-and-thumbnail/     the first frame and the thumbnail say the topic and the language
   sunday-video-kit/              preparing the owner's on-camera Sunday video
-  drafts-for-approval/           drafts in the agentchains.ai voice, approved item by item
+  drafts-for-approval/           drafts in the Dr. Punch voice, approved item by item
   weekly-analytics/              reading the weekly numbers and writing the Monday report
 ```
 

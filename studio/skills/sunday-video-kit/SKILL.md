@@ -5,7 +5,7 @@ description: How the Writer and the Designer prepare the kit for the owner's own
 
 # The owner's Sunday video
 
-Every Sunday the owner records one video on camera, in one language. It is the only video on the channels with a real face and a real voice, and the strongest sign to viewers and to YouTube that a person stands behind agentchains.ai. The weekly plan leaves that language's Sunday slot free, and the pipeline does not make a video for it. The studio prepares a kit by Wednesday evening, so the owner has the rest of the week to prepare. Whether and what to record is always the owner's choice.
+Every Sunday the owner records one video on camera, in one language. It is the only video on the channels with a real face and a real voice, and the strongest sign to viewers and to YouTube that a person stands behind Dr. Punch. The weekly plan leaves that language's Sunday slot free, and the pipeline does not make a video for it. The studio prepares a kit by Wednesday evening, so the owner has the rest of the week to prepare. Whether and what to record is always the owner's choice.
 
 ## 1. Find the topic
 
@@ -18,7 +18,7 @@ Save it as the task's `outline` document, in the owner's language, with the tech
 - **The hook:** one sentence for the first three seconds: the stake or the surprise, said the way the owner would say it.
 - **Three to five beats:** one idea each, in the order of the topic's key points, each with what the diagram shows at that moment.
 - **The takeaway:** the one rule to remember, and the cost or trade-off.
-- **The close:** one line pointing to the series on agentchains.ai. No begging for subscribers.
+- **The close:** one line pointing to the series on the channel's website. No begging for subscribers.
 - **Length:** a vertical Short of up to 60 seconds, unless the owner asked for a longer video.
 
 Talking points, not a script: the owner speaks in their own words, and the video is better for it. Never write lines about the owner's life, work or opinions.

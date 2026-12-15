@@ -25,12 +25,17 @@ import {languageFingerprint} from '../../src/pipeline/madeFrom';
 const sha = (text: string): string => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
 const storyboardOf = (topic: string) => storyboardSchema.parse(JSON.parse(fs.readFileSync(`content/storyboards/${topic}.json`, 'utf8')));
 
+/**
+ * The props are fingerprinted with the channel's marks in the brand. The pins were renewed when the marks became the
+ * doctor's name; with the marks they had before, the same props hash to the pins of before (checked when they were
+ * renewed), so nothing but the two marks changed.
+ */
 const CASES: Array<{topic: string; language: Language; pace: number; captions: boolean; timing: string; props: string}> = [
-  {topic: 'load-balancing', language: 'en', pace: 1, captions: false, timing: '5eeb3e36bffe3783', props: 'd0a51923ed56aeff'},
-  {topic: 'load-balancing', language: 'hi', pace: 1, captions: true, timing: 'a14ad978af86034e', props: '6de1071a24d1c606'},
-  {topic: 'load-balancing', language: 'te', pace: 0.8, captions: false, timing: '5f2241dae7714b46', props: '3e44f7e97a12a9b6'},
-  {topic: 'what-is-mcp', language: 'en', pace: 0.9, captions: false, timing: 'c8961fe6816ab3a0', props: 'a595923456f878da'},
-  {topic: 'mcp-tool-call-flow', language: 'en', pace: 0.9, captions: true, timing: 'ed70e38ed794163a', props: 'a7b3a3ba5c9fd900'},
+  {topic: 'load-balancing', language: 'en', pace: 1, captions: false, timing: '5eeb3e36bffe3783', props: 'ed53e0e5069ed18e'},
+  {topic: 'load-balancing', language: 'hi', pace: 1, captions: true, timing: 'a14ad978af86034e', props: '40af90a0838441b7'},
+  {topic: 'load-balancing', language: 'te', pace: 0.8, captions: false, timing: '5f2241dae7714b46', props: 'c34ec34874c0f4bc'},
+  {topic: 'what-is-mcp', language: 'en', pace: 0.9, captions: false, timing: 'c8961fe6816ab3a0', props: 'fd2fe2ee706a0190'},
+  {topic: 'mcp-tool-call-flow', language: 'en', pace: 0.9, captions: true, timing: 'ed70e38ed794163a', props: '84b6155f549338bb'},
 ];
 
 /** The keys the props of a 59-second Short have always had, in the order they are written. */
@@ -40,7 +45,7 @@ describe('a 59-second Short, after formats and storyboard version 2', () => {
   it.each(CASES)('is timed and resolved as before: $topic in $language at pace $pace', ({topic, language, pace, captions, timing: timingBefore, props: propsBefore}) => {
     const storyboard = storyboardOf(topic);
     const timing = estimateTiming(storyboard, language, pace);
-    const props = resolveStoryboard(storyboard, timing, {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai', footer: 'AgentChains', burnCaptions: captions}, episode: 7});
+    const props = resolveStoryboard(storyboard, timing, {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'Dr.Punch', footer: 'Dr. Punch', burnCaptions: captions}, episode: 7});
     expect(sha(JSON.stringify(timing))).toBe(timingBefore);
     expect(sha(JSON.stringify(props))).toBe(propsBefore);
     // No key of the new format: no format, no frame, no length, no parts, no subscribe windows.
@@ -52,7 +57,7 @@ describe('a 59-second Short, after formats and storyboard version 2', () => {
     for (const {topic, language, pace, captions, props: propsBefore} of CASES.filter((entry) => !entry.captions)) {
       const storyboard = storyboardOf(topic);
       const props = resolveStoryboard(storyboard, estimateTiming(storyboard, language, pace), {
-        brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai', footer: 'AgentChains', burnCaptions: captions, cast: {design: CAST_DESIGN_IDS[0]}},
+        brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'Dr.Punch', footer: 'Dr. Punch', burnCaptions: captions, cast: {design: CAST_DESIGN_IDS[0]}},
         episode: 7,
       });
       expect(sha(JSON.stringify(props)), `${topic} ${language}`).toBe(propsBefore);

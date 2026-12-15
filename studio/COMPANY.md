@@ -1,23 +1,22 @@
 ---
 schema: agentcompanies/v1
 kind: company
-slug: agentchains-studio
-name: AgentChains Studio
-description: The agent team behind the agentchains.ai Shorts channels. It plans, writes, checks and promotes one 59-second system design Short a day in English, Hindi and Telugu. The GitHub Actions pipeline of this repository makes and publishes the videos, and the owner approves every spend and every post.
+slug: dr-punch-studio
+name: Dr. Punch Studio
+description: The agent team behind the Dr. Punch Shorts channels. It plans, writes, checks and promotes one 59-second system design Short a day in English, Hindi and Telugu. The GitHub Actions pipeline of this repository makes and publishes the videos, and the owner approves every spend and every post.
 version: 0.2.0
-homepage: https://agentchains.ai
 goals:
-  - Grow the agentchains.ai channels in English, Hindi and Telugu toward 100,000 subscribers in total within a year by publishing three good Shorts a day, one per language.
+  - Grow the Dr. Punch channels in English, Hindi and Telugu toward 100,000 subscribers in total within a year by publishing three good Shorts a day, one per language.
 tags:
   - youtube
   - system-design
   - education
-  - agentchains
+  - dr-punch
 ---
 
-# AgentChains Studio
+# Dr. Punch Studio
 
-The studio turns one system design concept a day into three 59-second vertical Shorts: the same animated whiteboard diagram, narrated in English, Hindi and Telugu. The channels carry the agentchains.ai name. Whether that is three channels or one channel with a playlist per language is the owner's decision; the Strategist's first task is a recommendation.
+The studio turns one system design concept a day into three 59-second vertical Shorts: the same animated whiteboard diagram, narrated in English, Hindi and Telugu. The channels carry the Dr. Punch name. Whether that is three channels or one channel with a playlist per language is the owner's decision; the Strategist's first task is a recommendation.
 
 The work is split in two:
 
@@ -26,7 +25,7 @@ The work is split in two:
 
 ## Goal
 
-Grow the agentchains.ai channels toward 100,000 subscribers in total within a year by publishing three good Shorts a day: one topic, one video per language. That is about 1,900 new subscribers a week on average; growth is usually slow at first and faster later, so the Analyst tracks the pace that is still needed, not only the average.
+Grow the Dr. Punch channels toward 100,000 subscribers in total within a year by publishing three good Shorts a day: one topic, one video per language. That is about 1,900 new subscribers a week on average; growth is usually slow at first and faster later, so the Analyst tracks the pace that is still needed, not only the average.
 
 Good means correct, clear and worth a viewer's 59 seconds. Volume without quality does not grow a channel, and YouTube's policies punish it.
 
@@ -42,7 +41,7 @@ Good means correct, clear and worth a viewer's 59 seconds. Volume without qualit
    - Nothing that YouTube's policies flag: no mass-produced or repetitive uploads, no misleading titles or thumbnails, no copied scripts, no harassment, no undisclosed realistic synthetic media, no undisclosed paid promotion. docs/YOUTUBE_SETUP.md section 13 is the project's summary of those policies.
    - No fake engagement: no bought views, likes, comments or subscribers, no sub-for-sub, no comment bots, no engagement pods.
 6. **Diagrams, not slides.** On-screen text is short English labels. The narration is never drawn on screen; captions go up as a separate track.
-7. **One voice: agentchains.ai.** Everything public speaks as the brand: clear, friendly and technical, without hype or clickbait. Only the owner speaks as the owner, in the Sunday video.
+7. **One voice: Dr. Punch.** Everything public speaks as the brand: clear, friendly and technical, without hype or clickbait. Only the owner speaks as the owner, in the Sunday video.
 8. **Keep secrets secret.** Tokens and keys never appear in tasks, comments, documents, commits or logs. An agent that sees a credential where it should not be stops and tells the owner.
 
 ## The week
@@ -50,7 +49,7 @@ Good means correct, clear and worth a viewer's 59 seconds. Volume without qualit
 | When (India time) | What happens | Who |
 |---|---|---|
 | Monday 09:37 | Last week's report: views, how much of each video people watched, swipe-aways, subscribers per video and per narrator, and what to make more and less of | Analyst |
-| Monday 14:21 | Draft of the weekly agentchains.ai newsletter and the episode pages | Web editor |
+| Monday 14:21 | Draft of the weekly Dr. Punch newsletter and the episode pages | Web editor |
 | Tuesday, Thursday, Saturday 20:23 | Drafted replies to comments, for the owner to approve and post | Community |
 | Wednesday 10:17 | Trend scan: topics worth a Short in system design, AI agents, MCP and evals, with sources | Researcher |
 | Wednesday 15:07 | The kit for the owner's own Sunday video: outline, diagram, title and thumbnail text | Writer, Designer |
@@ -74,7 +73,7 @@ Owner (board: approves every spend and every post)
     ├── Strategist           growth strategy, series and narrators, monthly goals
     │   ├── Marketer         titles, descriptions, hashtags, cross-posting, newsletter plan
     │   │   ├── SEO          keywords per language, playlists and series names
-    │   │   └── Web editor   agentchains.ai episode pages and the newsletter
+    │   │   └── Web editor   Dr. Punch episode pages and the newsletter
     │   ├── Community        comment reply drafts, questions worth a video
     │   └── Partnerships     media kit, partner list, outreach drafts
     ├── Researcher           trends and sources, fact-checks every script
@@ -100,7 +99,7 @@ Two choices in this chart are deliberate. Hindi and Telugu have one reviewer eac
 | Which topics run next week, the narrators and the ElevenLabs budget for them | Owner, by approving the CEO's plan in Paperclip |
 | When the week is made, and with exactly which storyboards | Owner, by merging the week's pull request and starting the production run on GitHub |
 | Which finished videos are posted | Owner, by moving them into the OneDrive Approved folders |
-| What goes out under the agentchains.ai name outside YouTube (replies, posts, newsletter, pages, emails) | Owner, by approving the exact text and posting or sending it |
+| What goes out under the Dr. Punch name outside YouTube (replies, posts, newsletter, pages, emails) | Owner, by approving the exact text and posting or sending it |
 | Channel setup, names, narrators and voices, title conventions, look of the videos | Owner, from the Strategist's and Designer's recommendations |
 | Hiring another agent, changing a budget | Owner |
 | What a storyboard says and shows | Writer and Designer, checked by the reviewers |

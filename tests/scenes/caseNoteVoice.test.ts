@@ -311,8 +311,9 @@ describe("validate and the layout checks of a 3-minute Short, at the pace the vo
     // validate: the voice's rule of tags, and the case note's rule of the prescription...
     expect(said).toContainEqual(expect.stringMatching(new RegExp(`^warning scenes\\[${nextAt}\\]\\.narration\\.en: the scene has 4 delivery tags`)));
     expect(said).toContainEqual(expect.stringMatching(new RegExp(`^warning scenes\\[${recapAt}\\]\\.visual\\.steps: the recap writes 5 notes`)));
-    // ...and the layout checks of the case note, on the stage it is drawn on.
-    expect(said).toContainEqual(expect.stringMatching(new RegExp(`^warning scenes\\[${recapAt}\\]\\.visual\\.steps: the picture steps back to \\d+% of its size to make room for the case note on a stage 656 px tall`)));
+    // ...and the layout checks of the case note, on the stage it is drawn on, where the picture is dimmed under the
+    // prescription instead of stepped back for it: nothing to say of how far it steps back.
+    expect(said.filter((message) => /the picture steps back to/.test(message))).toEqual([]);
     // Each estimate made for them, validate's and the layout checks' alike, is at the pace the voice is heard at: 0.987
     // while it teaches, and 0.94 in its ending, played as recorded.
     expect(paces.length).toBeGreaterThanOrEqual(2);

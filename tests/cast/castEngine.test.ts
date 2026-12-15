@@ -26,6 +26,12 @@ import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
 
 const TOPICS = fs.readdirSync('content/shorts3').map((name) => path.basename(name, '.json'));
+/**
+ * Videos 2 and 3 as they were handed over on 13 December, before the template, with the channel's name as it is now:
+ * their storyboards are gone from content/shorts3, and the cast is still played on them, as it was, for the buttons
+ * and walks they ask of it.
+ */
+const HANDED_OVER = ['mcp-host-client-server', 'mcp-tool-call-flow'].map((topic) => `tests/fixtures/cast/${topic}.json`);
 const VIDEO_1 = JSON.parse(fs.readFileSync('tests/fixtures/cast/video-1.json', 'utf8')) as {storyboard: unknown; timing: VoiceTiming; levels: string};
 
 type Played = {topic: string; props: RenderProps; plan: BoardPlan; acting: ActingPlan; readonly states: CastState[]};
@@ -75,6 +81,7 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
     for (const topic of TOPICS) {
       played.push(play(topic, JSON.parse(fs.readFileSync(`content/shorts3/${topic}.json`, 'utf8')), (parsed) => estimateTiming(parsed, 'en', 0.9)));
     }
+    for (const file of HANDED_OVER) played.push(play(file, JSON.parse(fs.readFileSync(file, 'utf8')), (parsed) => estimateTiming(parsed, 'en', 0.9)));
     video1 = play('video 1 with its take', VIDEO_1.storyboard, () => VIDEO_1.timing, VIDEO_1.levels);
     played.push(video1);
   });

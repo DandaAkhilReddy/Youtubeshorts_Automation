@@ -1,6 +1,6 @@
 ---
 name: first-frame-and-thumbnail
-description: How to make the first frame of a Short stop the scroll and say the topic, how every first frame and thumbnail shows the language (English, Hindi or Telugu, in its own script) and the agentchains.ai mark, and how to write a thumbnail spec per language that the owner can apply. Read it for every design pass and every thumbnail.
+description: How to make the first frame of a Short stop the scroll and say the topic, how every first frame and thumbnail shows the language (English, Hindi or Telugu, in its own script) and the Dr.Punch mark, and how to write a thumbnail spec per language that the owner can apply. Read it for every design pass and every thumbnail.
 ---
 
 # The first frame and the thumbnail
@@ -15,7 +15,7 @@ Check frame `0` and frame `45` in every language the channels publish in (`langu
 2. **A picture already in motion.** The diagram has started drawing by frame `45`: the first boxes are there, and the viewer can see what kind of system this is.
 3. **Nothing else.** No notes under the diagram during the hook, no crowded rows, nothing near the edges where the phone's interface sits.
 4. **The language label:** English, हिंदी or తెలుగు, each in its own script.
-5. **The agentchains.ai mark.**
+5. **The Dr.Punch mark.**
 
 Items 1 to 3 are in the storyboard and yours to fix in the design pass. Items 4 and 5 cannot be: storyboard text is plain Latin and identical in every language, so a language label or a brand mark has to be drawn by the video's template (the header or a corner mark). If the template does not draw them yet, write it down once for the CEO as a proposal for the owner (what, where, how large, in which script), and keep checking that the storyboard leaves room for them. Never fake them with storyboard labels.
 
@@ -32,14 +32,14 @@ The pipeline does not make thumbnails yet. For every planned topic, write a spec
 
 | Language | Background | Big words | Language label | Mark | Notes |
 |---|---|---|---|---|---|
-| en | frame 812, the moment server two fails | Load Balancing | English | agentchains.ai, top left | The red failed box must stay visible |
-| hi | the same frame | Load Balancing | हिंदी | agentchains.ai, top left | |
-| te | the same frame | Load Balancing | తెలుగు | agentchains.ai, top left | |
+| en | frame 812, the moment server two fails | Load Balancing | English | Dr.Punch, top left | The red failed box must stay visible |
+| hi | the same frame | Load Balancing | हिंदी | Dr.Punch, top left | |
+| te | the same frame | Load Balancing | తెలుగు | Dr.Punch, top left | |
 
 - **Background:** a frame of the video itself, chosen with `preview_frames`: the moment that shows the idea best, usually the key step. Upload the frame to your task so the owner can use it.
 - **Big words:** two to four words, the concept name as on the header, large enough to read at the size of a phone's search result.
 - **Language label:** in its own script, always on the same corner, so a viewer scrolling the channel page learns where to look.
-- **Mark:** agentchains.ai, small, the same place every time.
+- **Mark:** Dr.Punch, small, the same place every time.
 - **Style:** the whiteboard look of the videos: marker colours on white, high contrast, no photographs, no faces, no arrows pointing at nothing. The owner's Sunday video is the exception: whether their face is on its thumbnail is the owner's choice.
 
 ## Never

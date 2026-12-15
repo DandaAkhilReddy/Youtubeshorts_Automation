@@ -226,7 +226,6 @@ describe('short3Guide', () => {
     expect(GUIDE3_SERIES.next).toBe('[thoughtful] Order forty two came back in seconds. [pause] But where did those seconds go? [long pause]');
     // The channel's name as it is written is never one to say.
     expect(guide).toContain('never "Dr. Punch" or "Dr.Punch", which a voice could misread at "Dr."');
-    expect(guide).not.toMatch(/AgentChains|Agent Chains|AkhilReddyDanda/);
   });
 
   it("is written for the channel's English voice as config/channel.json has it: its pace as recorded, the tempo it teaches at and the tempo of its ending", () => {

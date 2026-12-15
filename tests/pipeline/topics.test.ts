@@ -2,9 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {describe, expect, it, onTestFinished} from 'vitest';
-import {storyboardV2Schema} from '../../src/core/storyboard';
 import {configSchema, loadConfig} from '../../src/pipeline/config';
-import {publishedNarrations, spokenFingerprint, voicedNarrations} from '../../src/pipeline/inspect';
 import {PATHS, ROOT, projectPaths, storyboardPath} from '../../src/pipeline/paths';
 import {
   episodeNumber,
@@ -182,8 +180,9 @@ describe('ledger and curriculum files', () => {
     for (const post of committed) expect(post.spokenSha256 !== undefined, `${post.topicId} in ${post.language} (${post.format ?? 'short59'})`).toBe(post.format === 'short3');
   });
 
-  it('records the words of the three 3-minute Shorts handed over on 13 December, which their storyboards say, so they count as voiced', () => {
-    // As the template of 14 December computed them, from the storyboards whose take keys the delivered videos were made with.
+  it('keeps the record of the words of the three 3-minute Shorts handed over on 13 December: hashes only, of storyboards no longer in the repository', () => {
+    // As the template of 14 December computed them, from the storyboards whose take keys the delivered videos were made
+    // with. Those storyboards said the channel's old name, and are gone; the record of what was handed over stays.
     const HANDED_OVER: Record<string, string> = {
       'what-is-mcp': '27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3',
       'mcp-host-client-server': '1cf6bb80ffdb88ea002988d67a97071d851c027ea0c122281df081296bc57856',
@@ -191,17 +190,8 @@ describe('ledger and curriculum files', () => {
     };
     const posts = loadManualPosts().filter((post) => post.format === 'short3' && post.date === '2026-12-13');
     expect(Object.fromEntries(posts.map((post) => [post.topicId, post.spokenSha256]))).toEqual(HANDED_OVER);
-    const published = publishedNarrations();
-    const voiced = voicedNarrations(published);
-    for (const [topic, spoken] of Object.entries(HANDED_OVER)) {
-      // Video 1 was remade on 14 December; the storyboard it was handed over with is kept as a fixture.
-      const file = topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : storyboardPath(topic, 'short3');
-      const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
-      expect(spokenFingerprint(board, 'en'), topic).toBe(spoken);
-      expect(published(board, 'en'), topic).toBe(true);
-      expect(voiced(board, 'en'), topic).toBe(true);
-      expect(voiced(board, 'hi'), topic).toBe(false);
-    }
+    // Videos 2 and 3 of that day have no 3-minute storyboard now: nothing of theirs counts as voiced.
+    for (const topic of ['mcp-host-client-server', 'mcp-tool-call-flow']) expect(fs.existsSync(storyboardPath(topic, 'short3')), topic).toBe(false);
   });
 
   it('round-trips the ledger and treats a missing file as empty', () => {

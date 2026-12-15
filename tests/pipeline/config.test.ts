@@ -40,13 +40,15 @@ describe('brand.template', () => {
 });
 
 describe('brand.watermark and brand.footer', () => {
-  it('are one mark, "agentchains.ai", written at the foot of every video, and none at the top, as the owner chose them', () => {
+  it('are one mark, the doctor\'s name, written small in the corner at the top of every video, and none at the foot, as the owner chose them', () => {
     const drawn = brandFor(shipped, 'en');
-    expect(drawn.watermark).toBeNull();
-    expect(drawn.footer).toBe('agentchains.ai');
-    // Left out, the mark at the top is none.
+    expect(drawn.watermark).toBe('Dr.Punch');
+    expect(drawn.footer).toBeNull();
+    // Left out, the mark at the foot is none.
     const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: Record<string, unknown>};
-    expect(raw.brand).not.toHaveProperty('watermark');
+    expect(raw.brand).not.toHaveProperty('footer');
+    // The prescription is signed with the same name.
+    expect(drawn.signature).toBe(drawn.watermark);
   });
 });
 
@@ -60,30 +62,21 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
 
   it("are the channel's name as the voice says it, its hook line, its subscribe line and its outro ask, as the owner chose them", () => {
     expect(spokenBrandOf(shipped)).toEqual(OWNERS);
-    // Nothing of the channel's settings names it as it was named before, or names the owner: its web address stays. The
-    // one setting left out of that is the doctor's signature on the prescription of a 3-minute Short's recap
-    // (brand.signature): the name the owner chooses to sign with, whichever it is, written there and nowhere else
-    // (tests/scenes/short.test.ts). It never names the owner.
+    // The channel's marks are its doctor's name, written as it is drawn, and said as the voice reads it (tests/repo/
+    // names.test.ts holds every file of the repository to the names the channel no longer goes by).
     const raw = JSON.parse(fs.readFileSync('config/channel.json', 'utf8')) as {brand: Record<string, unknown>};
-    expect(raw.brand.signature).toBe(shipped.brand.signature);
-    expect(String(raw.brand.signature ?? '')).not.toMatch(/Akhil|Reddy|Danda/i);
-    const {signature: _signature, ...brand} = raw.brand;
-    const settings = JSON.stringify({...raw, brand});
-    expect(settings).not.toMatch(/AgentChains|Agent Chains|Akhil|Reddy|Danda/);
-    expect(settings.match(/agentchains/gi)).toEqual(['agentchains']);
+    expect([raw.brand.watermark, raw.brand.signature, raw.brand.spokenName]).toEqual(['Dr.Punch', 'Dr.Punch', OWNERS.spokenName]);
   });
 
-  it('are what the YouTube text of every storyboard and lesson calls the channel: none names it as it was named before', () => {
-    /** The name before 14 December, written or said ("Dr. AgentChains", "Doctor Agent Chains"), and the owner's: never the web address. */
-    const before = /agent ?chains(?!\.ai)|akhil ?reddy ?danda/i;
-    const files = ['content/storyboards', 'content/shorts3'].flatMap((dir) => fs.readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => `${dir}/${name}`));
-    expect(files.length).toBeGreaterThan(3);
+  it('are what the YouTube text of the 3-minute Shorts and of the first lesson calls the channel', () => {
+    const files = fs.readdirSync('content/shorts3').filter((name) => name.endsWith('.json')).map((name) => `content/shorts3/${name}`);
+    expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
-      const {youtube} = JSON.parse(fs.readFileSync(file, 'utf8')) as {youtube: unknown};
-      expect(JSON.stringify(youtube), file).not.toMatch(before);
+      const {youtube} = JSON.parse(fs.readFileSync(file, 'utf8')) as {youtube: {en?: {tags: string[]}}};
+      expect(youtube.en?.tags, file).toContain('Dr. Punch');
     }
-    const {lessons} = JSON.parse(fs.readFileSync('content/lessons.json', 'utf8')) as {lessons: Array<{id: string}>};
-    for (const lesson of lessons) expect(JSON.stringify(lesson), lesson.id).not.toMatch(before);
+    const {lessons} = JSON.parse(fs.readFileSync('content/lessons.json', 'utf8')) as {lessons: Array<{id: string; youtube?: {en?: {tags: string[]}}}>};
+    expect(lessons[0]!.youtube?.en?.tags).toContain('Dr. Punch');
   });
 
   it('are optional: a config without them loads, and has none', () => {

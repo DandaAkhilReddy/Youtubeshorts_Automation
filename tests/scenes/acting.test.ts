@@ -153,7 +153,7 @@ describe('a picture carried from one scene into the next', () => {
     expect(happy(330)).toBe(0);
   });
 
-  const STORIES = ['content/shorts3/what-is-mcp.json', 'content/shorts3/mcp-host-client-server.json', 'content/shorts3/mcp-tool-call-flow.json', 'tests/fixtures/shorts3/every-picture.json', 'tests/fixtures/shorts3/load-balancing.json'];
+  const STORIES = ['content/shorts3/what-is-mcp.json', 'tests/fixtures/shorts3/every-picture.json', 'tests/fixtures/shorts3/load-balancing.json'];
   it.each(STORIES)('is acted alike by both scenes on every frame they dissolve: %s', (file) => {
     const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
     const props = resolveStoryboard(story, estimateTiming(story, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
@@ -183,22 +183,6 @@ describe('waiting over a whole video', () => {
     const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
     return resolveStoryboard(story, estimateTiming(story, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
   };
-
-  it("does not draw video 2's You back into the picture still waiting: its \"yes\" asks for nothing, and the answer goes to the chat", () => {
-    const props = resolve('content/shorts3/mcp-host-client-server.json');
-    const scene = (id: string) => props.scenes.find((each) => each.id === id)!;
-    const call = scene('call').visual;
-    expect(call.type === 'diagram' && call.steps.some((step) => step.do === 'send' && step.label === 'yes' && step.wait === false)).toBe(true);
-    for (const id of ['wall', 'hostile', 'trick']) {
-      const visual = scene(id).visual;
-      expect(visual.type === 'diagram' && (visual.waiting?.start ?? []).includes('you'), id).toBe(false);
-    }
-    // In "trick", where it is drawn in again, it waits on no frame: it answers "no", and nothing reaches it after.
-    const {state, early} = played(props.scenes);
-    const index = props.scenes.findIndex((each) => each.id === 'trick');
-    const frames = Array.from({length: props.scenes[index]!.durationInFrames}, (_, k) => k + early(index));
-    expect(Math.max(...frames.map((frame) => state(index, frame).nodes.find((node) => node.id === 'you')!.activity.waiting))).toBe(0);
-  });
 
   it("still has video 1's customer wait from the shop to the answer, and You wait after its \"yes\" for the answer it gets", () => {
     const props = resolve('content/shorts3/what-is-mcp.json');

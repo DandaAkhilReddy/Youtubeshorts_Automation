@@ -1099,7 +1099,7 @@ describe('the sketch header', () => {
     expect(curriculum.topics.length).toBeGreaterThan(100);
     curriculum.topics.forEach((topic, index) => {
       for (const language of ['en', 'hi', 'te'] as const) {
-        const layout = sketchHeaderLayout({title: topic.title, kicker: topic.kicker, episode: index + 1, watermark: 'agentchains.ai', language});
+        const layout = sketchHeaderLayout({title: topic.title, kicker: topic.kicker, episode: index + 1, watermark: 'punchdoctor.ai', language});
         expect(layout.title.size, `#${index + 1} ${topic.title}`).toBeGreaterThanOrEqual(FLOOR);
       }
     });

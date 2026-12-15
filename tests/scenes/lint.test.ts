@@ -1535,7 +1535,7 @@ describe('lintStoryboard: a note against the header', () => {
     let lowest = -Infinity;
     for (const [index, topic] of topics.entries()) {
       for (const language of LANGUAGES) {
-        const layout = sketchHeaderLayout({title: topic.title, kicker: topic.kicker, episode: index + 1, watermark: 'agentchains.ai', language});
+        const layout = sketchHeaderLayout({title: topic.title, kicker: topic.kicker, episode: index + 1, watermark: 'punchdoctor.ai', language});
         const {tag, line} = layout;
         const inks = [line.baseline + 0.3 * line.size];
         if (tag) {

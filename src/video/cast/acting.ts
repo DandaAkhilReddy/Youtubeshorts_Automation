@@ -77,7 +77,7 @@ export const LANE_BUTTON = {w: 300, h: 96} as const;
 /** How far past the button's near end his open hand goes after the press, in px: clear of the word it turns into. */
 const LANE_BUTTON_CLEAR = 30;
 /** The seeds every variation is hashed from: one for each character. */
-export const SEEDS = {doctor: 'agentchains-doctor', plush: 'agentchains-plush'} as const;
+export const SEEDS = {doctor: 'cast-doctor', plush: 'cast-plush'} as const;
 /** How far his face may turn from the viewer while he speaks, and while he is silent (facing plus head turn). */
 export const SPEAKING_YAW = 0.3;
 export const SILENT_YAW = 0.6;

@@ -5,12 +5,12 @@
     "accent": "cyan",
     "burnCaptions": false,
     "template": "sketch",
-    "footer": "agentchains.ai",
+    "watermark": "Dr.Punch",
     "spokenName": "Doctor Punch",
     "hookLine": "Want to know how? Here's how.",
     "subscribeLine": "If this is helping, tap subscribe.",
     "outroAsk": "Want to know?",
-    "signature": "Dr.AgentChains"
+    "signature": "Dr.Punch"
   },
   "languages": [
     "en"

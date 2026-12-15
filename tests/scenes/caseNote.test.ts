@@ -380,9 +380,10 @@ describe('the prescription and its signature', () => {
     expect(brandFor(configSchema.parse({...config, brand: {...unsigned, signature: 'Dr. Example'}}), 'en').signature).toBe('Dr. Example');
     const {spokenName: _spokenName, ...nameless} = unsigned;
     expect(brandFor(configSchema.parse({...config, brand: nameless}), 'en')).not.toHaveProperty('signature');
-    // Drawn as the settings give it, at the foot of the prescription, once it is written.
+    // Drawn as the settings give it, at the foot of the prescription, once it is written (without the channel's mark in
+    // the header, which may be the same name).
     for (const signature of [signed!, 'Dr. Example']) {
-      const props = drawn({...brandFor(config, 'en'), signature});
+      const props = drawn({...brandFor(config, 'en'), watermark: null, signature});
       const asked = casePlan(props, STAGE).notes[1]!;
       expect(asked.layout.rx!.signature!.text).toBe(signature);
       expect(markupAt(props, asked.rx!.signature! + 20).split(`>${signature}</text>`).length - 1).toBe(1);

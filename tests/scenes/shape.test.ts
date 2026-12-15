@@ -38,7 +38,7 @@ afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 const short = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
 const long = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
 const propsOf = (template: 'sketch' | 'midnight', which: 'short' | 'long'): RenderProps =>
-  resolveStoryboard(which === 'short' ? short : long, estimateTiming(which === 'short' ? short : long, 'en'), {brand: {...DEFAULT_BRAND, template, watermark: 'agentchains.ai'}, episode: 1});
+  resolveStoryboard(which === 'short' ? short : long, estimateTiming(which === 'short' ? short : long, 'en'), {brand: {...DEFAULT_BRAND, template, watermark: 'punchdoctor.ai'}, episode: 1});
 
 const draw = (props: RenderProps, frame: number): string => {
   clock.frame = frame;

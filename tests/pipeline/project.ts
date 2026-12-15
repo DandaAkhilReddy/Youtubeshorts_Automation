@@ -60,7 +60,7 @@ const NO_CHANNEL = {channelId: null, playlistId: null, handle: null};
  * committed file itself read that file.
  */
 const TEST_CHANNEL = {
-  brand: {seriesName: 'SYSTEM DESIGN · 59s', endCard: 'One concept a day. Follow.', accent: 'cyan', burnCaptions: false, template: 'sketch', watermark: 'agentchains.ai'},
+  brand: {seriesName: 'SYSTEM DESIGN · 59s', endCard: 'One concept a day. Follow.', accent: 'cyan', burnCaptions: false, template: 'sketch', watermark: 'punchdoctor.ai'},
   languages: ['en', 'hi', 'te'],
   voice: {
     model: 'eleven_v4',

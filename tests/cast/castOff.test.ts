@@ -47,7 +47,7 @@ describe('the cast while the channel has none', () => {
     expect(formatFor(props.format).id).toBe(format);
   });
 
-  it('covers every 3-minute storyboard handed over', () => {
-    expect(handedOver.filter((entry) => entry.format === 'short3').map((entry) => entry.topic).sort()).toEqual(['mcp-host-client-server', 'mcp-tool-call-flow', 'what-is-mcp']);
+  it('covers every 3-minute storyboard handed over that is still in the repository', () => {
+    expect(handedOver.filter((entry) => entry.format === 'short3').map((entry) => entry.topic).sort()).toEqual(['what-is-mcp']);
   });
 });

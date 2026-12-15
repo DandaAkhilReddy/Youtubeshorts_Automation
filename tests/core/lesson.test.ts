@@ -19,7 +19,7 @@ const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse
 const MCP = read('content/shorts3/what-is-mcp.json');
 const BALANCING = read('tests/fixtures/shorts3/load-balancing.json');
 const source = (storyboard: StoryboardV2, pace = 0.9): ChapterSource => ({storyboard, ...estimateTake(storyboard, 'en', pace)});
-const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: null, footer: 'agentchains.ai'};
+const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: null, footer: 'example.org'};
 const ids = (storyboard: StoryboardV2, roles: readonly string[]): string[] => storyboard.scenes.filter((scene) => roles.includes(scene.role)).map((scene) => scene.id);
 
 describe('what a chapter keeps of its Short', () => {

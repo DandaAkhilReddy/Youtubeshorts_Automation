@@ -95,10 +95,11 @@ describe('the video, as Short draws it', () => {
     // 655adf8e0d658e7f. Three things changed it since, each on a branch of its own: the hook's note held to the strip's
     // band as it peels off (frame 75 is one of its last ten frames), which with the symbols made it 2391e67793fc2c1e;
     // the white of a person's head faded with its drawing, its body clipped clear of the head, which with the symbols
-    // made it 2f378f942821aba3; and all of them together make it this.
-    const FINGERPRINT = 'a3854877064a63a4';
+    // made it 2f378f942821aba3; and all of them together made it a3854877064a63a4, with the channel's mark of before in
+    // the header. The mark it is drawn with is now a neutral one of the same length, which makes it this.
+    const FINGERPRINT = '379e0e9896e36cae';
     const storyboard = validateStoryboard(CARRIED).storyboard!;
-    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'agentchains.ai'}, episode: 1});
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'punchdoctor.ai'}, episode: 1});
     const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];
     const draw = (shown: typeof props): string =>
       frames
@@ -115,7 +116,7 @@ describe('the video, as Short draws it', () => {
 
   it('draws a subscribe animation only in its window, and the footer on every frame', () => {
     const storyboard = validateStoryboard(CARRIED).storyboard!;
-    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', footer: 'agentchains.ai'}, episode: 1});
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', footer: 'example.com'}, episode: 1});
     const shown = {...props, subscribe: [{from: 300, durationInFrames: 90, size: 'small' as const}, {from: 1620, durationInFrames: 150, size: 'full' as const}]};
     const at = (frame: number): string => {
       clock.frame = frame;
@@ -123,14 +124,16 @@ describe('the video, as Short draws it', () => {
     };
     for (const frame of [0, 299, 390, 1000, 1619]) expect(at(frame), `at ${frame}`).not.toContain('data-subscribe');
     for (const frame of [301, 340, 386, 1621, 1700, 1765]) expect(at(frame), `at ${frame}`).toContain('data-subscribe');
-    for (const frame of [0, 340, 1700]) expect(at(frame)).toContain('agentchains.ai');
+    for (const frame of [0, 340, 1700]) expect(at(frame)).toContain('example.com');
   });
 });
 
 describe("the channel's marks, as config/channel.json has them", () => {
-  it('are one, "agentchains.ai", written at the foot of every frame of a 3-minute Short, with nothing at the top and no other name but the signature on the prescription', () => {
+  it("are one, the watermark, written at the top of every frame of a 3-minute Short, nothing at the foot, and the doctor's signature on the prescription", () => {
     const brand = brandFor(loadConfig(), 'en');
-    expect([brand.watermark, brand.footer]).toEqual([null, 'agentchains.ai']);
+    expect(brand.watermark).toBeTruthy();
+    expect(brand.footer).toBeNull();
+    const mark = `>${brand.watermark}</text>`;
     const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand, episode: 1});
     const outro = props.scenes.at(-1)!;
@@ -139,19 +142,15 @@ describe("the channel's marks, as config/channel.json has them", () => {
     for (const frame of [0, 75, props.scenes[3]!.from + 20, ask.from + 30, outro.from + 30, shapeOf(props).durationInFrames - 1]) {
       clock.frame = frame;
       const html = renderToStaticMarkup(React.createElement(Short, props));
-      expect(html.split('agentchains.ai').length - 1, `at ${frame}`).toBe(1);
-      expect(html, `at ${frame}`).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
+      expect(html.split(mark).length - 1, `at ${frame}`).toBe(1);
     }
     // The doctor signs the prescription of the recap with the name the settings give (brand.signature, or else the
-    // spoken name), whichever it is: once, there. Without that one word the frame names nothing but the web address.
+    // spoken name): once, there, beside the mark at the top, which is the same name.
     const recap = props.scenes[storyboard.scenes.findIndex((scene) => scene.role === 'recap')]!;
     clock.frame = recap.from + recap.durationInFrames - 1;
     const signed = renderToStaticMarkup(React.createElement(Short, props));
     expect(brand.signature).toBeTruthy();
-    const signature = `>${brand.signature}</text>`;
-    expect(signed.split(signature).length - 1).toBe(1);
-    const rest = signed.split(signature).join('');
-    expect(rest.split('agentchains.ai').length - 1).toBe(1);
-    expect(rest).not.toMatch(/AgentChains|AkhilReddyDanda|Doctor|Punch/);
+    expect(signed.split(`>${brand.signature}</text>`).length - 1).toBe(brand.signature === brand.watermark ? 2 : 1);
   });
 });
+

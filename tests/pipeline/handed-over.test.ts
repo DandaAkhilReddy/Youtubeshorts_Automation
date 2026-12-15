@@ -1,16 +1,11 @@
 /**
- * The three 3-minute Shorts handed over on 13 December, and video 1 as remade and handed over on 14 December, as they
- * were handed over. Their posts in content/manual-posts.json record the words their takes said (`spokenSha256`), so
- * their narrations count as voiced, and the template of 14 December and the series' ending, which they were made
- * before, find only warnings in them, each rule once: they keep validating, so CI stays green, until the owner asks for
- * a remake. One spoken word changed makes a narration a new one, held to every rule of the template as an error. Their
- * YouTube text, which no take says, names the channel Dr. Punch; their narration keeps the name they were voiced with.
- * Video 1 is both: the owner had its ending remade to lead into video 2, so both versions handed over are fixtures, and
- * the video in content/shorts3, handed over on 15 December, says the words of its own post: the line and the ending of
- * 15 December ("Watch the next video:", an ending heard for 13 s or more), which came after it, find only warnings in
- * it, and would be errors for a new narration. A delivery tag added to any of them changes what the voice is sent, not
- * the words: the narration stays voiced. The checks read the committed posts and lessons, and the owner's series as a
- * caller names it.
+ * Video 1 as it is in content/shorts3, handed over on 15 December: it says the words of its own post
+ * (content/manual-posts.json records them, `spokenSha256`), so its narration counts as voiced, and the line and the
+ * ending of 15 December ("Watch the next video:", an ending heard for 13 s or more), which came after it, find only
+ * warnings in it, and would be errors for a new narration. A delivery tag added to it changes what the voice is sent,
+ * not the words: the narration stays voiced. The storyboards handed over before it, on 13 and 14 December, said the
+ * channel's old name and are gone from the repository; the posts keep the hashes of their words, which video 1 is not.
+ * The checks read the committed posts and lessons, and the owner's series as a caller names it.
  */
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
@@ -19,131 +14,18 @@ import {parseNarration} from '../../src/core/narration';
 import {storyboardV2Schema, type SceneRole, type StoryboardV2} from '../../src/core/storyboard';
 import {validateStoryboard} from '../../src/core/validate';
 import {channelComesNext, channelTempo, inspectStoryboard, narrationFingerprint, publishedNarrations, spokenFingerprint} from '../../src/pipeline/inspect';
-import {handedOverSpoken, loadManualPosts} from '../../src/pipeline/topics';
+import {loadManualPosts} from '../../src/pipeline/topics';
 import {lintStoryboard} from '../../src/video/lint';
-import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
+import {STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST} from '../../src/video/theme';
 
 const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
 /** The pace of the owner's English voice as recorded, as config/channel.json has it. */
 const PACE = 0.94;
-/** The channel's name before 14 December, written or said ("Dr. AgentChains", "Doctor Agent Chains"), and the owner's: never its web address. */
-const OLD_NAME = /agent ?chains(?!\.ai)|akhil ?reddy ?danda/i;
-/** What the series' ending finds in an outro voiced before it: "Next episode:" or "Next lesson:", and the name the channel had then. */
-const ENDING = [/^the outro opens with "Next (episode|lesson): /, /^the outro does not say "Subscribe to Doctor Punch"\. /];
-const TOPICS = ['what-is-mcp', 'mcp-host-client-server', 'mcp-tool-call-flow'];
-/** Where each storyboard handed over on 13 December is kept: video 1 has been remade since, so its handed-over version is a fixture. */
-const fileOf = (topic: string): string => (topic === 'what-is-mcp' ? 'tests/fixtures/shorts3/handed-over/what-is-mcp.json' : `content/shorts3/${topic}.json`);
-/** Video 1 as remade on the template and handed over on 14 December, kept as it was when its ending was remade. */
-const REMADE = 'tests/fixtures/shorts3/handed-over/what-is-mcp-2026-12-14.json';
 /** Video 1 as it is now, its ending leading into video 2. */
 const VIDEO_1 = 'content/shorts3/what-is-mcp.json';
-/** Every storyboard handed over of a topic: video 1 twice, as handed over on 13 December and on 14 December. */
-const handedOverFiles = (topic: string): string[] => (topic === 'what-is-mcp' ? [fileOf(topic), REMADE] : [fileOf(topic)]);
 const parse = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
-const read = (topic: string): StoryboardV2 => parse(fileOf(topic));
-const inspect = (board: StoryboardV2) => inspectStoryboard(board, ['en'], {format: 'short3', series: SERIES});
 /** The words the scene of a role says, cue markers left out. */
 const sceneSays = (board: StoryboardV2, role: SceneRole): string => parseNarration(board.scenes.find((scene) => scene.role === role)!.narration.en).text;
-
-describe('the 3-minute Shorts handed over before the template', () => {
-  it('validate with warnings only: their posts record the words they say, so their narration counts as voiced', () => {
-    for (const topic of TOPICS) {
-      const inspection = inspect(read(topic));
-      expect(inspection.ok, topic).toBe(true);
-      expect(inspection.issues.filter((issue) => issue.level === 'error'), topic).toEqual([]);
-      // The template's rules are there, as warnings, each once.
-      const said = inspection.issues.map((issue) => issue.message);
-      for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /^"Three parts:" counts the parts of the video\. .* 3 more places of this narration do the same\./, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/]) {
-        expect(said.filter((message) => rule.test(message)), `${topic}: ${rule}`).toHaveLength(1);
-      }
-      // And the series' ending, which came after them: a warning for each of its rules.
-      for (const rule of ENDING) {
-        expect(inspection.issues.filter((issue) => rule.test(issue.message)).map((issue) => issue.level), `${topic}: ${rule}`).toEqual(['warning']);
-      }
-    }
-  }, 60_000);
-
-  it('are held to every rule of the template, as errors, once one spoken word changes', () => {
-    for (const topic of TOPICS) {
-      const board = read(topic);
-      const teach = board.scenes.findIndex((scene) => scene.role === 'teach');
-      board.scenes[teach]!.narration.en = board.scenes[teach]!.narration.en.replace(/\.$/u, ', really.');
-      const inspection = inspect(board);
-      expect(inspection.ok, topic).toBe(false);
-      const errors = inspection.issues.filter((issue) => issue.level === 'error').map((issue) => issue.message);
-      for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /^"Three parts:" counts the parts/, /^"Part one" names a part/, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/, ...ENDING]) {
-        expect(errors.filter((message) => rule.test(message)), `${topic}: ${rule}`).toHaveLength(1);
-      }
-    }
-  }, 60_000);
-
-  it('name the channel as it is named now in their YouTube text, which no take says: only their narration keeps the name they were voiced with', () => {
-    const posts = loadManualPosts();
-    for (const topic of TOPICS) {
-      // Video 1 as handed over on 13 December, and as remade and handed over on 14 December.
-      for (const file of handedOverFiles(topic)) {
-        const board = parse(file);
-        const {scenes, ...rest} = board;
-        const unspoken = JSON.stringify([rest, scenes.map(({narration: _narration, ...scene}) => scene)]);
-        expect(unspoken, file).not.toMatch(OLD_NAME);
-        expect(board.youtube.en!.tags, file).toContain('Dr. Punch');
-        expect(scenes.map((scene) => scene.narration.en).join(' '), file).toMatch(OLD_NAME);
-        // The words the post records, so the narration still counts as voiced.
-        expect(handedOverSpoken(posts, topic, 'en', spokenFingerprint(board, 'en')!), file).toBeDefined();
-      }
-    }
-  });
-
-  it('stay voiced when a cue marker moves, which re-times a step and keeps the take', () => {
-    const board = read('mcp-host-client-server');
-    const teach = board.scenes.findIndex((scene) => scene.role === 'teach');
-    const raw = board.scenes[teach]!.narration.en;
-    const first = raw.match(/\{[a-z][a-z0-9_-]*\}/u)![0];
-    board.scenes[teach]!.narration.en = `${first}${raw.replace(first, '')}`;
-    const inspection = inspect(board);
-    expect(inspection.ok).toBe(true);
-    expect(inspection.issues.filter((issue) => issue.level === 'error')).toEqual([]);
-  }, 60_000);
-});
-
-describe('video 1, remade on the template of 14 December', () => {
-  const remade = (): StoryboardV2 => parse(REMADE);
-
-  it('is a new narration: the words the 13 December post records are not the words it says, and the 14 December post records the ones it says', () => {
-    const postOf = (date: string) => loadManualPosts().find((each) => each.topicId === 'what-is-mcp' && each.format === 'short3' && each.date === date);
-    const post = postOf('2026-12-13');
-    expect(post?.spokenSha256).toBeDefined();
-    expect(spokenFingerprint(remade(), 'en')).not.toBe(post!.spokenSha256);
-    expect(spokenFingerprint(read('what-is-mcp'), 'en')).toBe(post!.spokenSha256);
-    // As remade, recorded and handed over on 14 December.
-    expect(postOf('2026-12-14')?.spokenSha256).toBe('7da06ce2446a16826ef2784968e48884c25b7591d1bbd10d2318fc2571bc6941');
-    expect(spokenFingerprint(remade(), 'en')).toBe(postOf('2026-12-14')!.spokenSha256);
-  });
-
-  it('passes every rule of the template with nothing to say, and is told of the ending that came after it, as it is voiced, in warnings', () => {
-    const inspection = inspect(remade());
-    expect(inspection.ok).toBe(true);
-    expect(inspection.issues.filter((issue) => issue.level === 'error')).toEqual([]);
-    const said = inspection.issues.map((issue) => issue.message);
-    for (const rule of [/^the hook ends /, /^the hook opens with "Why"/, /counts the parts/, /names a part/, /^the recap counts /, /^an agenda reads the plan aloud/, /^there is no why scene/]) {
-      expect(said.filter((message) => rule.test(message)), String(rule)).toEqual([]);
-    }
-    // Its outro, "Next episode: host, client, server. Subscribe to ... to follow the series.", each rule once, and its
-    // words a little short of the line's window.
-    const outro = `scenes[${remade().scenes.findIndex((scene) => scene.role === 'outro')}].narration.en`;
-    expect(inspection.issues.filter((issue) => issue.path === outro).map((issue) => `${issue.level}: ${issue.message}`)).toEqual([
-      expect.stringMatching(/^warning: the outro opens with "Next episode: host, client, server\."; .* It is voiced already/),
-      expect.stringMatching(/^warning: the outro says "Next episode: host, client, server\."; the series says "Watch the next video: <the next topic>\." It is voiced already/),
-      expect.stringMatching(/^warning: the outro does not say "Subscribe to Doctor Punch"\. .* It is voiced already/),
-      expect.stringMatching(/^warning: the outro is spoken in 6\.1s .* It is voiced already/),
-    ]);
-    // One word of it changed is a new narration, held to the ending as errors.
-    const board = remade();
-    const at = board.scenes.findIndex((scene) => scene.role === 'outro');
-    board.scenes[at]!.narration.en = board.scenes[at]!.narration.en.replace('host, client, server', 'host, client, servers');
-    expect(inspect(board).issues.filter((issue) => issue.path === outro).map((issue) => issue.level)).toEqual(['error', 'error', 'error', 'warning']);
-  }, 60_000);
-});
 
 describe('video 1, its ending remade to lead into video 2', () => {
   const NEXT = 'Order forty two came back in two seconds. Where did those seconds go?';
@@ -151,24 +33,9 @@ describe('video 1, its ending remade to lead into video 2', () => {
   const TEMPO = 1.05;
   /** The tempo its ending is played at: as recorded. */
   const ENDING_TEMPO = 1;
-  /**
-   * The one older step that changed: the "yes" You sends in the consent scene no longer ends on a tick, because at the
-   * recorded voice's timing the tick sat under "find_order 42" as that message left the Chat App.
-   */
-  const isYes = (step: unknown): boolean => JSON.stringify(step) === JSON.stringify({at: 'yes', do: 'send', path: ['you', 'chat'], label: 'yes', color: 'amber', outcome: 'ok'});
-  const withoutOutcome = (step: unknown): unknown => {
-    const {outcome: _outcome, ...rest} = step as {outcome?: string};
-    return rest;
-  };
-  /** The sentences video 1 gained, scene by scene, to stay near 3 minutes at that tempo. */
-  const ADDED: Record<string, string[]> = {
-    pileup: ['Move your orders to a new database, and both apps need new links.'],
-    tool: ['The model never sees how it works, only these few lines.'],
-    consent: ['This tool changes nothing, but another tool could cancel an order.', 'It gets only that request, not your whole chat.'],
-  };
   const OUTRO = "Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it.";
-  /** The stage the channel's cast leaves the picture where it is drawn, 656 px tall (`STAGE_WITH_CAST` on the cast branch): video 1 lays out on it too. */
-  const CAST_STAGE = {...STAGE, height: 656};
+  /** The stage the channel's cast leaves the picture where it is drawn, 656 px tall: video 1 lays out on it too. */
+  const CAST_STAGE = STAGE_WITH_CAST;
   const raw = (): unknown => JSON.parse(fs.readFileSync(VIDEO_1, 'utf8'));
   const video1 = (): StoryboardV2 => parse(VIDEO_1);
   const sceneOf = (board: StoryboardV2, role: SceneRole) => board.scenes.find((scene) => scene.role === role)!;
@@ -185,52 +52,6 @@ describe('video 1, its ending remade to lead into video 2', () => {
       previousNext: () => undefined,
       comesNext: channelComesNext(),
     });
-
-  it('keeps every scene, word and picture of video 1 as handed over on 14 December but its next scene and its outro, which ask where the seconds went, the four sentences three scenes gained for the faster voice, and the lines of its prescription', () => {
-    const {scenes, ...rest} = video1();
-    const {scenes: before, ...restBefore} = parse(REMADE);
-    // Its title, hook, parts, terms and YouTube text, which names the channel Dr. Punch.
-    expect(rest).toEqual(restBefore);
-    expect(rest.youtube.en!.tags).toContain('Dr. Punch');
-    expect(scenes.map((scene) => `${scene.id} ${scene.role}`)).toEqual(before.map((scene) => `${scene.id} ${scene.role}`));
-    const changed = scenes.filter((scene, index) => JSON.stringify(scene) !== JSON.stringify(before[index])).map((scene) => scene.id);
-    expect(changed).toEqual(['pileup', 'tool', 'consent', 'recap', 'next', 'outro']);
-    // The recap writes three notes more, on cues it had, which are the lines of its prescription (15 December): take them
-    // out and it is the recap of 14 December, step for step and word for word.
-    const recapNow = scenes.find((scene) => scene.id === 'recap')!;
-    const recapThen = before.find((scene) => scene.id === 'recap')!;
-    const {steps: recapSteps, ...recapPicture} = recapNow.visual as {steps: Array<{do: string; text?: string}>};
-    const {steps: recapStepsThen, ...recapPictureThen} = recapThen.visual as {steps: unknown[]};
-    expect(recapPicture).toEqual(recapPictureThen);
-    expect(recapNow.narration).toEqual(recapThen.narration);
-    const added = ['AI writes one short request', 'Your app carries it to a server', 'Built once, used by every app'];
-    expect(recapSteps.filter((step) => step.do === 'note').map((step) => step.text)).toEqual([...added, 'MCP: one shared plug']);
-    expect(recapSteps.filter((step) => !(step.do === 'note' && added.includes(step.text!)))).toEqual(recapStepsThen);
-    // With the voice 10% faster, three scenes say a sentence or two more, inserted between words they already said: take
-    // the new sentences out and the words of 14 December come back, and every step and box they drew is still drawn.
-    for (const [id, sentences] of Object.entries(ADDED)) {
-      const now = scenes.find((scene) => scene.id === id)!;
-      const then = before.find((scene) => scene.id === id)!;
-      const words = (raw: string): string => parseNarration(raw).text.replace(/\s+/gu, ' ').trim();
-      let said = words(now.narration.en);
-      for (const sentence of sentences) {
-        expect(said, `${id}: ${sentence}`).toContain(sentence);
-        said = said.replace(sentence, '').replace(/\s+/gu, ' ').trim();
-      }
-      expect(said, id).toBe(words(then.narration.en));
-      const {steps, ...picture} = now.visual as {steps: unknown[]};
-      const {steps: stepsThen, ...pictureThen} = then.visual as {steps: unknown[]};
-      expect(picture, id).toEqual(pictureThen);
-      for (const step of stepsThen) expect(steps, id).toContainEqual(id === 'consent' && isYes(step) ? withoutOutcome(step) : step);
-    }
-    // The outro changed only its words: under the full subscribe card it keeps the picture of 14 December.
-    expect(scenes.at(-1)!.visual).toEqual(before.at(-1)!.visual);
-    expect(sceneSays(video1(), 'next')).toBe(NEXT);
-    expect(sceneSays(video1(), 'outro')).toBe(OUTRO);
-    // It names the channel as it is named now, and never as it was: spoken, and in its labels, notes and YouTube text.
-    expect(scenes.map((scene) => scene.narration.en).join(' ')).not.toMatch(OLD_NAME);
-    expect(JSON.stringify([rest, scenes.map(({narration: _narration, ...scene}) => scene)])).not.toMatch(OLD_NAME);
-  });
 
   it('asks where the seconds went over You, the Chat App and the MCP Server, one under the other, and draws nothing to read under the full subscribe card', () => {
     const board = video1();
@@ -276,11 +97,11 @@ describe('video 1, its ending remade to lead into video 2', () => {
 
   it('is a new narration: neither post of video 1 handed over before its ending was remade, on 13 or on 14 December, records the words it says', () => {
     const spoken = spokenFingerprint(video1(), 'en')!;
-    // Its own post, once it is recorded and handed over, comes beside these two, as the second came beside the first.
+    // Its own post came beside these two, as the second came beside the first.
     const before = loadManualPosts().filter((post) => post.topicId === 'what-is-mcp' && post.format === 'short3' && post.date <= '2026-12-14');
     expect(before.map((post) => [post.date, post.spokenSha256])).toEqual([
-      ['2026-12-13', spokenFingerprint(read('what-is-mcp'), 'en')],
-      ['2026-12-14', spokenFingerprint(parse(REMADE), 'en')],
+      ['2026-12-13', '27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3'],
+      ['2026-12-14', '7da06ce2446a16826ef2784968e48884c25b7591d1bbd10d2318fc2571bc6941'],
     ]);
     expect(before.map((post) => post.spokenSha256)).not.toContain(spoken);
   });
@@ -345,7 +166,8 @@ describe('video 1, its ending remade to lead into video 2', () => {
   it('is refused with an ending that does not lead into video 2: the outro it was handed over with, or a next scene that asks nothing', () => {
     const outro = pathOf(video1(), 'outro');
     const withOldOutro = video1();
-    withOldOutro.scenes.find((scene) => scene.role === 'outro')!.narration.en = parse(REMADE).scenes.find((scene) => scene.role === 'outro')!.narration.en;
+    // The outro of 14 December, with the name it said left out.
+    withOldOutro.scenes.find((scene) => scene.role === 'outro')!.narration.en = '{next}Next episode: host, client, server. Subscribe now to follow the whole series.';
     for (const pace of [1, PACE]) {
       const result = validated(withOldOutro, pace);
       expect(result.ok, `pace ${pace}`).toBe(false);

@@ -1073,7 +1073,7 @@ describe('forbiddenWords', () => {
       'damn, hell, crap',
       // Money and handles: a "$" stands for an "s" only in front of letters, and "#" and "@" in front of a word are a hashtag's and a handle's.
       'A $5 server, $100 a month, US$20, $$$ for egress',
-      '#systemdesign #backend @agentchains #c #f1 #100daysofcode',
+      '#systemdesign #backend @punchdoctor #c #f1 #100daysofcode',
       'Kshitij mishit the cache, and Fuchsia ships on Fridays',
       // A digit stands only for a letter it looks like: week ids, the PKCE method and ids are not "wtf", "stfu" or "assholes".
       "2026-W49, code_challenge_method 'S256', agent a0000000-0000-4000",
