@@ -20,6 +20,12 @@
  * two cues around it as the English narration says it there (`CueGuide`); and only a line the English narration does
  * not say either, or a scene with no cue in its stretch, is spread evenly over it. No Node APIs: this is bundled into
  * the browser.
+ *
+ * The words a line is matched to are those the voice says, as a timing has them (`TimedWord`): the spoken text of the
+ * narration, in which a delivery tag ([pause], [curious], ...) is no word (src/core/narration.ts), timed by the take as it
+ * is played (src/tts/played.ts), its ending at a tempo of its own when the voice has one. So a tag is never matched,
+ * written or counted, and a cue guide reads the spoken text of the English narration, never the text sent to the voice.
+ * tests/scenes/caseNoteVoice.test.ts holds both.
  */
 import {parseNarration, splitWords} from './narration';
 import type {TimedWord} from './timing';

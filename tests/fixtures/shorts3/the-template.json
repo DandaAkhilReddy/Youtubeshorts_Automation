@@ -2612,18 +2612,18 @@
             ]
           },
           {
+            "at": "but",
+            "do": "note",
+            "text": "Where did the time go?",
+            "color": "slate"
+          },
+          {
             "at": "go",
             "do": "dim",
             "ids": [
               "chat",
               "server"
             ]
-          },
-          {
-            "at": "go",
-            "do": "note",
-            "text": "Where did the time go?",
-            "color": "slate"
           }
         ],
         "build": true
