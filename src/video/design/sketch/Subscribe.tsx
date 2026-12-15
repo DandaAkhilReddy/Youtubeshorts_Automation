@@ -22,12 +22,12 @@ const f = (n: number): string => n.toFixed(2);
  * with a loop of the leading colour round it, over the middle of the stage. Every part is where
  * chrome/Subscribe.tsx puts it, in a layer clipped to its box.
  */
-export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, seed, hold, hand}) => {
+export const SketchSubscribe: React.FC<SubscribeProps> = ({box, size, frame, durationInFrames, accent, seed, hold, hand, bell}) => {
   const state = subscribeState(frame, durationInFrames, hold);
   if (state.shown <= 0.001) return null;
   const boil = boilOf(frame);
   const face = faceFor(SUBSCRIBE_TEXT.after, 'heavy');
-  const parts = subscribeParts(box, size, face, hand !== false);
+  const parts = subscribeParts(box, size, face, hand !== false, bell);
   const left = box.cx - box.w / 2;
   const top = box.cy - box.h / 2;
   const b = parts.button;

@@ -18,6 +18,8 @@ import {ARRIVE, AWAY_MOST, CEILING_GAP, HOLD, POINT_GAP, POINT_HOLD, SPEAKING_YA
 import {actingFor, castAt, gazeAt, yawOf} from '../../src/video/cast/engine';
 import {mouthAt} from '../../src/video/cast/lipsync';
 import {CASTS} from '../../src/video/cast';
+import {SUBSCRIBE_TEXT, subscribeInk, subscribeParts, subscribeState} from '../../src/video/chrome/Subscribe';
+import {textWidth} from '../../src/video/kit/text';
 import type {CastState, Expression} from '../../src/video/cast/types';
 import type {Box} from '../../src/video/kit/geometry';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
@@ -390,6 +392,34 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
           expect(acting.walks.some((walk) => walk.why === 'subscribe step' && walk.e <= button.press - 8) || Math.abs(press.doctor.at.x - xBefore(acting, button.from - 30)) < 24, topic).toBe(true);
         }
       }
+    });
+
+    it('keeps the button\'s bell clear of him the whole time, and his hand off its word once it is pressed', () => {
+      const sides = new Set<string>();
+      for (const {topic, plan, acting, states} of played) {
+        for (const button of acting.buttons) {
+          // The bell stands at the end of the button away from him.
+          expect(button.bell, topic).toBe(button.side === 'L' ? 'left' : 'right');
+          sides.add(button.side);
+          const parts = subscribeParts(button.box, 'small', {family: 'test', weight: 800, metrics: 'heavy'}, false, button.bell);
+          expect(parts.button.x, topic).toBeCloseTo(button.button.x, 6);
+          const word = Math.max(textWidth(SUBSCRIBE_TEXT.before, parts.label.size, 'heavy'), textWidth(SUBSCRIBE_TEXT.after, parts.label.size, 'heavy'));
+          const label: Box = {cx: parts.button.x + parts.button.w / 2, cy: parts.button.y + parts.button.h / 2, w: word, h: parts.label.size};
+          const length = button.to - button.from;
+          for (let frame = button.from; frame < button.to; frame++) {
+            const state = states[frame]!;
+            expect(state.prop?.kind === 'subscribe' && state.prop.bell, `${topic} at ${frame}`).toBe(button.bell);
+            const {doctor} = design.reachOf(state);
+            const bell = subscribeInk(parts, subscribeState(frame - button.from, length))[1];
+            if (bell) expect(overlaps(bell, doctor), `${topic} at ${frame}: the bell under him`).toBe(false);
+            // A few frames after the press his hand has left the button, before its word has turned.
+            if (frame >= button.press + 7) expect(overlaps(label, doctor), `${topic} at ${frame}: his hand over "${SUBSCRIBE_TEXT.after}"`).toBe(false);
+          }
+          expect(plan.frames, topic).toBeGreaterThan(button.to);
+        }
+      }
+      // Both ways round are played: a button on his left and one on his right.
+      expect([...sides].sort()).toEqual(['L', 'R']);
     });
 
     it('hugs the plush round its shoulder at the end, its arm easing round his back, then both wave with open hands and open eyes', () => {

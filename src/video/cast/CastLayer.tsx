@@ -43,7 +43,7 @@ export const CastLayer: React.FC<{props: RenderProps; stage: Rect; lane: Rect}> 
       {/* The small subscribe, standing in the lane as a button behind the doctor's pressing hand: the template's own piece, without its hand. */}
       {prop && prop.kind === 'subscribe' ? (
         <div style={{position: 'absolute', left: -lane.x, top: -lane.y, width: lane.x + lane.width, height: lane.y + lane.height}}>
-          <Subscribe box={prop.box} size="small" frame={prop.frame} durationInFrames={prop.durationInFrames} accent={accentColor(props.brand.accent)} seed={1} hand={false} />
+          <Subscribe box={prop.box} size="small" frame={prop.frame} durationInFrames={prop.durationInFrames} accent={accentColor(props.brand.accent)} seed={1} hand={false} bell={prop.bell} />
         </div>
       ) : null}
       <svg width={lane.width} height={lane.height} viewBox={`${lane.x} ${lane.y} ${lane.width} ${lane.height}`} style={{position: 'absolute', left: 0, top: 0}}>

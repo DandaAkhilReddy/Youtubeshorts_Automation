@@ -70,6 +70,8 @@ const ANGLE_EASE = 5;
 export const POINT_HOLD = {least: 15, preferred: 24, most: 45} as const;
 /** The box of the small subscribe when it stands in the lane as a button (its bell and button, no drawn hand), in px. */
 export const LANE_BUTTON = {w: 300, h: 96} as const;
+/** How far past the button's near end his open hand goes after the press, in px: clear of the word it turns into. */
+const LANE_BUTTON_CLEAR = 30;
 /** The seeds every variation is hashed from: one for each character. */
 export const SEEDS = {doctor: 'agentchains-doctor', plush: 'agentchains-plush'} as const;
 /** How far his face may turn from the viewer while he speaks, and while he is silent (facing plus head turn). */
@@ -139,7 +141,18 @@ export type BodyPulse = Pulse & {lean?: number; shoulders?: number; rise_px?: nu
 export type PlushMove = {kind: 'perk' | 'shrug' | 'clap' | 'cheer' | 'tilt' | 'nod' | 'wave' | 'glad' | 'lean' | 'bounce'; from: number; to: number; dir?: number};
 export type PlushArmKey = {from: number; mode: 'free' | 'held' | 'posed' | 'hug'; target: Point | null; frames: number};
 /** The small subscribe as a button on the lane's floor, which he walks to and taps. */
-export type LaneButton = {from: number; to: number; press: number; box: Box; tap: Point; side: Side};
+export type LaneButton = {
+  from: number;
+  to: number;
+  press: number;
+  box: Box;
+  tap: Point;
+  side: Side;
+  /** The end of the button its bell stands at: the end away from him, so that he never stands over it. */
+  bell: 'left' | 'right';
+  /** The button itself (no bell), in px of the frame: after the press his hand leaves it, so its new word reads whole. */
+  button: {x: number; y: number; w: number; h: number};
+};
 
 export type Geometry = {
   lane: {x: number; y: number; width: number; height: number};
@@ -911,9 +924,17 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     // The fingertip reaches the button's near end at his waist: a little out from his shoulder, a little down.
     const reachX = Math.abs(rig.doctor.shoulder.R.x) * D + 0.62 * armLength;
     const tapY = g.floor - 0.45 * DOCTOR_HEIGHT;
-    const local = subscribeButton({cx: 0, cy: 0, w: LANE_BUTTON.w, h: LANE_BUTTON.h}, 'small', false);
+    // The bell at the button's far end from him: its left when the button is on his left, its right when on his right.
+    const bellOf = {L: 'left', R: 'right'} as const;
+    const localOf = {
+      L: subscribeButton({cx: 0, cy: 0, w: LANE_BUTTON.w, h: LANE_BUTTON.h}, 'small', false, bellOf.L),
+      R: subscribeButton({cx: 0, cy: 0, w: LANE_BUTTON.w, h: LANE_BUTTON.h}, 'small', false, bellOf.R),
+    };
     // The button's near end, from its box's centre, on each side of him: its right end when it is on his left.
-    const nearOf = {L: {x: local.x + local.w - 0.5 * local.h, y: local.y + 0.5 * local.h}, R: {x: local.x + 0.5 * local.h, y: local.y + 0.5 * local.h}};
+    const nearOf = {
+      L: {x: localOf.L.x + localOf.L.w - 0.5 * localOf.L.h, y: localOf.L.y + 0.5 * localOf.L.h},
+      R: {x: localOf.R.x + 0.5 * localOf.R.h, y: localOf.R.y + 0.5 * localOf.R.h},
+    };
     const stepLength = 52;
     // Where he may stand with it on each side: the whole box clear of the plush and inside the lane.
     const plushRight = g.seatX + g.width.plush / 2 + 16;
@@ -933,7 +954,9 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     // The box round the bell and the button, placed so the button's near end is under his fingertip.
     const near = nearOf[side];
     const box = {cx: tap.x - near.x, cy: tap.y - near.y, w: LANE_BUTTON.w, h: LANE_BUTTON.h};
-    buttons.push({from, to, press, box, tap, side});
+    const local = localOf[side];
+    const button = {x: box.cx + local.x, y: box.cy + local.y, w: local.w, h: local.h};
+    buttons.push({from, to, press, box, tap, side, bell: bellOf[side], button});
     // The step to it, the tap, the hop: one phrase, which nothing else may cut into.
     const group = 'subscribe';
     if (Math.abs(stand - x0) >= SIDE_STEP) {
@@ -948,7 +971,9 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     arms[side].push({from: press - 8, at: press - 5, pose: {reach: {kind: 'at', point: {x: tap.x, y: tap.y - 15}}, unroll: 0.9, shape: 'point'}, curve: 'sine'});
     arms[side].push({from: press - 4, at: press, pose: hand, curve: 'in'});
     arms[side].push({from: press, at: press + 2, pose: {...hand, squash: 1}, curve: 'out'});
-    arms[side].push({from: press + 2, at: press + 10, pose: {reach: {kind: 'at', point: {x: tap.x - out * 6, y: tap.y - 18}}, unroll: 0.9, shape: 'open'}, curve: 'out'});
+    // Off the button at once, before its word turns: the open hand low at his side of it, clear of "Subscribed".
+    const off = {x: tap.x - out * (0.5 * local.h + LANE_BUTTON_CLEAR), y: tap.y + 0.25 * local.h};
+    arms[side].push({from: press + 2, at: press + 7, pose: {reach: {kind: 'at', point: off}, unroll: 0.9, shape: 'open'}, curve: 'out'});
     // The hop of joy after it: a crouch, up (no higher than the ceiling allows), and down.
     take('doctor', 'hop', press + 10, press + 30, group);
     body.push({at: press + 8, rise: 4, hold: 0, fall: 4, amount: 1, rise_px: -5});

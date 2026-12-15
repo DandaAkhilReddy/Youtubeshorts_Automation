@@ -461,6 +461,11 @@ export type SubscribeProps = {
    * the button in its lane (src/video/cast), so the drawn hand would be a second one.
    */
   hand?: boolean;
+  /**
+   * The end of the button the bell stands at (`BellSide` in chrome/Subscribe.tsx): its left unless told. Its right
+   * only for a button drawn without its hand, which the cast presses from the left, so that he never stands over it.
+   */
+  bell?: 'left' | 'right';
 };
 
 /**

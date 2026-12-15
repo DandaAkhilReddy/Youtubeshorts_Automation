@@ -50,10 +50,10 @@ export type CastState = {
   /**
    * A prop of the moment. 'subscribe': the small subscribe as a button standing in the lane, which the doctor walks to
    * and taps (the video draws it with its own subscribe piece, in `box`, `frame` frames into a window of
-   * `durationInFrames`, without the piece's own hand). 'cable': the knotted cable of the opening gag, in the plush's
+   * `durationInFrames`, without the piece's own hand, its bell at the end of the button away from him). 'cable': the knotted cable of the opening gag, in the plush's
    * lap (off by default).
    */
-  prop: {kind: 'subscribe'; box: Box; frame: number; durationInFrames: number} | {kind: 'cable'; knot: number; at: Point} | null;
+  prop: {kind: 'subscribe'; box: Box; frame: number; durationInFrames: number; bell: 'left' | 'right'} | {kind: 'cable'; knot: number; at: Point} | null;
 };
 
 export type DoctorState = {
