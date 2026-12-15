@@ -391,3 +391,42 @@ describe('the report of a 3-minute Short whose ending is played at a tempo of it
     }
   });
 });
+
+describe('a take whose scene before its ending ends on a short word after a long pause', () => {
+  // "That shared plug is [long pause] MCP." and then, after a pause shorter than the long one, the next scene. The cut
+  // goes in the pause between the two scenes, after the last word, so that "MCP." is played at the voice's tempo with
+  // the rest of its scene, never in the pause before it, which would put it in the ending.
+  const script = buildNarrationScript({topicId: 'short-last-word', scenes: [{id: 'recap', narration: {en: 'That shared plug is [long pause] MCP.'}}, {id: 'next', narration: {en: 'Order forty two came back.'}}]}, 'en');
+  const characters = Array.from(script.text);
+  const tag = script.text.indexOf('[long pause]');
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const sounds: boolean[] = [];
+  let clock = 0.2;
+  characters.forEach((char, index) => {
+    const inTag = index >= tag && index < tag + '[long pause]'.length;
+    const length = inTag ? 0.01 : char === '\n' ? (characters[index - 1] === '\n' ? 0 : 0.35) : 1 / 15;
+    starts.push(clock);
+    clock += length + (index === tag + '[long pause]'.length ? 1.1 : 0);
+    ends.push(clock);
+    sounds.push(!inTag && /\S/u.test(char));
+  });
+  const samples = new Float32Array(Math.round((clock + 0.4) * SAMPLE_RATE));
+  sounds.forEach((on, index) => {
+    if (!on) return;
+    for (let i = Math.round(starts[index]! * SAMPLE_RATE); i < Math.round(ends[index]! * SAMPLE_RATE); i++) samples[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+  });
+  const alignment: Alignment = {characters, starts, ends};
+
+  it('is cut after the last word, in the pause between the scenes', () => {
+    const mcp = script.text.indexOf('MCP.');
+    const order = script.text.indexOf('Order');
+    // The pause before "MCP." is the longer, and starts within 0.6 s of the end of its last letter.
+    expect(starts[mcp]! - ends[mcp - 2]!).toBeGreaterThan(starts[order]! - ends[order - 3]!);
+    expect(ends[mcp + 2]! - 0.6).toBeLessThan(starts[mcp]!);
+    const cut = endingCut(script, alignment, samples, 1)!;
+    expect(cut).toBeGreaterThan(ends[mcp + 3]!);
+    expect(cut).toBeLessThan(starts[order]!);
+    expect(peakAround(samples, cut)).toBeLessThanOrEqual(SPLICE_QUIET_DB);
+  });
+});

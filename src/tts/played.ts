@@ -124,9 +124,9 @@ const PAUSE_SEARCH_S = 0.6;
  * Where a take is cut to play its ending at a tempo of its own, in seconds of the take as recorded, to the sample: in
  * the pause before the ending's first scene (`scene`), at the middle of the longest stretch at which the take is
  * silent by the rule a lesson splices by (`silentStretches` in src/audio/quiet.ts), between the start of the last word
- * of the scene before, or `PAUSE_SEARCH_S` before the end of its last letter when that is earlier, and the first spoken
- * character of the ending, as the alignment places them. Null when the take has no such place there: a cut anywhere
- * in it would cut a sound short.
+ * of the scene before and the first spoken character of the ending, as the alignment places them; only when there is
+ * no such place there, from `PAUSE_SEARCH_S` before the end of that last letter instead, when that is earlier. Null
+ * when the take has no such place in either: a cut anywhere in it would cut a sound short.
  */
 export function endingCut(script: NarrationScript, alignment: Alignment, samples: Float32Array, scene: number): number | null {
   const {startAt, endAt} = alignmentLookup(script, alignment);
@@ -135,12 +135,18 @@ export function endingCut(script: NarrationScript, alignment: Alignment, samples
   const {start, parsed} = script.scenes[scene - 1]!;
   const lastWord = splitWords(parsed.text).at(-1);
   const lastWordStart = lastWord === undefined ? before.speechEnd : startAt(start + parsed.requestAt[lastWord.start]!);
-  const from = Math.max(before.speechStart, Math.min(lastWordStart, before.speechEnd - PAUSE_SEARCH_S));
-  const to = Math.max(from, segments[scene]!.speechStart);
-  const longest = silentStretches(samples, from, to).reduce<{start: number; end: number} | null>((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
-  if (longest === null) return null;
-  const cut = Math.round(((longest.start + longest.end) / 2) * SAMPLE_RATE) / SAMPLE_RATE;
-  return peakAround(samples, cut) <= SPLICE_QUIET_DB ? cut : null;
+  const next = segments[scene]!.speechStart;
+  const cutIn = (from: number): number | null => {
+    const longest = silentStretches(samples, from, Math.max(from, next)).reduce<{start: number; end: number} | null>((best, run) => (!best || run.end - run.start > best.end - best.start ? run : best), null);
+    if (longest === null) return null;
+    const cut = Math.round(((longest.start + longest.end) / 2) * SAMPLE_RATE) / SAMPLE_RATE;
+    return peakAround(samples, cut) <= SPLICE_QUIET_DB ? cut : null;
+  };
+  // After the last word starts first, so that a pause before a short last word, longer than the one after it, never
+  // puts the last word in the ending; and only then from a little before its end, where the alignment lags the voice.
+  const after = Math.max(before.speechStart, lastWordStart);
+  const wider = Math.max(before.speechStart, Math.min(lastWordStart, before.speechEnd - PAUSE_SEARCH_S));
+  return cutIn(after) ?? (wider < after ? cutIn(wider) : null);
 }
 
 /** Why an ending is played at the voice's tempo after all: where the take is not silent. */
