@@ -177,7 +177,7 @@ describe('the writer', () => {
     // The next case: the next scene's note, from its cue on, as the question is said, until the outro's card comes.
     const nextScene = props.scenes[sceneAt('next')]!;
     const outro = props.scenes[sceneAt('outro')]!;
-    expect(next.words.map((word) => word.text).join(' ')).toBe('Where did the time go?');
+    expect(next.words.map((word) => word.text).join(' ')).toBe('Where did those seconds go?');
     expect(next.words[0]!.frame).toBe(startOf('next', 'Where'));
     expect(next.from).toBe(nextScene.from);
     expect(next.to).toBe(outro.from + outro.speechStart);
@@ -339,8 +339,8 @@ describe('the case note in its place', () => {
     for (const line of ['AI writes one short request', 'Your app carries it to a server', 'Built once, used by every app', 'MCP: one shared plug']) expect(prescribed.split(line).length - 1, line).toBe(1);
     const asking = markupAt(props, next.words.at(-1)!.start + 10);
     expect(asking).toContain(NEXT_CASE);
-    for (const word of ['Where', 'did', 'the', 'time', 'go?']) expect(asking).toContain(`>${word}</text>`);
-    expect(asking).not.toContain('Where did the time go?');
+    for (const word of ['Where', 'did', 'those', 'seconds', 'go?']) expect(asking).toContain(`>${word}</text>`);
+    expect(asking).not.toContain('Where did those seconds go?');
     // The hook line is written on the note at the top of the stage, not on the sticky in the strip.
     const hook = markupAt(props, 150);
     expect(hook).not.toContain('Can words find a real order?');

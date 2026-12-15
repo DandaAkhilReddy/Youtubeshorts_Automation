@@ -320,7 +320,7 @@ describe('what a lesson is drawn from', () => {
     expect(text.match(/Subscribe to /g)).toHaveLength(1);
     // The next scene's first sentence, taken from the storyboard so that its wording can change.
     const next = MCP.scenes.find((scene) => scene.role === 'next')!;
-    const opening = next.narration.en!.replace(/\{[^}]*\}/g, '').split(/[.?!]/)[0]!.replace(/\s+/g, ' ').trim();
+    const opening = next.narration.en!.replace(/\{[^}]*\}|\[[^\]]*\]/g, '').split(/[.?!]/)[0]!.replace(/\s+/g, ' ').trim();
     expect(opening.length).toBeGreaterThan(10);
     expect(text.split(opening).length - 1).toBe(1);
     // In order, never two at once, each inside its own chapter.

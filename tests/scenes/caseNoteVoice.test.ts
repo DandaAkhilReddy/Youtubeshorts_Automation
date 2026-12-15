@@ -378,7 +378,7 @@ describe('the next case cued on the word it starts with', () => {
     const timing = estimateTiming(board, 'en', VOICE_D);
     const next = endingFrom(board)!;
     const scene = timing.scenes[next]!;
-    const where = scene.words.find((word) => word.text === 'Where')!;
+    const where = scene.words.find((word) => comparable(word.text) === comparable('Where'))!;
     expect(scene.cueTimes['go']).toBe(where.start);
     const shift = (Math.ceil(where.start * FPS) + 1) / FPS - 0.001 - where.start;
     const moved = (seconds: number): number => seconds + shift;
@@ -391,7 +391,7 @@ describe('the next case cued on the word it starts with', () => {
     const said = moved(where.start);
     expect(framesFromSeconds(said) / FPS).toBeGreaterThan(said);
     const note = notesOf(resolveStoryboard(board, played, {brand: BRAND})).find((each) => each.kind === 'next')!;
-    expect(note.words.map((word) => word.text)).toEqual(['Where', 'did', 'the', 'time', 'go?']);
+    expect(note.words.map((word) => word.text)).toEqual(['Where', 'did', 'those', 'seconds', 'go?']);
     expect([0, 1, 4].map((k) => note.words[k]!.frame)).toEqual(['where', 'did', 'go'].map((word) => saidAt(board, played, 'next', word)));
   });
 });

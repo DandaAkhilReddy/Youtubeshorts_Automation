@@ -170,7 +170,7 @@
         "build": true
       },
       "narration": {
-        "en": "Can an AI that only {writes}writes words find a {order}real order in a {db}real database? {want}Want to know how? {here}Here's how."
+        "en": "[curious] Can an AI that only {writes}writes words find a {order}real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how."
       }
     },
     {
@@ -459,7 +459,7 @@
         ]
       },
       "narration": {
-        "en": "{you}You ask your AI chat app. Its {model}model, the AI that {answers}answers you, {only}only writes words. {orders}Your orders sit in a {database}database, out of its {reach}reach."
+        "en": "{you}You ask your AI chat app. Its {model}model, the AI that {answers}answers you, {only}only writes words. [serious] {orders}Your orders sit in a {database}database, out of its {reach}reach."
       }
     },
     {
@@ -911,7 +911,7 @@
         ]
       },
       "narration": {
-        "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. {move}Move your orders to a {newdb}new database, and {both}both apps need new links."
+        "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. [serious] {move}Move your orders to a {newdb}new database, and {both}both apps need new links."
       }
     },
     {
@@ -1107,7 +1107,7 @@
         ]
       },
       "narration": {
-        "en": "So {how}how do you stop {rewriting}rewriting the {same}same code? Phones had {kinds}all kinds of chargers. {usbc}USB-C gave them {plug}one shared plug."
+        "en": "[curious] So {how}how do you stop {rewriting}rewriting the {same}same code? Phones had {kinds}all kinds of chargers. {usbc}USB-C gave them {plug}one shared plug."
       }
     },
     {
@@ -1346,7 +1346,7 @@
         ]
       },
       "narration": {
-        "en": "{ai}AI apps got the {idea}same idea. {program}One small program sits {next}next to your database: a {server}server. {both}Both apps {plug}plug {in}in the {way}same way."
+        "en": "{ai}AI apps got the {idea}same idea. {program}One small program sits {next}next to your database: a {server}server. [excited] {both}Both apps {plug}plug {in}in the {way}same way."
       }
     },
     {
@@ -1626,7 +1626,7 @@
         ]
       },
       "narration": {
-        "en": "Do the {same}same for your {files}files and {github}GitHub: {three}three servers, {built}built {once}once, {not}not six custom links."
+        "en": "[calm] Do the {same}same for your {files}files and {github}GitHub: {three}three servers, {built}built {once}once, {not}not six custom links."
       }
     },
     {
@@ -1795,7 +1795,7 @@
         ]
       },
       "narration": {
-        "en": "{shared}That shared way of {plugging}plugging in is called a {protocol}protocol. This one is {mcp}MCP, the {full}Model Context Protocol: a {port}USB-C port for AI apps."
+        "en": "{shared}That shared way of {plugging}plugging in is called a {protocol}protocol. [pause] {mcp}This one is MCP, the {full}Model Context Protocol: a {port}USB-C port for AI apps."
       }
     },
     {
@@ -2107,7 +2107,7 @@
         ]
       },
       "narration": {
-        "en": "Your customer is still {waiting}waiting, and the {model}model only {words}writes words. So {how}how does it ever find {order}order forty two?"
+        "en": "Your customer is still {waiting}waiting, and the {model}model only {words}writes words. [curious] So {how}how does it ever find {order}order forty two?"
       }
     },
     {
@@ -2277,7 +2277,7 @@
         ]
       },
       "narration": {
-        "en": "The server {offers}offers tools: {actions}actions the model {ask}can ask for. Your app {asks}asks the server {which}which tools it has. {back}Back comes a list, and your app {hands}hands it to the {model}model."
+        "en": "[calm] The server {offers}offers tools: {actions}actions the model {ask}can ask for. Your app {asks}asks the server {which}which tools it has. {back}Back comes a list, and your app {hands}hands it to the {model}model."
       }
     },
     {
@@ -2374,7 +2374,7 @@
         ]
       },
       "narration": {
-        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number. The model {never}never sees how it works, {only}only these few lines."
+        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number. The model {never}never sees how it works, {only}only these lines."
       }
     },
     {
@@ -2562,7 +2562,7 @@
         ]
       },
       "narration": {
-        "en": "{ask}Now you ask again: {where}where is order forty two? The {reads}model reads the {list}tool list and {writes}writes one short request: {find}find order, forty two. It {runs}runs nothing. It {only}only writes."
+        "en": "{ask}You ask again: {where}where is order forty two? The {reads}model reads the {list}tool list and {writes}writes one short request: {find}find order, forty two. It {runs}runs nothing. It {only}only writes."
       }
     },
     {
@@ -2747,7 +2747,7 @@
         ]
       },
       "narration": {
-        "en": "{check}Your app should check with {first}you first, for {safety}safety. {tool}This tool changes nothing, but {another}another tool could {cancel}cancel an order. {yes}You say yes, and the app {sends}sends the request {server}to the server. It gets {only}only that request, not your {whole}whole chat."
+        "en": "{check}Your app should check {first}with you {safety}first. {tool}This tool changes nothing, but [serious] {another}another tool could {cancel}cancel an order. {yes}You say yes, and the app {sends}sends the request {server}to the server. It gets {only}only that request, not your {whole}whole chat."
       }
     },
     {
@@ -2952,7 +2952,7 @@
         ]
       },
       "narration": {
-        "en": "The server {finds}finds the order {database}in the database and {sends}sends back {result}the result. Then the {model}model writes {reply}the reply: {order}order forty two {yesterday}shipped yesterday. {customer}Your customer {answer}finally has an answer."
+        "en": "The server {finds}finds the order {database}in the database and {sends}sends back {result}the result. Then the {model}model writes {reply}the reply: [pause] {order}order forty two {yesterday}shipped yesterday. {customer}Your customer has an {answer}answer."
       }
     },
     {
@@ -3088,7 +3088,7 @@
         ]
       },
       "narration": {
-        "en": "{how}So how did an AI that {words}only writes words {find}find a real order?"
+        "en": "[curious] {how}So how did an AI that {words}only writes words {find}find a real order?"
       }
     },
     {
@@ -3293,7 +3293,7 @@
         ]
       },
       "narration": {
-        "en": "{wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. That server {that}is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP."
+        "en": "[calm] {wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. That server {that}is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP."
       }
     },
     {
@@ -3353,7 +3353,7 @@
             ]
           },
           {
-            "at": "order",
+            "at": "back",
             "do": "send",
             "path": [
               "chat",
@@ -3363,16 +3363,17 @@
             "color": "amber"
           },
           {
-            "at": "order",
+            "at": "back",
             "do": "count",
             "id": "you",
             "from": 0,
-            "to": 2000,
-            "unit": "ms",
-            "color": "amber"
+            "to": 2,
+            "unit": " s",
+            "color": "amber",
+            "decimals": 1
           },
           {
-            "at": "back",
+            "at": "secs",
             "do": "send",
             "path": [
               "srv",
@@ -3395,14 +3396,21 @@
           {
             "at": "go",
             "do": "note",
-            "text": "Where did the time go?",
+            "text": "Where did those seconds go?",
             "color": "slate"
+          },
+          {
+            "at": "gone",
+            "do": "pulse",
+            "ids": [
+              "chat>srv"
+            ]
           }
         ],
         "build": true
       },
       "narration": {
-        "en": "{order}Order forty two {back}came back in two seconds. {go}Where did those seconds go?"
+        "en": "[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did those {gone}seconds go? [long pause]"
       }
     },
     {
@@ -3441,7 +3449,7 @@
         ]
       },
       "narration": {
-        "en": "{next}Want to know? Next video: where the seconds go. Subscribe to Doctor Punch so you don't miss it."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it."
       }
     }
   ],
