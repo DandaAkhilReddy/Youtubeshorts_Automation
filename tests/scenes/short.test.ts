@@ -33,7 +33,9 @@ vi.mock('remotion', async (importOriginal) => {
     const frame = useCurrentFrame() - from;
     return frame < 0 || frame >= durationInFrames ? null : createElement(Frame.Provider, {value: frame}, children);
   };
-  return {...remotion, useCurrentFrame, Sequence};
+  // The channel's cast is drawn from pictures with <Img>, which waits in a composition: here a plain <img>.
+  const Img = (props: Record<string, unknown>) => createElement('img', props);
+  return {...remotion, useCurrentFrame, Sequence, Img};
 });
 // The font files are for the browser that renders the video; here nothing is measured with them.
 vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}));

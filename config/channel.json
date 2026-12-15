@@ -5,6 +5,9 @@
     "accent": "cyan",
     "burnCaptions": false,
     "template": "sketch",
+    "cast": {
+      "design": "photo"
+    },
     "watermark": "Dr.Punch",
     "spokenName": "Doctor Punch",
     "hookLine": "Want to know how? Here's how.",

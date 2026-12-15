@@ -512,11 +512,14 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
 
   // ---------------------------------------------------------------- the lane button of the small subscribe
   const button = acting.buttons.find((entry) => f >= entry.from && f < entry.to) ?? null;
+  // The scene of the frame: the last one begun by it (scenes meet; a frame past the last is the last's).
+  const scene = plan.scenes.reduce<(typeof plan.scenes)[number] | null>((found, entry) => (entry.from <= f ? entry : found), null);
 
   const state: CastState = {
     frame: f,
     lane: g.lane,
     floor: g.floor,
+    ceiling: g.ceiling,
     order: hugging ? 'hug' : 'plush-behind',
     doctor: {
       at: pelvis,
@@ -553,7 +556,8 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
       face: {look: {x: clamp(plushLook.x - plushHead.turn, -1, 1) * 0.6, y: clamp(plushLook.y, -1, 1) * 0.6}, eyes: 'open', mouth: plushMouth},
       follow: {fur: clamp(plushHead.turn * 0.5, -1, 1), cap: plushHead.tilt * 0.4},
     },
-    prop: button ? {kind: 'subscribe', box: button.box, frame: f - button.from, durationInFrames: button.to - button.from, bell: button.bell} : null,
+    prop: button ? {kind: 'subscribe', box: button.box, frame: f - button.from, durationInFrames: button.to - button.from, bell: button.bell, tap: button.tap, press: button.press - button.from} : null,
+    scene: scene ? {role: scene.role ?? null, frame: f - scene.from, durationInFrames: scene.to - scene.from} : null,
   };
   return state;
 }

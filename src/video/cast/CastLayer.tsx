@@ -46,9 +46,16 @@ export const CastLayer: React.FC<{props: RenderProps; stage: Rect; lane: Rect}> 
           <Subscribe box={prop.box} size="small" frame={prop.frame} durationInFrames={prop.durationInFrames} accent={accentColor(props.brand.accent)} seed={1} hand={false} bell={prop.bell} />
         </div>
       ) : null}
-      <svg width={lane.width} height={lane.height} viewBox={`${lane.x} ${lane.y} ${lane.width} ${lane.height}`} style={{position: 'absolute', left: 0, top: 0}}>
-        <cast.Cast state={state} />
-      </svg>
+      {cast.layer === 'html' ? (
+        // A design drawn as HTML (from pictures) draws in frame coordinates too: the frame's origin is put under it.
+        <div style={{position: 'absolute', left: -lane.x, top: -lane.y, width: lane.x + lane.width, height: lane.y + lane.height}}>
+          <cast.Cast state={state} />
+        </div>
+      ) : (
+        <svg width={lane.width} height={lane.height} viewBox={`${lane.x} ${lane.y} ${lane.width} ${lane.height}`} style={{position: 'absolute', left: 0, top: 0}}>
+          <cast.Cast state={state} />
+        </svg>
+      )}
     </div>
   );
 };

@@ -15,6 +15,7 @@ import {SHORT3_RULES, type Issue} from '../../src/core/validate';
 import {channelComesNext, channelPreviousNext, inspectStoryboard} from '../../src/pipeline/inspect';
 import {storyboardPath} from '../../src/pipeline/paths';
 import {episodeOf, loadLessons} from '../../src/pipeline/topics';
+import {STAGE} from '../../src/video/theme';
 
 const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
 /** Video 1 remade on the template, which passes the series with nothing to say: a storyboard to check as any topic of the day. */
@@ -73,8 +74,9 @@ describe('the days of the series as content/lessons.json plans them', () => {
     // As video 3 would be checked before video 2 exists: held to the series as the channel has it, and to nothing else.
     // The last video of the day, it names the next day by its title. The model was written for the channel's English
     // voice as recorded (pace 0.94, tempo 1), so it is checked at that voice, whose budget it was written to: at the
-    // tempo the voice teaches at now, it is a little short of the budget.
-    const inspection = inspectStoryboard({...ending(`Watch the next video: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 0.94, voiceTempo: () => 1});
+    // tempo the voice teaches at now, it is a little short of the budget. Its pictures are laid out on the full stage
+    // they were drawn for: the shorter stage of the channel's cast is `validate`'s to check on a storyboard written for it.
+    const inspection = inspectStoryboard({...ending(`Watch the next video: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 0.94, voiceTempo: () => 1, stage: STAGE});
     expect(inspection.ok).toBe(true);
     expect(inspection.issues).toEqual([]);
   }, 60_000);

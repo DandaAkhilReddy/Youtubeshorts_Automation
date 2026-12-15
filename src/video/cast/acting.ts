@@ -926,7 +926,7 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     const to = window.from + window.durationInFrames;
     const x0 = xAt(from - 30);
     // The fingertip reaches the button's near end at his waist: a little out from his shoulder, a little down.
-    const reachX = Math.abs(rig.doctor.shoulder.R.x) * D + 0.62 * armLength;
+    const reachX = rig.doctor.tapReach !== undefined ? rig.doctor.tapReach * D : Math.abs(rig.doctor.shoulder.R.x) * D + 0.62 * armLength;
     const tapY = g.floor - 0.45 * DOCTOR_HEIGHT;
     // The bell at the button's far end from him: its left when the button is on his left, its right when on his right.
     const bellOf = {L: 'left', R: 'right'} as const;

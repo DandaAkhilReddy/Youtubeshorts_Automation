@@ -15,6 +15,7 @@
  */
 import type React from 'react';
 import type {CastDesignId} from '../../core/brand';
+import type {SceneRole} from '../../core/storyboard';
 import type {Box, Point} from '../kit/geometry';
 import type {Rect} from '../theme';
 
@@ -39,6 +40,8 @@ export type CastState = {
   /** Where the cast may draw (`CAST_LANE`), and the line its feet and the plush's seat rest on (`CAST_FLOOR`). */
   lane: Rect;
   floor: number;
+  /** The highest any part of the figures may reach: clear of the strip above the lane by `CEILING_GAP`. */
+  ceiling: number;
   /**
    * Drawing order. 'plush-behind' holds from the first frame until the hug: the plush, then the doctor, with a held
    * plush arm between his body and his near arm. 'hug' is the hug's interleaving: his near arm round the plush, its
@@ -50,10 +53,17 @@ export type CastState = {
   /**
    * A prop of the moment. 'subscribe': the small subscribe as a button standing in the lane, which the doctor walks to
    * and taps (the video draws it with its own subscribe piece, in `box`, `frame` frames into a window of
-   * `durationInFrames`, without the piece's own hand, its bell at the end of the button away from him). 'cable': the knotted cable of the opening gag, in the plush's
-   * lap (off by default).
+   * `durationInFrames`, without the piece's own hand, its bell at the end of the button away from him; `tap` is the
+   * point of its near end a finger presses, `press` the frame of the window it is pressed on). 'cable': the knotted
+   * cable of the opening gag, in the plush's lap (off by default).
    */
-  prop: {kind: 'subscribe'; box: Box; frame: number; durationInFrames: number; bell: 'left' | 'right'} | {kind: 'cable'; knot: number; at: Point} | null;
+  prop: {kind: 'subscribe'; box: Box; frame: number; durationInFrames: number; bell: 'left' | 'right'; tap: Point; press: number} | {kind: 'cable'; knot: number; at: Point} | null;
+  /**
+   * The scene the frame is in: its role in the video (the hook, the recap, the outro and so on; null for a scene
+   * without one), how many frames into it, and its length. A design that brings a figure on only at some moments reads
+   * them here.
+   */
+  scene: {role: SceneRole | null; frame: number; durationInFrames: number} | null;
 };
 
 export type DoctorState = {
@@ -175,6 +185,12 @@ export type CastRig = {
     leg: {thigh: number; shin: number; ankle: number};
     /** How far apart the soles stand, at rest. */
     stance: number;
+    /**
+     * How far from his pelvis, sideways, the lane's subscribe button is pressed (its near end). Left out: where his
+     * finger reaches, a little out from his shoulder. A design whose plush presses it (`tapper`) sets it to leave the
+     * plush room between him and the button.
+     */
+    tapReach?: number;
   };
   plush: {
     /** Seat to cap top, sitting. */
@@ -201,4 +217,14 @@ export type CastDesign = {
    * him, so that speech reads on a phone.
    */
   mouthOf: (state: CastState) => {w: number; h: number};
+  /**
+   * How the design is drawn: 'svg' (the default) as SVG content inside the lane's `<svg>`; 'html' as HTML elements
+   * placed in frame coordinates, for a design drawn from pictures (Remotion's `<Img>`, which a render waits for).
+   */
+  layer?: 'svg' | 'html';
+  /**
+   * Who presses the lane's subscribe button: the doctor's finger (the default), or the plush, for a design that draws
+   * no arms. Its reach then touches the button's `tap` at the press.
+   */
+  tapper?: 'doctor' | 'plush';
 };

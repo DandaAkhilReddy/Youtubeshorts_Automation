@@ -94,10 +94,10 @@ describe('which videos draw the cast', () => {
 });
 
 describe('brand.cast in config/channel.json', () => {
-  it('is off in the committed config, and the brand a video is drawn with has no cast key', () => {
-    expect(shipped.brand.cast).toBeUndefined();
-    expect(castOf(shipped)).toBeUndefined();
-    expect('cast' in brandFor(shipped, 'en')).toBe(false);
+  it('is the photo design in the committed config (the owner turned it on), which the brand a video is drawn with carries', () => {
+    expect(shipped.brand.cast).toEqual({design: 'photo'});
+    expect(castOf(shipped)).toEqual({design: 'photo'});
+    expect(brandFor(shipped, 'en').cast).toEqual({design: 'photo'});
     expect('cast' in DEFAULT_BRAND).toBe(false);
   });
 

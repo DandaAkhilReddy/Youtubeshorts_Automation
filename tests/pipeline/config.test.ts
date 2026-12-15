@@ -103,7 +103,7 @@ describe('brand.spokenName, brand.hookLine, brand.subscribeLine and brand.outroA
     expect(look).toEqual(lookWithout);
     // But the signature of the prescription, which the renderer writes: the channel's own, or else its spoken name.
     expect(signature).toBe(shipped.brand.signature ?? shipped.brand.spokenName);
-    expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'handle', 'signature']);
+    expect(Object.keys(drawn)).toEqual(['seriesName', 'endCard', 'accent', 'burnCaptions', 'template', 'watermark', 'footer', 'cast', 'handle', 'signature']);
   });
 
   it('take a name the voice cannot misread: words, one space between them, no full stop', () => {

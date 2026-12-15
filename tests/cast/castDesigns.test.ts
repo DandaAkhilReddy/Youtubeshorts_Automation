@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {beforeAll, describe, expect, it} from 'vitest';
+import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {CAST_DESIGN_IDS, DEFAULT_BRAND} from '../../src/core/brand';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
@@ -21,6 +21,13 @@ import {castAt} from '../../src/video/cast/engine';
 import type {CastState, Expression, HandShape, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
+
+// A design drawn from pictures uses Remotion's <Img>, which needs a composition to wait in: here it is a plain <img>.
+vi.mock('remotion', async (importOriginal) => {
+  const remotion = await importOriginal<typeof import('remotion')>();
+  const {createElement} = await import('react');
+  return {...remotion, Img: (props: Record<string, unknown>) => createElement('img', props), staticFile: (name: string) => `/${name}`};
+});
 
 /** The reference brief's list of words that never appear (its section 4.2), encoded so that they appear nowhere here either. */
 const BANNED: string[] = JSON.parse(
@@ -84,7 +91,8 @@ describe.each(CAST_DESIGN_IDS)('the cast design "%s"', (id) => {
     }
   });
 
-  it('keeps its eyes open in every face: only a blink closes them', () => {
+  it.skipIf(design.layer === 'html')('keeps its eyes open in every face: only a blink closes them', () => {
+    // A design drawn from pictures shows its blink picture for a blink alone: tests/cast/photo.test.ts.
     const base = castAt(plan, design.rig, 1000);
     const open = renderToStaticMarkup(React.createElement('svg', {}, React.createElement(design.Cast, {state: base})));
     for (const expression of EXPRESSIONS) {
@@ -101,7 +109,8 @@ describe.each(CAST_DESIGN_IDS)('the cast design "%s"', (id) => {
   });
 });
 
-describe.each(CAST_DESIGN_IDS)('the mouth of the cast design "%s"', (id) => {
+// The drawn designs: a photographed mouth opens as far as its pictures do (tests/cast/photo.test.ts).
+describe.each(CAST_DESIGN_IDS.filter((id) => CASTS[id].layer !== 'html'))('the mouth of the cast design "%s"', (id) => {
   const design = CASTS[id];
 
   it('draws an opening that reads on a phone at the size the engine draws him: 0.3 at least 8 px, 0.5 at least 16 px, shut at 0', () => {

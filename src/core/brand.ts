@@ -8,9 +8,10 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
  * The designs the channel's recurring characters (the doctor and his plush) can be drawn in. What each one is lives
  * with the renderer, in src/video/cast: a design draws the figures from the state the cast engine hands it, and never
  * moves or retimes them. `placeholder` is a plain stand-in of clean shapes, for seeing and testing the engine; the
- * finished designs are added beside it.
+ * finished designs are added beside it: `storybook` (drawn figures) and `photo` (a photo-real bust of the doctor and his
+ * small plush helper, from pictures in public/cast/photo).
  */
-export const CAST_DESIGN_IDS = ['placeholder', 'storybook'] as const;
+export const CAST_DESIGN_IDS = ['placeholder', 'storybook', 'photo'] as const;
 export type CastDesignId = (typeof CAST_DESIGN_IDS)[number];
 
 /** The channel's recurring characters, and the design they are drawn in. */

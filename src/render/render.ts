@@ -63,8 +63,8 @@ function readyBrowser(): Promise<BrowserOptions> {
 /** Remotion defaults to half the cores; frames here are light, so every core is used. */
 const defaultConcurrency = (): number => Math.max(1, os.availableParallelism());
 
-/** The source trees the bundle is compiled from. A change in either makes a bundle out of date. */
-const BUNDLE_SOURCES = [path.join(PROJECT_ROOT, 'src', 'video'), path.join(PROJECT_ROOT, 'src', 'core')];
+/** The source trees the bundle is compiled from, and the pictures it serves (public). A change in any makes a bundle out of date. */
+const BUNDLE_SOURCES = [path.join(PROJECT_ROOT, 'src', 'video'), path.join(PROJECT_ROOT, 'src', 'core'), path.join(PROJECT_ROOT, 'public')];
 
 /** Bundle directories are named `yts-bundle-<pid>-<random>`, so it can be told whose each one is. */
 const BUNDLE_DIR_PREFIX = 'yts-bundle-';
@@ -272,7 +272,7 @@ export function createBundleStore(options: BundleStoreOptions): BundleStore {
 }
 
 const bundles = createBundleStore({
-  build: (outDir) => bundle({entryPoint: ENTRY_POINT, outDir}),
+  build: (outDir) => bundle({entryPoint: ENTRY_POINT, outDir, publicDir: path.join(PROJECT_ROOT, 'public')}),
   sources: BUNDLE_SOURCES,
 });
 

@@ -415,7 +415,13 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
           const press = states[button.press]!;
           expect(press.prop?.kind, topic).toBe('subscribe');
           const plush = design.reachOf(press).plush;
-          expect(overlaps(button.box, plush), `${topic}: the button and the plush`).toBe(false);
+          if (design.tapper === 'plush') {
+            // A design that draws no arms has the plush press it: its ink is on the button's near end at the press,
+            // and his is clear of the button.
+            const on = Math.abs(plush.cx - button.tap.x) <= plush.w / 2 && Math.abs(plush.cy - button.tap.y) <= plush.h / 2;
+            expect(on, `${topic}: the plush on the button at the press`).toBe(true);
+            expect(overlaps(button.box, design.reachOf(press).doctor), `${topic}: the button and the doctor`).toBe(false);
+          } else expect(overlaps(button.box, plush), `${topic}: the button and the plush`).toBe(false);
           const hand = press.doctor.arms[button.side].target!;
           expect(Math.hypot(hand.x - button.tap.x, hand.y - button.tap.y), topic).toBeLessThan(6);
           expect(press.doctor.arms[button.side].shape, topic).toBe('point');
@@ -541,6 +547,9 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
       let voiced = 0;
       let shutInSpeech = 0;
       let small = 0;
+      // A drawn mouth opens at least 8 px; a photographed one (a design drawn from pictures) as far as its pictures
+      // do, its half-open frame at the least.
+      const legible = design.layer === 'html' ? 3.5 : 8;
       for (let f = 0; f < 1800; f++) {
         const mouth = states[f]!.doctor.face.mouth;
         const lips = mouthAt(acting.mouth, f);
@@ -552,7 +561,7 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
         if (levels[f + 1]! > -45 && lips.viseme !== 'MBP') {
           voiced++;
           if (mouth.open === 0) shutInSpeech++;
-          else if (design.mouthOf(states[f]!).h < 8) small++;
+          else if (design.mouthOf(states[f]!).h < legible) small++;
         }
       }
       expect(silent).toBeGreaterThan(150);
