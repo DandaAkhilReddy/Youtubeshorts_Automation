@@ -7,6 +7,7 @@
  * his height, comes on only for the subscribe button (which it presses), the recap and the outro. Checked on the
  * states of a whole video, without a browser.
  */
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -18,7 +19,7 @@ import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {ARM, ARM_ANGLES, ARM_CUT_ROW, ARM_UNDERSIDE, ARMPIT_ROW, coatAt, MOUTH_PATCHES, PICTURE, POINT_CUFF, apply, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
+import {ARM, ARM_ANGLES, ARM_CUT_ROW, ARM_UNDERSIDE, ARMPIT_ROW, BLINK_PATCH, coatAt, MOUTH_PATCH, MOUTH_PATCHES, PICTURE, POINT_CUFF, SHOULDER_MOVES, SHOULDER_PICTURES, SHOULDER_ROOM, SHOULDERS, apply, blinking, mouthPatchOf, partOf, placeDoctor, placePlush, shoulderTurns, type Affine} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -616,7 +617,8 @@ describe('the photo design drawn', () => {
       const html = markup(state);
       const shown = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]).filter((tag) => /opacity:(1|0\.\d+)\b/.test(tag) && !/opacity:0\b(?!\.)/.test(tag));
       const doctor = placeDoctor(state);
-      expect(shown.filter((tag) => tag.includes('doctor.webp')).length, `frame ${state.frame}`).toBe(1);
+      expect(shown.filter((tag) => tag.includes('doctor-body.webp')).length, `frame ${state.frame}`).toBe(1);
+      for (const side of ['L', 'R'] as const) expect(shown.filter((tag) => tag.includes(`shoulder-${side}-`)).length, `frame ${state.frame}`).toBe(SHOULDER_PICTURES[side].pieces.length);
       const mouths = shown.filter((tag) => tag.includes('mouth-'));
       expect(mouths.length, `frame ${state.frame}`).toBe(doctor.mouth === null ? 0 : 1);
       if (doctor.mouth) expect(mouths[0], `frame ${state.frame}`).toContain(`mouth-${doctor.mouth}.webp`);
@@ -644,5 +646,209 @@ describe('the photo design drawn', () => {
     expect(again).toEqual(first);
     expect(first[1]).toBe(first[3]);
     expect(first[0]).toBe(first[4]);
+  });
+});
+
+describe('the photo shoulders', () => {
+  /** How far a shoulder's joint (where the arm hangs from) is lifted, in the bust's pixels (less than 0: lowered). */
+  const lift = (side: 'L' | 'R', m: Affine): number => SHOULDERS[side].y - apply(m, SHOULDERS[side]).y;
+  const H = PICTURE.doctor.h;
+  const amounts = Array.from({length: 23}, (_, i) => i * 0.05);
+
+  it('keeps both shoulders in their place at rest', () => {
+    const rest = shoulderTurns(0, {L: 0, R: 0});
+    for (const side of ['L', 'R'] as const) expect(rest[side].m).toEqual([1, 0, 0, 1, 0, 0]);
+    let resting = 0;
+    for (const state of states) {
+      const doctor = placeDoctor(state);
+      if (doctor.arms.L || doctor.arms.R) continue;
+      resting++;
+      for (const side of ['L', 'R'] as const) {
+        expect(lift(side, doctor.shoulders[side].turn.m), `frame ${state.frame} ${side}`).toBeCloseTo(0, 9);
+        for (const piece of doctor.shoulders[side].pieces) expect(piece.map((v, i) => v - doctor.m[i]!).every((v) => Math.abs(v) < 1e-9), `frame ${state.frame}`).toBe(true);
+      }
+    }
+    expect(resting).toBeGreaterThan(1000);
+  });
+
+  it('lifts a shoulder more the higher its arm goes: both for both hands up, about 3 to 5% of the bust; on a point the pointing side, the other settling', () => {
+    for (const side of ['L', 'R'] as const) {
+      const other = side === 'L' ? 'R' : 'L';
+      let up = -1;
+      let point = -1;
+      let settle = 1;
+      for (const a of amounts) {
+        const both = lift(side, shoulderTurns(a, {L: 0, R: 0})[side].m);
+        const turns = shoulderTurns(0, {L: 0, R: 0, [side]: a} as {L: number; R: number});
+        const own = lift(side, turns[side].m);
+        const down = lift(other, turns[other].m);
+        // Growing with the arm (strictly while it rises, held as it overshoots).
+        if (a > 0 && a <= 1) {
+          expect(both, `${side} ${a}`).toBeGreaterThan(up);
+          expect(own, `${side} ${a}`).toBeGreaterThan(point);
+          expect(down, `${side} ${a}`).toBeLessThan(settle);
+        } else {
+          expect(both).toBeGreaterThanOrEqual(up);
+          expect(own).toBeGreaterThanOrEqual(point);
+          expect(down).toBeLessThanOrEqual(settle);
+        }
+        [up, point, settle] = [both, own, down];
+      }
+      expect(up / H, side).toBeGreaterThanOrEqual(0.03);
+      expect(up / H, side).toBeLessThanOrEqual(0.05);
+      expect(point / H, side).toBeGreaterThanOrEqual(0.02);
+      expect(point, side).toBeLessThan(up);
+      // Rolled back: narrowed about its pivot. The other settles, never further than the body has room for.
+      expect(shoulderTurns(0, {L: 0, R: 0, [side]: 1} as {L: number; R: number})[side].back).toBeLessThan(1);
+      expect(settle).toBeLessThan(0);
+      expect(-settle).toBeLessThanOrEqual(SHOULDER_ROOM);
+      expect(-SHOULDER_MOVES.settle.rise).toBeLessThanOrEqual(SHOULDER_ROOM);
+    }
+  });
+
+  it('lifts both shoulders on "subscribe" and the pointing side\'s on a point, in the video, never jumping', () => {
+    let both = 0;
+    let pointed = 0;
+    for (let f = 0; f < states.length; f++) {
+      const state = states[f]!;
+      const doctor = placeDoctor(state);
+      const up = state.doctor.handsUp ?? 0;
+      if (up >= 1) {
+        both++;
+        for (const side of ['L', 'R'] as const) expect(lift(side, doctor.shoulders[side].turn.m) / H, `frame ${f} ${side}`).toBeGreaterThan(0.03);
+      } else if (up === 0) {
+        for (const side of ['L', 'R'] as const) {
+          const arm = doctor.arms[side];
+          if (arm && arm.amount >= 1) {
+            pointed++;
+            expect(lift(side, doctor.shoulders[side].turn.m) / H, `frame ${f} ${side}`).toBeGreaterThan(0.02);
+          }
+        }
+      }
+      if (f === 0) continue;
+      // From one frame to the next a shoulder moves no more than its arm's raise allows (the steepest of its easing),
+      // and never more than 4 px on screen.
+      const before = placeDoctor(states[f - 1]!);
+      const raise = (s: CastState): number => Math.max(s.doctor.handsUp ?? 0, s.doctor.lift?.L?.amount ?? 0, s.doctor.lift?.R?.amount ?? 0);
+      const step = Math.abs(Math.min(1, raise(state)) - Math.min(1, raise(states[f - 1]!)));
+      for (const side of ['L', 'R'] as const) {
+        const a = apply(before.m, apply(before.shoulders[side].turn.m, SHOULDERS[side]));
+        const b = apply(doctor.m, apply(doctor.shoulders[side].turn.m, SHOULDERS[side]));
+        const moved = Math.abs(lift(side, doctor.shoulders[side].turn.m) - lift(side, before.shoulders[side].turn.m));
+        expect(moved, `frame ${f} ${side}`).toBeLessThanOrEqual(1.5 * (SHOULDER_MOVES.up.rise + 10) * step + 1e-6);
+        // On screen, beyond where the bust itself carries it.
+        const a0 = apply(before.m, SHOULDERS[side]);
+        const b0 = apply(doctor.m, SHOULDERS[side]);
+        expect(Math.hypot(b.x - b0.x - (a.x - a0.x), b.y - b0.y - (a.y - a0.y)), `frame ${f} ${side}`).toBeLessThanOrEqual(4);
+      }
+    }
+    expect(both).toBeGreaterThan(20);
+    expect(pointed).toBeGreaterThan(20);
+  });
+
+  it('hangs each arm from its shoulder: the joint moves with the shoulder\'s top piece', () => {
+    let held = 0;
+    for (const state of states) {
+      const doctor = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = doctor.arms[side];
+        if (!arm) continue;
+        const U = ARM.upper;
+        // The upper sleeve's joint is the arm's joint, wherever it is.
+        const sleeve = apply(arm.upper, {x: side === 'L' ? U.joint.x : U.w - U.joint.x, y: U.joint.y});
+        expect(Math.hypot(sleeve.x - arm.joint.x, sleeve.y - arm.joint.y), `frame ${state.frame} ${side}`).toBeLessThan(1e-6);
+        if (arm.amount < 1) continue;
+        // Raised, it is the shoulder's own point, moved as the shoulder's whole piece moves it.
+        held++;
+        const pieces = doctor.shoulders[side].pieces;
+        const top = apply(pieces[pieces.length - 1]!, SHOULDERS[side]);
+        expect(Math.hypot(top.x - arm.joint.x, top.y - arm.joint.y), `frame ${state.frame} ${side}`).toBeLessThan(1e-6);
+        expect(lift(side, doctor.shoulders[side].turn.m), `frame ${state.frame} ${side}`).toBeGreaterThan(10);
+      }
+    }
+    expect(held).toBeGreaterThan(40);
+  });
+
+  describe('as pictures', () => {
+    /** A picture's pixels, RGBA, decoded the way a browser does lossless WebP: exactly. */
+    const pixels = (file: string): {w: number; h: number; data: Buffer} => {
+      const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
+      const [w, h] = probe.split(',').map(Number) as [number, number];
+      return {w, h, data: execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], {maxBuffer: 64 << 20})};
+    };
+    const W = PICTURE.doctor.w;
+    /** The bust's alpha with the shoulders moved: the body, then each piece placed with its share (nearest pixel). */
+    const composite = (turns: ReturnType<typeof shoulderTurns>): Float64Array => {
+      const body = pixels('public/cast/photo/doctor-body.webp');
+      const out = new Float64Array(W * H);
+      for (let i = 0; i < W * H; i++) out[i] = body.data[4 * i + 3]! / 255;
+      for (const side of ['L', 'R'] as const) {
+        SHOULDER_PICTURES[side].pieces.forEach((piece, n) => {
+          const pic = pixels(`public/cast/photo/shoulder-${side}-${n + 1}.webp`);
+          expect([pic.w, pic.h]).toEqual([piece.w, piece.h]);
+          const [a, b, c, d, e, f] = partOf(turns[side].m, piece.weight);
+          const det = a * d - b * c;
+          for (let y = 0; y < H; y++) {
+            for (let x = 0; x < W; x++) {
+              // The bust's pixel back into the piece's.
+              const u = Math.round((d * (x - e) - c * (y - f)) / det - piece.x);
+              const v = Math.round((-b * (x - e) + a * (y - f)) / det - piece.y);
+              if (u < 0 || v < 0 || u >= piece.w || v >= piece.h) continue;
+              const al = pic.data[4 * (v * piece.w + u) + 3]! / 255;
+              out[y * W + x] = al + out[y * W + x]! * (1 - al);
+            }
+          }
+        });
+      }
+      return out;
+    };
+    const original = (): Buffer => pixels('public/cast/photo/doctor.webp').data;
+
+    it('leaves no hole in his coat: with the shoulders at their highest, lowest and rolled back, everything inside the bust is still covered', () => {
+      const src = original();
+      // Inside: opaque in doctor.webp, three pixels in from its edge.
+      const solid = (x: number, y: number): boolean => {
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H || src[4 * (yy * W + xx) + 3]! < 250) return false;
+        }
+        return true;
+      };
+      for (const turns of [shoulderTurns(1.1, {L: 0, R: 0}), shoulderTurns(0, {L: 1.1, R: 0}), shoulderTurns(0, {L: 0, R: 1.1})]) {
+        const alpha = composite(turns);
+        let holes = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (solid(x, y) && alpha[y * W + x]! < 0.98) holes++;
+        expect(holes).toBe(0);
+      }
+    });
+
+    it('never touches his face: no shoulder pixel on the mouth or the eyes, and the body there is doctor.webp exactly', () => {
+      // The mouth patches' and the blink's boxes: everything they draw over, and the face round them.
+      const boxes = [MOUTH_PATCH, BLINK_PATCH];
+      const onFace = (x: number, y: number): boolean => boxes.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+      for (const side of ['L', 'R'] as const) {
+        SHOULDER_PICTURES[side].pieces.forEach((piece, n) => {
+          const pic = pixels(`public/cast/photo/shoulder-${side}-${n + 1}.webp`);
+          for (let v = 0; v < piece.h; v++) for (let u = 0; u < piece.w; u++) if (pic.data[4 * (v * piece.w + u) + 3]! > 0) expect(onFace(piece.x + u, piece.y + v), `${side}-${n + 1} at ${piece.x + u},${piece.y + v}`).toBe(false);
+        });
+      }
+      // doctor.webp is lossy: its decoders differ by a few levels, so the body is held to it closely, its alpha exactly.
+      const src = original();
+      const body = pixels('public/cast/photo/doctor-body.webp').data;
+      let sum = 0;
+      let n = 0;
+      for (const r of boxes) {
+        for (let y = r.y; y < r.y + r.h; y++) {
+          for (let x = r.x; x < r.x + r.w; x++) {
+            const i = 4 * (y * W + x);
+            expect(body[i + 3], `${x},${y}`).toBe(src[i + 3]);
+            for (let c = 0; c < 3; c++) sum += Math.abs(body[i + c]! - src[i + c]!);
+            n += 3;
+          }
+        }
+      }
+      expect(sum / n).toBeLessThan(2);
+    });
   });
 });
