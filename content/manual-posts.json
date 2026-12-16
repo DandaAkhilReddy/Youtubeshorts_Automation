@@ -138,6 +138,15 @@
       "title": "Can an AI that only writes words find a real order? | What is MCP in 3 minutes",
       "format": "short3",
       "spokenSha256": "dee94e41988d94ca86e19f6cb43cef424c07b6bcfc4ced10a9736ef203ff2542"
+    },
+    {
+      "date": "2026-12-16",
+      "topicId": "mcp-call-network",
+      "language": "en",
+      "episode": 2,
+      "title": "Can one question cross the internet twice in two seconds? | Where the seconds go, in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "9c0c0e649a144471d73bfa8ffc15fd73e139d7a2a1821bb996feaeacaeb4cf4b"
     }
   ]
 }
