@@ -18,7 +18,7 @@ import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {ARM, ARM_ANGLES, ARM_CUT_ROW, ARM_UNDERSIDE, ARMPIT_ROW, coatAt, MOUTH_PATCHES, PICTURE, apply, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
+import {ARM, ARM_ANGLES, ARM_CUT_ROW, ARM_UNDERSIDE, ARMPIT_ROW, coatAt, MOUTH_PATCHES, PICTURE, POINT_CUFF, apply, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -544,6 +544,54 @@ describe('the photo arms, as a macaque\'s', () => {
     expect(seen).toBeGreaterThan(60);
   });
 
+  it('never shows a pointing hand out of his coat without its sleeve: until the cuff is out too, the arm is half faded or less', () => {
+    let seen = 0;
+    for (const state of states) {
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.hand !== 'point' || hidden(placed.m, arm.palm, 0)) continue;
+        const cuff = apply(arm.fore, {x: side === 'L' ? POINT_CUFF.x : ARM.point.w - POINT_CUFF.x, y: POINT_CUFF.y});
+        if (!hidden(placed.m, cuff, 0)) continue;
+        seen++;
+        expect(arm.opacity, `frame ${state.frame} ${side}`).toBeLessThanOrEqual(0.5);
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
+
+  it('fades an arm in and out over two frames or more as it comes out from behind his shoulder, and holds it whole', () => {
+    let faded = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!).arms;
+      const b = placeDoctor(states[f]!).arms;
+      for (const side of ['L', 'R'] as const) {
+        const arm = b[side];
+        if (arm && arm.opacity > 0 && arm.opacity < 1) faded++;
+        // Not drawn counts as faded out: it may only be so where it is behind the coat (checked above).
+        expect(Math.abs((arm?.opacity ?? 0) - (a[side]?.opacity ?? 0)), `frame ${f} ${side}`).toBeLessThanOrEqual(0.6);
+        if (arm && arm.amount >= 0.98) expect(arm.opacity, `frame ${f} ${side}`).toBe(1);
+      }
+    }
+    expect(faded).toBeGreaterThan(40);
+  });
+
+  it('brings a pointing hand out from behind his shoulder unhurried: in sight, it moves at most 25 px from one frame to the next', () => {
+    let seen = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!);
+      const b = placeDoctor(states[f]!);
+      for (const side of ['L', 'R'] as const) {
+        const pa = a.arms[side];
+        const pb = b.arms[side];
+        if (!pa || !pb || pb.hand !== 'point' || hidden(a.m, pa.palm, 0) || hidden(b.m, pb.palm, 0)) continue;
+        seen++;
+        expect(Math.hypot(pa.palm.x - pb.palm.x, pa.palm.y - pb.palm.y), `frame ${f} ${side}`).toBeLessThanOrEqual(25);
+      }
+    }
+    expect(seen).toBeGreaterThan(200);
+  });
+
   it('holds the raised hands beside his head, palms up, never over the stage above the lane', () => {
     for (const state of states) {
       const placed = placeDoctor(state);
@@ -581,6 +629,8 @@ describe('the photo design drawn', () => {
         const forearms = shown.filter((tag) => tag.includes(`arm-fore-${side}`) || tag.includes(`arm-point-${side}`));
         expect(forearms.length, `frame ${state.frame}`).toBe(1);
         expect(forearms[0], `frame ${state.frame}`).toContain(`arm-${arm.hand}-${side}.webp`);
+        // The upper sleeve for both hands up; on a point the cuff alone comes from his shoulder, no scrap of fleece under it.
+        expect(shown.some((tag) => tag.includes(`arm-upper-${side}`)), `frame ${state.frame}`).toBe(arm.hand === 'fore');
       }
       expect(html.includes('plush-body.webp'), `frame ${state.frame}`).toBe(placePlush(state) !== null);
       expect(html).not.toMatch(/filter|blur|scale\(-|NaN|Infinity/);

@@ -127,11 +127,26 @@ export const ARM_SINK = 400;
  * sliding down and in goes behind its side, never past its edge to his waist or hem; and comes back up the same way.
  */
 export const ARM_DRIFT = {up: 105, point: 170} as const;
-/** How far an arm is raised (0..1) by the time its upper arm is out in its pose: it swings out no faster than that
+/** How far into its pose an arm is (0..1, a point paced by POINT_OUT) by the time its upper arm is out in its pose: it swings out no faster than that
  *  allows, at most 30 degrees a frame, while the arm is still low behind the coat. */
 export const ARM_POSED = 0.9;
 /** How far a pointing arm sinks behind the coat on its way down, in the bust's pixels (see ARM_SINK). */
 export const POINT_SINK = 330;
+/**
+ * How far into its pose an arm is (0..1) when it starts to fade in, and when it is whole: the frames in which its hand
+ * has come out from behind the coat's shoulder but its sleeve has not yet (and the same going down). Behind the coat
+ * and under the fade row it is whole all the same; it is faded only where it comes out.
+ */
+export const ARM_FADE: Record<ArmHand, readonly [number, number]> = {fore: [0.62, 0.95], point: [0.72, 0.92]};
+/** A point in the fleece of the pointing forearm's cuff (arm-point-L.webp, the left side's pixels): while it is behind
+ *  the coat and the hand is not, the arm is faded to half or less. */
+export const POINT_CUFF: Point = {x: 50, y: 108};
+/**
+ * A point's pace: by the time the engine's raise is POINT_OUT[0] of the way, the arm is POINT_OUT[1] into its pose,
+ * still behind the coat; the rest of the raise, more than half its frames, brings it out from behind his shoulder
+ * into the aim (and the fall the same in reverse).
+ */
+export const POINT_OUT = [0.25, 0.6] as const;
 
 /** How tall the plush is drawn, in px: about 40% of the doctor's height. */
 export const PLUSH_PX = 120;
@@ -290,8 +305,8 @@ function keepIn(m: Affine, ink: Outline, lane: CastState['lane'], ceiling: numbe
 /** How far a figure keeps inside its lane, in px: the engine's own margin. */
 const MARGIN = 4.5;
 
-/** An arm as drawn: its two pictures' placements, the upper arm's angle and the elbow's bend, how far it is raised, its opacity (always whole: an arm is hidden behind the coat or under the fade row, never faded), its ink and the palm's middle. */
-export type ArmPlacement = {upper: Affine; fore: Affine; hand: ArmHand; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point};
+/** An arm as drawn: its two pictures' placements, whether the upper sleeve shows (`sleeve`: for both hands up; on a point it would show only as a scrap of fleece under the cuff, the rest behind the coat, so the cuff alone comes from his shoulder), the upper arm's angle and the elbow's bend, how far it is raised, its opacity (whole but for the few frames it comes out from behind his shoulder or goes back: ARM_FADE), its ink and the palm's middle. */
+export type ArmPlacement = {upper: Affine; fore: Affine; hand: ArmHand; sleeve: boolean; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point};
 /** Which forearm shows: the open hand (both hands up) or the one held out toward what he points at. */
 export type ArmHand = 'fore' | 'point';
 /**
@@ -423,7 +438,7 @@ function armPlace(m: Affine, side: Side, t: ArmTurn): ArmPlacement | null {
   const elbow = apply(mul(translate(S.x, S.y), rotate(t.upper)), {x: 0, y: ARM.upper.length});
   const fore = mul(m, mul(translate(elbow.x, elbow.y), mul(rotate(t.upper + t.elbow), translate(-x(F, F.joint.x), -F.joint.y))));
   const ink = union(boxOfRect(upper, outline(U)), boxOfRect(fore, outline(F)));
-  return {upper, fore, hand: t.hand, angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: 1, ink, palm: apply(fore, {x: x(F, F.palm.x), y: F.palm.y})};
+  return {upper, fore, hand: t.hand, sleeve: t.hand === 'fore', angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: t.opacity, ink, palm: apply(fore, {x: x(F, F.palm.x), y: F.palm.y})};
 }
 
 /** The part of a box above the floor's cut: his arms are drawn in a layer that ends 2 px above the floor (Cast.tsx). */
@@ -446,7 +461,7 @@ const armInk = (m: Affine, side: Side, t: ArmTurn): Box | null => armPlace(m, si
  * hanging from it: never beside his waist or his coat's hem.
  */
 /** An arm's turn: how far it is raised, its angles, and which forearm shows. */
-export type ArmTurn = {amount: number; upper: number; elbow: number; hand: ArmHand; sink: number; drift: number};
+export type ArmTurn = {amount: number; upper: number; elbow: number; hand: ArmHand; sink: number; drift: number; opacity: number};
 export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, ArmTurn> {
   const d = state.doctor;
   const up = clamp(d.handsUp ?? 0, 0, 1.1);
@@ -473,6 +488,11 @@ export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, Ar
     const p = point[side];
     const amount = k * Math.max(up, p.amount);
     const w = up + p.amount > 0 ? up / (up + p.amount) : 1;
+    // How far into its pose the arm is (0..1, more as it overshoots). A point eases out of the engine's raise: it does
+    // its travel behind the coat early and comes out from behind the shoulder slowly, over five frames or so, settling
+    // into the aim; both hands up follow the raise as it is (they already turn near the most an arm may in a frame).
+    const into = (a: number): number => (a >= 1 ? a : w * a + (1 - w) * (a < POINT_OUT[0] ? (POINT_OUT[1] * a) / POINT_OUT[0] : POINT_OUT[1] + ((1 - POINT_OUT[1]) * (a - POINT_OUT[0])) / (1 - POINT_OUT[0])));
+    const q = into(amount);
     // The pose the arm holds: both hands up beside his head, the forearm upright; a point, the upper arm out from the
     // shoulder (`point.upper`) and the forearm on to the aim, bent at the elbow, never a straight bar. It keeps that
     // pose the whole way: going down the shoulder sinks behind the coat and slides in toward his middle, so the arm goes
@@ -481,14 +501,21 @@ export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, Ar
     // The forearm's direction (from straight down) is held from the first frame; the upper arm swings out from the
     // shoulder with the raise while the arm is still low behind the coat, and is in its pose by ARM_POSED.
     const fore = w * (A.up.upper + A.up.elbow) + (1 - w) * p.angle;
-    const upper = A.rest.upper + (w * A.up.upper + (1 - w) * pointUpper - A.rest.upper) * Math.min(1, amount / ARM_POSED);
+    const upper = A.rest.upper + (w * A.up.upper + (1 - w) * pointUpper - A.rest.upper) * Math.min(1, q / ARM_POSED);
     const elbow = fore - upper;
-    const low = 1 - Math.min(1, amount);
+    const low = 1 - Math.min(1, q);
     const sink = (w * ARM_SINK + (1 - w) * POINT_SINK) * low;
     // In toward his middle early in the fall (all the way by 45% of it), so the arm is over the coat before it
     // reaches the coat's side.
     const drift = (w * ARM_DRIFT.up + (1 - w) * ARM_DRIFT.point) * smooth(low / 0.45);
-    out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand: w >= 0.5 ? 'fore' : 'point', sink, drift};
+    // It fades in as it comes out from behind his shoulder and out as it goes back, over the two or three frames in
+    // which only the hand and the wrist are out (the sleeve's cuff still behind the coat), so a hand is never seen
+    // whole without its sleeve, nor pops in or out.
+    const hand: ArmHand = w >= 0.5 ? 'fore' : 'point';
+    const [q0, q1] = ARM_FADE[hand];
+    // (Read from the raise itself, not from an arm held lower to keep in the lane: that one is whole.)
+    const opacity = smooth((into(Math.max(up, p.amount)) - q0) / (q1 - q0));
+    out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand, sink, drift, opacity};
   }
   return out;
 }

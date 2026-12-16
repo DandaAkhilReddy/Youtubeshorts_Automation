@@ -6,7 +6,8 @@
  *
  * Every mouth patch is in the page at once and only the one the face asks for shows (none, for his own closed mouth),
  * so every picture has loaded by the first frame. His arms are drawn behind the bust, so a raised arm comes out from
- * behind the coat's shoulder (pose.ts keeps everything of it outside the coat above his armpits), and never below the floor he stands on; the forearm is the open hand or the pointing one. Nothing is mirrored, filtered or blurred.
+ * behind the coat's shoulder (pose.ts keeps everything of it outside the coat above his armpits), and never below the floor he stands on; the forearm is the open hand or the pointing one. Each arm is one layer, faded as one over the few
+ * frames it comes out from behind his shoulder or goes back (ARM_FADE). Nothing is mirrored, filtered or blurred.
  */
 import React from 'react';
 import {Img, staticFile} from 'remotion';
@@ -36,14 +37,16 @@ export const PhotoCast: React.FC<{state: CastState}> = ({state}) => {
       <div style={{position: 'absolute', left: 0, top: 0, width: state.lane.x + state.lane.width, height: Math.round(state.floor - 2), overflow: 'hidden', clipPath: cut}}>
         {(['L', 'R'] as const).map((side) => {
           const arm = doctor.arms[side];
+          // The arm's pictures in one layer, faded as one (where they overlap, the sleeve never shows through the cuff); the
+          // upper sleeve only where pose.ts shows it.
           return arm ? (
-            <React.Fragment key={side}>
-              <Img src={staticFile(`cast/photo/arm-upper-${side}.webp`)} width={ARM.upper.w} height={ARM.upper.h} style={{...at(arm.upper, arm.opacity), width: ARM.upper.w, height: ARM.upper.h}} />
+            <div key={side} style={{position: 'absolute', left: 0, top: 0, opacity: arm.opacity}}>
+              <Img src={staticFile(`cast/photo/arm-upper-${side}.webp`)} width={ARM.upper.w} height={ARM.upper.h} style={{...at(arm.upper, arm.sleeve ? 1 : 0), width: ARM.upper.w, height: ARM.upper.h}} />
               {/* Both forearms are in the page, so either has loaded when it shows; only the one the arm asks for does. */}
               {(['fore', 'point'] as const).map((hand) => (
-                <Img key={hand} src={staticFile(`cast/photo/arm-${hand}-${side}.webp`)} width={ARM[hand].w} height={ARM[hand].h} style={{...at(arm.fore, hand === arm.hand ? arm.opacity : 0), width: ARM[hand].w, height: ARM[hand].h}} />
+                <Img key={hand} src={staticFile(`cast/photo/arm-${hand}-${side}.webp`)} width={ARM[hand].w} height={ARM[hand].h} style={{...at(arm.fore, hand === arm.hand ? 1 : 0), width: ARM[hand].w, height: ARM[hand].h}} />
               ))}
-            </React.Fragment>
+            </div>
           ) : null;
         })}
       </div>
