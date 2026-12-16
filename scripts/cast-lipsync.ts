@@ -28,6 +28,7 @@ import {resolveStoryboard} from '../src/core/resolve';
 import {storyboardV2Schema} from '../src/core/storyboard';
 import type {VoiceTiming} from '../src/core/timing';
 import {brandFor, loadConfig} from '../src/pipeline/config';
+import {episodeOf} from '../src/pipeline/topics';
 import {castDesign} from '../src/video/cast';
 import {actingFor, castAt} from '../src/video/cast/engine';
 import {encodeLevels, levelsOf, mouthAt, mouthFrame} from '../src/video/cast/lipsync';
@@ -56,7 +57,8 @@ if (!voice) {
   process.exit(2);
 }
 const levels = levelsOf(voice, SAMPLE_RATE, FPS);
-const props = {...resolveStoryboard(storyboard, saved.timing, {brand, episode: null}), speechLevels: encodeLevels(levels)};
+// The episode as `produce` gives it, so that stills are drawn as the video is (its episode badge included).
+const props = {...resolveStoryboard(storyboard, saved.timing, {brand, episode: episodeOf(topic, 'short3')}), speechLevels: encodeLevels(levels)};
 const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
 const design = castDesign(brand.cast.design);
 const acting = actingFor(plan, design.rig);

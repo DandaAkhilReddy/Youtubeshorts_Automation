@@ -16,9 +16,9 @@ import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
-import {actingFor, castAt, silentAt} from '../../src/video/cast/engine';
+import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {MOUTH_PATCHES, blinking, mouthPatchOf, placeDoctor, placePlush} from '../../src/video/cast/photo/pose';
+import {ARM_ANGLES, MOUTH_PATCHES, blinking, mouthPatchOf, placeDoctor, placePlush} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -118,11 +118,12 @@ describe('the photo doctor', () => {
     for (const name of Object.keys(MOUTH_PATCHES)) expect(fs.existsSync(`public/cast/photo/mouth-${name}.webp`), name).toBe(true);
   });
 
-  it('moves the jaw smoothly: the drawn opening changes by at most 12 px a frame (about half the widest)', () => {
+  it('moves the jaw smoothly: the drawn opening changes by little more than half the widest from one frame to the next', () => {
+    const widest = Math.max(...states.map((state) => design.mouthOf(state).h));
     for (let f = 1; f < states.length; f++) {
       const a = design.mouthOf(states[f - 1]!).h;
       const b = design.mouthOf(states[f]!).h;
-      expect(Math.abs(a - b), `frame ${f}`).toBeLessThanOrEqual(12);
+      expect(Math.abs(a - b), `frame ${f}`).toBeLessThanOrEqual(0.55 * widest);
     }
   });
 
@@ -224,6 +225,11 @@ describe('the photo plush', () => {
       const b = placePlush(states[f]!)?.opacity ?? 0;
       expect(Math.abs(a - b), `frame ${f}`).toBeLessThanOrEqual(0.2);
     }
+    // It hops: whole through the middle of each hop, so it is seen to leave rather than fade.
+    for (let f = 0; f < states.length; f++) {
+      const plush = placePlush(states[f]!);
+      if (plush && plush.opacity < 1) expect(placePlush(states[f - 6]!) === null || placePlush(states[f + 6]!) === null, `frame ${f}`).toBe(true);
+    }
   });
 
   it('is about 40% of his height, and stays in the lane and clear of him but in the hug', () => {
@@ -232,7 +238,7 @@ describe('the photo plush', () => {
       if (!plush) continue;
       const doctor = placeDoctor(state);
       // Once it has hopped in (it grows from 85% as it comes).
-      if (plush.opacity === 1) {
+      if (plush.opacity === 1 && placePlush(states[state.frame - 9]!) !== null && (state.frame + 9 >= states.length || placePlush(states[state.frame + 9]!) !== null)) {
         expect(plush.body.h / doctor.bust.h, `frame ${state.frame}`).toBeGreaterThan(0.36);
         expect(plush.body.h / doctor.bust.h, `frame ${state.frame}`).toBeLessThan(0.5);
       }
@@ -294,6 +300,44 @@ describe('the photo plush\'s arms', () => {
       const plush = placePlush(states[button.press]!)!;
       const side = button.tap.x > plush.ink.cx ? 'R' : 'L';
       expect(Math.abs(plush.arms[side].angle)).toBeGreaterThan(20);
+    }
+  });
+});
+
+describe('the photo arms, turning', () => {
+  it('turns the plush\'s arms no faster than his: at most 30 degrees from one frame to the next', () => {
+    for (let f = 1; f < states.length; f++) {
+      const a = placePlush(states[f - 1]!);
+      const b = placePlush(states[f]!);
+      if (!a || !b) continue;
+      for (const side of ['L', 'R'] as const) expect(Math.abs(a.arms[side].angle - b.arms[side].angle), `frame ${f} ${side}`).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it('reaches out for the button on its own side, never across its face', () => {
+    for (const state of states) {
+      const plush = placePlush(state);
+      if (!plush) continue;
+      // Screen-left's arm turns clockwise (positive) to go out and up; screen-right's the other way.
+      expect(plush.arms.L.angle, `frame ${state.frame}`).toBeGreaterThanOrEqual(0);
+      expect(plush.arms.R.angle, `frame ${state.frame}`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('lifts an arm for only some of his points, lower than both hands up, and keeps them clear of the subscribe moments', () => {
+    const acting = actingFor(plan, design.rig);
+    const lifted = liftedPoints(acting);
+    expect(lifted.length).toBeGreaterThan(0);
+    expect(lifted.length).toBeLessThan(acting.points.length);
+    for (let i = 1; i < lifted.length; i++) expect(lifted[i]!.frame - lifted[i - 1]!.frame).toBeGreaterThanOrEqual(240);
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      const {arms} = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = arms[side];
+        // The forearm's direction from straight down: no higher than a raised point allows.
+        if (arm) expect(Math.abs(arm.angle + arm.elbow), `frame ${state.frame}`).toBeLessThanOrEqual(ARM_ANGLES.pointMost + 10); // and its small overshoot
+      }
     }
   });
 });

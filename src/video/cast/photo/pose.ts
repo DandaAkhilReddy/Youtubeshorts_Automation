@@ -5,7 +5,7 @@
  *
  * The pictures (public/cast/photo) are photographs: the doctor a bust 597 x 748 px (doctor.webp), its bottom edge
  * fading out, with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
- * tools/cast/mouths.py: four shapes at six openings each, lips pressed, lower lip to the teeth) and the blink
+ * tools/cast/mouths.py: four shapes at six openings each, lips pressed, the lower lip drawn in for f and v) and the blink
  * (eyes-blink.webp); his arms (arm-L.webp, arm-R.webp, tools/cast/arms.py), a fleece sleeve with a small hand, drawn
  * behind the bust and turned at its shoulders. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
  * (plush-arm-L.webp, plush-arm-R.webp, tools/cast/plush_arms.py) at the same size, the arms turned at its shoulders.
@@ -68,8 +68,8 @@ export const MOUTH_NAMES = Object.keys(MOUTH_PATCHES) as MouthPatch[];
 export const ARM = {
   w: 110,
   joint: {x: 55, y: 22},
-  upper: {h: 180, length: 118, outline: [[0, 20, 14, 97], [20, 40, 14, 97], [40, 60, 15, 96], [60, 80, 16, 95], [80, 100, 17, 94], [100, 120, 19, 93], [120, 140, 20, 91], [140, 160, 21, 90], [160, 180, 27, 84]]},
-  fore: {h: 202, length: 104, outline: [[0, 20, 21, 90], [20, 40, 21, 90], [40, 60, 22, 89], [60, 80, 23, 88], [80, 100, 24, 87], [100, 120, 23, 88], [120, 140, 23, 88], [140, 160, 23, 80], [160, 180, 23, 80], [180, 200, 25, 83], [200, 202, 26, 84]]},
+  upper: {h: 180, length: 118, outline: [[0, 20, 14, 97], [20, 40, 14, 97], [40, 60, 15, 96], [60, 80, 16, 94], [80, 100, 17, 93], [100, 120, 19, 93], [120, 140, 20, 91], [140, 160, 21, 90], [160, 180, 27, 84]]},
+  fore: {h: 202, length: 104, outline: [[0, 20, 21, 90], [20, 40, 21, 90], [40, 60, 22, 89], [60, 80, 23, 88], [80, 100, 23, 87], [100, 120, 23, 88], [120, 140, 23, 88], [140, 160, 23, 80], [160, 180, 23, 80], [180, 200, 25, 83], [200, 202, 26, 84]]},
   palm: {x: 55, y: 158.9},
 } as const;
 /** Where each arm turns, in the bust's pixels: inside the coat, under the shoulder's line, so a raised arm comes out from behind it. */
@@ -78,15 +78,18 @@ export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 452}, R: {x: 486, 
  * The arms' angles, in degrees (clockwise for screen-left's arm, the picture hanging down at 0; the other way for
  * screen-right's): the upper arm's from straight down, the elbow's bend from straight. At rest down and a little in,
  * hidden behind the coat; both hands up beside his head (the upper arms out and a little up, the forearms upright);
- * a point lifts the arm toward what it points at, nearly straight, no lower than `pointLeast` and no higher than
- * `pointMost` from straight down.
+ * a point lifts the arm toward what it points at, no lower than `pointLeast` and no higher than `pointMost` from
+ * straight down: the upper arm out to `point.upper` at most, the forearm on to the aim. Lower than both hands up, so
+ * that stays the big gesture.
  */
-export const ARM_ANGLES = {rest: {upper: 12, elbow: 0}, up: {upper: 112, elbow: 66}, point: {elbow: 10}, pointLeast: 60, pointMost: 150} as const;
+export const ARM_ANGLES = {rest: {upper: 12, elbow: 0}, up: {upper: 112, elbow: 66}, point: {upper: 80, elbow: 10}, pointLeast: 50, pointMost: 112} as const;
 
 /** How tall the plush is drawn, in px: about 40% of the doctor's height. */
 export const PLUSH_PX = 120;
-/** Frames the plush takes to hop in, and to hop out. */
+/** Frames the plush takes to hop in, and to hop out; and the frames at the hop's ends over which it fades in or out
+ *  (it is drawn whole through the rest of the hop, so it hops rather than fades). */
 export const PLUSH_IN = 9;
+const PLUSH_FADE = 5.5;
 
 /**
  * The measures the engine plans with, in rig units at the engine's scale (DOCTOR_HEIGHT / height), which is the scale
@@ -134,7 +137,7 @@ const DEG = Math.PI / 180;
 
 /**
  * The mouth patch a face shows, or null for the bust's own closed mouth (at rest, and a closed smile). The shape comes
- * from the lip sync's viseme and shape: lips pressed for m, b and p, the lower lip to the teeth for f and v, the wide
+ * from the lip sync's viseme and shape: lips pressed for m, b and p, the lower lip drawn in for f and v, the wide
  * "ah", the half-open "eh", the rounded "oo" and "w", the spread "ee"; the level from the eased opening, through the
  * jaw's curve, to the nearest of its six.
  */
@@ -362,7 +365,7 @@ function armPlace(m: Affine, side: Side, t: {amount: number; upper: number; elbo
   const fore = mul(m, mul(translate(elbow.x, elbow.y), mul(rotate(t.upper + t.elbow), translate(-J.x, -J.y))));
   const outline = (o: Outline): Outline => (side === 'L' ? o : o.map(([y0, y1, x0, x1]) => [y0, y1, ARM.w - x1, ARM.w - x0] as const));
   const ink = union(boxOfRect(upper, outline(ARM.upper.outline)), boxOfRect(fore, outline(ARM.fore.outline)));
-  return {upper, fore, angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: smooth(t.amount / 0.08), ink, palm: apply(fore, ARM.palm)};
+  return {upper, fore, angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: 1, ink, palm: apply(fore, ARM.palm)};
 }
 
 /** The ink an arm reaches on a bust placed with `m`, or null at rest. */
@@ -400,11 +403,12 @@ export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, {a
     const p = point[side];
     const amount = k * Math.max(up, p.amount);
     const w = up + p.amount > 0 ? up / (up + p.amount) : 1;
-    const goalUpper = w * A.up.upper + (1 - w) * p.angle;
-    const goalElbow = A.point.elbow;
+    const pointUpper = Math.min(p.angle, A.point.upper);
+    const goalUpper = w * A.up.upper + (1 - w) * pointUpper;
+    const goalElbow = Math.max(A.point.elbow, p.angle - pointUpper);
     const upper = A.rest.upper + (goalUpper - A.rest.upper) * amount;
     // Hands up: the forearm stands upright all the way, the hand rising from behind his shoulder as the elbow swings
-    // out (a straight arm swung up would sweep far out to the side). A point: the arm nearly straight.
+    // out (a straight arm swung up would sweep far out to the side). A point: the forearm bends on toward the aim.
     const upright = A.up.upper + A.up.elbow - upper;
     const elbow = w * upright + (1 - w) * goalElbow * amount;
     out[side] = {amount, upper: sign * upper, elbow: sign * elbow};
@@ -422,6 +426,10 @@ const PRESS_MOVE = 7;
 const PRESS_HOLD = 5;
 /** How far into the press the plush is, 0..1, `d` frames from the press frame. */
 const pressOf = (d: number): number => (d < 0 ? smooth((d + PRESS_MOVE) / PRESS_MOVE) : d <= PRESS_HOLD ? 1 : 1 - smooth((d - PRESS_HOLD) / PRESS_MOVE));
+/** The reaching arm's share of the press, `d` frames from the press frame: it starts out before the hop and comes back
+ *  after it, over REACH_MOVE frames each way, so that it turns no faster than his own arms. */
+const REACH_MOVE = 11;
+const armReachOf = (d: number): number => (d < 0 ? smooth((d + REACH_MOVE) / REACH_MOVE) : d <= PRESS_HOLD ? 1 : 1 - smooth((d - PRESS_HOLD) / REACH_MOVE));
 
 /**
  * The plush's arms (plush-arm-L.webp, plush-arm-R.webp, the picture's size): the shoulder each turns about, and the
@@ -445,23 +453,36 @@ export const PLUSH_ARMS_UP = 140;
 /** The plush as drawn: its placement, opacity, ink (arms included), its body's ink alone, why it is there, and its arms. */
 export type PlushPlacement = {m: Affine; opacity: number; ink: Box; body: Box; why: 'subscribe' | 'recap' | 'outro'; arms: Record<Side, {angle: number; m: Affine}>};
 
+/** How far past the button's near end, into the button, the reaching mitt aims, in px; and the angles (from hanging
+ *  down, outward) the reaching arm keeps between, so that it reaches out to the button and never across its own face. */
+const REACH_INTO = 60;
+const REACH_LEAST = 45;
+const REACH_MOST = 150;
+
 /**
  * The plush's arm angles: both up while he asks the viewer to subscribe (with his hands, `handsUp`), and on the press
- * the arm on the button's side reaching for the button's near end (`reach` 0..1, toward `tap`).
+ * the arm on the button's side reaching out for the button (`reach` 0..1, toward `tap`). The reach is a blend from the
+ * raised (or hanging) arm to the reaching one, both on the arm's own side, outward: it turns as smoothly as `handsUp`
+ * and the press ease, never swinging over its head or in front of its face.
  */
 function plushArms(state: CastState, m: Affine, reach: number, tap: Point | null, out: number): Record<Side, {angle: number; m: Affine}> {
   const up = clamp(state.doctor.handsUp ?? 0, 0, 1.1);
   const arms = {} as Record<Side, {angle: number; m: Affine}>;
   for (const side of ['L', 'R'] as const) {
     const A = PLUSH_ARMS[side];
-    let angle = (side === 'L' ? 1 : -1) * PLUSH_ARMS_UP * up;
+    const sign = side === 'L' ? 1 : -1;
+    let angle = sign * PLUSH_ARMS_UP * up;
     if (tap && reach > 0 && (side === 'R') === out > 0) {
-      // Turned so that the mitt lies on the line from the shoulder to the button's near end.
+      // Turned so that the mitt lies on the line from the shoulder to a point inside the button, past its near end.
       const s = apply(m, A.shoulder);
       const r = apply(m, A.mitt);
-      let want = (Math.atan2(tap.y - s.y, tap.x - s.x) - Math.atan2(r.y - s.y, r.x - s.x)) / DEG;
-      want = ((want + 540) % 360) - 180;
-      angle = Math.abs(want * reach) > Math.abs(angle) ? want * reach : angle;
+      const aim = {x: tap.x + out * REACH_INTO, y: tap.y};
+      let want = (Math.atan2(aim.y - s.y, aim.x - s.x) - Math.atan2(r.y - s.y, r.x - s.x)) / DEG;
+      // On the arm's own side: 0 hanging down, 90 straight out, 180 straight up, read from -90 (across its body) so that
+      // an aim straight up never flips to the other side.
+      const turned = ((((sign * want + 90) % 360) + 360) % 360) - 90;
+      const outward = clamp(turned, REACH_LEAST, REACH_MOST);
+      angle += (sign * outward - angle) * clamp01(reach);
     }
     const at = mul(m, mul(translate(A.shoulder.x, A.shoulder.y), mul(rotate(angle), translate(-A.shoulder.x, -A.shoulder.y))));
     arms[side] = {angle, m: at};
@@ -509,11 +530,13 @@ export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoct
     const t = prop.frame;
     const n = prop.durationInFrames;
     const vis = Math.min(smooth(t / PLUSH_IN), smooth((n - 1 - t) / PLUSH_IN));
+    // It hops: drawn whole through the hop, fading only over its first and last few frames.
+    const opacity = Math.min(1, t / PLUSH_FADE, (n - 1 - t) / PLUSH_FADE);
     // The button's side of him: it stands between him and the button's near end, a little clear of it.
     const out = prop.bell === 'left' ? -1 : 1;
     const rest = prop.tap.x - out * (half + PLUSH_ROOM);
     // The hop in and the hop out: a small arc as it comes and goes.
-    const arc = 16 * Math.sin(Math.PI * clamp01(1 - vis));
+    const arc = 26 * Math.sin(Math.PI * clamp01(1 - vis));
     // The press: it hops up toward the button, leans into it and pushes the button's near end with its head and
     // shoulder, holds the push a few frames so the eye sees it land, drops back and squashes as it lands. The pushed
     // pose is solved on the picture: the near side of its head goes PRESS_INTO px past the button's near end, its top
@@ -527,20 +550,21 @@ export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoct
     const lift = Math.max(0, crown.y - (prop.tap.y - 8));
     const land = t >= prop.press + PRESS_HOLD + PRESS_MOVE && t < prop.press + PRESS_HOLD + PRESS_MOVE + 6 ? 0.06 * Math.sin((Math.PI * (t - prop.press - PRESS_HOLD - PRESS_MOVE)) / 6) : 0;
     const m = sit(rest + dx * hop, arc + lift * hop, lean * hop, 0.85 + 0.15 * vis, land);
-    return vis > 0.001 ? result(m, vis, 'subscribe', hop, prop.tap, out) : null;
+    return vis > 0.001 && opacity > 0.001 ? result(m, clamp01(opacity), 'subscribe', armReachOf(t - prop.press), prop.tap, out) : null;
   }
   const scene = state.scene;
   if (!scene || (scene.role !== 'recap' && scene.role !== 'outro')) return null;
   const t = scene.frame;
   const n = scene.durationInFrames;
   const vis = scene.role === 'recap' ? Math.min(smooth(t / PLUSH_IN), smooth((n - 1 - t) / PLUSH_IN)) : smooth(t / PLUSH_IN);
-  if (vis <= 0.001) return null;
+  const opacity = scene.role === 'recap' ? Math.min(1, t / PLUSH_FADE, (n - 1 - t) / PLUSH_FADE) : Math.min(1, t / PLUSH_FADE);
+  if (vis <= 0.001 || opacity <= 0.001) return null;
   const arc = 16 * Math.sin(Math.PI * clamp01(1 - vis));
   // It leans in toward him in the hug, and in the outro waves by rocking from side to side after it has settled.
   const hug = state.order === 'hug' ? 4 : 0;
   const wave = scene.role === 'outro' ? 5 * Math.sin((2 * Math.PI * f) / 18) * smooth((t - 24) / 10) : 0;
   const m = sit(besideX, arc, clamp(state.plush.rot, -3, 3) + hug + wave, 0.85 + 0.15 * vis, clamp(state.plush.squash, 0, 0.08));
-  return result(m, vis, scene.role);
+  return result(m, clamp01(opacity), scene.role);
 }
 
 /** A box of no size at a point: what a figure that is not drawn reaches. */

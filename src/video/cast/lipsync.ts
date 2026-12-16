@@ -428,6 +428,11 @@ const SOUNDING_DB = -45;
  */
 const SHUT_DB = -50;
 const SHUT_FRAMES = 2;
+/** How far, in frames, a closure may move to land where the voice dips; how deep the dip must be, in dB under the
+ *  loudest frame around it; and how many dB a frame of distance costs when choosing between dips. */
+const CLOSURE_REACH = 3;
+const CLOSURE_DIP_DB = 4;
+const CLOSURE_DB_PER_FRAME = 1.5;
 /** Seconds after a phrase's estimated end in which a still-sounding voice keeps the mouth open. */
 const TAIL = 0.35;
 /** Seconds between two words said in one go, where the mouth narrows (the alignment's usual space is 0.08 s). */
@@ -446,7 +451,15 @@ function thin(units: Syllable[], n: number): Syllable[] {
   return out;
 }
 
-type Plan = {segments: Segment[]; keys: Key[]; phrases: Array<{first: number; last: number; from: number; to: number}>; stress: Map<number, number>};
+type Plan = {
+  segments: Segment[];
+  keys: Key[];
+  phrases: Array<{first: number; last: number; from: number; to: number}>;
+  stress: Map<number, number>;
+  /** Every m, b and p the lips close for, in seconds of the take: each word's own, at its place among the word's
+   *  syllables (also those a word said too fast drops from its shapes). */
+  closures: Array<{t: number; word: number}>;
+};
 
 /** Lays the words out as stretches the mouth holds, and the openings it passes through, in seconds of the take. */
 function layOut(words: readonly SpokenWord[], o: Required<Omit<LipSyncOptions, 'pauses'>>): Plan {
@@ -454,6 +467,7 @@ function layOut(words: readonly SpokenWord[], o: Required<Omit<LipSyncOptions, '
   const keys: Key[] = [];
   const phrases: Plan['phrases'] = [];
   const stressOnset = new Map<number, number>();
+  const closures: Plan['closures'] = [];
   const joined = (i: number): boolean => {
     const w = words[i]!;
     const next = words[i + 1];
@@ -479,6 +493,16 @@ function layOut(words: readonly SpokenWord[], o: Required<Omit<LipSyncOptions, '
       if (next && o.stretch && e - s < SHORTEST_WORD) e = Math.max(e, Math.min(next.start - 0.02, s + SHORTEST_WORD));
       let units = syllablesOf(w.text);
       if (!units.length) units = [syl('EH')];
+      // where the lips close in the word, before any syllable is dropped: an onset at its syllable's start, a coda at
+      // its end (one closure where a coda meets the next onset), over the word's own span as the take times it (not
+      // the span it is stretched to), the last coda at the phrase's end at the latest
+      const own = Math.max(w.spokenEnd, s + 1e-3);
+      for (let k = 0; k < units.length; k++) {
+        const u = units[k]!;
+        const at = (share: number): number => Math.min(ph.to, s + share * (own - s));
+        if (u.onset === 'MBP' && !(k > 0 && units[k - 1]!.coda === 'MBP')) closures.push({t: Math.max(ph.from, at(k / units.length)), word: i});
+        if (u.coda === 'MBP') closures.push({t: at((k + 1) / units.length), word: i});
+      }
       units = thin(units, Math.max(1, Math.floor((e - s) * o.maxRate + 0.2)));
       const d = (e - s) / units.length;
       const stress = Math.min(1, Math.max(0.7, d / 0.2));
@@ -550,7 +574,8 @@ function layOut(words: readonly SpokenWord[], o: Required<Omit<LipSyncOptions, '
     segments.push({from: phrases[p]!.to, to: phrases[p + 1]!.from, kind: 'rest', viseme: 'rest', word: -1, amp: 0});
   }
   keys.sort((x, y) => x.t - y.t || x.v - y.v);
-  return {segments, keys, phrases, stress: stressOnset};
+  closures.sort((x, y) => x.t - y.t);
+  return {segments, keys, phrases, stress: stressOnset, closures};
 }
 
 // ------------------------------------------------------------------------------------------------ frames
@@ -726,6 +751,40 @@ export function planMouth(words: readonly TimedWord[], options: LipSyncOptions =
     }
   }
 
+  // Every m, b and p closes the lips, if only for the fewest frames a shape is held: the frame of its closure is
+  // closed. With the take's loudness the closure lands where the voice dips (a stop's silence, an m's quieter hum)
+  // within CLOSURE_REACH frames of where the word's timing puts it, the nearer dip preferred; without a dip there,
+  // or without the loudness, it stays where the timing puts it.
+  const closed = new Uint8Array(frames);
+  let lastClosed = -Infinity;
+  for (const c of plan.closures) {
+    const fc = frameAt(c.t) - from;
+    let g = Math.round(fc);
+    if (levels) {
+      const ahead = Math.round(lead);
+      const at = (i: number): number => (i >= 0 && i < levels.length && Number.isFinite(levels[i]!) ? levels[i]! : -120);
+      const lo = Math.max(0, Math.floor(fc) - CLOSURE_REACH);
+      const hi = Math.min(frames - 1, Math.ceil(fc) + CLOSURE_REACH);
+      let top = -Infinity;
+      for (let h = lo; h <= hi; h++) top = Math.max(top, at(h + from + ahead));
+      let best = Infinity;
+      for (let h = lo; h <= hi; h++) {
+        const db = at(h + from + ahead);
+        const dip = db <= at(h - 1 + from + ahead) && db <= at(h + 1 + from + ahead) && top - db >= CLOSURE_DIP_DB;
+        if (!dip) continue;
+        const score = db + CLOSURE_DB_PER_FRAME * Math.abs(h - fc);
+        if (score < best) [best, g] = [score, h];
+      }
+    }
+    // two on the same frame are one; two a few frames apart close the lips through both
+    if (g < 0 || g >= frames || g === lastClosed) continue;
+    closed[g] = 1;
+    lastClosed = g;
+    kind[g] = PRIORITY.closure;
+    vis[g] = VISEME_INDEX.MBP;
+    if (word[g]! < 0) word[g] = c.word;
+  }
+
   // the jaw: an opening is lifted toward wide (0.3 shows as about 0.44, 0.45 as about 0.6), so that every syllable
   // reads on a phone; nothing that was shut opens, and the order of openings is kept
   for (let f = 0; f < frames; f++) want[f] = jaw(want[f]!);
@@ -749,7 +808,7 @@ export function planMouth(words: readonly TimedWord[], options: LipSyncOptions =
       else if (kd === PRIORITY.fv) c = s === 0 ? 0.6 : s === target ? 0 : 1;
       else if (kd === PRIORITY.link) c = s === 0 ? 0.3 + 2 * w + 2 * sounding[f]! : 0.5 * UNLIKE[target]![s]!;
       else c = s === 0 ? 0.4 + 3 * w + 2 * sounding[f]! : UNLIKE[target]![s]!;
-      if (s !== 0) c += 3 * q + (shut[f] ? 100 : 0);
+      if (s !== 0) c += 3 * q + (shut[f] ? 100 : 0) + (closed[f] ? 40 : 0);
       cost[f * S + s] = c;
     }
   }

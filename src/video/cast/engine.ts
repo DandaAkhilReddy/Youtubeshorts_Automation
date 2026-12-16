@@ -378,6 +378,7 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
   // button stands: the plush presses it, his hands stay for the ask.
   // Faded out over the ten frames before a button comes and back in over the ten after it goes.
   const gate = Math.min(1, ...acting.buttons.map((entry) => clamp01((f < entry.from ? entry.from - f : f >= entry.to ? f - entry.to + 1 : 0) / 10)));
+  const lifted = liftedPoints(acting);
   const liftOf = (side: Side): {amount: number; aim: Point | null} => {
     if (gate <= 0) return {amount: 0, aim: null};
     const at = {x, y: pelvis.y};
@@ -388,7 +389,7 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
     for (let k = -5; k <= 5; k++) {
       const w = 6 - Math.abs(k);
       const a = armAt(acting.arms[side], f + k, side, at, rig, D, g.clear[side]);
-      const pointing = a.shape === 'point' && a.aim !== null;
+      const pointing = a.shape === 'point' && a.aim !== null && lifted.some((p) => f + k >= p.frame - LIFT_SPAN && f + k <= p.drop + LIFT_SPAN);
       sum += w * (pointing ? clamp(a.unroll, 0, 1.1) : 0);
       weights += w;
       if (pointing && Math.abs(k) < nearest) {
@@ -602,6 +603,28 @@ export const yawOf = (state: CastState): number => state.doctor.facing + state.d
 
 /** For the tests: the angle between two directions, in degrees. */
 export const degreesBetween = (a: Point, b: Point): number => Math.abs(angleDelta((Math.atan2(a.x, a.y) * 180) / Math.PI, (Math.atan2(b.x, b.y) * 180) / Math.PI));
+
+/** Frames around a point's strike and drop that belong to it, for a design that lifts a whole arm. */
+const LIFT_SPAN = 14;
+/** The fewest frames between the strikes of two points a whole arm lifts for, and how far from both hands going up. */
+const LIFT_EVERY = 240;
+const LIFT_CLEAR = 75;
+
+/**
+ * The points a design that lifts a whole arm lifts it for: no more than one every eight seconds, and none near the
+ * moments both hands go up, so a lifted arm stays an accent and both hands up for "subscribe" stays the big gesture.
+ * The others are drawn by the bust's lean alone. Pure: the same points at every frame.
+ */
+export function liftedPoints(acting: Pick<ActingPlan, 'points' | 'handsUp'>): ActingPlan['points'] {
+  const out: ActingPlan['points'] = [];
+  for (const point of acting.points) {
+    const last = out[out.length - 1];
+    if (last && point.frame - last.frame < LIFT_EVERY) continue;
+    if (acting.handsUp.some((w) => point.drop + LIFT_SPAN > w.from - LIFT_CLEAR && point.frame - LIFT_SPAN < w.to + LIFT_CLEAR)) continue;
+    out.push(point);
+  }
+  return out;
+}
 
 /**
  * How far both hands are up at a frame (`ActingPlan.handsUp`): 0 down, 1 up, a little over 1 just after they arrive

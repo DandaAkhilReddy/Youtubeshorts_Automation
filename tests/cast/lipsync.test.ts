@@ -348,6 +348,24 @@ describe('planMouth and mouthAt', () => {
     expect(track.slice(a, b + 1).some((mouth) => mouth.shape !== 'closed')).toBe(true);
   });
 
+  it('closes the lips in every word with an m, b or p, also one the take squeezes into a few frames', () => {
+    for (const [mode, track] of MODES) {
+      const frames = framesOf(track);
+      for (const w of track.words) {
+        if (!syllablesOf(w.text).some((u) => u.onset === 'MBP' || u.coda === 'MBP')) continue;
+        const a = mouthFrame(track, w.start);
+        const b = mouthFrame(track, w.spokenEnd);
+        const closed = frames.slice(Math.max(0, a - 2), b + 3).some((m) => m.shape === 'closed' && m.viseme === 'MBP');
+        expect(closed, `${mode}: "${w.text}" frames ${a}..${b}`).toBe(true);
+      }
+    }
+    // "Subscribe" said in a tenth of a second, inside a phrase: its b still closes the lips.
+    const squeezed = planMouth([{text: 'Please', start: 1, end: 1.3}, {text: 'Subscribe', start: 1.35, end: 1.45}, {text: 'today.', start: 1.5, end: 1.9}]);
+    const said = framesOf(squeezed, 80);
+    const [a, b] = [mouthFrame(squeezed, 1.35), mouthFrame(squeezed, 1.45)];
+    expect(said.slice(a - 2, b + 3).some((m) => m.shape === 'closed' && m.viseme === 'MBP')).toBe(true);
+  });
+
   it('names the word being said, and the phrases with their questions', () => {
     const frames = framesOf(fromWords);
     const said = new Set(frames.map((m) => m.word).filter((w): w is number => w !== null));

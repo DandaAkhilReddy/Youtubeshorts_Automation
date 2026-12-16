@@ -40,9 +40,10 @@ def fleece(portrait):
     q = np.asarray(Image.open(portrait).convert("RGB")).astype(np.float64)
     patch = q[470:640, 110:250]  # the coat's collar on his right: bright fleece, no stethoscope
     low = np.stack([gaussian_filter(patch[..., c], 3.5) for c in range(3)], -1)
-    detail = np.clip(patch / np.maximum(low, 1), 0.8, 1.2)
-    detail = 1 + 0.9 * (detail - 1)
-    colour = np.array([236, 214, 220], np.float64)  # the coat's lit pink-white
+    detail = np.clip(patch / np.maximum(low, 1), 0.7, 1.3)
+    # The loops a little stronger than in the coat: the sleeve is drawn smaller than the fleece it was taken from.
+    detail = 1 + 1.6 * (detail - 1)
+    colour = np.median(low.reshape(-1, 3), 0)  # the coat's own lit colour
     return detail, colour
 
 
@@ -119,20 +120,23 @@ def hand_picture(portrait):
     # Skin: the muzzle's colour and wrinkles, darker and greyer toward the fingertips, the palm's middle lighter.
     th, tw, _ = wrinkle.shape
     tex = np.stack([map_coordinates(wrinkle[..., c], [(yy / S * 1.6) % (th - 1), (xx / S * 2.6) % (tw - 1)], order=1) for c in range(3)], -1)
-    pink = np.array([196, 142, 136], np.float64)
-    grey = np.array([118, 96, 98], np.float64)
+    # His own skin's colour (the muzzle's, a shade darker), the fingers only a little greyer: no dark tips.
+    pink = np.median(skin.reshape(-1, 3), 0) * 0.82
+    grey = pink * np.array([0.82, 0.8, 0.84])
     tipness = smoothstep(36, 10, yy / S)
-    base = pink * (1 - 0.65 * tipness[..., None]) + grey * 0.65 * tipness[..., None]
+    base = pink * (1 - 0.4 * tipness[..., None]) + grey * 0.4 * tipness[..., None]
     palm = np.exp(-(((xx / S - 19) / 10) ** 2 + ((yy / S - 50) / 9) ** 2))
     shade = 0.78 + 0.22 * palm + 0.08 * smoothstep(10, 30, xx / S)
     # Creases between the fingers and the palm, and an edge shadow so the shape reads small.
     edge = np.clip(1 - (gaussian_filter(mask, 2.2 * S / 4) - 0.5) * 2.2, 0, 1)
     rgb = base * tex * shade[..., None] * (1 - 0.35 * edge[..., None])
     crease = np.exp(-(((yy / S - 39 - 0.08 * (xx / S - 20) ** 2 / 4) / 0.9) ** 2)) * (xx / S > 7) * (xx / S < 32)
-    rgb *= 1 - 0.12 * crease[..., None]
-    # The wrist's fur at the bottom, under the cuff.
+    rgb *= 1 - 0.06 * crease[..., None]
+    # The back of the hand's fur shows round its edge, and the wrist's under the cuff: his own grey-brown fur.
     fur = np.array([120, 104, 96], np.float64)
-    wrist = smoothstep(62, 70, yy / S)[..., None]
+    rim = np.clip(edge * 1.4, 0, 1)[..., None] * 0.55
+    rgb = rgb * (1 - rim) + fur * tex * rim
+    wrist = smoothstep(58, 68, yy / S)[..., None]
     rgb = rgb * (1 - wrist) + fur * tex * wrist
     img = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), 255 * np.clip(mask, 0, 1)]).astype(np.uint8))
     return img.resize((HAND_W, round(HAND_W * h / w)), Image.LANCZOS)

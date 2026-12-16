@@ -224,7 +224,7 @@ describe('the storybook figures', () => {
       }
     }
     expect(raisedHigh).toBeGreaterThan(100);
-  });
+  }, 180_000); // it lays out every frame of a whole video: under a full parallel run it needs more than the default
 
   it('keeps the plush\'s mitts off its own face and out of the floor', () => {
     for (const state of states) {

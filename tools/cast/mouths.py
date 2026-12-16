@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_dilation, gaussian_filter, map_coordinates
+from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, gaussian_filter, gaussian_filter1d, map_coordinates
 
 # The portrait: mouth middle and the lips' line, in its pixels.
 CX, LY = 455.0, 568.0
@@ -30,14 +30,20 @@ BUST_W, BUST_H = 597, 748
 # The region the jaw moves, in the portrait.
 RX0, RX1, RY0, RY1 = 266, 650, 438, 830
 # Openings as a share of a shape's widest, the levels a shape is drawn at.
-LEVELS = [0.32, 0.46, 0.6, 0.74, 0.87, 1.0]
+LEVELS = [0.36, 0.5, 0.63, 0.76, 0.88, 1.0]
+# How far, across the face, the jaw's movement is smoothed away from the lips (px of the portrait), and in how many rows
+# above and below the lips the mouth's own sharp profile gives way to it.
+SEAM_SIGMA = 22.0
+# The first row (of the portrait) where the coat's collar can lie in front of the chin.
+COLLAR_TOP = 615
+LIP_ROWS = 7.0
 SHAPES = {
     # hw: half the opening's width; a: the profile's power (lower is boxier); lift: the upper lip's share of the
     # opening; dmax: the widest opening, px of the portrait; pucker: corners drawn in (+) or out (-); tongue.
-    "aa": dict(hw=70, a=0.55, lift=0.12, dmax=70, pucker=0.0, tongue=1.0),
-    "eh": dict(hw=66, a=0.5, lift=0.08, dmax=52, pucker=0.04, tongue=0.6),
-    "oo": dict(hw=36, a=0.55, lift=0.32, dmax=44, pucker=0.30, tongue=0.0),
-    "ee": dict(hw=84, a=0.32, lift=0.05, dmax=42, pucker=-0.12, tongue=0.0),
+    "aa": dict(hw=72, a=0.62, lift=0.22, dmax=84, pucker=0.0, tongue=1.0),
+    "eh": dict(hw=66, a=0.62, lift=0.18, dmax=64, pucker=0.04, tongue=0.6),
+    "oo": dict(hw=36, a=0.5, lift=0.45, dmax=54, pucker=0.30, tongue=0.0),
+    "ee": dict(hw=82, a=0.5, lift=0.14, dmax=50, pucker=-0.12, tongue=0.0),
     "fv": dict(hw=52, a=0.7, lift=0.0, dmax=15, pucker=0.05, tongue=0.0),
 }
 
@@ -68,12 +74,18 @@ def pucker_warp(img, c):
 
 
 def jaw(img, d, sp, pressed=False):
-    """Moves the jaw down by d px; returns the picture and, per column of the region, the gap's top and bottom."""
+    """Moves the jaw down by d px; returns the picture and, per column of the region, the gap's top and bottom.
+
+    The lips part along the shape's profile, but what lies above and below them moves with a profile smoothed across
+    the face (SEAM_SIGMA), the sharp one fading out within a few rows of the lips: so the chin and the fur under it
+    move as one piece, with no straight-sided band where the mouth's corners are.
+    """
     H, W, _ = img.shape
     out = img.copy()
     xs = np.arange(RX0, RX1, dtype=np.float64)
     u = (xs - CX) / sp["hw"]
     p = profile(u, sp["a"])
+    ps = gaussian_filter1d(p, SEAM_SIGMA, mode="constant")
     J = 1 - smoothstep(70, 150, np.abs(xs - CX))  # the jaw's width
     s_up = np.arange(RY0 - 40, LY, 0.25)
     s_lo = np.arange(LY, RY1 + 120, 0.25)
@@ -81,18 +93,25 @@ def jaw(img, d, sp, pressed=False):
     top = np.full(xs.shape, LY)
     bot = np.full(xs.shape, LY)
     rows = np.zeros((RY1 - RY0, RX1 - RX0))
+    e_lo = np.exp(-(s_lo - LY) / LIP_ROWS)
+    e_up = np.exp(-(LY - s_up) / LIP_ROWS)
+    w = np.exp(-(s_lo - LY) / 30.0)
+    V = 1 - smoothstep(655, 790, s_lo)
+    rise = np.exp(-(LY - s_up) / 26.0)
     for i, x in enumerate(xs):
         if pressed:
             Du = 1.5 * J[i] * np.exp(-(LY - s_up) / 8.0)
             Dl = -6.0 * J[i] * (1 - np.exp(-(s_lo - LY) / 9.0)) * (1 - smoothstep(650, 760, s_lo))
         else:
-            Du = -sp["lift"] * d * p[i] * np.exp(-(LY - s_up) / 26.0)
-            T = 24.0 + 70.0 * (1 - p[i])
-            w = np.exp(-(s_lo - LY) / T)
-            V = 1 - smoothstep(655, 790, s_lo)
-            Dl = d * (p[i] * w + J[i] * V * (1 - w))
+            pu = p[i] * e_up + ps[i] * (1 - e_up)
+            pl = p[i] * e_lo + ps[i] * (1 - e_lo)
+            Du = -sp["lift"] * d * pu * rise
+            Dl = d * (pl * w + J[i] * V * (1 - w))
         yu = s_up + Du
         yl = s_lo + Dl
+        # Keep each side's rows in order (a fold would draw a row twice).
+        yu = np.maximum.accumulate(yu + 1e-6 * np.arange(len(yu)))
+        yl = np.maximum.accumulate(yl + 1e-6 * np.arange(len(yl)))
         top[i] = yu[-1]
         bot[i] = yl[0]
         # Inverse: the source row of each target row, from the side of the lips it is on.
@@ -100,7 +119,29 @@ def jaw(img, d, sp, pressed=False):
     cols = np.broadcast_to(xs[None, :], rows.shape)
     for ch in range(3):
         out[RY0:RY1, RX0:RX1, ch] = map_coordinates(img[..., ch], [rows, cols], order=3, mode="nearest")
+    # The coat's collar and the stethoscope lie in front of his chin: they stay where they are, and the dropped chin
+    # goes behind them.
+    front = in_front(img)[RY0:RY1, RX0:RX1]
+    reg = out[RY0:RY1, RX0:RX1]
+    reg[:] = reg * (1 - front[..., None]) + img[RY0:RY1, RX0:RX1] * front[..., None]
     return out, top, bot
+
+
+def in_front(img):
+    """0..1 where the portrait shows the coat's fleece or the stethoscope below the chin, softened at its edge."""
+    lum = img.mean(2)
+    sat = img.max(2) - img.min(2)
+    coat = smoothstep(175, 200, lum) * (1 - smoothstep(60, 90, sat))
+    steth = ((img[..., 0] > 150) & (img[..., 1] < 100) & (img[..., 2] > 80)).astype(np.float64)
+    m = np.clip(coat + steth, 0, 1)
+    m[: COLLAR_TOP] = 0
+    # Only the collar's two sides: the neck's pale fur between them is behind the chin.
+    xs = np.arange(img.shape[1])
+    m[:, np.abs(xs - CX) < 60] = 0
+    # Whole pieces: the fleece's shaded loops and edges filled in, then the edge softened.
+    solid = binary_fill_holes(binary_closing(m > 0.5, iterations=6))
+    solid = binary_dilation(solid, iterations=2)
+    return np.clip(gaussian_filter(solid.astype(np.float64), 2.0), 0, 1)
 
 
 def paint_inside(img, top, bot, d, sp):
@@ -124,9 +165,10 @@ def paint_inside(img, top, bot, d, sp):
         tongue = np.array([132, 58, 66], np.float64)
         col = col * (1 - (k * t)[..., None]) + tongue[None, None, :] * (k * t)[..., None]
     # The inner lips: a dark-rose rim under the upper lip, a moist pink one on the lower lip.
-    rimU = np.clip(1 - (yy - T) / 2.6, 0, 1) * (gap > 3)
+    # The upper lip's inner side shows as a band under its edge, thicker as the mouth opens wider.
+    rimU = np.clip(1.4 - (yy - T) / (2.2 + 0.07 * d), 0, 1) * np.clip((gap - 3) / 4, 0, 1)
     rimL = np.clip(1 - (B - yy) / (2.2 + 0.05 * d), 0, 1) * (gap > 3)
-    col = col * (1 - 0.8 * rimU[..., None]) + np.array([92, 46, 50])[None, None, :] * 0.8 * rimU[..., None]
+    col = col * (1 - 0.85 * rimU[..., None]) + np.array([112, 62, 66])[None, None, :] * 0.85 * rimU[..., None]
     col = col * (1 - 0.85 * rimL[..., None]) + np.array([150, 88, 92])[None, None, :] * 0.85 * rimL[..., None]
     reg = out[RY0:RY1, RX0:RX1]
     reg[:] = reg * (1 - cover[..., None]) + col * cover[..., None]
