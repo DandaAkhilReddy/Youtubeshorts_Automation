@@ -1,0 +1,3061 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-call-network",
+  "title": "Where the Seconds Go",
+  "kicker": "MCP",
+  "hook": "Internet twice, in two seconds?",
+  "parts": [
+    {
+      "id": "trip",
+      "title": "Phone to data center"
+    },
+    {
+      "id": "shop",
+      "title": "To the shop and back"
+    },
+    {
+      "id": "fail",
+      "title": "When a trip fails"
+    },
+    {
+      "id": "scale",
+      "title": "Thousands at once"
+    }
+  ],
+  "terms": [
+    "data center",
+    "millisecond",
+    "model",
+    "MCP server",
+    "HTTP POST",
+    "HTTPS",
+    "timeout",
+    "load balancer"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "phone"
+          ],
+          [
+            "net"
+          ],
+          [
+            "dc",
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "net",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "cross",
+            "do": "send",
+            "path": [
+              "phone",
+              "net",
+              "dc"
+            ],
+            "label": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "twice",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "still",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 2,
+            "decimals": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "two",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "want",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "phone"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "phone>net",
+              "net>dc",
+              "net>mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "net",
+              "dc",
+              "mcp",
+              "phone>net",
+              "net>dc",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "heres",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] Can one question {cross}cross the internet {twice}twice and {still}still come back in {two}two seconds? [pause] {want}Want to know how? {heres}Here's how."
+      }
+    },
+    {
+      "id": "shop",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you"
+          ],
+          [
+            "watch",
+            "phone"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "online",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "ids": [
+              "customer"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "where",
+            "do": "send",
+            "path": [
+              "customer",
+              "you"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "where",
+            "do": "note",
+            "text": "Where is order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "forty",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you run an {online}online shop. {a}A customer is waiting: {where}where is order number {forty}forty two?"
+      }
+    },
+    {
+      "id": "phone",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you"
+          ],
+          [
+            "watch",
+            "phone"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "sub": "AI chat app"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "you",
+            "do": "send",
+            "path": [
+              "you",
+              "phone"
+            ],
+            "label": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "ai",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "ai",
+            "do": "badge",
+            "id": "phone",
+            "text": "AI",
+            "color": "violet"
+          },
+          {
+            "at": "two",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "two",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 2,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "shipped",
+            "do": "send",
+            "path": [
+              "phone",
+              "you",
+              "customer"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "shipped",
+            "do": "note",
+            "text": "Shipped yesterday",
+            "color": "green"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "badge",
+            "id": "customer",
+            "text": ""
+          },
+          {
+            "at": "isnt",
+            "do": "badge",
+            "id": "phone",
+            "text": ""
+          },
+          {
+            "at": "isnt",
+            "do": "note",
+            "text": "Not in your phone",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{you}You ask the {ai}AI chat app on your phone. {two}Two seconds later: {shipped}shipped yesterday. {but}But that AI {isnt}isn't in your phone."
+      }
+    },
+    {
+      "id": "radio",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "router",
+            "label": "Wi-Fi Router"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "its",
+            "do": "show",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "by",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "label": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "wifi",
+            "do": "pulse",
+            "ids": [
+              "tower"
+            ]
+          },
+          {
+            "at": "cell",
+            "do": "set",
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "at": "cell",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "races",
+            "do": "send",
+            "path": [
+              "tower",
+              "dc"
+            ],
+            "label": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "glass",
+            "do": "note",
+            "text": "Light, in glass fiber",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{its}It's in a data center, {a}a building full of computers. {start}Start the clock. {your}Your question flies {by}by radio, to a {wifi}Wi-Fi router or a {cell}cell tower. Soon it {races}races as light, through {glass}glass cables."
+      }
+    },
+    {
+      "id": "arrive",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "tower",
+            "to": "mcp",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "if",
+            "do": "badge",
+            "id": "dc",
+            "text": "nearby",
+            "color": "slate"
+          },
+          {
+            "at": "it",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.03,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "tens",
+            "do": "highlight",
+            "ids": [
+              "phone>tower",
+              "tower>dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "thousandths",
+            "do": "note",
+            "text": "1 ms = 1/1000 s",
+            "color": "slate"
+          },
+          {
+            "at": "faster",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "blink",
+            "do": "stamp",
+            "id": "watch",
+            "stamp": "ok"
+          },
+          {
+            "at": "blink",
+            "do": "note",
+            "text": "Faster than a blink",
+            "color": "green"
+          },
+          {
+            "at": "farther",
+            "do": "stamp",
+            "id": "watch",
+            "stamp": "none"
+          },
+          {
+            "at": "farther",
+            "do": "set",
+            "id": "mcp",
+            "kind": "datacenter",
+            "label": "Far Away"
+          },
+          {
+            "at": "longer",
+            "do": "show",
+            "ids": [
+              "tower>mcp"
+            ]
+          },
+          {
+            "at": "from",
+            "do": "send",
+            "path": [
+              "tower",
+              "mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "about",
+            "do": "badge",
+            "id": "mcp",
+            "text": "0.1 s",
+            "color": "slate"
+          },
+          {
+            "at": "about",
+            "do": "note",
+            "text": "Across the world: about 0.1 s",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{if}If the data center is nearby, {it}it arrives in {tens}tens of milliseconds, {thousandths}thousandths of a second. [excited] {faster}Faster than a {blink}blink! {farther}A farther one means a {longer}longer trip. {from}From across the world, {about}about a tenth of a second."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "subscribe",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.03,
+            "to": 0.03,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe."
+      }
+    },
+    {
+      "id": "model",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.03,
+            "to": 0.03,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "two",
+            "do": "badge",
+            "id": "watch",
+            "text": "2 s total",
+            "color": "slate"
+          },
+          {
+            "at": "where",
+            "do": "note",
+            "text": "Where did the rest go?",
+            "color": "slate"
+          },
+          {
+            "at": "the",
+            "do": "set",
+            "id": "dc",
+            "kind": "gpu",
+            "label": "Model"
+          },
+          {
+            "at": "writes",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "special",
+            "do": "badge",
+            "id": "dc",
+            "text": "chips",
+            "color": "violet"
+          },
+          {
+            "at": "it",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "find",
+            "do": "note",
+            "text": "find_order 42",
+            "color": "amber"
+          },
+          {
+            "at": "hundreds",
+            "do": "count",
+            "id": "watch",
+            "from": 0.03,
+            "to": 0.88,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "violet"
+          },
+          {
+            "at": "reads",
+            "do": "badge",
+            "id": "dc",
+            "text": "reading",
+            "color": "violet"
+          },
+          {
+            "at": "then",
+            "do": "badge",
+            "id": "dc",
+            "text": "writing",
+            "color": "violet"
+          },
+          {
+            "at": "then",
+            "do": "note",
+            "text": "find",
+            "color": "amber"
+          },
+          {
+            "at": "piece",
+            "do": "note",
+            "text": "find_order",
+            "color": "amber"
+          },
+          {
+            "at": "bypiece",
+            "do": "note",
+            "text": "find_order 42",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But the answer took {two}two seconds, so {where}where did the rest go? {the}The model, the AI that {writes}writes answers, runs on {special}special chips. {it}It writes a short request: {find}find order, forty two. That takes {hundreds}hundreds of milliseconds. {reads}It reads the whole chat, {then}then writes {piece}piece by {bypiece}piece."
+      }
+    },
+    {
+      "id": "toshop",
+      "role": "teach",
+      "part": "shop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "phone",
+              "phone>tower",
+              "mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.88,
+            "to": 0.88,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "dc",
+            "kind": "gpu",
+            "label": "Model"
+          },
+          {
+            "at": "from",
+            "do": "set",
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "at": "crosses",
+            "do": "set",
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "at": "crosses",
+            "do": "show",
+            "ids": [
+              "mcp",
+              "dc>mcp"
+            ]
+          },
+          {
+            "at": "crosses",
+            "do": "highlight",
+            "ids": [
+              "dc>mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "finds",
+            "do": "show",
+            "ids": [
+              "db",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "an",
+            "do": "send",
+            "path": [
+              "dc",
+              "mcp"
+            ],
+            "label": "POST /mcp",
+            "color": "amber",
+            "lock": true
+          },
+          {
+            "at": "locked",
+            "do": "note",
+            "text": "HTTPS: locked on the way",
+            "color": "green"
+          },
+          {
+            "at": "it",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "tens",
+            "do": "note",
+            "text": "Same country: tens of ms",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{from}From there, it {crosses}crosses the internet again, to {the}the MCP server that {finds}finds your orders. It's {one}one web request, {an}an HTTP POST, {locked}locked with HTTPS. {it}It arrives in {tens}tens of milliseconds."
+      }
+    },
+    {
+      "id": "setup",
+      "role": "teach",
+      "part": "shop",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "dns",
+            "kind": "dns",
+            "label": "Address Book"
+          },
+          {
+            "id": "app",
+            "kind": "datacenter",
+            "label": "AI App"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "the",
+            "from": "app",
+            "to": "app",
+            "label": "first request"
+          },
+          {
+            "at": "costs",
+            "from": "app",
+            "to": "dns",
+            "label": "DNS: where is shop?"
+          },
+          {
+            "at": "address",
+            "from": "dns",
+            "to": "app",
+            "label": "address",
+            "kind": "reply"
+          },
+          {
+            "at": "open",
+            "from": "app",
+            "to": "mcp",
+            "label": "TCP: hello?"
+          },
+          {
+            "at": "connection",
+            "from": "mcp",
+            "to": "app",
+            "label": "hello!",
+            "kind": "reply"
+          },
+          {
+            "at": "agree",
+            "from": "app",
+            "to": "mcp",
+            "label": "TLS: lock?"
+          },
+          {
+            "at": "lock",
+            "from": "mcp",
+            "to": "app",
+            "label": "lock agreed",
+            "kind": "reply"
+          },
+          {
+            "at": "apps",
+            "from": "app",
+            "to": "mcp",
+            "label": "keep it open",
+            "kind": "async"
+          },
+          {
+            "at": "skip",
+            "from": "app",
+            "to": "mcp",
+            "label": "next: no setup"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The first request {costs}costs extra trips: find its {address}address, {open}open a {connection}connection, {agree}agree on the {lock}lock. {apps}Apps keep connections open to {skip}skip that."
+      }
+    },
+    {
+      "id": "lookup",
+      "role": "teach",
+      "part": "shop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "watch"
+          ],
+          [
+            "tower",
+            "mcp"
+          ],
+          [
+            "dc",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "watch",
+              "tower",
+              "dc",
+              "mcp",
+              "db",
+              "tower>dc",
+              "dc>mcp",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.88,
+            "to": 1.07,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "slate"
+          },
+          {
+            "at": "the",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "order",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "stamp",
+            "id": "db",
+            "stamp": "ok"
+          },
+          {
+            "at": "a",
+            "do": "badge",
+            "id": "db",
+            "text": "few ms",
+            "color": "slate"
+          },
+          {
+            "at": "theanswer",
+            "do": "send",
+            "path": [
+              "db",
+              "mcp",
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "theanswer",
+            "do": "count",
+            "id": "watch",
+            "from": 1.07,
+            "to": 1.1,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "themodel",
+            "do": "set",
+            "id": "dc",
+            "kind": "gpu",
+            "label": "Model"
+          },
+          {
+            "at": "themodel",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "your",
+            "do": "count",
+            "id": "watch",
+            "from": 1.1,
+            "to": 1.97,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "violet"
+          },
+          {
+            "at": "your",
+            "do": "note",
+            "text": "Order 42 shipped yesterday",
+            "color": "green"
+          },
+          {
+            "at": "hundreds",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The server finds {order}order forty two {in}in the database, in {a}a few milliseconds. {theanswer}The answer rides back, and {themodel}the model writes {your}your reply: {hundreds}hundreds of milliseconds again."
+      }
+    },
+    {
+      "id": "reveal",
+      "role": "teach",
+      "part": "shop",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "trips",
+            "model"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "trips",
+            "kind": "stopwatch",
+            "label": "Trips",
+            "sub": "0.00 s",
+            "color": "amber"
+          },
+          {
+            "id": "model",
+            "kind": "stopwatch",
+            "label": "Model",
+            "sub": "0.00 s",
+            "color": "violet"
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "now",
+            "do": "show",
+            "ids": [
+              "trips",
+              "model"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "count",
+            "id": "trips",
+            "from": 0,
+            "to": 0.28,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "less",
+            "do": "badge",
+            "id": "trips",
+            "text": "under 0.5 s",
+            "color": "amber"
+          },
+          {
+            "at": "almost",
+            "do": "count",
+            "id": "model",
+            "from": 0,
+            "to": 1.72,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "violet"
+          },
+          {
+            "at": "themodel",
+            "do": "note",
+            "text": "The slow part: the model",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[thoughtful] {now}Now add up {the}the trips: {less}less than half a second. {almost}Almost all the rest was {themodel}the model, reading and writing."
+      }
+    },
+    {
+      "id": "fail",
+      "role": "teach",
+      "part": "fail",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "dc",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "dc",
+            "both": true
+          },
+          {
+            "from": "dc",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "dc",
+              "watch",
+              "net",
+              "mcp",
+              "db",
+              "dc>net",
+              "net>mcp",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "fail",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "send",
+            "path": [
+              "dc",
+              "net"
+            ],
+            "label": "find_order 42",
+            "color": "amber"
+          },
+          {
+            "at": "the",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 2.5,
+            "decimals": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "your",
+            "do": "badge",
+            "id": "dc",
+            "text": "timeout",
+            "color": "amber"
+          },
+          {
+            "at": "alimit",
+            "do": "count",
+            "id": "watch",
+            "from": 2.5,
+            "to": 3.0,
+            "decimals": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "red"
+          },
+          {
+            "at": "alimit",
+            "do": "stamp",
+            "id": "watch",
+            "stamp": "fail"
+          },
+          {
+            "at": "finding",
+            "do": "recover",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "finding",
+            "do": "stamp",
+            "id": "watch",
+            "stamp": "none"
+          },
+          {
+            "at": "finding",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "safe",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "dc"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "safe",
+            "do": "badge",
+            "id": "dc",
+            "text": "read only",
+            "color": "green"
+          },
+          {
+            "at": "butrefunding",
+            "do": "badge",
+            "id": "dc",
+            "text": "refund 42",
+            "color": "amber"
+          },
+          {
+            "at": "butrefunding",
+            "do": "badge",
+            "id": "db",
+            "text": "refunds: 0",
+            "color": "slate"
+          },
+          {
+            "at": "isnt",
+            "do": "note",
+            "text": "A refund changes things",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}But what if {a}a trip fails? {the}The clock keeps running. {your}Your app should set a timeout, {alimit}a limit on waiting. {finding}Finding an order is {safe}safe to try again, {butrefunding}but refunding one {isnt}isn't."
+      }
+    },
+    {
+      "id": "refund",
+      "role": "teach",
+      "part": "fail",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "dc",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "dc",
+            "both": true
+          },
+          {
+            "from": "dc",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "dc",
+            "text": "refund 42",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "db",
+            "text": "refunds: 0",
+            "color": "slate"
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 3.0,
+            "to": 3.0,
+            "decimals": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "say",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "mcp",
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "the",
+            "do": "badge",
+            "id": "db",
+            "text": "refunds: 1",
+            "color": "slate"
+          },
+          {
+            "at": "the",
+            "do": "fail",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "resend",
+            "do": "recover",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "resend",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "mcp",
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "refunded",
+            "do": "badge",
+            "id": "db",
+            "text": "refunds: 2",
+            "color": "red"
+          },
+          {
+            "at": "refunded",
+            "do": "note",
+            "text": "Refunded twice",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say it works, but {the}the reply gets lost. {resend}Resend it, and the customer is {refunded}refunded twice."
+      }
+    },
+    {
+      "id": "careful",
+      "role": "teach",
+      "part": "fail",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "dc",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "dc",
+            "both": true
+          },
+          {
+            "from": "dc",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "dc",
+            "text": "refund 42",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "db",
+            "text": "refunds: 2",
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "db",
+            "text": "refunds: 1",
+            "color": "slate"
+          },
+          {
+            "at": "blindly",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "fail"
+          },
+          {
+            "at": "blindly",
+            "do": "note",
+            "text": "Never resend a change blindly",
+            "color": "slate"
+          },
+          {
+            "at": "say",
+            "do": "badge",
+            "id": "dc",
+            "text": ""
+          },
+          {
+            "at": "say",
+            "do": "send",
+            "path": [
+              "dc",
+              "phone"
+            ],
+            "color": "slate"
+          },
+          {
+            "at": "say",
+            "do": "badge",
+            "id": "phone",
+            "text": "No reply yet",
+            "color": "slate"
+          },
+          {
+            "at": "not",
+            "do": "note",
+            "text": "Never guess",
+            "color": "red"
+          },
+          {
+            "at": "better",
+            "do": "stamp",
+            "id": "dc",
+            "stamp": "none"
+          },
+          {
+            "at": "better",
+            "do": "badge",
+            "id": "phone",
+            "text": ""
+          },
+          {
+            "at": "better",
+            "do": "badge",
+            "id": "db",
+            "text": ""
+          },
+          {
+            "at": "an",
+            "do": "badge",
+            "id": "dc",
+            "text": "ID A7",
+            "color": "amber"
+          },
+          {
+            "at": "remembers",
+            "do": "set",
+            "id": "db",
+            "sub": "kept: A7"
+          },
+          {
+            "at": "then",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "mcp",
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "is",
+            "do": "badge",
+            "id": "db",
+            "text": "refunds: 1",
+            "color": "green"
+          },
+          {
+            "at": "is",
+            "do": "note",
+            "text": "Same ID: no second refund",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So your app shouldn't {blindly}blindly resend a change. It should {say}say what it knows, {not}not guess. [calm] {better}Better: give each refund {an}an ID the database {remembers}remembers. {then}Then resending {is}is safe."
+      }
+    },
+    {
+      "id": "scale",
+      "role": "teach",
+      "part": "scale",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "crowd"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "crowd",
+            "kind": "user",
+            "label": "Shoppers"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "mcp",
+            "label": "Copy 1"
+          },
+          {
+            "id": "s2",
+            "kind": "mcp",
+            "label": "MCP Server"
+          },
+          {
+            "id": "s3",
+            "kind": "mcp",
+            "label": "Copy 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "crowd",
+            "to": "s2"
+          },
+          {
+            "from": "crowd",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "s1"
+          },
+          {
+            "from": "lb",
+            "to": "s2"
+          },
+          {
+            "from": "lb",
+            "to": "s3"
+          }
+        ],
+        "steps": [
+          {
+            "at": "on",
+            "do": "show",
+            "ids": [
+              "crowd"
+            ]
+          },
+          {
+            "at": "on",
+            "do": "badge",
+            "id": "crowd",
+            "text": "thousands",
+            "color": "amber"
+          },
+          {
+            "at": "thousands",
+            "do": "send",
+            "path": [
+              "crowd",
+              "s2"
+            ],
+            "count": 6,
+            "color": "amber"
+          },
+          {
+            "at": "answers",
+            "do": "badge",
+            "id": "s2",
+            "text": "busy",
+            "color": "red"
+          },
+          {
+            "at": "answers",
+            "do": "highlight",
+            "ids": [
+              "s2"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "clear"
+          },
+          {
+            "at": "so",
+            "do": "show",
+            "ids": [
+              "s1",
+              "s3"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s3"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "hide",
+            "ids": [
+              "crowd>s2"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "ids": [
+              "lb",
+              "crowd>lb",
+              "lb>s1",
+              "lb>s2",
+              "lb>s3"
+            ]
+          },
+          {
+            "at": "shares",
+            "do": "send",
+            "path": [
+              "crowd",
+              "lb"
+            ],
+            "count": 3,
+            "color": "amber"
+          },
+          {
+            "at": "shares",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2",
+              "s3"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "shares",
+            "do": "badge",
+            "id": "s2",
+            "text": ""
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "s1",
+              "lb",
+              "crowd"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "any",
+            "do": "send",
+            "path": [
+              "s3",
+              "lb",
+              "crowd"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "Today's MCP",
+            "color": "slate"
+          },
+          {
+            "at": "each",
+            "do": "send",
+            "path": [
+              "lb",
+              "s3"
+            ],
+            "label": "find_order 42",
+            "color": "amber"
+          },
+          {
+            "at": "all",
+            "do": "note",
+            "text": "Carries: version, capabilities",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{on}On sale day, {thousands}thousands ask at once, and {answers}answers slow down. [excited] {so}So you run copies of {your}your server, and {a}a load balancer {shares}shares out the requests. {any}Any copy can answer: {in}in today's MCP, {each}each request carries {all}all it needs."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "phone"
+          ],
+          [
+            "net"
+          ],
+          [
+            "dc",
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "net",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 2,
+            "decimals": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "cross",
+            "do": "highlight",
+            "ids": [
+              "phone>net",
+              "net>dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "twice",
+            "do": "highlight",
+            "ids": [
+              "net>mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "two",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did one question {cross}cross the internet {twice}twice in {two}two seconds?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "watch",
+            "phone"
+          ],
+          [
+            "net"
+          ],
+          [
+            "dc",
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "net",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "dc",
+            "dashed": true
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 2,
+            "to": 2,
+            "decimals": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "all",
+            "do": "clear"
+          },
+          {
+            "at": "all",
+            "do": "send",
+            "path": [
+              "phone",
+              "net",
+              "dc"
+            ],
+            "label": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "together",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "less",
+            "do": "badge",
+            "id": "net",
+            "text": "0.28 s",
+            "color": "amber"
+          },
+          {
+            "at": "less",
+            "do": "note",
+            "text": "Trips: under half a second"
+          },
+          {
+            "at": "most",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "went",
+            "do": "set",
+            "id": "dc",
+            "kind": "gpu",
+            "label": "Model"
+          },
+          {
+            "at": "went",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "model",
+            "do": "badge",
+            "id": "dc",
+            "text": "1.72 s",
+            "color": "violet"
+          },
+          {
+            "at": "model",
+            "do": "note",
+            "text": "Most of it: the model"
+          },
+          {
+            "at": "the",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "the",
+            "do": "note",
+            "text": "Fast trips. Slow model.",
+            "color": "green"
+          },
+          {
+            "at": "themodel",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "phone"
+            ],
+            "color": "green",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {all}All the trips {together}together took {less}less than half a second. {most}Most of the two seconds {went}went to the {model}model. {the}The internet is fast, but {themodel}the model takes the time."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "tower"
+          ],
+          [
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "AI Chip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "gpu",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "your",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "badge",
+            "id": "phone",
+            "text": "order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "then",
+            "do": "send",
+            "path": [
+              "tower",
+              "gpu"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "thenmath",
+            "do": "highlight",
+            "ids": [
+              "gpu"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "how",
+            "do": "dim",
+            "ids": [
+              "phone",
+              "tower",
+              "phone>tower",
+              "tower>gpu"
+            ]
+          },
+          {
+            "at": "how",
+            "do": "note",
+            "text": "Words into math: how?",
+            "color": "slate"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {your}Your words became {radio}radio waves, {then}then light, {thenmath}then math in a chip. [pause] {how}How? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "tower"
+          ],
+          [
+            "gpu"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Phone",
+            "hidden": true
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower",
+            "hidden": true
+          },
+          {
+            "id": "gpu",
+            "kind": "gpu",
+            "label": "AI Chip",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside the hardware. [warmly] Subscribe to Doctor Punch so you don't miss it."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can one question cross the internet twice in two seconds? | Where the seconds go, in 3 minutes",
+      "description": "Can one question cross the internet twice and still come back in two seconds? Follow order 42 hop by hop with a clock: from your phone by radio and glass cables to an AI data center, where the model writes one short request, then across the internet again to a shop's MCP server, and back. See where the two seconds really go, why a first request pays for extra trips, what an app should do when a trip fails, and how one server becomes many on sale day.\n\nOne concept per video, explained with an animated diagram. Next: inside the hardware.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP server",
+        "MCP latency",
+        "network latency",
+        "latency explained",
+        "HTTP POST",
+        "HTTPS",
+        "TLS handshake",
+        "timeouts and retries",
+        "idempotency",
+        "load balancer",
+        "AI agents",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    }
+  }
+}

@@ -54,7 +54,9 @@ describe('planBoard', () => {
         for (const step of play.visual.steps) {
           if (step.frame < play.early) continue;
           const frame = scene.from + step.frame - play.early;
-          const beats = plan.beats.filter((beat) => beat.scene === index && beat.frame === frame && beat.does === ('count' in step && step.count ? 'count' : step.do));
+          // A count, or a badge that counts up, is a count; a burst of messages (a send with a count) is a send.
+          const does = step.do === 'count' || (step.do === 'badge' && step.count) ? 'count' : step.do;
+          const beats = plan.beats.filter((beat) => beat.scene === index && beat.frame === frame && beat.does === does);
           expect(beats.length, `${topic} scene ${scene.id}: ${step.do} at ${frame}`).toBeGreaterThan(0);
         }
       });

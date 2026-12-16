@@ -14,7 +14,7 @@
  * Pure: no React, no Node APIs.
  */
 import {keyOf, withEnds} from '../../core/build';
-import type {AnyResolvedVisual, RenderProps, ResolvedAgenda, ResolvedCode, ResolvedDiagram, ResolvedLog, ResolvedRecap, ResolvedRing, ResolvedSequence, SubscribeWindow} from '../../core/resolve';
+import {countFigure, type AnyResolvedVisual, type RenderProps, type ResolvedAgenda, type ResolvedCode, type ResolvedDiagram, type ResolvedLog, type ResolvedRecap, type ResolvedRing, type ResolvedSequence, type SubscribeWindow} from '../../core/resolve';
 import type {ColorName, SceneRole} from '../../core/storyboard';
 import type {TimedWord} from '../../core/timing';
 import {decodeLevels} from '../cast/lipsync';
@@ -30,7 +30,7 @@ import {SWEEP_FRAMES, TICK_FRAMES, WRITE_AFTER, WRITE_FRAMES} from './cards/stat
 import {bandBox, layoutCode} from './code/layout';
 import {LINE_STAGGER, spanOf} from './code/state';
 import {MAX_DATA_ROWS, dataRowBox, hopLengths, layoutDiagram, noteBox, type DiagramLayout} from './diagram/layout';
-import {computeDiagramState, edgeKey, type DiagramStateOptions} from './diagram/state';
+import {computeDiagramState, countValue, edgeKey, type DiagramStateOptions} from './diagram/state';
 import {boundaryX, cellCentre, layoutLog} from './log/layout';
 import {HOP_FRAMES as LOG_HOP_FRAMES} from './log/state';
 import {playScene} from './play';
@@ -337,6 +337,25 @@ function planDiagram(visual: ResolvedDiagram, context: SceneContext): Planned {
         beat(step.count ? 'count' : 'badge', [boxTarget(step.id), badge], {namesBox: true, ...(step.color ? {color: step.color} : {}), ...(ticks ? {ticks, until: ticks[ticks.length - 1]! + 1} : {})});
         break;
       }
+      case 'count': {
+        // A reading written as the box's second line: it changes the figure it shows on these frames, with no fade,
+        // and one that stands where it is changes nothing.
+        const {count} = step;
+        const ticks: number[] = [];
+        if (count.from !== count.to) {
+          let last = '';
+          for (let elapsed = 0; elapsed <= context.tempo.count; elapsed++) {
+            const value = countFigure(countValue(count, elapsed, context.tempo.count), count);
+            if (value !== last) ticks.push(at + elapsed);
+            last = value;
+          }
+        }
+        beat('count', [boxTarget(step.id)], {namesBox: true, ...(step.color ? {color: step.color} : {}), ...(ticks.length > 0 ? {ticks, until: ticks[ticks.length - 1]! + 1} : {})});
+        break;
+      }
+      case 'stamp':
+        beat('stamp', [boxTarget(step.id)], {namesBox: true, outcome: step.stamp === 'ok' ? 'ok' : step.stamp === 'fail' ? 'fail' : 'none'});
+        break;
       case 'set':
         beat('set', [boxTarget(step.id)], {namesBox: true, ...(step.color ? {color: step.color} : {})});
         break;
