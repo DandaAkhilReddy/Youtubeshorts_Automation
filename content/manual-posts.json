@@ -147,6 +147,15 @@
       "title": "Can one question cross the internet twice in two seconds? | Where the seconds go, in 3 minutes",
       "format": "short3",
       "spokenSha256": "9c0c0e649a144471d73bfa8ffc15fd73e139d7a2a1821bb996feaeacaeb4cf4b"
+    },
+    {
+      "date": "2026-12-16",
+      "topicId": "mcp-call-hardware",
+      "language": "en",
+      "episode": 3,
+      "title": "Can your words turn into radio waves, then light, then math? | Inside the Hardware in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "182480a9a8d91f8d0bf71c056d174c5fc3b0dfa84bd684e90a4a047b46d5125e"
     }
   ]
 }
