@@ -102,16 +102,17 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
     });
   });
 
-  it('is a new narration: no post of video 1 handed over, on 13, 14 or 15 December, records the words it says', () => {
+  it('was a new narration until 16 December: only the post handed over that day records the words it says', () => {
     const spoken = spokenFingerprint(video1(), 'en')!;
     const posts = loadManualPosts().filter((post) => post.topicId === 'what-is-mcp' && post.format === 'short3');
     expect(posts.map((post) => [post.date, post.spokenSha256])).toEqual([
       ['2026-12-13', '27668a1d6e2f42d37485f43bf46d3b3cbcfb229fa86770d2d530583c235b9eb3'],
       ['2026-12-14', '7da06ce2446a16826ef2784968e48884c25b7591d1bbd10d2318fc2571bc6941'],
       ['2026-12-15', 'b96101ac003989b2ec73943540a604b616b589af65db83ce5524fff4674a501e'],
+      ['2026-12-16', spoken],
     ]);
-    expect(posts.map((post) => post.spokenSha256)).not.toContain(spoken);
-    expect(publishedNarrations()(video1(), 'en')).toBe(false);
+    expect(posts.slice(0, 3).map((post) => post.spokenSha256)).not.toContain(spoken);
+    expect(publishedNarrations()(video1(), 'en')).toBe(true);
   });
 
   it('says the same words with its delivery tags or without them: a tag changes what the voice is sent, never the words', () => {
