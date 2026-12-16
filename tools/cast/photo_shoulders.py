@@ -10,7 +10,9 @@ Reads public/cast/photo/doctor.webp (the bust, 597 x 748) and the mouth and blin
                                     weight (how much of the shoulder's movement a pixel takes) cut into steps, each piece
                                     whole above its step and fading to the one under it, so that drawn each with its share
                                     of the movement the coat stretches rather than tears. Its own pixels, alpha cut down;
-                                    cropped to its ink; where it sits is in the .ts.
+                                    cropped to its ink; where it sits is in the .ts. Along the coat's soft edge the
+                                    body and the pieces share its coverage, so that drawn over each other unmoved they
+                                    are doctor.webp again (never a darker, harder rim at rest).
   doctor-body.webp                  the bust under them: the same pixels everywhere but under the shoulders, where the
                                     coat's top edge is drawn `room` px lower (the coat pulled down, never a hole), so a
                                     shoulder settling down by up to `room` px never shows the edge it left.
@@ -31,6 +33,7 @@ from PIL import Image
 
 MOUTH_AT = (180, 274)  # mouths.gen.ts MOUTH_PATCH x, y
 BLINK_AT = (197, 174)  # mouths.gen.ts BLINK_PATCH x, y
+SOLID = 249 / 255
 
 
 def gauss1d(a: np.ndarray, sigma: float, axis: int) -> np.ndarray:
@@ -157,24 +160,67 @@ def main():
             q = np.interp(sy, yy, pre[:, x, c], left=0)
             body[moved, x, c] = np.where(a > 1e-4, q / np.maximum(a, 1e-4), src[:, x, c])[moved]
         body[moved, x, 3] = (a * 255)[moved]
+    shifted = np.abs(body - src).max(-1) > 0
+
+    # Each shoulder as `levels` nested pieces, drawn in order over the body: piece k is whole where the weight is k/levels
+    # or more and fades out to the weight of the piece under it, and moves k/levels of the shoulder's movement. Where two
+    # meet, their pixels are at most one step apart; together they are the coat stretched.
+    masks = {}
+    for side in ("L", "R"):
+        w = weights[side]
+        ms = []
+        for k in range(1, levels + 1):
+            lo, hi = (k - 1) / levels, k / levels
+            m = np.clip((w - lo) / (hi - lo), 0, 1)
+            ms.append(m * m * (3 - 2 * m))
+        masks[side] = ms
+
+    # At rest, the body and every piece over it must be doctor.webp again. Inside the coat that holds whatever each piece's
+    # alpha is (the same opaque pixels over each other), but along its soft edge copies of one half-clear pixel drawn over
+    # each other grow darker and harder with every copy. So there each layer takes a share c of its own coverage (the
+    # body all of c, a piece c times its mask), c chosen per pixel so that what shows through all of them is exactly what
+    # shows through doctor.webp: (1 - c) * prod(1 - c * m_k) = 1 - alpha. Inside the coat (alpha 1) c is 1: nothing
+    # changes. Under the body's pulled-down top edge the body keeps its own alpha, or c if that is less.
+    allm = masks["L"] + masks["R"]  # the two sides never overlap
+    under = np.zeros((H, W), bool)
+    for m in allm:
+        under |= m > 0
+    through = 1 - alpha
+    body_a = body[..., 3] / 255
+
+    def shown_through(c):
+        t = 1 - np.where(shifted, np.minimum(body_a, c), c)
+        for m in allm:
+            t = t * (1 - c * m)
+        return t
+
+    lo_c, hi_c = np.zeros((H, W)), np.ones((H, W))
+    for _ in range(40):
+        mid = (lo_c + hi_c) / 2
+        more = shown_through(mid) > through  # still too clear: more coverage
+        lo_c = np.where(more, mid, lo_c)
+        hi_c = np.where(more, hi_c, mid)
+    share = np.where(under, (lo_c + hi_c) / 2, 1.0)
+    # Pixels all but opaque (doctor.webp is lossy: its coat is 249 to 255 inside) are taken as opaque, or a body sharing
+    # them with six pieces would be half clear under a lifted shoulder; at rest they come out at most 6/255 more opaque.
+    solid = alpha >= SOLID
+    share[solid] = 1.0
+    keep = under & ~solid
+    body[keep, 3] = np.round(np.where(shifted, np.minimum(body_a, share), share) * 255)[keep]
+
     changed = np.abs(body - src).max(-1) > 0
     assert not (changed & face_pad).any(), "the body changed on the face"
     out_body = np.clip(np.round(body), 0, 255).astype(np.uint8)
     out_body[~changed] = src.astype(np.uint8)[~changed]
     Image.fromarray(out_body, "RGBA").save(pub / "doctor-body.webp", lossless=True, quality=100, method=6, exact=True)
 
-    # Each shoulder as `levels` nested pieces, drawn in order over the body: piece k is whole where the weight is k/levels
-    # or more and fades out to the weight of the piece under it, and moves k/levels of the shoulder's movement. Where two
-    # meet, their pixels are at most one step apart; together they are the coat stretched.
     layers = {}
     for side in ("L", "R"):
-        w = weights[side]
         pieces = []
         for k in range(1, levels + 1):
-            lo, hi = (k - 1) / levels, k / levels
-            m = np.clip((w - lo) / (hi - lo), 0, 1)
-            m = m * m * (3 - 2 * m)
-            a = np.round(alpha * m * 255)
+            hi = k / levels
+            m = masks[side][k - 1]
+            a = np.round(np.where(solid, alpha, share) * m * 255)
             nz = np.nonzero(a > 0)
             y0, y1, x0, x1 = nz[0].min(), nz[0].max() + 1, nz[1].min(), nz[1].max() + 1
             piece = src[y0:y1, x0:x1].astype(np.uint8).copy()

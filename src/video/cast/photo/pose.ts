@@ -137,6 +137,13 @@ export const ARM_POSED = 0.9;
 /** How far a pointing arm sinks behind the coat on its way down, in the bust's pixels (see ARM_SINK). */
 export const POINT_SINK = 330;
 /**
+ * How much shorter a pointing arm's upper arm is seen once it is out, in the bust's pixels: held a little toward the
+ * viewer, its elbow comes in toward his middle, so the forearm's cuff comes out from behind the coat's side, on to his
+ * shoulder, rather than floating beside his coat with a gap of background between them (the upper sleeve is behind
+ * the coat on a point). It comes in only once the arm is whole (ARM_FADE), and the elbow stays past the coat's side.
+ */
+export const POINT_TUCK = 26;
+/**
  * How far into its pose an arm is (0..1) when it starts to fade in, and when it is whole: the frames in which its hand
  * has come out from behind the coat's shoulder but its sleeve has not yet (and the same going down). Behind the coat
  * and under the fade row it is whole all the same; it is faded only where it comes out.
@@ -491,7 +498,8 @@ function armPlace(m: Affine, side: Side, t: ArmTurn): ArmPlacement | null {
   const x = (pic: ArmPicture, v: number): number => (side === 'L' ? v : pic.w - v);
   const outline = (pic: ArmPicture): Outline => (side === 'L' ? pic.outline : pic.outline.map(([y0, y1, x0, x1]) => [y0, y1, pic.w - x1, pic.w - x0] as const));
   const upper = mul(m, mul(translate(S.x, S.y), mul(rotate(t.upper), translate(-x(U, U.joint.x), -U.joint.y))));
-  const elbow = apply(mul(translate(S.x, S.y), rotate(t.upper)), {x: 0, y: ARM.upper.length});
+  // (A pointing upper arm is seen shorter by its tuck: POINT_TUCK. Its sleeve is not drawn then.)
+  const elbow = apply(mul(translate(S.x, S.y), rotate(t.upper)), {x: 0, y: ARM.upper.length - t.tuck});
   const fore = mul(m, mul(translate(elbow.x, elbow.y), mul(rotate(t.upper + t.elbow), translate(-x(F, F.joint.x), -F.joint.y))));
   const ink = union(boxOfRect(upper, outline(U)), boxOfRect(fore, outline(F)));
   return {upper, fore, hand: t.hand, sleeve: t.hand === 'fore', angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: t.opacity, ink, palm: apply(fore, {x: x(F, F.palm.x), y: F.palm.y}), joint: apply(m, S)};
@@ -517,7 +525,7 @@ const armInk = (m: Affine, side: Side, t: ArmTurn): Box | null => armPlace(m, si
  * hanging from it: never beside his waist or his coat's hem.
  */
 /** An arm's turn: how far it is raised, its angles, and which forearm shows. */
-export type ArmTurn = {amount: number; upper: number; elbow: number; hand: ArmHand; sink: number; drift: number; opacity: number; shoulder: ShoulderTurn};
+export type ArmTurn = {amount: number; upper: number; elbow: number; hand: ArmHand; sink: number; drift: number; tuck: number; opacity: number; shoulder: ShoulderTurn};
 export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, ArmTurn> {
   const d = state.doctor;
   const up = clamp(d.handsUp ?? 0, 0, 1.1);
@@ -571,9 +579,10 @@ export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, Ar
     // whole without its sleeve, nor pops in or out.
     const hand: ArmHand = w >= 0.5 ? 'fore' : 'point';
     const [q0, q1] = ARM_FADE[hand];
+    const tuck = (1 - w) * POINT_TUCK * smooth((q - ARM_FADE.point[1]) / (1 - ARM_FADE.point[1]));
     // (Read from the raise itself, not from an arm held lower to keep in the lane: that one is whole.)
     const opacity = smooth((into(Math.max(up, p.amount)) - q0) / (q1 - q0));
-    out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand, sink, drift, opacity, shoulder: shoulders[side]};
+    out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand, sink, drift, tuck, opacity, shoulder: shoulders[side]};
   }
   return out;
 }

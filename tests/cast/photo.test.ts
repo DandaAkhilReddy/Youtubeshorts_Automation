@@ -350,6 +350,12 @@ describe('the photo arms, as a macaque\'s', () => {
     const det = a * d - b * c;
     return {x: (d * (p.x - e) - c * (p.y - f)) / det, y: (-b * (p.x - e) + a * (p.y - f)) / det};
   };
+  /** The inverse of a matrix. */
+  const invert = (m: Affine): Affine => {
+    const [a, b, c, d, e, f] = m;
+    const det = a * d - b * c;
+    return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+  };
   /** The point lies inside the bust's ink, `margin` of its pixels in from the edge of its band. */
   const behindCoat = (m: Affine, p: {x: number; y: number}, margin: number): boolean => {
     const q = inBust(m, p);
@@ -540,6 +546,34 @@ describe('the photo arms, as a macaque\'s', () => {
         expect(elbow.y, `frame ${state.frame} ${side}`).toBeLessThanOrEqual(ARMPIT_ROW);
         const coat = coatAt(elbow.y);
         expect(coat === null || elbow.x < coat.left || elbow.x > coat.right, `frame ${state.frame} ${side} elbow ${Math.round(elbow.x)},${Math.round(elbow.y)}`).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(60);
+  });
+
+  it('holds a pointing arm on to his coat: its cuff comes out from behind the coat\'s side, never floating beside it', () => {
+    let seen = 0;
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.hand !== 'point' || arm.amount < 0.98 || hidden(placed.m, arm.palm, 0)) continue;
+        seen++;
+        const F = ARM.point;
+        // The cuff's sides, band by band, back where the shoulder it lies against came from: the deepest
+        // of them is that far in behind the coat's edge.
+        const back = invert(placed.shoulders[side].turn.m);
+        let deepest = -Infinity;
+        for (const [y0, y1, x0, x1] of F.outline) {
+          if (y1 > POINT_CUFF.y + 12) continue;
+          for (const x of side === 'L' ? [x0, x1] : [F.w - x1, F.w - x0]) {
+            const q = apply(back, inBust(placed.m, apply(arm.fore, {x, y: (y0 + y1) / 2})));
+            const band = PICTURE.doctor.outline.find(([b0, b1]) => q.y >= b0 && q.y < b1);
+            if (band) deepest = Math.max(deepest, side === 'L' ? q.x - band[2] : band[3] - q.x);
+          }
+        }
+        expect(deepest, `frame ${state.frame} ${side}`).toBeGreaterThanOrEqual(10);
       }
     }
     expect(seen).toBeGreaterThan(60);
@@ -821,6 +855,55 @@ describe('the photo shoulders', () => {
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (solid(x, y) && alpha[y * W + x]! < 0.98) holes++;
         expect(holes).toBe(0);
       }
+    });
+
+    it('is doctor.webp again at rest: the body with every piece over it in its place, its soft coat edge no darker or harder', () => {
+      // Copies of one half-clear edge pixel drawn over each other grow darker with every copy: the pieces share the edge.
+      const src = original();
+      const body = pixels('public/cast/photo/doctor-body.webp').data;
+      // Premultiplied, 0..255: the body, then each piece over it where it sits, unmoved.
+      const rgba = new Float64Array(4 * W * H);
+      for (let i = 0; i < W * H; i++) {
+        const al = body[4 * i + 3]! / 255;
+        for (let c = 0; c < 3; c++) rgba[4 * i + c] = body[4 * i + c]! * al;
+        rgba[4 * i + 3] = al;
+      }
+      for (const side of ['L', 'R'] as const) {
+        SHOULDER_PICTURES[side].pieces.forEach((piece, n) => {
+          const pic = pixels(`public/cast/photo/shoulder-${side}-${n + 1}.webp`).data;
+          for (let v = 0; v < piece.h; v++) {
+            for (let u = 0; u < piece.w; u++) {
+              const j = 4 * (v * piece.w + u);
+              const al = pic[j + 3]! / 255;
+              if (al === 0) continue;
+              const i = 4 * ((piece.y + v) * W + piece.x + u);
+              for (let c = 0; c < 3; c++) rgba[i + c] = pic[j + c]! * al + rgba[i + c]! * (1 - al);
+              rgba[i + 3] = al + rgba[i + 3]! * (1 - al);
+            }
+          }
+        });
+      }
+      // Its soft edge exactly (to the 8 bits of each layer), anything all but opaque at most a few levels more so, and its
+      // colours as doctor.webp's (lossy: its decoders differ by up to 30 levels, 0.86 on average over the whole bust, so
+      // on average).
+      let edge = 0;
+      let worstEdge = 0;
+      let worstAlpha = 0;
+      let colour = 0;
+      for (let i = 0; i < W * H; i++) {
+        const a8 = src[4 * i + 3]!;
+        const d = Math.abs(rgba[4 * i + 3]! * 255 - a8);
+        worstAlpha = Math.max(worstAlpha, d);
+        if (a8 >= 6 && a8 < 249) {
+          edge++;
+          worstEdge = Math.max(worstEdge, d);
+        }
+        for (let c = 0; c < 3; c++) colour += Math.abs(rgba[4 * i + c]! - src[4 * i + c]! * (a8 / 255));
+      }
+      expect(edge).toBeGreaterThan(2000);
+      expect(worstEdge).toBeLessThanOrEqual(4);
+      expect(worstAlpha).toBeLessThanOrEqual(7);
+      expect(colour / (3 * W * H)).toBeLessThan(1.25);
     });
 
     it('never touches his face: no shoulder pixel on the mouth or the eyes, and the body there is doctor.webp exactly', () => {
