@@ -128,7 +128,7 @@
    700,
    560
   ],
-  "scale": 0.58
+  "scale": 0.62
  },
  "fore": {
   "src": "B4.png",
@@ -214,14 +214,23 @@
    165,
    380
   ],
-  "scale": 0.58,
+  "scale": 0.66,
   "skin": [
    0.8,
    0.75,
    0.74
   ],
-  "fade": 18,
-  "furStrength": 0.35
+  "fade": 24,
+  "furStrength": 0.35,
+  "leather": {
+   "rgb": [
+    96,
+    84,
+    77
+   ],
+   "strength": 0.9,
+   "contrast": 0.9
+  }
  },
  "point": {
   "src": "B5.png",
@@ -311,13 +320,23 @@
    150,
    640
   ],
-  "scale": 0.55,
+  "scale": 0.64,
   "skin": [
    0.8,
    0.75,
    0.74
   ],
-  "fade": 18,
-  "furStrength": 0.35
+  "fade": 30,
+  "furStrength": 0.35,
+  "leather": {
+   "rgb": [
+    96,
+    84,
+    77
+   ],
+   "strength": 0.9,
+   "contrast": 0.9
+  },
+  "soft": 4.0
  }
 }

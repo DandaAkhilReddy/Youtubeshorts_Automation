@@ -17,7 +17,8 @@ and index finger ..."; the prompts in full are in that file).
 softly. `from` is the joint the piece turns about (the shoulder for the upper sleeve, the elbow for a forearm), `to`
 the direction it hangs in (the elbow; the fingertips), `scale` the photograph's pixels to the bust's. A piece may also
 carry `flip` (the photograph's arm is the other side's: turned over first), `coat` and `skin` (per-channel gains on top
-of the colour match), and `fade` (rows at its joint end over which it fades in, so it meets the coat or the upper arm
+of the colour match), `leather` ({"rgb": [r, g, b], "strength": s, "contrast": c}: the bare palm and fingers laid
+over with a macaque's dark grey-brown skin, their own shading kept), and `fade` (rows at its joint end over which it fades in, so it meets the coat or the upper arm
 without an edge).
 
 <portrait-cut.png> is the doctor's own cut-out portrait (the 896 x 1152 picture doctor.webp is made from). Each
@@ -109,6 +110,20 @@ def piece(spec: dict, coat_t, fur_t, photos: Path):
     rgb = match(rgb, fl, stats(rgb, fl * solid), coat_t, spec.get("coat", [1, 1, 1]))
     fur_w = (1 - fl) * solid
     rgb = match(rgb, 1 - fl, stats(rgb, fur_w), fur_t, spec.get("skin", [1, 1, 1]), spec.get("furStrength", 0.55))
+    # A macaque's palm and fingers are dark grey-brown leather, not pink: the bare skin (warm, lighter than the fur,
+    # not fleece) is laid over with `leather`'s colour, its own shading kept, by `leather.strength`.
+    if "leather" in spec:
+        L = rgb.mean(-1)
+        r, b_ = rgb[..., 0], rgb[..., 2]
+        warm = np.clip(((r - b_) / np.maximum(r, 1) - 0.06) / 0.10, 0, 1)
+        bare = (1 - fl) * solid * warm * np.clip((L - 25) / 30, 0, 1)
+        bare = np.clip(gaussian_filter(bare, 2.0) * 1.3, 0, 1)
+        ref = (L * bare).sum() / max(bare.sum(), 1e-9)
+        tone = np.asarray(spec["leather"]["rgb"], np.float64)
+        shade = np.clip(L / max(ref, 1), 0.35, 1.6) ** spec["leather"].get("contrast", 1.0)
+        dark = tone[None, None, :] * shade[..., None]
+        w_ = (bare * spec["leather"].get("strength", 0.85))[..., None]
+        rgb = rgb * (1 - w_) + dark * w_
     # The light from the upper left, as on the portrait: a gentle ramp across the piece as it will hang.
     fx, fy = spec["from"]
     tx, ty = spec["to"]

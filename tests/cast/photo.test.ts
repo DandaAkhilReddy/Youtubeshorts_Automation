@@ -18,7 +18,7 @@ import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {ARM, ARM_ANGLES, MOUTH_PATCHES, PICTURE, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
+import {ARM, ARM_ANGLES, ARM_CUT_ROW, MOUTH_PATCHES, PICTURE, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -355,6 +355,8 @@ describe('the photo arms, as a macaque\'s', () => {
     const band = PICTURE.doctor.outline.find(([y0, y1]) => q.y >= y0 && q.y < y1);
     return band !== undefined && q.x >= band[2] + margin && q.x <= band[3] - margin;
   };
+  /** The palm is not seen: behind the coat, or `margin` of the bust's pixels under the row his arms are cut off at. */
+  const hidden = (m: Affine, p: {x: number; y: number}, margin: number): boolean => behindCoat(m, p, margin) || inBust(m, p).y >= ARM_CUT_ROW + margin;
 
   it('has the pictures it draws: an upper sleeve, the open hand and the pointing one, each side', () => {
     for (const name of ['upper', 'fore', 'point'] as const) {
@@ -403,10 +405,49 @@ describe('the photo arms, as a macaque\'s', () => {
         if (!arm || (before[side] && after[side])) continue;
         ends++;
         // The palm, and the forearm's joint, inside the coat: nothing of the hand shows yet (or any more).
-        expect(behindCoat(now.m, arm.palm, 30), `frame ${f} ${side}`).toBe(true);
+        expect(hidden(now.m, arm.palm, 30), `frame ${f} ${side}`).toBe(true);
       }
     }
     expect(ends).toBeGreaterThan(20);
+  });
+
+  it('never makes a hand in sight vanish or appear from one frame to the next: it goes behind the coat first', () => {
+    let seen = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!);
+      const b = placeDoctor(states[f]!);
+      for (const side of ['L', 'R'] as const) {
+        const pa = a.arms[side];
+        const pb = b.arms[side];
+        const inSightA = pa !== null && !hidden(a.m, pa.palm, 0);
+        const inSightB = pb !== null && !hidden(b.m, pb.palm, 0);
+        if (inSightA) seen++;
+        // In sight on one frame: drawn on the next and the one before, within reach of where it was.
+        if (inSightA) expect(pb, `frame ${f} ${side} vanished`).not.toBeNull();
+        if (inSightB) expect(pa, `frame ${f} ${side} appeared`).not.toBeNull();
+        if ((inSightA || inSightB) && pa && pb) expect(Math.hypot(pa.palm.x - pb.palm.x, pa.palm.y - pb.palm.y), `frame ${f} ${side}`).toBeLessThanOrEqual(60);
+      }
+    }
+    expect(seen).toBeGreaterThan(60);
+  });
+
+  it('raises both hands together: every frame of a raise shows both or neither, give or take a frame', () => {
+    for (let f = 0; f < states.length; f++) {
+      if ((states[f]!.doctor.handsUp ?? 0) <= 0) continue;
+      const d = placeDoctor(states[f]!);
+      const shown = (['L', 'R'] as const).map((side) => d.arms[side] !== null && !hidden(d.m, d.arms[side]!.palm, 0));
+      if (shown[0] === shown[1]) continue;
+      // One side may come out of the coat a frame before the other (the bust is not quite even), never more.
+      const near = [f - 1, f + 1].some((g) => {
+        const e = states[g] && placeDoctor(states[g]!);
+        return e && (['L', 'R'] as const).every((side) => e.arms[side] !== null && !hidden(e.m, e.arms[side]!.palm, 0)) === true;
+      });
+      const none = [f - 1, f + 1].some((g) => {
+        const e = states[g] && placeDoctor(states[g]!);
+        return e && (['L', 'R'] as const).every((side) => e.arms[side] === null || hidden(e.m, e.arms[side]!.palm, 0));
+      });
+      expect(near && none, `frame ${f}`).toBe(true);
+    }
   });
 
   it('bends the arm at the elbow on a point: never a straight bar out to the side', () => {
@@ -432,7 +473,7 @@ describe('the photo arms, as a macaque\'s', () => {
         if (!pa || !pb) continue;
         // Behind his coat or his head it is not seen: it may travel there as fast as the raise needs, and comes out
         // from behind them (the first and last frames of a raise or a lift are hidden, above).
-        if (behindCoat(a.m, pa.palm, 0) || behindCoat(b.m, pb.palm, 0)) continue;
+        if (hidden(a.m, pa.palm, 0) || hidden(b.m, pb.palm, 0)) continue;
         seen++;
         const moved = Math.hypot(pa.palm.x - pb.palm.x, pa.palm.y - pb.palm.y);
         expect(moved, `frame ${f} ${side}`).toBeLessThanOrEqual(60);

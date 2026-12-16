@@ -83,7 +83,14 @@ export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 452}, R: {x: 486, 
  * down: the upper arm out to `point.upper` at most and the elbow bent at least `point.elbow`, the forearm on to the
  * aim. Lower than both hands up, so that stays the big gesture.
  */
-export const ARM_ANGLES = {rest: {upper: -8, elbow: 0}, up: {upper: 124, elbow: 54}, point: {upper: 58, elbow: 20}, pointLeast: 50, pointMost: 112} as const;
+export const ARM_ANGLES = {rest: {upper: -8, elbow: 0}, up: {upper: 124, elbow: 54}, point: {upper: 58, elbow: 20}, pointLeast: 50, pointMost: 150} as const;
+/**
+ * How far below its shoulder an arm going up for "subscribe" starts, in the bust's pixels: far enough that the whole
+ * arm, hand upright, is under the row where the bust's bottom edge fades (ARM_CUT_ROW), so it is not drawn. As both
+ * hands go up the shoulder rises to its place with the raise, so the hands come up from behind the coat, upright, and
+ * go back down behind it the same way: never popping in or out from one frame to the next.
+ */
+export const ARM_SINK = 400;
 
 /** How tall the plush is drawn, in px: about 40% of the doctor's height. */
 export const PLUSH_PX = 120;
@@ -242,7 +249,7 @@ function keepIn(m: Affine, ink: Outline, lane: CastState['lane'], ceiling: numbe
 /** How far a figure keeps inside its lane, in px: the engine's own margin. */
 const MARGIN = 4.5;
 
-/** An arm as drawn: its two pictures' placements, the upper arm's angle and the elbow's bend, how far it is raised, its opacity (it fades in as it leaves the coat), its ink and the palm's middle. */
+/** An arm as drawn: its two pictures' placements, the upper arm's angle and the elbow's bend, how far it is raised, its opacity (always whole: an arm is hidden behind the coat or under the fade row, never faded), its ink and the palm's middle. */
 export type ArmPlacement = {upper: Affine; fore: Affine; hand: ArmHand; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point};
 /** Which forearm shows: the open hand (both hands up) or the one held out toward what he points at. */
 export type ArmHand = 'fore' | 'point';
@@ -365,7 +372,7 @@ export function placeDoctor(state: CastState): DoctorPlacement {
 /** An arm placed on a bust placed with `m`, or null at rest (not drawn). */
 function armPlace(m: Affine, side: Side, t: ArmTurn): ArmPlacement | null {
   if (t.amount <= 0.001) return null;
-  const S = SHOULDERS[side];
+  const S = {x: SHOULDERS[side].x, y: SHOULDERS[side].y + t.sink};
   const U: ArmPicture = ARM.upper;
   const F: ArmPicture & {palm: Point} = ARM[t.hand];
   // The right side's pictures are the left's turned over: their joints and outlines too.
@@ -392,11 +399,12 @@ const armInk = (m: Affine, side: Side, t: ArmTurn): Box | null => armPlace(m, si
 /**
  * How far each arm is raised (0 at rest, 1 there, a little more as it overshoots) and its angles. Both go up beside
  * his head while he asks the viewer to subscribe (`handsUp`); one lifts toward what he points at (the arm on its side,
- * as far as the engine's eased point has gone), the arm nearly straight on the line to it. Raised both, the forearms
- * stay upright as the upper arms swing out, so the hands come up from behind his shoulders.
+ * as far as the engine's eased point has gone), the arm bent at the elbow on the line to it. Raised both, the forearms
+ * stay upright as the shoulders rise from ARM_SINK below their place and the upper arms swing out, so the hands come
+ * up from behind his coat and go back down behind it.
  */
 /** An arm's turn: how far it is raised, its angles, and which forearm shows. */
-export type ArmTurn = {amount: number; upper: number; elbow: number; hand: ArmHand};
+export type ArmTurn = {amount: number; upper: number; elbow: number; hand: ArmHand; sink: number};
 export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, ArmTurn> {
   const d = state.doctor;
   const up = clamp(d.handsUp ?? 0, 0, 1.1);
@@ -431,14 +439,14 @@ export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, Ar
     // the elbow bends early, so the forearm leads and the arm is folded while it comes out from behind the coat.
     const swing = w * amount + (1 - w) * Math.pow(amount, 1.5);
     const upper = A.rest.upper + (w * A.up.upper + (1 - w) * pointUpper - A.rest.upper) * swing;
-    // Both hands up: the forearm turns up the inside way, through his chest, while the upper arm swings out, so the
-    // hand travels behind the coat and his head and comes out upright beside his head (palm to the viewer) as the arm
-    // arrives: never swung out to the side, never shown on its own for a frame. Upright the inside way is the same
-    // picture as upright the outside way, a whole turn round; it stays upright through the overshoot.
-    const upright = A.up.upper + A.up.elbow - 360 - upper;
+    // Both hands up: the forearm stays upright (palm to the viewer) the whole way while the shoulder rises from
+    // ARM_SINK below its place and the upper arm swings out, so the hands rise from behind the coat beside his
+    // shoulders to beside his head, and sink back behind it on the way down: moving every frame, never vanishing.
+    const upright = A.up.upper + A.up.elbow - upper;
     const bend = Math.min(1, amount);
-    const elbow = w * upright * smooth((amount - 0.05) / 0.7) + (1 - w) * goalElbow * Math.pow(bend, 0.7) * Math.max(1, amount);
-    out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand: w >= 0.5 ? 'fore' : 'point'};
+    const elbow = w * upright + (1 - w) * goalElbow * Math.pow(bend, 0.7) * Math.max(1, amount);
+    const sink = w * ARM_SINK * (1 - Math.min(1, amount));
+    out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand: w >= 0.5 ? 'fore' : 'point', sink};
   }
   return out;
 }
