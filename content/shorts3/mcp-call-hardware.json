@@ -976,7 +976,7 @@
         ]
       },
       "narration": {
-        "en": "{soon}A laser {flashes}flashes them down {hairthin}hair-thin glass fiber. {even}Even slowed by glass, {light}light covers {two}two hundred kilometers in {a}a thousandth of a second."
+        "en": "{soon}A laser {flashes}flashes them down {hairthin}hair-thin glass fiber. {even}Even in glass, {light}light covers {two}two hundred kilometers in {a}a thousandth of a second."
       }
     },
     {
@@ -3143,7 +3143,7 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: MCP on the wire. [warmly] Subscribe to Doctor Punch so you don't miss it."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside an MCP message. [warmly] Subscribe to Doctor Punch so you don't miss it."
       }
     }
   ],

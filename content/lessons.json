@@ -36,7 +36,7 @@
     },
     {
       "id": "mcp-on-the-wire",
-      "title": "MCP on the wire",
+      "title": "Inside an MCP message",
       "topics": [
         "mcp-json-rpc",
         "mcp-transports",

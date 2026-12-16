@@ -282,7 +282,7 @@ describe('the lessons of the 3-minute series', () => {
     const committed = loadLessons(path.join(ROOT, 'content', 'lessons.json'));
     expect(committed.lessons.map((lesson) => [lesson.id, lesson.title])).toEqual([
       ['mcp-end-to-end', 'MCP, end to end'],
-      ['mcp-on-the-wire', 'MCP on the wire'],
+      ['mcp-on-the-wire', 'Inside an MCP message'],
       ['building-tools', 'Building tools'],
       ['beyond-the-happy-path', 'Beyond the happy path'],
       ['how-models-use-tools', 'How models use tools'],

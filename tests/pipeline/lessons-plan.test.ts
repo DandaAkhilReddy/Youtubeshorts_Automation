@@ -117,9 +117,9 @@ describe('the days of the series as content/lessons.json plans them', () => {
     expect(outroOf('mcp-call-hardware', 'Watch the next video: how models use tools.')).toEqual([LAST('how models use tools')]);
     expect(outroOf('mcp-call-hardware', 'Watch the next video: a title nobody planned.')).toEqual([LAST('a title nobody planned')]);
     // The line the outros voiced before said, with the title the plan has: said once, with the line it is now.
-    expect(outroOf('mcp-call-hardware', `Next lesson: ${title} next.`)).toEqual([
-      `error: the outro says "Next lesson: ${title} next."; this is the last video of its day in content/lessons.json, and the series names the next lesson by its title: "Watch the next video: ${title}."`,
-      LAST(`${title} next`),
+    expect(outroOf('mcp-call-hardware', `Next lesson: ${title}s.`)).toEqual([
+      `error: the outro says "Next lesson: ${title}s."; this is the last video of its day in content/lessons.json, and the series names the next lesson by its title: "Watch the next video: ${title}."`,
+      LAST(`${title}s`),
     ]);
     // A topic no day lists names what it will.
     expect(outroOf('not-in-a-day', 'Watch the next video: a title nobody planned.')).toEqual([]);
