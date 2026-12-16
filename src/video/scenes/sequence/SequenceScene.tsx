@@ -74,13 +74,13 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
   const layout = useMemo(() => layoutSequence(visual, stage), [visual, stage]);
   const state = computeSequenceState(visual, frame, {entranceLead, sceneFrames});
   // Messages go top to bottom: their rows are their order, and a reply is one written as a reply or one coming back.
-  const order = useMemo(() => stepOrder(visual.messages.map((message, index) => ({frame: index, hops: [[message.from, message.to] as const]}))), [visual]);
+  const order = useMemo(() => stepOrder(visual.messages.map((message, index) => ({frame: index, hops: [[message.from, message.to] as const], ...(message.kind === 'reply' ? {reply: true} : {})}))), [visual]);
 
   const Arrow = design().SequenceArrow;
   const drawn = state.messages.flatMap((message) => {
     const geometry = layout.messages[message.index];
     const step = order.get(message.index);
-    return geometry && message.appear > 0.001 ? [{message, geometry, fontSize: layout.fontSize, weight: layout.weight, step: step && message.kind === 'reply' ? {...step, reply: true} : step}] : [];
+    return geometry && message.appear > 0.001 ? [{message, geometry, fontSize: layout.fontSize, weight: layout.weight, step}] : [];
   });
 
   return (

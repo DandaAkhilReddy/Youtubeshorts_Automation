@@ -10,11 +10,11 @@ import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {NODE_KINDS, type ColorName} from '../../src/core/storyboard';
 import {shellInk} from '../../src/video/design/sketch/fill';
-import {SketchGroupFrame, TAB_PAD} from '../../src/video/design/sketch/GroupFrame';
+import {SketchGroupFrame, groupTab} from '../../src/video/design/sketch/GroupFrame';
 import {STEP_BADGE, STEP_REACH, SketchPacket, stepInk} from '../../src/video/design/sketch/Packet';
 import {groupTitleBox} from '../../src/video/scenes/diagram/layout';
-import {LEAST_NUMBERED, pathHops, stepOrder} from '../../src/video/scenes/order';
-import {FILL_ROLE, litFill, restFill} from '../../src/video/templates/fills';
+import {LEAST_NUMBERED, againstArrow, pathHops, stepOrder} from '../../src/video/scenes/order';
+import {FILL_ROLE, litFill, restFill, vivid} from '../../src/video/templates/fills';
 import {TEMPLATES} from '../../src/video/templates';
 import {mix} from '../../src/video/templates/surfaces';
 import {COLOR_HEX, KIND_COLOR, applyTemplate, theme} from '../../src/video/theme';
@@ -94,7 +94,7 @@ describe('the ink of a filled box', () => {
     const own = shellInk({kind: 'cloud', color: COLOR_HEX.violet, glowColor: COLOR_HEX.violet, glow: 0, changed: 0, failed: 0});
     expect(own.body).toBe(mix(theme.panel, COLOR_HEX.violet, fills.own));
     const lit = shellInk({kind: 'database', color: COLOR_HEX[KIND_COLOR.database], glowColor: COLOR_HEX.green, glow: 1, changed: 0, failed: 0});
-    expect(lit.body).toBe(mix(fills.body.data, mix(theme.panel, COLOR_HEX.green, fills.own), fills.lit));
+    expect(lit.body).toBe(mix(fills.body.data, vivid(fills.body.data), fills.lit));
     const down = shellInk({kind: 'database', color: COLOR_HEX[KIND_COLOR.database], glowColor: COLOR_HEX.blue, glow: 0, changed: 0, failed: 1});
     expect(down.line).not.toBe(fills.outline);
   });
@@ -124,10 +124,29 @@ describe('the order of the messages of a scene', () => {
     ]);
   });
 
-  it('keeps the storyboard order for two steps on one cue', () => {
-    const order = stepOrder([send(30, 'a', 'b'), send(30, 'c', 'd')]);
-    expect(order.get(0)!.n).toBe(1);
-    expect(order.get(1)!.n).toBe(2);
+  it('gives steps that go on one cue one number: they go together', () => {
+    const order = stepOrder([send(10, 'x', 'y'), send(30, 'a', 'b'), send(30, 'c', 'd'), send(50, 'e', 'f')]);
+    expect([0, 1, 2, 3].map((index) => order.get(index)!.n)).toEqual([1, 2, 2, 3]);
+  });
+
+  it('makes nothing a reply by a message of the same moment', () => {
+    const order = stepOrder([send(30, 'a', 'b'), send(30, 'b', 'a')]);
+    expect(order.get(1)).toEqual({n: 1, reply: false});
+  });
+
+  it('takes a reply as the caller says it is, whatever went before it in the scene', () => {
+    const order = stepOrder([{...send(0, 'srv', 'chat'), reply: true}, {...send(20, 'chat', 'srv'), reply: false}]);
+    expect(order.get(0)).toEqual({n: 1, reply: true});
+    expect(order.get(1)).toEqual({n: 2, reply: false});
+  });
+
+  it('calls a hop against the way its arrow was drawn a reply, in any scene, and leaves an arrow drawn both ways to the scene', () => {
+    const edges = [{from: 'chat', to: 'srv'}, {from: 'you', to: 'chat'}];
+    expect(againstArrow(['srv', 'chat'], edges)).toBe(true);
+    expect(againstArrow(['chat', 'srv'], edges)).toBe(false);
+    expect(againstArrow(['chat', 'you'], edges)).toBe(true);
+    expect(againstArrow(['srv', 'db'], edges)).toBeUndefined();
+    expect(againstArrow(['a', 'b'], [{from: 'a', to: 'b'}, {from: 'b', to: 'a'}])).toBeUndefined();
   });
 
   it('marks a message that comes back along an arrow an earlier one went out by as a reply', () => {
@@ -155,7 +174,9 @@ describe('the step badge on a message', () => {
     expect(html).toContain('>3</text>');
     expect(html).toContain(`fill="${theme.fills!.step.fill}"`);
     expect(STEP_REACH).toBeLessThanOrEqual(2);
-    expect(STEP_BADGE.radius).toBeLessThan(1.7);
+    // As large as a message may be, and clear of the label riding beside it (MESSAGE_LABEL_OFFSET 28 on a radius of 13).
+    expect(STEP_BADGE.radius).toBeGreaterThanOrEqual(1.75);
+    expect(STEP_REACH * 13).toBeLessThan(28);
   });
 
   it('is a reply in its own colour, and no badge is drawn without a number or in a look without fills', () => {
@@ -174,20 +195,40 @@ describe('the step badge on a message', () => {
 });
 
 describe('the title tab of a group', () => {
-  it('is a pill of the tab colour round the title, inside the frame, with the words in the tab ink where the layout measured them', () => {
-    const box = {cx: 400, cy: 700, w: 520, h: 330};
-    const label = 'MCP Tools';
+  const box = {cx: 400, cy: 700, w: 520, h: 330};
+  const tabOf = (label: string) => {
     const html = renderToStaticMarkup(React.createElement(SketchGroupFrame, {box, label, color: COLOR_HEX.slate, glow: 0, dim: 0, appear: 1, seed: 1}));
-    const title = groupTitleBox(box, label);
-    const rect = /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)" rx="([\d.]+)" fill="([^"]+)"/.exec(html)!;
-    expect(rect, 'a tab').not.toBeNull();
-    const [x, y, w, h] = rect.slice(1, 5).map(Number) as [number, number, number, number];
-    expect(rect[6]).toBe(theme.fills!.group.fill);
-    expect(h).toBeCloseTo(title.h, 0);
-    expect(w).toBeCloseTo(title.w + 2 * TAB_PAD * title.h, 0);
-    expect(x).toBeGreaterThanOrEqual(0);
-    expect(y).toBeGreaterThanOrEqual(0);
-    expect(x + w).toBeLessThanOrEqual(box.w);
-    expect(html).toContain(`color:${theme.fills!.group.ink}`);
+    const rect = /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)" rx="([\d.]+)" fill="([^"]+)"/.exec(html);
+    return {html, rect};
+  };
+
+  it('is a pill of the tab colour that is exactly the room the layout gives the title, so the lint sees all it covers', () => {
+    for (const label of ['MCP Tools', 'AWS', 'Your laptop']) {
+      const {html, rect} = tabOf(label);
+      expect(rect, `a tab for ${label}`).not.toBeNull();
+      const [x, y, w, h] = rect!.slice(1, 5).map(Number) as [number, number, number, number];
+      const title = groupTitleBox(box, label);
+      const left = box.cx - box.w / 2;
+      const top = box.cy - box.h / 2;
+      expect(rect![6]).toBe(theme.fills!.group.fill);
+      expect(x).toBeCloseTo(title.cx - title.w / 2 - left, 0);
+      expect(y).toBeCloseTo(title.cy - title.h / 2 - top, 0);
+      expect(w).toBeCloseTo(title.w, 0);
+      expect(h).toBeCloseTo(title.h, 0);
+      expect(html).toContain(`color:${theme.fills!.group.ink}`);
+    }
+  });
+
+  it('leaves the dashed frame where it is drawn without a tab', () => {
+    const {html} = tabOf('MCP Tools');
+    expect(html).not.toContain('translate(0 ');
+  });
+
+  it('writes the title no smaller than the smallest type, centred on the tab', () => {
+    for (const label of ['MCP Tools', 'AWS']) {
+      const {setting} = groupTab(box, label);
+      expect(setting.fontSize).toBeGreaterThanOrEqual(26);
+    }
+    expect(tabOf('MCP Tools').html).toContain('justify-content:center');
   });
 });

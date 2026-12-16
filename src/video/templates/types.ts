@@ -195,7 +195,7 @@ export type Fills = {
   body: Record<FillRole, string>;
   /** The share of a box's own colour in the fill of a box the storyboard coloured. */
   own: number;
-  /** How far a highlight, or a value that just changed, takes a fill towards a pale share (`own`) of the highlight's colour, at most. */
+  /** How far a highlight, or a value that just changed, takes a fill towards a stronger shade of its own colour (or, on a nearly grey fill, a pale share of the highlight's colour), at most. */
   lit: number;
   /** The lighter top of a database, the light face of a drawn part. */
   lid: string;

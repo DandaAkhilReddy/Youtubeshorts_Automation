@@ -124,9 +124,11 @@ export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, 
 /**
  * The numbered badge a message carries in a look that fills its pictures, as shares of the message's radius `r`: a
  * disc `radius` r round its head, ringed `ring` r wide in the look's outline, its number written `size` r tall (`two`
- * r for a number of two figures). All of it stays within `STEP_REACH` radii of the head, as everything of a message does.
+ * r for a number of two figures). All of it stays within `STEP_REACH` radii of the head, as everything of a message does,
+ * and clear of the label riding beside it (`MESSAGE_LABEL_OFFSET`). As large as that allows: the number is read on a
+ * phone, where a message's radius is a few pixels.
  */
-export const STEP_BADGE = {radius: 1.5, ring: 0.16, size: 1.65, two: 1.3} as const;
+export const STEP_BADGE = {radius: 1.8, ring: 0.16, size: 2.1, two: 1.55} as const;
 export const STEP_REACH = STEP_BADGE.radius + STEP_BADGE.ring / 2;
 
 /** The colours of a step badge: a message going on its way, or a reply coming back. Null in a look without fills. */

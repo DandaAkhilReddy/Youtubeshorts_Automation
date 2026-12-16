@@ -17,7 +17,7 @@ import {validateStoryboard} from '../../src/core/validate';
 import {design} from '../../src/video/design';
 import {sketchHeaderLayout} from '../../src/video/design/sketch/Header';
 import {HAND_LEAST, handSetting} from '../../src/video/design/sketch/faces';
-import {SketchGroupFrame, sketchGroupTitle} from '../../src/video/design/sketch/GroupFrame';
+import {SketchGroupFrame, groupTab, sketchGroupTitle} from '../../src/video/design/sketch/GroupFrame';
 import {BOIL_FRAMES, EASE, EASE_BEND, ROOM_SLACK, WAVER_REACH, boilOf, easedPush, handDash, handLoop, type Stroke} from '../../src/video/design/sketch/hand';
 import {ICON_PASSES} from '../../src/video/design/sketch/Icon';
 import {CLEAR, FIRST_PASS, FLICK_BEND, FLICK_GAP, HIT_RING, OUTLINE_BAND, SECOND_LIT, SECOND_PASS, SketchShell, UNDERLINE, flickStrokes, keepOut, shellStrokes, underlineAt, underlineBox, washPatch} from '../../src/video/design/sketch/Shell';
@@ -1000,7 +1000,8 @@ describe('the title of a sketch group', () => {
   it('is handwritten where the layout measured it, no smaller than TYPE.small and no wider than its room', () => {
     for (const label of ['Host: your AI app', 'Server', 'Database', 'Region B', 'Payments team']) {
       const title = groupTitleBox(frame, label);
-      const setting = sketchGroupTitle(frame, label);
+      // On a title tab (a look that fills its pictures) the handwriting may be a little smaller, to keep clear of its ends.
+      const setting = theme.fills ? groupTab(frame, label).setting : sketchGroupTitle(frame, label);
       expect(setting.fontFamily, label).toBe(theme.display!.family);
       expect(setting.fontSize, label).toBeGreaterThanOrEqual(TYPE.small);
       expect(textWidth(label, setting.fontSize, 'shantell'), label).toBeLessThanOrEqual(title.w + 1e-9);
