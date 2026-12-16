@@ -18,7 +18,7 @@ import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {ARM, ARM_ANGLES, ARM_CUT_ROW, MOUTH_PATCHES, PICTURE, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
+import {ARM, ARM_ANGLES, ARM_CUT_ROW, ARM_UNDERSIDE, ARMPIT_ROW, coatAt, MOUTH_PATCHES, PICTURE, apply, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -481,6 +481,67 @@ describe('the photo arms, as a macaque\'s', () => {
       }
     }
     expect(seen).toBeGreaterThan(200);
+  });
+
+  /**
+   * Where an arm's ink shows outside his coat, in the bust's pixels: the left and right ends of every band of its two
+   * pictures' outlines (each side's own, the right turned over), placed, that lie outside the coat's sides and above
+   * the row the arms are cut off at.
+   */
+  const outsideCoat = (m: Affine, arm: NonNullable<ReturnType<typeof placeDoctor>['arms']['L']>, side: 'L' | 'R'): {x: number; y: number}[] => {
+    const out: {x: number; y: number}[] = [];
+    for (const [pic, placed] of [[ARM.upper, arm.upper], [ARM[arm.hand], arm.fore]] as const) {
+      for (const [y0, y1, x0, x1] of pic.outline) {
+        for (const x of side === 'L' ? [x0, x1] : [pic.w - x1, pic.w - x0]) {
+          const [a, b, c, d, e, f] = placed;
+          const q = inBust(m, {x: a * x + c * ((y0 + y1) / 2) + e, y: b * x + d * ((y0 + y1) / 2) + f});
+          if (q.y >= ARM_CUT_ROW) continue;
+          const coat = coatAt(q.y);
+          if (!coat || q.x < coat.left || q.x > coat.right) out.push(q);
+        }
+      }
+    }
+    return out;
+  };
+
+  it('hangs every arm from his shoulder: nothing of it outside the coat below his armpits, never a hand at his waist or hem', () => {
+    let seen = 0;
+    for (const state of states) {
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm) continue;
+        const outside = outsideCoat(placed.m, arm, side);
+        if (outside.length > 0) seen++;
+        // The sleeve's underside may hang a little under the armpit, as an arm held out from the shoulder does.
+        const low = outside.filter((q) => q.y > ARMPIT_ROW + ARM_UNDERSIDE);
+        expect(low.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`), `frame ${state.frame} ${side}`).toEqual([]);
+        // The hand in sight only above the armpits: below them its middle is behind the coat.
+        const palm = inBust(placed.m, arm.palm);
+        const coat = coatAt(palm.y);
+        if (palm.y > ARMPIT_ROW && palm.y < ARM_CUT_ROW) expect(coat !== null && palm.x >= coat.left + 20 && palm.x <= coat.right - 20, `frame ${state.frame} ${side} palm ${Math.round(palm.x)},${Math.round(palm.y)}`).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(100);
+  });
+
+  it('holds a point from the shoulder: the elbow out past the coat\'s side, no lower than the armpit, the sleeve in sight', () => {
+    let seen = 0;
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.amount < 0.98 || hidden(placed.m, arm.palm, 0)) continue;
+        seen++;
+        // The elbow: where the forearm turns, the forearm picture's joint.
+        const elbow = inBust(placed.m, apply(arm.fore, {x: side === 'L' ? ARM[arm.hand].joint.x : ARM[arm.hand].w - ARM[arm.hand].joint.x, y: ARM[arm.hand].joint.y}));
+        expect(elbow.y, `frame ${state.frame} ${side}`).toBeLessThanOrEqual(ARMPIT_ROW);
+        const coat = coatAt(elbow.y);
+        expect(coat === null || elbow.x < coat.left || elbow.x > coat.right, `frame ${state.frame} ${side} elbow ${Math.round(elbow.x)},${Math.round(elbow.y)}`).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(60);
   });
 
   it('holds the raised hands beside his head, palms up, never over the stage above the lane', () => {

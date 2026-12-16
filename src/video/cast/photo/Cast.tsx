@@ -6,7 +6,7 @@
  *
  * Every mouth patch is in the page at once and only the one the face asks for shows (none, for his own closed mouth),
  * so every picture has loaded by the first frame. His arms are drawn behind the bust, so a raised arm comes out from
- * behind the coat's shoulder, and never below the floor he stands on; the forearm is the open hand or the pointing one. Nothing is mirrored, filtered or blurred.
+ * behind the coat's shoulder (pose.ts keeps everything of it outside the coat above his armpits), and never below the floor he stands on; the forearm is the open hand or the pointing one. Nothing is mirrored, filtered or blurred.
  */
 import React from 'react';
 import {Img, staticFile} from 'remotion';

@@ -322,20 +322,20 @@
   ],
   "scale": 0.64,
   "skin": [
-   0.8,
-   0.75,
-   0.74
+   0.72,
+   0.68,
+   0.68
   ],
   "fade": 30,
-  "furStrength": 0.35,
+  "furStrength": 0.75,
   "leather": {
    "rgb": [
-    96,
-    84,
-    77
+    70,
+    62,
+    58
    ],
-   "strength": 0.9,
-   "contrast": 0.9
+   "strength": 1.0,
+   "contrast": 1.4
   },
   "soft": 4.0
  }
