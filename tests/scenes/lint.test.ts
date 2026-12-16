@@ -370,6 +370,7 @@ describe('lintStoryboard: diagrams', () => {
     for (const [width, ids] of byWidth) {
       const look = {id: ids.join(', ')};
       let least = Infinity;
+      let worst: {room: number; where: string} | undefined;
       for (let seed = 0; seed < 3000; seed++) {
         const tip = {x: 500, y: 900};
         const angle = 360 * unit(seed, 3);
@@ -386,13 +387,15 @@ describe('lintStoryboard: diagrams', () => {
                 const edge = {x: p.x + (Math.cos(a) * strokeWidth) / 2, y: p.y + (Math.sin(a) * strokeWidth) / 2};
                 if (insideTriangle(edge, corners)) continue;
                 const room = HEAD_REACH - Math.min(...ends.map((end) => distanceToSegment(edge, tip, end)));
-                expect(room, `${look.id} ${strokeWidth} px, seed ${seed}`).toBeGreaterThanOrEqual(-1e-9);
+                // One expect for the whole sweep: calling it for each of the millions of points made the test slow.
+                if (room < -1e-9 && worst === undefined) worst = {room, where: `${look.id} ${strokeWidth} px, seed ${seed}`};
                 least = Math.min(least, room);
               }
             }
           }
         }
       }
+      expect(worst, worst?.where).toBeUndefined();
       // And that is where they end: the ink of some head comes within a tenth of a pixel of that reach.
       expect(least, look.id).toBeLessThan(0.1);
     }
