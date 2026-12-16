@@ -1,6 +1,6 @@
 /**
  * The days of the 3-minute series as content/lessons.json plans them now: the MCP day first, one concept in three
- * videos, whose videos 2 and 3 have no storyboard yet, then the days planned before 14 December. Nothing that reads the
+ * videos, whose video 3 has no storyboard yet, then the days planned before 14 December. Nothing that reads the
  * plan refuses for a topic still to be written: the episode numbers, the question the episode before left open, the
  * check of a storyboard of the day. The lesson command refuses that one day only, naming what is missing
  * (tests/pipeline/lesson.test.ts). The outro of each video names what the plan has after it, "Watch the next video:":
@@ -32,9 +32,9 @@ const written = (topic: string): boolean => fs.existsSync(storyboardPath(topic, 
 describe('the days of the series as content/lessons.json plans them', () => {
   const lessons = loadLessons();
 
-  it("name topics whose storyboards are not written yet, the MCP day's videos 2 and 3 among them", () => {
+  it("name topics whose storyboards are not written yet, the MCP day's video 3 among them", () => {
     expect(lessons.lessons[0]!.topics).toEqual(['what-is-mcp', 'mcp-call-network', 'mcp-call-hardware']);
-    expect(lessons.lessons[0]!.topics.map(written)).toEqual([true, false, false]);
+    expect(lessons.lessons[0]!.topics.map(written)).toEqual([true, true, false]);
     // The days after it are not written as 3-minute Shorts either: they are re-planned first.
     expect(lessons.lessons.slice(1).flatMap((lesson) => lesson.topics).filter(written)).toEqual([]);
   });
@@ -62,8 +62,10 @@ describe('the days of the series as content/lessons.json plans them', () => {
     // Video 2 asks back what video 1 left open, from the storyboard of video 1 as it is now.
     const video1 = read(storyboardPath('what-is-mcp', 'short3'));
     expect(asTopic('mcp-call-network')).toBe(parseNarration(video1.scenes.find((scene) => scene.role === 'next')!.narration.en).text);
-    // Video 3, and the first video of the next day, come after a video with no storyboard yet: no question is known.
-    expect(asTopic('mcp-call-hardware')).toBeUndefined();
+    // Video 3 asks back what video 2 left open, now that video 2 is written.
+    const video2 = read(storyboardPath('mcp-call-network', 'short3'));
+    expect(asTopic('mcp-call-hardware')).toBe(parseNarration(video2.scenes.find((scene) => scene.role === 'next')!.narration.en).text);
+    // The first video of the next day comes after a video with no storyboard yet: no question is known.
     expect(asTopic('mcp-json-rpc')).toBeUndefined();
     // The first episode has none, nor a topic no day lists.
     expect(asTopic('what-is-mcp')).toBeUndefined();
