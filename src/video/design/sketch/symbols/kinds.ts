@@ -66,13 +66,15 @@ export type SymbolContext = {
   board: boolean;
   /** The dial of a box whose second line is a reading, for a stopwatch; null for any other box. */
   dial: Dial | null;
+  /** Whether the look fills its pictures (`Look.fills`): a database then has a light top of its own colour (`lid`). */
+  filled: boolean;
 };
 
 /**
  * Who a mark is drawn by: the box's own marker, the black one, the highlight's, the board's white, a grey, the red of
- * failure, and the colour of the count that is running on the box (a stopwatch's dial).
+ * failure, the colour of the count that is running on the box (a stopwatch's dial), and the light top of a database.
  */
-export type Ink = 'box' | 'text' | 'glow' | 'panel' | 'neutral' | 'fail' | 'dial';
+export type Ink = 'box' | 'text' | 'glow' | 'panel' | 'neutral' | 'fail' | 'dial' | 'lid';
 /** A filled shape: the board's white with `share` of an ink mixed in. */
 export type Fill = {ink: Ink; share: number};
 
@@ -174,8 +176,9 @@ const database: SymbolDef = {
   under: (c) => {
     const ry = lidOf(c);
     const i = c.inset;
-    // The lid is a disc of its own: a little more of the box's colour than the drum under it.
-    return [{kind: 'line', points: arc(c.w / 2, i + ry, c.w / 2 - i - 1, ry - 1, 0, 2 * Math.PI, 28), closed: true, width: 0, fill: {ink: 'box', share: 0.2}, free: true}];
+    // The lid is a disc of its own: a little more of the box's colour than the drum under it, or, on a filled drum,
+    // the look's lighter top.
+    return [{kind: 'line', points: arc(c.w / 2, i + ry, c.w / 2 - i - 1, ry - 1, 0, 2 * Math.PI, 28), closed: true, width: 0, fill: c.filled ? {ink: 'lid', share: 1} : {ink: 'box', share: 0.2}, free: true}];
   },
   marks: (c) => {
     const ry = lidOf(c);

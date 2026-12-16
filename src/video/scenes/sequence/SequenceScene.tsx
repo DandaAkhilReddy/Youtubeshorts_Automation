@@ -8,6 +8,7 @@ import {pointOn} from '../../kit/geometry';
 import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {hexToRgba, theme, type Rect} from '../../theme';
+import {stepOrder, type StepOrder} from '../order';
 import {MARK_RADIUS, layoutSequence, type MessageGeometry} from './layout';
 import {computeSequenceState, type MessageState} from './state';
 
@@ -25,7 +26,7 @@ export type SequenceSceneProps = {
   origin?: number;
 };
 
-type MessageProps = {message: MessageState; geometry: MessageGeometry; fontSize: number; weight: number};
+type MessageProps = {message: MessageState; geometry: MessageGeometry; fontSize: number; weight: number; step?: StepOrder | undefined};
 
 /**
  * The cross that ends a failed message, in the square the layout leaves for it at the end of the line
@@ -55,14 +56,14 @@ const MessageLabel: React.FC<MessageProps> = ({message, geometry, fontSize}) => 
   return <Label box={geometry.pill} text={message.label} color={message.color} fontSize={fontSize} appear={message.appear} fresh={message.fresh} seed={seedOf(`${message.index} ${message.label}`)} />;
 };
 
-const MessageDot: React.FC<MessageProps> = ({message, geometry, weight}) => {
+const MessageDot: React.FC<MessageProps> = ({message, geometry, weight, step}) => {
   if (message.dot <= 0.01) return null;
   const {path} = geometry;
   const radius = 11 * weight;
   const Packet = design().Packet;
   return (
     <g opacity={message.dot}>
-      <Packet at={(back) => pointOn(path, Math.max(0, message.progress - back))} r={radius} color={message.color} />
+      <Packet at={(back) => pointOn(path, Math.max(0, message.progress - back))} r={radius} color={message.color} {...(step ? {step} : {})} />
     </g>
   );
 };
@@ -72,11 +73,14 @@ export const SequenceScene: React.FC<SequenceSceneProps> = ({visual, stage, entr
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutSequence(visual, stage), [visual, stage]);
   const state = computeSequenceState(visual, frame, {entranceLead, sceneFrames});
+  // Messages go top to bottom: their rows are their order, and a reply is one written as a reply or one coming back.
+  const order = useMemo(() => stepOrder(visual.messages.map((message, index) => ({frame: index, hops: [[message.from, message.to] as const], ...(message.kind === 'reply' ? {reply: true} : {})}))), [visual]);
 
   const Arrow = design().SequenceArrow;
   const drawn = state.messages.flatMap((message) => {
     const geometry = layout.messages[message.index];
-    return geometry && message.appear > 0.001 ? [{message, geometry, fontSize: layout.fontSize, weight: layout.weight}] : [];
+    const step = order.get(message.index);
+    return geometry && message.appear > 0.001 ? [{message, geometry, fontSize: layout.fontSize, weight: layout.weight, step}] : [];
   });
 
   return (

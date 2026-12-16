@@ -75,6 +75,23 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     return backward ? reverseCurve(backward) : null;
   };
 
+  // The labels of the arrows. A message that travels as a dot or a ring goes over them and leaves them readable; one
+  // that travels as a solid numbered badge (a look that fills its pictures) goes under them, as under a box, so that
+  // it never hides a word of one.
+  const labelsUnder = theme.fills === null;
+  const edgeLabels = state.edges.map((edge) => {
+    const curve = curves.get(edge.key);
+    // On a board the label of a line fades in as the line starts, over the frames measured (`BoardMotion.line`).
+    const line = theme.tempo.board?.line;
+    const shown = line ? edgeLabelFade(edge.draw, theme.tempo.draw, line) : edgeLabelShown(edge.draw);
+    if (!curve || !edge.label || shown <= 0 || edge.opacity <= 0.01) return null;
+    return (
+      <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75) * shown}>
+        <drawing.ArrowLabel box={edgeLabelBox(curve, edge.label)} text={edge.label} seed={seedOf(`${edge.key} ${edge.label}`)} />
+      </g>
+    );
+  });
+
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: WIDTH, height: HEIGHT}}>
       {/* Group containers sit behind everything. */}
@@ -101,18 +118,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
             );
           })}
         </g>
-        {state.edges.map((edge) => {
-          const curve = curves.get(edge.key);
-          // On a board the label of a line fades in as the line starts, over the frames measured (`BoardMotion.line`).
-          const line = theme.tempo.board?.line;
-          const shown = line ? edgeLabelFade(edge.draw, theme.tempo.draw, line) : edgeLabelShown(edge.draw);
-          if (!curve || !edge.label || shown <= 0 || edge.opacity <= 0.01) return null;
-          return (
-            <g key={edge.key} opacity={edge.opacity * dimTo(edge.dim, 0.75) * shown}>
-              <drawing.ArrowLabel box={edgeLabelBox(curve, edge.label)} text={edge.label} seed={seedOf(`${edge.key} ${edge.label}`)} />
-            </g>
-          );
-        })}
+        {labelsUnder ? edgeLabels : null}
 
         {state.packets.map((packet) => {
           const curve = travelCurve(packet.from, packet.to);
@@ -125,10 +131,12 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
                 color={packet.color}
                 {...(packet.medium ? {medium: packet.medium, hop: {from: pointOn(curve, 0), elapsed: packet.elapsed ?? 0}} : {})}
                 {...(packet.lock ? {lock: true} : {})}
+                {...(packet.step ? {step: packet.step} : {})}
               />
             </g>
           );
         })}
+        {labelsUnder ? null : edgeLabels}
       </svg>
 
       {/* Boxes sit above arrows so messages slide in underneath them. */}

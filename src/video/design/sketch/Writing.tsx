@@ -265,7 +265,7 @@ const MARK_WAVER = 0.035;
  * arms reach `arm` of the ring's radius from its middle, in strokes `ink` px wide for a ring of radius `r` (or at
  * least `least`). All of it stays inside the square, the ring opened out and wavering included.
  */
-export const MarkInk: React.FC<{type: 'ok' | 'fail'; half: number; shown: number; color: string; ringWidth: number; arm: number; ink: {share: number; least: number}; seed: number; boil: number}> = ({
+export const MarkInk: React.FC<{type: 'ok' | 'fail'; half: number; shown: number; color: string; ringWidth: number; arm: number; ink: {share: number; least: number}; seed: number; boil: number; solid?: boolean}> = ({
   type,
   half,
   shown,
@@ -275,7 +275,11 @@ export const MarkInk: React.FC<{type: 'ok' | 'fail'; half: number; shown: number
   ink: inkOf,
   seed,
   boil,
+  solid = false,
 }) => {
+  // A solid mark, in a look that fills its pictures: a disc of its colour ringed in the dark outline, the tick or
+  // cross written on it in white, as a status icon is drawn.
+  const fills = solid ? theme.fills : null;
   // The largest ring whose stroke, opened out and wavering, stays inside the square.
   const r = (half - ringWidth / 2 - 0.5) / (1 + MARK_OPEN * 0.7 + MARK_WAVER);
   const ring = handRing({x: half, y: half}, r, {seed, boil, turns: 1.08, open: MARK_OPEN});
@@ -294,14 +298,14 @@ export const MarkInk: React.FC<{type: 'ok' | 'fail'; half: number; shown: number
   const ink = Math.max(inkOf.least, r * inkOf.share);
   return (
     <>
-      <path d={disc({x: half, y: half}, r, seed, boil)} fill={theme.chip} />
-      <path d={ring.d} fill="none" stroke={color} strokeWidth={ringWidth} strokeLinecap="round" {...drawn(ring, clamp01(shown * 1.2))} />
+      <path d={disc({x: half, y: half}, r, seed, boil)} fill={fills ? color : theme.chip} opacity={fills ? clamp01(shown * 1.6) : undefined} />
+      <path d={ring.d} fill="none" stroke={fills ? fills.outline : color} strokeWidth={ringWidth} strokeLinecap="round" {...drawn(ring, clamp01(shown * 1.2))} />
       {strokes.map(([a, b], index) => {
         const d = handDash(a, b, (index === 0 ? 1 : -1) * 1.2);
         const stroke = {d, length: Math.hypot(b.x - a.x, b.y - a.y) * 1.02};
         // The second stroke follows the first, as a hand writes them.
         const share = clamp01((shown - 0.15 - 0.3 * index) / 0.4);
-        return share > 0.002 ? <path key={index} d={d} fill="none" stroke={color} strokeWidth={ink} strokeLinecap="round" {...drawn(stroke, share)} /> : null;
+        return share > 0.002 ? <path key={index} d={d} fill="none" stroke={fills ? theme.onColor : color} strokeWidth={ink} strokeLinecap="round" {...drawn(stroke, share)} /> : null;
       })}
     </>
   );
@@ -388,7 +392,7 @@ export const SketchMark: React.FC<MarkProps> = ({type, strength, box, seed, open
   return (
     <svg width={2 * half} height={2 * half} viewBox={`0 0 ${2 * half} ${2 * half}`} style={{position: 'absolute', left: box.cx - half, top: box.cy - half, opacity: shown}}>
       {type === 'ok' || type === 'fail' ? (
-        <MarkInk type={type} half={half} shown={shown} color={color} ringWidth={3} arm={0.5} ink={{share: 0.2, least: 3}} seed={seed} boil={boil} />
+        <MarkInk type={type} half={half} shown={shown} color={color} ringWidth={3} arm={0.5} ink={{share: 0.2, least: 3}} seed={seed} boil={boil} solid />
       ) : (
         <PadlockInk half={half} shown={shown} open={type === 'unlocked' ? (open ?? 1) : 0} color={color} seed={seed} boil={boil} />
       )}

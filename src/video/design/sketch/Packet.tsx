@@ -4,6 +4,7 @@ import {clamp01, easeOut} from '../../kit/anim';
 import type {Point} from '../../kit/geometry';
 import {seedOf} from '../../kit/seed';
 import {theme} from '../../theme';
+import type {StepOrder} from '../../scenes/order';
 import type {PacketProps} from '../types';
 import {boilOf, handBlob, handRing} from './hand';
 
@@ -54,7 +55,7 @@ function backAlong(points: ReadonlyArray<Point & {behind: number}>, distance: nu
  * three short dashes trailing beside its way, the speed lines that say which way it is going. No glow: on a
  * whiteboard, things are drawn, not lit.
  */
-export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, lock}) => {
+export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, lock, step}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const head = at(0);
@@ -84,7 +85,16 @@ export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, 
     );
   });
   // What it travels as: a padlock when it is locked; else a dot, ringed when it crosses a plain arrow.
-  const body = lock ? <LockHead head={head} r={r} color={color} seed={seed} boil={boil} /> : <path d={handBlob(head, r * (medium ? 0.6 : 0.82), seed, boil)} fill={color} />;
+  // In a look that fills its pictures a message the scene numbers carries its number on a badge instead of a dot.
+  const fills = theme.fills;
+  const badge = step && fills && !lock ? step : null;
+  const body = lock ? (
+    <LockHead head={head} r={r} color={color} seed={seed} boil={boil} />
+  ) : badge ? (
+    <StepBadge head={head} r={r} step={badge} />
+  ) : (
+    <path d={handBlob(head, r * (medium ? 0.6 : 0.82), seed, boil)} fill={color} />
+  );
   if (medium === 'radio') {
     return (
       <>
@@ -105,8 +115,40 @@ export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, 
   return (
     <>
       {dashes}
-      {lock ? null : <path d={handRing(head, r * 1.5, {seed, boil, turns: 1.15, open: 0.16}).d} fill="none" stroke={color} strokeWidth={Math.max(2, r * 0.18)} strokeLinecap="round" opacity={0.9} />}
+      {lock || badge ? null : <path d={handRing(head, r * 1.5, {seed, boil, turns: 1.15, open: 0.16}).d} fill="none" stroke={color} strokeWidth={Math.max(2, r * 0.18)} strokeLinecap="round" opacity={0.9} />}
       {body}
+    </>
+  );
+};
+
+/**
+ * The numbered badge a message carries in a look that fills its pictures, as shares of the message's radius `r`: a
+ * disc `radius` r round its head, ringed `ring` r wide in the look's outline, its number written `size` r tall (`two`
+ * r for a number of two figures). All of it stays within `STEP_REACH` radii of the head, as everything of a message does,
+ * and clear of the label riding beside it (`MESSAGE_LABEL_OFFSET`). As large as that allows: the number is read on a
+ * phone, where a message's radius is a few pixels.
+ */
+export const STEP_BADGE = {radius: 1.8, ring: 0.16, size: 2.1, two: 1.55} as const;
+export const STEP_REACH = STEP_BADGE.radius + STEP_BADGE.ring / 2;
+
+/** The colours of a step badge: a message going on its way, or a reply coming back. Null in a look without fills. */
+export function stepInk(step: StepOrder): {fill: string; number: string; ring: string} | null {
+  const fills = theme.fills;
+  if (!fills) return null;
+  return step.reply ? {fill: fills.step.reply, number: fills.step.replyNumber, ring: fills.outline} : {fill: fills.step.fill, number: fills.step.number, ring: fills.outline};
+}
+
+const StepBadge: React.FC<{head: Point; r: number; step: StepOrder}> = ({head, r, step}) => {
+  const ink = stepInk(step);
+  if (!ink) return null;
+  const text = String(step.n);
+  const size = r * (text.length > 1 ? STEP_BADGE.two : STEP_BADGE.size);
+  return (
+    <>
+      <circle cx={head.x.toFixed(1)} cy={head.y.toFixed(1)} r={(r * STEP_BADGE.radius).toFixed(2)} fill={ink.fill} stroke={ink.ring} strokeWidth={(r * STEP_BADGE.ring).toFixed(2)} />
+      <text x={head.x.toFixed(1)} y={(head.y + size * 0.36).toFixed(1)} textAnchor="middle" fontFamily={theme.fontLatin} fontWeight={800} fontSize={size.toFixed(1)} fill={ink.number}>
+        {text}
+      </text>
     </>
   );
 };

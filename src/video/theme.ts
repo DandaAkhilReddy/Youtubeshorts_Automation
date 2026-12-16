@@ -2,7 +2,7 @@ import type {CastSetting, TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
 import {FORMATS, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
 import type {ColorName, NodeKind} from '../core/storyboard';
-import {STEADY_TEMPO, TEMPLATES, type CastLook, type Look, type Tempo} from './templates';
+import {STEADY_TEMPO, TEMPLATES, type CastLook, type Fills, type Look, type Tempo} from './templates';
 
 /**
  * The look in use. It starts as the default template and is switched, in place,
@@ -39,10 +39,15 @@ const castOf = (cast: CastLook): CastLook => ({
   light: {...cast.light},
 });
 
+/** The fills of a look, copied, as the cast is. */
+const fillsOf = (fills: Fills | null): Fills | null =>
+  fills ? {...fills, body: {...fills.body}, step: {...fills.step}, group: {...fills.group}} : null;
+
 const themeOf = (look: Look, format?: FormatId): Theme => ({
   ...look,
   colors: {...look.colors},
   cast: castOf(look.cast),
+  fills: fillsOf(look.fills),
   card: {...look.card},
   chips: {...look.chips},
   stroke: {...look.stroke},

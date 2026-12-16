@@ -11,6 +11,7 @@ import {countFigure, type Counting, type Reading, type ResolvedDiagram} from '..
 import {HARDWARE_KINDS, type ColorName, type Medium, type NodeKind, type StampType} from '../../../core/storyboard';
 import {bell, clamp01, cssEase, easeIn, easeInOut, easeOut, pop, popAt, ramp, shake, swell} from '../../kit/anim';
 import {STEADY_TEMPO, type Tempo} from '../../templates';
+import {againstArrow, pathHops, stepOrder, type StepOrder} from '../order';
 import {COLOR_HEX, KIND_COLOR, theme} from '../../theme';
 import {EXIT_FRAMES} from '../transition';
 
@@ -174,6 +175,8 @@ export type PacketState = {
   elapsed?: number;
   /** It travels locked: drawn as a padlock. Left out otherwise. */
   lock?: true;
+  /** Its place in the order the messages of the scene go (order.ts), for a numbered badge; left out where the scene numbers none. */
+  step?: StepOrder;
 };
 
 export type NoteState = {key: string; text: string; color: string; near: string | undefined; appear: number};
@@ -510,6 +513,13 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
   const redraws = new Map<string, {kind: NodeKind; label: string; sub: string | undefined; color: string; frame: number}>();
   const notes: Array<{key: string; text: string; color: string; near: string | undefined; start: number; end: number}> = [];
   const packets: PacketState[] = [];
+  // A message is a reply by what it is: it goes against the way its first arrow was drawn, in whatever scene it goes.
+  const order = stepOrder(
+    visual.steps.map((step) => {
+      const hops = step.do === 'send' ? pathHops(step.path) : step.do === 'broadcast' ? step.to.map((to) => [step.from, to] as const) : [];
+      return {frame: step.frame, hops, reply: hops[0] ? againstArrow(hops[0], visual.edges ?? []) : undefined};
+    }),
+  );
   const edgeActivity = new Map<string, {strength: number; color: string}>();
 
   /** How strong the stamp on a box is at this frame: come in, standing, or going. A stamp over a padlock standing there is in at once. */
@@ -561,6 +571,7 @@ export function computeDiagramState(visual: ResolvedDiagram, frame: number, opti
           opacity: shown * (lost ? 1 - clamp01((raw - 0.75) * 4) : 1),
           ...(medium ? {medium, elapsed: frame - hopStart} : {}),
           ...(lock ? {lock: true as const} : {}),
+          ...(order.has(stepIndex) ? {step: order.get(stepIndex)!} : {}),
         });
       }
       const key = findEdge(from, to);

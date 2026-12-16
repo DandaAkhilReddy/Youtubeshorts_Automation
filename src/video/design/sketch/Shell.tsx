@@ -6,6 +6,7 @@ import {theme, dimTo} from '../../theme';
 import type {CardShellProps} from '../types';
 import {boilOf, drawn, handLoop, handPatch, hatch, type Room, type Stroke} from './hand';
 import {CLEAR, FIRST_PASS, Flicks, HIT_RING, PAD, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from './marker';
+import {FILL_INSET, firstWeight, shellInk} from './fill';
 import {symbolOf} from './symbols/kinds';
 import {SymbolShell, symbolContext} from './symbols/Symbol';
 
@@ -65,12 +66,15 @@ export const SketchShell: React.FC<CardShellProps> = (props) => {
 };
 
 /** The plain box of the whiteboard: a kind it draws no symbol for (`box`), and the block of a lane without one. */
-const BoxShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow, pulse, ping, changed, failed, dim, appear, seed, clip, text, children}) => {
+const BoxShell: React.FC<CardShellProps> = (props) => {
+  const {w, h, scale, color, glowColor, glow, pulse, ping, changed, failed, dim, appear, seed, clip, text, children} = props;
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const shown = clamp01(appear);
   const down = clamp01(failed);
-  const ink = down > 0.01 ? tone(color, theme.fail, 0.85 * down) : color;
+  // Filled by what the box is and outlined in dark ink in a look that fills its pictures; else washed and outlined in its colour.
+  const look = shellInk(props);
+  const ink = look.line;
   const fade = dimTo(clamp01(dim), 0.68);
   const {first, second, ring, border} = shellStrokes({w, h, scale, seed, boil, text, ring: pulse > 0.01 || ping !== undefined});
   // On a board `appear` is the outline being drawn, from its first frame to its last: the second pass follows the
@@ -81,11 +85,10 @@ const BoxShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow
   const washIn = enter ? shown : clamp01((shown - 0.55) / 0.4);
   const inkIn = enter ? enterInk(shown, enter) : 1;
 
-  // A wash that is stronger while highlighted, and a little while a value has just changed; greyed out once the box is down.
-  const most = theme.card.tint;
-  const share = Math.min(most, WASH_REST + (most - WASH_REST) * clamp01(glow + 0.5 * changed));
-  const wash = tone(tone(theme.panel, color, share), tone(theme.panel, theme.neutral, 0.08), 0.6 * down);
-  const patch = washPatch({w, h, scale, seed, boil});
+  const wash = look.body;
+  // A filled body lies under the first pass all the way to it; a wash is laid on a little off the outline.
+  const fillAt = passInsets(theme.card.border * Math.max(0.7, Math.min(1, scale))).first + FILL_INSET;
+  const patch = look.filled ? handPatch(w, h, {inset: fillAt, radius: radiusFor(scale) * FIRST_PASS.round, seed, boil, shift: {x: 0, y: 0}, jitter: 0}) : washPatch({w, h, scale, seed, boil});
   // A highlight goes over the second pass in its own colour, so its colour shows on every box, with room under the text or not.
   const lit = clamp01(glow);
   const secondInk = lit > 0.01 ? tone(ink, glowColor, lit) : ink;
@@ -100,7 +103,7 @@ const BoxShell: React.FC<CardShellProps> = ({w, h, scale, color, glowColor, glow
       <svg width={w + 2 * PAD} height={h + 2 * PAD} viewBox={`${-PAD} ${-PAD} ${w + 2 * PAD} ${h + 2 * PAD}`} style={{position: 'absolute', left: -PAD, top: -PAD, overflow: 'visible'}}>
         {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * dimTo(clamp01(dim), 0.45)} /> : null}
         {down > 0.01 ? strokeOf(hatch(w, h, {seed, boil, spacing: 16, margin: 9}), clamp01(down * 1.25), 3.4, theme.fail, 0.6 * fade, 'hatch') : null}
-        {strokeOf(first, firstDrawn, border * FIRST_PASS.width, ink, fade, 'first')}
+        {strokeOf(first, firstDrawn, border * FIRST_PASS.width * firstWeight(), ink, fade, 'first')}
         {strokeOf(second, secondDrawn, border * (SECOND_PASS.width + SECOND_LIT * lit), secondInk, (0.8 + 0.2 * lit) * fade, 'second')}
         {glow > 0.01 ? <Underline w={w} h={h} below={text.bottom} seed={seed} boil={boil} share={glow} color={glowColor} width={border * UNDERLINE} opacity={fade} /> : null}
         {ring && pulse > 0.01 ? strokeOf(ring, clamp01(pulse * 1.8), border, glowColor, clamp01(pulse * 2.4), 'ring') : null}

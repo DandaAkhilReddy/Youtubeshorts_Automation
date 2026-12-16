@@ -10,7 +10,7 @@ import type {Look} from './types';
 export const sketch: Look = {
   id: 'sketch',
   title: 'Sketch',
-  about: 'A whiteboard: boxes and arrows drawn in marker that draw themselves in and keep boiling slightly, highlighter washes, handwritten labels, the hook and the end card on sticky notes.',
+  about: 'A whiteboard: boxes and arrows drawn in marker that draw themselves in and keep boiling slightly, filled in colour by what they are, numbered steps, handwritten labels, the hook and the end card on sticky notes.',
   design: 'sketch',
   display: {family: '"Shantell Sans", "Anek Latin", sans-serif', weight: 700, metrics: 'shantell'},
   labelFace: {family: '"Shantell Sans", "Anek Latin", sans-serif', weight: 700, metrics: 'shantell', max: 1.08},
@@ -52,6 +52,19 @@ export const sketch: Look = {
   highlighter: {color: '#FFE45E', strength: 0.88},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
   cast: CAST_LOOK,
+  // Filled pictures in the spirit of a clean, colourful system-design diagram: warm yellow databases with a light
+  // top, pastel bodies by role, dark outlines, numbered purple (and, coming back, yellow) step badges, and dashed
+  // group frames with a black title tab.
+  fills: {
+    body: {data: '#F8D85E', app: '#DCD0FF', person: '#CFE6FB', service: '#BFEFD3', model: '#FFCFC8', network: '#F3E0B5', plain: '#E8EDF2'},
+    own: 0.3,
+    lit: 0.7,
+    lid: '#FCEEB4',
+    outline: '#1D2228',
+    weight: 1.1,
+    step: {fill: '#7B4FE0', number: '#FFFFFF', reply: '#F8D24A', replyNumber: '#1D2228'},
+    group: {frame: '#1D2228', fill: '#1D2228', ink: '#FFFFFF'},
+  },
   motion: {
     bounce: false,
     entrance: 'fade',

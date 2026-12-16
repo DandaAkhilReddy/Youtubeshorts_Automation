@@ -30,6 +30,7 @@ import {NODE_KINDS, storyboardSchema, storyboardV2Schema, type NodeKind} from '.
 import {estimateTiming} from '../../src/core/timing';
 import {design} from '../../src/video/design';
 import {boilOf} from '../../src/video/design/sketch/hand';
+import {shellInk} from '../../src/video/design/sketch/fill';
 import {CLEAR, FIRST_PASS, FLICK_BEND, FLICK_GAP, SECOND_LIT, SECOND_PASS, WASH_REST, flickStrokes, keepOut, shellStrokes, tone} from '../../src/video/design/sketch/Shell';
 import {handDash} from '../../src/video/design/sketch/hand';
 import {SPARKLE_ROCK, personPlace, symbolOf, type Mark} from '../../src/video/design/sketch/symbols/kinds';
@@ -512,7 +513,7 @@ describe('what a step does to a symbol', () => {
     const {first} = symbolPasses(c, symbolOf('user')!, keepOut(BOX.w, BOX.h, {...text, ink: textInkOf(text)}, c.border));
     const white = `cx="${p.hx.toFixed(1)}" cy="${p.hy.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${theme.panel}"`;
     const html = card('user', 52, talking);
-    const order = [`stroke-width="${(size.sleeve + 2 * size.line).toFixed(2)}"`, `fill="${tone(tone(theme.panel, COLOR_HEX.blue, WASH_REST), tone(theme.panel, theme.neutral, 0.08), 0)}"`, `d="${first.d}"`, white].map((attribute) => html.indexOf(attribute));
+    const order = [`stroke-width="${(size.sleeve + 2 * size.line).toFixed(2)}"`, `fill="${shellInk({kind: 'user', color: COLOR_HEX.blue, glowColor: COLOR_HEX.blue, glow: 0, changed: 0, failed: 0}).body}"`, `d="${first.d}"`, white].map((attribute) => html.indexOf(attribute));
     expect(order.every((at) => at >= 0), JSON.stringify(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // Dimmed, it is one group faded as a whole, inside which its outline is drawn at full strength and the white of its
