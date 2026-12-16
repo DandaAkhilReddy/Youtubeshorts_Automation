@@ -3,13 +3,21 @@
  * doctor shows, and the boxes their ink reaches. Pure functions of the state, no React and no browser: the drawing
  * (Cast.tsx), the reach the lane lint reads and the tests all come from here.
  *
- * The pictures (public/cast/photo) are photographs: the doctor a bust 597 x 748 px whose five frames (a closed mouth,
- * a half-open one, an open one, an "oo" and a blink) share pixel-identical outlines, its bottom edge fading out; the
- * plush 568 x 700 px. A picture is placed with one affine matrix from its own pixels to the frame's.
+ * The pictures (public/cast/photo) are photographs: the doctor a bust 597 x 748 px (doctor.webp), its bottom edge
+ * fading out, with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
+ * tools/cast/mouths.py: four shapes at six openings each, lips pressed, lower lip to the teeth) and the blink
+ * (eyes-blink.webp); his arms (arm-L.webp, arm-R.webp, tools/cast/arms.py), a fleece sleeve with a small hand, drawn
+ * behind the bust and turned at its shoulders. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
+ * (plush-arm-L.webp, plush-arm-R.webp, tools/cast/plush_arms.py) at the same size, the arms turned at its shoulders.
+ * A picture is placed with one affine matrix from its own pixels to the frame's.
  */
 import type {Box, Point} from '../../kit/geometry';
 import {DOCTOR_HEIGHT} from '../acting';
-import type {CastRig, CastState, FaceState} from '../types';
+import {jaw} from '../lipsync';
+import type {CastRig, CastState, FaceState, Side} from '../types';
+import {BLINK_PATCH, MOUTH_LEVELS, MOUTH_PATCH, MOUTH_PATCHES, type MouthPatch} from './mouths.gen';
+
+export {BLINK_PATCH, MOUTH_PATCH, MOUTH_PATCHES, type MouthPatch};
 
 /** A 2D affine matrix as SVG and CSS write it: x' = a x + c y + e, y' = b x + d y + f. */
 export type Affine = [a: number, b: number, c: number, d: number, e: number, f: number];
@@ -48,21 +56,32 @@ export const PICTURE = {
   },
 } as const;
 
-/** The doctor's frames: which picture shows his mouth or his blink. */
-export type DoctorFrame = 'closed' | 'half' | 'open' | 'oo' | 'blink';
-export const DOCTOR_FRAMES: readonly DoctorFrame[] = ['closed', 'half', 'open', 'oo', 'blink'];
+/** Every mouth patch, in the order the page loads them. */
+export const MOUTH_NAMES = Object.keys(MOUTH_PATCHES) as MouthPatch[];
 
 /**
- * The opening of each frame's mouth, in the picture's pixels: measured as the stretch the frame darkens against the
- * closed one (`half` 10 px high, `oo` 15, `open` 20). The photographs open the mouth less than a drawn face does.
+ * The doctor's arms, two pictures a side (arm-upper-L.webp and arm-fore-L.webp; the right side's are their pixels
+ * turned over): each hangs straight down from its joint at (`joint`), the upper sleeve `upper.length` to the elbow,
+ * the forearm's sleeve `fore.length` to the cuff, the open hand past it, palm to the viewer. `outline`s as the
+ * pictures'. From tools/cast/arms.py.
  */
-export const MOUTH: Record<DoctorFrame, {w: number; h: number}> = {
-  closed: {w: 0, h: 0},
-  blink: {w: 0, h: 0},
-  half: {w: 70, h: 10},
-  oo: {w: 74, h: 15},
-  open: {w: 80, h: 20},
-};
+export const ARM = {
+  w: 110,
+  joint: {x: 55, y: 22},
+  upper: {h: 180, length: 118, outline: [[0, 20, 14, 97], [20, 40, 14, 97], [40, 60, 15, 96], [60, 80, 16, 95], [80, 100, 17, 94], [100, 120, 19, 93], [120, 140, 20, 91], [140, 160, 21, 90], [160, 180, 27, 84]]},
+  fore: {h: 202, length: 104, outline: [[0, 20, 21, 90], [20, 40, 21, 90], [40, 60, 22, 89], [60, 80, 23, 88], [80, 100, 24, 87], [100, 120, 23, 88], [120, 140, 23, 88], [140, 160, 23, 80], [160, 180, 23, 80], [180, 200, 25, 83], [200, 202, 26, 84]]},
+  palm: {x: 55, y: 158.9},
+} as const;
+/** Where each arm turns, in the bust's pixels: inside the coat, under the shoulder's line, so a raised arm comes out from behind it. */
+export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 452}, R: {x: 486, y: 444}};
+/**
+ * The arms' angles, in degrees (clockwise for screen-left's arm, the picture hanging down at 0; the other way for
+ * screen-right's): the upper arm's from straight down, the elbow's bend from straight. At rest down and a little in,
+ * hidden behind the coat; both hands up beside his head (the upper arms out and a little up, the forearms upright);
+ * a point lifts the arm toward what it points at, nearly straight, no lower than `pointLeast` and no higher than
+ * `pointMost` from straight down.
+ */
+export const ARM_ANGLES = {rest: {upper: 12, elbow: 0}, up: {upper: 112, elbow: 66}, point: {elbow: 10}, pointLeast: 60, pointMost: 150} as const;
 
 /** How tall the plush is drawn, in px: about 40% of the doctor's height. */
 export const PLUSH_PX = 120;
@@ -113,21 +132,26 @@ const smooth = (t: number): number => {
 };
 const DEG = Math.PI / 180;
 
-/** The picture of the doctor a face shows: a blink once the lids are more than half down, else the mouth's frame. */
-export function frameOf(face: FaceState): DoctorFrame {
-  if (face.blink >= 0.5) return 'blink';
-  switch (face.mouth.shape) {
-    case 'half':
-    case 'ee':
-      return 'half';
-    case 'open':
-      return 'open';
-    case 'oo':
-      return 'oo';
-    default:
-      return 'closed';
-  }
+/**
+ * The mouth patch a face shows, or null for the bust's own closed mouth (at rest, and a closed smile). The shape comes
+ * from the lip sync's viseme and shape: lips pressed for m, b and p, the lower lip to the teeth for f and v, the wide
+ * "ah", the half-open "eh", the rounded "oo" and "w", the spread "ee"; the level from the eased opening, through the
+ * jaw's curve, to the nearest of its six.
+ */
+export function mouthPatchOf(face: FaceState): MouthPatch | null {
+  const {shape, open, viseme} = face.mouth;
+  if (shape === 'closed') return viseme === 'MBP' ? 'mbp' : null;
+  if (shape === 'smile') return null;
+  if (shape === 'half' && viseme === 'FV') return 'fv';
+  const g = jaw(open);
+  let level = 0;
+  for (let i = 1; i < MOUTH_LEVELS.length; i++) if (Math.abs(MOUTH_LEVELS[i]! - g) < Math.abs(MOUTH_LEVELS[level]! - g)) level = i;
+  const name = shape === 'open' ? 'aa' : shape === 'half' ? 'eh' : shape;
+  return `${name}-${level + 1}` as MouthPatch;
 }
+
+/** The lids are down: more than half way through a blink. */
+export const blinking = (face: FaceState): boolean => face.blink >= 0.5;
 
 /** m1 after m2: the point goes through m2 first. */
 const mul = (m1: Affine, m2: Affine): Affine => [
@@ -159,6 +183,42 @@ function boxOfRect(m: Affine, outline: Outline): Box {
   return {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top};
 }
 
+/** The box two boxes cover together. */
+function union(a: Box, b: Box): Box {
+  const left = Math.min(a.cx - a.w / 2, b.cx - b.w / 2);
+  const right = Math.max(a.cx + a.w / 2, b.cx + b.w / 2);
+  const top = Math.min(a.cy - a.h / 2, b.cy - b.h / 2);
+  const bottom = Math.max(a.cy + a.h / 2, b.cy + b.h / 2);
+  return {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top};
+}
+
+/** The box of a few points placed. */
+function boxOfPoints(m: Affine, points: readonly Point[]): Box {
+  const placed = points.map((p) => apply(m, p));
+  const xs = placed.map((c) => c.x);
+  const ys = placed.map((c) => c.y);
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const top = Math.min(...ys);
+  const bottom = Math.max(...ys);
+  return {cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top};
+}
+
+/** How far to move a box so that it sits inside the lane, `margin` px from its edges, and under the ceiling. */
+function shiftInto(box: Box, lane: CastState['lane'], ceiling: number, margin: number): Point {
+  const left = box.cx - box.w / 2;
+  const right = box.cx + box.w / 2;
+  const top = box.cy - box.h / 2;
+  const bottom = box.cy + box.h / 2;
+  let dx = 0;
+  let dy = 0;
+  if (left < lane.x + margin) dx = lane.x + margin - left;
+  else if (right > lane.x + lane.width - margin) dx = lane.x + lane.width - margin - right;
+  if (bottom > lane.y + lane.height - margin) dy = lane.y + lane.height - margin - bottom;
+  else if (top < Math.max(lane.y + margin, ceiling + 0.5)) dy = Math.max(lane.y + margin, ceiling + 0.5) - top;
+  return {x: dx, y: dy};
+}
+
 /** Moves a placement so that its ink box sits inside the lane, `margin` px from its edges, and under the ceiling. */
 function keepIn(m: Affine, ink: Outline, lane: CastState['lane'], ceiling: number, margin: number): Affine {
   const box = boxOfRect(m, ink);
@@ -178,7 +238,13 @@ function keepIn(m: Affine, ink: Outline, lane: CastState['lane'], ceiling: numbe
 /** How far a figure keeps inside its lane, in px: the engine's own margin. */
 const MARGIN = 4.5;
 
-export type DoctorPlacement = {frame: DoctorFrame; m: Affine; ink: Box};
+/** An arm as drawn: its two pictures' placements, the upper arm's angle and the elbow's bend, how far it is raised, its opacity (it fades in as it leaves the coat), its ink and the palm's middle. */
+export type ArmPlacement = {upper: Affine; fore: Affine; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point};
+/**
+ * The doctor as drawn: the mouth patch and the blink over the bust, the bust's placement, his arms (null at rest:
+ * not drawn), the box his ink reaches (arms included) and the bust's alone.
+ */
+export type DoctorPlacement = {mouth: MouthPatch | null; blink: boolean; m: Affine; arms: Record<Side, ArmPlacement | null>; ink: Box; bust: Box};
 
 /**
  * The doctor's bust for a state. He glides with his pelvis (`at.x`, with the walk's small bob in `at.y`); the head's
@@ -238,8 +304,112 @@ export function placeDoctor(state: CastState): DoctorPlacement {
     }
     turn = rot * lo;
   }
-  const m = keepIn(place(turn), P.outline, state.lane, state.ceiling, MARGIN);
-  return {frame: frameOf(face), m, ink: boxOfRect(m, P.outline)};
+  // The bust keeps in the lane by itself. Near the lane's edge, while both hands are up he steps away from it by as
+  // much as the raise needs at its widest, the step eased in and out with the raise itself, so he never jumps.
+  const kept = keepIn(place(turn), P.outline, state.lane, state.ceiling, MARGIN);
+  const up = clamp(d.handsUp ?? 0, 0, 1.1);
+  let step = 0;
+  if (up > 0) {
+    for (let u = 0.1; u <= 1.1 + 1e-9; u += 0.1) {
+      const t = armTurns({...state, doctor: {...d, handsUp: u, lift: undefined}}, kept);
+      for (const side of ['L', 'R'] as const) {
+        const ink = armInk(kept, side, t[side]);
+        if (!ink) continue;
+        const dx = shiftInto(ink, state.lane, state.ceiling, MARGIN).x;
+        if (Math.abs(dx) > Math.abs(step)) step = dx;
+      }
+    }
+    step *= Math.min(1, up);
+  }
+  const m = step === 0 ? kept : mul(translate(step, 0), kept);
+  // The arms, turned in the bust's own pixels, so they turn, lean and breathe with it.
+  const armOf = (side: Side, t: {amount: number; upper: number; elbow: number}): ArmPlacement | null => armPlace(m, side, t);
+  const armsAt = (k: number): Record<Side, ArmPlacement | null> => {
+    const turns = armTurns(state, m, k);
+    return {L: armOf('L', turns.L), R: armOf('R', turns.R)};
+  };
+  const fits = (arms: Record<Side, ArmPlacement | null>): boolean =>
+    (['L', 'R'] as const).every((side) => {
+      const arm = arms[side];
+      if (!arm) return true;
+      const d = shiftInto(arm.ink, state.lane, state.ceiling, MARGIN);
+      return d.x === 0 && d.y === 0;
+    });
+  // An arm that would leave the lane, or rise past the ceiling, rises less: as far as it fits, found by halving.
+  let arms = armsAt(1);
+  if (!fits(arms)) {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(armsAt(mid))) lo = mid;
+      else hi = mid;
+    }
+    arms = armsAt(lo);
+  }
+  let ink = boxOfRect(m, P.outline);
+  for (const side of ['L', 'R'] as const) if (arms[side]) ink = union(ink, arms[side]!.ink);
+  return {mouth: mouthPatchOf(face), blink: blinking(face), m, arms, ink, bust: boxOfRect(m, P.outline)};
+}
+
+/** An arm placed on a bust placed with `m`, or null at rest (not drawn). */
+function armPlace(m: Affine, side: Side, t: {amount: number; upper: number; elbow: number}): ArmPlacement | null {
+  if (t.amount <= 0.001) return null;
+  const S = SHOULDERS[side];
+  const J = ARM.joint;
+  const upper = mul(m, mul(translate(S.x, S.y), mul(rotate(t.upper), translate(-J.x, -J.y))));
+  const elbow = apply(mul(translate(S.x, S.y), rotate(t.upper)), {x: 0, y: ARM.upper.length});
+  const fore = mul(m, mul(translate(elbow.x, elbow.y), mul(rotate(t.upper + t.elbow), translate(-J.x, -J.y))));
+  const outline = (o: Outline): Outline => (side === 'L' ? o : o.map(([y0, y1, x0, x1]) => [y0, y1, ARM.w - x1, ARM.w - x0] as const));
+  const ink = union(boxOfRect(upper, outline(ARM.upper.outline)), boxOfRect(fore, outline(ARM.fore.outline)));
+  return {upper, fore, angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: smooth(t.amount / 0.08), ink, palm: apply(fore, ARM.palm)};
+}
+
+/** The ink an arm reaches on a bust placed with `m`, or null at rest. */
+const armInk = (m: Affine, side: Side, t: {amount: number; upper: number; elbow: number}): Box | null => armPlace(m, side, t)?.ink ?? null;
+
+/**
+ * How far each arm is raised (0 at rest, 1 there, a little more as it overshoots) and its angles. Both go up beside
+ * his head while he asks the viewer to subscribe (`handsUp`); one lifts toward what he points at (the arm on its side,
+ * as far as the engine's eased point has gone), the arm nearly straight on the line to it. Raised both, the forearms
+ * stay upright as the upper arms swing out, so the hands come up from behind his shoulders.
+ */
+export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, {amount: number; upper: number; elbow: number}> {
+  const d = state.doctor;
+  const up = clamp(d.handsUp ?? 0, 0, 1.1);
+  const bustTurn = Math.atan2(bust[1], bust[0]) / DEG;
+  const point: Record<Side, {amount: number; angle: number}> = {L: {amount: 0, angle: 0}, R: {amount: 0, angle: 0}};
+  for (const key of ['L', 'R'] as const) {
+    const lift = d.lift?.[key];
+    const amount = clamp(lift?.amount ?? 0, 0, 1.1);
+    const goal = lift?.aim ?? null;
+    if (amount <= 0 || goal === null) continue;
+    // The arm on the side of what he points at lifts toward it.
+    const mid = apply(bust, {x: (SHOULDERS.L.x + SHOULDERS.R.x) / 2, y: SHOULDERS.L.y});
+    const side: Side = goal.x < mid.x ? 'L' : 'R';
+    const shoulder = apply(bust, SHOULDERS[side]);
+    const raw = Math.atan2(-(goal.x - shoulder.x), goal.y - shoulder.y) / DEG - bustTurn;
+    const sign = side === 'L' ? 1 : -1;
+    const angle = clamp(sign * raw, ARM_ANGLES.pointLeast, ARM_ANGLES.pointMost);
+    if (amount > point[side].amount) point[side] = {amount, angle};
+  }
+  const out = {} as Record<Side, {amount: number; upper: number; elbow: number}>;
+  const A = ARM_ANGLES;
+  for (const side of ['L', 'R'] as const) {
+    const sign = side === 'L' ? 1 : -1;
+    const p = point[side];
+    const amount = k * Math.max(up, p.amount);
+    const w = up + p.amount > 0 ? up / (up + p.amount) : 1;
+    const goalUpper = w * A.up.upper + (1 - w) * p.angle;
+    const goalElbow = A.point.elbow;
+    const upper = A.rest.upper + (goalUpper - A.rest.upper) * amount;
+    // Hands up: the forearm stands upright all the way, the hand rising from behind his shoulder as the elbow swings
+    // out (a straight arm swung up would sweep far out to the side). A point: the arm nearly straight.
+    const upright = A.up.upper + A.up.elbow - upper;
+    const elbow = w * upright + (1 - w) * goalElbow * amount;
+    out[side] = {amount, upper: sign * upper, elbow: sign * elbow};
+  }
+  return out;
 }
 
 /** The plush's head in its picture: its columns and the row through its middle (the face). */
@@ -253,7 +423,51 @@ const PRESS_HOLD = 5;
 /** How far into the press the plush is, 0..1, `d` frames from the press frame. */
 const pressOf = (d: number): number => (d < 0 ? smooth((d + PRESS_MOVE) / PRESS_MOVE) : d <= PRESS_HOLD ? 1 : 1 - smooth((d - PRESS_HOLD) / PRESS_MOVE));
 
-export type PlushPlacement = {m: Affine; opacity: number; ink: Box; why: 'subscribe' | 'recap' | 'outro'};
+/**
+ * The plush's arms (plush-arm-L.webp, plush-arm-R.webp, the picture's size): the shoulder each turns about, and the
+ * outline it was cut along (its ink lies inside it), in the picture's pixels. From tools/cast/plush_arms.py.
+ */
+export const PLUSH_ARMS: Record<Side, {shoulder: Point; mitt: Point; cut: readonly Point[]}> = {
+  L: {
+    shoulder: {x: 196, y: 282},
+    mitt: {x: 254, y: 496},
+    cut: [[150, 262], [236, 250], [262, 330], [272, 438], [314, 478], [308, 528], [252, 542], [194, 532], [186, 470], [150, 402], [134, 330]].map(([x, y]) => ({x: x!, y: y!})),
+  },
+  R: {
+    shoulder: {x: 452, y: 282},
+    mitt: {x: 408, y: 497},
+    cut: [[420, 255], [492, 268], [502, 350], [474, 430], [454, 468], [448, 532], [396, 544], [362, 512], [378, 456], [404, 380], [410, 300]].map(([x, y]) => ({x: x!, y: y!})),
+  },
+};
+/** How far the plush's arms turn up when he asks the viewer to subscribe, in degrees (screen-left's clockwise). */
+export const PLUSH_ARMS_UP = 140;
+
+/** The plush as drawn: its placement, opacity, ink (arms included), its body's ink alone, why it is there, and its arms. */
+export type PlushPlacement = {m: Affine; opacity: number; ink: Box; body: Box; why: 'subscribe' | 'recap' | 'outro'; arms: Record<Side, {angle: number; m: Affine}>};
+
+/**
+ * The plush's arm angles: both up while he asks the viewer to subscribe (with his hands, `handsUp`), and on the press
+ * the arm on the button's side reaching for the button's near end (`reach` 0..1, toward `tap`).
+ */
+function plushArms(state: CastState, m: Affine, reach: number, tap: Point | null, out: number): Record<Side, {angle: number; m: Affine}> {
+  const up = clamp(state.doctor.handsUp ?? 0, 0, 1.1);
+  const arms = {} as Record<Side, {angle: number; m: Affine}>;
+  for (const side of ['L', 'R'] as const) {
+    const A = PLUSH_ARMS[side];
+    let angle = (side === 'L' ? 1 : -1) * PLUSH_ARMS_UP * up;
+    if (tap && reach > 0 && (side === 'R') === out > 0) {
+      // Turned so that the mitt lies on the line from the shoulder to the button's near end.
+      const s = apply(m, A.shoulder);
+      const r = apply(m, A.mitt);
+      let want = (Math.atan2(tap.y - s.y, tap.x - s.x) - Math.atan2(r.y - s.y, r.x - s.x)) / DEG;
+      want = ((want + 540) % 360) - 180;
+      angle = Math.abs(want * reach) > Math.abs(angle) ? want * reach : angle;
+    }
+    const at = mul(m, mul(translate(A.shoulder.x, A.shoulder.y), mul(rotate(angle), translate(-A.shoulder.x, -A.shoulder.y))));
+    arms[side] = {angle, m: at};
+  }
+  return arms;
+}
 
 /**
  * The plush, at its moments only: the subscribe window (it hops in beside the button, hops up and pushes the
@@ -275,7 +489,18 @@ export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoct
     m = mul(m, translate(-(P.ink.x0 + P.ink.x1) / 2, -P.ink.y1));
     return keepIn(m, P.outline, lane, state.ceiling, MARGIN);
   };
-  const result = (m: Affine, opacity: number, why: PlushPlacement['why']): PlushPlacement => ({m, opacity, ink: boxOfRect(m, P.outline), why});
+  const result = (m: Affine, opacity: number, why: PlushPlacement['why'], reach = 0, tap: Point | null = null, out = 1): PlushPlacement => {
+    let arms = plushArms(state, m, reach, tap, out);
+    let ink = union(boxOfRect(m, P.outline), union(boxOfPoints(arms.L.m, PLUSH_ARMS.L.cut), boxOfPoints(arms.R.m, PLUSH_ARMS.R.cut)));
+    // Raised arms reach higher and wider than its body: it all stays in the lane.
+    const shift = shiftInto(ink, lane, state.ceiling, MARGIN);
+    if (shift.x !== 0 || shift.y !== 0) {
+      m = mul(translate(shift.x, shift.y), m);
+      arms = plushArms(state, m, reach, tap, out);
+      ink = union(boxOfRect(m, P.outline), union(boxOfPoints(arms.L.m, PLUSH_ARMS.L.cut), boxOfPoints(arms.R.m, PLUSH_ARMS.R.cut)));
+    }
+    return {m, opacity, ink, body: boxOfRect(m, P.outline), why, arms};
+  };
   // Beside him: on its seat, or nearer the lane's edge if he stands over it (in the hug he is snug against it).
   const doctorLeft = doctor.ink.cx - doctor.ink.w / 2;
   const besideX = clamp(Math.min(state.plush.at.x, doctorLeft + 10 - half), lane.x + MARGIN + half, lane.x + lane.width - MARGIN - half);
@@ -302,7 +527,7 @@ export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoct
     const lift = Math.max(0, crown.y - (prop.tap.y - 8));
     const land = t >= prop.press + PRESS_HOLD + PRESS_MOVE && t < prop.press + PRESS_HOLD + PRESS_MOVE + 6 ? 0.06 * Math.sin((Math.PI * (t - prop.press - PRESS_HOLD - PRESS_MOVE)) / 6) : 0;
     const m = sit(rest + dx * hop, arc + lift * hop, lean * hop, 0.85 + 0.15 * vis, land);
-    return vis > 0.001 ? result(m, vis, 'subscribe') : null;
+    return vis > 0.001 ? result(m, vis, 'subscribe', hop, prop.tap, out) : null;
   }
   const scene = state.scene;
   if (!scene || (scene.role !== 'recap' && scene.role !== 'outro')) return null;
@@ -328,10 +553,11 @@ export function reachOf(state: CastState): {doctor: Box; plush: Box} {
   return {doctor: doctor.ink, plush: plush ? plush.ink : nowhere({x: state.plush.at.x, y: state.floor - 1})};
 }
 
-/** The doctor's mouth as drawn for a state, in px of the frame: the opening of the frame that shows. */
+/** The doctor's mouth as drawn for a state, in px of the frame: the opening of the patch that shows (none for his own closed mouth). */
 export function mouthOf(state: CastState): {w: number; h: number} {
   const placed = placeDoctor(state);
-  const opening = MOUTH[placed.frame];
+  if (placed.mouth === null) return {w: 0, h: 0};
+  const opening = MOUTH_PATCHES[placed.mouth];
   const [a, b, c, d] = placed.m;
-  return {w: opening.w * Math.hypot(a, b), h: opening.h * Math.hypot(c, d)};
+  return {w: opening.wide * Math.hypot(a, b), h: opening.open * Math.hypot(c, d)};
 }

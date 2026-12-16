@@ -306,7 +306,7 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
             expect(['closed', 'smile'], `${topic} at ${state.frame}`).toContain(mouth.shape);
           } else if (mouth.open > 0.15) open++;
           // Every open mouth is the lip sync's, exactly.
-          if (mouth.shape !== 'smile') expect(mouth, `${topic} at ${state.frame}`).toEqual({shape: lips.shape, open: lips.open});
+          if (mouth.shape !== 'smile') expect(mouth, `${topic} at ${state.frame}`).toEqual({shape: lips.shape, open: lips.open, viseme: lips.viseme});
         }
         expect(open / states.length, topic).toBeGreaterThan(0.3);
       }

@@ -27,7 +27,7 @@
 import type {Beat, BoardPlan, ScenePlan, Target} from '../scenes/board';
 import type {Box, Point} from '../kit/geometry';
 import {subscribeButton} from '../chrome/Subscribe';
-import {mouthAt, planMouth, type MouthTrack} from './lipsync';
+import {mouthAt, mouthFrame, planMouth, type MouthTrack} from './lipsync';
 import {clamp, hash01, lidCurve} from './motion';
 import {spanAt, stressFrame, wordWeight} from './speech';
 import type {CastRig, Expression, HandShape, Side} from './types';
@@ -207,6 +207,11 @@ export type ActingPlan = {
   hug: Array<[number, number]>;
   /** Waves: the forearm oscillates. */
   waves: Array<{arm: Side; from: number; to: number}>;
+  /**
+   * Both hands up, for a word that asks the viewer to subscribe: they rise over `from`..`up`, are held, and come down
+   * over `down`..`to` (`handsUpAt` in engine.ts eases them). The word's sound falls inside `up`..`down`.
+   */
+  handsUp: Array<{from: number; up: number; down: number; to: number}>;
   plush: {moves: PlushMove[]; arms: Record<Side, PlushArmKey[]>; looks: GazeSpan[]};
   /** The lane buttons he taps. */
   buttons: LaneButton[];
@@ -1427,6 +1432,7 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     blinks,
     hug,
     waves,
+    handsUp: handsUpOf(mouth),
     plush: {moves: plushPlaced, arms: {L: sorted(plushArms.L), R: sorted(plushArms.R)}, looks: plushLooks},
     buttons,
     big: busy.map(({who, what, from, to, group}) => ({who, what, from, to, ...(group !== undefined ? {group} : {})})).sort((a, b) => a.from - b.from),
@@ -1661,4 +1667,28 @@ function blinkSchedule(frames: number, mouth: MouthTrack, at: readonly number[],
     out.push({start, frames: 5});
   }
   return out.sort((a, b) => a.start - b.start);
+}
+
+/** The frames the hands take to go up, and to come down; how long they stay up after the word's sound ends. */
+export const HANDS_UP = {rise: 9, fall: 10, after: 20} as const;
+
+/**
+ * When both hands go up: for each word the voice says "subscribe" with (subscribe, subscribed, subscribing), up as the
+ * word starts (reaching the top as its sound does, a frame or two after it starts) and held a little after it ends.
+ * Windows that meet are joined.
+ */
+export function handsUpOf(track: MouthTrack): ActingPlan['handsUp'] {
+  const out: ActingPlan['handsUp'] = [];
+  for (const word of track.words) {
+    if (!/^subscrib/i.test(word.text.replace(/^[^A-Za-z]+/, ''))) continue;
+    const start = mouthFrame(track, word.start);
+    const end = mouthFrame(track, word.spokenEnd);
+    const window = {from: start - HANDS_UP.rise + 2, up: start + 2, down: end + HANDS_UP.after, to: end + HANDS_UP.after + HANDS_UP.fall};
+    const last = out[out.length - 1];
+    if (last && window.from <= last.to) {
+      last.down = Math.max(last.down, window.down);
+      last.to = Math.max(last.to, window.to);
+    } else out.push(window);
+  }
+  return out;
 }

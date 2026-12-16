@@ -373,6 +373,33 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
     };
   };
   const arms = {L: armOf('L'), R: armOf('R')};
+  // A point as a design that lifts a whole arm draws it: the pointing arm's unroll, smoothed over eleven frames so it
+  // eases in and out (the engine's strike is a quick snap of the forearm), and what it points at. None while a lane
+  // button stands: the plush presses it, his hands stay for the ask.
+  // Faded out over the ten frames before a button comes and back in over the ten after it goes.
+  const gate = Math.min(1, ...acting.buttons.map((entry) => clamp01((f < entry.from ? entry.from - f : f >= entry.to ? f - entry.to + 1 : 0) / 10)));
+  const liftOf = (side: Side): {amount: number; aim: Point | null} => {
+    if (gate <= 0) return {amount: 0, aim: null};
+    const at = {x, y: pelvis.y};
+    let sum = 0;
+    let weights = 0;
+    let aim: Point | null = null;
+    let nearest = Infinity;
+    for (let k = -5; k <= 5; k++) {
+      const w = 6 - Math.abs(k);
+      const a = armAt(acting.arms[side], f + k, side, at, rig, D, g.clear[side]);
+      const pointing = a.shape === 'point' && a.aim !== null;
+      sum += w * (pointing ? clamp(a.unroll, 0, 1.1) : 0);
+      weights += w;
+      if (pointing && Math.abs(k) < nearest) {
+        nearest = Math.abs(k);
+        aim = a.aim;
+      }
+    }
+    const amount = (gate * sum) / weights;
+    return {amount: amount < 0.002 ? 0 : amount, aim: amount < 0.002 ? null : aim};
+  };
+  const armLift = {L: liftOf('L'), R: liftOf('R')};
 
   // ---------------------------------------------------------------- the face
   const happyNow = (face.weights.happy ?? 0) + (face.weights.proud ?? 0) + (face.weights.joy ?? 0);
@@ -385,7 +412,7 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
       y: clamp(0.9 * eyesLook.y + saccadeHeld.y * 0.6, -1, 1),
     },
     blink: f === 0 ? 0 : blinkAt(acting, f),
-    mouth: silentSmile ? {shape: 'smile', open: 0} : {shape: mouth.shape, open: mouth.open},
+    mouth: silentSmile ? {shape: 'smile', open: 0, viseme: 'rest'} : {shape: mouth.shape, open: mouth.open, viseme: mouth.viseme},
     accent: {
       brow: clamp((speaking ? 0.15 : 0) + pulses(acting.brow, f), 0, 1),
       bob,
@@ -541,6 +568,8 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
         tail: clamp(-2 * carry, -20, 20),
       },
       shades: 0,
+      handsUp: handsUpAt(acting, f),
+      lift: armLift,
       face: faceState,
     },
     plush: {
@@ -573,3 +602,18 @@ export const yawOf = (state: CastState): number => state.doctor.facing + state.d
 
 /** For the tests: the angle between two directions, in degrees. */
 export const degreesBetween = (a: Point, b: Point): number => Math.abs(angleDelta((Math.atan2(a.x, a.y) * 180) / Math.PI, (Math.atan2(b.x, b.y) * 180) / Math.PI));
+
+/**
+ * How far both hands are up at a frame (`ActingPlan.handsUp`): 0 down, 1 up, a little over 1 just after they arrive
+ * (they overshoot and settle). Eased in and out: never a snap.
+ */
+export function handsUpAt(acting: Pick<ActingPlan, 'handsUp'>, frame: number): number {
+  for (const w of acting.handsUp) {
+    if (frame <= w.from || frame >= w.to) continue;
+    if (frame < w.up) return ease.inOutQuad((frame - w.from) / (w.up - w.from));
+    // The overshoot: up past the top and back over the six frames after it arrives.
+    if (frame < w.down) return 1 + 0.07 * Math.sin(Math.PI * clamp01((frame - w.up) / 6));
+    return 1 - ease.inOutQuad((frame - w.down) / (w.to - w.down));
+  }
+  return 0;
+}

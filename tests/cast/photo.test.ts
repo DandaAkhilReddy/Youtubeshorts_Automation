@@ -1,6 +1,8 @@
 /**
- * The photo design (src/video/cast/photo) draws what the engine hands it from its pictures: the mouth's frame follows
- * the lip sync (shut in silence, open in speech) and the blink picture shows for a blink alone; the bust glides with
+ * The photo design (src/video/cast/photo) draws what the engine hands it from its pictures: the mouth's patch follows
+ * the lip sync (shut in silence, open in speech, graded with the opening, lips pressed for m, b and p) and the blink
+ * patch shows for a blink alone; both his arms go up while he says "subscribe", one lifts on a point, and they are
+ * hidden otherwise; the plush raises its arms with him and reaches the button on the press; the bust glides with
  * him, inside the lane and under the ceiling, turned and squashed a little but never mirrored; the plush, about 40% of
  * his height, comes on only for the subscribe button (which it presses), the recap and the outro. Checked on the
  * states of a whole video, without a browser.
@@ -16,7 +18,7 @@ import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {MOUTH, frameOf, placeDoctor, placePlush} from '../../src/video/cast/photo/pose';
+import {MOUTH_PATCHES, blinking, mouthPatchOf, placeDoctor, placePlush} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -39,6 +41,9 @@ beforeAll(() => {
   states = Array.from({length: plan.frames}, (_, frame) => castAt(plan, design.rig, frame));
 });
 
+/** Frames in a hands-up window, so the drawn markup is checked with his arms up. */
+const state0 = (frame: number): boolean => (states[frame]?.doctor.handsUp ?? 0) > 0;
+
 const inside = (box: {cx: number; cy: number; w: number; h: number}, margin: number): boolean =>
   box.cx - box.w / 2 >= CAST_LANE.x + margin &&
   box.cx + box.w / 2 <= CAST_LANE.x + CAST_LANE.width - margin &&
@@ -46,26 +51,32 @@ const inside = (box: {cx: number; cy: number; w: number; h: number}, margin: num
   box.cy + box.h / 2 <= CAST_LANE.y + CAST_LANE.height - margin;
 
 describe('the photo doctor', () => {
-  it('shows the frame of each mouth, and the blink picture only for a blink', () => {
+  it('shows the patch of each mouth, and the blink patch only for a blink', () => {
     const base = states[1000]!.doctor.face;
-    const expected: Record<MouthShape, string> = {closed: 'closed', smile: 'closed', half: 'half', ee: 'half', open: 'open', oo: 'oo'};
-    for (const [shape, frame] of Object.entries(expected) as Array<[MouthShape, string]>) {
-      expect(frameOf({...base, blink: 0, mouth: {shape, open: 0.5}}), shape).toBe(frame);
-      expect(frameOf({...base, blink: 1, mouth: {shape, open: 0.5}}), shape).toBe('blink');
+    const expected: Record<MouthShape, string | null> = {closed: null, smile: null, half: 'eh', ee: 'ee', open: 'aa', oo: 'oo'};
+    for (const [shape, name] of Object.entries(expected) as Array<[MouthShape, string | null]>) {
+      const patch = mouthPatchOf({...base, blink: 0, mouth: {shape, open: 0.5, viseme: 'EH'}});
+      if (name === null) expect(patch, shape).toBeNull();
+      else expect(patch, shape).toMatch(new RegExp(`^${name}-[1-6]$`));
     }
-    expect(frameOf({...base, blink: 0.3, mouth: {shape: 'closed', open: 0}})).toBe('closed');
-    for (const state of states) if (frameOf(state.doctor.face) === 'blink') expect(state.doctor.face.blink, `frame ${state.frame}`).toBeGreaterThanOrEqual(0.5);
+    expect(mouthPatchOf({...base, mouth: {shape: 'closed', open: 0, viseme: 'MBP'}})).toBe('mbp');
+    expect(mouthPatchOf({...base, mouth: {shape: 'half', open: 0.3, viseme: 'FV'}})).toBe('fv');
+    expect(blinking({...base, blink: 0.3})).toBe(false);
+    expect(blinking({...base, blink: 0.6})).toBe(true);
+    for (const state of states) expect(placeDoctor(state).blink, `frame ${state.frame}`).toBe(state.doctor.face.blink >= 0.5);
   });
 
-  it('keeps the mouth shut in silence and open in speech', () => {
+  it('keeps the mouth shut in silence and open in speech, pressed for m, b and p', () => {
     const acting = actingFor(plan, design.rig);
     let silent = 0;
     let openInSilence = 0;
     let talking = 0;
     let shutInSpeech = 0;
+    let pressed = 0;
     for (const state of states) {
-      const frame = placeDoctor(state).frame;
-      const open = frame !== 'closed' && frame !== 'blink';
+      const mouth = placeDoctor(state).mouth;
+      const open = mouth !== null && mouth !== 'mbp';
+      if (mouth === 'mbp') pressed++;
       if (silentAt(acting, state.frame)) {
         silent++;
         if (open) openInSilence++;
@@ -78,23 +89,92 @@ describe('the photo doctor', () => {
     expect(openInSilence).toBe(0);
     expect(talking).toBeGreaterThan(1500);
     expect(shutInSpeech / talking).toBeLessThan(0.05);
+    expect(pressed).toBeGreaterThan(30);
   });
 
-  it('opens the mouth as far as its pictures do: wider from half to "oo" to open, shut when closed', () => {
+  it('opens the mouth wide enough to read on a phone, graded with the opening, round for "oo" and spread for "ee"', () => {
     const base = states[1000]!;
-    const drawn = (shape: MouthShape) => design.mouthOf({...base, doctor: {...base.doctor, face: {...base.doctor.face, blink: 0, mouth: {shape, open: 0.5}}}}).h;
-    expect(drawn('closed')).toBe(0);
-    expect(drawn('smile')).toBe(0);
-    expect(drawn('half')).toBeGreaterThan(3.5);
-    expect(drawn('oo')).toBeGreaterThan(drawn('half'));
-    expect(drawn('open')).toBeGreaterThan(drawn('oo'));
-    expect(MOUTH.open.h * placeDoctor(base).m[3]).toBeGreaterThan(7);
+    const drawn = (shape: MouthShape, open: number) => design.mouthOf({...base, doctor: {...base.doctor, face: {...base.doctor.face, blink: 0, mouth: {shape, open, viseme: 'EH'}}}});
+    expect(drawn('closed', 0).h).toBe(0);
+    expect(drawn('smile', 0).h).toBe(0);
+    for (const shape of ['open', 'half', 'oo', 'ee'] as const) {
+      let last = 0;
+      const steps = new Set<number>();
+      for (const open of [0.12, 0.25, 0.4, 0.55, 0.7, 0.85, 1]) {
+        const h = drawn(shape, open).h;
+        expect(h, `${shape} ${open}`).toBeGreaterThanOrEqual(last);
+        last = h;
+        steps.add(Math.round(h * 10));
+      }
+      // Several openings, not one.
+      expect(steps.size, shape).toBeGreaterThanOrEqual(4);
+    }
+    // A wide-open vowel opens at least 14 px on screen; the rounded one is narrow, the spread one wide.
+    expect(drawn('open', 0.6).h).toBeGreaterThanOrEqual(14);
+    expect(drawn('open', 1).h).toBeGreaterThan(18);
+    expect(drawn('oo', 0.6).w).toBeLessThan(0.6 * drawn('ee', 0.6).w);
+    expect(drawn('oo', 0.6).h).toBeGreaterThan(drawn('ee', 0.6).h);
+    // Every patch the design names has a picture's measures.
+    for (const name of Object.keys(MOUTH_PATCHES)) expect(fs.existsSync(`public/cast/photo/mouth-${name}.webp`), name).toBe(true);
+  });
+
+  it('moves the jaw smoothly: the drawn opening changes by at most 12 px a frame (about half the widest)', () => {
+    for (let f = 1; f < states.length; f++) {
+      const a = design.mouthOf(states[f - 1]!).h;
+      const b = design.mouthOf(states[f]!).h;
+      expect(Math.abs(a - b), `frame ${f}`).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it('raises both hands while he says "subscribe", lifts one on a point, and keeps them down otherwise', () => {
+    const acting = actingFor(plan, design.rig);
+    // Both subscribe moments: the ask in the middle and the outro's.
+    expect(acting.handsUp.length).toBe(2);
+    const outro = plan.scenes.find((scene) => scene.role === 'outro')!;
+    expect(acting.handsUp[1]!.from).toBeGreaterThanOrEqual(outro.from);
+    expect(acting.handsUp[0]!.to).toBeLessThan(outro.from);
+    let up = 0;
+    for (const state of states) {
+      const {arms} = placeDoctor(state);
+      const hands = state.doctor.handsUp ?? 0;
+      const pointing = (['L', 'R'] as const).some((side) => (state.doctor.lift?.[side].amount ?? 0) > 0);
+      const window = acting.handsUp.find((w) => state.frame > w.from && state.frame < w.to);
+      expect(hands > 0, `frame ${state.frame}`).toBe(window !== undefined);
+      if (arms.L || arms.R) expect(hands > 0 || pointing, `frame ${state.frame}`).toBe(true);
+      if (window && state.frame >= window.up && state.frame < window.down) {
+        up++;
+        // Both up beside his head: above his shoulders, the hands higher than his mouth.
+        for (const side of ['L', 'R'] as const) {
+          const arm = arms[side]!;
+          expect(arm.amount, `frame ${state.frame}`).toBeGreaterThanOrEqual(1);
+          expect(arm.palm.y, `frame ${state.frame}`).toBeLessThan(placeDoctor(state).bust.cy - 0.1 * placeDoctor(state).bust.h);
+        }
+        expect(arms.L!.palm.x).toBeLessThan(arms.R!.palm.x);
+      }
+      // Never mirrored.
+      for (const arm of [arms.L, arms.R]) {
+        if (!arm) continue;
+        for (const m of [arm.upper, arm.fore]) expect(m[0] * m[3] - m[1] * m[2], `frame ${state.frame}`).toBeGreaterThan(0);
+      }
+    }
+    expect(up).toBeGreaterThan(30);
+  });
+
+  it('raises the hands smoothly: no arm turns more than 30 degrees from one frame to the next', () => {
+    for (let f = 1; f < states.length; f++) {
+      for (const side of ['L', 'R'] as const) {
+        const a = placeDoctor(states[f - 1]!).arms[side];
+        const b = placeDoctor(states[f]!).arms[side];
+        expect(Math.abs((a?.angle ?? 0) - (b?.angle ?? 0)) - (a && b ? 0 : 30), `frame ${f} ${side}`).toBeLessThanOrEqual(30);
+      }
+    }
   });
 
   it('glides with him inside the lane and under the ceiling, about 290 px tall, never mirrored nor narrowed past 0.92', () => {
     for (const state of states) {
-      const {m, ink} = placeDoctor(state);
+      const {m, ink, bust} = placeDoctor(state);
       expect(inside(ink, 4), `frame ${state.frame}`).toBe(true);
+      expect(ink.cy - ink.h / 2, `frame ${state.frame}`).toBeGreaterThanOrEqual(state.ceiling);
       expect(ink.cy - ink.h / 2, `frame ${state.frame}`).toBeGreaterThanOrEqual(state.ceiling);
       const k = state.doctor.scale;
       const [a, b, c, d] = m;
@@ -105,18 +185,18 @@ describe('the photo doctor', () => {
       expect(Math.hypot(a, b) / k, `frame ${state.frame}`).toBeLessThanOrEqual(1.05);
       // Turned at most 8 degrees.
       expect(Math.abs(Math.atan2(b, a)) * (180 / Math.PI), `frame ${state.frame}`).toBeLessThanOrEqual(8 + 1e-9);
-      expect(ink.h).toBeGreaterThan(270);
+      expect(bust.h).toBeGreaterThan(270);
     }
     // He follows the engine across the lane: the bust's middle tracks his pelvis.
-    const xs = states.map((state) => placeDoctor(state).ink.cx);
+    const xs = states.map((state) => placeDoctor(state).bust.cx);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(200);
-    for (const state of states) expect(Math.abs(placeDoctor(state).ink.cx - state.doctor.at.x), `frame ${state.frame}`).toBeLessThan(40);
+    for (const state of states) expect(Math.abs(placeDoctor(state).bust.cx - state.doctor.at.x), `frame ${state.frame}`).toBeLessThan(40);
   });
 
   it('moves smoothly: the bust never jumps more than 12 px from one frame to the next', () => {
     for (let f = 1; f < states.length; f++) {
-      const a = placeDoctor(states[f - 1]!).ink;
-      const b = placeDoctor(states[f]!).ink;
+      const a = placeDoctor(states[f - 1]!).bust;
+      const b = placeDoctor(states[f]!).bust;
       expect(Math.hypot(a.cx - b.cx, a.cy - b.cy), `frame ${f}`).toBeLessThan(12);
     }
   });
@@ -153,12 +233,13 @@ describe('the photo plush', () => {
       const doctor = placeDoctor(state);
       // Once it has hopped in (it grows from 85% as it comes).
       if (plush.opacity === 1) {
-        expect(plush.ink.h / doctor.ink.h, `frame ${state.frame}`).toBeGreaterThan(0.36);
-        expect(plush.ink.h / doctor.ink.h, `frame ${state.frame}`).toBeLessThan(0.5);
+        expect(plush.body.h / doctor.bust.h, `frame ${state.frame}`).toBeGreaterThan(0.36);
+        expect(plush.body.h / doctor.bust.h, `frame ${state.frame}`).toBeLessThan(0.5);
       }
       expect(inside(plush.ink, 4), `frame ${state.frame}`).toBe(true);
       if (state.order === 'hug') continue;
-      const gap = Math.abs(plush.ink.cx - doctor.ink.cx) - (plush.ink.w + doctor.ink.w) / 2;
+      // Its body clear of his bust (a raised arm of either may pass in front of the other).
+      const gap = Math.abs(plush.body.cx - doctor.bust.cx) - (plush.body.w + doctor.bust.w) / 2;
       expect(gap, `frame ${state.frame}`).toBeGreaterThan(-14);
     }
   });
@@ -182,17 +263,57 @@ describe('the photo plush', () => {
   });
 });
 
+describe('the photo plush\'s arms', () => {
+  it('raises both arms with him while he says "subscribe", whenever it is there', () => {
+    let seen = 0;
+    for (const state of states) {
+      const plush = placePlush(state);
+      if (!plush) continue;
+      const hands = state.doctor.handsUp ?? 0;
+      if (hands >= 1) {
+        seen++;
+        expect(plush.arms.L.angle, `frame ${state.frame}`).toBeGreaterThan(120);
+        expect(plush.arms.R.angle, `frame ${state.frame}`).toBeLessThan(-120);
+      }
+      if (hands === 0 && !(state.prop && state.prop.kind === 'subscribe')) {
+        expect(Math.abs(plush.arms.L.angle), `frame ${state.frame}`).toBeLessThan(1e-9);
+        expect(Math.abs(plush.arms.R.angle), `frame ${state.frame}`).toBeLessThan(1e-9);
+      }
+      for (const side of ['L', 'R'] as const) {
+        const m = plush.arms[side].m;
+        expect(m[0] * m[3] - m[1] * m[2], `frame ${state.frame}`).toBeGreaterThan(0);
+      }
+    }
+    // In both moments: the ask in the middle (the button's window) and the outro.
+    expect(seen).toBeGreaterThan(30);
+  });
+
+  it('reaches for the button with the arm on its side on the press', () => {
+    const acting = actingFor(plan, design.rig);
+    for (const button of acting.buttons) {
+      const plush = placePlush(states[button.press]!)!;
+      const side = button.tap.x > plush.ink.cx ? 'R' : 'L';
+      expect(Math.abs(plush.arms[side].angle)).toBeGreaterThan(20);
+    }
+  });
+});
+
 describe('the photo design drawn', () => {
   const markup = (state: CastState): string => renderToStaticMarkup(React.createElement(PhotoCast, {state}));
 
-  it('shows one picture of him, the frame the face asks for, and the plush only at its moments', () => {
-    for (const state of states.filter((_, i) => i % 17 === 0)) {
+  it('shows his bust, the mouth patch the face asks for, his arms when they are up, and the plush only at its moments', () => {
+    for (const state of states.filter((_, i) => i % 17 === 0 || (state0(i) && i % 3 === 0))) {
       const html = markup(state);
-      const shown = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]).filter((tag) => /opacity:1\b/.test(tag));
-      const frame = placeDoctor(state).frame;
-      expect(shown.some((tag) => tag.includes(`doctor-${frame}.webp`)), `frame ${state.frame}`).toBe(true);
-      expect(shown.filter((tag) => tag.includes('doctor-')).length, `frame ${state.frame}`).toBe(1);
-      expect(html.includes('plush.webp'), `frame ${state.frame}`).toBe(placePlush(state) !== null);
+      const shown = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]).filter((tag) => /opacity:(1|0\.\d+)\b/.test(tag) && !/opacity:0\b(?!\.)/.test(tag));
+      const doctor = placeDoctor(state);
+      expect(shown.filter((tag) => tag.includes('doctor.webp')).length, `frame ${state.frame}`).toBe(1);
+      const mouths = shown.filter((tag) => tag.includes('mouth-'));
+      expect(mouths.length, `frame ${state.frame}`).toBe(doctor.mouth === null ? 0 : 1);
+      if (doctor.mouth) expect(mouths[0], `frame ${state.frame}`).toContain(`mouth-${doctor.mouth}.webp`);
+      expect(shown.some((tag) => tag.includes('eyes-blink')), `frame ${state.frame}`).toBe(doctor.blink);
+      expect(html.includes('arm-upper-L'), `frame ${state.frame}`).toBe(doctor.arms.L !== null);
+      expect(html.includes('arm-upper-R'), `frame ${state.frame}`).toBe(doctor.arms.R !== null);
+      expect(html.includes('plush-body.webp'), `frame ${state.frame}`).toBe(placePlush(state) !== null);
       expect(html).not.toMatch(/filter|blur|scale\(-|NaN|Infinity/);
     }
   });

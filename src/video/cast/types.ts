@@ -18,6 +18,7 @@ import type {CastDesignId} from '../../core/brand';
 import type {SceneRole} from '../../core/storyboard';
 import type {Box, Point} from '../kit/geometry';
 import type {Rect} from '../theme';
+import type {Viseme} from './lipsync';
 
 export type Side = 'L' | 'R';
 
@@ -88,6 +89,16 @@ export type DoctorState = {
   follow: {coatSwing: number; coatLift: number; tufts: number; fur: number; ears: number; tail: number};
   /** 0: the pixel shades up on his crown; 1: down on his eyes. Kept up by default. */
   shades: number;
+  /**
+   * Both hands up (0 down, 1 up, a little over 1 as they overshoot), when he asks the viewer to subscribe. A design
+   * that draws arms raises both; one that draws them from its own reaches may leave it.
+   */
+  handsUp?: number;
+  /**
+   * Each arm's point, for a design that lifts a whole arm toward what is pointed at: how far (0..1, a little over as
+   * it overshoots), eased in and out over about ten frames, and the point it aims at.
+   */
+  lift?: Record<Side, {amount: number; aim: Point | null}>;
   face: FaceState;
 };
 
@@ -130,8 +141,9 @@ export type FaceState = {
   eyes: {x: number; y: number};
   /** 0 open, 1 shut. Only a blink closes the lids, for 4 to 6 frames. */
   blink: number;
-  /** From the lip sync while a word is said; closed, or a closed smile, otherwise. */
-  mouth: {shape: MouthShape; open: number};
+  /** From the lip sync while a word is said; closed, or a closed smile, otherwise. `viseme` is the sound the shape
+   *  stands for (lips pressed for m, b and p; lower lip to the teeth for f and v), for a design that draws them apart. */
+  mouth: {shape: MouthShape; open: number; viseme?: Viseme};
   /** The accents of speech: a brow lift (0..1), a small head bob (px, + down), the inner brows drawn together (0..1). */
   accent: {brow: number; bob: number; knit: number};
 };
@@ -223,8 +235,8 @@ export type CastDesign = {
    */
   layer?: 'svg' | 'html';
   /**
-   * Who presses the lane's subscribe button: the doctor's finger (the default), or the plush, for a design that draws
-   * no arms. Its reach then touches the button's `tap` at the press.
+   * Who presses the lane's subscribe button: the doctor's finger (the default), or the plush, for a design whose
+   * doctor cannot reach it (a bust). Its reach then touches the button's `tap` at the press.
    */
   tapper?: 'doctor' | 'plush';
 };
