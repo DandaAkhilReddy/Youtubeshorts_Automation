@@ -6,8 +6,8 @@
  * The pictures (public/cast/photo) are photographs: the doctor a bust 597 x 748 px (doctor.webp), its bottom edge
  * fading out, with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
  * tools/cast/mouths.py: four shapes at six openings each, lips pressed, the lower lip drawn in for f and v) and the blink
- * (eyes-blink.webp); his arms (arm-L.webp, arm-R.webp, tools/cast/arms.py), a fleece sleeve with a small hand, drawn
- * behind the bust and turned at its shoulders. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
+ * (eyes-blink.webp); his arms (arm-upper/fore/point-L.webp and -R.webp, tools/cast/photo_arms.py), a fleece sleeve and a
+ * macaque's forearm and hand cut from generated photographs of him, drawn behind the bust and turned at shoulder and elbow. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
  * (plush-arm-L.webp, plush-arm-R.webp, tools/cast/plush_arms.py) at the same size, the arms turned at its shoulders.
  * A picture is placed with one affine matrix from its own pixels to the frame's.
  */
@@ -15,6 +15,7 @@ import type {Box, Point} from '../../kit/geometry';
 import {DOCTOR_HEIGHT} from '../acting';
 import {jaw} from '../lipsync';
 import type {CastRig, CastState, FaceState, Side} from '../types';
+import {ARM_PICTURES} from './arms.gen';
 import {BLINK_PATCH, MOUTH_LEVELS, MOUTH_PATCH, MOUTH_PATCHES, type MouthPatch} from './mouths.gen';
 
 export {BLINK_PATCH, MOUTH_PATCH, MOUTH_PATCHES, type MouthPatch};
@@ -60,29 +61,29 @@ export const PICTURE = {
 export const MOUTH_NAMES = Object.keys(MOUTH_PATCHES) as MouthPatch[];
 
 /**
- * The doctor's arms, two pictures a side (arm-upper-L.webp and arm-fore-L.webp; the right side's are their pixels
- * turned over): each hangs straight down from its joint at (`joint`), the upper sleeve `upper.length` to the elbow,
- * the forearm's sleeve `fore.length` to the cuff, the open hand past it, palm to the viewer. `outline`s as the
- * pictures'. From tools/cast/arms.py.
+ * The doctor's arms, cut from generated photographs of the same baby macaque in the same fleece coat
+ * (tools/cast/photo_arms.py): an upper sleeve (arm-upper-L.webp) and a forearm, a sleeve with its cuff, the furred
+ * wrist and the hand, either open with the palm to the viewer (arm-fore-L.webp, for both hands up) or held out toward
+ * what he points at (arm-point-L.webp). Each hangs straight down from its joint (`joint`: the shoulder, the elbow),
+ * the upper sleeve `upper.length` to the elbow. The right side's pictures are their pixels turned over. `outline`s
+ * as the pictures'; `palm` the hand's middle.
  */
-export const ARM = {
-  w: 110,
-  joint: {x: 55, y: 22},
-  upper: {h: 180, length: 118, outline: [[0, 20, 14, 97], [20, 40, 14, 97], [40, 60, 15, 96], [60, 80, 16, 94], [80, 100, 17, 93], [100, 120, 19, 93], [120, 140, 20, 91], [140, 160, 21, 90], [160, 180, 27, 84]]},
-  fore: {h: 202, length: 104, outline: [[0, 20, 21, 90], [20, 40, 21, 90], [40, 60, 22, 89], [60, 80, 23, 88], [80, 100, 23, 87], [100, 120, 23, 88], [120, 140, 23, 88], [140, 160, 23, 80], [160, 180, 23, 80], [180, 200, 25, 83], [200, 202, 26, 84]]},
-  palm: {x: 55, y: 158.9},
-} as const;
+export const ARM = ARM_PICTURES;
+type ArmPicture = {w: number; h: number; joint: Point; outline: Outline};
+/** The bust's row where its bottom edge starts to fade out: his arms are cut off above it, so nothing of a hanging
+ *  arm shows through the fade. */
+export const ARM_CUT_ROW = 672;
 /** Where each arm turns, in the bust's pixels: inside the coat, under the shoulder's line, so a raised arm comes out from behind it. */
 export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 452}, R: {x: 486, y: 444}};
 /**
  * The arms' angles, in degrees (clockwise for screen-left's arm, the picture hanging down at 0; the other way for
  * screen-right's): the upper arm's from straight down, the elbow's bend from straight. At rest down and a little in,
- * hidden behind the coat; both hands up beside his head (the upper arms out and a little up, the forearms upright);
- * a point lifts the arm toward what it points at, no lower than `pointLeast` and no higher than `pointMost` from
- * straight down: the upper arm out to `point.upper` at most, the forearm on to the aim. Lower than both hands up, so
- * that stays the big gesture.
+ * hidden behind the coat; both hands up beside his head (the upper arms out and up, the forearms upright); a point
+ * lifts the arm toward what it points at, no lower than `pointLeast` and no higher than `pointMost` from straight
+ * down: the upper arm out to `point.upper` at most and the elbow bent at least `point.elbow`, the forearm on to the
+ * aim. Lower than both hands up, so that stays the big gesture.
  */
-export const ARM_ANGLES = {rest: {upper: 12, elbow: 0}, up: {upper: 112, elbow: 66}, point: {upper: 80, elbow: 10}, pointLeast: 50, pointMost: 112} as const;
+export const ARM_ANGLES = {rest: {upper: -8, elbow: 0}, up: {upper: 124, elbow: 54}, point: {upper: 58, elbow: 20}, pointLeast: 50, pointMost: 112} as const;
 
 /** How tall the plush is drawn, in px: about 40% of the doctor's height. */
 export const PLUSH_PX = 120;
@@ -242,7 +243,9 @@ function keepIn(m: Affine, ink: Outline, lane: CastState['lane'], ceiling: numbe
 const MARGIN = 4.5;
 
 /** An arm as drawn: its two pictures' placements, the upper arm's angle and the elbow's bend, how far it is raised, its opacity (it fades in as it leaves the coat), its ink and the palm's middle. */
-export type ArmPlacement = {upper: Affine; fore: Affine; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point};
+export type ArmPlacement = {upper: Affine; fore: Affine; hand: ArmHand; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point};
+/** Which forearm shows: the open hand (both hands up) or the one held out toward what he points at. */
+export type ArmHand = 'fore' | 'point';
 /**
  * The doctor as drawn: the mouth patch and the blink over the bust, the bust's placement, his arms (null at rest:
  * not drawn), the box his ink reaches (arms included) and the bust's alone.
@@ -316,8 +319,9 @@ export function placeDoctor(state: CastState): DoctorPlacement {
     for (let u = 0.1; u <= 1.1 + 1e-9; u += 0.1) {
       const t = armTurns({...state, doctor: {...d, handsUp: u, lift: undefined}}, kept);
       for (const side of ['L', 'R'] as const) {
-        const ink = armInk(kept, side, t[side]);
-        if (!ink) continue;
+        const reach = armInk(kept, side, t[side]);
+        if (!reach) continue;
+        const ink = cutAtFloor(reach, state.floor);
         const dx = shiftInto(ink, state.lane, state.ceiling, MARGIN).x;
         if (Math.abs(dx) > Math.abs(step)) step = dx;
       }
@@ -326,7 +330,10 @@ export function placeDoctor(state: CastState): DoctorPlacement {
   }
   const m = step === 0 ? kept : mul(translate(step, 0), kept);
   // The arms, turned in the bust's own pixels, so they turn, lean and breathe with it.
-  const armOf = (side: Side, t: {amount: number; upper: number; elbow: number}): ArmPlacement | null => armPlace(m, side, t);
+  const armOf = (side: Side, t: ArmTurn): ArmPlacement | null => {
+    const arm = armPlace(m, side, t);
+    return arm ? {...arm, ink: cutAtFloor(arm.ink, state.floor)} : null;
+  };
   const armsAt = (k: number): Record<Side, ArmPlacement | null> => {
     const turns = armTurns(state, m, k);
     return {L: armOf('L', turns.L), R: armOf('R', turns.R)};
@@ -356,20 +363,31 @@ export function placeDoctor(state: CastState): DoctorPlacement {
 }
 
 /** An arm placed on a bust placed with `m`, or null at rest (not drawn). */
-function armPlace(m: Affine, side: Side, t: {amount: number; upper: number; elbow: number}): ArmPlacement | null {
+function armPlace(m: Affine, side: Side, t: ArmTurn): ArmPlacement | null {
   if (t.amount <= 0.001) return null;
   const S = SHOULDERS[side];
-  const J = ARM.joint;
-  const upper = mul(m, mul(translate(S.x, S.y), mul(rotate(t.upper), translate(-J.x, -J.y))));
+  const U: ArmPicture = ARM.upper;
+  const F: ArmPicture & {palm: Point} = ARM[t.hand];
+  // The right side's pictures are the left's turned over: their joints and outlines too.
+  const x = (pic: ArmPicture, v: number): number => (side === 'L' ? v : pic.w - v);
+  const outline = (pic: ArmPicture): Outline => (side === 'L' ? pic.outline : pic.outline.map(([y0, y1, x0, x1]) => [y0, y1, pic.w - x1, pic.w - x0] as const));
+  const upper = mul(m, mul(translate(S.x, S.y), mul(rotate(t.upper), translate(-x(U, U.joint.x), -U.joint.y))));
   const elbow = apply(mul(translate(S.x, S.y), rotate(t.upper)), {x: 0, y: ARM.upper.length});
-  const fore = mul(m, mul(translate(elbow.x, elbow.y), mul(rotate(t.upper + t.elbow), translate(-J.x, -J.y))));
-  const outline = (o: Outline): Outline => (side === 'L' ? o : o.map(([y0, y1, x0, x1]) => [y0, y1, ARM.w - x1, ARM.w - x0] as const));
-  const ink = union(boxOfRect(upper, outline(ARM.upper.outline)), boxOfRect(fore, outline(ARM.fore.outline)));
-  return {upper, fore, angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: 1, ink, palm: apply(fore, ARM.palm)};
+  const fore = mul(m, mul(translate(elbow.x, elbow.y), mul(rotate(t.upper + t.elbow), translate(-x(F, F.joint.x), -F.joint.y))));
+  const ink = union(boxOfRect(upper, outline(U)), boxOfRect(fore, outline(F)));
+  return {upper, fore, hand: t.hand, angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: 1, ink, palm: apply(fore, {x: x(F, F.palm.x), y: F.palm.y})};
+}
+
+/** The part of a box above the floor's cut: his arms are drawn in a layer that ends 2 px above the floor (Cast.tsx). */
+function cutAtFloor(box: Box, floor: number): Box {
+  const cut = Math.round(floor - 2);
+  const top = box.cy - box.h / 2;
+  const bottom = Math.min(box.cy + box.h / 2, Math.max(top, cut));
+  return {cx: box.cx, cy: (top + bottom) / 2, w: box.w, h: bottom - top};
 }
 
 /** The ink an arm reaches on a bust placed with `m`, or null at rest. */
-const armInk = (m: Affine, side: Side, t: {amount: number; upper: number; elbow: number}): Box | null => armPlace(m, side, t)?.ink ?? null;
+const armInk = (m: Affine, side: Side, t: ArmTurn): Box | null => armPlace(m, side, t)?.ink ?? null;
 
 /**
  * How far each arm is raised (0 at rest, 1 there, a little more as it overshoots) and its angles. Both go up beside
@@ -377,7 +395,9 @@ const armInk = (m: Affine, side: Side, t: {amount: number; upper: number; elbow:
  * as far as the engine's eased point has gone), the arm nearly straight on the line to it. Raised both, the forearms
  * stay upright as the upper arms swing out, so the hands come up from behind his shoulders.
  */
-export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, {amount: number; upper: number; elbow: number}> {
+/** An arm's turn: how far it is raised, its angles, and which forearm shows. */
+export type ArmTurn = {amount: number; upper: number; elbow: number; hand: ArmHand};
+export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, ArmTurn> {
   const d = state.doctor;
   const up = clamp(d.handsUp ?? 0, 0, 1.1);
   const bustTurn = Math.atan2(bust[1], bust[0]) / DEG;
@@ -396,22 +416,29 @@ export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, {a
     const angle = clamp(sign * raw, ARM_ANGLES.pointLeast, ARM_ANGLES.pointMost);
     if (amount > point[side].amount) point[side] = {amount, angle};
   }
-  const out = {} as Record<Side, {amount: number; upper: number; elbow: number}>;
+  const out = {} as Record<Side, ArmTurn>;
   const A = ARM_ANGLES;
   for (const side of ['L', 'R'] as const) {
     const sign = side === 'L' ? 1 : -1;
     const p = point[side];
     const amount = k * Math.max(up, p.amount);
     const w = up + p.amount > 0 ? up / (up + p.amount) : 1;
+    // A point: the upper arm goes out no further than `point.upper` and the forearm carries on to the aim, so the
+    // arm is bent at the elbow, never a straight bar out to the side.
     const pointUpper = Math.min(p.angle, A.point.upper);
-    const goalUpper = w * A.up.upper + (1 - w) * pointUpper;
     const goalElbow = Math.max(A.point.elbow, p.angle - pointUpper);
-    const upper = A.rest.upper + (goalUpper - A.rest.upper) * amount;
-    // Hands up: the forearm stands upright all the way, the hand rising from behind his shoulder as the elbow swings
-    // out (a straight arm swung up would sweep far out to the side). A point: the forearm bends on toward the aim.
-    const upright = A.up.upper + A.up.elbow - upper;
-    const elbow = w * upright + (1 - w) * goalElbow * amount;
-    out[side] = {amount, upper: sign * upper, elbow: sign * elbow};
+    // Hands up: the upper arm swings out as far as it is raised. A point: the upper arm swings out late (eased in) and
+    // the elbow bends early, so the forearm leads and the arm is folded while it comes out from behind the coat.
+    const swing = w * amount + (1 - w) * Math.pow(amount, 1.5);
+    const upper = A.rest.upper + (w * A.up.upper + (1 - w) * pointUpper - A.rest.upper) * swing;
+    // Both hands up: the forearm turns up the inside way, through his chest, while the upper arm swings out, so the
+    // hand travels behind the coat and his head and comes out upright beside his head (palm to the viewer) as the arm
+    // arrives: never swung out to the side, never shown on its own for a frame. Upright the inside way is the same
+    // picture as upright the outside way, a whole turn round; it stays upright through the overshoot.
+    const upright = A.up.upper + A.up.elbow - 360 - upper;
+    const bend = Math.min(1, amount);
+    const elbow = w * upright * smooth((amount - 0.05) / 0.7) + (1 - w) * goalElbow * Math.pow(bend, 0.7) * Math.max(1, amount);
+    out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand: w >= 0.5 ? 'fore' : 'point'};
   }
   return out;
 }

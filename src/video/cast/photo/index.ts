@@ -2,7 +2,8 @@
  * The photo design: the doctor as a photo-real bust of a baby macaque in a soft coat, his stethoscope round his neck,
  * and his small orange plush helper, which comes on only at its moments (the subscribe button, the recap, the outro).
  * Drawn from pictures (public/cast/photo) as HTML, so a render waits for them. His mouth is one of 26 patches chosen
- * by the lip sync's sound and opening; his arms, a fleece sleeve and a small hand each, rise from behind his coat:
+ * by the lip sync's sound and opening; his arms, a fleece sleeve and a macaque's
+ * forearm and hand cut from generated photographs of him, rise from behind his coat:
  * both while he asks the viewer to subscribe, one toward what he points at. He has no legs that show: a walk glides
  * the bust. The plush raises its arms with him and presses the subscribe button.
  */

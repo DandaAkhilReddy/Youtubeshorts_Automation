@@ -18,7 +18,7 @@ import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {ARM_ANGLES, MOUTH_PATCHES, blinking, mouthPatchOf, placeDoctor, placePlush} from '../../src/video/cast/photo/pose';
+import {ARM, ARM_ANGLES, MOUTH_PATCHES, PICTURE, blinking, mouthPatchOf, placeDoctor, placePlush, type Affine} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -342,6 +342,122 @@ describe('the photo arms, turning', () => {
   });
 });
 
+describe('the photo arms, as a macaque\'s', () => {
+  /** A frame's point in the bust's own pixels. */
+  const inBust = (m: Affine, p: {x: number; y: number}): {x: number; y: number} => {
+    const [a, b, c, d, e, f] = m;
+    const det = a * d - b * c;
+    return {x: (d * (p.x - e) - c * (p.y - f)) / det, y: (-b * (p.x - e) + a * (p.y - f)) / det};
+  };
+  /** The point lies inside the bust's ink, `margin` of its pixels in from the edge of its band. */
+  const behindCoat = (m: Affine, p: {x: number; y: number}, margin: number): boolean => {
+    const q = inBust(m, p);
+    const band = PICTURE.doctor.outline.find(([y0, y1]) => q.y >= y0 && q.y < y1);
+    return band !== undefined && q.x >= band[2] + margin && q.x <= band[3] - margin;
+  };
+
+  it('has the pictures it draws: an upper sleeve, the open hand and the pointing one, each side', () => {
+    for (const name of ['upper', 'fore', 'point'] as const) {
+      for (const side of ['L', 'R']) expect(fs.existsSync(`public/cast/photo/arm-${name}-${side}.webp`), `${name} ${side}`).toBe(true);
+      const pic = ARM[name];
+      expect(pic.joint.x).toBeGreaterThan(0);
+      expect(pic.joint.x).toBeLessThan(pic.w);
+      expect(pic.outline.length).toBeGreaterThan(3);
+    }
+    // The hand is a hand's size next to his head: about a third of the bust's height, from the elbow to the palm.
+    for (const name of ['fore', 'point'] as const) {
+      const reach = ARM[name].palm.y - ARM[name].joint.y;
+      expect(reach, name).toBeGreaterThan(0.15 * PICTURE.doctor.h);
+      expect(reach, name).toBeLessThan(0.4 * PICTURE.doctor.h);
+    }
+  });
+
+  it('shows the open hand for both hands up and the pointing one on a point', () => {
+    let open = 0;
+    let pointing = 0;
+    for (const state of states) {
+      const {arms} = placeDoctor(state);
+      for (const arm of [arms.L, arms.R]) {
+        if (!arm) continue;
+        if ((state.doctor.handsUp ?? 0) > 0) {
+          expect(arm.hand, `frame ${state.frame}`).toBe('fore');
+          open++;
+        } else {
+          expect(arm.hand, `frame ${state.frame}`).toBe('point');
+          pointing++;
+        }
+      }
+    }
+    expect(open).toBeGreaterThan(60);
+    expect(pointing).toBeGreaterThan(60);
+  });
+
+  it('brings the hands out from behind his coat: on the first and last frames of every raise and lift the hand is hidden', () => {
+    let ends = 0;
+    for (let f = 1; f < states.length - 1; f++) {
+      const before = placeDoctor(states[f - 1]!).arms;
+      const now = placeDoctor(states[f]!);
+      const after = placeDoctor(states[f + 1]!).arms;
+      for (const side of ['L', 'R'] as const) {
+        const arm = now.arms[side];
+        if (!arm || (before[side] && after[side])) continue;
+        ends++;
+        // The palm, and the forearm's joint, inside the coat: nothing of the hand shows yet (or any more).
+        expect(behindCoat(now.m, arm.palm, 30), `frame ${f} ${side}`).toBe(true);
+      }
+    }
+    expect(ends).toBeGreaterThan(20);
+  });
+
+  it('bends the arm at the elbow on a point: never a straight bar out to the side', () => {
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      for (const arm of Object.values(placeDoctor(state).arms)) {
+        if (!arm || Math.abs(arm.angle) < 30) continue;
+        expect(Math.abs(arm.elbow), `frame ${state.frame}`).toBeGreaterThanOrEqual(15);
+        // The upper arm goes out no further than a point's upper arm, plus its small overshoot.
+        expect(Math.abs(arm.angle), `frame ${state.frame}`).toBeLessThanOrEqual(ARM_ANGLES.point.upper * 1.05 + 1);
+      }
+    }
+  });
+
+  it('moves the hands without a jump: a hand in sight moves at most 60 px from one frame to the next, and little once raised', () => {
+    let seen = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!);
+      const b = placeDoctor(states[f]!);
+      for (const side of ['L', 'R'] as const) {
+        const pa = a.arms[side];
+        const pb = b.arms[side];
+        if (!pa || !pb) continue;
+        // Behind his coat or his head it is not seen: it may travel there as fast as the raise needs, and comes out
+        // from behind them (the first and last frames of a raise or a lift are hidden, above).
+        if (behindCoat(a.m, pa.palm, 0) || behindCoat(b.m, pb.palm, 0)) continue;
+        seen++;
+        const moved = Math.hypot(pa.palm.x - pb.palm.x, pa.palm.y - pb.palm.y);
+        expect(moved, `frame ${f} ${side}`).toBeLessThanOrEqual(60);
+        if (pa.amount >= 0.98 && pb.amount >= 0.98) expect(moved, `frame ${f} ${side}`).toBeLessThanOrEqual(12);
+      }
+    }
+    expect(seen).toBeGreaterThan(200);
+  });
+
+  it('holds the raised hands beside his head, palms up, never over the stage above the lane', () => {
+    for (const state of states) {
+      const placed = placeDoctor(state);
+      for (const arm of [placed.arms.L, placed.arms.R]) {
+        if (!arm) continue;
+        expect(arm.ink.cy - arm.ink.h / 2, `frame ${state.frame}`).toBeGreaterThanOrEqual(Math.max(CAST_LANE.y, state.ceiling));
+        if (arm.amount >= 1 && (state.doctor.handsUp ?? 0) >= 1) {
+          // Fingers up: the hand above the elbow, the forearm within 10 degrees of upright.
+          const up = Math.abs(Math.abs(arm.angle + arm.elbow) - 180);
+          expect(up, `frame ${state.frame}`).toBeLessThanOrEqual(10);
+        }
+      }
+    }
+  });
+});
+
 describe('the photo design drawn', () => {
   const markup = (state: CastState): string => renderToStaticMarkup(React.createElement(PhotoCast, {state}));
 
@@ -357,6 +473,13 @@ describe('the photo design drawn', () => {
       expect(shown.some((tag) => tag.includes('eyes-blink')), `frame ${state.frame}`).toBe(doctor.blink);
       expect(html.includes('arm-upper-L'), `frame ${state.frame}`).toBe(doctor.arms.L !== null);
       expect(html.includes('arm-upper-R'), `frame ${state.frame}`).toBe(doctor.arms.R !== null);
+      for (const side of ['L', 'R'] as const) {
+        const arm = doctor.arms[side];
+        if (!arm) continue;
+        const forearms = shown.filter((tag) => tag.includes(`arm-fore-${side}`) || tag.includes(`arm-point-${side}`));
+        expect(forearms.length, `frame ${state.frame}`).toBe(1);
+        expect(forearms[0], `frame ${state.frame}`).toContain(`arm-${arm.hand}-${side}.webp`);
+      }
       expect(html.includes('plush-body.webp'), `frame ${state.frame}`).toBe(placePlush(state) !== null);
       expect(html).not.toMatch(/filter|blur|scale\(-|NaN|Infinity/);
     }
