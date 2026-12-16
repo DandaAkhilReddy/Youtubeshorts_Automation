@@ -106,6 +106,14 @@ export type Look = {
   cast: CastLook;
 
   /**
+   * Colour laid into the pictures, in a design that fills them (the "sketch" design): what the body of each kind of
+   * box is filled with, the dark ink its outline is then drawn in, the numbered badges that say in which order
+   * messages go, the title tab of a group and the round status marks. Null: pictures are outlines on a wash of their
+   * own colour, as the first whiteboard drew them. See `Fills`.
+   */
+  fills: Fills | null;
+
+  /**
    * The colour that leads in this look: the series label, the hook, the progress line, the end card.
    * Null leaves it to the channel's own accent (`brand.accent`).
    */
@@ -169,6 +177,39 @@ export type Look = {
      */
     tempo?: Tempo;
   };
+};
+
+/**
+ * What a box is, as far as its fill goes (`FILL_ROLE` in fills.ts maps every kind to one): something that holds data,
+ * an app, a person, a service, a model or the hardware it runs on, a piece of the network, or anything else.
+ */
+export type FillRole = 'data' | 'app' | 'person' | 'service' | 'model' | 'network' | 'plain';
+
+/**
+ * The colours of a look whose pictures are filled, all hex. A box drawn in its kind's own colour is filled with its
+ * role's `body`; one the storyboard gives a colour of its own is filled with a pale share (`own`) of that colour, so
+ * that a colour the storyboard chose still says what it said. Labels are written on these fills in `text`, and
+ * second lines in `textDim`: every fill, lit by any colour as far as `lit` takes it, keeps them readable.
+ */
+export type Fills = {
+  body: Record<FillRole, string>;
+  /** The share of a box's own colour in the fill of a box the storyboard coloured. */
+  own: number;
+  /** How far a highlight, or a value that just changed, takes a fill towards a pale share (`own`) of the highlight's colour, at most. */
+  lit: number;
+  /** The lighter top of a database, the light face of a drawn part. */
+  lid: string;
+  /** The dark ink every filled picture is outlined in, and how wide its first pass is, against the look's border. */
+  outline: string;
+  weight: number;
+  /**
+   * The numbered badge a message carries, in the order the messages of a scene go: a filled disc with its number
+   * written in it. A message going on its way is `fill` with its number in `number`; one coming back along an arrow a
+   * message went out by (a reply) is `reply` with its number in `replyNumber`. Both are ringed in `outline`.
+   */
+  step: {fill: string; number: string; reply: string; replyNumber: string};
+  /** A group: its dashed frame, in this ink, and its title written in `ink` on a pill of `fill` set on the frame's top edge. */
+  group: {frame: string; fill: string; ink: string};
 };
 
 /**

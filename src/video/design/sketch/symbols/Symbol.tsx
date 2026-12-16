@@ -6,7 +6,8 @@ import {unit} from '../../../kit/seed';
 import {theme, dimTo} from '../../../theme';
 import {IDLE, type CardShellProps} from '../../types';
 import {ROOM_SLACK, boilOf, drawn, handLoop, handPatchRim, handRim, hatch, smooth, type Room, type Stroke} from '../hand';
-import {CLEAR, FIRST_PASS, Flicks, HIT_RING, PAD, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from '../marker';
+import {FILL_INSET, firstWeight, shellInk} from '../fill';
+import {CLEAR, FIRST_PASS, Flicks, HIT_RING, PAD, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, enterInk, keepOut, passInsets, tone} from '../marker';
 import {headRing, personPlace, type Ink, type Mark, type SymbolContext, type SymbolDef} from './kinds';
 import {PersonArms, PersonFigure, bodyRegion} from './Person';
 
@@ -52,6 +53,7 @@ export function symbolContext(p: Pick<CardShellProps, 'w' | 'h' | 'scale' | 'see
     down,
     board: theme.tempo.board !== undefined,
     dial: p.dial ?? null,
+    filled: theme.fills !== null,
   };
 }
 
@@ -113,7 +115,9 @@ export function MarkPath({mark, c, keep, palette, index}: {mark: Mark; c: Symbol
   const points = mark.points.map((p, k) => ({x: p.x + signed(wobble, 2 * k) * jitter, y: p.y + signed(wobble, 2 * k + 1) * jitter}));
   const width = c.border * mark.width;
   const stroke = width > 0 ? palette[mark.ink ?? 'box'] : 'none';
-  const fill = mark.fill ? (mark.fill.ink === 'panel' ? theme.panel : tone(theme.panel, palette[mark.fill.ink], mark.fill.share)) : 'none';
+  // On a filled picture the marker is dark, but what is filled in the box's marker keeps the box's own colour.
+  const fillInk = mark.fill ? (mark.fill.ink === 'box' && c.filled ? palette.own : palette[mark.fill.ink]) : null;
+  const fill = mark.fill ? (mark.fill.ink === 'panel' ? theme.panel : tone(theme.panel, fillInk!, mark.fill.share)) : 'none';
   const path = (pts: readonly Point[], closed: boolean): string => (mark.sharp ? `${pts.map((p, k) => `${k === 0 ? 'M' : 'L'} ${f(p.x)} ${f(p.y)}`).join(' ')}${closed ? ' Z' : ''}` : smooth(pts, closed));
   const attrs = {fill, stroke, strokeWidth: width > 0 ? width.toFixed(2) : undefined, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, opacity: mark.opacity ?? 1};
   if (mark.free) return <path d={path(points, mark.closed ?? false)} {...attrs} />;
@@ -197,11 +201,24 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   const {boil, border} = c;
   const shown = clamp01(appear);
   const down = clamp01(failed);
-  const ink = down > 0.01 ? tone(color, theme.fail, 0.85 * down) : color;
+  // The body and the outline: filled by what the box is and outlined in dark ink in a look that fills its pictures,
+  // washed in the box's own colour and outlined in it otherwise (fill.ts).
+  const look = shellInk(props);
+  const ink = look.line;
   const fade = dimTo(clamp01(dim), 0.68);
   const washFade = dimTo(clamp01(dim), 0.45);
   const lit = clamp01(glow);
-  const palette: Palette = {box: ink, text: theme.text, glow: glowColor, panel: theme.panel, neutral: theme.neutral, fail: theme.fail, dial: props.dial?.color ?? color, own: color};
+  const palette: Palette = {
+    box: ink,
+    text: theme.text,
+    glow: glowColor,
+    panel: theme.panel,
+    neutral: theme.neutral,
+    fail: theme.fail,
+    dial: props.dial?.color ?? color,
+    lid: theme.fills?.lid ?? tone(theme.panel, color, 0.2),
+    own: color,
+  };
 
   // As the whiteboard's box keeps its strokes clear of its text, so does a symbol, and its marks.
   const textOnly = {...text, ink: c.text};
@@ -216,12 +233,11 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
   const washIn = enter ? shown : clamp01((shown - 0.55) / 0.4);
   const inkIn = enter ? enterInk(shown, enter) : 1;
 
-  const most = theme.card.tint;
-  const share = Math.min(most, WASH_REST + (most - WASH_REST) * clamp01(glow + 0.5 * changed));
-  const wash = tone(tone(theme.panel, color, share), tone(theme.panel, theme.neutral, 0.08), 0.6 * down);
+  const wash = look.body;
   const shift = {x: (unit(seed, 3) < 0.5 ? -1 : 1) * WASH.shift.x * (0.5 + 0.5 * unit(seed, 13)) * 0.6, y: (unit(seed, 4) < 0.5 ? -1 : 1) * WASH.shift.y * (0.4 + 0.6 * unit(seed, 14)) * 0.6};
   const silhouette = def.outline(c, WASH.inset);
-  const patch = handPatchRim(silhouette, {seed, boil, shift, jitter: WASH.jitter});
+  // A filled body lies under the first pass of the marker, all the way to it; a wash is laid on a little off it.
+  const patch = look.filled ? smooth(def.outline(c, c.inset + FILL_INSET), true) : handPatchRim(silhouette, {seed, boil, shift, jitter: WASH.jitter});
   const secondInk = lit > 0.01 ? tone(ink, glowColor, lit) : ink;
   // A person: its arms go behind its body, its head in front of it (Person.tsx).
   const person = def.character === 'person' ? personPlace(c) : null;
@@ -269,7 +285,7 @@ export const SymbolShell: React.FC<CardShellProps & {def: SymbolDef}> = (props) 
       {washIn > 0.002 ? <path d={patch} fill={wash} opacity={washIn * washOf} /> : null}
       <g opacity={inkIn * fadeOf}>{marksOf(def.under?.(c), 100)}</g>
       {down > 0.01 && !person ? <g clipPath={`url(#${clipId})`}>{strokeOf(hatch(w, h, {seed, boil, spacing: 16, margin: 9}), clamp01(down * 1.25), 3.4, theme.fail, 0.6 * fadeOf, 'hatch')}</g> : null}
-      {strokeOf(first, firstDrawn, border * FIRST_PASS.width, ink, fadeOf, 'first')}
+      {strokeOf(first, firstDrawn, border * FIRST_PASS.width * firstWeight(), ink, fadeOf, 'first')}
       {strokeOf(second, secondDrawn, border * (SECOND_PASS.width + SECOND_LIT * lit), secondInk, (0.8 + 0.2 * lit) * fadeOf, 'second')}
       <g opacity={inkIn * fadeOf}>{marksOf(def.marks?.(c), 200)}</g>
     </>

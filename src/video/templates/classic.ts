@@ -14,4 +14,5 @@ export const CLASSIC = {
   highlighter: {color: '#FFE45E', strength: 0.88},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
   cast: CAST_LOOK,
+  fills: null,
 } as const satisfies Partial<Look>;

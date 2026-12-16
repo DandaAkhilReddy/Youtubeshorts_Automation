@@ -125,6 +125,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
                 color={packet.color}
                 {...(packet.medium ? {medium: packet.medium, hop: {from: pointOn(curve, 0), elapsed: packet.elapsed ?? 0}} : {})}
                 {...(packet.lock ? {lock: true} : {})}
+                {...(packet.step ? {step: packet.step} : {})}
               />
             </g>
           );

@@ -23,6 +23,7 @@ import type {Dial, MarkType} from '../scenes/diagram/state';
 import type {CellState} from '../scenes/log/state';
 import type {MessageGeometry} from '../scenes/sequence/layout';
 import type {MessageState} from '../scenes/sequence/state';
+import type {StepOrder} from '../scenes/order';
 import type {Rect} from '../theme';
 
 /** A box at one moment: its size and everything a storyboard can do to it, each strength from 0 to 1. */
@@ -157,6 +158,11 @@ export type PacketProps = {
   hop?: {from: Point; elapsed: number};
   /** It travels locked: its head is a padlock, whatever it crosses. Everything of it stays within 2 radii of its head. */
   lock?: boolean;
+  /**
+   * Its place in the order the messages of its scene go (scenes/order.ts): a design may write the number on its head,
+   * within 2 radii of it, as a reply in a colour of its own. Left out where the scene numbers none.
+   */
+  step?: StepOrder;
 };
 
 /** A message of a sequence scene at one moment: what it is, how far it has got, and where its line runs. */

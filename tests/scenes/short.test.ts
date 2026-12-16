@@ -98,8 +98,10 @@ describe('the video, as Short draws it', () => {
     // band as it peels off (frame 75 is one of its last ten frames), which with the symbols made it 2391e67793fc2c1e;
     // the white of a person's head faded with its drawing, its body clipped clear of the head, which with the symbols
     // made it 2f378f942821aba3; and all of them together made it a3854877064a63a4, with the channel's mark of before in
-    // the header. The mark it is drawn with is now a neutral one of the same length, which makes it this.
-    const FINGERPRINT = '379e0e9896e36cae';
+    // the header. The mark it is drawn with is now a neutral one of the same length, which made it 379e0e9896e36cae.
+    // The Sketch look's fills (filled bodies, dark outlines, numbered step badges, group tabs, solid ticks) make it
+    // this; with `fills: null` in src/video/templates/sketch.ts it hashes to 379e0e9896e36cae again.
+    const FINGERPRINT = '894691e5f431f912';
     const storyboard = validateStoryboard(CARRIED).storyboard!;
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en'), {brand: {...DEFAULT_BRAND, template: 'sketch', watermark: 'punchdoctor.ai'}, episode: 1});
     const frames = [0, 30, 75, 200, 420, props.voiceEndFrame + 40, 1769];
