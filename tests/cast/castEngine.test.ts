@@ -373,7 +373,9 @@ describe.each(CAST_DESIGN_IDS)('the cast engine with the measures of the "%s" de
         for (const state of states.slice(0, outro)) {
           const moving = acting.plush.moves.some((move) => PLUSH_STIRS.has(move.kind) && state.frame >= move.from && state.frame < move.to);
           still = moving || state.doctor.at.x <= g.xTether - 8 ? 0 : still + 1;
-          if (still === PLUSH_IDLE_MOST) due++;
+          // Not when a move of its own comes within the 44 frames it may wait for one: that move ends the stillness.
+          const comes = acting.plush.moves.some((move) => PLUSH_STIRS.has(move.kind) && move.from > state.frame && move.from <= state.frame + 44);
+          if (still === PLUSH_IDLE_MOST && !comes) due++;
           // It waits past PLUSH_IDLE_MOST only to keep its stir (24 frames) 20 frames clear of a move of its own that comes next.
           expect(still, `${topic} at ${state.frame}`).toBeLessThanOrEqual(PLUSH_IDLE_MOST + 44);
         }
