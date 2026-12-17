@@ -1,0 +1,357 @@
+{
+ "photos": {
+  "B3": {
+   "prompt": "photo of a baby Japanese macaque on a plain white background, wearing a white fleece doctor's coat, cheering with both hands raised high above its head, open palms facing the camera, studio light, photorealistic",
+   "negative": "cartoon, illustration, painting, 3d render, pink background, colored background, outdoors, text, watermark, deformed, extra limbs, extra fingers, fused fingers, human hands, gloves, blurry, cropped",
+   "seed": 2273,
+   "steps": 22,
+   "cfg": 6.0,
+   "sched": "euler",
+   "size": "896x1152"
+  },
+  "B4": {
+   "prompt": "photo of a baby Japanese macaque on a plain white background, wearing a white fleece doctor's coat, waving hello with one hand raised high, open palm facing the camera, fingers spread, monkey hand with dark grey palm, studio light, photorealistic",
+   "negative": "cartoon, illustration, painting, 3d render, pink background, colored background, outdoors, text, watermark, deformed, extra limbs, extra fingers, fused fingers, human hands, gloves, blurry, cropped",
+   "seed": 2274,
+   "steps": 22,
+   "cfg": 6.0,
+   "sched": "euler",
+   "size": "896x1152"
+  },
+  "B5": {
+   "prompt": "photo of a baby Japanese macaque on a plain white background, wearing a white fleece doctor's coat, pointing to the side with one arm and index finger, monkey hand, studio light, photorealistic",
+   "negative": "cartoon, illustration, painting, 3d render, pink background, colored background, outdoors, text, watermark, deformed, extra limbs, extra fingers, fused fingers, human hands, gloves, blurry, cropped",
+   "seed": 2275,
+   "steps": 22,
+   "cfg": 6.0,
+   "sched": "euler",
+   "size": "896x1152"
+  }
+ },
+ "sleeves": {
+  "about": "The photographs' fleece sleeves repainted as the lab coat's white cotton (tools/cast/photo_sleeves.py mask, then a masked img2img of each photograph with this recipe, then photo_sleeves.py merge); photo_arms.py cuts the pieces from the merged photographs, its mattes made afresh from them (isnet-general-use). Local SDXL base 1.0 int8, OpenVINO, 896 x 1152, Euler ancestral (numpy rng), the latent kept outside the mask at every step.",
+  "prompt": "photo of a baby macaque wearing a crisp white cotton doctor's lab coat, smooth pressed cotton sleeve with a neat cuff, fine fabric weave, natural folds, studio light, sharp, photorealistic",
+  "negative": "pink, fleece, fluffy, terry cloth, bathrobe, towel, fur on sleeve, grey shadow streaks, brown streaks, stains, dirty, torn ragged edges, cartoon, illustration, 3d render, text, watermark, deformed, extra fingers, blurry",
+  "seeds": {
+   "B3": 7301,
+   "B4": 7401,
+   "B5": 7501
+  },
+  "steps": 22,
+  "cfg": 5.5,
+  "strength": 0.78,
+  "size": "896x1152",
+  "tag": "s78"
+ },
+ "upper": {
+  "src": "B3.png",
+  "keep": [
+   [
+    620,
+    625
+   ],
+   [
+    624,
+    600
+   ],
+   [
+    635,
+    578
+   ],
+   [
+    653,
+    560
+   ],
+   [
+    675,
+    549
+   ],
+   [
+    700,
+    545
+   ],
+   [
+    725,
+    549
+   ],
+   [
+    747,
+    560
+   ],
+   [
+    765,
+    578
+   ],
+   [
+    776,
+    600
+   ],
+   [
+    780,
+    625
+   ],
+   [
+    785,
+    690
+   ],
+   [
+    781,
+    716
+   ],
+   [
+    769,
+    740
+   ],
+   [
+    750,
+    759
+   ],
+   [
+    726,
+    771
+   ],
+   [
+    700,
+    775
+   ],
+   [
+    674,
+    771
+   ],
+   [
+    650,
+    759
+   ],
+   [
+    631,
+    740
+   ],
+   [
+    619,
+    716
+   ],
+   [
+    615,
+    690
+   ]
+  ],
+  "from": [
+   700,
+   690
+  ],
+  "to": [
+   700,
+   560
+  ],
+  "scale": 0.62
+ },
+ "fore": {
+  "src": "B4.png",
+  "keep": [
+   [
+    60,
+    300
+   ],
+   [
+    110,
+    270
+   ],
+   [
+    160,
+    265
+   ],
+   [
+    205,
+    280
+   ],
+   [
+    240,
+    340
+   ],
+   [
+    260,
+    360
+   ],
+   [
+    258,
+    470
+   ],
+   [
+    262,
+    560
+   ],
+   [
+    255,
+    640
+   ],
+   [
+    200,
+    650
+   ],
+   [
+    140,
+    640
+   ],
+   [
+    80,
+    600
+   ],
+   [
+    60,
+    540
+   ],
+   [
+    75,
+    490
+   ],
+   [
+    110,
+    470
+   ],
+   [
+    120,
+    420
+   ],
+   [
+    55,
+    380
+   ]
+  ],
+  "from": [
+   215,
+   615
+  ],
+  "to": [
+   160,
+   290
+  ],
+  "palm": [
+   165,
+   380
+  ],
+  "scale": 0.66,
+  "skin": [
+   0.8,
+   0.75,
+   0.74
+  ],
+  "fade": 24,
+  "furStrength": 0.35,
+  "leather": {
+   "rgb": [
+    96,
+    84,
+    77
+   ],
+   "strength": 0.9,
+   "contrast": 0.9
+  }
+ },
+ "point": {
+  "src": "B5.png",
+  "keep": [
+   [
+    35,
+    525
+   ],
+   [
+    80,
+    520
+   ],
+   [
+    150,
+    560
+   ],
+   [
+    210,
+    590
+   ],
+   [
+    240,
+    620
+   ],
+   [
+    260,
+    700
+   ],
+   [
+    270,
+    800
+   ],
+   [
+    265,
+    880
+   ],
+   [
+    230,
+    905
+   ],
+   [
+    160,
+    900
+   ],
+   [
+    110,
+    880
+   ],
+   [
+    85,
+    800
+   ],
+   [
+    80,
+    720
+   ],
+   [
+    70,
+    680
+   ],
+   [
+    55,
+    640
+   ],
+   [
+    70,
+    600
+   ],
+   [
+    110,
+    590
+   ],
+   [
+    40,
+    555
+   ]
+  ],
+  "from": [
+   220,
+   880
+  ],
+  "to": [
+   50,
+   540
+  ],
+  "palm": [
+   150,
+   640
+  ],
+  "scale": 0.64,
+  "skin": [
+   0.72,
+   0.68,
+   0.68
+  ],
+  "fade": 30,
+  "furStrength": 0.75,
+  "leather": {
+   "rgb": [
+    70,
+    62,
+    58
+   ],
+   "strength": 1.0,
+   "contrast": 1.4
+  },
+  "soft": 4.0
+ }
+}

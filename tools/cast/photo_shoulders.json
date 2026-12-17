@@ -1,0 +1,12 @@
+{
+ "about": "Where the photo doctor's shoulders are cut from his bust (public/cast/photo/doctor.webp, 597 x 748), in its pixels. Tuned to the lab coat (white coat, black stethoscope, the name badge on his left chest, screen right): the face's place and size stay the same when the outfit changes, but the shoulders' line and what lies on the coat do not, so these are re-tuned with it; the pictures are cut from whichever doctor.webp is there. inner: the cut toward his neck, [x, y] from the top down (straight on between, held past the ends), nothing of a shoulder past it; top: the first row a shoulder takes anything of (it takes more and more down to `full`); full to bottom: the rows it takes all of (bottom about his armpits); fall: the row down his side where it takes nothing again (on the right above the name badge, so the badge never bends); inner_ramp: px out from the cut over which it comes to take all; pivot_row: the row on the cut each shoulder turns about, at the base of his neck; soften: the weight's blur, px; face_pad, face_clear: px kept off the mouth and blink patches (nothing changes within face_pad; the weight is nothing within both); room, room_rows: how far down the coat's top edge under the shoulders is drawn in the body, and over how many rows that tapers off; levels: the pieces each shoulder is drawn in.",
+ "L": {"inner": [[128, 262], [180, 338], [176, 540]], "top": 372, "full": 430, "bottom": 480, "fall": 660, "pivot_row": 420},
+ "R": {"inner": [[472, 262], [430, 338], [434, 540]], "top": 372, "full": 430, "bottom": 480, "fall": 570, "pivot_row": 420},
+ "inner_ramp": 46,
+ "soften": 5,
+ "face_pad": 4,
+ "face_clear": 10,
+ "room": 10,
+ "room_rows": 44,
+ "levels": 6
+}

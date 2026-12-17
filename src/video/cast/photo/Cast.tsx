@@ -6,12 +6,15 @@
  *
  * Every mouth patch is in the page at once and only the one the face asks for shows (none, for his own closed mouth),
  * so every picture has loaded by the first frame. His arms are drawn behind the bust, so a raised arm comes out from
- * behind the coat's shoulder, and never below the floor he stands on. Nothing is mirrored, filtered or blurred.
+ * behind the coat's shoulder (pose.ts keeps everything of it outside the coat above his armpits), and never below the floor he stands on; the forearm is the open hand or the pointing one. Each arm is one layer, faded as one over the few
+ * frames it comes out from behind his shoulder or goes back (ARM_FADE). The bust is its body (doctor-body.webp) with each
+ * shoulder's pieces over it, placed as pose.ts moves them; the mouth and the blink lie over neither shoulder. Nothing
+ * is mirrored, filtered or blurred.
  */
 import React from 'react';
 import {Img, staticFile} from 'remotion';
 import type {CastState} from '../types';
-import {ARM, BLINK_PATCH, MOUTH_NAMES, MOUTH_PATCH, PICTURE, placeDoctor, placePlush, type Affine} from './pose';
+import {ARM, ARM_CUT_ROW, BLINK_PATCH, apply, MOUTH_NAMES, MOUTH_PATCH, PICTURE, placeDoctor, placePlush, SHOULDER_PICTURES, type Affine} from './pose';
 
 const css = (m: Affine): string => `matrix(${m.map((v) => Number(v.toFixed(5))).join(',')})`;
 const at = (m: Affine, opacity: number): React.CSSProperties => ({position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: css(m), opacity});
@@ -25,21 +28,37 @@ export const PhotoCast: React.FC<{state: CastState}> = ({state}) => {
   const Q = PICTURE.plush;
   const mouthAt = offset(doctor.m, MOUTH_PATCH.x, MOUTH_PATCH.y);
   const blinkAt = offset(doctor.m, BLINK_PATCH.x, BLINK_PATCH.y);
+  // The bust's fade row, placed, well past both sides of the lane: the arms show above it only.
+  const a = apply(doctor.m, {x: -4000, y: ARM_CUT_ROW});
+  const b = apply(doctor.m, {x: 4600, y: ARM_CUT_ROW});
+  const n = (v: number): string => `${Number(v.toFixed(2))}px`;
+  const cut = `polygon(${n(a.x)} -2000px, ${n(b.x)} -2000px, ${n(b.x)} ${n(b.y)}, ${n(a.x)} ${n(a.y)})`;
   return (
     <>
-      {/* His arms, behind the bust, cut off at the floor. */}
-      <div style={{position: 'absolute', left: 0, top: 0, width: state.lane.x + state.lane.width, height: Math.round(state.floor - 2), overflow: 'hidden'}}>
+      {/* His arms, behind the bust, cut off at the floor and along the row where the bust's bottom edge fades. */}
+      <div style={{position: 'absolute', left: 0, top: 0, width: state.lane.x + state.lane.width, height: Math.round(state.floor - 2), overflow: 'hidden', clipPath: cut}}>
         {(['L', 'R'] as const).map((side) => {
           const arm = doctor.arms[side];
+          // The arm's pictures in one layer, faded as one (where they overlap, the sleeve never shows through the cuff); the
+          // upper sleeve only where pose.ts shows it.
           return arm ? (
-            <React.Fragment key={side}>
-              <Img src={staticFile(`cast/photo/arm-upper-${side}.webp`)} width={ARM.w} height={ARM.upper.h} style={{...at(arm.upper, arm.opacity), width: ARM.w, height: ARM.upper.h}} />
-              <Img src={staticFile(`cast/photo/arm-fore-${side}.webp`)} width={ARM.w} height={ARM.fore.h} style={{...at(arm.fore, arm.opacity), width: ARM.w, height: ARM.fore.h}} />
-            </React.Fragment>
+            <div key={side} style={{position: 'absolute', left: 0, top: 0, opacity: arm.opacity}}>
+              <Img src={staticFile(`cast/photo/arm-upper-${side}.webp`)} width={ARM.upper.w} height={ARM.upper.h} style={{...at(arm.upper, arm.sleeve ? 1 : 0), width: ARM.upper.w, height: ARM.upper.h}} />
+              {/* Both forearms are in the page, so either has loaded when it shows; only the one the arm asks for does. */}
+              {(['fore', 'point'] as const).map((hand) => (
+                <Img key={hand} src={staticFile(`cast/photo/arm-${hand}-${side}.webp`)} width={ARM[hand].w} height={ARM[hand].h} style={{...at(arm.fore, hand === arm.hand ? 1 : 0), width: ARM[hand].w, height: ARM[hand].h}} />
+              ))}
+            </div>
           ) : null;
         })}
       </div>
-      <Img src={staticFile('cast/photo/doctor.webp')} width={P.w} height={P.h} style={{...at(doctor.m, 1), width: P.w, height: P.h}} />
+      {/* The bust: the body, then each shoulder's pieces over it, moved with his arms (pose.ts SHOULDER_MOVES). */}
+      <Img src={staticFile('cast/photo/doctor-body.webp')} width={P.w} height={P.h} style={{...at(doctor.m, 1), width: P.w, height: P.h}} />
+      {(['L', 'R'] as const).map((side) =>
+        SHOULDER_PICTURES[side].pieces.map((piece, i) => (
+          <Img key={`${side}${i}`} src={staticFile(`cast/photo/shoulder-${side}-${i + 1}.webp`)} width={piece.w} height={piece.h} style={{...at(offset(doctor.shoulders[side].pieces[i]!, piece.x, piece.y), 1), width: piece.w, height: piece.h}} />
+        )),
+      )}
       {MOUTH_NAMES.map((name) => (
         <Img key={name} src={staticFile(`cast/photo/mouth-${name}.webp`)} width={MOUTH_PATCH.w} height={MOUTH_PATCH.h} style={{...at(mouthAt, name === doctor.mouth ? 1 : 0), width: MOUTH_PATCH.w, height: MOUTH_PATCH.h}} />
       ))}

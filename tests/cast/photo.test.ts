@@ -7,6 +7,7 @@
  * his height, comes on only for the subscribe button (which it presses), the recap and the outro. Checked on the
  * states of a whole video, without a browser.
  */
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -18,7 +19,7 @@ import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
 import {PhotoCast} from '../../src/video/cast/photo/Cast';
-import {ARM_ANGLES, MOUTH_PATCHES, blinking, mouthPatchOf, placeDoctor, placePlush} from '../../src/video/cast/photo/pose';
+import {ARM, ARM_ANGLES, ARM_CUT_ROW, ARM_UNDERSIDE, ARMPIT_ROW, BLINK_PATCH, coatAt, MOUTH_PATCH, MOUTH_PATCHES, PICTURE, POINT_CUFF, SHOULDER_MOVES, SHOULDER_PICTURES, SHOULDER_ROOM, SHOULDERS, apply, blinking, mouthPatchOf, partOf, placeDoctor, placePlush, shoulderTurns, type Affine} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../../src/video/theme';
@@ -342,6 +343,332 @@ describe('the photo arms, turning', () => {
   });
 });
 
+describe('the photo arms, as a macaque\'s', () => {
+  /** A frame's point in the bust's own pixels. */
+  const inBust = (m: Affine, p: {x: number; y: number}): {x: number; y: number} => {
+    const [a, b, c, d, e, f] = m;
+    const det = a * d - b * c;
+    return {x: (d * (p.x - e) - c * (p.y - f)) / det, y: (-b * (p.x - e) + a * (p.y - f)) / det};
+  };
+  /** The inverse of a matrix. */
+  const invert = (m: Affine): Affine => {
+    const [a, b, c, d, e, f] = m;
+    const det = a * d - b * c;
+    return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+  };
+  /** The point lies inside the bust's ink, `margin` of its pixels in from the edge of its band. */
+  const behindCoat = (m: Affine, p: {x: number; y: number}, margin: number): boolean => {
+    const q = inBust(m, p);
+    const band = PICTURE.doctor.outline.find(([y0, y1]) => q.y >= y0 && q.y < y1);
+    return band !== undefined && q.x >= band[2] + margin && q.x <= band[3] - margin;
+  };
+  /** The palm is not seen: behind the coat, or `margin` of the bust's pixels under the row his arms are cut off at. */
+  const hidden = (m: Affine, p: {x: number; y: number}, margin: number): boolean => behindCoat(m, p, margin) || inBust(m, p).y >= ARM_CUT_ROW + margin;
+
+  it('has the pictures it draws: an upper sleeve, the open hand and the pointing one, each side', () => {
+    for (const name of ['upper', 'fore', 'point'] as const) {
+      for (const side of ['L', 'R']) expect(fs.existsSync(`public/cast/photo/arm-${name}-${side}.webp`), `${name} ${side}`).toBe(true);
+      const pic = ARM[name];
+      expect(pic.joint.x).toBeGreaterThan(0);
+      expect(pic.joint.x).toBeLessThan(pic.w);
+      expect(pic.outline.length).toBeGreaterThan(3);
+    }
+    // The hand is a hand's size next to his head: about a third of the bust's height, from the elbow to the palm.
+    for (const name of ['fore', 'point'] as const) {
+      const reach = ARM[name].palm.y - ARM[name].joint.y;
+      expect(reach, name).toBeGreaterThan(0.15 * PICTURE.doctor.h);
+      expect(reach, name).toBeLessThan(0.4 * PICTURE.doctor.h);
+    }
+  });
+
+  it('shows the open hand for both hands up and the pointing one on a point', () => {
+    let open = 0;
+    let pointing = 0;
+    for (const state of states) {
+      const {arms} = placeDoctor(state);
+      for (const arm of [arms.L, arms.R]) {
+        if (!arm) continue;
+        if ((state.doctor.handsUp ?? 0) > 0) {
+          expect(arm.hand, `frame ${state.frame}`).toBe('fore');
+          open++;
+        } else {
+          expect(arm.hand, `frame ${state.frame}`).toBe('point');
+          pointing++;
+        }
+      }
+    }
+    expect(open).toBeGreaterThan(60);
+    expect(pointing).toBeGreaterThan(60);
+  });
+
+  it('brings the hands out from behind his coat: on the first and last frames of every raise and lift the hand is hidden', () => {
+    let ends = 0;
+    for (let f = 1; f < states.length - 1; f++) {
+      const before = placeDoctor(states[f - 1]!).arms;
+      const now = placeDoctor(states[f]!);
+      const after = placeDoctor(states[f + 1]!).arms;
+      for (const side of ['L', 'R'] as const) {
+        const arm = now.arms[side];
+        if (!arm || (before[side] && after[side])) continue;
+        ends++;
+        // The palm, and the forearm's joint, inside the coat: nothing of the hand shows yet (or any more).
+        expect(hidden(now.m, arm.palm, 30), `frame ${f} ${side}`).toBe(true);
+      }
+    }
+    expect(ends).toBeGreaterThan(20);
+  });
+
+  it('never makes a hand in sight vanish or appear from one frame to the next: it goes behind the coat first', () => {
+    let seen = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!);
+      const b = placeDoctor(states[f]!);
+      for (const side of ['L', 'R'] as const) {
+        const pa = a.arms[side];
+        const pb = b.arms[side];
+        const inSightA = pa !== null && !hidden(a.m, pa.palm, 0);
+        const inSightB = pb !== null && !hidden(b.m, pb.palm, 0);
+        if (inSightA) seen++;
+        // In sight on one frame: drawn on the next and the one before, within reach of where it was.
+        if (inSightA) expect(pb, `frame ${f} ${side} vanished`).not.toBeNull();
+        if (inSightB) expect(pa, `frame ${f} ${side} appeared`).not.toBeNull();
+        if ((inSightA || inSightB) && pa && pb) expect(Math.hypot(pa.palm.x - pb.palm.x, pa.palm.y - pb.palm.y), `frame ${f} ${side}`).toBeLessThanOrEqual(60);
+      }
+    }
+    expect(seen).toBeGreaterThan(60);
+  });
+
+  it('raises both hands together: every frame of a raise shows both or neither, give or take a frame', () => {
+    for (let f = 0; f < states.length; f++) {
+      if ((states[f]!.doctor.handsUp ?? 0) <= 0) continue;
+      const d = placeDoctor(states[f]!);
+      const shown = (['L', 'R'] as const).map((side) => d.arms[side] !== null && !hidden(d.m, d.arms[side]!.palm, 0));
+      if (shown[0] === shown[1]) continue;
+      // One side may come out of the coat a frame before the other (the bust is not quite even), never more.
+      const near = [f - 1, f + 1].some((g) => {
+        const e = states[g] && placeDoctor(states[g]!);
+        return e && (['L', 'R'] as const).every((side) => e.arms[side] !== null && !hidden(e.m, e.arms[side]!.palm, 0)) === true;
+      });
+      const none = [f - 1, f + 1].some((g) => {
+        const e = states[g] && placeDoctor(states[g]!);
+        return e && (['L', 'R'] as const).every((side) => e.arms[side] === null || hidden(e.m, e.arms[side]!.palm, 0));
+      });
+      expect(near && none, `frame ${f}`).toBe(true);
+    }
+  });
+
+  it('bends the arm at the elbow on a point: never a straight bar out to the side', () => {
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      for (const arm of Object.values(placeDoctor(state).arms)) {
+        if (!arm || Math.abs(arm.angle) < 30) continue;
+        expect(Math.abs(arm.elbow), `frame ${state.frame}`).toBeGreaterThanOrEqual(15);
+        // The upper arm goes out no further than a point's upper arm, plus its small overshoot.
+        expect(Math.abs(arm.angle), `frame ${state.frame}`).toBeLessThanOrEqual(ARM_ANGLES.point.upper * 1.05 + 1);
+      }
+    }
+  });
+
+  it('moves the hands without a jump: a hand in sight moves at most 60 px from one frame to the next, and little once raised', () => {
+    let seen = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!);
+      const b = placeDoctor(states[f]!);
+      for (const side of ['L', 'R'] as const) {
+        const pa = a.arms[side];
+        const pb = b.arms[side];
+        if (!pa || !pb) continue;
+        // Behind his coat or his head it is not seen: it may travel there as fast as the raise needs, and comes out
+        // from behind them (the first and last frames of a raise or a lift are hidden, above).
+        if (hidden(a.m, pa.palm, 0) || hidden(b.m, pb.palm, 0)) continue;
+        seen++;
+        const moved = Math.hypot(pa.palm.x - pb.palm.x, pa.palm.y - pb.palm.y);
+        expect(moved, `frame ${f} ${side}`).toBeLessThanOrEqual(60);
+        if (pa.amount >= 0.98 && pb.amount >= 0.98) expect(moved, `frame ${f} ${side}`).toBeLessThanOrEqual(12);
+      }
+    }
+    expect(seen).toBeGreaterThan(200);
+  });
+
+  /**
+   * Where an arm's ink shows outside his coat, in the bust's pixels: the left and right ends of every band of its two
+   * pictures' outlines (each side's own, the right turned over), placed, that lie outside the coat's sides and above
+   * the row the arms are cut off at.
+   */
+  const outsideCoat = (m: Affine, arm: NonNullable<ReturnType<typeof placeDoctor>['arms']['L']>, side: 'L' | 'R'): {x: number; y: number}[] => {
+    const out: {x: number; y: number}[] = [];
+    for (const [pic, placed] of [[ARM.upper, arm.upper], [ARM[arm.hand], arm.fore]] as const) {
+      for (const [y0, y1, x0, x1] of pic.outline) {
+        for (const x of side === 'L' ? [x0, x1] : [pic.w - x1, pic.w - x0]) {
+          const [a, b, c, d, e, f] = placed;
+          const q = inBust(m, {x: a * x + c * ((y0 + y1) / 2) + e, y: b * x + d * ((y0 + y1) / 2) + f});
+          if (q.y >= ARM_CUT_ROW) continue;
+          const coat = coatAt(q.y);
+          if (!coat || q.x < coat.left || q.x > coat.right) out.push(q);
+        }
+      }
+    }
+    return out;
+  };
+
+  it('hangs every arm from his shoulder: nothing of it outside the coat below his armpits, never a hand at his waist or hem', () => {
+    let seen = 0;
+    for (const state of states) {
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm) continue;
+        const outside = outsideCoat(placed.m, arm, side);
+        if (outside.length > 0) seen++;
+        // The sleeve's underside may hang a little under the armpit, as an arm held out from the shoulder does.
+        const low = outside.filter((q) => q.y > ARMPIT_ROW + ARM_UNDERSIDE);
+        expect(low.map((q) => `${Math.round(q.x)},${Math.round(q.y)}`), `frame ${state.frame} ${side}`).toEqual([]);
+        // The hand in sight only above the armpits: below them its middle is behind the coat.
+        const palm = inBust(placed.m, arm.palm);
+        const coat = coatAt(palm.y);
+        if (palm.y > ARMPIT_ROW && palm.y < ARM_CUT_ROW) expect(coat !== null && palm.x >= coat.left + 20 && palm.x <= coat.right - 20, `frame ${state.frame} ${side} palm ${Math.round(palm.x)},${Math.round(palm.y)}`).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(100);
+  });
+
+  it('holds a point from the shoulder: the elbow out past the coat\'s side, no lower than the armpit, the sleeve in sight', () => {
+    let seen = 0;
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.amount < 0.98 || hidden(placed.m, arm.palm, 0)) continue;
+        seen++;
+        // The elbow: where the forearm turns, the forearm picture's joint.
+        const elbow = inBust(placed.m, apply(arm.fore, {x: side === 'L' ? ARM[arm.hand].joint.x : ARM[arm.hand].w - ARM[arm.hand].joint.x, y: ARM[arm.hand].joint.y}));
+        expect(elbow.y, `frame ${state.frame} ${side}`).toBeLessThanOrEqual(ARMPIT_ROW);
+        const coat = coatAt(elbow.y);
+        expect(coat === null || elbow.x < coat.left || elbow.x > coat.right, `frame ${state.frame} ${side} elbow ${Math.round(elbow.x)},${Math.round(elbow.y)}`).toBe(true);
+      }
+    }
+    expect(seen).toBeGreaterThan(60);
+  });
+
+  it('holds a pointing arm on to his coat: its cuff comes out from behind the coat\'s side, never floating beside it', () => {
+    let seen = 0;
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.hand !== 'point' || arm.amount < 0.98 || hidden(placed.m, arm.palm, 0)) continue;
+        seen++;
+        const F = ARM.point;
+        // The cuff's sides, band by band, back where the shoulder it lies against came from: the deepest
+        // of them is that far in behind the coat's edge.
+        const back = invert(placed.shoulders[side].turn.m);
+        let deepest = -Infinity;
+        for (const [y0, y1, x0, x1] of F.outline) {
+          if (y1 > POINT_CUFF.y + 12) continue;
+          for (const x of side === 'L' ? [x0, x1] : [F.w - x1, F.w - x0]) {
+            const q = apply(back, inBust(placed.m, apply(arm.fore, {x, y: (y0 + y1) / 2})));
+            const band = PICTURE.doctor.outline.find(([b0, b1]) => q.y >= b0 && q.y < b1);
+            if (band) deepest = Math.max(deepest, side === 'L' ? q.x - band[2] : band[3] - q.x);
+          }
+        }
+        expect(deepest, `frame ${state.frame} ${side}`).toBeGreaterThanOrEqual(10);
+      }
+    }
+    expect(seen).toBeGreaterThan(60);
+  });
+
+  it('holds a pointing elbow just past the coat\'s side, as close on the right as on the left: its cuff never hangs out past the shoulder', () => {
+    // The elbow is the top of the cuff: the cuff's underside lies further out than it. So the further out past the coat's
+    // side the elbow is, the further the cuff hangs out beside his shoulder with background under it. Measured where
+    // the shoulder it hangs from came from, against the coat's sides (COAT_SIDES).
+    const most: Record<'L' | 'R', number> = {L: -Infinity, R: -Infinity};
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.hand !== 'point' || arm.amount < 0.98 || hidden(placed.m, arm.palm, 0)) continue;
+        const F = ARM.point;
+        const back = invert(placed.shoulders[side].turn.m);
+        const elbow = apply(back, inBust(placed.m, apply(arm.fore, {x: side === 'L' ? F.joint.x : F.w - F.joint.x, y: F.joint.y})));
+        const coat = coatAt(elbow.y);
+        if (coat === null) continue;
+        most[side] = Math.max(most[side], side === 'L' ? coat.left - elbow.x : elbow.x - coat.right);
+      }
+    }
+    expect(most.L).toBeGreaterThan(0);
+    expect(most.R).toBeGreaterThan(0);
+    expect(most.L).toBeLessThanOrEqual(26);
+    expect(most.R).toBeLessThanOrEqual(26);
+    expect(Math.abs(most.L - most.R)).toBeLessThanOrEqual(4);
+  });
+
+  it('never shows a pointing hand out of his coat without its sleeve: until the cuff is out too, the arm is half faded or less', () => {
+    let seen = 0;
+    for (const state of states) {
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.hand !== 'point' || hidden(placed.m, arm.palm, 0)) continue;
+        const cuff = apply(arm.fore, {x: side === 'L' ? POINT_CUFF.x : ARM.point.w - POINT_CUFF.x, y: POINT_CUFF.y});
+        if (!hidden(placed.m, cuff, 0)) continue;
+        seen++;
+        expect(arm.opacity, `frame ${state.frame} ${side}`).toBeLessThanOrEqual(0.5);
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
+
+  it('fades an arm in and out over two frames or more as it comes out from behind his shoulder, and holds it whole', () => {
+    let faded = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!).arms;
+      const b = placeDoctor(states[f]!).arms;
+      for (const side of ['L', 'R'] as const) {
+        const arm = b[side];
+        if (arm && arm.opacity > 0 && arm.opacity < 1) faded++;
+        // Not drawn counts as faded out: it may only be so where it is behind the coat (checked above).
+        expect(Math.abs((arm?.opacity ?? 0) - (a[side]?.opacity ?? 0)), `frame ${f} ${side}`).toBeLessThanOrEqual(0.6);
+        if (arm && arm.amount >= 0.98) expect(arm.opacity, `frame ${f} ${side}`).toBe(1);
+      }
+    }
+    expect(faded).toBeGreaterThan(40);
+  });
+
+  it('brings a pointing hand out from behind his shoulder unhurried: in sight, it moves at most 25 px from one frame to the next', () => {
+    let seen = 0;
+    for (let f = 1; f < states.length; f++) {
+      const a = placeDoctor(states[f - 1]!);
+      const b = placeDoctor(states[f]!);
+      for (const side of ['L', 'R'] as const) {
+        const pa = a.arms[side];
+        const pb = b.arms[side];
+        if (!pa || !pb || pb.hand !== 'point' || hidden(a.m, pa.palm, 0) || hidden(b.m, pb.palm, 0)) continue;
+        seen++;
+        expect(Math.hypot(pa.palm.x - pb.palm.x, pa.palm.y - pb.palm.y), `frame ${f} ${side}`).toBeLessThanOrEqual(25);
+      }
+    }
+    expect(seen).toBeGreaterThan(200);
+  });
+
+  it('holds the raised hands beside his head, palms up, never over the stage above the lane', () => {
+    for (const state of states) {
+      const placed = placeDoctor(state);
+      for (const arm of [placed.arms.L, placed.arms.R]) {
+        if (!arm) continue;
+        expect(arm.ink.cy - arm.ink.h / 2, `frame ${state.frame}`).toBeGreaterThanOrEqual(Math.max(CAST_LANE.y, state.ceiling));
+        if (arm.amount >= 1 && (state.doctor.handsUp ?? 0) >= 1) {
+          // Fingers up: the hand above the elbow, the forearm within 10 degrees of upright.
+          const up = Math.abs(Math.abs(arm.angle + arm.elbow) - 180);
+          expect(up, `frame ${state.frame}`).toBeLessThanOrEqual(10);
+        }
+      }
+    }
+  });
+});
+
 describe('the photo design drawn', () => {
   const markup = (state: CastState): string => renderToStaticMarkup(React.createElement(PhotoCast, {state}));
 
@@ -350,13 +677,23 @@ describe('the photo design drawn', () => {
       const html = markup(state);
       const shown = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]).filter((tag) => /opacity:(1|0\.\d+)\b/.test(tag) && !/opacity:0\b(?!\.)/.test(tag));
       const doctor = placeDoctor(state);
-      expect(shown.filter((tag) => tag.includes('doctor.webp')).length, `frame ${state.frame}`).toBe(1);
+      expect(shown.filter((tag) => tag.includes('doctor-body.webp')).length, `frame ${state.frame}`).toBe(1);
+      for (const side of ['L', 'R'] as const) expect(shown.filter((tag) => tag.includes(`shoulder-${side}-`)).length, `frame ${state.frame}`).toBe(SHOULDER_PICTURES[side].pieces.length);
       const mouths = shown.filter((tag) => tag.includes('mouth-'));
       expect(mouths.length, `frame ${state.frame}`).toBe(doctor.mouth === null ? 0 : 1);
       if (doctor.mouth) expect(mouths[0], `frame ${state.frame}`).toContain(`mouth-${doctor.mouth}.webp`);
       expect(shown.some((tag) => tag.includes('eyes-blink')), `frame ${state.frame}`).toBe(doctor.blink);
       expect(html.includes('arm-upper-L'), `frame ${state.frame}`).toBe(doctor.arms.L !== null);
       expect(html.includes('arm-upper-R'), `frame ${state.frame}`).toBe(doctor.arms.R !== null);
+      for (const side of ['L', 'R'] as const) {
+        const arm = doctor.arms[side];
+        if (!arm) continue;
+        const forearms = shown.filter((tag) => tag.includes(`arm-fore-${side}`) || tag.includes(`arm-point-${side}`));
+        expect(forearms.length, `frame ${state.frame}`).toBe(1);
+        expect(forearms[0], `frame ${state.frame}`).toContain(`arm-${arm.hand}-${side}.webp`);
+        // The upper sleeve for both hands up; on a point the cuff alone comes from his shoulder, no scrap of fleece under it.
+        expect(shown.some((tag) => tag.includes(`arm-upper-${side}`)), `frame ${state.frame}`).toBe(arm.hand === 'fore');
+      }
       expect(html.includes('plush-body.webp'), `frame ${state.frame}`).toBe(placePlush(state) !== null);
       expect(html).not.toMatch(/filter|blur|scale\(-|NaN|Infinity/);
     }
@@ -369,5 +706,288 @@ describe('the photo design drawn', () => {
     expect(again).toEqual(first);
     expect(first[1]).toBe(first[3]);
     expect(first[0]).toBe(first[4]);
+  });
+});
+
+describe('the photo shoulders', () => {
+  /** How far a shoulder's joint (where the arm hangs from) is lifted, in the bust's pixels (less than 0: lowered). */
+  const lift = (side: 'L' | 'R', m: Affine): number => SHOULDERS[side].y - apply(m, SHOULDERS[side]).y;
+  const H = PICTURE.doctor.h;
+  const amounts = Array.from({length: 23}, (_, i) => i * 0.05);
+
+  it('keeps both shoulders in their place at rest', () => {
+    const rest = shoulderTurns(0, {L: 0, R: 0});
+    for (const side of ['L', 'R'] as const) expect(rest[side].m).toEqual([1, 0, 0, 1, 0, 0]);
+    let resting = 0;
+    for (const state of states) {
+      const doctor = placeDoctor(state);
+      if (doctor.arms.L || doctor.arms.R) continue;
+      resting++;
+      for (const side of ['L', 'R'] as const) {
+        expect(lift(side, doctor.shoulders[side].turn.m), `frame ${state.frame} ${side}`).toBeCloseTo(0, 9);
+        for (const piece of doctor.shoulders[side].pieces) expect(piece.map((v, i) => v - doctor.m[i]!).every((v) => Math.abs(v) < 1e-9), `frame ${state.frame}`).toBe(true);
+      }
+    }
+    expect(resting).toBeGreaterThan(1000);
+  });
+
+  it('lifts a shoulder more the higher its arm goes: both for both hands up, about 3 to 5% of the bust; on a point the pointing side, the other settling', () => {
+    for (const side of ['L', 'R'] as const) {
+      const other = side === 'L' ? 'R' : 'L';
+      let up = -1;
+      let point = -1;
+      let settle = 1;
+      for (const a of amounts) {
+        const both = lift(side, shoulderTurns(a, {L: 0, R: 0})[side].m);
+        const turns = shoulderTurns(0, {L: 0, R: 0, [side]: a} as {L: number; R: number});
+        const own = lift(side, turns[side].m);
+        const down = lift(other, turns[other].m);
+        // Growing with the arm (strictly while it rises, held as it overshoots).
+        if (a > 0 && a <= 1) {
+          expect(both, `${side} ${a}`).toBeGreaterThan(up);
+          expect(own, `${side} ${a}`).toBeGreaterThan(point);
+          expect(down, `${side} ${a}`).toBeLessThan(settle);
+        } else {
+          expect(both).toBeGreaterThanOrEqual(up);
+          expect(own).toBeGreaterThanOrEqual(point);
+          expect(down).toBeLessThanOrEqual(settle);
+        }
+        [up, point, settle] = [both, own, down];
+      }
+      expect(up / H, side).toBeGreaterThanOrEqual(0.03);
+      expect(up / H, side).toBeLessThanOrEqual(0.05);
+      expect(point / H, side).toBeGreaterThanOrEqual(0.02);
+      expect(point, side).toBeLessThan(up);
+      // Rolled back: narrowed about its pivot. The other settles, never further than the body has room for.
+      expect(shoulderTurns(0, {L: 0, R: 0, [side]: 1} as {L: number; R: number})[side].back).toBeLessThan(1);
+      expect(settle).toBeLessThan(0);
+      expect(-settle).toBeLessThanOrEqual(SHOULDER_ROOM);
+      expect(-SHOULDER_MOVES.settle.rise).toBeLessThanOrEqual(SHOULDER_ROOM);
+    }
+  });
+
+  it('lifts both shoulders on "subscribe" and the pointing side\'s on a point, in the video, never jumping', () => {
+    let both = 0;
+    let pointed = 0;
+    for (let f = 0; f < states.length; f++) {
+      const state = states[f]!;
+      const doctor = placeDoctor(state);
+      const up = state.doctor.handsUp ?? 0;
+      if (up >= 1) {
+        both++;
+        for (const side of ['L', 'R'] as const) expect(lift(side, doctor.shoulders[side].turn.m) / H, `frame ${f} ${side}`).toBeGreaterThan(0.03);
+      } else if (up === 0) {
+        for (const side of ['L', 'R'] as const) {
+          const arm = doctor.arms[side];
+          if (arm && arm.amount >= 1) {
+            pointed++;
+            expect(lift(side, doctor.shoulders[side].turn.m) / H, `frame ${f} ${side}`).toBeGreaterThan(0.02);
+          }
+        }
+      }
+      if (f === 0) continue;
+      // From one frame to the next a shoulder moves no more than its arm's raise allows (the steepest of its easing),
+      // and never more than 4 px on screen.
+      const before = placeDoctor(states[f - 1]!);
+      const raise = (s: CastState): number => Math.max(s.doctor.handsUp ?? 0, s.doctor.lift?.L?.amount ?? 0, s.doctor.lift?.R?.amount ?? 0);
+      const step = Math.abs(Math.min(1, raise(state)) - Math.min(1, raise(states[f - 1]!)));
+      for (const side of ['L', 'R'] as const) {
+        const a = apply(before.m, apply(before.shoulders[side].turn.m, SHOULDERS[side]));
+        const b = apply(doctor.m, apply(doctor.shoulders[side].turn.m, SHOULDERS[side]));
+        const moved = Math.abs(lift(side, doctor.shoulders[side].turn.m) - lift(side, before.shoulders[side].turn.m));
+        expect(moved, `frame ${f} ${side}`).toBeLessThanOrEqual(1.5 * (SHOULDER_MOVES.up.rise + 10) * step + 1e-6);
+        // On screen, beyond where the bust itself carries it.
+        const a0 = apply(before.m, SHOULDERS[side]);
+        const b0 = apply(doctor.m, SHOULDERS[side]);
+        expect(Math.hypot(b.x - b0.x - (a.x - a0.x), b.y - b0.y - (a.y - a0.y)), `frame ${f} ${side}`).toBeLessThanOrEqual(4);
+      }
+    }
+    expect(both).toBeGreaterThan(20);
+    expect(pointed).toBeGreaterThan(20);
+  });
+
+  it('hangs each arm from its shoulder: the joint moves with the shoulder\'s top piece', () => {
+    let held = 0;
+    for (const state of states) {
+      const doctor = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = doctor.arms[side];
+        if (!arm) continue;
+        const U = ARM.upper;
+        // The upper sleeve's joint is the arm's joint, wherever it is.
+        const sleeve = apply(arm.upper, {x: side === 'L' ? U.joint.x : U.w - U.joint.x, y: U.joint.y});
+        expect(Math.hypot(sleeve.x - arm.joint.x, sleeve.y - arm.joint.y), `frame ${state.frame} ${side}`).toBeLessThan(1e-6);
+        if (arm.amount < 1) continue;
+        // Raised, it is the shoulder's own point, moved as the shoulder's whole piece moves it.
+        held++;
+        const pieces = doctor.shoulders[side].pieces;
+        const top = apply(pieces[pieces.length - 1]!, SHOULDERS[side]);
+        expect(Math.hypot(top.x - arm.joint.x, top.y - arm.joint.y), `frame ${state.frame} ${side}`).toBeLessThan(1e-6);
+        expect(lift(side, doctor.shoulders[side].turn.m), `frame ${state.frame} ${side}`).toBeGreaterThan(10);
+      }
+    }
+    expect(held).toBeGreaterThan(40);
+  });
+
+  describe('as pictures', () => {
+    /** A picture's pixels, RGBA, decoded the way a browser does lossless WebP: exactly. */
+    const pixels = (file: string): {w: number; h: number; data: Buffer} => {
+      const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
+      const [w, h] = probe.split(',').map(Number) as [number, number];
+      return {w, h, data: execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], {maxBuffer: 64 << 20})};
+    };
+    const W = PICTURE.doctor.w;
+    /** The bust's alpha with the shoulders moved: the body, then each piece placed with its share (nearest pixel). */
+    const composite = (turns: ReturnType<typeof shoulderTurns>): Float64Array => {
+      const body = pixels('public/cast/photo/doctor-body.webp');
+      const out = new Float64Array(W * H);
+      for (let i = 0; i < W * H; i++) out[i] = body.data[4 * i + 3]! / 255;
+      for (const side of ['L', 'R'] as const) {
+        SHOULDER_PICTURES[side].pieces.forEach((piece, n) => {
+          const pic = pixels(`public/cast/photo/shoulder-${side}-${n + 1}.webp`);
+          expect([pic.w, pic.h]).toEqual([piece.w, piece.h]);
+          const [a, b, c, d, e, f] = partOf(turns[side].m, piece.weight);
+          const det = a * d - b * c;
+          for (let y = 0; y < H; y++) {
+            for (let x = 0; x < W; x++) {
+              // The bust's pixel back into the piece's.
+              const u = Math.round((d * (x - e) - c * (y - f)) / det - piece.x);
+              const v = Math.round((-b * (x - e) + a * (y - f)) / det - piece.y);
+              if (u < 0 || v < 0 || u >= piece.w || v >= piece.h) continue;
+              const al = pic.data[4 * (v * piece.w + u) + 3]! / 255;
+              out[y * W + x] = al + out[y * W + x]! * (1 - al);
+            }
+          }
+        });
+      }
+      return out;
+    };
+    const original = (): Buffer => pixels('public/cast/photo/doctor.webp').data;
+
+    it('leaves no hole in his coat: with the shoulders at their highest, lowest and rolled back, everything inside the bust is still covered', () => {
+      const src = original();
+      // Inside: opaque in doctor.webp, three pixels in from its edge.
+      const solid = (x: number, y: number): boolean => {
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= W || yy >= H || src[4 * (yy * W + xx) + 3]! < 250) return false;
+        }
+        return true;
+      };
+      for (const turns of [shoulderTurns(1.1, {L: 0, R: 0}), shoulderTurns(0, {L: 1.1, R: 0}), shoulderTurns(0, {L: 0, R: 1.1})]) {
+        const alpha = composite(turns);
+        let holes = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (solid(x, y) && alpha[y * W + x]! < 0.98) holes++;
+        expect(holes).toBe(0);
+      }
+    });
+
+    it('is doctor.webp again at rest: the body with every piece over it in its place, its soft coat edge no darker or harder', () => {
+      // Copies of one half-clear edge pixel drawn over each other grow darker with every copy: the pieces share the edge.
+      const src = original();
+      const body = pixels('public/cast/photo/doctor-body.webp').data;
+      // Premultiplied, 0..255: the body, then each piece over it where it sits, unmoved.
+      const rgba = new Float64Array(4 * W * H);
+      for (let i = 0; i < W * H; i++) {
+        const al = body[4 * i + 3]! / 255;
+        for (let c = 0; c < 3; c++) rgba[4 * i + c] = body[4 * i + c]! * al;
+        rgba[4 * i + 3] = al;
+      }
+      for (const side of ['L', 'R'] as const) {
+        SHOULDER_PICTURES[side].pieces.forEach((piece, n) => {
+          const pic = pixels(`public/cast/photo/shoulder-${side}-${n + 1}.webp`).data;
+          for (let v = 0; v < piece.h; v++) {
+            for (let u = 0; u < piece.w; u++) {
+              const j = 4 * (v * piece.w + u);
+              const al = pic[j + 3]! / 255;
+              if (al === 0) continue;
+              const i = 4 * ((piece.y + v) * W + piece.x + u);
+              for (let c = 0; c < 3; c++) rgba[i + c] = pic[j + c]! * al + rgba[i + c]! * (1 - al);
+              rgba[i + 3] = al + rgba[i + 3]! * (1 - al);
+            }
+          }
+        });
+      }
+      // Its soft edge exactly (to the 8 bits of each layer), anything all but opaque at most a few levels more so, and its
+      // colours as doctor.webp's (lossy: its decoders differ by up to 30 levels, 0.86 on average over the whole bust, so
+      // on average).
+      let edge = 0;
+      let worstEdge = 0;
+      let worstAlpha = 0;
+      let colour = 0;
+      for (let i = 0; i < W * H; i++) {
+        const a8 = src[4 * i + 3]!;
+        const d = Math.abs(rgba[4 * i + 3]! * 255 - a8);
+        worstAlpha = Math.max(worstAlpha, d);
+        if (a8 >= 6 && a8 < 249) {
+          edge++;
+          worstEdge = Math.max(worstEdge, d);
+        }
+        for (let c = 0; c < 3; c++) colour += Math.abs(rgba[4 * i + c]! - src[4 * i + c]! * (a8 / 255));
+      }
+      expect(edge).toBeGreaterThan(2000);
+      expect(worstEdge).toBeLessThanOrEqual(4);
+      expect(worstAlpha).toBeLessThanOrEqual(7);
+      expect(colour / (3 * W * H)).toBeLessThan(1.25);
+    });
+
+    it('has no see-through haze at the sides of his neck: his cheek fur meets the background in a soft edge, not a wide veil', () => {
+      // The rows from his cheeks down to the coat's shoulders. A fur edge is a few px of partly clear pixels against
+      // the clear background; a veil (the lab-coat portrait's cut-out had two, about 20,000 px) is wide, and the
+      // background shows through it far in from any clear pixel.
+      const src = original();
+      const alphaAt = (x: number, y: number): number => src[4 * (y * W + x) + 3]!;
+      const R = 8;
+      let partly = 0;
+      let deep = 0;
+      for (let y = 260; y < 450; y++) {
+        for (let x = 0; x < W; x++) {
+          const al = alphaAt(x, y);
+          if (al < 20 || al > 200) continue;
+          partly++;
+          let near = false;
+          for (let dy = -R; dy <= R && !near; dy++) {
+            for (let dx = -R; dx <= R && !near; dx++) {
+              const u = x + dx;
+              const v = y + dy;
+              if (dx * dx + dy * dy > R * R || u < 0 || u >= W || v < 0 || v >= H) continue;
+              if (alphaAt(u, v) < 20) near = true;
+            }
+          }
+          if (!near) deep++;
+        }
+      }
+      expect(partly).toBeLessThanOrEqual(5000);
+      expect(deep).toBeLessThanOrEqual(300);
+    });
+
+    it('never touches his face: no shoulder pixel on the mouth or the eyes, and the body there is doctor.webp exactly', () => {
+      // The mouth patches' and the blink's boxes: everything they draw over, and the face round them.
+      const boxes = [MOUTH_PATCH, BLINK_PATCH];
+      const onFace = (x: number, y: number): boolean => boxes.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+      for (const side of ['L', 'R'] as const) {
+        SHOULDER_PICTURES[side].pieces.forEach((piece, n) => {
+          const pic = pixels(`public/cast/photo/shoulder-${side}-${n + 1}.webp`);
+          for (let v = 0; v < piece.h; v++) for (let u = 0; u < piece.w; u++) if (pic.data[4 * (v * piece.w + u) + 3]! > 0) expect(onFace(piece.x + u, piece.y + v), `${side}-${n + 1} at ${piece.x + u},${piece.y + v}`).toBe(false);
+        });
+      }
+      // doctor.webp is lossy: its decoders differ by a few levels, so the body is held to it closely, its alpha exactly.
+      const src = original();
+      const body = pixels('public/cast/photo/doctor-body.webp').data;
+      let sum = 0;
+      let n = 0;
+      for (const r of boxes) {
+        for (let y = r.y; y < r.y + r.h; y++) {
+          for (let x = r.x; x < r.x + r.w; x++) {
+            const i = 4 * (y * W + x);
+            expect(body[i + 3], `${x},${y}`).toBe(src[i + 3]);
+            for (let c = 0; c < 3; c++) sum += Math.abs(body[i + c]! - src[i + c]!);
+            n += 3;
+          }
+        }
+      }
+      expect(sum / n).toBeLessThan(2);
+    });
   });
 });
