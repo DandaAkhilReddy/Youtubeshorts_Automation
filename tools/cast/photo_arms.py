@@ -1,4 +1,4 @@
-"""The photo doctor's arms, cut from generated photographs of the same baby macaque in the same fleece coat.
+"""The photo doctor's arms, cut from generated photographs of the same baby macaque, in white lab-coat sleeves.
 
 Run (numpy, scipy, Pillow and rembg, with U2NET_HOME at the folder holding the isnet-general-use matte model):
   python -I tools/cast/photo_arms.py <spec.json> <portrait-cut.png> <public/cast/photo> <src/video/cast/photo/arms.gen.ts> [--photos=<dir>] [--sheet=out.png]
@@ -7,7 +7,9 @@ The pictures in the repository were made from tools/cast/photo_arms.json, with -
 photographs it names (local SDXL base 1.0 int8, OpenVINO, 896 x 1152, 22 steps, guidance 6, Euler: B3 seed 2273
 "... cheering with both hands raised high above its head, open palms facing the camera ...", B4 seed 2274 "... waving
 hello with one hand raised high, open palm facing the camera ...", B5 seed 2275 "... pointing to the side with one arm
-and index finger ..."; the prompts in full are in that file).
+and index finger ..."; the prompts in full are in that file), their fleece sleeves then repainted as the lab coat's
+white cotton by a masked img2img, the hands kept (tools/cast/photo_sleeves.py, the recipe under "sleeves" in that file):
+--photos is the folder of those repainted photographs.
 
 <spec.json> names, for each picture, the generated photograph it is cut from and where in it:
   {"upper": {"src": "...png", "keep": [[x, y], ...], "from": [x, y], "to": [x, y], "scale": s, ...},
@@ -21,8 +23,8 @@ of the colour match), `leather` ({"rgb": [r, g, b], "strength": s, "contrast": c
 over with a macaque's dark grey-brown skin, their own shading kept), and `fade` (rows at its joint end over which it fades in, so it meets the coat or the upper arm
 without an edge).
 
-<portrait-cut.png> is the doctor's own cut-out portrait (the 896 x 1152 picture doctor.webp is made from). Each
-piece's fleece is matched to the coat's in it (mean and spread, channel by channel, on the fleece's light, unsaturated
+<portrait-cut.png> is the doctor's own cut-out portrait (the 896 x 1152 picture doctor.webp is made from: the lab coat's,
+tools/cast/mouths.py). Each piece's sleeve (light, unsaturated pixels: "fleece" below) is matched to the coat's in it (mean and spread, channel by channel, on the fleece's light, unsaturated
 pixels), its fur and skin brought to the portrait's fur, and its light laid again from the upper left. The edges are
 un-mixed from the photograph's backdrop and softened.
 

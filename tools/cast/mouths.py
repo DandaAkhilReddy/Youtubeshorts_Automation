@@ -1,10 +1,14 @@
 """The photo doctor's mouths: a set of mouth pictures made from his one generated portrait, by moving the jaw.
 
 Run (numpy, scipy and Pillow):
-  python -I tools/cast/mouths.py <portrait.png> <public/cast/photo> <src/video/cast/photo/mouths.gen.ts> --old=<dir> [--sheet=out.png]
+  python -I tools/cast/mouths.py <portrait.png> <public/cast/photo> <src/video/cast/photo/mouths.gen.ts> --old=<dir> [--bust=<bust.webp>] [--sheet=out.png]
 
 <portrait.png> is the generated 896 x 1152 portrait the bust was cut from (public/cast/photo/doctor.webp is that
-portrait at 2/3, its first 20 rows dropped, with the cut-out's alpha). For each mouth shape and opening the lower face
+portrait at 2/3, its first 20 rows dropped, with the cut-out's alpha). With --bust, doctor.webp is that finished bust
+(597 x 748, placed the same way: its pixels and its alpha, written losslessly) and the patches take its alpha; without
+it, doctor.webp is the portrait at 2/3 with the first bust's cut-out alpha (--old). The bust in the repository is the
+lab-coat outfit (white coat over a white shirt and gold tie, a black stethoscope, a name badge): its portrait has the
+first portrait's head, so the face, the mouth and the eyes are where they were. For each mouth shape and opening the lower face
 is moved down as a jaw drops: the lower lip by the opening, the chin with it, the fur under the chin stretching, the
 upper lip lifting a little; rounded shapes draw the corners in, spread ones push them out. The gap the jaw leaves is
 painted as the inside of a mouth: dark, the inner lips' moist rims, and on wide openings the tongue's back low in it.
@@ -20,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, gaussian_filter, gaussian_filter1d, map_coordinates
+from scipy.ndimage import binary_closing, binary_dilation, binary_fill_holes, gaussian_filter, gaussian_filter1d, label, map_coordinates
 
 # The portrait: mouth middle and the lips' line, in its pixels.
 CX, LY = 455.0, 568.0
@@ -34,8 +38,10 @@ LEVELS = [0.36, 0.5, 0.63, 0.76, 0.88, 1.0]
 # How far, across the face, the jaw's movement is smoothed away from the lips (px of the portrait), and in how many rows
 # above and below the lips the mouth's own sharp profile gives way to it.
 SEAM_SIGMA = 22.0
-# The first row (of the portrait) where the coat's collar can lie in front of the chin.
+# The first row (of the portrait) where his clothes can lie in front of the chin, and the row his clothes reach
+# down past (a piece of them goes on below the jaw's region; the fur of his chin does not).
 COLLAR_TOP = 615
+CLOTHES_BELOW = 760
 LIP_ROWS = 7.0
 SHAPES = {
     # hw: half the opening's width; a: the profile's power (lower is boxier); lift: the upper lip's share of the
@@ -119,8 +125,8 @@ def jaw(img, d, sp, pressed=False):
     cols = np.broadcast_to(xs[None, :], rows.shape)
     for ch in range(3):
         out[RY0:RY1, RX0:RX1, ch] = map_coordinates(img[..., ch], [rows, cols], order=3, mode="nearest")
-    # The coat's collar and the stethoscope lie in front of his chin: they stay where they are, and the dropped chin
-    # goes behind them.
+    # His clothes lie in front of his chin (the coat's collar, the shirt's, the tie and the stethoscope's tubes): they
+    # stay where they are, and the dropped chin goes behind them.
     front = in_front(img)[RY0:RY1, RX0:RX1]
     reg = out[RY0:RY1, RX0:RX1]
     reg[:] = reg * (1 - front[..., None]) + img[RY0:RY1, RX0:RX1] * front[..., None]
@@ -128,18 +134,26 @@ def jaw(img, d, sp, pressed=False):
 
 
 def in_front(img):
-    """0..1 where the portrait shows the coat's fleece or the stethoscope below the chin, softened at its edge."""
+    """0..1 where the portrait shows his clothes below the chin, softened at its edge: the white coat and shirt (light
+    and unsaturated, or a cool grey where the shirt's collar is in shade), the gold tie (warm, far less blue than red)
+    and the stethoscope's black tubes (dark, unsaturated). Fur can pass some of these tests, so only pieces that go on
+    down past CLOTHES_BELOW count, as clothes do and the chin does not."""
     lum = img.mean(2)
     sat = img.max(2) - img.min(2)
-    coat = smoothstep(175, 200, lum) * (1 - smoothstep(60, 90, sat))
-    steth = ((img[..., 0] > 150) & (img[..., 1] < 100) & (img[..., 2] > 80)).astype(np.float64)
-    m = np.clip(coat + steth, 0, 1)
-    m[: COLLAR_TOP] = 0
-    # Only the collar's two sides: the neck's pale fur between them is behind the chin.
-    xs = np.arange(img.shape[1])
-    m[:, np.abs(xs - CX) < 60] = 0
-    # Whole pieces: the fleece's shaded loops and edges filled in, then the edge softened.
-    solid = binary_fill_holes(binary_closing(m > 0.5, iterations=6))
+    r, b = img[..., 0], img[..., 2]
+    white = (smoothstep(175, 200, lum) * (1 - smoothstep(60, 90, sat)) > 0.5) | ((lum > 110) & (sat < 30) & (b >= r - 4))
+    tie = (r > 40) & (b < 0.45 * r)
+    tube = (img.max(2) < 75) & (sat < 26)
+    m = np.zeros(lum.shape, bool)
+    for part in (white | tie, tube):  # apart: the chin's dark fur meets the shirt, never a tube
+        part = binary_closing(part, iterations=2)
+        part[:COLLAR_TOP] = False
+        lab, _ = label(part)
+        m |= np.isin(lab, np.unique(lab[CLOTHES_BELOW:][lab[CLOTHES_BELOW:] > 0]))
+    # Whole pieces: the cloth's shaded folds, the tie's dark creases and the tubes' highlights filled in, then the edge
+    # softened.
+    solid = binary_fill_holes(binary_closing(m, iterations=6))
+    solid[:COLLAR_TOP] = False
     solid = binary_dilation(solid, iterations=2)
     return np.clip(gaussian_filter(solid.astype(np.float64), 2.0), 0, 1)
 
@@ -208,10 +222,19 @@ def main():
     # commit 777d5cb), for the cut-out's alpha and the blink's eyes.
     old = Path(next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--old=")), str(pub)))
     src = np.asarray(Image.open(portrait).convert("RGB")).astype(np.float64)
-    # The bust's alpha: the cut-out, as the base picture has it.
-    alpha = np.asarray(Image.open(old / "doctor-closed.webp").convert("RGBA"))[..., 3]
-    base = to_bust(src)
-    Image.fromarray(np.dstack([np.clip(base, 0, 255), alpha]).astype(np.uint8)).save(pub / "doctor.webp", quality=92, method=6)
+    bust = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--bust=")), None)
+    if bust:
+        # The finished bust: written as it is, its alpha the patches'.
+        rgba = np.asarray(Image.open(bust).convert("RGBA"))
+        assert rgba.shape == (BUST_H, BUST_W, 4), rgba.shape
+        alpha = rgba[..., 3]
+        base = rgba[..., :3].astype(np.float64)
+        Image.fromarray(rgba, "RGBA").save(pub / "doctor.webp", lossless=True, quality=100, method=6, exact=True)
+    else:
+        # The bust's alpha: the cut-out, as the base picture has it.
+        alpha = np.asarray(Image.open(old / "doctor-closed.webp").convert("RGBA"))[..., 3]
+        base = to_bust(src)
+        Image.fromarray(np.dstack([np.clip(base, 0, 255), alpha]).astype(np.uint8)).save(pub / "doctor.webp", quality=92, method=6)
 
     # The patch: the region in the bust's pixels, a few px inside the moved region.
     bx0, by0 = int(np.ceil(RX0 * SCALE)) + 2, int(np.ceil(RY0 * SCALE - TOP)) + 2

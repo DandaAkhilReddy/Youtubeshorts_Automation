@@ -6,8 +6,8 @@
  * The pictures (public/cast/photo) are photographs: the doctor a bust 597 x 748 px (doctor.webp), its bottom edge
  * fading out, with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
  * tools/cast/mouths.py: four shapes at six openings each, lips pressed, the lower lip drawn in for f and v) and the blink
- * (eyes-blink.webp); his arms (arm-upper/fore/point-L.webp and -R.webp, tools/cast/photo_arms.py), a fleece sleeve and a
- * macaque's forearm and hand cut from generated photographs of him, drawn behind the bust and turned at shoulder and elbow. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
+ * (eyes-blink.webp); his arms (arm-upper/fore/point-L.webp and -R.webp, tools/cast/photo_arms.py), a white lab-coat sleeve
+ * and a macaque's forearm and hand cut from generated photographs of him, drawn behind the bust and turned at shoulder and elbow. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
  * (plush-arm-L.webp, plush-arm-R.webp, tools/cast/plush_arms.py) at the same size, the arms turned at its shoulders.
  * His shoulders move with his arms: the bust is drawn as a body (doctor-body.webp) with each shoulder over it in nested
  * pieces (shoulder-<side>-<n>.webp, tools/cast/photo_shoulders.py, cut from doctor.webp), each piece taking its share
@@ -36,11 +36,11 @@ export const PICTURE = {
   doctor: {
     w: 597,
     h: 748,
-    ink: {x0: 0, x1: 597, y0: 4, y1: 737},
+    ink: {x0: 0, x1: 597, y0: 4, y1: 736},
     outline: [
-      [4, 44, 191, 403], [44, 84, 151, 505], [84, 124, 78, 503], [124, 164, 77, 521], [164, 204, 59, 527], [204, 244, 42, 527], [244, 284, 66, 535],
-      [284, 324, 62, 495], [324, 364, 62, 490], [364, 404, 80, 518], [404, 444, 76, 536], [444, 484, 48, 538], [484, 524, 26, 572], [524, 564, 6, 586],
-      [564, 604, 0, 590], [604, 644, 0, 590], [644, 684, 0, 597], [684, 724, 0, 597], [724, 737, 0, 597],
+      [4, 44, 191, 403], [44, 84, 151, 505], [84, 124, 78, 503], [124, 164, 77, 521], [164, 204, 59, 527], [204, 244, 42, 527], [244, 284, 73, 535],
+      [284, 324, 109, 495], [324, 364, 114, 488], [364, 404, 128, 496], [404, 444, 87, 514], [444, 484, 45, 538], [484, 524, 26, 572], [524, 564, 6, 586],
+      [564, 604, 0, 590], [604, 644, 0, 590], [644, 684, 0, 597], [684, 724, 0, 597], [724, 736, 0, 597],
     ],
     /** The row that stands on the cast's floor: below it only the fade of the bust's bottom edge. */
     floorRow: 728,
@@ -65,8 +65,8 @@ export const PICTURE = {
 export const MOUTH_NAMES = Object.keys(MOUTH_PATCHES) as MouthPatch[];
 
 /**
- * The doctor's arms, cut from generated photographs of the same baby macaque in the same fleece coat
- * (tools/cast/photo_arms.py): an upper sleeve (arm-upper-L.webp) and a forearm, a sleeve with its cuff, the furred
+ * The doctor's arms, cut from generated photographs of the same baby macaque, their sleeves repainted as his lab coat's
+ * (tools/cast/photo_arms.py, tools/cast/photo_sleeves.py): an upper sleeve (arm-upper-L.webp) and a forearm, a sleeve with its cuff, the furred
  * wrist and the hand, either open with the palm to the viewer (arm-fore-L.webp, for both hands up) or held out toward
  * what he points at (arm-point-L.webp). Each hangs straight down from its joint (`joint`: the shoulder, the elbow),
  * the upper sleeve `upper.length` to the elbow. The right side's pictures are their pixels turned over. `outline`s
@@ -79,13 +79,14 @@ type ArmPicture = {w: number; h: number; joint: Point; outline: Outline};
 export const ARM_CUT_ROW = 672;
 /**
  * The coat's sides, row by row below his shoulders, in the bust's pixels: [row, first column, column after the last]
- * where the bust is all but opaque (alpha 160 of 255), measured on doctor.webp every 8 rows from row 400 to the fade.
+ * where the bust is all but opaque (alpha 160 of 255), measured on doctor.webp (the lab coat) every 8 rows from row 400 to the
+ * fade: narrow at the top, where his shoulders slope down from the collar.
  * Between them his arms are behind the coat; outside them, in sight.
  */
 export const COAT_SIDES: ReadonlyArray<readonly [number, number, number]> = [
-  [400, 101, 511], [408, 96, 519], [416, 91, 524], [424, 86, 528], [432, 82, 531], [440, 79, 533], [448, 76, 534], [456, 73, 534],
-  [464, 69, 533], [472, 61, 533], [480, 54, 533], [488, 48, 537], [496, 43, 546], [504, 38, 554], [512, 34, 561], [520, 30, 566],
-  [528, 27, 570], [536, 24, 573], [544, 22, 576], [552, 17, 578], [560, 11, 580], [568, 6, 582], [576, 1, 583], [584, 0, 584],
+  [400, 146, 386], [408, 133, 375], [416, 122, 365], [424, 113, 403], [432, 103, 434], [440, 94, 465], [448, 85, 487], [456, 77, 506],
+  [464, 68, 524], [472, 59, 532], [480, 51, 533], [488, 45, 537], [496, 41, 546], [504, 38, 554], [512, 34, 561], [520, 30, 566],
+  [528, 27, 570], [536, 25, 573], [544, 21, 576], [552, 17, 578], [560, 11, 580], [568, 6, 582], [576, 1, 583], [584, 0, 584],
   [592, 0, 585], [600, 0, 585], [608, 0, 586], [616, 0, 585], [624, 0, 583], [632, 0, 580], [640, 0, 578], [648, 0, 586],
   [656, 0, 592], [664, 0, 594], [672, 0, 597], [680, 0, 597], [688, 0, 597], [696, 0, 581],
 ];
@@ -105,8 +106,9 @@ export function coatAt(y: number): {left: number; right: number} | null {
 export const ARMPIT_ROW = 480;
 export const ARM_UNDERSIDE = 40;
 
-/** Where each arm turns, in the bust's pixels: inside the coat, under the shoulder's line, so a raised arm comes out from behind it. */
-export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 452}, R: {x: 486, y: 444}};
+/** Where each arm turns, in the bust's pixels: inside the coat, under the shoulder's line, so a raised arm comes out from behind it
+ *  (the lab coat's shoulders slope down to his armpits: about 35 px in from its sides at that row). */
+export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 458}, R: {x: 480, y: 458}};
 /**
  * The arms' angles, in degrees (clockwise for screen-left's arm, the picture hanging down at 0; the other way for
  * screen-right's): the upper arm's from straight down, the elbow's bend from straight. Both hands up beside his head
@@ -149,7 +151,7 @@ export const POINT_TUCK = 26;
  * and under the fade row it is whole all the same; it is faded only where it comes out.
  */
 export const ARM_FADE: Record<ArmHand, readonly [number, number]> = {fore: [0.62, 0.95], point: [0.72, 0.92]};
-/** A point in the fleece of the pointing forearm's cuff (arm-point-L.webp, the left side's pixels): while it is behind
+/** A point in the cotton of the pointing forearm's cuff (arm-point-L.webp, the left side's pixels): while it is behind
  *  the coat and the hand is not, the arm is faded to half or less. */
 export const POINT_CUFF: Point = {x: 50, y: 108};
 /**
@@ -353,7 +355,7 @@ function keepIn(m: Affine, ink: Outline, lane: CastState['lane'], ceiling: numbe
 /** How far a figure keeps inside its lane, in px: the engine's own margin. */
 const MARGIN = 4.5;
 
-/** An arm as drawn: its two pictures' placements, whether the upper sleeve shows (`sleeve`: for both hands up; on a point it would show only as a scrap of fleece under the cuff, the rest behind the coat, so the cuff alone comes from his shoulder), the upper arm's angle and the elbow's bend, how far it is raised, its opacity (whole but for the few frames it comes out from behind his shoulder or goes back: ARM_FADE), its ink and the palm's middle. */
+/** An arm as drawn: its two pictures' placements, whether the upper sleeve shows (`sleeve`: for both hands up; on a point it would show only as a scrap of sleeve under the cuff, the rest behind the coat, so the cuff alone comes from his shoulder), the upper arm's angle and the elbow's bend, how far it is raised, its opacity (whole but for the few frames it comes out from behind his shoulder or goes back: ARM_FADE), its ink and the palm's middle. */
 export type ArmPlacement = {upper: Affine; fore: Affine; hand: ArmHand; sleeve: boolean; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point; joint: Point};
 /** Which forearm shows: the open hand (both hands up) or the one held out toward what he points at. */
 export type ArmHand = 'fore' | 'point';
