@@ -187,6 +187,15 @@ def main():
         under |= m > 0
     through = 1 - alpha
     body_a = body[..., 3] / 255
+    # Where the pieces over the pulled-down edge are too faint to make it up (near the cut toward his neck, where they take
+    # little of the movement and a steep edge of fur or coat runs through them), the body keeps as much of its coverage
+    # as they cannot give, so that at rest the whole is doctor.webp again.
+    clear = np.ones((H, W))
+    for m in allm:
+        clear = clear * (1 - m)
+    need = np.clip(1 - through / np.maximum(clear, 1e-6), 0, 1)
+    body_a = np.where(shifted, np.maximum(body_a, need), body_a)
+    body[..., 3] = np.where(shifted, np.maximum(body[..., 3], np.ceil(need * 255)), body[..., 3])
 
     def shown_through(c):
         t = 1 - np.where(shifted, np.minimum(body_a, c), c)

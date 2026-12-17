@@ -39,7 +39,7 @@ export const PICTURE = {
     ink: {x0: 0, x1: 597, y0: 4, y1: 736},
     outline: [
       [4, 44, 191, 403], [44, 84, 151, 505], [84, 124, 78, 503], [124, 164, 77, 521], [164, 204, 59, 527], [204, 244, 42, 527], [244, 284, 73, 535],
-      [284, 324, 109, 495], [324, 364, 114, 488], [364, 404, 128, 496], [404, 444, 87, 514], [444, 484, 45, 538], [484, 524, 26, 572], [524, 564, 6, 586],
+      [284, 324, 115, 493], [324, 364, 146, 472], [364, 404, 133, 433], [404, 444, 88, 484], [444, 484, 45, 538], [484, 524, 26, 572], [524, 564, 6, 586],
       [564, 604, 0, 590], [604, 644, 0, 590], [644, 684, 0, 597], [684, 724, 0, 597], [724, 736, 0, 597],
     ],
     /** The row that stands on the cast's floor: below it only the fade of the bust's bottom edge. */
@@ -84,7 +84,7 @@ export const ARM_CUT_ROW = 672;
  * Between them his arms are behind the coat; outside them, in sight.
  */
 export const COAT_SIDES: ReadonlyArray<readonly [number, number, number]> = [
-  [400, 146, 386], [408, 133, 375], [416, 122, 365], [424, 113, 403], [432, 103, 434], [440, 94, 465], [448, 85, 487], [456, 77, 506],
+  [400, 144, 388], [408, 132, 378], [416, 121, 372], [424, 112, 404], [432, 102, 435], [440, 94, 467], [448, 85, 488], [456, 77, 506],
   [464, 68, 524], [472, 59, 532], [480, 51, 533], [488, 45, 537], [496, 41, 546], [504, 38, 554], [512, 34, 561], [520, 30, 566],
   [528, 27, 570], [536, 25, 573], [544, 21, 576], [552, 17, 578], [560, 11, 580], [568, 6, 582], [576, 1, 583], [584, 0, 584],
   [592, 0, 585], [600, 0, 585], [608, 0, 586], [616, 0, 585], [624, 0, 583], [632, 0, 580], [640, 0, 578], [648, 0, 586],
@@ -108,7 +108,7 @@ export const ARM_UNDERSIDE = 40;
 
 /** Where each arm turns, in the bust's pixels: inside the coat, under the shoulder's line, so a raised arm comes out from behind it
  *  (the lab coat's shoulders slope down to his armpits: about 35 px in from its sides at that row). */
-export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 458}, R: {x: 480, y: 458}};
+export const SHOULDERS: Record<Side, Point> = {L: {x: 112, y: 458}, R: {x: 471, y: 458}};
 /**
  * The arms' angles, in degrees (clockwise for screen-left's arm, the picture hanging down at 0; the other way for
  * screen-right's): the upper arm's from straight down, the elbow's bend from straight. Both hands up beside his head
@@ -143,8 +143,10 @@ export const POINT_SINK = 330;
  * viewer, its elbow comes in toward his middle, so the forearm's cuff comes out from behind the coat's side, on to his
  * shoulder, rather than floating beside his coat with a gap of background between them (the upper sleeve is behind
  * the coat on a point). It comes in only once the arm is whole (ARM_FADE), and the elbow stays past the coat's side.
+ * More on the right: the lab coat's shoulder falls more steeply there (beside the badge), so the elbow comes in further
+ * to be as far past the coat's side as on the left.
  */
-export const POINT_TUCK = 26;
+export const POINT_TUCK: Record<Side, number> = {L: 30, R: 40};
 /**
  * How far into its pose an arm is (0..1) when it starts to fade in, and when it is whole: the frames in which its hand
  * has come out from behind the coat's shoulder but its sleeve has not yet (and the same going down). Behind the coat
@@ -159,7 +161,7 @@ export const POINT_CUFF: Point = {x: 50, y: 108};
  * still behind the coat; the rest of the raise, more than half its frames, brings it out from behind his shoulder
  * into the aim (and the fall the same in reverse).
  */
-export const POINT_OUT = [0.25, 0.6] as const;
+export const POINT_OUT = [0.25, 0.63] as const;
 
 /**
  * How a shoulder moves, in the bust's pixels: `rise` up (down if less than 0) and `turn` degrees about its pivot (the
@@ -581,7 +583,7 @@ export function armTurns(state: CastState, bust: Affine, k = 1): Record<Side, Ar
     // whole without its sleeve, nor pops in or out.
     const hand: ArmHand = w >= 0.5 ? 'fore' : 'point';
     const [q0, q1] = ARM_FADE[hand];
-    const tuck = (1 - w) * POINT_TUCK * smooth((q - ARM_FADE.point[1]) / (1 - ARM_FADE.point[1]));
+    const tuck = (1 - w) * POINT_TUCK[side] * smooth((q - ARM_FADE.point[1]) / (1 - ARM_FADE.point[1]));
     // (Read from the raise itself, not from an arm held lower to keep in the lane: that one is whole.)
     const opacity = smooth((into(Math.max(up, p.amount)) - q0) / (q1 - q0));
     out[side] = {amount, upper: sign * upper, elbow: sign * elbow, hand, sink, drift, tuck, opacity, shoulder: shoulders[side]};

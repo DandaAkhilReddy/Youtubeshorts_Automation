@@ -24,8 +24,9 @@ over with a macaque's dark grey-brown skin, their own shading kept), and `fade` 
 without an edge).
 
 <portrait-cut.png> is the doctor's own cut-out portrait (the 896 x 1152 picture doctor.webp is made from: the lab coat's,
-tools/cast/mouths.py). Each piece's sleeve (light, unsaturated pixels: "fleece" below) is matched to the coat's in it (mean and spread, channel by channel, on the fleece's light, unsaturated
-pixels), its fur and skin brought to the portrait's fur, and its light laid again from the upper left. The edges are
+tools/cast/mouths.py). Each piece's sleeve (light, unsaturated pixels: "fleece" below; in a repainted sleeve, by the
+mask photo_sleeves.py leaves next to the photograph, its shaded cotton too) is matched to the coat's in it (mean and
+spread, channel by channel, on the fleece's light, unsaturated pixels), its fur and skin brought to the portrait's fur, and its light laid again from the upper left. The edges are
 un-mixed from the photograph's backdrop and softened.
 
 Writes arm-<piece>-L.webp, each hanging straight down from its joint (at `joint`, the top middle), and arm-<piece>-R.webp,
@@ -37,9 +38,12 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import binary_dilation, gaussian_filter
 
 PAD = 6  # px of room round a piece's ink
+# How far (px of the photograph) round a repainted sleeve its shaded cotton is still taken for cotton, not fur: the
+# folds where it meets the rest of the coat.
+SLEEVE_REACH = 24
 
 
 def matte(src: Path) -> np.ndarray:
@@ -67,6 +71,13 @@ def fleece_mask(rgb: np.ndarray) -> np.ndarray:
     light = (rgb.mean(-1) - 150) / 40
     sat = (mx - mn) / np.maximum(mx, 1)
     return np.clip(light, 0, 1) * np.clip((0.32 - sat) / 0.12, 0, 1)
+
+
+def cotton_mask(rgb: np.ndarray) -> np.ndarray:
+    """0..1: how much a pixel inside a repainted sleeve is its cotton, lit or in shade: little saturated, not dark."""
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    sat = (mx - mn) / np.maximum(mx, 1)
+    return np.clip((rgb.mean(-1) - 60) / 40, 0, 1) * np.clip((0.32 - sat) / 0.12, 0, 1)
 
 
 def stats(rgb: np.ndarray, w: np.ndarray):
@@ -109,6 +120,12 @@ def piece(spec: dict, coat_t, fur_t, photos: Path):
     # The colours: the fleece to the coat's, the fur and skin toward his fur, each by how much a pixel is which.
     solid = (alpha > 0.5).astype(np.float64)
     fl = fleece_mask(rgb)
+    # A repainted sleeve (photo_sleeves.py writes its mask next to the photograph) is cotton in its shade too: its folds'
+    # shadows are matched with the coat's light, never taken for fur.
+    sleeve = src.with_suffix(".sleeve.png")
+    if sleeve.exists():
+        near = gaussian_filter(binary_dilation(np.asarray(Image.open(sleeve)) > 127, iterations=SLEEVE_REACH).astype(np.float64), 3)
+        fl = np.maximum(fl, near * cotton_mask(rgb))
     rgb = match(rgb, fl, stats(rgb, fl * solid), coat_t, spec.get("coat", [1, 1, 1]))
     fur_w = (1 - fl) * solid
     rgb = match(rgb, 1 - fl, stats(rgb, fur_w), fur_t, spec.get("skin", [1, 1, 1]), spec.get("furStrength", 0.55))

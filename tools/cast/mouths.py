@@ -7,8 +7,9 @@ Run (numpy, scipy and Pillow):
 portrait at 2/3, its first 20 rows dropped, with the cut-out's alpha). With --bust, doctor.webp is that finished bust
 (597 x 748, placed the same way: its pixels and its alpha, written losslessly) and the patches take its alpha; without
 it, doctor.webp is the portrait at 2/3 with the first bust's cut-out alpha (--old). The bust in the repository is the
-lab-coat outfit (white coat over a white shirt and gold tie, a black stethoscope, a name badge): its portrait has the
-first portrait's head, so the face, the mouth and the eyes are where they were. For each mouth shape and opening the lower face
+lab-coat outfit (white coat over a white shirt and gold tie, a black stethoscope, a name badge), its neck sides made
+firm by tools/cast/photo_neck.py: its portrait has the first portrait's head, so the face, the mouth and the eyes are
+where they were. For each mouth shape and opening the lower face
 is moved down as a jaw drops: the lower lip by the opening, the chin with it, the fur under the chin stretching, the
 upper lip lifting a little; rounded shapes draw the corners in, spread ones push them out. The gap the jaw leaves is
 painted as the inside of a mouth: dark, the inner lips' moist rims, and on wide openings the tongue's back low in it.

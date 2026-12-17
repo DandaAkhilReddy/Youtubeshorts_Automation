@@ -31,7 +31,7 @@
  "sleeves": {
   "about": "The photographs' fleece sleeves repainted as the lab coat's white cotton (tools/cast/photo_sleeves.py mask, then a masked img2img of each photograph with this recipe, then photo_sleeves.py merge); photo_arms.py cuts the pieces from the merged photographs, its mattes made afresh from them (isnet-general-use). Local SDXL base 1.0 int8, OpenVINO, 896 x 1152, Euler ancestral (numpy rng), the latent kept outside the mask at every step.",
   "prompt": "photo of a baby macaque wearing a crisp white cotton doctor's lab coat, smooth pressed cotton sleeve with a neat cuff, fine fabric weave, natural folds, studio light, sharp, photorealistic",
-  "negative": "pink, fleece, fluffy, terry cloth, bathrobe, towel, fur on sleeve, cartoon, illustration, 3d render, text, watermark, deformed, extra fingers, blurry",
+  "negative": "pink, fleece, fluffy, terry cloth, bathrobe, towel, fur on sleeve, grey shadow streaks, brown streaks, stains, dirty, torn ragged edges, cartoon, illustration, 3d render, text, watermark, deformed, extra fingers, blurry",
   "seeds": {
    "B3": 7301,
    "B4": 7401,
@@ -39,9 +39,9 @@
   },
   "steps": 22,
   "cfg": 5.5,
-  "strength": 0.6,
+  "strength": 0.78,
   "size": "896x1152",
-  "tag": "s60"
+  "tag": "s78"
  },
  "upper": {
   "src": "B3.png",

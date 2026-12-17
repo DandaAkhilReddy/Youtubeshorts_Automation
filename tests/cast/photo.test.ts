@@ -579,6 +579,32 @@ describe('the photo arms, as a macaque\'s', () => {
     expect(seen).toBeGreaterThan(60);
   });
 
+  it('holds a pointing elbow just past the coat\'s side, as close on the right as on the left: its cuff never hangs out past the shoulder', () => {
+    // The elbow is the top of the cuff: the cuff's underside lies further out than it. So the further out past the coat's
+    // side the elbow is, the further the cuff hangs out beside his shoulder with background under it. Measured where
+    // the shoulder it hangs from came from, against the coat's sides (COAT_SIDES).
+    const most: Record<'L' | 'R', number> = {L: -Infinity, R: -Infinity};
+    for (const state of states) {
+      if ((state.doctor.handsUp ?? 0) > 0) continue;
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.hand !== 'point' || arm.amount < 0.98 || hidden(placed.m, arm.palm, 0)) continue;
+        const F = ARM.point;
+        const back = invert(placed.shoulders[side].turn.m);
+        const elbow = apply(back, inBust(placed.m, apply(arm.fore, {x: side === 'L' ? F.joint.x : F.w - F.joint.x, y: F.joint.y})));
+        const coat = coatAt(elbow.y);
+        if (coat === null) continue;
+        most[side] = Math.max(most[side], side === 'L' ? coat.left - elbow.x : elbow.x - coat.right);
+      }
+    }
+    expect(most.L).toBeGreaterThan(0);
+    expect(most.R).toBeGreaterThan(0);
+    expect(most.L).toBeLessThanOrEqual(26);
+    expect(most.R).toBeLessThanOrEqual(26);
+    expect(Math.abs(most.L - most.R)).toBeLessThanOrEqual(4);
+  });
+
   it('never shows a pointing hand out of his coat without its sleeve: until the cuff is out too, the arm is half faded or less', () => {
     let seen = 0;
     for (const state of states) {
@@ -904,6 +930,36 @@ describe('the photo shoulders', () => {
       expect(worstEdge).toBeLessThanOrEqual(4);
       expect(worstAlpha).toBeLessThanOrEqual(7);
       expect(colour / (3 * W * H)).toBeLessThan(1.25);
+    });
+
+    it('has no see-through haze at the sides of his neck: his cheek fur meets the background in a soft edge, not a wide veil', () => {
+      // The rows from his cheeks down to the coat's shoulders. A fur edge is a few px of partly clear pixels against
+      // the clear background; a veil (the lab-coat portrait's cut-out had two, about 20,000 px) is wide, and the
+      // background shows through it far in from any clear pixel.
+      const src = original();
+      const alphaAt = (x: number, y: number): number => src[4 * (y * W + x) + 3]!;
+      const R = 8;
+      let partly = 0;
+      let deep = 0;
+      for (let y = 260; y < 450; y++) {
+        for (let x = 0; x < W; x++) {
+          const al = alphaAt(x, y);
+          if (al < 20 || al > 200) continue;
+          partly++;
+          let near = false;
+          for (let dy = -R; dy <= R && !near; dy++) {
+            for (let dx = -R; dx <= R && !near; dx++) {
+              const u = x + dx;
+              const v = y + dy;
+              if (dx * dx + dy * dy > R * R || u < 0 || u >= W || v < 0 || v >= H) continue;
+              if (alphaAt(u, v) < 20) near = true;
+            }
+          }
+          if (!near) deep++;
+        }
+      }
+      expect(partly).toBeLessThanOrEqual(5000);
+      expect(deep).toBeLessThanOrEqual(300);
     });
 
     it('never touches his face: no shoulder pixel on the mouth or the eyes, and the body there is doctor.webp exactly', () => {
