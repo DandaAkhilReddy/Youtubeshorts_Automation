@@ -127,7 +127,9 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /**
  * Where the photo (or with `fg`, its foreground) is `t` of the way through its time on screen. The foreground moves the
  * same way about the same point, further: its zoom is the photo's stretched so that it peaks `FG_EXTRA` higher, its
- * pan as much further, its roll the same. Both cover the frame at every `t` (tests/core/photo.test.ts).
+ * roll the same. In a pan it slides exactly as far as its photo (its subject is still in the photo under it, so any
+ * other slide would show that copy beside it) and grows from the photo's zoom to `FG_EXTRA` past it. Both cover the
+ * frame at every `t` (tests/core/photo.test.ts).
  */
 export function photoMotionAt(
   motion: PhotoMotion,
@@ -154,11 +156,15 @@ export function photoMotionAt(
     case 'pan-right': {
       // Scaled about its focus, the layer reaches (s - 1) * origin.x past the left edge of the frame and
       // (s - 1) * (width - origin.x) past the right: it may slide that far either way and still cover it.
-      const s = zoom(peak);
+      const s = peak;
       const left = (s - 1) * origin.x * PAN_REACH;
       const right = (s - 1) * (frame.width - origin.x) * PAN_REACH;
       // The camera turning left shows more of the left of the photo: the photo slides right, and the other way round.
       const dx = motion === 'pan-left' ? -right + (left + right) * k : left - (left + right) * k;
+      // The foreground slides exactly as its photo does, so that its subject never leaves the copy of itself the photo
+      // still holds (a cut-out carried further would show that copy beside it), and only grows about the focus as the
+      // camera goes: from lying on its photo to FG_EXTRA past it, which a cut-out larger than its copy always covers.
+      if (options.fg) return {scale: s + FG_EXTRA * k, dx, dy: 0, origin, roll: 0};
       return {scale: s, dx, dy: 0, origin, roll: 0};
     }
     case 'drift': {

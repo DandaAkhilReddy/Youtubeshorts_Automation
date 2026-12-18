@@ -34,6 +34,7 @@ import {actingFor, castAt} from '../src/video/cast/engine';
 import {encodeLevels, levelsOf, mouthAt, mouthFrame} from '../src/video/cast/lipsync';
 import {planBoard} from '../src/video/scenes/board';
 import {CAST_LANE, STAGE_WITH_CAST, applyTemplate, theme} from '../src/video/theme';
+import {withClipFrames} from '../src/pipeline/photos';
 
 const [topic, language = 'en'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const jsonOut = process.argv.find((arg) => arg.startsWith('--json='))?.slice('--json='.length);
@@ -58,7 +59,7 @@ if (!voice) {
 }
 const levels = levelsOf(voice, SAMPLE_RATE, FPS);
 // The episode as `produce` gives it, so that stills are drawn as the video is (its episode badge included).
-const props = {...resolveStoryboard(storyboard, saved.timing, {brand, episode: episodeOf(topic, 'short3')}), speechLevels: encodeLevels(levels)};
+const props = {...withClipFrames(resolveStoryboard(storyboard, saved.timing, {brand, episode: episodeOf(topic, 'short3')})), speechLevels: encodeLevels(levels)};
 const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
 const design = castDesign(brand.cast.design);
 const acting = actingFor(plan, design.rig);

@@ -346,10 +346,23 @@ describe('how a photo and its foreground move, at every strength', () => {
       expect(fg.origin).toEqual(bg.origin);
       // Together at the start of a push: the cut-out lies on its photo, and comes off it as the camera moves in.
       expect(photoMotionAt('push', 0, {x: 0.4, y: 0.6}, undefined, {strength, fg: true}).scale).toBe(1);
-      // A pan carries the foreground further across than its photo.
-      const [b0, b1] = [0, 1].map((t) => photoMotionAt('pan-left', t, undefined, undefined, {strength}).dx);
-      const [f0, f1] = [0, 1].map((t) => photoMotionAt('pan-left', t, undefined, undefined, {strength, fg: true}).dx);
-      expect(Math.abs(f1! - f0!)).toBeGreaterThan(Math.abs(b1! - b0!) * 1.3);
+      // A pan carries the foreground exactly as far as its photo: the photo still holds the subject, and a cut-out
+      // slid further would show that copy beside it (a double image). It only grows about the focus, from lying on
+      // its photo to FG_EXTRA past it, so it always covers its copy.
+      for (const motion of ['pan-left', 'pan-right'] as const) {
+        for (let k = 0; k <= 10; k++) {
+          const focus = {x: 0.66, y: 0.62};
+          const bg = photoMotionAt(motion, k / 10, focus, undefined, {strength});
+          const fg = photoMotionAt(motion, k / 10, focus, undefined, {strength, fg: true});
+          expect(fg.dx).toBe(bg.dx);
+          expect(fg.origin).toEqual(bg.origin);
+          expect(fg.scale).toBeGreaterThanOrEqual(bg.scale);
+          expect(fg.scale - bg.scale).toBeCloseTo(FG_EXTRA * (0.5 - 0.5 * Math.cos((Math.PI * k) / 10)), 9);
+          // Any point of the subject: the cut-out's copy is drawn where the photo's is, give or take its growth.
+          const at = (p: typeof bg, x: number): number => p.origin.x + p.scale * (x - p.origin.x) + p.dx;
+          expect(Math.abs(at(fg, 400) - at(bg, 400))).toBeLessThanOrEqual(FG_EXTRA * Math.abs(400 - fg.origin.x) + 1e-9);
+        }
+      }
     }
     // The soft push and its foreground: the 1.06 and 1.14 of a classic 2.5D move.
     expect(photoMotionAt('push', 1, undefined, undefined, {strength: 'soft', fg: true}).scale).toBeCloseTo(1.14, 9);

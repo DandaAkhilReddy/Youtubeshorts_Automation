@@ -2,7 +2,8 @@
 
 Run (numpy, scipy and Pillow), from the repository's root:
   python -I tools/cast/photo_clean.py [public/cast/photo]
-then remake the shoulders and the body from the cleaned bust:
+then trim the ragged tufts of fur from his head's outline, and remake the shoulders and the body from the cleaned bust:
+  python -I tools/cast/photo_tufts.py
   python -I tools/cast/photo_shoulders.py
 
 Over the board's white the doctor's cut-outs looked whole; over a photo three faults showed, and this fixes each:

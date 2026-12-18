@@ -691,8 +691,8 @@ describe('the photo design drawn', () => {
         const forearms = shown.filter((tag) => tag.includes(`arm-fore-${side}`) || tag.includes(`arm-point-${side}`));
         expect(forearms.length, `frame ${state.frame}`).toBe(1);
         expect(forearms[0], `frame ${state.frame}`).toContain(`arm-${arm.hand}-${side}.webp`);
-        // The upper sleeve for both hands up; on a point the cuff alone comes from his shoulder, no scrap of fleece under it.
-        expect(shown.some((tag) => tag.includes(`arm-upper-${side}`)), `frame ${state.frame}`).toBe(arm.hand === 'fore');
+        // The upper sleeve, for both hands up and on a point: it joins the cuff to his coat's shoulder.
+        expect(shown.some((tag) => tag.includes(`arm-upper-${side}`)), `frame ${state.frame}`).toBe(true);
       }
       expect(html.includes('plush-body.webp'), `frame ${state.frame}`).toBe(placePlush(state) !== null);
       expect(html).not.toMatch(/filter|blur|scale\(-|NaN|Infinity/);
@@ -1094,5 +1094,109 @@ describe('the photo doctor over a photo (tools/cast/photo_clean.py)', () => {
     expect(Math.abs(shadow.y - base.y)).toBeLessThan(12);
     expect(shadow.w).toBeGreaterThan(0.8 * PICTURE.doctor.w * state.doctor.scale);
     expect(shadow.h).toBeLessThan(shadow.w / 5);
+  });
+});
+
+describe('a pointing arm over a photo', () => {
+  /** A picture's alpha (0..1), decoded with ffmpeg, read at its nearest pixel. */
+  const alphaOf = (file: string): ((x: number, y: number) => number) => {
+    const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
+    const [w, h] = probe.split(',').map(Number) as [number, number];
+    const data = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], {maxBuffer: 64 << 20});
+    return (x, y) => {
+      const i = Math.floor(x);
+      const j = Math.floor(y);
+      return i < 0 || j < 0 || i >= w || j >= h ? 0 : data[4 * (j * w + i) + 3]! / 255;
+    };
+  };
+  const inverse = (m: Affine): Affine => {
+    const [a, b, c, d, e, f] = m;
+    const det = a * d - b * c;
+    return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+  };
+  const offset = (m: Affine, x: number, y: number): Affine => [m[0], m[1], m[2], m[3], m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+
+  it('is whole from the hand to the coat: nothing of the background shows between its sleeve and his shoulder', () => {
+    // Drawn as Cast.tsx draws it over a dark photo, from the pictures' own alpha: the body and the shoulders' pieces,
+    // the upper sleeve and the pointing forearm. Every point of the band along the arm, from the elbow to where it
+    // turns at the shoulder, has to be covered: a gap there is the photo seen between the sleeve and the coat.
+    const body = alphaOf('public/cast/photo/doctor-body.webp');
+    const pieces = {L: SHOULDER_PICTURES.L.pieces.map((_, i) => alphaOf(`public/cast/photo/shoulder-L-${i + 1}.webp`)), R: SHOULDER_PICTURES.R.pieces.map((_, i) => alphaOf(`public/cast/photo/shoulder-R-${i + 1}.webp`))};
+    const upper = {L: alphaOf('public/cast/photo/arm-upper-L.webp'), R: alphaOf('public/cast/photo/arm-upper-R.webp')};
+    const point = {L: alphaOf('public/cast/photo/arm-point-L.webp'), R: alphaOf('public/cast/photo/arm-point-R.webp')};
+    let seen = 0;
+    const gaps: string[] = [];
+    states.forEach((state, frame) => {
+      if (frame % 3 !== 0 || (state.doctor.handsUp ?? 0) > 0) return;
+      const placed = placeDoctor(state);
+      for (const side of ['L', 'R'] as const) {
+        const arm = placed.arms[side];
+        if (!arm || arm.hand !== 'point' || arm.amount < 0.98 || arm.opacity < 1) continue;
+        seen++;
+        const layers: Array<[Affine, (x: number, y: number) => number, boolean]> = [
+          [inverse(placed.m), body, true],
+          ...SHOULDER_PICTURES[side].pieces.map((piece, i) => [inverse(offset(placed.shoulders[side].pieces[i]!, piece.x, piece.y)), pieces[side][i]!, true] as [Affine, (x: number, y: number) => number, boolean]),
+          ...(arm.sleeve ? [[inverse(arm.upper), upper[side], false] as [Affine, (x: number, y: number) => number, boolean]] : []),
+          [inverse(arm.fore), point[side], false],
+        ];
+        const F = ARM.point;
+        const elbow = apply(arm.fore, {x: side === 'L' ? F.joint.x : F.w - F.joint.x, y: F.joint.y});
+        const joint = arm.joint;
+        const len = Math.hypot(elbow.x - joint.x, elbow.y - joint.y);
+        const across = {x: -(elbow.y - joint.y) / len, y: (elbow.x - joint.x) / len};
+        for (let t = 0; t <= 1.0001; t += 0.05) {
+          for (const off of [-3, 0, 3]) {
+            const p = {x: joint.x + (elbow.x - joint.x) * t + across.x * off, y: joint.y + (elbow.y - joint.y) * t + across.y * off};
+            let clear = 1;
+            for (const [inv, alpha] of layers) {
+              const q = apply(inv, p);
+              clear *= 1 - alpha(q.x, q.y);
+            }
+            if (1 - clear < 0.9) gaps.push(`frame ${frame} ${side} at ${t.toFixed(2)} ${off}: ${(1 - clear).toFixed(2)}`);
+          }
+        }
+      }
+    });
+    expect(seen).toBeGreaterThan(20);
+    expect(gaps.slice(0, 12)).toEqual([]);
+  });
+
+  it('has no ragged tuft of fur sticking out of his head: nothing a disc of 10 px cannot reach is bigger than a wisp', () => {
+    // tools/cast/photo_tufts.py: over a photo a spike at his ear's tip and along his jaw showed as a ragged tuft.
+    const W = PICTURE.doctor.w;
+    const ROWS = 430;
+    const R = 10;
+    const probe = execFileSync('ffmpeg', ['-v', 'error', '-i', 'public/cast/photo/doctor.webp', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], {maxBuffer: 64 << 20});
+    const solid = new Uint8Array(W * ROWS);
+    for (let i = 0; i < W * ROWS; i++) solid[i] = probe[4 * i + 3]! > 0.15 * 255 ? 1 : 0;
+    const disc: Array<[number, number]> = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dy * dy <= R * R) disc.push([dx, dy]);
+    // The opening: the pixels some disc that lies wholly in the silhouette covers (out of the picture counts as clear).
+    const eroded = new Uint8Array(W * ROWS);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < W; x++) eroded[y * W + x] = disc.every(([dx, dy]) => { const u = x + dx; const v = y + dy; return u >= 0 && u < W && v >= 0 && (v >= ROWS || solid[v * W + u] === 1); }) ? 1 : 0;
+    const opened = new Uint8Array(W * ROWS);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < W; x++) if (eroded[y * W + x]) for (const [dx, dy] of disc) { const u = x + dx; const v = y + dy; if (u >= 0 && u < W && v >= 0 && v < ROWS) opened[v * W + u] = 1; }
+    // What it leaves out, in connected parts: none as big as a tuft. His face (and the mouth patches' box) is as it was
+    // cut, and lies on its patches: what of it is narrow is his chin, not a tuft.
+    const [f0, f1, g0, g1] = PICTURE.doctor.face;
+    const inFace = (x: number, y: number): boolean => (y >= f0 && y < f1 && x >= g0 && x < g1) || (y >= MOUTH_PATCH.y && y < MOUTH_PATCH.y + MOUTH_PATCH.h && x >= MOUTH_PATCH.x && x < MOUTH_PATCH.x + MOUTH_PATCH.w);
+    const seen = new Uint8Array(W * ROWS);
+    const tufts: string[] = [];
+    for (let i = 0; i < W * ROWS; i++) {
+      if (!solid[i] || opened[i] || seen[i]) continue;
+      let area = 0;
+      let face = false;
+      const stack = [i];
+      seen[i] = 1;
+      while (stack.length > 0) {
+        const j = stack.pop()!;
+        area++;
+        const x = j % W;
+        if (inFace(x, Math.floor(j / W))) face = true;
+        for (const k of [j - W, j + W, x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1]) if (k >= 0 && k < W * ROWS && solid[k] && !opened[k] && !seen[k]) { seen[k] = 1; stack.push(k); }
+      }
+      if (area >= 40 && !face) tufts.push(`${i % W},${Math.floor(i / W)}: ${area} px`);
+    }
+    expect(tufts).toEqual([]);
   });
 });

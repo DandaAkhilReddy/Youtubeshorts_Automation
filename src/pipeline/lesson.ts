@@ -43,6 +43,7 @@ import {buildLessonMetadata, chapterListProblem} from '../youtube/metadata';
 import {brandFor, type Config} from './config';
 import {voicedNarrations} from './inspect';
 import {PATHS} from './paths';
+import {lessonWithClipFrames} from './photos';
 import {checkedStoryboard, loadStoryboard, sha256File} from './storyboardFile';
 import {lessonEpisode, loadLessons, type Lesson} from './topics';
 
@@ -407,7 +408,8 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
   if (loud.length > 0) throw new LessonCutError(loud);
   const lessons = loadLessons();
   const episodes = chapters.map((chapter) => lessonEpisode(lessons, chapter.storyboard.topicId));
-  const props = lessonProps(plan, sources, {lessonId, title: lesson.title, brand, episodes});
+  // Its chapters' clips measured, as a Short's are: a looping clip loops, a short one holds its last frame.
+  const props = lessonWithClipFrames(lessonProps(plan, sources, {lessonId, title: lesson.title, brand, episodes}));
   warnings.push(...carriedDifferently(plan, props, chapters, sources));
 
   if (options.frames && options.frames.length > 0) {
@@ -452,7 +454,7 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
     fs.writeFileSync(out.captions, srtText(lessonCues(plan, pauses)));
     captions = out.captions;
     // And a caption page burned into a chapter's board comes up with it.
-    drawn = lessonProps(plan, sources, {lessonId, title: lesson.title, brand, episodes, pauses});
+    drawn = lessonWithClipFrames(lessonProps(plan, sources, {lessonId, title: lesson.title, brand, episodes, pauses}));
   }
 
   stage('render');

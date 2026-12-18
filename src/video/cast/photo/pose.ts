@@ -4,7 +4,8 @@
  * (Cast.tsx), the reach the lane lint reads and the tests all come from here.
  *
  * The pictures (public/cast/photo) are photographs: the doctor a bust 597 x 748 px (doctor.webp), its bottom edge
- * fading out softly over its last 140 rows and its edges cleaned for photo backgrounds (tools/cast/photo_clean.py), with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
+ * fading out softly over its last 140 rows and its edges cleaned for photo backgrounds (tools/cast/photo_clean.py, then
+ * tools/cast/photo_tufts.py for the ragged tufts of fur at his ear and jaw), with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
  * tools/cast/mouths.py: four shapes at six openings each, lips pressed, the lower lip drawn in for f and v) and the blink
  * (eyes-blink.webp); his arms (arm-upper/fore/point-L.webp and -R.webp, tools/cast/photo_arms.py), a white lab-coat sleeve
  * and a macaque's forearm and hand cut from generated photographs of him, drawn behind the bust and turned at shoulder and elbow. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
@@ -38,7 +39,7 @@ export const PICTURE = {
     h: 748,
     ink: {x0: 3, x1: 594, y0: 5, y1: 713},
     outline: [
-      [5, 45, 191, 403], [45, 85, 151, 504], [85, 125, 80, 502], [125, 165, 78, 520], [165, 205, 71, 527], [205, 245, 50, 526], [245, 285, 75, 531],
+      [5, 45, 191, 403], [45, 85, 151, 504], [85, 125, 80, 502], [125, 165, 78, 520], [165, 205, 71, 527], [205, 245, 50, 526], [245, 285, 75, 514],
       [285, 325, 121, 493], [325, 365, 148, 466], [365, 405, 134, 431], [405, 445, 88, 484], [445, 485, 45, 544], [485, 525, 27, 571], [525, 565, 7, 586],
       [565, 605, 3, 589], [605, 645, 3, 593], [645, 685, 3, 594], [685, 713, 5, 592],
     ],
@@ -80,6 +81,10 @@ export const MOUTH_NAMES = Object.keys(MOUTH_PATCHES) as MouthPatch[];
  */
 export const ARM = ARM_PICTURES;
 type ArmPicture = {w: number; h: number; joint: Point; outline: Outline};
+/** The rows of a forearm picture (from its top, its elbow end) over which its sleeve fades in: from clear to whole, over
+ *  the upper sleeve drawn under it, so the straight cut at the elbow never shows as an edge. Both forearms' joints are
+ *  further down than the first (arm.gen.ts), so the elbow itself is covered by the upper sleeve and the forearm both. */
+export const ARM_SLEEVE_FADE = [2, 22] as const;
 /** The bust's row where its bottom edge starts to fade out: his arms are cut off above it, so nothing of a hanging
  *  arm shows through the fade. */
 export const ARM_CUT_ROW = 672;
@@ -147,8 +152,8 @@ export const POINT_SINK = 330;
 /**
  * How much shorter a pointing arm's upper arm is seen once it is out, in the bust's pixels: held a little toward the
  * viewer, its elbow comes in toward his middle, so the forearm's cuff comes out from behind the coat's side, on to his
- * shoulder, rather than floating beside his coat with a gap of background between them (the upper sleeve is behind
- * the coat on a point). It comes in only once the arm is whole (ARM_FADE), and the elbow stays past the coat's side.
+ * shoulder, rather than floating beside his coat with a gap of background between them (the upper sleeve, drawn under
+ * the cuff, fills what is left between them). It comes in only once the arm is whole (ARM_FADE), and the elbow stays past the coat's side.
  * More on the right: the lab coat's shoulder falls more steeply there (beside the badge), so the elbow comes in further
  * to be as far past the coat's side as on the left.
  */
@@ -363,7 +368,7 @@ function keepIn(m: Affine, ink: Outline, lane: CastState['lane'], ceiling: numbe
 /** How far a figure keeps inside its lane, in px: the engine's own margin. */
 const MARGIN = 4.5;
 
-/** An arm as drawn: its two pictures' placements, whether the upper sleeve shows (`sleeve`: for both hands up; on a point it would show only as a scrap of sleeve under the cuff, the rest behind the coat, so the cuff alone comes from his shoulder), the upper arm's angle and the elbow's bend, how far it is raised, its opacity (whole but for the few frames it comes out from behind his shoulder or goes back: ARM_FADE), its ink and the palm's middle. */
+/** An arm as drawn: its two pictures' placements, whether the upper sleeve shows (`sleeve`: always, on a point too: with the bust's edges cleaned for photos, the coat's shoulder no longer reaches the cuff, and without the upper sleeve under it a photo showed through between them), the upper arm's angle and the elbow's bend, how far it is raised, its opacity (whole but for the few frames it comes out from behind his shoulder or goes back: ARM_FADE), its ink and the palm's middle. */
 export type ArmPlacement = {upper: Affine; fore: Affine; hand: ArmHand; sleeve: boolean; angle: number; elbow: number; amount: number; opacity: number; ink: Box; palm: Point; joint: Point};
 /** Which forearm shows: the open hand (both hands up) or the one held out toward what he points at. */
 export type ArmHand = 'fore' | 'point';
@@ -508,11 +513,12 @@ function armPlace(m: Affine, side: Side, t: ArmTurn): ArmPlacement | null {
   const x = (pic: ArmPicture, v: number): number => (side === 'L' ? v : pic.w - v);
   const outline = (pic: ArmPicture): Outline => (side === 'L' ? pic.outline : pic.outline.map(([y0, y1, x0, x1]) => [y0, y1, pic.w - x1, pic.w - x0] as const));
   const upper = mul(m, mul(translate(S.x, S.y), mul(rotate(t.upper), translate(-x(U, U.joint.x), -U.joint.y))));
-  // (A pointing upper arm is seen shorter by its tuck: POINT_TUCK. Its sleeve is not drawn then.)
+  // (A pointing upper arm is seen shorter by its tuck: POINT_TUCK. Its sleeve is drawn all the same, under the forearm's
+  // cuff, so it joins the cuff to the coat's shoulder: tests/cast/photo.test.ts "is whole from the hand to the coat".)
   const elbow = apply(mul(translate(S.x, S.y), rotate(t.upper)), {x: 0, y: ARM.upper.length - t.tuck});
   const fore = mul(m, mul(translate(elbow.x, elbow.y), mul(rotate(t.upper + t.elbow), translate(-x(F, F.joint.x), -F.joint.y))));
   const ink = union(boxOfRect(upper, outline(U)), boxOfRect(fore, outline(F)));
-  return {upper, fore, hand: t.hand, sleeve: t.hand === 'fore', angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: t.opacity, ink, palm: apply(fore, {x: x(F, F.palm.x), y: F.palm.y}), joint: apply(m, S)};
+  return {upper, fore, hand: t.hand, sleeve: true, angle: t.upper, elbow: t.elbow, amount: t.amount, opacity: t.opacity, ink, palm: apply(fore, {x: x(F, F.palm.x), y: F.palm.y}), joint: apply(m, S)};
 }
 
 /** The part of a box above the floor's cut: his arms are drawn in a layer that ends 2 px above the floor (Cast.tsx). */

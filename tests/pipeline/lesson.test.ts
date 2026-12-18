@@ -12,6 +12,7 @@ import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it} from '
 import {readWavMono, writeWav} from '../../src/audio/pcm';
 import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import type {LessonProps} from '../../src/core/lesson';
+import {clipFrameAt} from '../../src/core/photo';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {LessonCutError, LessonTakeError, lessonPaths, produceLesson, type LessonReport, type LessonStages} from '../../src/pipeline/lesson';
 import {PATHS, ROOT} from '../../src/pipeline/paths';
@@ -445,6 +446,24 @@ describe('a lesson without a voice, or of other topics', () => {
     expect(handed.stills[0]![1]).toEqual([0, 120, result.plan.length.frames - 1]);
     expect(result.video).toBeNull();
     expect(fs.existsSync(lessonPaths(LESSON.id, 'preview').report)).toBe(false);
+  });
+
+  it.skipIf(!hasFfmpeg)('measures the clips its chapters play, so that a looping clip loops and a short one holds its last frame', async () => {
+    // The first chapter opens on a 1 s looping clip; the lesson draws it as its Short does.
+    const short = structuredClone(SHORTS[0]!);
+    short.scenes[0]!.photo = {src: 'loop.mp4', loop: true};
+    fs.writeFileSync(path.join(PATHS.shorts3, `${short.topicId}.json`), `${JSON.stringify(short, null, 2)}\n`);
+    const photos = path.join(PATHS.root, 'public', 'photos', short.topicId);
+    fs.mkdirSync(photos, {recursive: true});
+    const madeClip = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1080x1920:rate=30:duration=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(photos, 'loop.mp4')]);
+    expect(madeClip.status).toBe(0);
+    const {stages, handed} = stagesFor();
+    await made('silent', stages, {frames: [0, 45]});
+    const props = handed.stills[0]![0] as LessonProps;
+    const photo = props.chapters[0]!.video.scenes[0]!.photo!;
+    expect(photo).toMatchObject({video: true, loop: true, clipFrames: 30});
+    // Half a second past its end it is half a second in again, not asked for a frame it does not have.
+    expect(clipFrameAt(45, photo.clipFrames, photo.loop)).toBe(15);
   });
 });
 

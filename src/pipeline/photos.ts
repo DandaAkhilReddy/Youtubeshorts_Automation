@@ -13,6 +13,7 @@ import path from 'node:path';
 import {FFMPEG, FFPROBE} from '../audio/ffmpeg';
 import {FPS, HEIGHT, WIDTH} from '../core/constants';
 import {MAX_CLIP_UPSCALE, MAX_UPSCALE, MIN_CLIP_WIDTH, isClip, peakZoom, photoFileInfo, photoUpscale, scenePhotoOf, type PhotoFileInfo, type ScenePhoto} from '../core/photo';
+import type {LessonProps} from '../core/lesson';
 import type {RenderProps} from '../core/resolve';
 import type {AnyStoryboard} from '../core/storyboard';
 import {estimateTiming} from '../core/timing';
@@ -107,6 +108,15 @@ export function withClipFrames(props: RenderProps, publicDir: string = path.join
     return info.ok ? {...photo, clipFrames: info.frames} : photo;
   };
   return {...props, scenes: props.scenes.map((scene) => (scene.photo ? {...scene, photo: measured(scene.photo)} : scene))};
+}
+
+/**
+ * A lesson's props with the length of every clip its chapters play (`withClipFrames` for each chapter's Short): a
+ * lesson draws its chapters' photos as their Shorts do, so a looping clip loops and a short one holds its last frame.
+ */
+export function lessonWithClipFrames(props: LessonProps, publicDir: string = path.join(PATHS.root, 'public')): LessonProps {
+  if (!props.chapters.some((chapter) => chapter.video.scenes.some((scene) => scene.photo?.video))) return props;
+  return {...props, chapters: props.chapters.map((chapter) => ({...chapter, video: withClipFrames(chapter.video, publicDir)}))};
 }
 
 /**

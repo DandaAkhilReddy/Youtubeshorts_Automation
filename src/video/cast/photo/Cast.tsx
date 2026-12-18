@@ -16,8 +16,13 @@ import React from 'react';
 import {Img, staticFile} from 'remotion';
 import {theme} from '../../theme';
 import type {CastState} from '../types';
-import {ARM, ARM_CUT_ROW, BLINK_PATCH, apply, MOUTH_NAMES, MOUTH_PATCH, PICTURE, placeDoctor, placePlush, SHOULDER_PICTURES, type Affine} from './pose';
+import {ARM, ARM_CUT_ROW, ARM_SLEEVE_FADE, BLINK_PATCH, apply, MOUTH_NAMES, MOUTH_PATCH, PICTURE, placeDoctor, placePlush, SHOULDER_PICTURES, type Affine} from './pose';
 
+/**
+ * The forearm's sleeve is cut straight across at the elbow: it fades in over its first rows (past its joint), so it
+ * runs on into the upper sleeve drawn under it rather than ending in a hard edge. A gradient mask, never a blur.
+ */
+const SLEEVE_END: React.CSSProperties = {maskImage: `linear-gradient(to bottom, transparent ${ARM_SLEEVE_FADE[0]}px, black ${ARM_SLEEVE_FADE[1]}px)`, WebkitMaskImage: `linear-gradient(to bottom, transparent ${ARM_SLEEVE_FADE[0]}px, black ${ARM_SLEEVE_FADE[1]}px)`};
 const css = (m: Affine): string => `matrix(${m.map((v) => Number(v.toFixed(5))).join(',')})`;
 const at = (m: Affine, opacity: number): React.CSSProperties => ({position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: css(m), opacity});
 /** m, then moved by (x, y) in its own pixels: a patch's place on its picture. */
@@ -73,7 +78,7 @@ export const PhotoCast: React.FC<{state: CastState}> = ({state}) => {
               <Img src={staticFile(`cast/photo/arm-upper-${side}.webp`)} width={ARM.upper.w} height={ARM.upper.h} style={{...at(arm.upper, arm.sleeve ? 1 : 0), width: ARM.upper.w, height: ARM.upper.h}} />
               {/* Both forearms are in the page, so either has loaded when it shows; only the one the arm asks for does. */}
               {(['fore', 'point'] as const).map((hand) => (
-                <Img key={hand} src={staticFile(`cast/photo/arm-${hand}-${side}.webp`)} width={ARM[hand].w} height={ARM[hand].h} style={{...at(arm.fore, hand === arm.hand ? 1 : 0), width: ARM[hand].w, height: ARM[hand].h}} />
+                <Img key={hand} src={staticFile(`cast/photo/arm-${hand}-${side}.webp`)} width={ARM[hand].w} height={ARM[hand].h} style={{...at(arm.fore, hand === arm.hand ? 1 : 0), width: ARM[hand].w, height: ARM[hand].h, ...SLEEVE_END}} />
               ))}
             </div>
           ) : null;
