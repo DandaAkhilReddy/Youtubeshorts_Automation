@@ -20,13 +20,13 @@ import path from 'node:path';
 import {applyTempo, placeVoice} from '../audio/assemble';
 import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
 import {writeWav} from '../audio/pcm';
-import {SPLICE_QUIET_DB, SPLICE_REACH_S, peakAround, voicePauses, voiceTrackProblem} from '../audio/quiet';
+import {SPLICE_QUIET_DB, SPLICE_REACH_S, peakAround, spliceSilentPoint, voicePauses, voiceTrackProblem} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
 import type {TemplateId} from '../core/brand';
 import {FPS, SAMPLE_RATE} from '../core/constants';
 import {FORMATS} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
-import {chapterMarks, chapterSplices, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource, type LessonPlan, type LessonProps} from '../core/lesson';
+import {chapterMarks, chapterSplices, lessonCues, lessonPlacements, lessonProps, moveCuts, planLesson, spliceWindow, type ChapterSource, type ChapterSplice, type LessonPlan, type LessonProps} from '../core/lesson';
 import {resolveStoryboard} from '../core/resolve';
 import {srtText} from '../core/srt';
 import type {AnyStoryboard, StoryboardV2} from '../core/storyboard';
@@ -106,9 +106,11 @@ export type LessonReportChapter = {
   take: {key: string; folder: string; characters: number; voiceTempo?: number; endingTempo?: number; tempo: number; approximate: boolean} | null;
   /**
    * Where it cuts its take and joins it to something else than the take has there (`chapterSplices`), in seconds of
-   * the take, with the loudest the take is within 20 ms of each, which is never above -50 dBFS. None in a preview.
+   * the take, with the loudest the take is within 20 ms of each, which is never above -50 dBFS. A cut its Short's plan
+   * puts where the take still sounds is moved into the silence of the same pause (`placeSplices`): `moved` says where
+   * the plan had it and how loud the take is there. None in a preview.
    */
-  splices: Array<{take: number; why: string; peakDb: number}>;
+  splices: Array<{take: number; why: string; peakDb: number; moved?: {from: number; peakDb: number}}>;
 };
 
 /** What a run records next to its lesson as report.json. */
@@ -342,6 +344,75 @@ function carriedDifferently(plan: LessonPlan, props: LessonProps, chapters: read
   return notes;
 }
 
+/** A splice of a chapter as the lesson makes it: where, why, how loud the take is round it, and where its Short's plan had it when it was moved. */
+type PlacedSplice = ChapterSplice & {peakDb: number; moved?: {from: number; peakDb: number}};
+
+/**
+ * Where a lesson cuts each chapter's take, silent at every splice, or a refusal naming each splice that cannot be.
+ *
+ * A splice is where its Short's plan cuts the take (`chapterSplices`), when the take is silent there: nothing over
+ * `SPLICE_QUIET_DB` within `SPLICE_REACH_S` either side. Where it is not, the cut is moved within the pause it is in,
+ * from the start of the last word before it to the start of the first word after it (`spliceWindow`), to the middle
+ * of the take's last silent stretch there (`spliceSilentPoint`). The plan's own cuts sit between the words as the
+ * alignment places them, and the alignment lags the voice at a pause, so that a plan's cut can fall on the start of
+ * the next word while the pause before it is silent. A cut its Short's plan has (between two scenes) is moved in that
+ * plan (`moveCuts`): every word, cue and scene keeps its place against its audio, and the lesson is planned again from
+ * it, so the captions and the picture follow the cut. A chapter's end in the pause after its last scene is moved in
+ * the lesson's plan, which shortens the stretch of take laid there and moves nothing else. Only a pause with no
+ * silence at all in it refuses the lesson (`LessonCutError`).
+ */
+function placeSplices(sources: ChapterSource[], takes: ReadonlyArray<ChapterTake | null>): {sources: ChapterSource[]; plan: LessonPlan; splices: PlacedSplice[][]} {
+  let plan = planLesson(sources);
+  const problems: string[] = [];
+  const moves = plan.chapters.map((chapter, index) => {
+    const take = takes[index];
+    if (!take) return [];
+    return chapterSplices(chapter, sources[index]!).flatMap((splice, at) => {
+      const peakDb = peakAround(take.samples, splice.take);
+      if (peakDb <= SPLICE_QUIET_DB) return [];
+      const window = spliceWindow(sources[index]!, splice);
+      const point = spliceSilentPoint(take.samples, window.from, window.to);
+      if (point === null) {
+        problems.push(
+          `chapter ${index + 1} (${chapter.topicId}), ${splice.why}: its take is at ${peakDb.toFixed(0)} dBFS within ${SPLICE_REACH_S * 1000} ms of ${splice.take.toFixed(2)} s, ` +
+            `and nowhere in the pause round it, from ${window.from.toFixed(2)} s (the start of the last word before it) to ${window.to.toFixed(2)} s (the first word after it), is it silent.`,
+        );
+        return [];
+      }
+      return [{at, boundary: splice.boundary, from: splice.take, take: point, peakDb}];
+    });
+  });
+  if (problems.length > 0) throw new LessonCutError(problems);
+  // The cuts of the Shorts' own plans first, and the lesson planned again from them; then the ends of chapters in it.
+  const moved = sources.map((source, index) => moveCuts(source, moves[index]!.flatMap((move) => (move.boundary !== null ? [{boundary: move.boundary, take: move.take}] : []))));
+  if (moves.some((list) => list.length > 0)) {
+    plan = planLesson(moved);
+    plan = {
+      ...plan,
+      chapters: plan.chapters.map((chapter, index) => {
+        const end = moves[index]!.find((move) => move.boundary === null);
+        if (end === undefined) return chapter;
+        const placements = chapter.placements.map((placement, at) => (at === chapter.placements.length - 1 ? {...placement, sourceEnd: Math.min(placement.sourceEnd, end.take)} : placement));
+        return {...chapter, placements};
+      }),
+    };
+  }
+  const splices = plan.chapters.map((chapter, index) => {
+    const take = takes[index];
+    if (!take) return [];
+    return chapterSplices(chapter, moved[index]!).map((splice, at): PlacedSplice => {
+      const move = moves[index]!.find((each) => each.at === at);
+      return {...splice, peakDb: peakAround(take.samples, splice.take), ...(move ? {moved: {from: move.from, peakDb: move.peakDb}} : {})};
+    });
+  });
+  // Held to the rule once more as the lesson will play them: a moved cut is silent where it went.
+  const loud = splices.flatMap((list, index) =>
+    list.filter((splice) => splice.peakDb > SPLICE_QUIET_DB).map((splice) => `chapter ${index + 1} (${plan.chapters[index]!.topicId}), ${splice.why}: its take is at ${splice.peakDb.toFixed(0)} dBFS within ${SPLICE_REACH_S * 1000} ms of ${splice.take.toFixed(2)} s.`),
+  );
+  if (loud.length > 0) throw new LessonCutError(loud);
+  return {sources: moved, plan, splices};
+}
+
 export async function produceLesson(options: LessonOptions, stages: Partial<LessonStages> = {}): Promise<LessonResult> {
   const run: LessonStages = {checkMusic, mixTrack, renderLesson, renderLessonStills, muxShort, verifyShort, ...stages};
   const stage = (name: string): void => options.onStage?.(name);
@@ -395,17 +466,17 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
       source: {storyboard: chapter.storyboard, timing: fitted.timing, plan: fitted.timeline},
     });
   }
-  const sources: ChapterSource[] = chapters.map((chapter, index) => takes[index]?.source ?? {storyboard: chapter.storyboard, ...estimateTake(chapter.storyboard, language, narrationPacing(config, chapter.storyboard, language))});
-  const plan = planLesson(sources);
-  // Every place a chapter joins its take to something else than the take has there is silent in the take, or nothing is made.
-  const splices = plan.chapters.map((chapter, index) => {
-    const take = takes[index];
-    return take ? chapterSplices(chapter, take.source).map((splice) => ({...splice, peakDb: peakAround(take.samples, splice.take)})) : [];
-  });
-  const loud = splices.flatMap((list, index) =>
-    list.filter((splice) => splice.peakDb > SPLICE_QUIET_DB).map((splice) => `chapter ${index + 1} (${plan.chapters[index]!.topicId}), ${splice.why}: its take is at ${splice.peakDb.toFixed(0)} dBFS within ${SPLICE_REACH_S * 1000} ms of ${splice.take.toFixed(2)} s.`),
+  // Every place a chapter joins its take to something else than the take has there is silent in the take, the cut
+  // moved into the silence of its pause where its Short's plan put it on a sound, or nothing is made.
+  const {sources, plan, splices} = placeSplices(
+    chapters.map((chapter, index) => takes[index]?.source ?? {storyboard: chapter.storyboard, ...estimateTake(chapter.storyboard, language, narrationPacing(config, chapter.storyboard, language))}),
+    takes,
   );
-  if (loud.length > 0) throw new LessonCutError(loud);
+  for (const [index, list] of splices.entries()) {
+    for (const splice of list) {
+      if (splice.moved) warnings.push(`${plan.chapters[index]!.topicId}: the cut ${splice.why} is at ${splice.take.toFixed(2)} s of its take, not at ${splice.moved.from.toFixed(2)} s as its Short's plan has it, where the take is at ${splice.moved.peakDb.toFixed(0)} dBFS.`);
+    }
+  }
   const lessons = loadLessons();
   const episodes = chapters.map((chapter) => lessonEpisode(lessons, chapter.storyboard.topicId));
   // Its chapters' clips measured, as a Short's are: a looping clip loops, a short one holds its last frame.
@@ -517,7 +588,12 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
         kept: chapter.kept,
         dropped: chapter.dropped,
         take: take ? {key: take.key, folder: take.folder, characters: take.characters, ...(take.voiceTempo !== 1 ? {voiceTempo: take.voiceTempo} : {}), ...(take.endingTempo !== undefined ? {endingTempo: take.endingTempo} : {}), tempo: take.tempo, approximate: take.approximate} : null,
-        splices: splices[index]!.map((splice) => ({take: Number(splice.take.toFixed(3)), why: splice.why, peakDb: Number(splice.peakDb.toFixed(1))})),
+        splices: splices[index]!.map((splice) => ({
+          take: Number(splice.take.toFixed(3)),
+          why: splice.why,
+          peakDb: Number(splice.peakDb.toFixed(1)),
+          ...(splice.moved ? {moved: {from: Number(splice.moved.from.toFixed(3)), peakDb: Number(splice.moved.peakDb.toFixed(1))}} : {}),
+        })),
       };
     }),
     verify,

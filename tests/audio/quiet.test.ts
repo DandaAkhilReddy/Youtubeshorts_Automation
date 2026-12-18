@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {rmsDb} from '../../src/audio/pcm';
-import {SPLICE_QUIET_DB, findCuts, peakAround, quietRuns, silentStretches, voicePauses} from '../../src/audio/quiet';
+import {SPLICE_QUIET_DB, SPLICE_REACH_S, findCuts, peakAround, quietRuns, silentStretches, spliceSilentPoint, voicePauses} from '../../src/audio/quiet';
 import {SAMPLE_RATE} from '../../src/core/constants';
 
 const at = (seconds: number): number => Math.round(seconds * SAMPLE_RATE);
@@ -176,5 +176,44 @@ describe('voicePauses', () => {
 
   it('is the whole track when nobody speaks in it', () => {
     expect(voicePauses(take(2, []))).toEqual([{start: 0, end: 2, peakDb: -Infinity}]);
+  });
+});
+
+describe('spliceSilentPoint', () => {
+  it('moves a cut that falls on sound into the silence of the pause before it, at its middle', () => {
+    // A word ends at 1.0 s, the pause is silent to 1.3 s, and the next word is heard from 1.3 s: a cut at 1.35 s,
+    // where an alignment that lags the voice would put it, is on the next word.
+    const samples = take(3, [[0, 1], [1.3, 3]]);
+    expect(peakAround(samples, 1.35)).toBeGreaterThan(SPLICE_QUIET_DB);
+    const point = spliceSilentPoint(samples, 0.8, 1.4)!;
+    expect(point).not.toBeNull();
+    expect(point).toBeCloseTo(1.15, 2);
+    expect(peakAround(samples, point)).toBeLessThanOrEqual(SPLICE_QUIET_DB);
+    // To the sample.
+    expect(Math.abs(point * SAMPLE_RATE - Math.round(point * SAMPLE_RATE))).toBeLessThan(1e-6);
+  });
+
+  it('is null when nothing between the two times is silent: a pause the voice runs on through', () => {
+    const samples = take(3, [[0, 3]]);
+    expect(spliceSilentPoint(samples, 0.8, 1.4)).toBeNull();
+    // A silence too short to be out of reach of both sounds is not one either.
+    expect(spliceSilentPoint(take(3, [[0, 1], [1 + SPLICE_REACH_S, 3]]), 0.8, 1.4)).toBeNull();
+  });
+
+  it('never cuts into a word: it takes the pause before the next word, not a gap inside the word before it', () => {
+    // The last word has a closure of 60 ms in it (from 0.6 s), longer than the pause the cut is in reach of; the pause
+    // before the next word, from 1.0 to 1.2 s, is the last silence before it, and the cut goes there.
+    const samples = take(3, [[0, 0.6], [0.66, 1], [1.2, 3]]);
+    expect(silentStretches(samples, 0.4, 1.25)).toHaveLength(2);
+    const point = spliceSilentPoint(samples, 0.4, 1.25)!;
+    expect(point).toBeGreaterThan(1 + SPLICE_REACH_S);
+    expect(point).toBeLessThan(1.2 - SPLICE_REACH_S);
+  });
+
+  it('is the same point for the same samples and range, every time', () => {
+    const samples = take(3, [[0, 1], [1.3, 3]], 0.001);
+    const points = Array.from({length: 3}, () => spliceSilentPoint(samples, 0.8, 1.4));
+    expect(new Set(points).size).toBe(1);
+    expect(points[0]).not.toBeNull();
   });
 });

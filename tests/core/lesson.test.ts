@@ -9,7 +9,7 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS, videoLength} from '../../src/core/format';
-import {CARD_FRAMES, CHAPTER_TAIL_S, LessonTooLongError, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, planLesson, type ChapterSource} from '../../src/core/lesson';
+import {CARD_FRAMES, CHAPTER_TAIL_S, LessonTooLongError, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, moveCuts, planLesson, spliceWindow, type ChapterSource} from '../../src/core/lesson';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {sectionsOf} from '../../src/core/sections';
 import {SCENE_ROLES, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
@@ -229,6 +229,8 @@ describe('planning a lesson', () => {
     expect(splices[0]![0]!.take).toBe(sources[0]!.plan.placements[recap(MCP)]!.sourceEnd);
     const ask = MCP.scenes.findIndex((scene) => scene.role === 'subscribe');
     expect(splices[2]!.map((splice) => splice.take)).toEqual([sources[2]!.plan.placements[ask - 1]!.sourceEnd, sources[2]!.plan.placements[ask + 1]!.sourceStart]);
+    // And which cut of its Short's own plan each is: the one before the line, and the one after it.
+    expect(splices[2]!.map((splice) => splice.boundary)).toEqual([ask, ask + 1]);
     // A Short played whole has none: its own first and last cuts are its Short's.
     expect(chapterSplices(planLesson([source(MCP)]).chapters[0]!, source(MCP))).toEqual([]);
     // A take that goes on past the end of its chapter is cut there, which is a splice too.
@@ -237,7 +239,7 @@ describe('planning a lesson', () => {
     long.plan = {placements: long.plan.placements.map((placement, index) => (index === close ? {...placement, sourceEnd: placement.sourceEnd + 5} : placement))};
     const [chapter] = planLesson([long]).chapters;
     const cut = chapterSplices(chapter!, long);
-    expect(cut).toEqual([{take: chapter!.placements.at(-1)!.sourceEnd, why: 'where the chapter ends while its take goes on'}]);
+    expect(cut).toEqual([{take: chapter!.placements.at(-1)!.sourceEnd, why: 'where the chapter ends while its take goes on', boundary: null}]);
     expect(cut[0]!.take).toBeLessThan(long.plan.placements[close]!.sourceEnd);
   });
 
@@ -337,5 +339,90 @@ describe('what a lesson is drawn from', () => {
       const card = chapter.card!;
       expect(cues.filter((cue) => cue.end > card.from / FPS + 1e-9 && cue.start < (card.from + card.durationInFrames) / FPS)).toEqual([]);
     }
+  });
+});
+
+describe('moving a cut of a Short into the silence of its pause', () => {
+  const MCP_SOURCE = source(MCP);
+  const ask = MCP.scenes.findIndex((scene) => scene.role === 'subscribe');
+  const own = MCP_SOURCE.plan.placements;
+  /** Where in the take a time of scene `index` is said, by the plan given. */
+  const inTake = (plan: ChapterSource['plan'], index: number, seconds: number): number => plan.placements[index]!.sourceStart + (seconds - plan.placements[index]!.timelineStart);
+
+  it('looks for silence from the start of the last word before the cut to the start of the first word after it', () => {
+    const [chapter] = planLesson([MCP_SOURCE, source({...MCP, topicId: 'again'})]).chapters.slice(1);
+    const [before, after] = chapterSplices(chapter!, MCP_SOURCE);
+    const lastWord = MCP_SOURCE.timing.scenes[ask - 1]!.words.at(-1)!;
+    const window = spliceWindow(MCP_SOURCE, before!);
+    expect(window.from).toBeCloseTo(inTake(MCP_SOURCE.plan, ask - 1, lastWord.start), 9);
+    expect(window.to).toBeCloseTo(inTake(MCP_SOURCE.plan, ask, MCP_SOURCE.timing.scenes[ask]!.start), 9);
+    expect(window.from).toBeLessThanOrEqual(before!.take);
+    expect(window.to).toBeGreaterThanOrEqual(before!.take);
+    // Never past the first word after it: the cut after the line never reaches into the scene the chapter keeps.
+    const next = spliceWindow(MCP_SOURCE, after!);
+    expect(next.to).toBeCloseTo(inTake(MCP_SOURCE.plan, ask + 1, MCP_SOURCE.timing.scenes[ask + 1]!.start), 9);
+    expect(next.from).toBeGreaterThanOrEqual(window.to);
+  });
+
+  it('moves only that cut: every word keeps its place against its audio, and the chapter closes up round it', () => {
+    const early = own[ask]!.sourceStart - 0.1;
+    const later = own[ask + 1]!.sourceStart - 0.15;
+    const moved = moveCuts(MCP_SOURCE, [
+      {boundary: ask, take: early},
+      {boundary: ask + 1, take: later},
+    ]);
+    expect(moved.plan.placements[ask - 1]!.sourceEnd).toBe(early);
+    expect(moved.plan.placements[ask]!.sourceStart).toBe(early);
+    expect(moved.plan.placements[ask + 1]!.sourceStart).toBe(later);
+    // The Short's timeline is the same but for that cut: each scene's words are said where they were, from the same audio.
+    MCP_SOURCE.timing.scenes.forEach((scene, index) => {
+      const now = moved.timing.scenes[index]!;
+      scene.words.forEach((word, at) => {
+        const was = inTake(MCP_SOURCE.plan, index, word.start);
+        if (was > moved.plan.placements[index]!.sourceEnd || was < moved.plan.placements[index]!.sourceStart) return;
+        expect(now.words[at]!.start).toBeCloseTo(word.start, 9);
+        expect(inTake(moved.plan, index, now.words[at]!.start)).toBeCloseTo(was, 9);
+      });
+    });
+    // A chapter that leaves the line out plays everything after it from the same audio as before, moved up by what the
+    // line's stretch is now: the two cuts' moves apart.
+    const plan = (from: ChapterSource) => planLesson([source(MCP), from]).chapters[1]!;
+    const before = plan(MCP_SOURCE);
+    const after = plan(moved);
+    const shift = -0.1 - -0.15;
+    after.timing.scenes.forEach((scene, index) => {
+      if (index < ask) return;
+      expect(scene.start).toBeCloseTo(before.timing.scenes[index]!.start + shift, 9);
+      scene.words.forEach((word, at) => {
+        const old = before.timing.scenes[index]!.words[at]!;
+        expect(word.start).toBeCloseTo(old.start + shift, 9);
+        // And the audio under it is the same: its placement moved with it.
+        const placement = after.placements[index]!;
+        const was = before.placements[index]!;
+        expect(placement.sourceStart + (word.start - placement.timelineStart)).toBeCloseTo(was.sourceStart + (old.start - was.timelineStart), 9);
+      });
+    });
+    // The stretches of take meet with no gap and no overlap where the line was left out.
+    const end = after.placements[ask - 1]!;
+    expect(end.timelineStart + (end.sourceEnd - end.sourceStart)).toBeCloseTo(after.placements[ask]!.timelineStart, 9);
+    expect(end.sourceEnd).toBe(early);
+    expect(after.placements[ask]!.sourceStart).toBe(later);
+  });
+
+  it('holds a time of a scene to its stretch of take, and moves no cut it is not asked to', () => {
+    const lastWord = MCP_SOURCE.timing.scenes[ask - 1]!.words.at(-1)!;
+    const into = inTake(MCP_SOURCE.plan, ask - 1, lastWord.start) + 0.01;
+    const moved = moveCuts(MCP_SOURCE, [{boundary: ask, take: into}]);
+    const scene = moved.timing.scenes[ask - 1]!;
+    const placement = moved.plan.placements[ask - 1]!;
+    const end = placement.timelineStart + (placement.sourceEnd - placement.sourceStart);
+    expect(scene.end).toBeCloseTo(end, 9);
+    expect(scene.words.at(-1)!.end).toBeCloseTo(end, 9);
+    expect(scene.words.at(-1)!.start).toBe(lastWord.start);
+    expect(moved.plan.placements.filter((each, index) => each !== own[index] && JSON.stringify(each) !== JSON.stringify(own[index]))).toHaveLength(2);
+    expect(moveCuts(MCP_SOURCE, [])).toBe(MCP_SOURCE);
+    // Same moves, same result.
+    expect(JSON.stringify(moveCuts(MCP_SOURCE, [{boundary: ask, take: into}]))).toBe(JSON.stringify(moved));
+    expect(() => moveCuts(MCP_SOURCE, [{boundary: ask, take: own[ask - 1]!.sourceStart - 1}])).toThrow(/cannot move/);
   });
 });

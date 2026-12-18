@@ -203,6 +203,12 @@ export type ChapterSplice = {
   take: number;
   /** What the cut is for: the scenes left out there, or the end of the chapter. */
   why: string;
+  /**
+   * Which cut of its Short's own plan it is: the one between scene `boundary - 1` and scene `boundary`, where the
+   * plan ends the one stretch of take and starts the next. Null for a cut in the pause after a chapter's last scene,
+   * where the chapter ends while its take goes on, which its Short's plan has no cut at.
+   */
+  boundary: number | null;
 };
 
 /**
@@ -222,15 +228,87 @@ export function chapterSplices(chapter: PlannedChapter, source: ChapterSource): 
     const before = at === 0 ? -1 : kept[at - 1]!;
     if (scene - before <= 1) return;
     // Scenes left out before this one: the take is cut after the scene before them, and again where this one starts.
-    if (at > 0) splices.push({take: chapter.placements[at - 1]!.sourceEnd, why: leftOut(before + 1, scene)});
-    splices.push({take: placement.sourceStart, why: leftOut(before + 1, scene)});
+    if (at > 0) splices.push({take: chapter.placements[at - 1]!.sourceEnd, why: leftOut(before + 1, scene), boundary: before + 1});
+    splices.push({take: placement.sourceStart, why: leftOut(before + 1, scene), boundary: scene});
   });
   const last = chapter.placements.length - 1;
   const scene = kept[last]!;
   const placement = chapter.placements[last]!;
-  if (scene < own.length - 1) splices.push({take: placement.sourceEnd, why: leftOut(scene + 1, own.length)});
-  else if (placement.sourceEnd < own[scene]!.sourceEnd - 1e-9) splices.push({take: placement.sourceEnd, why: 'where the chapter ends while its take goes on'});
+  // Its own cut after the scene, unless the chapter ends before it: then the chapter's end is the cut.
+  const whole = Math.abs(placement.sourceEnd - own[scene]!.sourceEnd) <= 1e-9;
+  if (scene < own.length - 1) splices.push({take: placement.sourceEnd, why: leftOut(scene + 1, own.length), boundary: whole ? scene + 1 : null});
+  else if (!whole && placement.sourceEnd < own[scene]!.sourceEnd) splices.push({take: placement.sourceEnd, why: 'where the chapter ends while its take goes on', boundary: null});
   return splices;
+}
+
+/**
+ * Where a splice may be moved to in its take, in seconds of the take as its plan laid it out: the pause it is in,
+ * from the start of the last word before it to the start of the first word after it, as its Short's timing has them
+ * (the take's alignment), and for a chapter that ends while its take goes on, from the start of its last word to where
+ * it ends now. Always holds the splice where it is.
+ *
+ * From the start of the last word, not its end, because the alignment lags the voice at a pause: it can put the last
+ * word of a scene after it was said, over the pause that follows, and the next scene's first word a little after it
+ * starts (src/tts/played.ts `PAUSE_SEARCH_S`). In the English take of mcp-call-network as played, "chips" is aligned
+ * to end at 52.95 s and "If" to start at 53.03 s, but the voice falls silent at 52.67 s and says "If" from about
+ * 52.97 s: the gap the alignment leaves is the start of "If", and so is the cut its Short's plan makes in it. Never past
+ * the start of the first word after it.
+ */
+export function spliceWindow(source: ChapterSource, splice: ChapterSplice): {from: number; to: number} {
+  const {placements} = source.plan;
+  const scenes = source.timing.scenes;
+  /** A time of the Short's timeline in its take, by the stretch of take scene `index` is said in. */
+  const inTake = (index: number, seconds: number): number => placements[index]!.sourceStart + (seconds - placements[index]!.timelineStart);
+  const before =
+    splice.boundary !== null
+      ? splice.boundary - 1
+      : Math.max(
+          0,
+          placements.findIndex((placement) => placement.sourceStart <= splice.take && splice.take <= placement.sourceEnd + 1e-9),
+        );
+  const scene = scenes[before]!;
+  const lastWord = scene.words.at(-1);
+  const from = inTake(before, Math.max(scene.start, lastWord?.start ?? scene.start));
+  const to = splice.boundary !== null && splice.boundary < scenes.length ? inTake(splice.boundary, scenes[splice.boundary]!.start) : splice.take;
+  return {from: Math.min(from, splice.take), to: Math.max(to, splice.take)};
+}
+
+/**
+ * A Short's plan with some of its own cuts moved (`boundary` as `ChapterSplice` names one, to `take`, in seconds of
+ * the take), and its timing with them. Moving the cut between scenes `k - 1` and `k` ends the stretch of take of the
+ * one and starts the other's there, and moves where the other's starts on the timeline by as much, so that every word,
+ * cue and scene keeps its place against the audio it is said in: nothing on the timeline moves but that cut. A time of
+ * either scene that falls outside its stretch now is held to its edge, as `takeToTimeline` holds it.
+ */
+export function moveCuts(source: ChapterSource, moves: ReadonlyArray<{boundary: number; take: number}>): ChapterSource {
+  if (moves.length === 0) return source;
+  const placements = source.plan.placements.map((placement) => ({...placement}));
+  const touched = new Set<number>();
+  for (const {boundary, take} of moves) {
+    const before = placements[boundary - 1];
+    const after = placements[boundary];
+    if (!before || !after) throw new Error(`A Short of ${placements.length} scenes has no cut before scene ${boundary}`);
+    if (take < before.sourceStart || take > after.sourceEnd) throw new Error(`The cut before scene ${boundary} cannot move to ${take.toFixed(3)} s, outside the stretches of take of the scenes either side of it`);
+    const by = take - after.sourceStart;
+    before.sourceEnd = take;
+    after.sourceStart = take;
+    after.timelineStart += by;
+    touched.add(boundary - 1).add(boundary);
+  }
+  const scenes = source.timing.scenes.map((scene, index) => {
+    if (!touched.has(index)) return scene;
+    const placement = placements[index]!;
+    const from = placement.timelineStart;
+    const to = placement.timelineStart + (placement.sourceEnd - placement.sourceStart);
+    const held = (seconds: number): number => Math.min(Math.max(seconds, from), to);
+    return {
+      start: held(scene.start),
+      end: held(scene.end),
+      cueTimes: Object.fromEntries(Object.entries(scene.cueTimes).map(([id, seconds]) => [id, held(seconds)])),
+      words: scene.words.map((word) => ({...word, start: held(word.start), end: Math.max(held(word.start), held(word.end))})),
+    };
+  });
+  return {...source, timing: {...source.timing, scenes}, plan: {...source.plan, placements}};
 }
 
 /** Where a chapter's stretches of take go in the whole lesson: its own placements, moved to its first frame. */

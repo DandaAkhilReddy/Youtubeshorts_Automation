@@ -88,9 +88,11 @@ function stagesFor(): {stages: LessonStages; calls: string[]; handed: {mix: unkn
  * Leave in the take cache what a produce run of a Short leaves there: its narration, said at `cps` characters a
  * second with a pause between scenes, as a tone while it speaks, with its alignment and the request it was made for.
  * `words` records the take as made for other words; `runOn` names a scene whose voice runs on into the next one,
- * through the pause the alignment still has between them.
+ * through the pause the alignment still has between them. `lags` names a scene after which the alignment lags the
+ * voice, as ElevenLabs' does at a pause: the scene is silent for its last `seconds` as aligned, and the next one is
+ * heard from where the scene's last letter ends as aligned, through the whole pause the alignment has before it.
  */
-function record(short: StoryboardV2, cps: number, {words, runOn}: {words?: string; runOn?: string} = {}): string {
+function record(short: StoryboardV2, cps: number, {words, runOn, lags}: {words?: string; runOn?: string; lags?: {scene: string; seconds: number}} = {}): string {
   const config = project.config;
   const script = buildNarrationScript(short, 'en');
   const request = narrationRequest(script.text, 'en', storyboardNarrator(config, short, 'en'), config);
@@ -107,8 +109,17 @@ function record(short: StoryboardV2, cps: number, {words, runOn}: {words?: strin
   const track = new Float32Array(Math.round((clock + 0.4) * SAMPLE_RATE));
   script.scenes.forEach((scene, index) => {
     const next = script.scenes[index + 1];
-    const until = short.scenes[index]!.id === runOn && next ? starts[next.start]! : ends[scene.end - 1]!;
-    for (let i = Math.round(starts[scene.start]! * SAMPLE_RATE); i < Math.round(until * SAMPLE_RATE); i++) track[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
+    const id = short.scenes[index]!.id;
+    const lagged = lags !== undefined && index > 0 && short.scenes[index - 1]!.id === lags.scene;
+    // Heard from the end of the last letter of the scene before as aligned: through the whole gap its Short is cut in.
+    const lastLetter = (end: number): number => {
+      let at = end - 1;
+      while (at > 0 && !/[\p{L}\p{N}]/u.test(characters[at]!)) at--;
+      return at;
+    };
+    const from = lagged ? ends[lastLetter(script.scenes[index - 1]!.end)]! : starts[scene.start]!;
+    const until = id === runOn && next ? starts[next.start]! : ends[scene.end - 1]! - (id === lags?.scene ? lags.seconds : 0);
+    for (let i = Math.round(from * SAMPLE_RATE); i < Math.round(until * SAMPLE_RATE); i++) track[i] = 0.3 * Math.sin((2 * Math.PI * 180 * i) / SAMPLE_RATE);
   });
   const folder = path.join(PATHS.ttsCache, takeCacheKey(request));
   // A WAV is read as a take as an MP3 is: ffmpeg reads what the bytes are.
@@ -178,7 +189,7 @@ describe('a lesson and the takes it is cut from', () => {
     expect(thrown).toBeInstanceOf(LessonCutError);
     const message = (thrown as Error).message;
     expect(message).toMatch(/only where they are silent, and one cut would fall where a take still sounds/);
-    expect(message).toMatch(/chapter 3 \(load-balancing-again\), where it leaves out "ask": its take is at -\d+ dBFS within 20 ms of \d+\.\d\d s\./);
+    expect(message).toMatch(/chapter 3 \(load-balancing-again\), where it leaves out "ask": its take is at -\d+ dBFS within 20 ms of \d+\.\d\d s, and nowhere in the pause round it, from \d+\.\d\d s \(the start of the last word before it\) to \d+\.\d\d s \(the first word after it\), is it silent\./);
     expect(message).not.toContain('chapter 1');
     expect(message).toContain('Nothing was rendered');
     expect(calls).toEqual([]);
@@ -186,6 +197,42 @@ describe('a lesson and the takes it is cut from', () => {
     // The same Short as the first chapter, where it keeps the line, is no trouble: its take plays through there.
     const {stages: again} = stagesFor();
     await expect(made('cached', again, {topics: ['load-balancing-again']})).resolves.toMatchObject({plan: {chapters: [{dropped: []}]}});
+  }, 60_000);
+
+  it('moves a cut its Short puts on a sound into the silence of the same pause, and keeps every word on its audio', async () => {
+    for (const short of SHORTS.slice(0, 2)) record(short, 14);
+    // The third chapter leaves its subscribe line out, and in its take the alignment lags the voice after that line:
+    // the line falls silent a quarter of a second before its alignment ends, and the next scene is heard through the
+    // whole pause the alignment has before it, so its Short's plan cuts on the start of the next scene's voice.
+    const ask = SHORTS[2]!.scenes.findIndex((scene) => scene.id === 'ask');
+    record(SHORTS[2]!, 14, {lags: {scene: 'ask', seconds: 0.25}});
+    const {stages, calls} = stagesFor();
+    const result = await made('cached', stages);
+    expect(calls).toEqual(['mix', 'render', 'mux', 'verify']);
+    const report = JSON.parse(fs.readFileSync(lessonPaths(LESSON.id, 'final').report, 'utf8')) as LessonReport;
+    const [before, after] = report.chapters[2]!.splices;
+    // The cut before the line was silent and stays; the one after it is moved back into the quarter second of silence.
+    expect(before!.moved).toBeUndefined();
+    expect(after!.moved).toBeDefined();
+    expect(after!.moved!.peakDb).toBeGreaterThan(-50);
+    expect(after!.peakDb).toBeLessThanOrEqual(-50);
+    expect(after!.take).toBeLessThan(after!.moved!.from);
+    // Moved within the pause: the alignment's half-second gap and the quarter second of silence before it.
+    expect(after!.moved!.from - after!.take).toBeLessThan(0.75);
+    expect(result.warnings.some((warning) => /load-balancing-again: the cut where it leaves out "ask" is at \d+\.\d\d s of its take, not at \d+\.\d\d s/.test(warning))).toBe(true);
+    // The lesson plays the take from the moved cut, and the voice track is silent where it joins the stretches.
+    const chapter = result.plan.chapters[2]!;
+    expect(chapter.placements[ask]!.sourceStart).toBeCloseTo(after!.take, 3);
+    const voice = readWavMono(lessonPaths(LESSON.id, 'final').voice)!;
+    const join = Math.round((chapter.placements[ask]!.timelineStart + chapter.from / FPS) * SAMPLE_RATE);
+    expect(Math.max(...voice.subarray(join - 960, join + 960).map(Math.abs))).toBeLessThan(10 ** (-50 / 20));
+    // Every word the chapter keeps after the cut is said over its own audio: the take under its start is the tone of
+    // the scene it belongs to, as it is in its Short.
+    const placement = chapter.placements[ask]!;
+    const first = chapter.timing.scenes[ask]!.words[0]!;
+    const heard = Math.round((first.start + chapter.from / FPS + 0.05) * SAMPLE_RATE);
+    expect(Math.max(...voice.subarray(heard, heard + 960).map(Math.abs))).toBeGreaterThan(0.1);
+    expect(placement.sourceStart + (first.start - placement.timelineStart)).toBeGreaterThan(after!.take);
   }, 60_000);
 
   it('cannot reach the voice service: nothing it loads is the code that records a take', () => {
