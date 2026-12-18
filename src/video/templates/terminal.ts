@@ -22,7 +22,7 @@ export const terminal: Look = {
   panel: '#09130B',
   panelTop: '#0D1A10',
   chip: '#040A06',
-  captionDesk: {fill: '#040A06', opacity: 0.94, edge: 'rgba(255, 255, 255, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
+  captionDesk: {fill: '#040A06', edge: 'rgba(255, 255, 255, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
   line: 'rgba(134, 239, 172, 0.4)',
   neutral: '#6FAE8A',
   text: '#DCFCE7',

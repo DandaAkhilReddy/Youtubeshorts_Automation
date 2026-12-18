@@ -22,7 +22,7 @@ export const sunset: Look = {
   panel: '#21103A',
   panelTop: '#2F1752',
   chip: '#160826',
-  captionDesk: {fill: '#160826', opacity: 0.94, edge: 'rgba(255, 255, 255, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
+  captionDesk: {fill: '#160826', edge: 'rgba(255, 255, 255, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
   line: 'rgba(253, 224, 200, 0.45)',
   neutral: '#D6B4A0',
   text: '#FFF7ED',

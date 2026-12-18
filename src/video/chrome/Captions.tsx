@@ -24,7 +24,7 @@ export const Captions: React.FC<CaptionsProps> = ({pages, language, accent, box:
         boxSizing: 'border-box',
         borderRadius: theme.captionDesk.radius,
         border: `2px solid ${theme.captionDesk.edge}`,
-        background: hexToRgba(theme.captionDesk.fill, theme.captionDesk.opacity),
+        background: theme.captionDesk.fill,
         boxShadow: `0 -6px 18px rgba(${theme.captionDesk.shadowRgb}, ${theme.captionDesk.shadow})`,
       }}
     />

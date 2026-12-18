@@ -12,6 +12,9 @@
  * And which frames are worth looking at, for a contact sheet (`stills
  * --sheet`): one a little after every cue, a dozen to a picture.
  */
+import fs from 'node:fs';
+import {readWavMono} from '../audio/pcm';
+import {voicePauses} from '../audio/quiet';
 import type {CastDesignId, TemplateId} from '../core/brand';
 import {shapeOf, type FormatId} from '../core/format';
 import type {Language} from '../core/languages';
@@ -80,7 +83,10 @@ export function previewOf(topicId: string, language: Language, config: Config, o
     voiceTempo: narrationTempo(config, storyboard, language),
     endingTempo: narrationEndingTempo(config, storyboard, language),
   });
-  const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode});
+  // A timing measured from a take was saved with that take's voice track: its pauses place the burned-in caption
+  // pages as the video places them.
+  const recorded = timing.source === 'tts' && fs.existsSync(out.voice) ? readWavMono(out.voice) : null;
+  const props = resolveStoryboard(storyboard, timing, {brand, episode: options.episode, pauses: recorded !== null ? voicePauses(recorded) : []});
   // Frames in another template, with captions or with the cast, are kept apart from the ones in the channel's own look.
   const sample =
     options.template || options.captions || options.cast !== undefined

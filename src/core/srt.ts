@@ -8,6 +8,7 @@
  */
 import {DURATION_SECONDS} from './constants';
 import type {Language} from './languages';
+import {heardFrom, joinPauses, type Pause} from './pauses';
 import {captionWords} from './resolve';
 import type {TimedWord, VoiceTiming} from './timing';
 
@@ -30,8 +31,7 @@ const stamp = (seconds: number): string => {
 
 export type SrtCue = {start: number; end: number; text: string};
 
-/** A stretch of the voice track in which nobody speaks, in seconds on the video's timeline. */
-export type Pause = {start: number; end: number};
+export type {Pause};
 
 const wordSet = (list: string): ReadonlySet<string> => new Set(list.split(/\s+/u).filter((word) => word !== ''));
 
@@ -1026,29 +1026,6 @@ function cutSentence(units: readonly TimedWord[], language: Language): TimedWord
   return starts.map((from, index) => units.slice(from, starts[index + 1] ?? n));
 }
 
-/** A pause at least this long is one between words, not the silence of a stop consonant inside a word. */
-const MIN_PAUSE_SECONDS = 0.08;
-/** Pauses this close together are one: a click or a breath between them is not the voice coming back. */
-const PAUSE_GAP_SECONDS = 0.04;
-/** How much later than the alignment says a word starts its voice may come back and still be waited for. */
-const LATE_VOICE_SECONDS = 0.15;
-
-/**
- * When the voice is heard saying `first`, the first word of a cue that starts where the narration pauses: as the last
- * pause of the voice track that ends after `after` and before the alignment's time for the word (or a little after
- * it) ends, or at the alignment's time when there is no such pause.
- *
- * The voice model's alignment can put the start of a word that follows a pause up to about half a second after the
- * voice comes back (it stretches the punctuation and the space before it), and now and then a little before. A cue
- * that came up by the alignment would come up late, and the one before it would stay on screen while the next line
- * is already being said. `after` is the start of the word before, or of the cue before when that came up later, so
- * that a cue never comes up on the voice of a word it does not hold.
- */
-function heardFrom(first: TimedWord, after: number, pauses: readonly Pause[]): number {
-  const ends = pauses.filter((pause) => pause.end - pause.start >= MIN_PAUSE_SECONDS && pause.end > after && pause.end <= first.start + LATE_VOICE_SECONDS).map((pause) => pause.end);
-  return ends.length > 0 ? Math.max(...ends) : first.start;
-}
-
 /**
  * Group words into subtitle cues: a sentence at a time, cut where a reader would pause when it is too long for one
  * cue (`cutSentence`). A cue reads exactly as the narration was typed. Punctuation typed as a word of its own stays
@@ -1086,12 +1063,7 @@ export function buildCues(timing: VoiceTiming, pauses: readonly Pause[] = [], vi
     if (pieces[sceneStart]) pieces[sceneStart]!.atPause = true;
   }
 
-  const joined: Pause[] = [];
-  for (const pause of [...pauses].sort((a, b) => a.start - b.start)) {
-    const last = joined[joined.length - 1];
-    if (last && pause.start - last.end <= PAUSE_GAP_SECONDS) last.end = Math.max(last.end, pause.end);
-    else joined.push({start: pause.start, end: pause.end});
-  }
+  const joined = joinPauses(pauses);
   const cues: SrtCue[] = [];
   pieces.forEach(({units, atPause}, index) => {
     const after = Math.max(pieces[index - 1]?.units.at(-1)?.start ?? 0, cues.at(-1)?.start ?? 0);

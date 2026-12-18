@@ -445,16 +445,19 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
   }
 
   let captions: string | null = null;
+  let drawn = props;
   if (narrated) {
     // A line comes up as its voice comes back after a pause: the pauses of each chapter's own stretch of the voice.
     const pauses = plan.chapters.map((chapter) => voicePauses(voice.subarray(chapter.from * (SAMPLE_RATE / FPS), (chapter.from + chapter.durationInFrames) * (SAMPLE_RATE / FPS))));
     fs.writeFileSync(out.captions, srtText(lessonCues(plan, pauses)));
     captions = out.captions;
+    // And a caption page burned into a chapter's board comes up with it.
+    drawn = lessonProps(plan, sources, {lessonId, title: lesson.title, brand, episodes, pauses});
   }
 
   stage('render');
-  fs.writeFileSync(out.props, JSON.stringify(props));
-  await run.renderLesson(props, out.silentVideo, {
+  fs.writeFileSync(out.props, JSON.stringify(drawn));
+  await run.renderLesson(drawn, out.silentVideo, {
     concurrency: options.concurrency ?? null,
     onProgress: options.onRenderProgress ? (progress) => options.onRenderProgress?.(progress.progress) : undefined,
   });

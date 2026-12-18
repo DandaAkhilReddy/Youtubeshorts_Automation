@@ -322,9 +322,13 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   }
 
   stage('render');
-  const resolved = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null});
+  // The recorded voice, where there is one: the cast's mouth follows it, and a caption, burned in or in the caption
+  // track, comes up as its voice comes back after a pause, which the voice track knows better than the alignment.
+  const recorded = timing.source === 'tts' || narrated ? readWavMono(out.voice) : null;
+  const pauses = timing.source === 'tts' && recorded !== null ? voicePauses(recorded) : [];
+  const resolved = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null, pauses});
   // The cast's mouth follows the voice track itself where there is one: it shuts exactly where the voice is silent.
-  const voiceTrack = narrated && resolved.speech !== undefined ? readWavMono(out.voice) : null;
+  const voiceTrack = narrated && resolved.speech !== undefined ? recorded : null;
   const props = voiceTrack !== null ? {...resolved, speechLevels: encodeLevels(levelsOf(voiceTrack, SAMPLE_RATE, FPS))} : resolved;
   if (narrated && storyboard.schemaVersion === 2) {
     // The storyboard was held to a picture that never stands long by the estimate. This is how long it stands with the take.
@@ -348,9 +352,8 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
 
   let captions: string | null = null;
   if (timing.source === 'tts') {
-    // A line of the caption track comes up as its voice comes back after a pause, which the voice track knows better than the alignment.
-    const voice = readWavMono(out.voice);
-    fs.writeFileSync(out.captions, buildSrt(timing, voice === null ? [] : voicePauses(voice), length.seconds));
+    // A line of the caption track comes up as its voice comes back after a pause, as the burned-in pages do.
+    fs.writeFileSync(out.captions, buildSrt(timing, pauses, length.seconds));
     captions = out.captions;
   }
 

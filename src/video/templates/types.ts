@@ -96,11 +96,12 @@ export type Look = {
   highlighter: {color: string; strength: number};
   /**
    * The band burned-in captions are written on in a video that draws the cast (`CAST_CAPTION_BAND` in theme.ts): the
-   * cast stands behind it, as behind a counter, and it covers the doctor's lower coat. Its fill as hex and how opaque
-   * it is laid on (0 to 1), the colour of its edge as hex, its corner radius in px, and the colour of the soft shadow
-   * it lays on what is behind it, as "r, g, b", with its strength (0 to 1). `text` and the highlighter are read on it.
+   * cast stands behind it, as behind a counter, and it covers the doctor's lower coat. Its fill as hex, laid on solid
+   * so that nothing of his coat shows through beside the words; the colour of its edge; its corner radius in px; and
+   * the colour of the soft shadow it lays on what is behind it, as "r, g, b", with its strength (0 to 1). `text` and
+   * the highlighter are read on it.
    */
-  captionDesk: {fill: string; opacity: number; edge: string; radius: number; shadowRgb: string; shadow: number};
+  captionDesk: {fill: string; edge: string; radius: number; shadowRgb: string; shadow: number};
   /**
    * The ground of a design that draws one: how strong its printed dot grid is (0 to 1, of `neutral`), and the grey,
    * as hex, of the eraser marks it shows faintly, with how strong the strongest of them is.

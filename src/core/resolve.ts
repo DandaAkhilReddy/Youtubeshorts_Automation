@@ -30,6 +30,7 @@ import type {
   StoryboardV2,
 } from './storyboard';
 import {splitWords} from './narration';
+import {ENDS_CLAUSE, heardFrom, joinPauses, type Pause} from './pauses';
 import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTiming} from './timing';
 import {questionSpan, writeAlong, type CueGuide, type TimedWriting} from './written';
 
@@ -508,12 +509,26 @@ export function captionWords(words: readonly TimedWord[], glue = ''): TimedWord[
   return joined;
 }
 
-/** Group words into short subtitle pages that never straddle two scenes, nor outlast the video (`totalFrames`: a 59-second Short's unless given). */
-export function buildCaptionPages(timing: VoiceTiming, totalFrames: number = TOTAL_FRAMES): CaptionPage[] {
+/**
+ * Group words into short subtitle pages that never straddle two scenes, nor outlast the video (`totalFrames`: a
+ * 59-second Short's unless given).
+ *
+ * A page comes up when its first word is said: by the alignment, or, given the `pauses` of the voice track, when the
+ * voice comes back after the pause before it, for a page that starts a scene or follows the end of a clause or a
+ * sentence, exactly as a cue of the caption track does (`heardFrom`, `buildCues` in src/core/srt.ts). The alignment
+ * can put such a word up to half a second after it is heard, and a page that waited for it would come up late, over
+ * the voice of the word it holds.
+ */
+export function buildCaptionPages(timing: VoiceTiming, totalFrames: number = TOTAL_FRAMES, pauses: readonly Pause[] = []): CaptionPage[] {
   const pages: CaptionPage[] = [];
+  const joined = joinPauses(pauses);
+  /** The last word put on a page, and when the last page came up, in seconds. */
+  let said: TimedWord | null = null;
+  let lastStart = 0;
   for (const scene of timing.scenes) {
     let current: CaptionWord[] = [];
     let chars = 0;
+    let opensScene = true;
     const flush = (): void => {
       if (current.length === 0) return;
       pages.push({from: current[0]!.from, to: current[current.length - 1]!.to + CAPTION_HOLD_FRAMES, words: current});
@@ -523,9 +538,19 @@ export function buildCaptionPages(timing: VoiceTiming, totalFrames: number = TOT
     for (const word of captionWords(scene.words)) {
       const length = Array.from(word.text).length;
       if (current.length >= CAPTION_MAX_WORDS || (current.length > 0 && chars + length > CAPTION_MAX_CHARS)) flush();
-      const from = framesFromSeconds(word.start);
+      let start = word.start;
+      if (current.length === 0) {
+        // A scene always starts after a pause, whatever the one before ended with.
+        const atPause = opensScene || said === null || ENDS_CLAUSE.test(said.text);
+        start = atPause ? heardFrom(word, Math.max(said?.start ?? 0, lastStart), joined) : word.start;
+        lastStart = Math.max(lastStart, start);
+      }
+      // A word is never lit before the one before it on its page.
+      const from = Math.max(framesFromSeconds(start), current[current.length - 1]?.from ?? 0);
       current.push({text: word.text, from, to: Math.max(from + 1, framesFromSeconds(word.end))});
       chars += length + 1;
+      said = word;
+      opensScene = false;
       if (/[.?!।,;:]$/u.test(word.text)) flush();
     }
     flush();
@@ -547,6 +572,12 @@ export type ResolveOptions = {
    * (src/core/lesson.ts). Only a storyboard of version 2 can be given one.
    */
   frames?: number;
+  /**
+   * The pauses of the voice track, in seconds on this video's timeline, where it has one: a burned-in caption page
+   * that starts after a pause comes up when the voice comes back, as its cue in the caption track does
+   * (`buildCaptionPages`). Without them a page comes up by the alignment.
+   */
+  pauses?: readonly Pause[];
 };
 
 /**
@@ -631,7 +662,7 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     episode: options.episode ?? null,
     scenes,
     voiceEndFrame: clamp(framesFromSeconds(lastTiming.end), 0, totalFrames - 1),
-    captions: burnsCaptions(options.brand, format.id) ? buildCaptionPages(timing, totalFrames) : [],
+    captions: burnsCaptions(options.brand, format.id) ? buildCaptionPages(timing, totalFrames, options.pauses ?? []) : [],
     brand: look,
     audioSrc: options.audioSrc ?? null,
   };

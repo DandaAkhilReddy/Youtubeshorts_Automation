@@ -7,6 +7,8 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {LANGUAGES, type Language} from '../../src/core/languages';
 import {parseNarration} from '../../src/core/narration';
+import {FPS, framesFromSeconds} from '../../src/core/constants';
+import {buildCaptionPages} from '../../src/core/resolve';
 import {buildCues, type Pause} from '../../src/core/srt';
 import {storyboardSchema, type Storyboard} from '../../src/core/storyboard';
 import {estimateTiming, type VoiceTiming} from '../../src/core/timing';
@@ -1817,6 +1819,42 @@ describe('the caption track: when a line is up', () => {
 
   it('takes a pause broken by a click or a breath for one pause', () => {
     expect(twoSentences(0, [{start: 2.2, end: 2.5}, {start: 2.52, end: 2.7}])[1]!.start).toBe(2.7);
+  });
+
+  it('brings a burned-in caption page up with its line of the track, not by the late alignment', () => {
+    // The same two sentences, as pages burned under the cast: the second comes up as the voice comes back at 2.5 s,
+    // as its cue does, and its first word is lit from then; the first page is gone by then.
+    const sentences: VoiceTiming = {
+      language: 'en',
+      source: 'tts',
+      scenes: [
+        {
+          start: 0.3,
+          end: 4.4,
+          cueTimes: {},
+          words: [
+            {text: 'Your', start: 0.3, end: 0.5},
+            {text: 'app', start: 0.55, end: 0.8},
+            {text: 'runs.', start: 0.85, end: 2.9},
+            {text: 'Then', start: 3.0, end: 3.2},
+            {text: 'it', start: 3.25, end: 3.35},
+            {text: 'grows.', start: 3.4, end: 4.4},
+          ],
+        },
+      ],
+    };
+    const pauses = [{start: 0, end: 0.36}, {start: 1.1, end: 2.5}];
+    const cues = buildCues(sentences, pauses);
+    const pages = buildCaptionPages(sentences, 300, pauses);
+    expect(pages.map((page) => page.words.map((word) => word.text).join(' '))).toEqual(['Your app runs.', 'Then it grows.']);
+    pages.forEach((page, index) => {
+      expect(Math.abs(page.from / FPS - cues[index]!.start), page.words[0]!.text).toBeLessThanOrEqual(1 / FPS);
+      expect(page.words[0]!.from).toBe(page.from);
+    });
+    expect(pages[1]!.from).toBe(framesFromSeconds(2.5));
+    expect(pages[0]!.to).toBeLessThanOrEqual(pages[1]!.from);
+    // Without the voice track's pauses, a page comes up by the alignment, as it always has.
+    expect(buildCaptionPages(sentences, 300)[1]!.from).toBe(framesFromSeconds(3.0));
   });
 
   it('leaves a line that starts inside running speech where the alignment puts it, whatever silence is near', () => {

@@ -93,7 +93,7 @@ const CaptionDesk: React.FC<{rect: Rect}> = ({rect}) => {
         boxSizing: 'border-box',
         borderRadius: desk.radius,
         border: `2px solid ${desk.edge}`,
-        background: hexToRgba(desk.fill, desk.opacity),
+        background: desk.fill,
         boxShadow: `0 -6px 18px rgba(${desk.shadowRgb}, ${desk.shadow})`,
       }}
     />

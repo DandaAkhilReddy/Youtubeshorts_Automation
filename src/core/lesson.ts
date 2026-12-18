@@ -298,6 +298,8 @@ export type LessonPropsOptions = {
   /** The episode number of each chapter's Short, by its place in the lesson, where it has one. */
   episodes?: ReadonlyArray<number | null>;
   audioSrc?: string | null;
+  /** The pauses of each chapter's own stretch of the voice, by its place, as `lessonCues` takes them: its burned-in caption pages come up with its cues. */
+  pauses?: ReadonlyArray<readonly Pause[]>;
 };
 
 /**
@@ -327,7 +329,7 @@ export function lessonProps(plan: LessonPlan, sources: readonly ChapterSource[],
         card: chapter.card,
         from: chapter.from,
         durationInFrames: chapter.durationInFrames,
-        video: resolveStoryboard(kept, chapter.timing, {brand: options.brand, episode: options.episodes?.[index] ?? null, frames: chapter.durationInFrames}),
+        video: resolveStoryboard(kept, chapter.timing, {brand: options.brand, episode: options.episodes?.[index] ?? null, frames: chapter.durationInFrames, pauses: options.pauses?.[index] ?? []}),
       };
     }),
     audioSrc: options.audioSrc ?? null,
