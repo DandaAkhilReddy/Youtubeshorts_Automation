@@ -13,6 +13,7 @@ import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
 import {CARRY_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
+import {boardTransform, headerExitFor, headerPresence} from './chrome/headerExit';
 import {ScenePhotos} from './chrome/ScenePhotos';
 import {OnPhoto} from './kit/surface';
 import {CAST_SAFE_RIGHT, accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
@@ -33,6 +34,12 @@ export const Short: React.FC<RenderProps> = (props) => {
   const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
   const format = formatFor(props.format);
+  // With the cast, the header's title says what the video is through the hook and then leaves, the mark goes up to
+  // its corner, and the board moves up and grows into the room (chrome/headerExit.ts). Without it, nothing moves.
+  const frame = useCurrentFrame();
+  const board = castBoardFor(props.brand, props.format);
+  const exit = useMemo(() => headerExitFor(props.scenes, board !== null, theme.tempo), [props.scenes, board]);
+  const leaving = headerPresence(frame, exit);
 
   return (
     <AbsoluteFill>
@@ -60,9 +67,11 @@ export const Short: React.FC<RenderProps> = (props) => {
         totalFrames={props.durationInFrames}
         // Only a video with parts hands any over: the header of a 59-second Short is given what it always was.
         {...(sections.length > 0 ? {sections} : {})}
+        {...(exit ? {leaving} : {})}
       />
-      {/* With the cast, the board is drawn larger than it is laid out, down into the band the player leaves free (`CAST_BOARD`). */}
-      <BoardOnFrame board={castBoardFor(props.brand, props.format)}>
+      {/* With the cast, the board is drawn larger than it is laid out, down into the band the player leaves free
+          (`CAST_BOARD`), and once the title has left, higher and a little larger again (`CAST_BOARD_OPEN`). */}
+      <BoardOnFrame board={board ? boardTransform(frame, exit) : null}>
         <ShortBoard {...props} />
       </BoardOnFrame>
     </AbsoluteFill>
@@ -70,18 +79,18 @@ export const Short: React.FC<RenderProps> = (props) => {
 };
 
 /**
- * The board, drawn on the frame as `board` says: scaled about the top of its stage (`CAST_BOARD` in theme.ts), or as it
- * is laid out when there is none. One transform of the whole layer, so that what is drawn is what was laid out and
- * checked, only larger.
- */
-/**
  * Whether the board being drawn is drawn scaled on its frame (`BoardOnFrame`): then what goes in the lower right of the
  * cast's lane (the words of the captions, the lane's subscribe button) is kept left of the x drawn at `SAFE.right`. A
  * lesson draws the same board unscaled, where the player's button column is not over it.
  */
 const BoardScaled = createContext(false);
 
-const BoardOnFrame: React.FC<{board: ReturnType<typeof castBoardFor>; children: React.ReactNode}> = ({board, children}) => {
+/**
+ * The board, drawn on the frame as `board` says: scaled about the top of its stage (`CAST_BOARD` in theme.ts, or at a
+ * frame of a video with the cast `boardTransform` in chrome/headerExit.ts), or as it is laid out when there is none.
+ * One transform of the whole layer, so that what is drawn is what was laid out and checked, only larger.
+ */
+export const BoardOnFrame: React.FC<{board: ReturnType<typeof castBoardFor>; children: React.ReactNode}> = ({board, children}) => {
   if (!board) return <>{children}</>;
   const dx = board.at.x - board.origin.x * board.scale;
   const dy = board.at.y - board.origin.y * board.scale;

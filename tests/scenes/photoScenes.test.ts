@@ -15,7 +15,7 @@ import {brandFor, loadConfig} from '../../src/pipeline/config';
 import {Short} from '../../src/video/Short';
 import {lintStoryboard} from '../../src/video/lint';
 import {TEMPLATES} from '../../src/video/templates';
-import {applyTemplate, stageFor, tempoOf} from '../../src/video/theme';
+import {HEADER, applyTemplate, stageFor, tempoOf} from '../../src/video/theme';
 
 const clock = vi.hoisted(() => ({frame: 0}));
 vi.mock('remotion', async (importOriginal) => {
@@ -102,8 +102,11 @@ describe('a scene over a photo', () => {
     const html = drawAt(props, wall!.from + 60);
     const photo = html.indexOf('/static/photos/photo-demo/street.webp');
     expect(photo).toBeGreaterThan(-1);
-    // Drawn before (under) the header, whose title is written over it, and before the cast's pictures.
-    expect(photo).toBeLessThan(html.indexOf('What Is MCP?'));
+    // Drawn before (under) the header (by now only its mark: its title leaves after the hook, tests/cast/headerExit.test.ts),
+    // and before the cast's pictures.
+    const header = html.indexOf(`viewBox="0 0 ${HEADER.width} ${HEADER.height}"`);
+    expect(header).toBeGreaterThan(-1);
+    expect(photo).toBeLessThan(header);
     const cast = html.indexOf('/static/cast/');
     if (cast > -1) expect(photo).toBeLessThan(cast);
     // The photo is cropped to cover the frame and moved by a transform only.

@@ -39,6 +39,7 @@ export const BOARD_MOTION: BoardMotion = {
   section: {fade: 6, underline: 18},
   code: {panel: 4, line: 11, each: 6, apart: 4, others: 0.34, note: 6},
   underline: 18,
+  header: {leave: 15, rise: 24},
 };
 
 /**

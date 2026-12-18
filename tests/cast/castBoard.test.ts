@@ -249,10 +249,11 @@ describe('the board in the Short', () => {
 
   it('is drawn in one scaled layer with the cast, and as it is laid out without it', () => {
     const props = resolveStoryboard(long, estimateTiming(long, 'en', 0.9), {brand: BRAND, episode: 1});
-    const html = draw(props, 900);
+    // During the hook, while the header's title is on (after it, `CAST_BOARD_OPEN`: tests/cast/headerExit.test.ts).
+    const html = draw(props, 100);
     expect(html).toContain(`data-board-scale="${CAST_BOARD.scale.toFixed(4)}"`);
     expect(html).toContain(`scale(${CAST_BOARD.scale.toFixed(5)})`);
-    expect(draw(props, 900)).toBe(html);
+    expect(draw(props, 100)).toBe(html);
     // The cast fades out down the band of captions, from its top edge, with a mask (no blur).
     const top = (CAST_CAPTION_BAND.y - CAST_LANE.y).toFixed(1);
     expect(html).toContain(`mask-image:linear-gradient(to bottom, #000 ${top}px, transparent ${(CAST_CAPTION_BAND.y - CAST_LANE.y + CAST_BAND_FADE).toFixed(1)}px)`);

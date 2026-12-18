@@ -1,0 +1,63 @@
+/**
+ * The header of a video that draws the cast (a 3-minute Short) says what the video is and then gets out of the way.
+ * Its title and the line under it are on the board from the first frame through the hook, so whichever frame a feed
+ * shows as the video's picture still says what it is about; when the hook scene is over ("Here's how.") they leave,
+ * and never come back. The channel's mark stays, going up into the top corner of the header, and the board (the
+ * stage, the strip, the cast's lane and the captions, one layer) moves up and grows into the room they leave, from
+ * `CAST_BOARD` to `CAST_BOARD_OPEN`, in one transform along the same eased curve.
+ *
+ * Pure functions of the frame, so that the Short, the lesson that draws each chapter like its Short, and the tests
+ * all agree. Nothing here changes where anything is laid out: every check of a storyboard is made on the board as it
+ * is laid out, and this only says how the whole board is drawn on the frame.
+ */
+import type {SceneRole} from '../../core/storyboard';
+import {easeInOut, ramp} from '../kit/anim';
+import type {Tempo} from '../templates';
+import {CAST_BOARD, CAST_BOARD_OPEN} from '../theme';
+
+/** When the header leaves: its first frame of leaving, and how many frames it takes. */
+export type HeaderExit = {from: number; frames: number; rise: number};
+
+/**
+ * When the header of a video leaves, or null when it stays for the whole video (a video without the cast, every
+ * 59-second Short). It starts to leave on the first frame after the hook scene (the scene whose role is `hook`; in a
+ * video without one, the first scene), when the hook's picture has gone and the board stands empty before the first
+ * part comes in, and it takes the look's `header.leave` frames (`BoardMotion`), or, in a tempo without a board's
+ * motion, as long as a change of scene.
+ */
+export function headerExitFor(
+  scenes: ReadonlyArray<{from: number; durationInFrames: number; role?: SceneRole}>,
+  /** Whether the video draws the cast: `castBoardFor(brand, format)` is not null. */
+  cast: boolean,
+  tempo: Tempo,
+): HeaderExit | null {
+  if (!cast || scenes.length < 2) return null;
+  const hook = scenes.find((scene) => scene.role === 'hook') ?? scenes[0]!;
+  const header = tempo.board?.header ?? {leave: tempo.change.leave + tempo.change.enter, rise: 0};
+  return {from: hook.from + hook.durationInFrames, frames: header.leave, rise: header.rise};
+}
+
+/**
+ * How far the header has left at `frame`, eased: 0 is the whole header (the title, the line under it and the mark in
+ * its place), 1 is the mark alone in the top corner. Always 0 for a header that stays.
+ */
+export const headerPresence = (frame: number, exit: HeaderExit | null): number => (exit ? easeInOut(ramp(frame, exit.from, exit.frames)) : 0);
+
+/**
+ * How the board of a video that draws the cast is drawn on the frame at `frame`: `CAST_BOARD` until the header
+ * leaves, `CAST_BOARD_OPEN` once it has, and between the two, along the header's curve, while it leaves. The scale
+ * and the point the stage's top middle lands on move together, so every point of the board moves along a straight
+ * line between where it is in the one and where it is in the other: what both keep inside the frame's safe lines,
+ * every frame between keeps inside them too.
+ */
+export function boardTransform(frame: number, exit: HeaderExit | null): typeof CAST_BOARD {
+  const t = headerPresence(frame, exit);
+  if (t <= 0) return CAST_BOARD;
+  if (t >= 1) return CAST_BOARD_OPEN;
+  const mix = (a: number, b: number): number => a + (b - a) * t;
+  return {
+    scale: mix(CAST_BOARD.scale, CAST_BOARD_OPEN.scale),
+    origin: CAST_BOARD.origin,
+    at: {x: mix(CAST_BOARD.at.x, CAST_BOARD_OPEN.at.x), y: mix(CAST_BOARD.at.y, CAST_BOARD_OPEN.at.y)},
+  };
+}

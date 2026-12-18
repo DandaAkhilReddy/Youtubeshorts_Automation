@@ -331,6 +331,12 @@ export type BoardMotion = {
   code: {panel: number; line: number; each: number; apart: number; others: number; note: number};
   /** An underline under words is drawn over this many frames, easing out. */
   underline: number;
+  /**
+   * The header of a video that draws the cast, once its hook is over: the title and the line under it leave over
+   * `leave` frames, rising `rise` px as they fade, while the channel's mark goes up to the top corner and the board
+   * moves up and grows into the room they leave, along the same eased curve (chrome/headerExit.ts).
+   */
+  header: {leave: number; rise: number};
 };
 
 /**

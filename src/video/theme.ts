@@ -149,6 +149,8 @@ export type Rect = {x: number; y: number; width: number; height: number};
  * the player leaves free above its title; the words of the captions, the lane's subscribe button and the doctor's face
  * stay left of `SAFE.right` (`CAST_SAFE_RIGHT`); and the right edge of the stage's lower boxes, the strip and the
  * doctor's coat can reach past it, near the top of the button column. tests/cast/castBoard.test.ts pins how far.
+ * Once the header's title has left such a video (after its hook), the board is drawn a little larger and higher
+ * still (`CAST_BOARD_OPEN`), with every one of those lines kept (tests/cast/headerExit.test.ts).
  */
 export const SAFE = {top: 150, bottom: 1490, left: 48, right: 936};
 
@@ -262,6 +264,57 @@ export const onScreen = (rect: Rect, board: typeof CAST_BOARD = CAST_BOARD): Rec
 
 /** The x on the board of a video that draws the cast that is drawn at `x` of its frame. */
 const boardX = (x: number): number => CAST_BOARD.origin.x + (x - CAST_BOARD.at.x) / CAST_BOARD.scale;
+
+/**
+ * Where the channel's mark is written once the title of a video that draws the cast has left the header
+ * (chrome/headerExit.ts): right-aligned in this row at the top of the header, the row the title had. A design writes
+ * it there, its middle on the middle of the row.
+ */
+export const HEADER_MARK_ROW: Rect = {x: HEADER.x, y: HEADER.y, width: HEADER.width, height: 40};
+
+/** The least room the board keeps from the frame's edges, either side, once it has grown. */
+export const BOARD_MARGIN = 32;
+
+/**
+ * The room the board of a video that draws the cast has once the title has left: from just under the mark's row
+ * (`HEADER_MARK_ROW`) down to `SHORTS_CAPTION_LINE`, y 202 to 1650.
+ */
+export const BOARD_OPEN_ROOM = {top: HEADER_MARK_ROW.y + HEADER_MARK_ROW.height + 12, bottom: SHORTS_CAPTION_LINE};
+
+/**
+ * How the board of a video that draws the cast is drawn once its title has left the header (`CAST_BOARD` is how it
+ * is drawn until then), worked out, not chosen. It grows as far as the first of these allows:
+ *
+ * - its height, from the top of the stage to the bottom of the band of captions, fits `BOARD_OPEN_ROOM`: 1448 / 1110,
+ *   about 1.304;
+ * - its width keeps `BOARD_MARGIN` from both edges of the frame: 1016 / 880, about 1.155;
+ * - the x the cast's lane keeps to (`CAST_SAFE_RIGHT`, 842: the right edge of the words of the captions, the lane's
+ *   subscribe button, the doctor's face) still lands on `SAFE.right` or left of it, with the board's left edge
+ *   `BOARD_MARGIN` from the frame's: (936 - 32) / (842 - 56), about 1.1501.
+ *
+ * The last binds, so the board is drawn 1.1501 times its size (`CAST_BOARD` is 1.1441: the width of the frame and the
+ * player's button column leave it no more), as far right as those keep it and centred in the room up and down: the
+ * stage's top at y 288, the bottom of the band of captions at y 1564, 86 px above `SHORTS_CAPTION_LINE`. Each check
+ * of `CAST_BOARD` holds of it (tests/cast/headerExit.test.ts).
+ */
+export const CAST_BOARD_OPEN: typeof CAST_BOARD = (() => {
+  const origin = CAST_BOARD.origin;
+  const tall = SAFE.bottom - STAGE.y;
+  // `CAST_SAFE_RIGHT`, worked out here as it is below.
+  const lane = Math.floor(boardX(SAFE.right)) - STAGE.x;
+  const scale =
+    Math.floor(
+      Math.min(
+        (BOARD_OPEN_ROOM.bottom - BOARD_OPEN_ROOM.top) / tall,
+        (WIDTH - 2 * BOARD_MARGIN) / STAGE.width,
+        (SAFE.right - BOARD_MARGIN) / lane,
+      ) * 1e4,
+    ) / 1e4;
+  // As far right as centred across the frame, but no further than puts the lane's line on `SAFE.right`.
+  const left = Math.min(WIDTH / 2 - (STAGE.width / 2) * scale, Math.floor((SAFE.right - lane * scale) * 100) / 100);
+  const top = Math.round((BOARD_OPEN_ROOM.top + (BOARD_OPEN_ROOM.bottom - BOARD_OPEN_ROOM.top - tall * scale) / 2) * 100) / 100;
+  return {scale, origin, at: {x: left + (origin.x - STAGE.x) * scale, y: top}};
+})();
 
 /**
  * Burned-in captions in a video that draws the cast: a slim band at the bottom of the cast's lane, 880 x 80 at
