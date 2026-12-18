@@ -7,12 +7,14 @@
  * Every mouth patch is in the page at once and only the one the face asks for shows (none, for his own closed mouth),
  * so every picture has loaded by the first frame. His arms are drawn behind the bust, so a raised arm comes out from
  * behind the coat's shoulder (pose.ts keeps everything of it outside the coat above his armpits), and never below the floor he stands on; the forearm is the open hand or the pointing one. Each arm is one layer, faded as one over the few
- * frames it comes out from behind his shoulder or goes back (ARM_FADE). The bust is its body (doctor-body.webp) with each
+ * frames it comes out from behind his shoulder or goes back (ARM_FADE). Under everything, his contact shadow, in the
+ * look's `cast.contact` (a radial gradient, never a blur filter). The bust is its body (doctor-body.webp) with each
  * shoulder's pieces over it, placed as pose.ts moves them; the mouth and the blink lie over neither shoulder. Nothing
  * is mirrored, filtered or blurred.
  */
 import React from 'react';
 import {Img, staticFile} from 'remotion';
+import {theme} from '../../theme';
 import type {CastState} from '../types';
 import {ARM, ARM_CUT_ROW, BLINK_PATCH, apply, MOUTH_NAMES, MOUTH_PATCH, PICTURE, placeDoctor, placePlush, SHOULDER_PICTURES, type Affine} from './pose';
 
@@ -20,6 +22,18 @@ const css = (m: Affine): string => `matrix(${m.map((v) => Number(v.toFixed(5))).
 const at = (m: Affine, opacity: number): React.CSSProperties => ({position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: css(m), opacity});
 /** m, then moved by (x, y) in its own pixels: a patch's place on its picture. */
 const offset = (m: Affine, x: number, y: number): Affine => [m[0], m[1], m[2], m[3], m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+
+/**
+ * Where his contact shadow lies, in frame px: an ellipse centred under the middle of the bust on its floor row, a little
+ * wider than his coat there and a ninth as tall. It moves with him as he sways and leans, never with his arms.
+ */
+export function contactShadow(m: Affine): {x: number; y: number; w: number; h: number} {
+  const P = PICTURE.doctor;
+  const left = apply(m, {x: 0.08 * P.w, y: P.floorRow});
+  const right = apply(m, {x: 0.92 * P.w, y: P.floorRow});
+  const w = 1.1 * Math.hypot(right.x - left.x, right.y - left.y);
+  return {x: (left.x + right.x) / 2, y: (left.y + right.y) / 2 - 0.02 * w, w, h: w / 9};
+}
 
 export const PhotoCast: React.FC<{state: CastState}> = ({state}) => {
   const doctor = placeDoctor(state);
@@ -33,8 +47,21 @@ export const PhotoCast: React.FC<{state: CastState}> = ({state}) => {
   const b = apply(doctor.m, {x: 4600, y: ARM_CUT_ROW});
   const n = (v: number): string => `${Number(v.toFixed(2))}px`;
   const cut = `polygon(${n(a.x)} -2000px, ${n(b.x)} -2000px, ${n(b.x)} ${n(b.y)}, ${n(a.x)} ${n(a.y)})`;
+  const shadow = contactShadow(doctor.m);
   return (
     <>
+      {/* His contact shadow: a soft dark pool where his coat fades into what he stands on, so he stands in a photo, not on it. */}
+      <div
+        data-contact-shadow="true"
+        style={{
+          position: 'absolute',
+          left: n(shadow.x - shadow.w / 2),
+          top: n(shadow.y - shadow.h / 2),
+          width: n(shadow.w),
+          height: n(shadow.h),
+          background: `radial-gradient(ellipse closest-side, rgba(${theme.cast.contact.rgb}, ${theme.cast.contact.strength}) 0%, rgba(${theme.cast.contact.rgb}, ${(theme.cast.contact.strength * 0.45).toFixed(3)}) 55%, rgba(${theme.cast.contact.rgb}, 0) 100%)`,
+        }}
+      />
       {/* His arms, behind the bust, cut off at the floor and along the row where the bust's bottom edge fades. */}
       <div style={{position: 'absolute', left: 0, top: 0, width: state.lane.x + state.lane.width, height: Math.round(state.floor - 2), overflow: 'hidden', clipPath: cut}}>
         {(['L', 'R'] as const).map((side) => {

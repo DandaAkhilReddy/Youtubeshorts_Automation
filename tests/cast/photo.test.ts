@@ -18,7 +18,7 @@ import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {actingFor, castAt, liftedPoints, silentAt} from '../../src/video/cast/engine';
-import {PhotoCast} from '../../src/video/cast/photo/Cast';
+import {PhotoCast, contactShadow} from '../../src/video/cast/photo/Cast';
 import {ARM, ARM_ANGLES, ARM_CUT_ROW, ARM_UNDERSIDE, ARMPIT_ROW, BLINK_PATCH, coatAt, MOUTH_PATCH, MOUTH_PATCHES, PICTURE, POINT_CUFF, SHOULDER_MOVES, SHOULDER_PICTURES, SHOULDER_ROOM, SHOULDERS, apply, blinking, mouthPatchOf, partOf, placeDoctor, placePlush, shoulderTurns, type Affine} from '../../src/video/cast/photo/pose';
 import type {CastState, MouthShape} from '../../src/video/cast/types';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
@@ -989,5 +989,110 @@ describe('the photo shoulders', () => {
       }
       expect(sum / n).toBeLessThan(2);
     });
+  });
+});
+
+describe('the photo doctor over a photo (tools/cast/photo_clean.py)', () => {
+  /** A picture's pixels, RGBA, decoded the way a browser does lossless WebP: exactly. */
+  const rgba = (file: string): {w: number; h: number; data: Buffer} => {
+    const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file]).toString().trim();
+    const [w, h] = probe.split(',').map(Number) as [number, number];
+    return {w, h, data: execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], {maxBuffer: 64 << 20})};
+  };
+  /** His face, the mouth patches' box and the blink's: the pixels the cleaning never touches. */
+  const kept = (x: number, y: number): boolean =>
+    [
+      {x: PICTURE.doctor.face[2], y: PICTURE.doctor.face[0], w: PICTURE.doctor.face[3] - PICTURE.doctor.face[2], h: PICTURE.doctor.face[1] - PICTURE.doctor.face[0]},
+      MOUTH_PATCH,
+      BLINK_PATCH,
+    ].some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+
+  it('has no pale fringe: no edge pixel of the bust or his arms is much lighter than the opaque pixels beside it', () => {
+    for (const file of ['doctor.webp', 'arm-upper-L.webp', 'arm-fore-L.webp', 'arm-point-L.webp', 'arm-fore-R.webp']) {
+      const {w, h, data} = rgba(`public/cast/photo/${file}`);
+      const alpha = (x: number, y: number): number => data[4 * (y * w + x) + 3]!;
+      const light = (x: number, y: number): number => 0.299 * data[4 * (y * w + x)]! + 0.587 * data[4 * (y * w + x) + 1]! + 0.114 * data[4 * (y * w + x) + 2]!;
+      const R = 4;
+      let edge = 0;
+      let glowing = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const al = alpha(x, y);
+          if (al < 30 || al > 220 || (file === 'doctor.webp' && kept(x, y))) continue;
+          let best = -1;
+          for (let dy = -R; dy <= R; dy++) {
+            for (let dx = -R; dx <= R; dx++) {
+              const u = x + dx;
+              const v = y + dy;
+              if (dx * dx + dy * dy > R * R || u < 0 || v < 0 || u >= w || v >= h || alpha(u, v) < 250) continue;
+              best = Math.max(best, light(u, v));
+            }
+          }
+          if (best < 0) continue;
+          edge++;
+          if (light(x, y) - best > 30) glowing++;
+        }
+      }
+      expect(edge, file).toBeGreaterThan(300);
+      // Before the cleaning the bust had 1,089 such pixels round his head and ears (a quarter of its edge); now none to speak of.
+      expect(glowing / edge, file).toBeLessThan(0.01);
+    }
+  });
+
+  it('is whole cloth below his shoulders: nothing of his coat lets the background through, but its soft outline', () => {
+    const {w, h, data} = rgba('public/cast/photo/doctor.webp');
+    const alpha = (x: number, y: number): number => data[4 * (y * w + x) + 3]!;
+    let veiled = 0;
+    // From his shoulders to where the coat starts to fade at the bottom.
+    for (let y = 440; y < 600; y++) {
+      for (let x = 12; x < w - 12; x++) {
+        const al = alpha(x, y);
+        if (al < 20 || al > 235) continue;
+        // Partly clear, and far from anything clear: a veil, not an edge.
+        let near = false;
+        for (let d = -4; d <= 4 && !near; d++) if (alpha(Math.min(w - 1, Math.max(0, x + d)), y) < 20 || alpha(x, Math.min(h - 1, Math.max(0, y + d))) < 20) near = true;
+        if (!near) veiled++;
+      }
+    }
+    expect(veiled).toBeLessThan(150);
+  });
+
+  it('fades his coat out at the bottom over its last rows, smoothly, instead of a hard cut', () => {
+    const {w, data} = rgba('public/cast/photo/doctor.webp');
+    const middle = (y: number): number => {
+      let sum = 0;
+      for (let x = 150; x < 450; x++) sum += data[4 * (y * w + x) + 3]!;
+      return sum / 300;
+    };
+    expect(middle(600)).toBeGreaterThan(250);
+    expect(middle(PICTURE.doctor.floorRow)).toBeLessThan(20);
+    let last = 256;
+    let biggest = 0;
+    for (let y = 600; y < PICTURE.doctor.h; y++) {
+      const now = middle(y);
+      expect(now, `row ${y}`).toBeLessThanOrEqual(last + 0.5);
+      biggest = Math.max(biggest, last === 256 ? 0 : last - now);
+      last = now;
+    }
+    // Spread over 140 rows (about 50 px on screen): no row drops by more than a few levels.
+    expect(biggest).toBeLessThan(4);
+    expect(PICTURE.doctor.ink.y1).toBeLessThanOrEqual(PICTURE.doctor.floorRow);
+  });
+
+  it('lays a soft contact shadow under him, in the look\'s colour, that goes with him', () => {
+    const state = states[1500]!;
+    const html = renderToStaticMarkup(React.createElement(PhotoCast, {state}));
+    expect(html).toContain('data-contact-shadow="true"');
+    expect(html).toContain(`rgba(${theme.cast.contact.rgb}, ${theme.cast.contact.strength})`);
+    expect(html).not.toMatch(/blur\(/);
+    // Drawn first, under the arms and the bust (past the pictures React lists to preload).
+    expect(html.indexOf('data-contact-shadow')).toBeLessThan(html.search(/<img[^>]*doctor-body\.webp/));
+    const {m} = placeDoctor(state);
+    const shadow = contactShadow(m);
+    const base = apply(m, {x: PICTURE.doctor.pivot.x, y: PICTURE.doctor.floorRow});
+    expect(Math.abs(shadow.x - base.x)).toBeLessThan(12);
+    expect(Math.abs(shadow.y - base.y)).toBeLessThan(12);
+    expect(shadow.w).toBeGreaterThan(0.8 * PICTURE.doctor.w * state.doctor.scale);
+    expect(shadow.h).toBeLessThan(shadow.w / 5);
   });
 });

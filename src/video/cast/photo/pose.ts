@@ -4,7 +4,7 @@
  * (Cast.tsx), the reach the lane lint reads and the tests all come from here.
  *
  * The pictures (public/cast/photo) are photographs: the doctor a bust 597 x 748 px (doctor.webp), its bottom edge
- * fading out, with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
+ * fading out softly over its last 140 rows and its edges cleaned for photo backgrounds (tools/cast/photo_clean.py), with patches drawn over it in its own pixels: a mouth (mouth-<shape>-<level>.webp, made by
  * tools/cast/mouths.py: four shapes at six openings each, lips pressed, the lower lip drawn in for f and v) and the blink
  * (eyes-blink.webp); his arms (arm-upper/fore/point-L.webp and -R.webp, tools/cast/photo_arms.py), a white lab-coat sleeve
  * and a macaque's forearm and hand cut from generated photographs of him, drawn behind the bust and turned at shoulder and elbow. The plush is 568 x 700 px: its body (plush-body.webp) and its two arms
@@ -36,11 +36,11 @@ export const PICTURE = {
   doctor: {
     w: 597,
     h: 748,
-    ink: {x0: 0, x1: 597, y0: 4, y1: 736},
+    ink: {x0: 3, x1: 594, y0: 5, y1: 713},
     outline: [
-      [4, 44, 191, 403], [44, 84, 151, 505], [84, 124, 78, 503], [124, 164, 77, 521], [164, 204, 59, 527], [204, 244, 42, 527], [244, 284, 73, 535],
-      [284, 324, 115, 493], [324, 364, 146, 472], [364, 404, 133, 433], [404, 444, 88, 484], [444, 484, 45, 538], [484, 524, 26, 572], [524, 564, 6, 586],
-      [564, 604, 0, 590], [604, 644, 0, 590], [644, 684, 0, 597], [684, 724, 0, 597], [724, 736, 0, 597],
+      [5, 45, 191, 403], [45, 85, 151, 504], [85, 125, 80, 502], [125, 165, 78, 520], [165, 205, 71, 527], [205, 245, 50, 526], [245, 285, 75, 531],
+      [285, 325, 121, 493], [325, 365, 148, 466], [365, 405, 134, 431], [405, 445, 88, 484], [445, 485, 45, 544], [485, 525, 27, 571], [525, 565, 7, 586],
+      [565, 605, 3, 589], [605, 645, 3, 593], [645, 685, 3, 594], [685, 713, 5, 592],
     ],
     /** The row that stands on the cast's floor: below it only the fade of the bust's bottom edge. */
     floorRow: 728,
