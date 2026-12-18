@@ -148,7 +148,7 @@ describe('brand.cast in config/channel.json', () => {
 });
 
 describe('the props of a video', () => {
-  const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+  const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
   const timing = estimateTiming(storyboard, 'en', 0.9);
   const brand: Brand = {...DEFAULT_BRAND, template: 'sketch'};
 

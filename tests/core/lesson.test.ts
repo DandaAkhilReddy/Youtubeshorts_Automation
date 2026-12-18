@@ -16,7 +16,7 @@ import {SCENE_ROLES, storyboardV2Schema, type StoryboardV2} from '../../src/core
 import {estimateTake} from '../../src/core/timing';
 
 const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
-const MCP = read('content/shorts3/what-is-mcp.json');
+const MCP = read('tests/fixtures/shorts3/handed-over/what-is-mcp.json');
 const BALANCING = read('tests/fixtures/shorts3/load-balancing.json');
 const source = (storyboard: StoryboardV2, pace = 0.9): ChapterSource => ({storyboard, ...estimateTake(storyboard, 'en', pace)});
 const brand = {...DEFAULT_BRAND, template: 'sketch' as const, watermark: null, footer: 'example.org'};

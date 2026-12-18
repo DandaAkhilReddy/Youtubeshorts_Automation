@@ -138,7 +138,7 @@ describe("the channel's marks, as config/channel.json has them", () => {
     expect(brand.watermark).toBeTruthy();
     expect(brand.footer).toBeNull();
     const mark = `>${brand.watermark}</text>`;
-    const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand, episode: 1});
     const outro = props.scenes.at(-1)!;
     // The hook with its strip, a teach scene, the subscribe line, the outro under the full card, and the last frame.

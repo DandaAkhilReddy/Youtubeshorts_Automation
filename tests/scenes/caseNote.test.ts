@@ -48,7 +48,7 @@ const STAGES: Array<[string, Rect]> = [
   ['the stage burned-in captions leave', STAGE_WITH_CAPTIONS],
 ];
 
-const video1 = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+const video1 = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
 /** Video 1 as the channel draws it, timed as its voice is heard (the owner's English voice: 0.9, played at 1.1). */
 const drawn = (brand = brandFor(loadConfig(), 'en')): RenderProps => {
   const board = video1();

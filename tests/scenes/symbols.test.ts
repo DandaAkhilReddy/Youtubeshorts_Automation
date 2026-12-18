@@ -157,7 +157,7 @@ describe('each kind of box on the whiteboard', () => {
 });
 
 describe('a person', () => {
-  const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+  const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
   const props = resolveStoryboard(story, estimateTiming(story, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
   const sceneOf = (id: string) => props.scenes.find((scene) => scene.id === id)!;
   const visualOf = (id: string): ResolvedDiagram => {
@@ -602,7 +602,7 @@ describe('a person, moving of itself', () => {
   });
 
   it('is handed the clock by its diagram: the frame of the video the scene is drawn at', () => {
-    const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
     const props = resolveStoryboard(story, estimateTiming(story, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
     const scene = props.scenes.find((each) => each.id === 'answer')!;
     const visual = scene.visual as ResolvedDiagram;

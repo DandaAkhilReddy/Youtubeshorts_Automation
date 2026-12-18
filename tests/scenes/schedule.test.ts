@@ -59,7 +59,7 @@ describe('shortSchedule', () => {
   });
 
   it('reads the stage it is handed: a picture carried on is decided where it is drawn', () => {
-    const storyboard = anyStoryboardSchema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    const storyboard = anyStoryboardSchema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
     const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
     for (const stage of [STAGE, STAGE_WITH_CAST]) {
       expect(shortSchedule(props, stage).runs).toEqual(sceneRuns(props.scenes.map((scene) => scene.visual), stage));

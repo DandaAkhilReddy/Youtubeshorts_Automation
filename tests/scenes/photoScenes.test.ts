@@ -135,7 +135,7 @@ describe('a scene over a photo', () => {
 
 describe('a video without photos', () => {
   it('is drawn exactly as before: its props have no photo, and a scene that says "photo": false changes nothing', () => {
-    const story = read('content/shorts3/what-is-mcp.json');
+    const story = read('tests/fixtures/shorts3/handed-over/what-is-mcp.json');
     const props = propsOf(story);
     for (const scene of props.scenes) expect(scene).not.toHaveProperty('photo');
     const off = storyboardV2Schema.parse({...story, scenes: story.scenes.map((scene) => ({...scene, photo: false}))});

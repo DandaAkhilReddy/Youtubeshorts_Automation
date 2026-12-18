@@ -374,7 +374,7 @@ describe('the next case cued on the word it starts with', () => {
   it('writes that word as it is said, though the take says it a little before the frame its cue is drawn on', () => {
     // Video 1 cues its next case on "Where", the question's first word. A take as played says a word at any time, and the
     // cue is drawn on the frame nearest to it: here "Where" is said a millisecond before that frame.
-    const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    const board = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
     const timing = estimateTiming(board, 'en', VOICE_D);
     const next = endingFrom(board)!;
     const scene = timing.scenes[next]!;

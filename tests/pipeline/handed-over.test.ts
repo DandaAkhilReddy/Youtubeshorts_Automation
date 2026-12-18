@@ -1,5 +1,6 @@
 /**
- * Video 1 as it is in content/shorts3, remade after it was handed over on 15 December: it is written to the line and
+ * Video 1 as handed over on 16 December (tests/fixtures/shorts3/handed-over, moved there when the everyday remake took
+ * its place in content/shorts3), remade after it was handed over on 15 December: it is written to the line and
  * the ending of 15 December ("Watch the next video:", the standard ending of section 8.7, heard for 13 s or more), with
  * delivery tags, so it says new words and is a new narration, held to every rule. A delivery tag changes what the voice
  * is sent, not the words. The storyboards handed over before it said the channel's old name or the line before 15
@@ -20,8 +21,8 @@ import {STAGE, STAGE_WITH_CAPTIONS, STAGE_WITH_CAST} from '../../src/video/theme
 const SERIES: SpokenBrand = {spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'};
 /** The pace of the owner's English voice as recorded, as config/channel.json has it. */
 const PACE = 0.94;
-/** Video 1 as it is now, its ending leading into video 2. */
-const VIDEO_1 = 'content/shorts3/what-is-mcp.json';
+/** Video 1 as handed over on 16 December, its ending leading into video 2. */
+const VIDEO_1 = 'tests/fixtures/shorts3/handed-over/what-is-mcp.json';
 const parse = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
 /** The words the scene of a role says, cue markers left out. */
 const sceneSays = (board: StoryboardV2, role: SceneRole): string => parseNarration(board.scenes.find((scene) => scene.role === role)!.narration.en).text;

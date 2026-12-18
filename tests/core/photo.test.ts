@@ -31,8 +31,8 @@ import {
 import {PHOTO_AMBIENTS, PHOTO_MOTIONS, PHOTO_STRENGTHS, sceneSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 
 const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
-const mcp = (): StoryboardV2 => read('content/shorts3/what-is-mcp.json');
-const raw = (): Record<string, unknown> & {scenes: Array<Record<string, unknown>>} => JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8'));
+const mcp = (): StoryboardV2 => read('tests/fixtures/shorts3/handed-over/what-is-mcp.json');
+const raw = (): Record<string, unknown> & {scenes: Array<Record<string, unknown>>} => JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8'));
 
 describe('the photo of a scene in a storyboard', () => {
   it('is optional, and a scene of version 2 may name one with its focus, motion and dim', () => {

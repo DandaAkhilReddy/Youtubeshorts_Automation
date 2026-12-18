@@ -45,7 +45,7 @@ const HANDS: HandShape[] = ['rest', 'point', 'open', 'wave', 'thumbsUp', 'grip',
 let plan: BoardPlan;
 beforeAll(() => {
   applyTemplate('sketch', 'short3');
-  const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+  const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
   const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch', cast: {design: CAST_DESIGN_IDS[0]}}, episode: 1});
   plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
 });

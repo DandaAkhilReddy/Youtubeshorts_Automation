@@ -120,6 +120,10 @@ const walkFrameAt = (share: number, frames: number): number => {
 
 /** The point: wind-up, the held frame, the strike, the overshoot and its settle, the drop. */
 const POINT = {windup: 6, held: 1, strike: 6, overshoot: 0.08, settle: 10, drop: 12} as const;
+/** The hook's reveal strikes a little quicker than a point does. */
+const REVEAL_STRIKE = 5;
+/** Frames a hand takes to come down to rest from a gesture. */
+const REST_DROP = 10;
 /** A walk to a box ends this long before its point lands: as it ends, the wind-up begins. */
 export const ARRIVE = 13;
 
@@ -267,8 +271,9 @@ export function geometryOf(plan: BoardPlan, rig: CastRig): Geometry {
   const seatX = lane.x + 0.18 * w;
   const homeX = Math.max(lane.x + 0.43 * w, seatX + width.plush / 2 + width.doctor / 2 + 8);
   const xMin = Math.max(lane.x + 0.36 * w, homeX - 40);
-  // His head, with its ears, can lean past his coat: the far end leaves room for it.
-  const xMax = Math.max(xMin, Math.min(lane.x + 0.93 * w, lane.x + w - width.doctor / 2 - 26));
+  // His head, with its ears, can lean past his coat, and his body coils away from a point on its wind-up: the far end
+  // leaves room for both, so a point at a box on his left from there stays in the lane.
+  const xMax = Math.max(xMin, Math.min(lane.x + 0.93 * w, lane.x + w - width.doctor / 2 - 36));
   const xTether = seatX + width.plush / 2 + TETHER + width.doctor / 2;
   const pelvisY = floor - rig.doctor.hip * scale.doctor;
   const shoulder = rig.doctor.shoulder.L;
@@ -753,6 +758,12 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
   const hookScene = plan.scenes.find((scene) => scene.role === 'hook');
   let revealTarget: Target | null = null;
   let revealFrame = -Infinity;
+  /**
+   * The invite's open palm, and when the invite ends. The palm is meant to draw back into the reveal's wind-up, which
+   * only the right arm can do: when the reveal points with the other arm, or the palm would come after that wind-up, or
+   * he has to walk to where the reveal reads while it is up, it is put down or never raised.
+   */
+  let invitePalm: {key: ArmKey; end: number} | null = null;
   if (hookScene) {
     const said = sentencesOf(hookScene);
     // Frame 0: he and the plush turn to the first box as it draws on.
@@ -783,7 +794,9 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
         body.push({at: W0, rise: 10, hold: Math.max(0, invite.to - W0), fall: 10, amount: 1, lean: 4, scale: 0.02});
         if (fits('doctor', W0 - 4, invite.to + 4, 'hook')) {
           take('doctor', 'invite', W0 - 4, invite.to + 4, 'hook');
-          arms.R.push({from: W0 - 4, at: W0 + 10, pose: {reach: bodyAt(40, -60), unroll: 0.8, shape: 'open'}, curve: 'sine'});
+          const key: ArmKey = {from: W0 - 4, at: W0 + 10, pose: {reach: bodyAt(40, -60), unroll: 0.8, shape: 'open'}, curve: 'sine'};
+          arms.R.push(key);
+          invitePalm = {key, end: invite.to + 4};
         }
         plushLooks.push({from: W0 + 4, to: invite.to + 10, priority: 5, look: {kind: 'viewer'}});
       }
@@ -795,7 +808,7 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
       revealTarget = target ?? null;
       revealFrame = H0;
       if (target) {
-        pointAt(H0, target.box, shown ?? subject ?? null, {group: 'hook', overshoot: 0.1, strike: 5, why: 'reveal', defer: true, holdTo: Math.min(H0 + POINT_HOLD.most, Math.max(H0 + POINT_HOLD.preferred, reveal.to + 6))});
+        pointAt(H0, target.box, shown ?? subject ?? null, {group: 'hook', overshoot: 0.1, strike: REVEAL_STRIKE, why: 'reveal', defer: true, holdTo: Math.min(H0 + POINT_HOLD.most, Math.max(H0 + POINT_HOLD.preferred, reveal.to + 6))});
         accent('excited', H0, Math.max(H0 + 24, reveal.to + 6), 'the reveal', 4);
         plushMoves.push({kind: 'perk', from: H0 + 6, to: H0 + 14});
       }
@@ -1079,6 +1092,11 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
         if (best !== null) {
           const walk = findWalk(best, H0 - 15, Math.max(previousFocus + 1, lastMoveStart + MOVE_GAP, 8), 'reveal step', 'hook');
           if (walk) lastMoveStart = walk.s;
+          // He never walks with a hand up: a step that comes while the invite's palm would be up keeps it down.
+          if (walk && invitePalm && walk.s < invitePalm.end + REST_DROP && walk.e > invitePalm.key.from) {
+            arms.R.splice(arms.R.indexOf(invitePalm.key), 1);
+            invitePalm = null;
+          }
         }
       }
     }
@@ -1219,6 +1237,17 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
 
   // The points placed before the walks choose their arm now that it is known where he stands.
   for (const run of deferred) run();
+  // The invite's palm draws back into the reveal's wind-up when the right arm points; otherwise it comes down as the
+  // invite ends, and one that would come after the wind-up is never raised.
+  if (invitePalm) {
+    const reveal = points.find((point) => point.why === 'reveal');
+    const windup = reveal ? reveal.frame - REVEAL_STRIKE - POINT.held - POINT.windup : Infinity;
+    if (reveal?.arm === 'R') {
+      if (invitePalm.key.from >= windup - 1) arms.R.splice(arms.R.indexOf(invitePalm.key), 1);
+    } else {
+      arms.R.push({from: Math.max(invitePalm.key.at, invitePalm.end), at: Math.max(invitePalm.key.at, invitePalm.end) + REST_DROP, pose: REST_POSE, curve: 'sine'});
+    }
+  }
 
   // ================================================================ 5. arrivals: a nod, a small cheer on what lands well
   let lastCheer = -Infinity;

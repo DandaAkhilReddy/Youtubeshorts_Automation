@@ -29,7 +29,7 @@ vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}))
 
 afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 
-const long = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+const long = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
 const short = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/what-is-mcp.json', 'utf8')));
 const draw = (props: Parameters<typeof Short>[0], frame: number): string => {
   clock.frame = frame;

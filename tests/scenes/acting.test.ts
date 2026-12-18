@@ -153,7 +153,7 @@ describe('a picture carried from one scene into the next', () => {
     expect(happy(330)).toBe(0);
   });
 
-  const STORIES = ['content/shorts3/what-is-mcp.json', 'tests/fixtures/shorts3/every-picture.json', 'tests/fixtures/shorts3/load-balancing.json'];
+  const STORIES = ['tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'tests/fixtures/shorts3/every-picture.json', 'tests/fixtures/shorts3/load-balancing.json'];
   it.each(STORIES)('is acted alike by both scenes on every frame they dissolve: %s', (file) => {
     const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
     const props = resolveStoryboard(story, estimateTiming(story, 'en', 0.9), {brand: {...DEFAULT_BRAND, template: 'sketch'}, episode: 1});
@@ -185,7 +185,7 @@ describe('waiting over a whole video', () => {
   };
 
   it("still has video 1's customer wait from the shop to the answer, and You wait after its \"yes\" for the answer it gets", () => {
-    const props = resolve('content/shorts3/what-is-mcp.json');
+    const props = resolve('tests/fixtures/shorts3/handed-over/what-is-mcp.json');
     const starts = (id: string): string[] => {
       const visual = props.scenes.find((each) => each.id === id)!.visual;
       return visual.type === 'diagram' ? (visual.waiting?.start ?? []) : [];

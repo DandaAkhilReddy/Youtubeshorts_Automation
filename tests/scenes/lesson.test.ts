@@ -39,7 +39,7 @@ vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}))
 afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 
 const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
-const MCP = read('content/shorts3/what-is-mcp.json');
+const MCP = read('tests/fixtures/shorts3/handed-over/what-is-mcp.json');
 const BALANCING = read('tests/fixtures/shorts3/load-balancing.json');
 const sources: ChapterSource[] = [MCP, BALANCING, MCP].map((storyboard) => ({storyboard, ...estimateTake(storyboard, 'en', 0.9)}));
 const plan = planLesson(sources);

@@ -11,7 +11,7 @@ import {lessonSchema} from '../../src/pipeline/topics';
 import {YOUTUBE_CHAPTERS, YOUTUBE_LIMITS, buildLessonMetadata, chapterListProblem, checkVideoMetadata, countTagCharacters, utf8Bytes} from '../../src/youtube/metadata';
 import {oldNamesIn} from '../repo/oldNames';
 
-const MCP = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+const MCP = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
 const BALANCING = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
 const chapters = [
   {seconds: 0, title: 'What Is MCP?', storyboard: MCP},

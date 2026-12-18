@@ -67,7 +67,7 @@ clip('narrow.mp4', 480, 854, 1);
 fs.writeFileSync(path.join(dir, 'cut.mp4'), fs.readFileSync(path.join(dir, 'tall.mp4')).subarray(0, 3000));
 
 const withPhotos = (photos: Record<number, unknown>, fallback?: unknown): StoryboardV2 => {
-  const board = JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')) as {scenes: Array<Record<string, unknown>>; photo?: unknown};
+  const board = JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')) as {scenes: Array<Record<string, unknown>>; photo?: unknown};
   for (const [index, photo] of Object.entries(photos)) board.scenes[Number(index)]!.photo = photo;
   if (fallback !== undefined) board.photo = fallback;
   return storyboardV2Schema.parse(board);
@@ -79,7 +79,7 @@ describe('the photo files of a storyboard', () => {
   });
 
   it('are not read at all for a storyboard without photos', () => {
-    const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')));
+    const story = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/handed-over/what-is-mcp.json', 'utf8')));
     expect(photoIssues(story, path.join(dir, 'nowhere'))).toEqual([]);
   });
 
