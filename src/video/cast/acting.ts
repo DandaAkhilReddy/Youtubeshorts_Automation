@@ -975,7 +975,8 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     const stepLength = 52;
     // Where he may stand with it on each side: the whole box clear of the plush and inside the lane.
     const plushRight = g.seatX + g.width.plush / 2 + 16;
-    const laneRight = g.lane.x + g.lane.width - 8;
+    // And, on a board drawn scaled, nothing of it past the x drawn at `SAFE.right` (`BoardPlan.reach`): the button column.
+    const laneRight = Math.min(g.lane.x + g.lane.width - 8, plan.reach ?? Infinity);
     const leftMost = plushRight + reachX + nearOf.L.x + LANE_BUTTON.w / 2;
     const rightMost = laneRight - reachX + nearOf.R.x - LANE_BUTTON.w / 2;
     const options = [

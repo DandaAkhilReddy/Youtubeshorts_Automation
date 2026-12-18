@@ -17,6 +17,7 @@ import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
+import {planActing} from '../../src/video/cast/acting';
 import {castAt} from '../../src/video/cast/engine';
 import {PICTURE, apply, placeDoctor} from '../../src/video/cast/photo/pose';
 import {SketchCaptions} from '../../src/video/design/sketch/Captions';
@@ -27,7 +28,9 @@ import {
   CAST_BOARD,
   CAST_CAPTION_BAND,
   CAST_CAPTIONS,
+  CAST_CAPTIONS_UNSCALED,
   CAST_LANE,
+  CAST_SAFE_RIGHT,
   HEADER,
   SAFE,
   SHORTS_CAPTION_LINE,
@@ -36,6 +39,7 @@ import {
   STRIP_REACH,
   applyTemplate,
   calloutCentre,
+  captionsFor,
   castBoardFor,
   onScreen,
   theme,
@@ -153,6 +157,86 @@ describe('the board drawn larger', () => {
       expect(face.x, name).toBeLessThanOrEqual(SAFE.right);
       expect(face.y, name).toBeLessThan(onScreen(CAST_CAPTION_BAND).y);
     }
+  });
+});
+
+describe('the lower right of the scaled board, under the player\'s button column', () => {
+  const planned = storyboards.map(({name, storyboard}) => {
+    const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: BRAND, episode: 1});
+    return {name, props};
+  });
+  const edge = (box: {cx: number; cy: number; w: number; h: number}) => onScreen({x: box.cx - box.w / 2, y: box.cy - box.h / 2, width: box.w, height: box.h});
+
+  it('keeps the x drawn at SAFE.right as the line the lane keeps to: 842 on the board', () => {
+    expect(CAST_SAFE_RIGHT).toBe(842);
+    expect(onScreen({x: CAST_SAFE_RIGHT, y: 0, width: 0, height: 0}).x).toBeLessThanOrEqual(SAFE.right);
+    expect(onScreen({x: CAST_SAFE_RIGHT + 1, y: 0, width: 0, height: 0}).x).toBeGreaterThan(SAFE.right);
+  });
+
+  it('keeps the lane\'s subscribe button, bell and all, left of SAFE.right on the frame, in every 3-minute Short', () => {
+    for (const {name, props} of planned) {
+      const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo, band: CAST_CAPTION_BAND, reach: CAST_SAFE_RIGHT});
+      const acting = planActing(plan, CASTS.photo.rig);
+      expect(acting.buttons.length, name).toBeGreaterThan(0);
+      for (const button of acting.buttons) {
+        expect(button.box.cx + button.box.w / 2, name).toBeLessThanOrEqual(CAST_SAFE_RIGHT);
+        expect(right(edge(button.box)), name).toBeLessThanOrEqual(SAFE.right);
+        expect(button.box.cx - button.box.w / 2, name).toBeGreaterThanOrEqual(CAST_LANE.x);
+      }
+      // And as drawn, at every frame the button stands.
+      for (const button of acting.buttons) {
+        for (let frame = button.from; frame < button.to; frame += 3) {
+          const prop = castAt(plan, CASTS.photo.rig, frame).prop;
+          expect(prop?.kind, `${name} @${frame}`).toBe('subscribe');
+          if (prop?.kind === 'subscribe') expect(right(edge(prop.box)), `${name} @${frame}`).toBeLessThanOrEqual(SAFE.right);
+        }
+      }
+    }
+  });
+
+  it('would put it under the column without the limit: the limit is what keeps it out', () => {
+    const reached = planned.some(({props}) => {
+      const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo, band: CAST_CAPTION_BAND});
+      return planActing(plan, CASTS.photo.rig).buttons.some((button) => right(edge(button.box)) > SAFE.right);
+    });
+    expect(reached).toBe(true);
+  });
+
+  /*
+   * The scaled board is 1007 px wide, wider than SAFE.left..SAFE.right (888): with one uniform scale the right edge of
+   * the stage's lower boxes reaches past SAFE.right. These pin how far, so that it cannot grow unnoticed: no box of the
+   * stage that reaches past SAFE.right ends lower than y 1100 on the frame (the top of the button column, about where
+   * its first button starts), and the strip's notes end within 24 px of SAFE.right. A badge may stand past the stage's edge (to x 1057 today), never
+   * off the frame. The strip's hook box is the whole
+   * strip; its line is centred in it.
+   */
+  it('pins how far the stage\'s boxes reach under the column', () => {
+    let lowest = 0;
+    let notes = 0;
+    for (const {name, props} of planned) {
+      const plan = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo, band: CAST_CAPTION_BAND, reach: CAST_SAFE_RIGHT});
+      const targets = [...plan.scenes.flatMap((scene) => scene.targets), ...plan.beats.flatMap((beat) => beat.targets)].filter((target) => !target.id.startsWith('strip:'));
+      for (const target of targets) {
+        const r = edge(target.box);
+        if (right(r) > SAFE.right) lowest = Math.max(lowest, bottom(r));
+        // A badge can stand a little past the stage's edge: on the frame, still 16 px inside it.
+        expect(right(r), `${name}: ${target.id}`).toBeLessThanOrEqual(WIDTH - 16);
+      }
+      for (const use of plan.stripUses.filter((entry) => entry.what === 'note')) notes = Math.max(notes, right(edge(use.box)));
+    }
+    expect(lowest).toBeGreaterThan(960);
+    expect(lowest).toBeLessThanOrEqual(1100);
+    expect(notes).toBeLessThanOrEqual(SAFE.right + 24);
+  });
+});
+
+describe('the board in a lesson, drawn unscaled', () => {
+  it('writes the captions across the band, as the button column is not over it there', () => {
+    expect(captionsFor(BRAND, 'short3')).toEqual({box: CAST_CAPTIONS, backing: CAST_CAPTION_BAND});
+    expect(captionsFor(BRAND, 'short3', false)).toEqual({box: CAST_CAPTIONS_UNSCALED, backing: CAST_CAPTION_BAND});
+    expect(CAST_CAPTIONS_UNSCALED.width).toBe(CAST_CAPTION_BAND.width - 40);
+    expect(CAST_CAPTIONS_UNSCALED.width).toBeGreaterThan(CAST_CAPTIONS.width);
+    expect({...CAST_CAPTIONS_UNSCALED, width: CAST_CAPTIONS.width}).toEqual(CAST_CAPTIONS);
   });
 });
 

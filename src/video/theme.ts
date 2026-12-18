@@ -142,6 +142,13 @@ export type Rect = {x: number; y: number; width: number; height: number};
  * the channel name and title across the bottom. YouTube publishes no pixel spec
  * for it, so these zones follow the conservative end of what is measured in
  * practice. Nothing that matters is drawn outside `SAFE`.
+ *
+ * One exception: a video that draws the cast (a 3-minute Short) lays its board out inside `SAFE` and every check is
+ * made there, but draws it scaled by about 1.144 (`CAST_BOARD`), so on its frame the board runs from x 37 to 1043 and
+ * down to `SHORTS_CAPTION_LINE` (1650). There the captions and the doctor's lane go below `SAFE.bottom`, into the band
+ * the player leaves free above its title; the words of the captions, the lane's subscribe button and the doctor's face
+ * stay left of `SAFE.right` (`CAST_SAFE_RIGHT`); and the right edge of the stage's lower boxes, the strip and the
+ * doctor's coat can reach past it, near the top of the button column. tests/cast/castBoard.test.ts pins how far.
  */
 export const SAFE = {top: 150, bottom: 1490, left: 48, right: 936};
 
@@ -175,6 +182,8 @@ export const CAPTIONS: Rect = {x: 76, y: STAGE.y + 800 + 124, width: 840, height
  * under the burned-in captions, above the bottom 12 percent of the frame that the Shorts player covers with the
  * channel name and the title, and as far right as `SAFE.right`, clear of the button column. It lies a little below
  * `SAFE.bottom`, where a long title of the player's can reach on some phones: it is a quiet mark, never content.
+ * In a video that draws the cast the board is drawn scaled (`CAST_BOARD`) and its lane covers this line: a channel
+ * with a footer would need it moved below `SHORTS_CAPTION_LINE` there (no channel draws one today, `brand.footer` null).
  */
 export const FOOTER: Rect = {x: STAGE.x, y: 1502, width: SAFE.right - STAGE.x, height: 50};
 
@@ -233,7 +242,9 @@ export const SHORTS_CAPTION_LINE = 1650;
  * larger in area. The board then runs from x 37 to 1043: the stage's top stays under the header (y 380), its bottom
  * comes to y 1130, the lane is y 1272 to 1650. Wider than `SAFE.left`..`SAFE.right`: the player's button column
  * covers the right edge from about y 1100 down, so what goes there is kept clear of it on the board itself: the words
- * of the captions end at `SAFE.right` (`CAST_CAPTIONS`), and the doctor's face never goes past it (tests/cast/castBoard.test.ts).
+ * of the captions end at `SAFE.right` (`CAST_CAPTIONS`), the lane's subscribe button stands left of it
+ * (`CAST_SAFE_RIGHT`), and the doctor's face never goes past it (tests/cast/castBoard.test.ts). The right edge of the
+ * stage's lower boxes, the strip and his coat can reach past it; the test pins how far.
  */
 export const CAST_BOARD: {scale: number; origin: {x: number; y: number}; at: {x: number; y: number}} = {
   scale: (SHORTS_CAPTION_LINE - STAGE.y) / (SAFE.bottom - STAGE.y),
@@ -276,6 +287,17 @@ export const CAST_CAPTIONS: Rect = {
   width: Math.floor(boardX(SAFE.right)) - (CAST_CAPTION_BAND.x + 20),
   height: CAST_CAPTION_BAND.height - 8,
 };
+/**
+ * The same words' box on a board drawn as it is laid out, not scaled (a lesson's board): 840 x 72, the band less 20 px
+ * either side. The button column is not over it there, so the words may use the band's width.
+ */
+export const CAST_CAPTIONS_UNSCALED: Rect = {...CAST_CAPTIONS, width: CAST_CAPTION_BAND.width - 40};
+/**
+ * The x of a board drawn scaled (`CAST_BOARD`) that lands on `SAFE.right` of the frame: 842. In the cast's lane, which
+ * runs under the player's button column once scaled, nothing that matters reaches past it: the words of the captions
+ * (`CAST_CAPTIONS`), the lane's subscribe button with its bell (cast/acting.ts) and the doctor's face.
+ */
+export const CAST_SAFE_RIGHT = Math.floor(boardX(SAFE.right));
 /**
  * How large the doctor is drawn when he stands behind the band, as a share of his size without it: a little smaller
  * (never by more than a tenth), and raised so his head stays where it is, so more of his coat shows above the band.
@@ -323,8 +345,17 @@ export const castBoardFor = (brand: {cast?: CastSetting}, format: VideoFormatId 
  * lay a backing on (the first design does) or leave bare (the sketch design writes the words straight on the board);
  * without it, in the strip under the shortened stage (`CAPTIONS`).
  */
-export const captionsFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): {box: Rect; backing: Rect | null} | null =>
-  !burnsCaptions(brand, format) ? null : drawsCast(brand, format) ? {box: CAST_CAPTIONS, backing: CAST_CAPTION_BAND} : {box: CAPTIONS, backing: null};
+export const captionsFor = (
+  brand: {burnCaptions: CaptionSetting; cast?: CastSetting},
+  format: VideoFormatId | undefined,
+  /** Whether the board is drawn scaled on its frame (`CAST_BOARD`, a Short's), or as it is laid out (a lesson's). */
+  scaled = true,
+): {box: Rect; backing: Rect | null} | null =>
+  !burnsCaptions(brand, format)
+    ? null
+    : drawsCast(brand, format)
+      ? {box: scaled ? CAST_CAPTIONS : CAST_CAPTIONS_UNSCALED, backing: CAST_CAPTION_BAND}
+      : {box: CAPTIONS, backing: null};
 
 /** The band of burned-in captions the cast stands behind in a video of a format, or null when it has none. */
 export const castCaptionBandFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): Rect | null =>

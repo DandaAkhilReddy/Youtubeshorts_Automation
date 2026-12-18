@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React, {createContext, useContext, useMemo} from 'react';
 import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
@@ -15,7 +15,7 @@ import {CARRY_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
 import {ScenePhotos} from './chrome/ScenePhotos';
 import {OnPhoto} from './kit/surface';
-import {accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
+import {CAST_SAFE_RIGHT, accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
 
 /**
  * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
@@ -74,13 +74,20 @@ export const Short: React.FC<RenderProps> = (props) => {
  * is laid out when there is none. One transform of the whole layer, so that what is drawn is what was laid out and
  * checked, only larger.
  */
+/**
+ * Whether the board being drawn is drawn scaled on its frame (`BoardOnFrame`): then what goes in the lower right of the
+ * cast's lane (the words of the captions, the lane's subscribe button) is kept left of the x drawn at `SAFE.right`. A
+ * lesson draws the same board unscaled, where the player's button column is not over it.
+ */
+const BoardScaled = createContext(false);
+
 const BoardOnFrame: React.FC<{board: ReturnType<typeof castBoardFor>; children: React.ReactNode}> = ({board, children}) => {
   if (!board) return <>{children}</>;
   const dx = board.at.x - board.origin.x * board.scale;
   const dy = board.at.y - board.origin.y * board.scale;
   return (
     <AbsoluteFill data-board-scale={board.scale.toFixed(4)} style={{transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${board.scale.toFixed(5)})`, transformOrigin: '0 0'}}>
-      {children}
+      <BoardScaled.Provider value={true}>{children}</BoardScaled.Provider>
     </AbsoluteFill>
   );
 };
@@ -100,7 +107,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   // Where the channel's cast is drawn, in a video that draws it.
   const lane = castLaneFor(props.brand, props.format);
   // Where burned-in captions are written: with the cast, on the band at the bottom of its lane, which it stands behind.
-  const captioned = captionsFor(props.brand, props.format);
+  const scaled = useContext(BoardScaled);
+  const captioned = captionsFor(props.brand, props.format, scaled);
   const lastIndex = props.scenes.length - 1;
   // When the board changes: what each scene carries on, when the strip is taken, when a card covers the stage, which
   // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
@@ -139,7 +147,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
         ))}
       </AbsoluteFill>
       {/* The cast, over the scenes and under the strip's pieces, in its lane. */}
-      {lane ? <CastLayer props={props} stage={stage} lane={lane} band={props.captions.length > 0 ? (captioned?.backing ?? null) : null} /> : null}
+      {lane ? <CastLayer props={props} stage={stage} lane={lane} band={props.captions.length > 0 ? (captioned?.backing ?? null) : null} reach={scaled ? CAST_SAFE_RIGHT : null} /> : null}
       {hook ? <Hook text={hook} accent={accent} stage={stage} {...(lane ? {castBelow: true} : {})} /> : null}
       {cases ? <CaseNotesAt plan={cases} accent={accent} /> : null}
       {props.captions.length > 0 && captioned ? <Captions pages={props.captions} language={props.language} accent={accent} box={captioned.box} backing={captioned.backing} /> : null}
