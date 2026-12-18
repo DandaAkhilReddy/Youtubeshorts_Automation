@@ -2,7 +2,8 @@ import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {clamp01} from '../../kit/anim';
 import {unit} from '../../kit/seed';
-import {theme, dimTo} from '../../theme';
+import {useOnPhoto} from '../../kit/surface';
+import {hexToRgba, theme, dimTo} from '../../theme';
 import type {CardShellProps} from '../types';
 import {boilOf, drawn, handLoop, handPatch, hatch, type Room, type Stroke} from './hand';
 import {CLEAR, FIRST_PASS, Flicks, HIT_RING, PAD, SECOND_LIT, SECOND_PASS, UNDERLINE, Underline, WASH, WASH_REST, enterInk, keepOut, passInsets, tone} from './marker';
@@ -62,7 +63,42 @@ export function shellStrokes(o: {w: number; h: number; scale: number; seed: numb
 export const SketchShell: React.FC<CardShellProps> = (props) => {
   const symbol = symbolOf(props.kind);
   const frame = useCurrentFrame();
-  return symbol && (symbol.fits?.(symbolContext(props, frame)) ?? true) ? <SymbolShell {...props} def={symbol} /> : <BoxShell {...props} />;
+  const onPhoto = useOnPhoto();
+  const shell = symbol && (symbol.fits?.(symbolContext(props, frame)) ?? true) ? <SymbolShell {...props} def={symbol} /> : <BoxShell {...props} />;
+  return onPhoto ? (
+    <>
+      <OverlayCard w={props.w} h={props.h} scale={props.scale} appear={props.appear} dim={props.dim} />
+      {shell}
+    </>
+  ) : (
+    shell
+  );
+};
+
+/**
+ * The card a box is drawn on over a photo: the look's overlay card filling the box, its corners round, lifted off the
+ * photo by a soft shadow. It comes in with the box's outline and fades a little with the box when it is dimmed. It
+ * fills exactly the box the layout measured: the marker is drawn on it where it is drawn on the board.
+ */
+export const OverlayCard: React.FC<{w: number; h: number; scale: number; appear: number; dim: number}> = ({w, h, scale, appear, dim}) => {
+  const card = theme.overlay;
+  const shown = clamp01(appear * 1.4);
+  if (shown <= 0.002) return null;
+  const radius = Math.min(card.radius * Math.max(0.6, Math.min(1, scale)), Math.min(w, h) / 2);
+  const lift = Math.max(0.6, Math.min(1, scale));
+  return (
+    <div
+      data-overlay-card="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        borderRadius: radius,
+        backgroundColor: hexToRgba(card.card, card.alpha),
+        boxShadow: `0 ${(10 * lift).toFixed(1)}px ${(26 * lift).toFixed(1)}px rgba(${card.shadowRgb}, ${card.shadow}), 0 ${(2 * lift).toFixed(1)}px ${(5 * lift).toFixed(1)}px rgba(${card.shadowRgb}, ${Number((card.shadow * 0.6).toFixed(3))})`,
+        opacity: Number((shown * dimTo(clamp01(dim), 0.12)).toFixed(4)),
+      }}
+    />
+  );
 };
 
 /** The plain box of the whiteboard: a kind it draws no symbol for (`box`), and the block of a lane without one. */

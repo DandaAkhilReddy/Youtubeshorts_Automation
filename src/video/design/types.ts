@@ -10,6 +10,7 @@
  */
 import type React from 'react';
 import type {Language} from '../../core/languages';
+import type {PhotoPlacement} from '../../core/photo';
 import type {CaptionPage, SubscribeSize} from '../../core/resolve';
 import type {Medium, NodeKind} from '../../core/storyboard';
 import type {CaseNoteLayout, CaseNoteState} from '../chrome/caseNote';
@@ -501,6 +502,19 @@ export type SubscribeProps = {
  */
 export type BackdropProps = {accent: string; frame?: {width: number; height: number}};
 
+/** One photo of `PhotoProps`: its path under public/, its focus (0 to 1), where it is placed now, how strong it is and how far it is dimmed. */
+export type PhotoLayerProps = {id: number; src: string; focus: {x: number; y: number}; placement: PhotoPlacement; opacity: number; dim: number};
+
+/**
+ * The photos behind the scenes of a 3-minute Short (src/core/photo.ts), over the ground and under everything else:
+ * each of `layers`, bottom first, cropped to cover the frame about its focus and placed as handed (its motion and its
+ * crossfade are worked out by the shared code, src/video/chrome/ScenePhotos.tsx), darkened by its `dim` in the look's
+ * `photo.veil`; then, over all of them and `scrim` strong (0 to 1, how much of the frame the photos cover), the look's
+ * `photo.scrim` behind the header at the top of the frame and behind the footer at the bottom, so that what is written
+ * there reads on any photo. It never moves or retimes anything; the frame is a Short's unless `frame` says otherwise.
+ */
+export type PhotoProps = {layers: readonly PhotoLayerProps[]; scrim: number; frame?: {width: number; height: number}};
+
 // What only a lesson draws (src/video/Lesson.tsx): the rail at the right of its frame, and the card between two
 // chapters on its board. Each is handed its place and its state, worked out by the shared code (chrome/rail.ts,
 // `cardFrames` in src/video/Lesson.tsx), and draws them. HTML or SVG.
@@ -550,6 +564,8 @@ export type Design = {
   /** SVG definitions (filters, patterns, gradients) its pieces refer to by id. Drawn once, behind everything. */
   Defs: React.FC | null;
   Backdrop: React.FC<BackdropProps>;
+  /** The photos behind the scenes that have one. Left out: the design draws none, and every scene is on its board. */
+  Photo?: React.FC<PhotoProps>;
   Header: React.FC<HeaderProps>;
   Hook: React.FC<HookProps>;
   EndCard: React.FC<EndCardProps>;

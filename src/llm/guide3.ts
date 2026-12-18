@@ -18,7 +18,9 @@ import {LANGUAGE_INFO} from '../core/languages';
 import {DELIVERY_TAGS, DELIVERY_TAG_NAMES, codePointLength, parseNarration, tagPauses} from '../core/narration';
 import {
   HARDWARE_KINDS,
+  PHOTO_MOTIONS,
   SCENE_ROLES,
+  photoSchema,
   VISUAL_V2_TYPES,
   agendaVisualSchema,
   codeVisualSchema,
@@ -32,6 +34,7 @@ import {
 import {ESTIMATED_PAUSE_S, endingPace, pacingAt, playedPace, teachingPace, type Pacing} from '../core/timing';
 import {SHORT3_RULES, TAG_RULES, narrationCharsAt, outroClose, outroLine, outroNext} from '../core/validate';
 import {RX_LINES_MOST} from '../core/written';
+import {MAX_UPSCALE} from '../core/photo';
 import {QUESTION_SIZE, RX_LINE_SIZE} from '../video/chrome/caseNote';
 import {CASE_TEXT_LEAST} from '../video/lint';
 import {TYPE} from '../video/theme';
@@ -433,6 +436,8 @@ export function short3Guide(): string {
   const max = (node: Json | undefined, key: 'maxLength' | 'maxItems' | 'minItems' | 'maximum', what: string): number => num(node?.[key], what);
   const termsMost = max(board.terms, 'maxItems', 'terms');
   const termMost = max(itemOf(board.terms!), 'maxLength', 'a term');
+  const PHOTO_DIM_MOST = max(props(json(photoSchema)).dim, 'maximum', 'a photo\'s dim');
+  const PHOTO_EXTENSIONS = '.jpg, .jpeg, .png or .webp';
   // The budget is worked out for a storyboard's own scenes: each break between them is a pause.
   const scenesLeast = max(board.scenes, 'minItems', 'scenes');
   const scenesMost = max(board.scenes, 'maxItems', 'scenes');
@@ -493,7 +498,8 @@ The models:
 - \`hook\`: the written hook line. It is written large in marker on a sticky note at the top of the stage, word by word as the voice says each word, and stays up until "Here's how." ends the hook; the why scene writes it again as it asks it back, and the recap ticks it (section 8.8). It says the spoken question, shortened, in its own words: at most ${writtenHookWords} words and ${max(board.hook, 'maxLength', 'the hook')} characters ("Only writes words. Finds orders?"). Keep to words the question says, so that each is written as it is said. Never a second riddle.
 - \`parts\`: each is \`{id, title}\`, the title at most ${max(part.title, 'maxLength', 'a part title')} plain Latin characters. The header's chapter line writes the title of the part being taught, and no number. Name them like chapter labels a viewer would understand ("Out of reach", "One plug for every app", "Follow order 42"), not "The problem" or "How it works". The narration never says them.
 - \`terms\`: the words the video teaches, as the narration says them: at most ${termsMost}, each at most ${termMost} characters. The hook's question says none of them, and a teach scene says each one (section 7).
-- \`scenes\`: each is \`{id, role, part?, visual, narration}\`. \`role\` is one of ${SCENE_ROLES.map((role) => `\`${role}\``).join(', ')}. \`visual\` is one of ${VISUAL_V2_TYPES.map((type) => `\`${type}\``).join(', ')}.
+- \`scenes\`: each is \`{id, role, part?, visual, narration, photo?}\`. \`role\` is one of ${SCENE_ROLES.map((role) => `\`${role}\``).join(', ')}. \`visual\` is one of ${VISUAL_V2_TYPES.map((type) => `\`${type}\``).join(', ')}.
+- \`photo\` (optional, on a scene): a photo-real picture of the real thing the scene is about (a person on a sofa with a phone, a street with a cell tower, a data-centre aisle), drawn full frame behind the scene, under the header and Dr. Punch; the scene's picture is drawn over it as clean overlays (each box on a white card, each line on a halo), in the same places. \`{"src": "sofa.webp", "focus": {"x": 0.5, "y": 0.4}, "motion": "push", "dim": 0.2}\`: \`src\` is a file in \`public/photos/<topicId>/\` (${PHOTO_EXTENSIONS}); \`focus\` (0 to 1 across and down, the middle when left out) is the point kept in the crop and pushed towards; \`motion\` is one of ${PHOTO_MOTIONS.map((motion) => `\`${motion}\``).join(', ')} (\`push\` when left out); \`dim\` (0 to ${PHOTO_DIM_MOST}) darkens it, the look's own when left out. Consecutive scenes with the same photo are one slow shot; a new photo crossfades in. A storyboard-level \`photo\` gives every scene's photo what it leaves out, and with a \`src\` is the photo of every scene that names none; \`"photo": false\` keeps a scene on the board. \`validate\` refuses a photo that is missing, does not decode, or would be enlarged more than ${MAX_UPSCALE} times to fill the 1080x1920 frame at its largest (1080x1920 or larger is right). A scene without one is drawn on the board as before.
 - The episode number in the header comes from \`content/lessons.json\`, by \`topicId\`. A topic that is not listed there has none.
 - The YouTube text must not call the video a 59-second one: \`validate\` warns on "59 seconds", "59s" and "59-second".
 

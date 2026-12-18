@@ -34,6 +34,8 @@ export type {
   NoteProps,
   PacketProps,
   PartCardProps,
+  PhotoLayerProps,
+  PhotoProps,
   RailProps,
   ReadPointerProps,
   SequenceArrowProps,

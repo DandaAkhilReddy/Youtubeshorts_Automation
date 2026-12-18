@@ -1,5 +1,6 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
+import {useOnPhoto} from '../../kit/surface';
 import {clamp01, lerp} from '../../kit/anim';
 import {angleOn, type Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
@@ -46,6 +47,7 @@ function openHead(tip: Point, angle: number, size: number, seed: number, boil: n
  */
 export const SketchSequenceArrow: React.FC<SequenceArrowProps> = ({message, geometry, weight, seed}) => {
   const frame = useCurrentFrame();
+  const onPhoto = useOnPhoto();
   const boil = boilOf(frame);
   const {path, ghost} = geometry;
   const {color, kind, fresh} = message;
@@ -76,6 +78,10 @@ export const SketchSequenceArrow: React.FC<SequenceArrowProps> = ({message, geom
         />
       ) : null}
       <g opacity={opacity}>
+        {/* Over a photo the line is drawn on a halo of its own. */}
+        {onPhoto && drawn > 0.5 ? (
+          <path d={line.d} fill="none" stroke={theme.overlay.halo} strokeWidth={width + theme.overlay.haloWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={revealPattern(drawn, line.length, dash, 11 * weight)} opacity={theme.overlay.haloAlpha} />
+        ) : null}
         {drawn > 0.5 ? (
           <path d={line.d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={revealPattern(drawn, line.length, dash, 11 * weight)} />
         ) : null}

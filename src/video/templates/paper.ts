@@ -36,4 +36,7 @@ export const paper: Look = {
   accent: 'blue',
   card: {radius: 22, border: 3.5, rest: 0.85, fill: 'gradient', surface: 'panel', tint: 0},
   motion: {bounce: false, entrance: 'rise', packet: 'dot'},
+  // A light page: over a photo its ink header sits on a fade of the page, and its cards are white.
+  photo: {scrim: '#F6F1E7', top: 0.92, bottom: 0.88, veil: '#000000', dim: 0.22},
+  overlay: {card: '#FFFFFF', alpha: 0.95, radius: 22, shadowRgb: '30, 41, 59', shadow: 0.34, ink: '#0F172A', halo: '#FFFFFF', haloAlpha: 0.85, haloWidth: 6},
 };

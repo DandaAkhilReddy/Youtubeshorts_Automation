@@ -1,5 +1,6 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
+import {useOnPhoto} from '../../kit/surface';
 import {clamp01} from '../../kit/anim';
 import type {Box} from '../../kit/geometry';
 import {canDraw, fitFontSize} from '../../kit/text';
@@ -58,6 +59,7 @@ export function groupTab(frame: Box, label: string): {box: Box; setting: GroupTi
  */
 export const SketchGroupFrame: React.FC<GroupFrameProps> = ({box, label, color, glow, dim, appear, seed}) => {
   const frame = useCurrentFrame();
+  const onPhoto = useOnPhoto();
   const boil = boilOf(frame);
   const shown = clamp01(appear);
   // The room the layout gives the title, which is where the layout checks look for it.
@@ -77,6 +79,10 @@ export const SketchGroupFrame: React.FC<GroupFrameProps> = ({box, label, color, 
   return (
     <div style={{position: 'absolute', left, top, width: box.w, height: box.h, opacity: dimTo(clamp01(dim), 0.62)}}>
       <svg width={box.w + 2 * pad} height={box.h + 2 * pad} viewBox={`${-pad} ${-pad} ${box.w + 2 * pad} ${box.h + 2 * pad}`} style={{position: 'absolute', left: -pad, top: -pad, overflow: 'visible'}}>
+        {/* Over a photo the dashes are drawn on a halo of their own. */}
+        {onPhoto && shown > 0.002 ? (
+          <path d={loop.d} fill="none" stroke={theme.overlay.halo} strokeWidth={3 + 1.2 * lit + theme.overlay.haloWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={pattern} opacity={theme.overlay.haloAlpha} />
+        ) : null}
         {shown > 0.002 ? (
           <path d={loop.d} fill="none" stroke={stroke} strokeWidth={3 + 1.2 * lit} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={pattern} />
         ) : null}
@@ -95,6 +101,8 @@ export const SketchGroupFrame: React.FC<GroupFrameProps> = ({box, label, color, 
           ...setting,
           lineHeight: 1,
           color: fills ? fills.group.ink : color,
+          // A title written straight over a photo (no tab) is set on the look's overlay card.
+          ...(onPhoto && !tab ? {backgroundColor: hexToRgba(theme.overlay.card, theme.overlay.alpha), borderRadius: title.h / 2} : {}),
           whiteSpace: 'nowrap',
           opacity: words,
         }}

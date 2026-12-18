@@ -13,6 +13,8 @@ import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
 import {CARRY_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
+import {ScenePhotos} from './chrome/ScenePhotos';
+import {OnPhoto} from './kit/surface';
 import {accentColor, applyTemplate, captionsFor, castLaneFor, stageFor, theme, type Rect} from './theme';
 
 /**
@@ -42,6 +44,8 @@ export const Short: React.FC<RenderProps> = (props) => {
           </defs>
         </svg>
       ) : null}
+      {/* The photos behind the scenes that have one: over the ground, under the header, the scenes and the cast. */}
+      <ScenePhotos scenes={props.scenes} />
       {props.brand.footer ? <Footer text={props.brand.footer} /> : null}
       <Header
         // The channel's series line names the 59-second series; another format has its own.
@@ -94,21 +98,24 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate', ...(cases ? steppedBack(cases, frame) : {})}}>
         {props.scenes.map((scene, index) => (
-          // A scene that is continued stays on while the next one dissolves in over it.
+          // A scene that is continued stays on while the next one dissolves in over it. A scene over a photo is
+          // drawn as overlays on it (kit/surface.ts), in the same places.
           <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : 0)}>
-            <SceneVisual
-              visual={scene.visual}
-              stage={stage}
-              durationInFrames={scene.durationInFrames}
-              isFirst={index === 0}
-              isLast={index === lastIndex}
-              stripBusy={taken.map(([from, to]) => [from - scene.from, to - scene.from] as const)}
-              accent={accent}
-              {...coveredFrom(covers, scene.from, scene.durationInFrames)}
-              {...(opens[index] ? {newPart: true} : {})}
-              {...runs[index]!}
-              acting={acting[index]!}
-            />
+            <OnPhoto.Provider value={scene.photo !== undefined}>
+              <SceneVisual
+                visual={scene.visual}
+                stage={stage}
+                durationInFrames={scene.durationInFrames}
+                isFirst={index === 0}
+                isLast={index === lastIndex}
+                stripBusy={taken.map(([from, to]) => [from - scene.from, to - scene.from] as const)}
+                accent={accent}
+                {...coveredFrom(covers, scene.from, scene.durationInFrames)}
+                {...(opens[index] ? {newPart: true} : {})}
+                {...runs[index]!}
+                acting={acting[index]!}
+              />
+            </OnPhoto.Provider>
           </Sequence>
         ))}
       </AbsoluteFill>

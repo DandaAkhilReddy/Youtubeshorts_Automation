@@ -1,5 +1,6 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
+import {useOnPhoto} from '../../kit/surface';
 import {clamp01} from '../../kit/anim';
 import {angleOn, type Point} from '../../kit/geometry';
 import {unit} from '../../kit/seed';
@@ -80,7 +81,7 @@ function along(points: readonly Point[]): Array<Point & {at: number; nx: number;
  * A radio link: no line, only the air the waves cross, as a path of small dots along the curve the arrow would take,
  * revealed from its start as it is drawn. Lit, the dots take the colour of what lights it.
  */
-const RadioWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number; color: string; seed: number; boil: number}> = ({curve, draw, lit, color, seed, boil}) => {
+const RadioWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number; color: string; seed: number; boil: number; onPhoto: boolean}> = ({curve, draw, lit, color, seed, boil, onPhoto}) => {
   const line = handCurve(curve, {seed, boil, bow: 5, jitter: 0.9});
   const points = along(line.points);
   const length = points[points.length - 1]!.at;
@@ -94,8 +95,10 @@ const RadioWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number;
     dots.push({x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t});
   }
   const dot = (p: Point, index: number, fill: string, opacity: number): React.ReactNode => <circle key={index} cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={r.toFixed(2)} fill={fill} opacity={opacity} />;
+  const halo = theme.overlay;
   return (
     <>
+      {onPhoto ? <g opacity={halo.haloAlpha}>{dots.map((p, index) => <circle key={index} cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={(r + halo.haloWidth / 2).toFixed(2)} fill={halo.halo} />)}</g> : null}
       {dots.map((p, index) => dot(p, index, theme.line, RADIO_DOT.opacity * (1 - clamp01(lit))))}
       {lit > 0.02 ? <g opacity={clamp01(lit)}>{dots.map((p, index) => dot(p, index, color, 1))}</g> : null}
     </>
@@ -106,7 +109,7 @@ const RadioWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number;
  * A fiber link: a cable, two hand-drawn lines a few px apart with the board white between them and a glass core in the
  * middle, drawn in from its start. Lit, its core shines in the colour of what lights it.
  */
-const FiberWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number; color: string; seed: number; boil: number}> = ({curve, draw, lit, color, seed, boil}) => {
+const FiberWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number; color: string; seed: number; boil: number; onPhoto: boolean}> = ({curve, draw, lit, color, seed, boil, onPhoto}) => {
   const line = handCurve(curve, {seed, boil, bow: 5, jitter: 0.9});
   const points = along(line.points);
   const side = (offset: number): string => smooth(points.filter((_, index) => index % 4 === 0 || index === points.length - 1).map((p) => ({x: p.x + p.nx * offset, y: p.y + p.ny * offset})));
@@ -115,6 +118,7 @@ const FiberWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number;
   const width = theme.stroke.width;
   return (
     <>
+      {onPhoto ? <path d={line.d} fill="none" stroke={theme.overlay.halo} strokeWidth={FIBER.apart + width * FIBER.edge + theme.overlay.haloWidth} strokeLinecap="round" opacity={theme.overlay.haloAlpha} strokeDasharray={reveal} /> : null}
       <path d={line.d} fill="none" stroke={theme.panel} strokeWidth={FIBER.apart} strokeLinecap="round" strokeDasharray={reveal} />
       {[-1, 1].map((sign) => (
         <path key={sign} d={side((sign * FIBER.apart) / 2)} fill="none" stroke={theme.line} strokeWidth={width * FIBER.edge} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={reveal} />
@@ -134,9 +138,11 @@ const FiberWire: React.FC<{curve: WireProps['curve']; draw: number; lit: number;
  */
 export const SketchWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed, heads, seed, medium}) => {
   const frame = useCurrentFrame();
+  // Over a photo every line is drawn on a halo of its own, so that marker reads on a dark street as on a bright sky.
+  const onPhoto = useOnPhoto();
   const boil = boilOf(frame);
-  if (medium === 'radio') return <RadioWire curve={curve} draw={draw} lit={lit} color={color} seed={seed} boil={boil} />;
-  if (medium === 'fiber') return <FiberWire curve={curve} draw={draw} lit={lit} color={color} seed={seed} boil={boil} />;
+  if (medium === 'radio') return <RadioWire curve={curve} draw={draw} lit={lit} color={color} seed={seed} boil={boil} onPhoto={onPhoto} />;
+  if (medium === 'fiber') return <FiberWire curve={curve} draw={draw} lit={lit} color={color} seed={seed} boil={boil} onPhoto={onPhoto} />;
   const width = theme.stroke.width;
   const line = handCurve(curve, {seed, boil, bow: 5, jitter: 0.9});
   const share = clamp01(draw);
@@ -166,8 +172,15 @@ export const SketchWire: React.FC<WireProps> = ({curve, draw, lit, color, dashed
         )
       : null;
 
+  const halo = theme.overlay;
   return (
     <>
+      {onPhoto && share > 0.002 ? (
+        <g opacity={halo.haloAlpha}>
+          <path d={line.d} fill="none" stroke={halo.halo} strokeWidth={width * (on ? 1.9 : 1) + halo.haloWidth} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={pattern} />
+          {head(halo.halo, width * (on ? LIT_HEAD : 1) + halo.haloWidth, 1, 'halo')}
+        </g>
+      ) : null}
       {share > 0.002 ? <path d={line.d} fill="none" stroke={theme.line} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={pattern} /> : null}
       {head(theme.line, width, 1, 'ink')}
       {retrace && share > 0.002 ? (

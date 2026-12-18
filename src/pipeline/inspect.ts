@@ -25,6 +25,7 @@ import {TEMPLATES, type Tempo} from '../video/templates';
 import {stageFor, tempoOf, type Rect} from '../video/theme';
 import {castOf, loadConfig, spokenBrandOf} from './config';
 import {PATHS, storyboardPath} from './paths';
+import {photoIssues} from './photos';
 import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, loadManualPosts} from './topics';
 
 /**
@@ -68,6 +69,11 @@ export type InspectOptions<F extends FormatId = 'short59'> = {
   series?: SpokenBrand;
   previousNext?: PreviousNextOf;
   comesNext?: ComesNextOf;
+  /**
+   * The folder the photos of a 3-minute Short's scenes are read from (src/pipeline/photos.ts): the topic's under
+   * public/photos/ unless a caller names another, such as a test with its fixtures.
+   */
+  photoDir?: string;
 } & VoiceOptions;
 
 /**
@@ -262,7 +268,12 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.
-  const issues = [...validated.issues, ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(formatOf(validated.storyboard).id), pace: pacingFrom(pace, voiceTempo, endingTempo), tempo: channelTempo(validated.storyboard)})];
+  const issues = [
+    ...validated.issues,
+    ...lintStoryboard(validated.storyboard, {stage: options.stage ?? channelStage(formatOf(validated.storyboard).id), pace: pacingFrom(pace, voiceTempo, endingTempo), tempo: channelTempo(validated.storyboard)}),
+    // The photos behind its scenes, if it has any: each there, whole, and large enough for the frame.
+    ...photoIssues(validated.storyboard, options.photoDir),
+  ];
   const present = storyboardLanguages(validated.storyboard);
   const missingLanguages = languages.filter((language) => !present.includes(language));
   if (issues.some((issue) => issue.level === 'error')) return {ok: false, storyboard: null, issues, missingLanguages, readyForDaily: false};
