@@ -18,7 +18,6 @@ import type {CaseNoteLayout, CaseNoteState} from '../chrome/caseNote';
 import type {EndCardProps} from '../chrome/EndCard';
 import type {HeaderProps} from '../chrome/Header';
 import type {HookProps} from '../chrome/Hook';
-import type {RailChapter, RailState} from '../chrome/rail';
 import type {Entrance} from '../kit/entrance';
 import type {Box, Curve, Point} from '../kit/geometry';
 import type {Dial, MarkType} from '../scenes/diagram/state';
@@ -498,8 +497,8 @@ export type SubscribeProps = {
 };
 
 /**
- * The ground behind everything, filling the frame: a Short's (1080x1920) unless `frame` says otherwise, as a lesson's
- * (1920x1080) does. A design that marks its ground places those marks for the frame it fills.
+ * The ground behind everything, filling the frame: a Short's (1080x1920, which a lesson's is too) unless `frame` says
+ * otherwise. A design that marks its ground places those marks for the frame it fills.
  */
 export type BackdropProps = {accent: string; frame?: {width: number; height: number}};
 
@@ -531,40 +530,14 @@ export type PhotoLayerProps = {
  */
 export type PhotoProps = {layers: readonly PhotoLayerProps[]; scrim: number; frame?: {width: number; height: number}};
 
-// What only a lesson draws (src/video/Lesson.tsx): the rail at the right of its frame, and the card between two
-// chapters on its board. Each is handed its place and its state, worked out by the shared code (chrome/rail.ts,
-// `cardFrames` in src/video/Lesson.tsx), and draws them. HTML or SVG.
+// What only a lesson draws (src/video/Lesson.tsx): the card between two chapters, on the stage of a Short. It is
+// handed its place and how far into the card it is, and draws them. HTML or SVG.
 
 /**
- * The rail of a lesson, filling `box` (`RAIL` in theme.ts): the channel's mark small at its top, the lesson's title
- * written large with a line under it that grows with the lesson (as a Short's title is underlined), the chapters as a
- * list (each with its number and title, the one being taught marked, those that are over ticked), under the title of
- * the chapter on the board its part line as its Short's header writes it under its own title (the title of the part
- * being taught, "One plug for every app", and its topic otherwise), and the channel's second mark low at its
- * bottom. A design lays these out inside the box itself, as it lays out its header, and keeps every line at one size
- * whichever chapter or part is on: nothing on the rail moves or changes size as the lesson goes on, and nothing on it
- * is louder than the board beside it.
- */
-export type RailProps = {
-  box: Rect;
-  title: string;
-  /** The channel's mark (`brand.watermark`) and its second mark (`brand.footer`); null draws none. */
-  watermark: string | null;
-  footer: string | null;
-  /** Every chapter as the list has it, with the part lines and topic of each, whichever is on the board now. */
-  chapters: readonly RailChapter[];
-  /** What is marked, ticked and written at this frame. */
-  state: RailState;
-  /** The colour that leads in the video. */
-  accent: string;
-  seed: number;
-};
-
-/**
- * The card between two chapters of a lesson, on its board: the number of the chapter that follows, and its title,
- * drawn in over the first frames of the card and taken off over its last, so the board is clean when the chapter
- * starts. `box` is the stage of the board, in px of a Short's frame (the board is drawn as a Short's, scaled), and
- * `frame` how far into the card it is, of `durationInFrames`.
+ * The card between two chapters of a lesson: the number of the chapter that follows, and its title, drawn in over
+ * the first frames of the card and taken off over its last, so the frame is clean when the chapter starts. `box` is
+ * the stage of a 3-minute Short, in px of its frame (a lesson's frame is a Short's), and `frame` how far into the card
+ * it is, of `durationInFrames`.
  */
 export type ChapterCardProps = {
   box: Rect;
@@ -653,7 +626,6 @@ export type Design = {
   CodeBand: React.FC<CodeBandProps>;
   CodeLine: React.FC<CodeLineProps>;
 
-  /** The rail at the right of a lesson, and the card between two of its chapters. */
-  Rail: React.FC<RailProps>;
+  /** The card between two chapters of a lesson. */
   ChapterCard: React.FC<ChapterCardProps>;
 };

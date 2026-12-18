@@ -1,8 +1,8 @@
 /**
  * The gate held to a lesson (src/render/verify.ts with the lesson format): the real mix, mux and checks, with a
- * generated picture and voice; no browser, no network, no credits. A lesson is 1920x1080, 30 fps, exactly the frames
+ * generated picture and voice; no browser, no network, no credits. A lesson is 1080x1920, a Short's frame, 30 fps, exactly the frames
  * its plan gave it, at a Short's loudness and true peak, with sound until its last seconds; and a file of a Short's
- * shape, a frame short, or quiet before its end is not one.
+ * length, widescreen, a frame short, or quiet before its end is not one.
  */
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
@@ -22,7 +22,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-lesson-verify-'));
 afterAll(() => fs.rmSync(dir, {recursive: true, force: true}));
 
 /** A solid-colour silent video of `frames` frames, in the shape Remotion renders. */
-function makeVideo(file: string, frames: number, size = '1920x1080'): void {
+function makeVideo(file: string, frames: number, size = '1080x1920'): void {
   const result = spawnSync('ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'lavfi', '-i', `color=c=0xf6f8fa:s=${size}:r=30`,
@@ -65,7 +65,7 @@ describe.skipIf(!hasFfmpeg)('the gate of a lesson', () => {
     await muxShort(picture, mix, final, length);
   }, 180_000);
 
-  it('passes a lesson of exactly its planned frames, 1920x1080, at broadcast loudness, with sound to its end', async () => {
+  it('passes a lesson of exactly its planned frames, 1080x1920, at broadcast loudness, with sound to its end', async () => {
     const report = await verifyShort(final, {deep: true, format: 'lesson', frames: length.frames});
     expect(failed(report)).toEqual([]);
     expect(report.frames).toBe(2100);
@@ -73,7 +73,7 @@ describe.skipIf(!hasFfmpeg)('the gate of a lesson', () => {
     expect(expected).toMatchObject({
       'container duration': '70.000 s',
       'video frames': '2100',
-      resolution: '1920x1080',
+      resolution: '1080x1920',
       'frame rate': '30/1',
       'length limit': 'at most 900.000 s',
       'least length': 'at least 60.000 s',
@@ -88,24 +88,25 @@ describe.skipIf(!hasFfmpeg)('the gate of a lesson', () => {
   }, 180_000);
 
   it('is no Short: the gate of either Short refuses it', async () => {
-    expect(failed(await verifyShort(final, {format: 'short3', frames: length.frames}))).toEqual(expect.arrayContaining(['least length', 'resolution']));
+    // The same frame as a 3-minute Short: what tells them apart is the length.
+    expect(failed(await verifyShort(final, {format: 'short3', frames: length.frames}))).toEqual(['least length']);
     expect((await verifyShort(final)).ok).toBe(false);
   }, 60_000);
 
-  it('refuses a lesson a frame short of its plan, or in a Short\'s frame', async () => {
+  it('refuses a lesson a frame short of its plan, or widescreen as it was once drawn', async () => {
     const short = path.join(dir, 'short.mp4');
     const silent = path.join(dir, 'short-silent.mp4');
     makeVideo(silent, length.frames - 1);
     await muxShort(silent, mix, short, length);
     expect(failed(await verifyShort(short, {format: 'lesson', frames: length.frames}))).toEqual(['video frames', 'video duration']);
 
-    const tall = path.join(dir, 'tall.mp4');
-    const tallSilent = path.join(dir, 'tall-silent.mp4');
-    makeVideo(tallSilent, length.frames, '1080x1920');
-    await muxShort(tallSilent, mix, tall, length);
-    const report = await verifyShort(tall, {format: 'lesson', frames: length.frames});
+    const wide = path.join(dir, 'wide.mp4');
+    const wideSilent = path.join(dir, 'wide-silent.mp4');
+    makeVideo(wideSilent, length.frames, '1920x1080');
+    await muxShort(wideSilent, mix, wide, length);
+    const report = await verifyShort(wide, {format: 'lesson', frames: length.frames});
     expect(failed(report)).toEqual(['resolution']);
-    expect(report.checks.find((check) => check.name === 'resolution')).toMatchObject({expected: '1920x1080', actual: '1080x1920'});
+    expect(report.checks.find((check) => check.name === 'resolution')).toMatchObject({expected: '1080x1920', actual: '1920x1080'});
   }, 180_000);
 
   it('refuses a lesson whose sound stops seconds before its end, which a Short\'s share of its length would let pass', async () => {

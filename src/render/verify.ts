@@ -9,7 +9,7 @@
  * to unless another format is named. A format that fits its narration is held
  * as exactly to the frames planned for that one video, and to the limits of the
  * format besides: a 3-minute Short is never longer than 179.000 s. A lesson is
- * held to its own frame, 1920x1080, to the frames its plan gave it, to its cap,
+ * held to its frame, a Short's 1080x1920, to the frames its plan gave it, to its cap,
  * and to sound that runs to its last seconds.
  */
 import fs from 'node:fs';

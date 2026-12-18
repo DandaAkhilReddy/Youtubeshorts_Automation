@@ -32,10 +32,10 @@ export type SketchFooterLayout = {
 /**
  * Where the footer goes in the footer line (`FOOTER`), in that line's own coordinates: the words in the board's
  * handwriting, centred, as large as `FOOTER_MOST` and never wider than the line leaves them after its dashes, and a
- * short dash either side. Null when even `FOOTER_LEAST` would not fit, which a 24-character mark never needs. A line
- * of another size (`line`, the foot of a lesson's rail) is laid out the same way.
+ * short dash either side. Null when even `FOOTER_LEAST` would not fit, which a 24-character mark never needs.
  */
-export function sketchFooterLayout(text: string, line: {width: number; height: number} = FOOTER): SketchFooterLayout | null {
+export function sketchFooterLayout(text: string): SketchFooterLayout | null {
+  const line = FOOTER;
   const face = faceFor(text, 'latin');
   const room = line.width - 2 * (DASH + DASH_GAP) - 2 * DASH_WIDTH;
   const size = Math.min(FOOTER_MOST, fitFontSize(text, room, FOOTER_MOST, face.metrics));
@@ -61,15 +61,6 @@ export function sketchFooterLayout(text: string, line: {width: number; height: n
   };
 }
 
-/**
- * How wide a line has to be to hold a footer at its largest, dashes and all: laid out in a line of this width
- * (`sketchFooterLayout`), its first dash starts at the line's left edge.
- */
-export function sketchFooterWidth(text: string): number {
-  const face = faceFor(text, 'latin');
-  return Math.ceil(textWidth(text, FOOTER_MOST, face.metrics) + 2 * (DASH + DASH_GAP) + 2 * DASH_WIDTH);
-}
-
 /** How far the ink of a footer dash can reach past its two ends, either way: half its width and its bend. */
 export const FOOTER_DASH_REACH = DASH_WIDTH / 2 + DASH_BEND;
 
@@ -88,7 +79,7 @@ export const SketchFooter: React.FC<FooterProps> = ({text}) => {
 };
 
 /** The words and the two dashes of a footer laid out by `sketchFooterLayout`, in the coordinates of its line. SVG. */
-export const FooterInk: React.FC<{text: string; layout: SketchFooterLayout}> = ({text, layout}) => {
+const FooterInk: React.FC<{text: string; layout: SketchFooterLayout}> = ({text, layout}) => {
   const seed = seedOf(text);
   return (
     <>

@@ -6,7 +6,6 @@ import {EndCard} from '../../chrome/EndCard';
 import {Footer} from '../../chrome/Footer';
 import {Header} from '../../chrome/Header';
 import {Hook} from '../../chrome/Hook';
-import {Rail} from '../../chrome/Rail';
 import {PlainSubscribe} from '../../chrome/Subscribe';
 import {entrance} from '../../kit/entrance';
 import type {Design} from '../types';
@@ -63,6 +62,5 @@ export const classic: Design = {
   CodePanel: ClassicCodePanel,
   CodeBand: ClassicCodeBand,
   CodeLine: ClassicCodeLine,
-  Rail,
   ChapterCard,
 };

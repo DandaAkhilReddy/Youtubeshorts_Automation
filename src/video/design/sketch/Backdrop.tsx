@@ -14,7 +14,7 @@ const WIPES: Wipe[] = [
 ];
 
 /**
- * The wipes of a widescreen board, such as a lesson's: in the same two corners, the top right and the bottom left,
+ * The wipes of a widescreen board: in the same two corners, the top right and the bottom left,
  * where they run off the frame behind nothing that is read.
  */
 const WIDE_WIPES: Wipe[] = [

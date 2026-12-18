@@ -328,7 +328,7 @@ describe.skipIf(!hasFfmpeg)('a lesson made from its recorded takes', () => {
     expect(handed.mix).toEqual([expect.objectContaining({voice: out.voice, music: out.music, output: out.mix, totalSamples: frames * 1600})]);
     expect(readWavMono(out.music)!.length).toBe(frames * 1600);
     expect(handed.render).toHaveLength(1);
-    expect(handed.render[0]).toMatchObject({format: 'lesson', width: 1920, height: 1080, durationInFrames: frames, title: LESSON.title});
+    expect(handed.render[0]).toMatchObject({format: 'lesson', width: 1080, height: 1920, durationInFrames: frames, title: LESSON.title});
     expect(handed.mux).toEqual([[out.silentVideo, out.mix, out.video, {frames, seconds: frames / FPS, samples: frames * 1600}]]);
     expect(handed.verify).toEqual([[out.video, {deep: true, format: 'lesson', frames}]]);
   });
@@ -393,7 +393,9 @@ describe.skipIf(!hasFfmpeg)('a lesson made from its recorded takes', () => {
     expect(text).toContain(`Chapters\n0:00 Load Balancing\n${stamp(second!.card!.from)} Load Balancing\n${stamp(third!.card!.from)} Balancing Again\n`);
     expect(text).toMatch(/^TITLE\nLoad balancing, the big picture: 3 topics in one lesson\n/);
     expect(text).toContain('- Altered content: Yes (the voice is an AI clone of yours).');
-    expect(text).toContain('widescreen (1920x1080): an ordinary video, not a Short');
+    expect(text).not.toContain('1920x1080');
+    expect(text).not.toContain('widescreen');
+    expect(text).toContain(result.plan.length.seconds > 180 ? 'vertical (1080x1920), over 3 minutes: an ordinary video, not a Short' : 'vertical (1080x1920), not over 3 minutes');
     expect(text).not.toContain('a trial');
   });
 });

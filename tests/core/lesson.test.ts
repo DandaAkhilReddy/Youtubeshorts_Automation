@@ -262,8 +262,8 @@ describe('what a lesson is drawn from', () => {
   const plan = planLesson(sources);
   const props = lessonProps(plan, sources, {lessonId: 'mcp-end-to-end', title: 'MCP, end to end', brand, episodes: [1, null, 1]});
 
-  it('is a widescreen video of the planned frames, its chapters each a Short of its own length', () => {
-    expect(props).toMatchObject({format: 'lesson', width: 1920, height: 1080, durationInFrames: plan.length.frames, lessonId: 'mcp-end-to-end', title: 'MCP, end to end', language: 'en'});
+  it('is a vertical video of the planned frames, in the frame of a Short, its chapters each a Short of its own length', () => {
+    expect(props).toMatchObject({format: 'lesson', width: 1080, height: 1920, durationInFrames: plan.length.frames, lessonId: 'mcp-end-to-end', title: 'MCP, end to end', language: 'en'});
     props.chapters.forEach((chapter, index) => {
       const planned = plan.chapters[index]!;
       expect(chapter).toMatchObject({number: planned.number, topicId: planned.topicId, title: planned.title, card: planned.card, from: planned.from, durationInFrames: planned.durationInFrames});
@@ -273,7 +273,7 @@ describe('what a lesson is drawn from', () => {
       const lastScene = chapter.video.scenes.at(-1)!;
       expect(lastScene.from + lastScene.durationInFrames).toBe(planned.durationInFrames);
     });
-    expect(props.chapters.map((chapter) => chapter.kicker)).toEqual(['MCP', 'Scaling', 'MCP']);
+    expect(props.chapters.map((chapter) => chapter.video.kicker)).toEqual(['MCP', 'Scaling', 'MCP']);
     expect(props.chapters.map((chapter) => chapter.video.episode)).toEqual([1, null, 1]);
   });
 

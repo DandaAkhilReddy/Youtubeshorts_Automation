@@ -1,5 +1,5 @@
 /**
- * The lesson: the long widescreen video of a day, in which the day's 3-minute Shorts are played one after another as
+ * The lesson: the long vertical video of a day (1080x1920, a Short's frame), in which the day's 3-minute Shorts are played one after another as
  * its chapters, topic by topic, with the voice they were recorded with.
  *
  * A chapter is its Short with three kinds of scene left out where the lesson would say them twice. The `subscribe`
@@ -347,8 +347,6 @@ export function lessonCues(plan: LessonPlan, pauses: ReadonlyArray<readonly Paus
 
 /** A chapter as the composition draws it: where it is, and its Short's board as that chapter of it. */
 export type LessonChapterProps = Pick<PlannedChapter, 'number' | 'topicId' | 'title' | 'card' | 'from' | 'durationInFrames'> & {
-  /** Its kicker, which the rail writes while no part of it is taught, as the Short's header does. */
-  kicker: string | null;
   /** Its Short, resolved as that chapter of it: the scenes it keeps, at frames from the chapter's first frame. */
   video: RenderProps;
 };
@@ -360,7 +358,7 @@ export type LessonProps = {
   height: number;
   durationInFrames: number;
   lessonId: string;
-  /** The lesson's title, which the rail writes large. */
+  /** The lesson's title. */
   title: string;
   language: Language;
   brand: Brand;
@@ -403,7 +401,6 @@ export function lessonProps(plan: LessonPlan, sources: readonly ChapterSource[],
         number: chapter.number,
         topicId: chapter.topicId,
         title: chapter.title,
-        kicker: storyboard.kicker ?? null,
         card: chapter.card,
         from: chapter.from,
         durationInFrames: chapter.durationInFrames,
