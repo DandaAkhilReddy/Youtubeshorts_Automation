@@ -111,6 +111,8 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
       ['2026-12-14', '7da06ce2446a16826ef2784968e48884c25b7591d1bbd10d2318fc2571bc6941'],
       ['2026-12-15', 'b96101ac003989b2ec73943540a604b616b589af65db83ce5524fff4674a501e'],
       ['2026-12-16', spoken],
+      // 18 December: remade as the everyday cab story, a new narration, so its own words.
+      ['2026-12-18', '4cc9a8da44983e1e9f97da5977fa395cd6ba2ff6dc9a7f6130799ccb54a8e8c5'],
     ]);
     expect(posts.slice(0, 3).map((post) => post.spokenSha256)).not.toContain(spoken);
     expect(publishedNarrations()(video1(), 'en')).toBe(true);

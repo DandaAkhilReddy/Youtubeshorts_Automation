@@ -156,6 +156,33 @@
       "title": "Can your words turn into radio waves, then light, then math? | Inside the Hardware in 3 minutes",
       "format": "short3",
       "spokenSha256": "182480a9a8d91f8d0bf71c056d174c5fc3b0dfa84bd684e90a4a047b46d5125e"
+    },
+    {
+      "date": "2026-12-18",
+      "topicId": "what-is-mcp",
+      "language": "en",
+      "episode": 1,
+      "title": "Can an AI that only writes words book your cab? | What is MCP in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "4cc9a8da44983e1e9f97da5977fa395cd6ba2ff6dc9a7f6130799ccb54a8e8c5"
+    },
+    {
+      "date": "2026-12-18",
+      "topicId": "mcp-call-network",
+      "language": "en",
+      "episode": 2,
+      "title": "Can one sentence cross the internet twice and book your cab? | Where the seconds go",
+      "format": "short3",
+      "spokenSha256": "5b5a885e7cab2ab1ae5078d50c1f66101d172c32d56f6494d070cef781cb805a"
+    },
+    {
+      "date": "2026-12-18",
+      "topicId": "mcp-call-hardware",
+      "language": "en",
+      "episode": 3,
+      "title": "Can your words turn into radio waves, then light, then math? | Inside the hardware",
+      "format": "short3",
+      "spokenSha256": "c373d7b1591cd97073e957704d3b9f58f8b847e44ef2c9afad3b1095fb5d3caa"
     }
   ]
 }
