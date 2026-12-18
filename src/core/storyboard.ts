@@ -668,6 +668,40 @@ export const visualV2Schema = z.discriminatedUnion('type', [
 /** The pictures of a version 2 storyboard, by name. */
 export const VISUAL_V2_TYPES = ['diagram', 'sequence', 'ring', 'log', 'agenda', 'recap', 'code'] as const;
 
+/**
+ * How the photo behind a scene moves while the scene is on: slowly in towards its focus ("push"), slowly out from it
+ * ("pull"), across from right to left or from left to right ("pan-left", "pan-right", named for the way the camera
+ * turns), or not at all ("still").
+ */
+export const PHOTO_MOTIONS = ['push', 'pull', 'pan-left', 'pan-right', 'still'] as const;
+export type PhotoMotion = (typeof PHOTO_MOTIONS)[number];
+
+/** A file of a photo: a plain file name under public/photos/<topicId>/ (letters, digits, "-", "_", "."), a JPEG, PNG or WebP. */
+export const photoFileSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9_.-]{0,63}\.(jpe?g|png|webp)$/i, 'must be a file name under public/photos/<topicId>/, ending in .jpg, .jpeg, .png or .webp');
+
+/** What a photo says besides its file: where its subject is, how it moves and how far it is dimmed. */
+const photoLook = {
+  /** The point of the photo that stays in the frame when it is cropped to fill it, and that a push or pull moves towards: 0 to 1 across and down. */
+  focus: z.strictObject({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).optional(),
+  motion: z.enum(PHOTO_MOTIONS).optional(),
+  /** How far the photo is darkened under the pictures drawn over it: 0 (not at all) to 0.6. */
+  dim: z.number().min(0).max(0.6).optional(),
+};
+
+/**
+ * A photo-real picture behind a scene of a 3-minute Short: it fills the whole frame, under the header and the cast,
+ * and the scene's picture is drawn over it as clean overlays. A scene without one is drawn on the board as before.
+ */
+export const photoSchema = z.strictObject({src: photoFileSchema, ...photoLook});
+
+/**
+ * What every scene's photo has unless it says otherwise. With a `src`, it is also the photo of every scene that names
+ * none; a scene that writes `"photo": false` keeps the board.
+ */
+export const photoDefaultSchema = z.strictObject({src: photoFileSchema.optional(), ...photoLook});
+
 export const sceneV2Schema = z.strictObject({
   id: idSchema,
   /** What the scene is for in the template. */
@@ -676,6 +710,8 @@ export const sceneV2Schema = z.strictObject({
   part: idSchema.optional(),
   visual: visualV2Schema,
   narration: narrationSchema,
+  /** The photo behind the scene, or `false` for the board where the storyboard names a photo for every scene. */
+  photo: z.union([photoSchema, z.literal(false)]).optional(),
 });
 
 export const storyboardV2Schema = z.strictObject({
@@ -691,6 +727,8 @@ export const storyboardV2Schema = z.strictObject({
    * (src/core/validate.ts). Nothing draws them.
    */
   terms: z.array(z.string().min(1).max(24)).max(10).optional(),
+  /** What the photos behind its scenes have unless a scene says otherwise (`photoDefaultSchema`). */
+  photo: photoDefaultSchema.optional(),
   /**
    * The fewest the template can be told in is eight: a hook, a scene for each of two parts, the subscribe scene, and the
    * four that close it (why, recap, next and outro).
@@ -715,6 +753,8 @@ export type AgendaVisual = z.infer<typeof agendaVisualSchema>;
 export type RecapVisual = z.infer<typeof recapVisualSchema>;
 export type CodeVisual = z.infer<typeof codeVisualSchema>;
 export type CodeStep = z.infer<typeof codeStepSchema>;
+export type Photo = z.infer<typeof photoSchema>;
+export type PhotoDefault = z.infer<typeof photoDefaultSchema>;
 
 /** A storyboard, a scene or a picture of either version: what the code that both formats share is written for. */
 export type AnyStoryboard = Storyboard | StoryboardV2;

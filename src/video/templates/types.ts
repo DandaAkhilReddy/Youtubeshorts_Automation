@@ -100,6 +100,21 @@ export type Look = {
    */
   ground: {grain: number; residue: string; smudge: number};
   /**
+   * A scene drawn over a photo (src/core/photo.ts), in a design that draws one. `scrim` is the colour, as hex, laid
+   * over the top and the bottom of the frame so that the header, the strip and the footer written there stay
+   * readable on any photo: as strong as `top` (0 to 1) over the header, fading out above the stage, and as strong as
+   * `bottom` under the strip. `veil`, as hex, darkens (or lightens) the whole photo by `dim` (0 to 0.6) unless the
+   * storyboard says how far.
+   */
+  photo: {scrim: string; top: number; bottom: number; veil: string; dim: number};
+  /**
+   * How the pieces of a scene drawn over a photo are set off from it: each box on a card of `card` (hex) as strong as
+   * `alpha`, with corners `radius` px round and a soft shadow of `shadowRgb` ("r, g, b") as strong as `shadow`; the
+   * text written over the photo in `ink` (hex); and every line and travelling message with a halo of `halo` (hex)
+   * `haloWidth` px wider than it, as strong as `haloAlpha`. The colours of what is drawn are the look's own.
+   */
+  overlay: {card: string; alpha: number; radius: number; shadowRgb: string; shadow: number; ink: string; halo: string; haloAlpha: number; haloWidth: number};
+  /**
    * The channel's cast as this look draws it (src/video/cast), in a design that draws it from the look: the colours
    * of the characters and the light and shade laid over them. See `CastLook`.
    */

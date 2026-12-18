@@ -13,6 +13,9 @@ export const CLASSIC = {
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
   highlighter: {color: '#FFE45E', strength: 0.88},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
+  // Over a photo, the dark looks of the first design keep their header light on a dark scrim; their cards are their own panels.
+  photo: {scrim: '#05070C', top: 0.82, bottom: 0.7, veil: '#000000', dim: 0.3},
+  overlay: {card: '#0B1222', alpha: 0.9, radius: 22, shadowRgb: '0, 0, 0', shadow: 0.5, ink: '#F8FAFC', halo: '#000000', haloAlpha: 0.45, haloWidth: 6},
   cast: CAST_LOOK,
   fills: null,
 } as const satisfies Partial<Look>;

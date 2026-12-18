@@ -3,6 +3,7 @@ import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {HEIGHT, WIDTH} from '../core/constants';
 import type {LessonChapterProps, LessonProps} from '../core/lesson';
 import {railAt, railChapters} from './chrome/rail';
+import {ScenePhotos} from './chrome/ScenePhotos';
 import {design} from './design';
 import './fonts.gen';
 import {easeOut, ramp} from './kit/anim';
@@ -95,10 +96,17 @@ const ChapterBoard: React.FC<{chapter: LessonChapterProps; comesIn: boolean; lea
   const shown = (comesIn ? easeOut(ramp(frame, 0, change.enter)) : 1) * (leaves ? 1 - ramp(frame, chapter.durationInFrames - change.leave, change.leave - 1) : 1);
   return (
     <Board opacity={shown}>
+      {/* The photos of its scenes, on the board only: the rail beside it stays clear. */}
+      <div style={{position: 'absolute', inset: 0, clipPath: BOARD_CLIP}}>
+        <ScenePhotos scenes={chapter.video.scenes} scrim={false} />
+      </div>
       <ShortBoard {...chapter.video} />
     </Board>
   );
 };
+
+/** What of a Short's frame a lesson shows of its photos: the board, its corners a little round. */
+const BOARD_CLIP = `inset(${LESSON_BOARD_SOURCE.y}px ${WIDTH - LESSON_BOARD_SOURCE.x - LESSON_BOARD_SOURCE.width}px ${HEIGHT - LESSON_BOARD_SOURCE.y - LESSON_BOARD_SOURCE.height}px ${LESSON_BOARD_SOURCE.x}px round 28px)`;
 
 /** The card before a chapter, drawn by the design in use on the stage of the board. */
 const CardAt: React.FC<{chapter: LessonChapterProps; stage: Rect; accent: string; seed: number}> = ({chapter, stage, accent, seed}) => {

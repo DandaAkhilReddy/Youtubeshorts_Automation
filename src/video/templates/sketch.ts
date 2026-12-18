@@ -51,6 +51,11 @@ export const sketch: Look = {
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
   highlighter: {color: '#FFE45E', strength: 0.88},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
+  // Over a photo: the board's white fades in behind the header and the footer, the photo is a little darkened, and
+  // every box is a white card lifted off it with a soft shadow, its marker drawing on the card as on the board.
+  // Lines and messages get a white halo, so that black marker reads on a dark street as on a bright sky.
+  photo: {scrim: '#F6F8FA', top: 0.94, bottom: 0.82, veil: '#0B0F14', dim: 0.22},
+  overlay: {card: '#FFFFFF', alpha: 0.96, radius: 26, shadowRgb: '10, 14, 20', shadow: 0.34, ink: '#1D2228', halo: '#FFFFFF', haloAlpha: 0.88, haloWidth: 7},
   cast: CAST_LOOK,
   // Filled pictures in the spirit of a clean, colourful system-design diagram: warm yellow databases with a light
   // top, pastel bodies by role, dark outlines, numbered purple (and, coming back, yellow) step badges, and dashed

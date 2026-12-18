@@ -30,6 +30,7 @@ import type {
   StoryboardV2,
 } from './storyboard';
 import {splitWords} from './narration';
+import {scenePhotoOf, type ScenePhoto} from './photo';
 import {formatOf, videoLengthOf, type SceneTiming, type TimedWord, type VoiceTiming} from './timing';
 import {questionSpan, writeAlong, type CueGuide, type TimedWriting} from './written';
 
@@ -152,6 +153,11 @@ export type ResolvedScene<V = ResolvedVisual> = {
   role?: SceneRole;
   /** The part a scene of a 3-minute Short belongs to, by its id in the props' `parts`, when it names one. */
   part?: string;
+  /**
+   * The photo behind a scene of a 3-minute Short (src/core/photo.ts), when it has one: drawn full frame under the
+   * header and the cast, the scene's picture drawn over it as overlays. A scene without one has no key at all.
+   */
+  photo?: ScenePhoto;
 };
 
 export type CaptionWord = {text: string; from: number; to: number};
@@ -612,6 +618,7 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
       visual: resolveVisual(scene, sceneTiming, toStepFrame, parts),
       // What a scene of a 3-minute Short is for, and its part. A scene of a 59-second Short says neither.
       ...('role' in scene ? {role: scene.role, ...(scene.part !== undefined ? {part: scene.part} : {})} : {}),
+      ...photoOf(storyboard, index),
     };
   });
 
@@ -653,6 +660,12 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     ...(cast ? {speech: timing.scenes.flatMap((scene) => scene.words).filter((word) => word.start < totalFrames / FPS)} : {}),
   };
 }
+
+/** The key a resolved scene holds its photo under, or nothing for a scene without one (src/core/photo.ts). */
+const photoOf = (storyboard: AnyStoryboard, index: number): {photo?: ScenePhoto} => {
+  const photo = scenePhotoOf(storyboard, index);
+  return photo ? {photo} : {};
+};
 
 /**
  * The case notes of a 3-minute Short (`CaseNote`), from its storyboard, its timing and its resolved scenes: the

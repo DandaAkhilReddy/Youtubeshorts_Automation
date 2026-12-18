@@ -1,5 +1,6 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
+import {useOnPhoto} from '../../kit/surface';
 import {clamp01, easeOut} from '../../kit/anim';
 import type {Point} from '../../kit/geometry';
 import {seedOf} from '../../kit/seed';
@@ -57,6 +58,7 @@ function backAlong(points: ReadonlyArray<Point & {behind: number}>, distance: nu
  */
 export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, lock, step}) => {
   const frame = useCurrentFrame();
+  const onPhoto = useOnPhoto();
   const boil = boilOf(frame);
   const head = at(0);
   const seed = seedOf(color);
@@ -112,9 +114,12 @@ export const SketchPacket: React.FC<PacketProps> = ({at, r, color, medium, hop, 
       </>
     );
   }
+  // Over a photo a dot is carried on a halo the size of its ring, so it reads on whatever it passes over.
+  const halo = onPhoto && !lock && !badge ? <circle cx={head.x.toFixed(1)} cy={head.y.toFixed(1)} r={(r * 1.62).toFixed(2)} fill={theme.overlay.halo} opacity={theme.overlay.haloAlpha} /> : null;
   return (
     <>
       {dashes}
+      {halo}
       {lock || badge ? null : <path d={handRing(head, r * 1.5, {seed, boil, turns: 1.15, open: 0.16}).d} fill="none" stroke={color} strokeWidth={Math.max(2, r * 0.18)} strokeLinecap="round" opacity={0.9} />}
       {body}
     </>

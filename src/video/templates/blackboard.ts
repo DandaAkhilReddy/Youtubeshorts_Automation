@@ -48,4 +48,7 @@ export const blackboard: Look = {
   paper: {fill: '#F2DC62', ink: '#1D2228', mark: '#1E56C0', shadowRgb: '0, 0, 0', shadow: 0.7},
   highlighter: {color: '#7A6418', strength: 0.88},
   ground: {grain: 0.2, residue: '#9AA6B4', smudge: 0.04},
+  // Over a photo the chalk stays light: the slate fades in behind the header and footer, and each box is a slate card.
+  photo: {scrim: '#15181D', top: 0.9, bottom: 0.86, veil: '#000000', dim: 0.3},
+  overlay: {card: '#1B1F25', alpha: 0.92, radius: 26, shadowRgb: '0, 0, 0', shadow: 0.5, ink: '#ECEFF3', halo: '#000000', haloAlpha: 0.6, haloWidth: 7},
 };
