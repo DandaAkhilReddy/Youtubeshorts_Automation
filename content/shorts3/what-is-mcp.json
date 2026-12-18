@@ -4,11 +4,11 @@
   "topicId": "what-is-mcp",
   "title": "What Is MCP?",
   "kicker": "MCP",
-  "hook": "Only writes words. Books cabs?",
+  "hook": "Can words find a real order?",
   "parts": [
     {
       "id": "reach",
-      "title": "Words, not buttons"
+      "title": "Out of reach"
     },
     {
       "id": "plug",
@@ -16,7 +16,7 @@
     },
     {
       "id": "follow",
-      "title": "Follow your cab"
+      "title": "Follow order 42"
     }
   ],
   "terms": [
@@ -24,8 +24,6 @@
     "server",
     "protocol",
     "MCP",
-    "host",
-    "client",
     "tool"
   ],
   "scenes": [
@@ -36,245 +34,230 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "ai"
+            "chat"
           ],
           [
-            "cab",
-            "food"
+            "github",
+            "db",
+            "files"
           ]
         ],
         "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
           {
             "id": "you",
             "kind": "user",
             "label": "You"
           },
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App",
-            "sub": "model inside"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "AI inside"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
           },
           {
-            "id": "food",
-            "kind": "service",
-            "label": "Food App"
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          },
+          {
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
           }
         ],
         "edges": [
           {
             "from": "you",
-            "to": "ai",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "ai",
-            "to": "cab",
-            "dashed": true
-          },
-          {
-            "from": "ai",
-            "to": "food",
-            "dashed": true
-          }
-        ],
-        "steps": [
-          {
-            "at": "can",
-            "do": "show",
-            "ids": [
-              "ai"
-            ]
-          },
-          {
-            "at": "writes",
-            "do": "show",
-            "ids": [
-              "you",
-              "you>ai"
-            ]
-          },
-          {
-            "at": "writes",
-            "do": "send",
-            "path": [
-              "ai",
-              "you"
-            ],
-            "label": "words",
-            "color": "amber",
-            "wait": false
-          },
-          {
-            "at": "book",
-            "do": "show",
-            "ids": [
-              "cab",
-              "ai>cab"
-            ]
-          },
-          {
-            "at": "book",
-            "do": "send",
-            "path": [
-              "ai",
-              "cab"
-            ],
-            "label": "book cab?",
-            "color": "amber",
-            "outcome": "fail"
-          },
-          {
-            "at": "dinner",
-            "do": "show",
-            "ids": [
-              "food",
-              "ai>food"
-            ]
-          },
-          {
-            "at": "dinner",
-            "do": "send",
-            "path": [
-              "ai",
-              "food"
-            ],
-            "color": "amber",
-            "outcome": "fail"
-          },
-          {
-            "at": "want",
-            "do": "pulse",
-            "ids": [
-              "ai>cab",
-              "ai>food"
-            ]
-          },
-          {
-            "at": "here",
-            "do": "dim",
-            "ids": [
-              "you",
-              "cab",
-              "food",
-              "you>ai",
-              "ai>cab",
-              "ai>food"
-            ]
-          },
-          {
-            "at": "here",
-            "do": "highlight",
-            "ids": [
-              "ai"
-            ],
-            "color": "cyan"
-          }
-        ],
-        "build": true
-      },
-      "narration": {
-        "en": "[curious] {can}Can an AI that only {writes}writes words {book}book your cab and {dinner}order your dinner? [pause] {want}Want to know how? {here}Here's how."
-      },
-      "photo": {
-        "src": "v1-A-bg.webp",
-        "fg": "v1-A-fg.webp",
-        "focus": {
-          "x": 0.62,
-          "y": 0.5
-        },
-        "motion": "push",
-        "ambient": "rain",
-        "dim": 0.2
-      }
-    },
-    {
-      "id": "late",
-      "role": "teach",
-      "part": "reach",
-      "visual": {
-        "type": "diagram",
-        "rows": [
-          [
-            "you"
-          ],
-          [
-            "ai"
-          ],
-          [
-            "cab",
-            "food"
-          ]
-        ],
-        "nodes": [
-          {
-            "id": "you",
-            "kind": "user",
-            "label": "You"
-          },
-          {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App",
-            "sub": "model inside"
-          },
-          {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
-          },
-          {
-            "id": "food",
-            "kind": "service",
-            "label": "Food App"
-          }
-        ],
-        "edges": [
-          {
-            "from": "you",
-            "to": "ai",
-            "both": true
-          },
-          {
-            "from": "ai",
-            "to": "cab",
-            "dashed": true
-          },
-          {
-            "from": "ai",
-            "to": "food",
+            "from": "chat",
+            "to": "db",
             "dashed": true
           }
         ],
         "steps": [
           {
             "at": "@start",
-            "do": "clear"
-          },
-          {
-            "at": "picture",
-            "do": "pulse",
+            "do": "show",
             "ids": [
-              "you"
+              "chat"
             ]
           },
           {
-            "at": "nine",
-            "do": "badge",
-            "id": "you",
-            "text": "9 pm",
-            "color": "slate"
+            "at": "writes",
+            "do": "send",
+            "path": [
+              "chat",
+              "you"
+            ],
+            "label": "words",
+            "color": "amber"
           },
           {
-            "at": "leaving",
+            "at": "order",
+            "do": "show",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "db",
+            "do": "send",
+            "path": [
+              "chat",
+              "db"
+            ],
+            "label": "order 42?",
+            "color": "amber",
+            "outcome": "fail"
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "chat>db"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "clear"
+          },
+          {
+            "at": "here",
+            "do": "dim",
+            "ids": [
+              "chat",
+              "db",
+              "chat>db",
+              "you>chat"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] Can an AI that only {writes}writes words find a {order}real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how."
+      }
+    },
+    {
+      "id": "shop",
+      "role": "teach",
+      "part": "reach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "customer",
+            "you"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "github",
+            "db",
+            "files"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "AI inside"
+          },
+          {
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          },
+          {
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "db",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "chat",
+              "db",
+              "chat>db",
+              "you>chat"
+            ]
+          },
+          {
+            "at": "@start",
             "do": "highlight",
             "ids": [
               "you"
@@ -282,51 +265,57 @@
             "color": "blue"
           },
           {
-            "at": "tired",
-            "do": "badge",
+            "at": "say",
+            "do": "set",
             "id": "you",
-            "text": "hungry",
-            "color": "amber"
+            "sub": "shop owner"
           },
           {
-            "at": "tell",
+            "at": "online",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "customer",
+            "do": "show",
+            "ids": [
+              "customer"
+            ]
+          },
+          {
+            "at": "where",
             "do": "send",
             "path": [
-              "you",
-              "ai"
+              "customer",
+              "you"
             ],
-            "label": "cab, dinner",
             "color": "amber"
           },
           {
-            "at": "book",
+            "at": "where",
+            "do": "note",
+            "text": "Where is order 42?",
+            "color": "amber"
+          },
+          {
+            "at": "fortytwo",
             "do": "pulse",
             "ids": [
-              "cab"
+              "db"
             ]
           },
           {
-            "at": "dinner",
-            "do": "pulse",
-            "ids": [
-              "food"
-            ]
+            "at": "fortytwo",
+            "do": "set",
+            "id": "db",
+            "sub": "order 42"
           }
         ]
       },
       "narration": {
-        "en": "Okay, {picture}picture this. {nine}Nine at night, {leaving}leaving the office, {tired}tired and hungry. You {tell}tell your AI: {book}book my cab home, and {dinner}order dinner."
-      },
-      "photo": {
-        "src": "v1-A-bg.webp",
-        "fg": "v1-A-fg.webp",
-        "focus": {
-          "x": 0.62,
-          "y": 0.5
-        },
-        "motion": "push",
-        "ambient": "rain",
-        "dim": 0.2
+        "en": "{say}Say you run an {online}online shop. A {customer}customer asks: {where}where is order number {fortytwo}forty two?"
       }
     },
     {
@@ -337,309 +326,351 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "ai"
+            "chat"
           ],
           [
-            "cab",
-            "food"
+            "github",
+            "db",
+            "files"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App",
-            "sub": "model inside"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "AI inside"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
           },
           {
-            "id": "food",
-            "kind": "service",
-            "label": "Food App"
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          },
+          {
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
           }
         ],
         "edges": [
           {
-            "from": "you",
-            "to": "ai",
+            "from": "customer",
+            "to": "you",
             "both": true
           },
           {
-            "from": "ai",
-            "to": "cab",
-            "dashed": true
+            "from": "you",
+            "to": "chat",
+            "both": true
           },
           {
-            "from": "ai",
-            "to": "food",
+            "from": "chat",
+            "to": "db",
             "dashed": true
           }
         ],
         "steps": [
           {
-            "at": "@start",
-            "do": "badge",
-            "id": "you",
-            "text": ""
-          },
-          {
-            "at": "catch",
-            "do": "pulse",
-            "ids": [
-              "ai"
-            ]
+            "at": "you",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "order 42?",
+            "color": "amber"
           },
           {
             "at": "model",
-            "do": "highlight",
+            "do": "set",
+            "id": "chat",
+            "sub": "model inside"
+          },
+          {
+            "at": "model",
+            "do": "pulse",
             "ids": [
-              "ai"
-            ],
-            "color": "violet"
+              "chat"
+            ]
           },
           {
             "at": "answers",
             "do": "send",
             "path": [
-              "ai",
+              "chat",
               "you"
             ],
             "label": "words",
-            "color": "amber",
-            "wait": false
+            "color": "amber"
           },
           {
             "at": "only",
             "do": "badge",
-            "id": "ai",
+            "id": "chat",
             "text": "words",
             "color": "blue"
           },
           {
-            "at": "tell",
-            "do": "badge",
-            "id": "ai",
-            "text": ""
-          },
-          {
-            "at": "tell",
-            "do": "send",
-            "path": [
-              "ai",
-              "you"
-            ],
-            "label": "how to book",
-            "color": "amber",
-            "wait": false
-          },
-          {
-            "at": "press",
+            "at": "orders",
             "do": "pulse",
             "ids": [
-              "ai>cab"
+              "db"
             ]
           },
           {
-            "at": "press",
-            "do": "highlight",
-            "ids": [
-              "cab"
+            "at": "database",
+            "do": "send",
+            "path": [
+              "chat",
+              "db"
             ],
-            "color": "red"
+            "label": "order 42?",
+            "color": "amber",
+            "outcome": "fail"
           },
           {
-            "at": "cant",
+            "at": "reach",
             "do": "note",
-            "text": "Words, not buttons",
+            "text": "Out of reach",
             "color": "red"
           }
         ]
       },
       "narration": {
-        "en": "Here's the {catch}catch. Its {model}model, the AI that {answers}answers you, {only}only writes words. [serious] It can {tell}tell you how to book. But {press}press the button? It {cant}can't."
-      },
-      "photo": {
-        "src": "v1-B-bg.webp",
-        "focus": {
-          "x": 0.7,
-          "y": 0.55
-        },
-        "motion": "push",
-        "ambient": "glow",
-        "dim": 0.15
+        "en": "{you}You ask your AI chat app. Its {model}model, the AI that {answers}answers you, {only}only writes words. [serious] {orders}Your orders sit in a {database}database, out of its {reach}reach."
       }
     },
     {
-      "id": "link",
+      "id": "connector",
       "role": "teach",
       "part": "reach",
       "visual": {
         "type": "diagram",
         "rows": [
           [
-            "ai",
-            "ai2"
+            "customer",
+            "you"
           ],
           [
-            "cab",
-            "food",
-            "cal"
+            "chat"
+          ],
+          [
+            "github",
+            "db",
+            "files"
           ]
         ],
         "nodes": [
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App"
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
           },
           {
-            "id": "ai2",
+            "id": "you",
+            "kind": "user",
+            "label": "You",
+            "sub": "shop owner"
+          },
+          {
+            "id": "chat",
             "kind": "client",
-            "label": "AI App 2"
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
           },
           {
-            "id": "food",
-            "kind": "service",
-            "label": "Food App"
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
-            "id": "cal",
-            "kind": "clock",
-            "label": "Calendar"
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
           }
         ],
         "edges": [
           {
-            "from": "ai",
-            "to": "cab"
+            "from": "customer",
+            "to": "you",
+            "both": true
           },
           {
-            "from": "ai",
-            "to": "food"
+            "from": "you",
+            "to": "chat",
+            "both": true
           },
           {
-            "from": "ai",
-            "to": "cal"
+            "from": "chat",
+            "to": "db"
           },
           {
-            "from": "ai2",
-            "to": "cab"
+            "from": "chat",
+            "to": "files"
           },
           {
-            "from": "ai2",
-            "to": "food"
-          },
-          {
-            "from": "ai2",
-            "to": "cal"
+            "from": "chat",
+            "to": "github"
           }
         ],
         "steps": [
           {
-            "at": "so",
-            "do": "show",
+            "at": "@start",
+            "do": "hide",
             "ids": [
-              "ai"
+              "chat>db"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": "words",
+            "color": "blue"
+          },
+          {
+            "at": "so",
+            "do": "hide",
+            "ids": [
+              "customer",
+              "you",
+              "customer>you",
+              "you>chat"
             ]
           },
           {
             "at": "custom",
             "do": "show",
             "ids": [
-              "cab"
+              "chat>db"
             ]
           },
           {
-            "at": "link",
-            "do": "show",
-            "ids": [
-              "ai>cab"
-            ]
+            "at": "custom",
+            "do": "note",
+            "text": "Custom code",
+            "color": "blue"
           },
           {
             "at": "link",
             "do": "highlight",
             "ids": [
-              "ai>cab"
+              "chat>db"
             ],
-            "color": "amber"
-          },
-          {
-            "at": "link",
-            "do": "badge",
-            "id": "ai",
-            "text": "1",
             "color": "blue"
           },
           {
-            "at": "uber",
+            "at": "app",
             "do": "pulse",
             "ids": [
-              "cab"
+              "chat"
+            ]
+          },
+          {
+            "at": "thisdb",
+            "do": "pulse",
+            "ids": [
+              "db"
             ]
           },
           {
             "at": "works",
             "do": "send",
             "path": [
-              "ai",
-              "cab"
+              "chat",
+              "db",
+              "chat"
             ],
             "color": "amber",
             "outcome": "ok"
           },
           {
-            "at": "dinner",
+            "at": "works",
+            "do": "count",
+            "id": "chat",
+            "to": 1,
+            "color": "blue"
+          },
+          {
+            "at": "files",
             "do": "show",
             "ids": [
-              "food"
+              "files",
+              "chat>files"
             ]
           },
           {
-            "at": "too",
+            "at": "need",
+            "do": "send",
+            "path": [
+              "chat",
+              "files"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "need",
+            "do": "count",
+            "id": "chat",
+            "to": 2,
+            "from": 1,
+            "color": "blue"
+          },
+          {
+            "at": "shop",
             "do": "show",
             "ids": [
-              "ai>food"
+              "github"
             ]
           },
           {
-            "at": "too",
-            "do": "badge",
-            "id": "ai",
-            "text": "2",
+            "at": "github",
+            "do": "show",
+            "ids": [
+              "chat>github"
+            ]
+          },
+          {
+            "at": "github",
+            "do": "count",
+            "id": "chat",
+            "to": 3,
+            "from": 2,
             "color": "blue"
           }
         ]
       },
       "narration": {
-        "en": "{so}So someone writes {custom}custom code: a {link}link from this AI app to a cab app. Think {uber}Uber or Ola. {works}It works! But {dinner}dinner needs a {too}link too, right?"
-      },
-      "photo": {
-        "src": "v1-C-bg.webp",
-        "focus": {
-          "x": 0.68,
-          "y": 0.48
-        },
-        "motion": "push",
-        "ambient": "glow",
-        "dim": 0.15
+        "en": "{so}So someone writes {custom}custom code: a {link}link just for {app}this app and {thisdb}this database. {works}It works, but your {files}files {need}need one too, and so does your {shop}shop's code on {github}GitHub."
       }
     },
     {
@@ -650,66 +681,92 @@
         "type": "diagram",
         "rows": [
           [
-            "ai",
-            "ai2"
+            "chat",
+            "helper"
           ],
           [
-            "cab",
-            "food",
-            "cal"
+            "sg",
+            "srv",
+            "sf"
+          ],
+          [
+            "github",
+            "db",
+            "files"
           ]
         ],
         "nodes": [
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App"
-          },
-          {
-            "id": "ai2",
+            "id": "chat",
             "kind": "client",
-            "label": "AI App 2"
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "food",
-            "kind": "service",
-            "label": "Food App"
+            "id": "sg",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "GitHub"
           },
           {
-            "id": "cal",
-            "kind": "clock",
-            "label": "Calendar"
+            "id": "srv",
+            "kind": "box",
+            "label": "Program"
+          },
+          {
+            "id": "sf",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "files"
+          },
+          {
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          },
+          {
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
           }
         ],
         "edges": [
           {
-            "from": "ai",
-            "to": "cab"
+            "from": "chat",
+            "to": "github"
           },
           {
-            "from": "ai",
-            "to": "food"
+            "from": "chat",
+            "to": "db"
           },
           {
-            "from": "ai",
-            "to": "cal"
+            "from": "chat",
+            "to": "files"
           },
           {
-            "from": "ai2",
-            "to": "cab"
+            "from": "helper",
+            "to": "github"
           },
           {
-            "from": "ai2",
-            "to": "food"
+            "from": "helper",
+            "to": "db"
           },
           {
-            "from": "ai2",
-            "to": "cal"
+            "from": "helper",
+            "to": "files"
           }
         ],
         "steps": [
@@ -717,47 +774,19 @@
             "at": "@start",
             "do": "show",
             "ids": [
-              "ai",
-              "cab",
-              "food",
-              "ai>cab",
-              "ai>food"
+              "chat",
+              "github",
+              "db",
+              "files",
+              "chat>github",
+              "chat>db",
+              "chat>files"
             ]
           },
           {
             "at": "@start",
             "do": "badge",
-            "id": "ai",
-            "text": "2",
-            "color": "blue"
-          },
-          {
-            "at": "swiggy",
-            "do": "pulse",
-            "ids": [
-              "food"
-            ]
-          },
-          {
-            "at": "own",
-            "do": "highlight",
-            "ids": [
-              "ai>food"
-            ],
-            "color": "amber"
-          },
-          {
-            "at": "calendar",
-            "do": "show",
-            "ids": [
-              "cal",
-              "ai>cal"
-            ]
-          },
-          {
-            "at": "calendar",
-            "do": "badge",
-            "id": "ai",
+            "id": "chat",
             "text": "3",
             "color": "blue"
           },
@@ -765,67 +794,124 @@
             "at": "second",
             "do": "show",
             "ids": [
-              "ai2"
+              "helper"
             ]
           },
           {
-            "at": "wants",
+            "at": "helper",
+            "do": "pulse",
+            "ids": [
+              "helper"
+            ]
+          },
+          {
+            "at": "needs",
             "do": "show",
             "ids": [
-              "ai2>cab",
-              "ai2>food",
-              "ai2>cal"
+              "helper>github"
             ]
           },
           {
-            "at": "wants",
-            "do": "badge",
-            "id": "ai2",
-            "text": "3",
+            "at": "three",
+            "do": "count",
+            "id": "helper",
+            "to": 3,
             "color": "blue"
           },
           {
             "at": "three",
+            "do": "show",
+            "ids": [
+              "helper>db"
+            ]
+          },
+          {
+            "at": "own",
+            "do": "show",
+            "ids": [
+              "helper>files"
+            ]
+          },
+          {
+            "at": "apps",
             "do": "pulse",
             "ids": [
-              "cab",
-              "food",
-              "cal"
+              "chat",
+              "helper"
+            ]
+          },
+          {
+            "at": "systems",
+            "do": "pulse",
+            "ids": [
+              "github",
+              "db",
+              "files"
             ]
           },
           {
             "at": "six",
             "do": "highlight",
             "ids": [
-              "ai>cab",
-              "ai>food",
-              "ai>cal",
-              "ai2>cab",
-              "ai2>food",
-              "ai2>cal"
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "helper>github",
+              "helper>db",
+              "helper>files"
             ],
             "color": "red"
           },
           {
             "at": "six",
             "do": "note",
-            "text": "2 apps x 3 services = 6 links",
+            "text": "2 apps x 3 systems = 6 custom links",
+            "color": "red"
+          },
+          {
+            "at": "move",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "newdb",
+            "do": "badge",
+            "id": "db",
+            "text": "moved",
+            "color": "red"
+          },
+          {
+            "at": "newdb",
+            "do": "send",
+            "path": [
+              "chat",
+              "db"
+            ],
+            "color": "amber",
+            "outcome": "fail"
+          },
+          {
+            "at": "newdb",
+            "do": "send",
+            "path": [
+              "helper",
+              "db"
+            ],
+            "color": "amber",
+            "outcome": "fail"
+          },
+          {
+            "at": "both",
+            "do": "note",
+            "text": "1 change = 2 rewrites",
             "color": "red"
           }
         ]
       },
       "narration": {
-        "en": "A food app like {swiggy}Swiggy or Zomato {own}needs its own. So does your {calendar}calendar. [serious] Then a {second}second AI app {wants}wants them all. Two apps, {three}three services: {six}six links."
-      },
-      "photo": {
-        "src": "v1-C-bg.webp",
-        "focus": {
-          "x": 0.68,
-          "y": 0.48
-        },
-        "motion": "push",
-        "ambient": "glow",
-        "dim": 0.15
+        "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. [serious] {move}Move your orders to a {newdb}new database, and {both}both apps need new links."
       }
     },
     {
@@ -836,66 +922,92 @@
         "type": "diagram",
         "rows": [
           [
-            "ai",
-            "ai2"
+            "chat",
+            "helper"
           ],
           [
-            "cab",
-            "food",
-            "cal"
+            "sg",
+            "srv",
+            "sf"
+          ],
+          [
+            "github",
+            "db",
+            "files"
           ]
         ],
         "nodes": [
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App"
-          },
-          {
-            "id": "ai2",
+            "id": "chat",
             "kind": "client",
-            "label": "AI App 2"
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "food",
-            "kind": "service",
-            "label": "Food App"
+            "id": "sg",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "GitHub"
           },
           {
-            "id": "cal",
-            "kind": "clock",
-            "label": "Calendar"
+            "id": "srv",
+            "kind": "box",
+            "label": "Program"
+          },
+          {
+            "id": "sf",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "files"
+          },
+          {
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          },
+          {
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
           }
         ],
         "edges": [
           {
-            "from": "ai",
-            "to": "cab"
+            "from": "chat",
+            "to": "github"
           },
           {
-            "from": "ai",
-            "to": "food"
+            "from": "chat",
+            "to": "db"
           },
           {
-            "from": "ai",
-            "to": "cal"
+            "from": "chat",
+            "to": "files"
           },
           {
-            "from": "ai2",
-            "to": "cab"
+            "from": "helper",
+            "to": "github"
           },
           {
-            "from": "ai2",
-            "to": "food"
+            "from": "helper",
+            "to": "db"
           },
           {
-            "from": "ai2",
-            "to": "cal"
+            "from": "helper",
+            "to": "files"
           }
         ],
         "steps": [
@@ -903,63 +1015,61 @@
             "at": "@start",
             "do": "highlight",
             "ids": [
-              "ai>cab",
-              "ai>food",
-              "ai>cal",
-              "ai2>cab",
-              "ai2>food",
-              "ai2>cal"
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "helper>github",
+              "helper>db",
+              "helper>files"
             ],
             "color": "red"
           },
           {
             "at": "@start",
             "do": "badge",
-            "id": "ai",
+            "id": "chat",
             "text": "3",
             "color": "blue"
           },
           {
             "at": "@start",
             "do": "badge",
-            "id": "ai2",
+            "id": "helper",
             "text": "3",
             "color": "blue"
           },
           {
             "at": "how",
             "do": "broadcast",
-            "from": "ai",
+            "from": "chat",
             "to": [
-              "cab",
-              "food",
-              "cal"
+              "github",
+              "db",
+              "files"
             ],
-            "color": "amber",
-            "wait": false
+            "color": "amber"
+          },
+          {
+            "at": "rewriting",
+            "do": "broadcast",
+            "from": "helper",
+            "to": [
+              "github",
+              "db",
+              "files"
+            ],
+            "color": "amber"
           },
           {
             "at": "same",
-            "do": "broadcast",
-            "from": "ai2",
-            "to": [
-              "cab",
-              "food",
-              "cal"
-            ],
-            "color": "amber",
-            "wait": false
-          },
-          {
-            "at": "again",
             "do": "pulse",
             "ids": [
-              "ai",
-              "ai2"
+              "chat",
+              "helper"
             ]
           },
           {
-            "at": "chargers",
+            "at": "kinds",
             "do": "note",
             "text": "All kinds of chargers",
             "color": "slate"
@@ -968,24 +1078,24 @@
             "at": "usbc",
             "do": "dim",
             "ids": [
-              "ai>cab",
-              "ai>food",
-              "ai>cal",
-              "ai2>cab",
-              "ai2>food",
-              "ai2>cal"
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "helper>github",
+              "helper>db",
+              "helper>files"
             ]
           },
           {
             "at": "usbc",
             "do": "badge",
-            "id": "ai",
+            "id": "chat",
             "text": ""
           },
           {
             "at": "usbc",
             "do": "badge",
-            "id": "ai2",
+            "id": "helper",
             "text": ""
           },
           {
@@ -997,18 +1107,7 @@
         ]
       },
       "narration": {
-        "en": "[curious] So {how}how do you stop writing the {same}same code {again}again and again? Think {chargers}chargers. Phones had all kinds, until {usbc}USB-C gave them {plug}one shared plug."
-      },
-      "photo": {
-        "src": "v1-D-bg.webp",
-        "fg": "v1-D-fg.webp",
-        "focus": {
-          "x": 0.6,
-          "y": 0.47
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.35
+        "en": "[curious] So {how}how do you stop {rewriting}rewriting the {same}same code? Phones had {kinds}all kinds of chargers. {usbc}USB-C gave them {plug}one shared plug."
       }
     },
     {
@@ -1019,26 +1118,38 @@
         "type": "diagram",
         "rows": [
           [
-            "ai",
-            "ai2"
+            "chat",
+            "helper"
           ],
           [
-            "srv"
+            "sg",
+            "srv",
+            "sf"
           ],
           [
-            "cab"
+            "github",
+            "db",
+            "files"
           ]
         ],
         "nodes": [
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "ai2",
+            "id": "helper",
             "kind": "client",
-            "label": "AI App 2"
+            "label": "Code Helper",
+            "sub": "model inside"
+          },
+          {
+            "id": "sg",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "GitHub"
           },
           {
             "id": "srv",
@@ -1046,94 +1157,171 @@
             "label": "Program"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "sf",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "files"
+          },
+          {
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          },
+          {
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
           }
         ],
         "edges": [
           {
-            "from": "ai",
+            "from": "chat",
+            "to": "github"
+          },
+          {
+            "from": "chat",
+            "to": "db"
+          },
+          {
+            "from": "chat",
+            "to": "files"
+          },
+          {
+            "from": "helper",
+            "to": "github"
+          },
+          {
+            "from": "helper",
+            "to": "db"
+          },
+          {
+            "from": "helper",
+            "to": "files"
+          },
+          {
+            "from": "chat",
             "to": "srv"
           },
           {
-            "from": "ai2",
+            "from": "helper",
             "to": "srv"
           },
           {
             "from": "srv",
-            "to": "cab",
-            "both": true
+            "to": "db"
           }
         ],
         "steps": [
           {
-            "at": "apps",
-            "do": "show",
+            "at": "@start",
+            "do": "highlight",
             "ids": [
-              "ai",
-              "ai2"
-            ]
-          },
-          {
-            "at": "imagine",
-            "do": "show",
-            "ids": [
-              "cab"
-            ]
-          },
-          {
-            "at": "builds",
-            "do": "show",
-            "ids": [
-              "srv",
-              "srv>cab"
-            ]
-          },
-          {
-            "at": "offers",
-            "do": "send",
-            "path": [
-              "cab",
-              "srv"
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "helper>github",
+              "helper>db",
+              "helper>files"
             ],
-            "color": "amber",
-            "wait": false
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "helper>github",
+              "helper>db",
+              "helper>files"
+            ]
+          },
+          {
+            "at": "ai",
+            "do": "hide",
+            "ids": [
+              "chat>github",
+              "chat>db",
+              "chat>files",
+              "helper>github",
+              "helper>db",
+              "helper>files",
+              "github",
+              "files"
+            ]
+          },
+          {
+            "at": "idea",
+            "do": "pulse",
+            "ids": [
+              "chat",
+              "helper"
+            ]
+          },
+          {
+            "at": "program",
+            "do": "show",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "next",
+            "do": "show",
+            "ids": [
+              "srv>db"
+            ]
           },
           {
             "at": "server",
             "do": "set",
             "id": "srv",
-            "label": "Cab Server",
+            "label": "Server",
             "kind": "mcp"
           },
           {
-            "at": "any",
-            "do": "show",
+            "at": "both",
+            "do": "pulse",
             "ids": [
-              "ai>srv"
+              "chat",
+              "helper"
             ]
           },
           {
-            "at": "any",
+            "at": "plug",
+            "do": "show",
+            "ids": [
+              "chat>srv"
+            ]
+          },
+          {
+            "at": "plug",
             "do": "highlight",
             "ids": [
-              "ai>srv"
+              "chat>srv"
             ],
             "color": "cyan"
           },
           {
-            "at": "plugs",
+            "at": "in",
             "do": "show",
             "ids": [
-              "ai2>srv"
+              "helper>srv"
             ]
           },
           {
-            "at": "plugs",
+            "at": "in",
             "do": "highlight",
             "ids": [
-              "ai2>srv"
+              "helper>srv"
             ],
             "color": "cyan"
           },
@@ -1141,36 +1329,24 @@
             "at": "way",
             "do": "send",
             "path": [
-              "ai",
+              "chat",
               "srv"
             ],
-            "color": "amber",
-            "wait": false
+            "color": "amber"
           },
           {
             "at": "way",
             "do": "send",
             "path": [
-              "ai2",
+              "helper",
               "srv"
             ],
-            "color": "amber",
-            "wait": false
+            "color": "amber"
           }
         ]
       },
       "narration": {
-        "en": "{apps}Apps can do the same. {imagine}Imagine the cab app {builds}builds one small program that {offers}offers its actions: a {server}server. [excited] And {any}any AI app {plugs}plugs in {way}the same way."
-      },
-      "photo": {
-        "src": "v1-E-bg.webp",
-        "focus": {
-          "x": 0.7,
-          "y": 0.5
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.3
+        "en": "{ai}AI apps got the {idea}same idea. {program}One small program sits {next}next to your database: a {server}server. [excited] {both}Both apps {plug}plug {in}in the {way}same way."
       }
     },
     {
@@ -1181,51 +1357,80 @@
         "type": "diagram",
         "rows": [
           [
-            "ai",
-            "ai2"
+            "chat",
+            "helper"
           ],
           [
-            "srv"
+            "sg",
+            "srv",
+            "sf"
           ],
           [
-            "cab"
+            "github",
+            "db",
+            "files"
           ]
         ],
         "nodes": [
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "ai2",
+            "id": "helper",
             "kind": "client",
-            "label": "AI App 2"
+            "label": "Code Helper",
+            "sub": "model inside"
+          },
+          {
+            "id": "sg",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "GitHub"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
+            "label": "Server"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "sf",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "files"
+          },
+          {
+            "id": "github",
+            "kind": "cloud",
+            "label": "GitHub",
+            "color": "violet"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
+          },
+          {
+            "id": "files",
+            "kind": "storage",
+            "label": "Files"
           }
         ],
         "edges": [
           {
-            "from": "ai",
+            "from": "chat",
             "to": "srv"
           },
           {
-            "from": "ai2",
+            "from": "helper",
             "to": "srv"
           },
           {
             "from": "srv",
-            "to": "cab",
-            "both": true
+            "to": "db"
           }
         ],
         "steps": [
@@ -1233,8 +1438,8 @@
             "at": "@start",
             "do": "highlight",
             "ids": [
-              "ai>srv",
-              "ai2>srv"
+              "chat>srv",
+              "helper>srv"
             ],
             "color": "cyan"
           }
@@ -1243,16 +1448,185 @@
       },
       "narration": {
         "en": "If this is helping, tap subscribe."
+      }
+    },
+    {
+      "id": "three",
+      "role": "teach",
+      "part": "plug",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat",
+            "helper"
+          ],
+          [
+            "sg",
+            "srv",
+            "sf"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
+          },
+          {
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
+          },
+          {
+            "id": "sg",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "GitHub"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "Server"
+          },
+          {
+            "id": "sf",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "sg"
+          },
+          {
+            "from": "chat",
+            "to": "srv"
+          },
+          {
+            "from": "chat",
+            "to": "sf"
+          },
+          {
+            "from": "helper",
+            "to": "sg"
+          },
+          {
+            "from": "helper",
+            "to": "srv"
+          },
+          {
+            "from": "helper",
+            "to": "sf"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "chat",
+              "helper",
+              "srv",
+              "chat>srv",
+              "helper>srv"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv",
+              "helper>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "same",
+            "do": "set",
+            "id": "srv",
+            "sub": "orders"
+          },
+          {
+            "at": "files",
+            "do": "show",
+            "ids": [
+              "sf"
+            ]
+          },
+          {
+            "at": "github",
+            "do": "show",
+            "ids": [
+              "sg"
+            ]
+          },
+          {
+            "at": "three",
+            "do": "show",
+            "ids": [
+              "chat>sg",
+              "chat>sf",
+              "helper>sg",
+              "helper>sf"
+            ]
+          },
+          {
+            "at": "three",
+            "do": "highlight",
+            "ids": [
+              "chat>sg",
+              "chat>sf",
+              "helper>sg",
+              "helper>sf"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "three",
+            "do": "pulse",
+            "ids": [
+              "sg",
+              "srv",
+              "sf"
+            ]
+          },
+          {
+            "at": "built",
+            "do": "broadcast",
+            "from": "chat",
+            "to": [
+              "sg",
+              "srv",
+              "sf"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "once",
+            "do": "broadcast",
+            "from": "helper",
+            "to": [
+              "sg",
+              "srv",
+              "sf"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "not",
+            "do": "note",
+            "text": "3 servers, built once",
+            "color": "green"
+          }
+        ]
       },
-      "photo": {
-        "src": "v1-E-bg.webp",
-        "focus": {
-          "x": 0.7,
-          "y": 0.5
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.3
+      "narration": {
+        "en": "[calm] Do the {same}same for your {files}files and {github}GitHub: {three}three servers, {built}built {once}once, {not}not six custom links."
       }
     },
     {
@@ -1263,120 +1637,136 @@
         "type": "diagram",
         "rows": [
           [
-            "ai",
-            "ai2"
+            "chat",
+            "helper"
           ],
           [
-            "srv"
-          ],
-          [
-            "cab"
+            "sg",
+            "srv",
+            "sf"
           ]
         ],
         "nodes": [
           {
-            "id": "ai",
-            "kind": "mobile",
-            "label": "AI App"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "ai2",
+            "id": "helper",
             "kind": "client",
-            "label": "AI App 2"
+            "label": "Code Helper",
+            "sub": "model inside"
+          },
+          {
+            "id": "sg",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "GitHub"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
+            "label": "Server",
+            "sub": "orders"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "sf",
+            "kind": "mcp",
+            "label": "Server",
+            "sub": "files"
           }
         ],
         "edges": [
           {
-            "from": "ai",
+            "from": "chat",
+            "to": "sg"
+          },
+          {
+            "from": "chat",
             "to": "srv"
           },
           {
-            "from": "ai2",
+            "from": "chat",
+            "to": "sf"
+          },
+          {
+            "from": "helper",
+            "to": "sg"
+          },
+          {
+            "from": "helper",
             "to": "srv"
           },
           {
-            "from": "srv",
-            "to": "cab",
-            "both": true
+            "from": "helper",
+            "to": "sf"
           }
         ],
         "steps": [
           {
             "at": "@start",
-            "do": "show",
-            "ids": [
-              "ai",
-              "ai2",
-              "srv",
-              "cab",
-              "ai>srv",
-              "ai2>srv",
-              "srv>cab"
-            ]
-          },
-          {
-            "at": "@start",
             "do": "highlight",
             "ids": [
-              "ai>srv",
-              "ai2>srv"
+              "chat>sg",
+              "chat>srv",
+              "chat>sf",
+              "helper>sg",
+              "helper>srv",
+              "helper>sf"
             ],
             "color": "cyan"
           },
           {
             "at": "shared",
             "do": "broadcast",
-            "from": "srv",
+            "from": "chat",
             "to": [
-              "ai",
-              "ai2"
+              "sg",
+              "srv",
+              "sf"
             ],
-            "color": "amber",
-            "wait": false
+            "color": "amber"
           },
           {
             "at": "plugging",
-            "do": "pulse",
-            "ids": [
-              "ai",
-              "ai2"
-            ]
+            "do": "broadcast",
+            "from": "helper",
+            "to": [
+              "sg",
+              "srv",
+              "sf"
+            ],
+            "color": "amber"
           },
           {
             "at": "protocol",
             "do": "note",
-            "text": "Protocol: an agreed way to talk",
+            "text": "protocol = an agreed way to talk",
             "color": "cyan"
           },
           {
             "at": "mcp",
-            "do": "send",
-            "path": [
-              "ai",
-              "srv"
+            "do": "broadcast",
+            "from": "chat",
+            "to": [
+              "sg",
+              "srv",
+              "sf"
             ],
-            "color": "amber",
-            "wait": false
+            "color": "amber"
           },
           {
             "at": "mcp",
-            "do": "send",
-            "path": [
-              "ai2",
-              "srv"
+            "do": "broadcast",
+            "from": "helper",
+            "to": [
+              "sg",
+              "srv",
+              "sf"
             ],
-            "color": "amber",
-            "wait": false
+            "color": "amber"
           },
           {
             "at": "full",
@@ -1387,181 +1777,193 @@
           {
             "at": "port",
             "do": "set",
+            "id": "sg",
+            "label": "MCP Server"
+          },
+          {
+            "at": "port",
+            "do": "set",
             "id": "srv",
             "label": "MCP Server"
           },
           {
             "at": "port",
-            "do": "pulse",
-            "ids": [
-              "srv"
-            ]
+            "do": "set",
+            "id": "sf",
+            "label": "MCP Server"
           }
         ]
       },
       "narration": {
-        "en": "That {shared}shared way of {plugging}plugging in is called a {protocol}protocol. [pause] {mcp}This one's MCP, the {full}Model Context Protocol. Think of it as a {port}USB-C port for AI apps."
-      },
-      "photo": {
-        "src": "v1-D-bg.webp",
-        "fg": "v1-D-fg.webp",
-        "focus": {
-          "x": 0.6,
-          "y": 0.47
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.35
+        "en": "{shared}That shared way of {plugging}plugging in is called a {protocol}protocol. [pause] {mcp}This one is MCP, the {full}Model Context Protocol: a {port}USB-C port for AI apps."
       }
     },
     {
-      "id": "open",
+      "id": "swap",
       "role": "teach",
       "part": "plug",
       "visual": {
         "type": "diagram",
         "rows": [
           [
-            "claude",
-            "chatgpt",
-            "gemini"
+            "chat",
+            "helper"
           ],
           [
-            "srv"
-          ],
-          [
-            "cab"
+            "sg",
+            "srv",
+            "sf"
           ]
         ],
         "nodes": [
           {
-            "id": "claude",
+            "id": "chat",
             "kind": "client",
-            "label": "Claude"
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "chatgpt",
+            "id": "helper",
             "kind": "client",
-            "label": "ChatGPT"
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "gemini",
-            "kind": "client",
-            "label": "Gemini API"
+            "id": "sg",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "GitHub"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "MCP Server"
+            "label": "MCP Server",
+            "sub": "orders"
           },
           {
-            "id": "cab",
-            "kind": "service",
-            "label": "Cab App"
+            "id": "sf",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "files"
           }
         ],
         "edges": [
           {
-            "from": "claude",
+            "from": "chat",
+            "to": "sg"
+          },
+          {
+            "from": "chat",
             "to": "srv"
           },
           {
-            "from": "chatgpt",
+            "from": "chat",
+            "to": "sf"
+          },
+          {
+            "from": "helper",
+            "to": "sg"
+          },
+          {
+            "from": "helper",
             "to": "srv"
           },
           {
-            "from": "gemini",
-            "to": "srv"
-          },
-          {
-            "from": "srv",
-            "to": "cab",
-            "both": true
+            "from": "helper",
+            "to": "sf"
           }
         ],
         "steps": [
           {
-            "at": "anthropic",
-            "do": "show",
+            "at": "@start",
+            "do": "highlight",
             "ids": [
-              "srv",
-              "cab"
-            ]
+              "chat>sg",
+              "chat>srv",
+              "chat>sf",
+              "helper>sg",
+              "helper>srv",
+              "helper>sf"
+            ],
+            "color": "cyan"
           },
           {
-            "at": "claude",
-            "do": "show",
-            "ids": [
-              "claude",
-              "claude>srv"
-            ]
-          },
-          {
-            "at": "shared",
+            "at": "rules",
             "do": "note",
-            "text": "Open rules, shared in 2024",
+            "text": "Public rules",
             "color": "green"
           },
           {
-            "at": "openai",
-            "do": "show",
-            "ids": [
-              "chatgpt",
-              "chatgpt>srv"
-            ]
-          },
-          {
-            "at": "google",
-            "do": "show",
-            "ids": [
-              "gemini",
-              "gemini>srv"
-            ]
-          },
-          {
-            "at": "build",
+            "at": "many",
             "do": "pulse",
             "ids": [
-              "srv"
+              "chat",
+              "helper"
             ]
           },
           {
-            "at": "lots",
-            "do": "broadcast",
-            "from": "srv",
-            "to": [
-              "claude",
-              "chatgpt",
-              "gemini"
-            ],
-            "color": "amber",
-            "wait": false
+            "at": "switch",
+            "do": "dim",
+            "ids": [
+              "chat",
+              "chat>sg",
+              "chat>srv",
+              "chat>sf"
+            ]
           },
           {
-            "at": "use",
+            "at": "switch",
             "do": "highlight",
             "ids": [
-              "claude>srv",
-              "chatgpt>srv",
-              "gemini>srv"
+              "helper"
             ],
-            "color": "cyan"
+            "color": "blue"
+          },
+          {
+            "at": "switch",
+            "do": "broadcast",
+            "from": "helper",
+            "to": [
+              "sg",
+              "srv",
+              "sf"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "working",
+            "do": "send",
+            "path": [
+              "sg",
+              "helper"
+            ],
+            "color": "amber",
+            "outcome": "ok"
+          },
+          {
+            "at": "working",
+            "do": "send",
+            "path": [
+              "srv",
+              "helper"
+            ],
+            "color": "amber",
+            "outcome": "ok"
+          },
+          {
+            "at": "working",
+            "do": "send",
+            "path": [
+              "sf",
+              "helper"
+            ],
+            "color": "amber",
+            "outcome": "ok"
           }
         ]
       },
       "narration": {
-        "en": "{anthropic}Anthropic, the company behind {claude}Claude, {shared}shared its rules openly in twenty twenty four. {openai}OpenAI and {google}Google have since added support. {build}Build a server once, and {lots}many AI apps {use}can use it."
-      },
-      "photo": {
-        "src": "v1-D-bg.webp",
-        "fg": "v1-D-fg.webp",
-        "focus": {
-          "x": 0.6,
-          "y": 0.47
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.35
+        "en": "Its {rules}rules are public, and {many}many AI apps speak it. {switch}Switch between them, and {working}your servers keep working."
       }
     },
     {
@@ -1572,85 +1974,75 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "client",
-            "model",
-            "client2"
+            "helper",
+            "chat"
           ],
           [
-            "srv",
-            "fsrv"
+            "db",
+            "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client",
-            "hidden": true
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server",
-            "hidden": true
+            "label": "MCP Server",
+            "sub": "orders"
           }
         ],
         "edges": [
           {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
             "from": "you",
-            "to": "model",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
+            "from": "chat",
             "to": "srv",
             "both": true
           },
           {
-            "from": "client2",
-            "to": "fsrv",
+            "from": "srv",
+            "to": "db",
             "both": true
-          }
-        ],
-        "groups": [
-          {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet",
-            "hidden": true
           }
         ],
         "steps": [
@@ -1658,271 +2050,64 @@
             "at": "@start",
             "do": "show",
             "ids": [
+              "customer",
               "you",
-              "model",
-              "you>model"
+              "chat",
+              "srv",
+              "customer>you",
+              "you>chat",
+              "chat>srv"
             ]
           },
           {
-            "at": "okay",
-            "do": "send",
-            "path": [
-              "you",
-              "model"
-            ],
-            "label": "book my cab",
+            "at": "waiting",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
             "color": "amber"
           },
           {
-            "at": "phone",
+            "at": "model",
             "do": "pulse",
             "ids": [
-              "you"
+              "chat"
             ]
           },
           {
             "at": "model",
-            "do": "highlight",
-            "ids": [
-              "model"
-            ],
-            "color": "violet"
+            "do": "set",
+            "id": "chat",
+            "sub": "model inside"
           },
           {
             "at": "words",
-            "do": "badge",
-            "id": "model",
-            "text": "words",
-            "color": "blue"
+            "do": "send",
+            "path": [
+              "chat",
+              "you"
+            ],
+            "label": "words",
+            "color": "amber"
           },
           {
             "at": "how",
             "do": "show",
             "ids": [
-              "srv"
+              "db",
+              "srv>db"
             ]
           },
           {
-            "at": "cab",
+            "at": "order",
             "do": "pulse",
             "ids": [
-              "srv"
+              "db"
             ]
-          },
-          {
-            "at": "cab",
-            "do": "note",
-            "text": "How does the cab get booked?",
-            "color": "slate"
           }
         ]
       },
       "narration": {
-        "en": "{okay}Okay, but your {phone}phone's still waiting, and the {model}model still only {words}writes words. [curious] So {how}how does your {cab}cab actually get booked?"
-      },
-      "photo": {
-        "src": "v1-F-bg.webp",
-        "fg": "v1-F-fg.webp",
-        "focus": {
-          "x": 0.73,
-          "y": 0.5
-        },
-        "motion": "push",
-        "ambient": "lights",
-        "dim": 0.15
-      }
-    },
-    {
-      "id": "host",
-      "role": "teach",
-      "part": "follow",
-      "visual": {
-        "type": "diagram",
-        "rows": [
-          [
-            "you"
-          ],
-          [
-            "client",
-            "model",
-            "client2"
-          ],
-          [
-            "srv",
-            "fsrv"
-          ]
-        ],
-        "nodes": [
-          {
-            "id": "you",
-            "kind": "user",
-            "label": "You"
-          },
-          {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
-          },
-          {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
-          },
-          {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client",
-            "hidden": true
-          },
-          {
-            "id": "srv",
-            "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server",
-            "hidden": true
-          }
-        ],
-        "edges": [
-          {
-            "from": "you",
-            "to": "model",
-            "both": true
-          },
-          {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
-            "to": "srv",
-            "both": true
-          },
-          {
-            "from": "client2",
-            "to": "fsrv",
-            "both": true
-          }
-        ],
-        "groups": [
-          {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet",
-            "hidden": true
-          }
-        ],
-        "steps": [
-          {
-            "at": "@start",
-            "do": "badge",
-            "id": "model",
-            "text": ""
-          },
-          {
-            "at": "@start",
-            "do": "hide",
-            "ids": [
-              "you",
-              "you>model"
-            ]
-          },
-          {
-            "at": "host",
-            "do": "show",
-            "ids": [
-              "host"
-            ]
-          },
-          {
-            "at": "host",
-            "do": "highlight",
-            "ids": [
-              "host"
-            ],
-            "color": "violet"
-          },
-          {
-            "at": "talk",
-            "do": "pulse",
-            "ids": [
-              "model"
-            ]
-          },
-          {
-            "at": "inside",
-            "do": "show",
-            "ids": [
-              "client",
-              "model>client"
-            ]
-          },
-          {
-            "at": "client",
-            "do": "pulse",
-            "ids": [
-              "client"
-            ]
-          },
-          {
-            "at": "each",
-            "do": "show",
-            "ids": [
-              "client2",
-              "fsrv",
-              "client2>fsrv"
-            ]
-          },
-          {
-            "at": "part",
-            "do": "show",
-            "ids": [
-              "client>srv"
-            ]
-          },
-          {
-            "at": "talks",
-            "do": "send",
-            "path": [
-              "client",
-              "srv"
-            ],
-            "color": "amber",
-            "wait": false
-          },
-          {
-            "at": "talks",
-            "do": "send",
-            "path": [
-              "client2",
-              "fsrv"
-            ],
-            "color": "amber",
-            "wait": false
-          }
-        ]
-      },
-      "narration": {
-        "en": "Your AI app is the {host}host: the app you {talk}talk to. {inside}Inside, it runs a {client}client {each}for each server, the {part}part that {talks}talks to that one server."
-      },
-      "photo": {
-        "src": "v1-B-bg.webp",
-        "focus": {
-          "x": 0.7,
-          "y": 0.55
-        },
-        "motion": "push",
-        "ambient": "glow",
-        "dim": 0.15
+        "en": "Your customer is still {waiting}waiting, and the {model}model only {words}writes words. [curious] So {how}how does it ever find {order}order forty two?"
       }
     },
     {
@@ -1933,106 +2118,94 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "client",
-            "model",
-            "client2"
+            "helper",
+            "chat"
           ],
           [
-            "srv",
-            "fsrv"
+            "db",
+            "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client"
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server"
+            "label": "MCP Server",
+            "sub": "orders"
           }
         ],
         "edges": [
           {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
             "from": "you",
-            "to": "model",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
+            "from": "chat",
             "to": "srv",
             "both": true
           },
           {
-            "from": "client2",
-            "to": "fsrv",
+            "from": "srv",
+            "to": "db",
             "both": true
-          }
-        ],
-        "groups": [
-          {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet"
           }
         ],
         "steps": [
           {
             "at": "@start",
-            "do": "hide",
-            "ids": [
-              "client2",
-              "fsrv",
-              "client2>fsrv"
-            ]
-          },
-          {
-            "at": "which",
-            "do": "send",
-            "path": [
-              "client",
-              "srv"
-            ],
-            "label": "which tools?",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
             "color": "amber"
           },
           {
-            "at": "tools",
+            "at": "offers",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "offers",
             "do": "badge",
             "id": "srv",
             "text": "tools",
@@ -2042,58 +2215,69 @@
             "at": "actions",
             "do": "pulse",
             "ids": [
-              "model"
+              "chat"
             ]
           },
           {
-            "at": "back",
-            "do": "badge",
-            "id": "srv",
-            "text": ""
+            "at": "ask",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "asks",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "which tools?",
+            "color": "amber"
+          },
+          {
+            "at": "which",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
           },
           {
             "at": "back",
             "do": "send",
             "path": [
               "srv",
-              "client"
+              "chat"
             ],
             "label": "tool list",
             "color": "amber",
             "outcome": "ok"
           },
           {
-            "at": "menu",
-            "do": "send",
-            "path": [
-              "client",
-              "model"
-            ],
-            "color": "amber",
-            "wait": false
-          },
-          {
-            "at": "menu",
+            "at": "hands",
             "do": "pulse",
             "ids": [
-              "model"
+              "chat"
             ]
+          },
+          {
+            "at": "model",
+            "do": "set",
+            "id": "chat",
+            "sub": "model inside"
+          },
+          {
+            "at": "model",
+            "do": "badge",
+            "id": "chat",
+            "text": "tools",
+            "color": "blue"
           }
         ]
       },
       "narration": {
-        "en": "[calm] The client asks the cab server: {which}which tools do you have? {tools}Tools are {actions}actions the model can ask for. {back}Back comes a list, {menu}like a menu."
-      },
-      "photo": {
-        "src": "v1-H-bg.webp",
-        "fg": "v1-H-fg.webp",
-        "focus": {
-          "x": 0.72,
-          "y": 0.6
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.25
+        "en": "[calm] The server {offers}offers tools: {actions}actions the model {ask}can ask for. Your app {asks}asks the server {which}which tools it has. {back}Back comes a list, and your app {hands}hands it to the {model}model."
       }
     },
     {
@@ -2102,16 +2286,14 @@
       "part": "follow",
       "visual": {
         "type": "code",
-        "title": "one tool",
+        "title": "tool definition",
         "lines": [
-          "\"name\": \"book_ride\",",
-          "\"description\": \"Book a cab ride\",",
-          "\"inputSchema\": {",
-          "  \"type\": \"object\",",
-          "  \"properties\": {",
-          "    \"pickup\": {\"type\": \"string\"},",
-          "    \"drop\": {\"type\": \"string\"}",
-          "}}"
+          "\"name\": \"find_order\",",
+          "\"description\": \"Find one order\",",
+          "\"inputSchema\": {\"type\":\"object\",",
+          " \"properties\": {",
+          "  \"order_number\":{\"type\":\"string\"}",
+          " }, \"required\": [\"order_number\"]}"
         ],
         "steps": [
           {
@@ -2129,18 +2311,24 @@
             ]
           },
           {
-            "at": "description",
+            "at": "desc",
             "do": "show",
             "lines": [
               2
             ]
           },
           {
-            "at": "what",
+            "at": "tells",
             "do": "mark",
             "lines": [
               2
             ]
+          },
+          {
+            "at": "does",
+            "do": "note",
+            "text": "The model reads this",
+            "color": "slate"
           },
           {
             "at": "input",
@@ -2148,37 +2336,21 @@
             "lines": [
               3,
               4,
-              5,
-              8
-            ]
-          },
-          {
-            "at": "pickup",
-            "do": "show",
-            "lines": [
               6
             ]
           },
           {
-            "at": "pickup",
-            "do": "mark",
-            "lines": [
-              6
-            ]
-          },
-          {
-            "at": "drop",
+            "at": "number",
             "do": "show",
             "lines": [
-              7
+              5
             ]
           },
           {
-            "at": "drop",
+            "at": "number",
             "do": "mark",
             "lines": [
-              6,
-              7
+              5
             ]
           },
           {
@@ -2186,22 +2358,23 @@
             "do": "note",
             "text": "Its code stays on the server",
             "color": "slate"
+          },
+          {
+            "at": "only",
+            "do": "mark",
+            "lines": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{here}Here's one, {called}called book ride. Its {description}description tells the model {what}what it does. Its {input}input? {pickup}Pickup and {drop}drop. The model {never}never sees its code."
-      },
-      "photo": {
-        "src": "v1-H-bg.webp",
-        "fg": "v1-H-fg.webp",
-        "focus": {
-          "x": 0.72,
-          "y": 0.6
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.25
+        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number. The model {never}never sees how it works, {only}only these lines."
       }
     },
     {
@@ -2212,85 +2385,75 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "client",
-            "model",
-            "client2"
+            "helper",
+            "chat"
           ],
           [
-            "srv",
-            "fsrv"
+            "db",
+            "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client",
-            "hidden": true
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server",
-            "hidden": true
+            "label": "MCP Server",
+            "sub": "orders"
           }
         ],
         "edges": [
           {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
             "from": "you",
-            "to": "model",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
+            "from": "chat",
             "to": "srv",
             "both": true
           },
           {
-            "from": "client2",
-            "to": "fsrv",
+            "from": "srv",
+            "to": "db",
             "both": true
-          }
-        ],
-        "groups": [
-          {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet",
-            "hidden": true
           }
         ],
         "steps": [
@@ -2298,41 +2461,87 @@
             "at": "@start",
             "do": "show",
             "ids": [
+              "customer",
               "you",
-              "model",
-              "client",
+              "chat",
               "srv",
-              "you>model",
-              "model>client",
-              "client>srv"
+              "db"
             ]
           },
           {
             "at": "@start",
             "do": "show",
             "ids": [
-              "host"
+              "customer>you",
+              "you>chat",
+              "chat>srv",
+              "srv>db"
             ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "ask",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "where",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "order 42?",
+            "color": "amber"
           },
           {
             "at": "reads",
             "do": "pulse",
             "ids": [
-              "model"
+              "chat"
             ]
+          },
+          {
+            "at": "reads",
+            "do": "set",
+            "id": "chat",
+            "sub": "model inside"
+          },
+          {
+            "at": "list",
+            "do": "badge",
+            "id": "chat",
+            "text": "tools",
+            "color": "blue"
           },
           {
             "at": "writes",
             "do": "highlight",
             "ids": [
-              "model"
+              "chat"
             ],
             "color": "amber"
           },
           {
-            "at": "book",
+            "at": "find",
             "do": "note",
-            "text": "book_ride: office to home",
+            "text": "find_order 42",
             "color": "amber"
           },
           {
@@ -2340,31 +2549,20 @@
             "do": "dim",
             "ids": [
               "srv",
-              "client>srv"
+              "db"
             ]
           },
           {
             "at": "only",
             "do": "pulse",
             "ids": [
-              "model"
+              "chat"
             ]
           }
         ]
       },
       "narration": {
-        "en": "The model {reads}reads the list and {writes}writes one short request: {book}book ride, office to home. It {runs}runs nothing. It {only}only writes."
-      },
-      "photo": {
-        "src": "v1-H-bg.webp",
-        "fg": "v1-H-fg.webp",
-        "focus": {
-          "x": 0.72,
-          "y": 0.6
-        },
-        "motion": "push",
-        "ambient": "none",
-        "dim": 0.25
+        "en": "{ask}You ask again: {where}where is order forty two? The {reads}model reads the {list}tool list and {writes}writes one short request: {find}find order, forty two. It {runs}runs nothing. It {only}only writes."
       }
     },
     {
@@ -2375,153 +2573,154 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "client",
-            "model",
-            "client2"
+            "helper",
+            "chat"
           ],
           [
-            "srv",
-            "fsrv"
+            "db",
+            "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client",
-            "hidden": true
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server",
-            "hidden": true
+            "label": "MCP Server",
+            "sub": "orders"
           }
         ],
         "edges": [
           {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
             "from": "you",
-            "to": "model",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
+            "from": "chat",
             "to": "srv",
             "both": true
           },
           {
-            "from": "client2",
-            "to": "fsrv",
+            "from": "srv",
+            "to": "db",
             "both": true
-          }
-        ],
-        "groups": [
-          {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet",
-            "hidden": true
           }
         ],
         "steps": [
           {
             "at": "@start",
-            "do": "clear"
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
           },
           {
             "at": "@start",
-            "do": "badge",
-            "id": "model",
-            "text": ""
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
           },
           {
-            "at": "spends",
+            "at": "check",
+            "do": "send",
+            "path": [
+              "chat",
+              "you"
+            ],
+            "label": "allow?",
+            "color": "amber"
+          },
+          {
+            "at": "first",
             "do": "pulse",
             "ids": [
               "you"
             ]
           },
           {
-            "at": "asks",
-            "do": "send",
-            "path": [
-              "model",
-              "you"
-            ],
-            "label": "Allow?",
-            "color": "amber",
-            "wait": false
+            "at": "safety",
+            "do": "note",
+            "text": "You decide",
+            "color": "slate"
           },
           {
-            "at": "tap",
+            "at": "tool",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "another",
+            "do": "note",
+            "text": "Other tools can change things",
+            "color": "red"
+          },
+          {
+            "at": "cancel",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "yes",
             "do": "send",
             "path": [
               "you",
-              "model"
+              "chat"
             ],
-            "label": "Allow",
-            "color": "green",
-            "wait": false
+            "label": "yes",
+            "color": "amber"
           },
           {
-            "at": "tap",
-            "do": "highlight",
-            "ids": [
-              "you"
-            ],
-            "color": "green"
-          },
-          {
-            "at": "only",
+            "at": "sends",
             "do": "send",
             "path": [
-              "model",
-              "client"
-            ],
-            "color": "amber",
-            "wait": false
-          },
-          {
-            "at": "send",
-            "do": "send",
-            "path": [
-              "client",
+              "chat",
               "srv"
             ],
-            "label": "book_ride",
+            "label": "find_order 42",
             "color": "amber"
           },
           {
@@ -2530,21 +2729,25 @@
             "ids": [
               "srv"
             ]
+          },
+          {
+            "at": "only",
+            "do": "note",
+            "text": "Only the request, not the chat",
+            "color": "cyan"
+          },
+          {
+            "at": "whole",
+            "do": "highlight",
+            "ids": [
+              "you>chat"
+            ],
+            "color": "blue"
           }
         ]
       },
       "narration": {
-        "en": "[serious] Booking {spends}spends your money, so your app {asks}asks you first. You {tap}tap Allow. {only}Only then does the client {send}send that request {server}to the cab server."
-      },
-      "photo": {
-        "src": "v1-B-bg.webp",
-        "focus": {
-          "x": 0.7,
-          "y": 0.55
-        },
-        "motion": "push",
-        "ambient": "glow",
-        "dim": 0.15
+        "en": "{check}Your app should check {first}with you {safety}first. {tool}This tool changes nothing, but [serious] {another}another tool could {cancel}cancel an order. {yes}You say yes, and the app {sends}sends the request {server}to the server. It gets {only}only that request, not your {whole}whole chat."
       }
     },
     {
@@ -2555,145 +2758,167 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "client",
-            "model",
-            "client2"
+            "helper",
+            "chat"
           ],
           [
-            "srv",
-            "fsrv"
+            "db",
+            "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside"
           },
           {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client",
-            "hidden": true
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server",
-            "hidden": true
+            "label": "MCP Server",
+            "sub": "orders"
           }
         ],
         "edges": [
           {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
             "from": "you",
-            "to": "model",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
+            "from": "chat",
             "to": "srv",
             "both": true
           },
           {
-            "from": "client2",
-            "to": "fsrv",
+            "from": "srv",
+            "to": "db",
             "both": true
-          }
-        ],
-        "groups": [
-          {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet",
-            "hidden": true
           }
         ],
         "steps": [
           {
-            "at": "books",
+            "at": "@start",
+            "do": "badge",
+            "id": "customer",
+            "text": "waiting",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "finds",
+            "do": "send",
+            "path": [
+              "srv",
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "database",
             "do": "pulse",
             "ids": [
-              "srv"
+              "db"
             ]
           },
           {
-            "at": "books",
-            "do": "highlight",
-            "ids": [
-              "srv"
-            ],
-            "color": "green"
+            "at": "database",
+            "do": "set",
+            "id": "db",
+            "sub": "order 42"
           },
           {
             "at": "sends",
             "do": "send",
             "path": [
-              "srv",
-              "client"
-            ],
-            "label": "booked",
-            "color": "amber",
-            "outcome": "ok"
-          },
-          {
-            "at": "model",
-            "do": "send",
-            "path": [
-              "client",
-              "model"
-            ],
-            "color": "amber",
-            "wait": false
-          },
-          {
-            "at": "model",
-            "do": "highlight",
-            "ids": [
-              "model"
+              "db",
+              "srv"
             ],
             "color": "amber"
           },
           {
-            "at": "cab",
+            "at": "result",
             "do": "send",
             "path": [
-              "model",
-              "you"
+              "srv",
+              "chat"
             ],
-            "label": "cab in 6 min",
+            "label": "shipped",
             "color": "amber",
             "outcome": "ok"
           },
           {
-            "at": "six",
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "set",
+            "id": "chat",
+            "sub": "model inside"
+          },
+          {
+            "at": "reply",
+            "do": "send",
+            "path": [
+              "chat",
+              "you"
+            ],
+            "label": "42 shipped",
+            "color": "amber"
+          },
+          {
+            "at": "order",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "yesterday",
             "do": "highlight",
             "ids": [
               "you"
@@ -2701,33 +2926,33 @@
             "color": "green"
           },
           {
-            "at": "dinner",
-            "do": "note",
-            "text": "Dinner: same way, food server",
-            "color": "green"
+            "at": "customer",
+            "do": "send",
+            "path": [
+              "you",
+              "customer"
+            ],
+            "color": "amber",
+            "outcome": "ok"
           },
           {
-            "at": "food",
-            "do": "pulse",
+            "at": "customer",
+            "do": "badge",
+            "id": "customer",
+            "text": ""
+          },
+          {
+            "at": "answer",
+            "do": "highlight",
             "ids": [
-              "client"
-            ]
+              "customer"
+            ],
+            "color": "green"
           }
         ]
       },
       "narration": {
-        "en": "The server {books}books the ride and {sends}sends back the result. The {model}model writes your reply: [pause] {cab}cab arriving in {six}six minutes. {dinner}Dinner goes the {food}same way."
-      },
-      "photo": {
-        "src": "v1-G-bg.webp",
-        "fg": "v1-G-fg.webp",
-        "focus": {
-          "x": 0.78,
-          "y": 0.62
-        },
-        "motion": "push",
-        "ambient": "rain",
-        "dim": 0.15
+        "en": "The server {finds}finds the order {database}in the database and {sends}sends back {result}the result. Then the {model}model writes {reply}the reply: [pause] {order}order forty two {yesterday}shipped yesterday. {customer}Your customer has an {answer}answer."
       }
     },
     {
@@ -2737,147 +2962,133 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "client",
-            "model",
-            "client2"
+            "helper",
+            "chat"
           ],
           [
-            "srv",
-            "fsrv"
+            "db",
+            "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
-          },
-          {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
-          },
-          {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client",
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside",
             "hidden": true
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server",
-            "hidden": true
+            "label": "MCP Server",
+            "sub": "orders"
           }
         ],
         "edges": [
           {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
             "from": "you",
-            "to": "model",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
+            "from": "chat",
             "to": "srv",
             "both": true
           },
           {
-            "from": "client2",
-            "to": "fsrv",
+            "from": "srv",
+            "to": "db",
             "both": true
-          }
-        ],
-        "groups": [
-          {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet"
           }
         ],
         "steps": [
           {
             "at": "@start",
-            "do": "clear"
+            "do": "highlight",
+            "ids": [
+              "chat>srv"
+            ],
+            "color": "cyan"
           },
           {
-            "at": "so",
-            "do": "dim",
+            "at": "@start",
+            "do": "highlight",
             "ids": [
               "you",
-              "client",
-              "you>model",
-              "model>client",
-              "client>srv"
-            ]
-          },
-          {
-            "at": "writes",
-            "do": "pulse",
-            "ids": [
-              "model"
-            ]
-          },
-          {
-            "at": "writes",
-            "do": "highlight",
-            "ids": [
-              "model"
-            ],
-            "color": "violet"
-          },
-          {
-            "at": "book",
-            "do": "pulse",
-            "ids": [
-              "srv"
-            ]
-          },
-          {
-            "at": "book",
-            "do": "highlight",
-            "ids": [
-              "srv"
+              "customer"
             ],
             "color": "green"
+          },
+          {
+            "at": "how",
+            "do": "dim",
+            "ids": [
+              "customer",
+              "you",
+              "srv",
+              "customer>you",
+              "you>chat",
+              "chat>srv",
+              "srv>db"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "find",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "find",
+            "do": "set",
+            "id": "db",
+            "sub": "order 42"
           }
         ]
       },
       "narration": {
-        "en": "[curious] {so}So how did an AI that only {writes}writes words {book}book your cab?"
-      },
-      "photo": {
-        "src": "v1-A-bg.webp",
-        "fg": "v1-A-fg.webp",
-        "focus": {
-          "x": 0.62,
-          "y": 0.5
-        },
-        "motion": "push",
-        "ambient": "rain",
-        "dim": 0.2
+        "en": "[curious] {how}So how did an AI that {words}only writes words {find}find a real order?"
       }
     },
     {
@@ -2887,187 +3098,202 @@
         "type": "diagram",
         "rows": [
           [
+            "customer",
             "you"
           ],
           [
-            "client",
-            "model",
-            "client2"
+            "helper",
+            "chat"
           ],
           [
-            "srv",
-            "fsrv"
+            "db",
+            "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "customer",
+            "kind": "user",
+            "label": "Customer"
+          },
+          {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "model",
-            "kind": "llm",
-            "label": "Model"
-          },
-          {
-            "id": "client",
-            "kind": "service",
-            "label": "Client"
-          },
-          {
-            "id": "client2",
-            "kind": "service",
-            "label": "Client",
+            "id": "helper",
+            "kind": "client",
+            "label": "Code Helper",
+            "sub": "model inside",
             "hidden": true
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "order 42"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
-          },
-          {
-            "id": "fsrv",
-            "kind": "mcp",
-            "label": "Food Server",
-            "hidden": true
+            "label": "MCP Server",
+            "sub": "orders"
           }
         ],
         "edges": [
           {
+            "from": "customer",
+            "to": "you",
+            "both": true
+          },
+          {
             "from": "you",
-            "to": "model",
+            "to": "chat",
             "both": true
           },
           {
-            "from": "model",
-            "to": "client",
-            "both": true
-          },
-          {
-            "from": "client",
+            "from": "chat",
             "to": "srv",
             "both": true
           },
           {
-            "from": "client2",
-            "to": "fsrv",
+            "from": "srv",
+            "to": "db",
             "both": true
-          }
-        ],
-        "groups": [
+          },
           {
-            "id": "host",
-            "label": "Host: your AI app",
-            "members": [
-              "model",
-              "client",
-              "client2"
-            ],
-            "color": "violet"
+            "from": "helper",
+            "to": "srv",
+            "hidden": true
           }
         ],
         "steps": [
           {
             "at": "wrote",
-            "do": "clear"
+            "do": "hide",
+            "ids": [
+              "customer",
+              "customer>you"
+            ]
           },
           {
             "at": "wrote",
             "do": "pulse",
             "ids": [
-              "model"
+              "chat"
             ]
           },
           {
-            "at": "wrote",
+            "at": "request",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "request",
             "do": "note",
             "text": "AI writes one short request"
-          },
-          {
-            "at": "yes",
-            "do": "send",
-            "path": [
-              "you",
-              "model"
-            ],
-            "label": "yes",
-            "color": "green",
-            "wait": false
-          },
-          {
-            "at": "yes",
-            "do": "note",
-            "text": "You say yes"
           },
           {
             "at": "carried",
             "do": "send",
             "path": [
-              "client",
+              "chat",
               "srv"
             ],
-            "label": "book_ride",
+            "label": "find_order 42",
             "color": "amber"
           },
           {
-            "at": "did",
+            "at": "carried",
+            "do": "note",
+            "text": "Your app carries it to a server"
+          },
+          {
+            "at": "server",
             "do": "send",
             "path": [
               "srv",
-              "client"
+              "db",
+              "srv"
             ],
-            "label": "booked",
+            "color": "amber"
+          },
+          {
+            "at": "that",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "shipped",
             "color": "amber",
             "outcome": "ok"
           },
           {
-            "at": "did",
-            "do": "note",
-            "text": "Its server books the ride"
-          },
-          {
-            "at": "once",
+            "at": "built",
             "do": "pulse",
             "ids": [
               "srv"
             ]
           },
           {
-            "at": "many",
+            "at": "built",
+            "do": "note",
+            "text": "Built once, used by every app"
+          },
+          {
+            "at": "helper",
+            "do": "show",
+            "ids": [
+              "helper"
+            ]
+          },
+          {
+            "at": "too",
+            "do": "show",
+            "ids": [
+              "helper>srv"
+            ]
+          },
+          {
+            "at": "dot",
+            "do": "send",
+            "path": [
+              "helper",
+              "srv"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "mcp",
             "do": "note",
             "text": "MCP: one shared plug",
             "color": "cyan"
           },
           {
-            "at": "many",
+            "at": "mcp",
             "do": "highlight",
             "ids": [
-              "client>srv"
+              "chat>srv",
+              "helper>srv"
             ],
             "color": "cyan"
-          },
-          {
-            "at": "plug",
-            "do": "pulse",
-            "ids": [
-              "srv"
-            ]
           }
         ]
       },
       "narration": {
-        "en": "[calm] It {wrote}wrote one short request, and {yes}you said yes. Your app {carried}carried it to the cab app's server, which {did}booked it. {once}Built once, {many}many AI apps can use it. That {plug}shared plug is MCP."
-      },
-      "photo": {
-        "src": "v1-I-bg.webp",
-        "focus": {
-          "x": 0.7,
-          "y": 0.55
-        },
-        "motion": "pan-right",
-        "ambient": "rain",
-        "dim": 0.15
+        "en": "[calm] {wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. That server {that}is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP."
       }
     },
     {
@@ -3077,8 +3303,10 @@
         "type": "diagram",
         "rows": [
           [
-            "you",
-            "watch"
+            "you"
+          ],
+          [
+            "chat"
           ],
           [
             "srv"
@@ -3088,23 +3316,29 @@
           {
             "id": "you",
             "kind": "user",
-            "label": "You"
+            "label": "You",
+            "sub": "shop owner"
           },
           {
-            "id": "watch",
-            "kind": "stopwatch",
-            "label": "Clock",
-            "sub": "0.0 s"
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "model inside"
           },
           {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server"
+            "label": "MCP Server"
           }
         ],
         "edges": [
           {
             "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
             "to": "srv",
             "both": true
           }
@@ -3114,93 +3348,69 @@
             "at": "@start",
             "do": "show",
             "ids": [
-              "you",
-              "watch",
-              "srv",
-              "you>srv"
+              "you>chat",
+              "chat>srv"
             ]
           },
           {
-            "at": "@start",
-            "do": "count",
-            "id": "watch",
-            "from": 0,
-            "to": 0,
-            "decimals": 1,
-            "unit": " s",
-            "where": "sub",
-            "turn": 4
-          },
-          {
-            "at": "booked",
+            "at": "back",
             "do": "send",
             "path": [
-              "you",
+              "chat",
               "srv"
             ],
-            "label": "book_ride",
+            "label": "find_order 42",
             "color": "amber"
           },
           {
-            "at": "booked",
+            "at": "back",
             "do": "count",
-            "id": "watch",
+            "id": "you",
             "from": 0,
-            "to": 3,
-            "decimals": 1,
+            "to": 2,
             "unit": " s",
-            "where": "sub",
-            "turn": 4,
-            "color": "amber"
+            "color": "amber",
+            "decimals": 1
           },
           {
-            "at": "few",
+            "at": "secs",
             "do": "send",
             "path": [
               "srv",
+              "chat",
               "you"
             ],
-            "label": "booked",
+            "label": "shipped",
             "color": "amber",
             "outcome": "ok"
           },
           {
-            "at": "where",
+            "at": "go",
             "do": "dim",
             "ids": [
               "you",
-              "srv",
-              "you>srv"
+              "chat",
+              "srv"
             ]
           },
           {
-            "at": "where",
+            "at": "go",
             "do": "note",
-            "text": "Where did the seconds go?",
+            "text": "Where did those seconds go?",
             "color": "slate"
           },
           {
-            "at": "seconds",
+            "at": "gone",
             "do": "pulse",
             "ids": [
-              "watch"
+              "chat>srv"
             ]
           }
         ],
         "build": true
       },
       "narration": {
-        "en": "[thoughtful] Your cab got {booked}booked in a {few}few seconds. [pause] {where}Where did those {seconds}seconds go? [long pause]"
-      },
-      "photo": {
-        "src": "v1-J-bg.webp",
-        "focus": {
-          "x": 0.73,
-          "y": 0.58
-        },
-        "motion": "push",
-        "ambient": "lights",
-        "dim": 0.1
+        "en": "[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did the {gone}seconds go? [long pause]"
       }
     },
     {
@@ -3210,14 +3420,23 @@
         "type": "diagram",
         "rows": [
           [
+            "chat"
+          ],
+          [
             "srv"
           ]
         ],
         "nodes": [
           {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "hidden": true
+          },
+          {
             "id": "srv",
             "kind": "mcp",
-            "label": "Cab Server",
+            "label": "MCP Server",
             "hidden": true
           }
         ],
@@ -3231,23 +3450,13 @@
       },
       "narration": {
         "en": "[curious] {next}Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it."
-      },
-      "photo": {
-        "src": "v1-J-bg.webp",
-        "focus": {
-          "x": 0.73,
-          "y": 0.58
-        },
-        "motion": "push",
-        "ambient": "lights",
-        "dim": 0.1
       }
     }
   ],
   "youtube": {
     "en": {
-      "title": "Can an AI that only writes words book your cab? | What is MCP in 3 minutes",
-      "description": "It's nine at night and you ask your AI assistant to book your cab home and order dinner. But the model only writes words. See why custom links pile up, how one shared plug fixes that (MCP, the Model Context Protocol), and follow your cab from the request the model writes, through your tap on Allow, to the cab app's server.\n\nApp names are everyday examples; this video does not say any of them uses MCP.\n\nNext: where the seconds go.",
+      "title": "Can an AI that only writes words find a real order? | What is MCP in 3 minutes",
+      "description": "Can an AI that only writes words find a real order in a real database? See why custom links pile up when every app needs its own, and how one shared plug fixes that: MCP, the Model Context Protocol. Then follow order 42 from a customer's question to the answer.\n\nOne concept per video, explained with an animated diagram.",
       "tags": [
         "MCP",
         "Model Context Protocol",
@@ -3255,10 +3464,10 @@
         "MCP explained",
         "MCP for beginners",
         "MCP server",
-        "MCP host and client",
         "AI agents",
         "AI tools",
         "tool calling",
+        "system design",
         "Dr. Punch"
       ],
       "hashtags": [
