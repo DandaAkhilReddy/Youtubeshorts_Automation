@@ -353,7 +353,7 @@ type PlacedSplice = ChapterSplice & {peakDb: number; moved?: {from: number; peak
  * A splice is where its Short's plan cuts the take (`chapterSplices`), when the take is silent there: nothing over
  * `SPLICE_QUIET_DB` within `SPLICE_REACH_S` either side. Where it is not, the cut is moved within the pause it is in,
  * from the start of the last word before it to the start of the first word after it (`spliceWindow`), to the middle
- * of the take's last silent stretch there (`spliceSilentPoint`). The plan's own cuts sit between the words as the
+ * of the take's longest silent stretch there (`spliceSilentPoint`). The plan's own cuts sit between the words as the
  * alignment places them, and the alignment lags the voice at a pause, so that a plan's cut can fall on the start of
  * the next word while the pause before it is silent. A cut its Short's plan has (between two scenes) is moved in that
  * plan (`moveCuts`): every word, cue and scene keeps its place against its audio, and the lesson is planned again from
@@ -367,7 +367,7 @@ function placeSplices(sources: ChapterSource[], takes: ReadonlyArray<ChapterTake
   const moves = plan.chapters.map((chapter, index) => {
     const take = takes[index];
     if (!take) return [];
-    return chapterSplices(chapter, sources[index]!).flatMap((splice, at) => {
+    return chapterSplices(chapter, sources[index]!).flatMap((splice) => {
       const peakDb = peakAround(take.samples, splice.take);
       if (peakDb <= SPLICE_QUIET_DB) return [];
       const window = spliceWindow(sources[index]!, splice);
@@ -379,7 +379,7 @@ function placeSplices(sources: ChapterSource[], takes: ReadonlyArray<ChapterTake
         );
         return [];
       }
-      return [{at, boundary: splice.boundary, from: splice.take, take: point, peakDb}];
+      return [{boundary: splice.boundary, from: splice.take, take: point, peakDb}];
     });
   });
   if (problems.length > 0) throw new LessonCutError(problems);
@@ -400,8 +400,13 @@ function placeSplices(sources: ChapterSource[], takes: ReadonlyArray<ChapterTake
   const splices = plan.chapters.map((chapter, index) => {
     const take = takes[index];
     if (!take) return [];
-    return chapterSplices(chapter, moved[index]!).map((splice, at): PlacedSplice => {
-      const move = moves[index]!.find((each) => each.at === at);
+    return chapterSplices(chapter, moved[index]!).map((splice): PlacedSplice => {
+      // A splice is matched to its move by the cut it is (`boundary`: one of its Short's, or null for the chapter's
+      // end, which a chapter has once), not by its place in the list, and has to be where the move put it.
+      const move = moves[index]!.find((each) => each.boundary === splice.boundary);
+      if (move && Math.abs(move.take - splice.take) > 1e-9) {
+        throw new Error(`chapter ${index + 1} (${chapter.topicId}): the cut ${splice.why} was moved to ${move.take.toFixed(3)} s of its take, but the lesson planned from it cuts at ${splice.take.toFixed(3)} s`);
+      }
       return {...splice, peakDb: peakAround(take.samples, splice.take), ...(move ? {moved: {from: move.from, peakDb: move.peakDb}} : {})};
     });
   });

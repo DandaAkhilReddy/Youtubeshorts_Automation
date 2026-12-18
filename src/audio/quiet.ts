@@ -167,17 +167,24 @@ export function silentStretches(samples: Float32Array, from: number, to: number)
 
 /**
  * Where a take can be cut between two times without cutting a sound short, for a lesson that has to move a cut
- * (src/pipeline/lesson.ts): the middle of the latest of the take's silent stretches there (`silentStretches`), to the
- * sample, or null when there is none. The latest, because the range runs from the start of the last word before the
- * pause to the first word after it: the pause the voice takes before that word is the last silence in it, and an
- * earlier one can only be inside the last word, such as the closure before the "p" of "chips". Its middle, as a Short
- * cuts a pause (`findCuts`) and a tempo is joined (`endingCut` in src/tts/played.ts): as far from both sounds as the
- * pause allows. Pure: the same samples and range give the same point.
+ * (src/pipeline/lesson.ts): the middle of the longest of the take's silent stretches there (`silentStretches`), the
+ * latest of them on a tie, to the sample, or null when there is none. The longest, because the range runs from the
+ * start of the last word before the pause to the aligned start of the first word after it, and the alignment lags the
+ * voice: a stretch other than the pause can be a stop closure inside either word, such as the one before the "p" of
+ * "chips" at its start or the "t" of "But" at its end, and a closure is a few tens of milliseconds where the pause is
+ * longer. Taking the latest would land in the closure of the first word after the pause and drop its start. Its
+ * middle, as a Short cuts a pause (`findCuts`) and a tempo is joined (`endingCut` in src/tts/played.ts): as far from
+ * both sounds as the pause allows. Pure: the same samples and range give the same point.
  */
 export function spliceSilentPoint(samples: Float32Array, from: number, to: number): number | null {
-  const last = silentStretches(samples, from, to).at(-1);
-  if (last === undefined) return null;
-  const point = Math.round(((last.start + last.end) / 2) * SAMPLE_RATE) / SAMPLE_RATE;
+  let best: {start: number; end: number} | undefined;
+  for (const stretch of silentStretches(samples, from, to)) {
+    // Compared in whole samples, so that a tie is a tie, and the later stretch wins it.
+    const length = Math.round((stretch.end - stretch.start) * SAMPLE_RATE);
+    if (best === undefined || length >= Math.round((best.end - best.start) * SAMPLE_RATE)) best = stretch;
+  }
+  if (best === undefined) return null;
+  const point = Math.round(((best.start + best.end) / 2) * SAMPLE_RATE) / SAMPLE_RATE;
   return peakAround(samples, point) <= SPLICE_QUIET_DB ? point : null;
 }
 

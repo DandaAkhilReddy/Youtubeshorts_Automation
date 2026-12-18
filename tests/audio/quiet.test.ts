@@ -210,6 +210,25 @@ describe('spliceSilentPoint', () => {
     expect(point).toBeLessThan(1.2 - SPLICE_REACH_S);
   });
 
+  it('never cuts into the first word after the pause: a closure inside it, before its aligned start, is not the pause', () => {
+    // As in a real take ("ask" to "But radio"): the pause is silent from 1.0 to 1.32 s, "Bu" is spoken from 1.32 to
+    // 1.48 s, the "t" closes for 54 ms, and the next sound starts at 1.534 s, where the alignment, lagging the voice,
+    // puts the start of "But" at 1.55 s. The closure is the latest silent stretch in the range, the pause the longest.
+    const samples = take(3, [[0, 1], [1.32, 1.48], [1.534, 3]]);
+    expect(silentStretches(samples, 0.8, 1.55)).toHaveLength(2);
+    const point = spliceSilentPoint(samples, 0.8, 1.55)!;
+    expect(point).toBeGreaterThan(1 + SPLICE_REACH_S);
+    expect(point).toBeLessThan(1.32 - SPLICE_REACH_S);
+    expect(point).toBeCloseTo(1.16, 2);
+  });
+
+  it('takes the later of two silent stretches of the same length', () => {
+    const samples = take(3, [[0, 1], [1.2, 1.5], [1.7, 3]]);
+    const stretches = silentStretches(samples, 0.8, 1.8);
+    expect(stretches).toHaveLength(2);
+    expect(spliceSilentPoint(samples, 0.8, 1.8)).toBeCloseTo(1.6, 2);
+  });
+
   it('is the same point for the same samples and range, every time', () => {
     const samples = take(3, [[0, 1], [1.3, 3]], 0.001);
     const points = Array.from({length: 3}, () => spliceSilentPoint(samples, 0.8, 1.4));
