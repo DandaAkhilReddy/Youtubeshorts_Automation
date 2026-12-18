@@ -13,7 +13,7 @@ import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
 import {CARRY_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
-import {boardTransform, headerExitFor, headerPresence} from './chrome/headerExit';
+import {boardTransform, headerExitFor, headerPresence, headerSections} from './chrome/headerExit';
 import {ScenePhotos} from './chrome/ScenePhotos';
 import {OnPhoto} from './kit/surface';
 import {CAST_SAFE_RIGHT, accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
@@ -40,6 +40,8 @@ export const Short: React.FC<RenderProps> = (props) => {
   const board = castBoardFor(props.brand, props.format);
   const exit = useMemo(() => headerExitFor(props.scenes, board !== null, theme.tempo), [props.scenes, board]);
   const leaving = headerPresence(frame, exit);
+  // A header that leaves names only the parts that start before it does (`headerSections`).
+  const named = useMemo(() => headerSections(sections, exit), [sections, exit]);
 
   return (
     <AbsoluteFill>
@@ -66,7 +68,7 @@ export const Short: React.FC<RenderProps> = (props) => {
         // The line under the title runs over the whole video: a 59-second Short says no length, and its header knows it.
         totalFrames={props.durationInFrames}
         // Only a video with parts hands any over: the header of a 59-second Short is given what it always was.
-        {...(sections.length > 0 ? {sections} : {})}
+        {...(named.length > 0 ? {sections: named} : {})}
         {...(exit ? {leaving} : {})}
       />
       {/* With the cast, the board is drawn larger than it is laid out, down into the band the player leaves free

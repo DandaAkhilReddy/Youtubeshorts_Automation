@@ -38,6 +38,16 @@ export function headerExitFor(
 }
 
 /**
+ * The parts a header that leaves names on its line: only those that start before it leaves. A part that starts as
+ * the header goes (the first part, which follows the hook) would be written in only to fade out with it, and once
+ * the header has gone its line is not drawn, so through the exit the line keeps what it said through the hook.
+ * A header that stays names every part.
+ */
+export function headerSections<T extends {from: number}>(sections: readonly T[], exit: HeaderExit | null): readonly T[] {
+  return exit ? sections.filter((section) => section.from < exit.from) : sections;
+}
+
+/**
  * How far the header has left at `frame`, eased: 0 is the whole header (the title, the line under it and the mark in
  * its place), 1 is the mark alone in the top corner. Always 0 for a header that stays.
  */

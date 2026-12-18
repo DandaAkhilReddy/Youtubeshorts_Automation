@@ -13,14 +13,15 @@ import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {WIDTH} from '../../src/core/constants';
 import {resolveStoryboard} from '../../src/core/resolve';
+import {sectionTitle, sectionsOf} from '../../src/core/sections';
 import {storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {CASTS} from '../../src/video/cast';
 import {planActing} from '../../src/video/cast/acting';
 import {castAt} from '../../src/video/cast/engine';
 import {PICTURE, apply, placeDoctor} from '../../src/video/cast/photo/pose';
-import {Header} from '../../src/video/chrome/Header';
-import {boardTransform, headerExitFor, headerPresence, type HeaderExit} from '../../src/video/chrome/headerExit';
+import {HEADER_FADE_UNTIL, HEADER_MARK_FROM, Header, headerLeft} from '../../src/video/chrome/Header';
+import {boardTransform, headerExitFor, headerPresence, headerSections, type HeaderExit} from '../../src/video/chrome/headerExit';
 import {SketchHeader} from '../../src/video/design/sketch/Header';
 import {planBoard} from '../../src/video/scenes/board';
 import {Short} from '../../src/video/Short';
@@ -266,7 +267,8 @@ describe('the header as it leaves', () => {
   });
 
   it('fades and rises away by the look\'s numbers, with no blur', () => {
-    const halfway = draw(exit.from + Math.round(exit.frames / 2));
+    // A third of the way: the title is fading, and has risen a little.
+    const halfway = draw(exit.from + Math.round(exit.frames / 3));
     expect(halfway).toMatch(/<g opacity="0\.\d+" transform="translate\(0 -\d+\.\d+\)">/);
     expect(halfway).toContain(`>${props.title}</text>`);
     expect(halfway).not.toContain('blur(');
@@ -277,6 +279,46 @@ describe('the header as it leaves', () => {
     const classic = renderToStaticMarkup(React.createElement(Header, {seriesName: 'SERIES', kicker: 'MCP', title: 'What Is MCP?', episode: 1, accent: '#22D3EE', watermark: 'Dr.Punch', leaving: 1}));
     expect(classic).not.toContain('What Is MCP?');
     expect(classic).toContain('Dr.Punch');
+  });
+
+  it('keeps the mark where it is until the title has all but faded, so it never runs through a long title', () => {
+    expect(HEADER_MARK_FROM).toBeLessThan(HEADER_FADE_UNTIL);
+    for (let k = 0; k <= 100; k += 1) {
+      const left = headerLeft(k / 100);
+      // Once the mark is a third of the way up (where a long title's last letters would be), the title is gone.
+      if (left.mark >= 1 / 3) expect(left.opacity, `@${k / 100}`).toBe(0);
+      if (left.mark > 0) expect(left.opacity, `@${k / 100}`).toBeLessThanOrEqual(1 - HEADER_MARK_FROM / HEADER_FADE_UNTIL + 1e-9);
+    }
+    // In the video with the longest title, frame by frame: while the mark has moved, the title is faint or gone.
+    const network = propsOf(storyboards.find((entry) => entry.name === 'mcp-call-network')!.storyboard);
+    const out = headerExitFor(network.scenes, true, theme.tempo)!;
+    const start = markY(draw(out.from - 1, network));
+    const travel = start - markY(draw(out.from + out.frames, network));
+    expect(travel).toBeGreaterThan(60);
+    for (const frame of exitFrames(out)) {
+      const html = draw(frame, network);
+      const faded = /<g opacity="([\d.]+)" transform="translate\(0 -[\d.]+\)">/.exec(html);
+      const strength = html.includes(`>${network.title}</text>`) ? (faded ? Number(faded[1]) : 1) : 0;
+      if (markY(html) < start - 1) expect(strength, `@${frame}`).toBeLessThan(0.35);
+      if (markY(html) < start - travel / 3) expect(strength, `@${frame}`).toBe(0);
+    }
+  });
+
+  it('writes no part in as it leaves: through the exit its line says what it said through the hook', () => {
+    for (const {name, storyboard} of storyboards) {
+      const p = propsOf(storyboard);
+      const out = headerExitFor(p.scenes, true, theme.tempo)!;
+      const titles = sectionsOf(p.scenes, p.parts).map(sectionTitle);
+      expect(titles.length, name).toBeGreaterThan(0);
+      const named = headerSections(sectionsOf(p.scenes, p.parts), out);
+      expect(named.every((section) => section.from < out.from), name).toBe(true);
+      for (const frame of [out.from - 1, ...exitFrames(out)]) {
+        const html = draw(frame, p);
+        for (const title of titles) if (!named.some((section) => sectionTitle(section) === title)) expect(html, `${name} @${frame}`).not.toContain(`>${title}</text>`);
+      }
+      // A header that stays names every part.
+      expect(headerSections(sectionsOf(p.scenes, p.parts), null).length, name).toBe(titles.length);
+    }
   });
 
   it('moves the board with it, in one transform, and draws every frame the same twice', () => {

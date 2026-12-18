@@ -234,7 +234,7 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
   // to the top corner (chrome/headerExit.ts): its middle from the topic's line to the middle of `HEADER_MARK_ROW`.
   const left = headerLeft(leaving);
   const markBaseline =
-    mark && leaving > 0 ? Number((line.baseline + (HEADER_MARK_ROW.y - HEADER.y + HEADER_MARK_ROW.height / 2 + LATIN_MIDDLE * mark.size - line.baseline) * leaving).toFixed(2)) : line.baseline;
+    mark && leaving > 0 ? Number((line.baseline + (HEADER_MARK_ROW.y - HEADER.y + HEADER_MARK_ROW.height / 2 + LATIN_MIDDLE * mark.size - line.baseline) * left.mark).toFixed(2)) : line.baseline;
   const body = (
     <>
       {ring && number ? (
