@@ -498,7 +498,8 @@ export type SubscribeProps = {
 
 /**
  * The ground behind everything, filling the frame: a Short's (1080x1920, which a lesson's is too) unless `frame` says
- * otherwise. A design that marks its ground places those marks for the frame it fills.
+ * otherwise, as a review sheet's does (scripts/sheet). A design that marks its ground places those marks for the frame
+ * it fills.
  */
 export type BackdropProps = {accent: string; frame?: {width: number; height: number}};
 
@@ -526,9 +527,9 @@ export type PhotoLayerProps = {
  * crossfade are worked out by the shared code, src/video/chrome/ScenePhotos.tsx), darkened by its `dim` in the look's
  * `photo.veil`; then, over all of them and `scrim` strong (0 to 1, how much of the frame the photos cover), the look's
  * `photo.scrim` behind the header at the top of the frame and behind the footer at the bottom, so that what is written
- * there reads on any photo. It never moves or retimes anything; the frame is a Short's unless `frame` says otherwise.
+ * there reads on any photo. It never moves or retimes anything; the frame is a Short's.
  */
-export type PhotoProps = {layers: readonly PhotoLayerProps[]; scrim: number; frame?: {width: number; height: number}};
+export type PhotoProps = {layers: readonly PhotoLayerProps[]; scrim: number};
 
 // What only a lesson draws (src/video/Lesson.tsx): the card between two chapters, on the stage of a Short. It is
 // handed its place and how far into the card it is, and draws them. HTML or SVG.

@@ -67,7 +67,7 @@ describe('the lesson composition', () => {
     applyTemplate(brand.template, 'short3');
     let checked = 0;
     for (const chapter of props.chapters) {
-      for (const at of [45, 400, 1700]) {
+      for (const at of [0, 45, 400, 1700, chapter.durationInFrames - 30]) {
         clock.frame = at;
         const frame = renderToStaticMarkup(React.createElement(ShortFrame, chapter.video));
         const html = draw(chapter.from + at);
@@ -78,7 +78,7 @@ describe('the lesson composition', () => {
         checked++;
       }
     }
-    expect(checked).toBe(9);
+    expect(checked).toBe(15);
   });
 
   it('draws no rail and no scaled board: nothing beside or round the Short\'s frame', () => {

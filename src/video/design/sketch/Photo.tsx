@@ -74,16 +74,16 @@ const Layer: React.FC<{layer: PhotoLayerProps; width: number; height: number}> =
  * the footer (the scrim), so that the marker written there reads as it does on the board. A gradient and an image (or a
  * frame of a clip) a layer, a cut-out over it and a few particles: it costs a decode, not a filter.
  */
-export const SketchPhoto: React.FC<PhotoProps> = ({layers, scrim, frame}) => {
-  const width = frame?.width ?? WIDTH;
-  const height = frame?.height ?? HEIGHT;
+export const SketchPhoto: React.FC<PhotoProps> = ({layers, scrim}) => {
+  const width = WIDTH;
+  const height = HEIGHT;
   if (layers.length === 0) return null;
   return (
     <AbsoluteFill>
       {layers.map((layer) => (
         <Layer key={layer.id} layer={layer} width={width} height={height} />
       ))}
-      {scrim > 0.001 && height > width ? (
+      {scrim > 0.001 ? (
         <>
           <AbsoluteFill style={{backgroundImage: gradient(TOP_STOPS.map(([y, share]) => [y, share * theme.photo.top] as const), scrim, height)}} />
           <AbsoluteFill style={{backgroundImage: gradient(BOTTOM_STOPS.map(([y, share]) => [y, share * theme.photo.bottom] as const), scrim, height)}} />
