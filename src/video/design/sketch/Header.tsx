@@ -2,13 +2,13 @@ import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {TOTAL_FRAMES} from '../../../core/constants';
 import {LANGUAGE_INFO, type Language} from '../../../core/languages';
-import type {HeaderProps} from '../../chrome/Header';
+import {headerLeft, type HeaderProps} from '../../chrome/Header';
 import {sectionsAt, type SectionLine} from '../../chrome/sections';
 import {clamp01} from '../../kit/anim';
 import {makeCurve, type Point} from '../../kit/geometry';
 import {seedOf, unit} from '../../kit/seed';
 import {canDraw, fitFontSize, textWidth} from '../../kit/text';
-import {HEADER, theme} from '../../theme';
+import {HEADER, HEADER_MARK_ROW, theme} from '../../theme';
 import {faceFor, type SetFace} from './faces';
 import {boilOf, handCurve, handRing, revealPattern} from './hand';
 import {paperShadow} from './Sticky';
@@ -212,8 +212,12 @@ export function sketchHeaderLayout(p: Pick<HeaderProps, 'kicker' | 'title' | 'ep
  * alone ("One plug for every app"), written in when the part starts, with a marker line drawn under it (`sectionsAt`).
  * Nothing counts the parts: the episode number marks the series, and the title's underline says how far the video
  * has got.
+ *
+ * A video that draws the cast hands over `leaving` once its hook is over (chrome/headerExit.ts): everything but the
+ * mark then fades and rises away as one, by the look's `header.rise`, and the mark goes up to the middle of
+ * `HEADER_MARK_ROW`, at the same right edge, where it stays.
  */
-export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent, watermark = null, language = null, totalFrames = TOTAL_FRAMES, sections = []}) => {
+export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, accent, watermark = null, language = null, totalFrames = TOTAL_FRAMES, sections = [], leaving = 0}) => {
   const frame = useCurrentFrame();
   const boil = boilOf(frame);
   const seed = seedOf(title);
@@ -226,13 +230,13 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
   const progress = clamp01(frame / (totalFrames - 1));
   const ring = number ? handRing({x: number.cx, y: number.cy}, number.ringW / 2 / RING_SPREAD, {seed: seed + 3, boil, turns: 1.12, open: 0.1, squash: RING_H / number.ringW}) : null;
 
-  return (
-    <svg
-      width={HEADER.width}
-      height={HEADER.height}
-      viewBox={`0 0 ${HEADER.width} ${HEADER.height}`}
-      style={{position: 'absolute', left: HEADER.x, top: HEADER.y, overflow: 'visible'}}
-    >
+  // Once the hook is over in a video that draws the cast, everything but the mark leaves as one, and the mark goes up
+  // to the top corner (chrome/headerExit.ts): its middle from the topic's line to the middle of `HEADER_MARK_ROW`.
+  const left = headerLeft(leaving);
+  const markBaseline =
+    mark && leaving > 0 ? Number((line.baseline + (HEADER_MARK_ROW.y - HEADER.y + HEADER_MARK_ROW.height / 2 + LATIN_MIDDLE * mark.size - line.baseline) * left.mark).toFixed(2)) : line.baseline;
+  const body = (
+    <>
       {ring && number ? (
         <g>
           <path d={ring.d} fill="none" stroke={theme.text} strokeWidth={5} strokeLinecap="round" />
@@ -292,8 +296,25 @@ export const SketchHeader: React.FC<HeaderProps> = ({kicker, title, episode, acc
         </g>
       ) : null}
       {tag ? <LanguageTag tag={tag} /> : null}
+    </>
+  );
+
+  return (
+    <svg
+      width={HEADER.width}
+      height={HEADER.height}
+      viewBox={`0 0 ${HEADER.width} ${HEADER.height}`}
+      style={{position: 'absolute', left: HEADER.x, top: HEADER.y, overflow: 'visible'}}
+    >
+      {leaving <= 0 ? (
+        body
+      ) : left.opacity > 0.001 ? (
+        <g opacity={Number(left.opacity.toFixed(4))} transform={`translate(0 ${left.rise.toFixed(2)})`}>
+          {body}
+        </g>
+      ) : null}
       {mark && watermark ? (
-        <text x={mark.right} y={line.baseline} textAnchor="end" fontFamily={mark.face.family} fontWeight={mark.face.weight} fontSize={mark.size} fill={theme.textDim}>
+        <text x={mark.right} y={markBaseline} textAnchor="end" fontFamily={mark.face.family} fontWeight={mark.face.weight} fontSize={mark.size} fill={theme.textDim}>
           {watermark}
         </text>
       ) : null}

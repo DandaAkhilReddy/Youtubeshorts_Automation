@@ -1,6 +1,7 @@
 /**
  * Burned-in captions with the cast (`brand.burnCaptions` and `brand.cast` both on): the words are written on a slim band
- * at the bottom of the cast's lane (`CAST_CAPTION_BAND`), which the doctor stands behind as behind a counter. The band is
+ * at the bottom of the cast's lane (`CAST_CAPTION_BAND`), straight on the board with nothing laid under them, which the
+ * doctor stands behind as behind a counter (tests/cast/castBoard.test.ts: where it is drawn on the frame). The band is
  * inside the safe area, under the strip of the stage, and never over his face, his collar, his tie, his stethoscope's
  * tubes or the top of his name badge, at any frame of a whole video; he is at most a tenth smaller for it; the plush
  * and the lane's subscribe button stand on it, never under it. A page is up while its words are said and none in a long
@@ -266,7 +267,7 @@ describe('the pages written on it', () => {
     for (const size of Object.values(sizes)) expect(size).toBeGreaterThanOrEqual(CAPTION.oneLine);
   });
 
-  it('are drawn the same every time, with the band under them on every frame', () => {
+  it('are drawn the same every time, straight on the board: nothing is laid on the band, with or without a page', () => {
     const page = props.captions[10]!;
     const draw = (frame: number): string => {
       clock.frame = frame;
@@ -276,11 +277,10 @@ describe('the pages written on it', () => {
     expect(draw(at)).toBe(draw(at));
     expect(draw(at)).toContain(page.words[0]!.text.replace(/[.,;:]+$/u, ''));
     expect(draw(at)).toContain(`top:${CAST_CAPTIONS.y}px`);
-    // In a silence the band is still laid, with nothing written on it.
+    // No band, box or pill under the words: nothing is drawn at the band's own place, and in a silence nothing at all.
+    expect(draw(at)).not.toContain(`top:${CAST_CAPTION_BAND.y}px`);
     const silent = props.captions.findIndex((p, i) => i > 0 && p.from - props.captions[i - 1]!.to > 20);
-    const empty = draw(props.captions[silent]!.from - 5);
-    expect(empty).toContain(`top:${CAST_CAPTION_BAND.y}px`);
-    expect(empty).not.toContain(`top:${CAST_CAPTIONS.y}px`);
+    expect(draw(props.captions[silent]!.from - 5)).toBe('');
     // The cast at the same frame is drawn the same every time too.
     clock.frame = at;
     expect(renderToStaticMarkup(React.createElement(PhotoCast, {state: castAt(plan, CASTS.photo.rig, at)}))).toBe(

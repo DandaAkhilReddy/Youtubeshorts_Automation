@@ -16,9 +16,10 @@ import {DESIGNS} from '../../src/video/design';
 import {sketchChapterCardAt, sketchChapterCardLayout} from '../../src/video/design/sketch/ChapterCard';
 import {Lesson} from '../../src/video/Lesson';
 import {lessonMetadata, shortMetadata} from '../../src/video/Root';
-import {ShortFrame} from '../../src/video/Short';
+import {boardTransform, headerExitFor} from '../../src/video/chrome/headerExit';
+import {Short, ShortFrame} from '../../src/video/Short';
 import {TEMPLATES} from '../../src/video/templates';
-import {HEADER, STAGE, STAGE_WITH_CAST, applyTemplate, stageFor, theme} from '../../src/video/theme';
+import {CAST_BOARD, CAST_BOARD_OPEN, HEADER, STAGE, STAGE_WITH_CAST, applyTemplate, stageFor, theme} from '../../src/video/theme';
 
 const clock = vi.hoisted(() => ({frame: 0}));
 vi.mock('remotion', async (importOriginal) => {
@@ -81,7 +82,7 @@ describe('the lesson composition', () => {
     expect(checked).toBe(15);
   });
 
-  it('draws no rail and no scaled board: nothing beside or round the Short\'s frame', () => {
+  it('draws no rail and no shrunken board: nothing beside or round the Short\'s frame', () => {
     expect(Object.keys(DESIGNS.sketch)).not.toContain('Rail');
     for (const frame of [0, first.from + 400, middle.card!.from + 30, middle.from + 600, last.from + 300, plan.length.frames - 1]) {
       const html = draw(frame);
@@ -89,6 +90,36 @@ describe('the lesson composition', () => {
       expect(html, `frame ${frame}`).not.toContain('scale(0.8');
       expect(html, `frame ${frame}`).not.toMatch(/left:(1[0-9]{3})px/u);
     }
+  });
+
+  it('shows each chapter\'s title from its start through its hook, then lets it leave and grows the board, as its Short does', () => {
+    applyTemplate(brand.template, 'short3');
+    for (const chapter of props.chapters) {
+      const exit = headerExitFor(chapter.video.scenes, true, theme.tempo)!;
+      expect(exit, `chapter ${chapter.number}`).not.toBeNull();
+      const title = `>${chapter.video.title}</text>`;
+      // At the chapter's start, and on the last frame of its hook: the title, and the board as it is drawn under it.
+      for (const at of [0, Math.min(120, exit.from - 1), exit.from - 1]) {
+        const html = draw(chapter.from + at);
+        expect(html, `chapter ${chapter.number} at ${at}`).toContain(title);
+        expect(html, `chapter ${chapter.number} at ${at}`).toContain(`data-board-scale="${CAST_BOARD.scale.toFixed(4)}"`);
+      }
+      // Once it has left: no title, the board grown, and the very frame its Short draws at the same frame of its own.
+      for (const at of [exit.from + exit.frames, exit.from + exit.frames + 300, 900]) {
+        const html = draw(chapter.from + at);
+        expect(html, `chapter ${chapter.number} at ${at}`).not.toContain(title);
+        expect(html, `chapter ${chapter.number} at ${at}`).toContain(`data-board-scale="${CAST_BOARD_OPEN.scale.toFixed(4)}"`);
+        const open = boardTransform(at, exit);
+        expect(open).toEqual(CAST_BOARD_OPEN);
+        clock.frame = at;
+        const frame = renderToStaticMarkup(React.createElement(ShortFrame, chapter.video));
+        expect(renderToStaticMarkup(React.createElement(Short, chapter.video)), `chapter ${chapter.number} at ${at}`).toContain(frame);
+        expect(html, `chapter ${chapter.number} at ${at}`).toContain(frame);
+      }
+    }
+    // The card between two chapters is drawn on the stage as it is laid out, not on the grown board.
+    const during = draw(middle.card!.from + 30);
+    expect(during).not.toContain('data-board-scale');
   });
 
   it('asks to subscribe in the first chapter and closes on the full card only at the very end', () => {

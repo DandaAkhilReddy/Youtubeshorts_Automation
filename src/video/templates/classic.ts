@@ -14,6 +14,7 @@ export const CLASSIC = {
   highlighter: {color: '#FFE45E', strength: 0.88},
   // The first design draws its captions on a chip of its own; this is what it lays under them with the cast.
   captionDesk: {fill: '#FFFFFF', edge: 'rgba(29, 34, 40, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.2},
+  captionInk: {halo: '#FFFFFF', width: 3, alpha: 1, soft: 10},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
   // Over a photo, the dark looks of the first design keep their header light on a dark scrim; their cards are their own panels.
   photo: {scrim: '#05070C', top: 0.82, bottom: 0.7, veil: '#000000', dim: 0.3, ambient: {rain: '222, 232, 242', light: '255, 224, 176', glow: '160, 205, 255', dust: '255, 244, 226', strength: 0.9}},

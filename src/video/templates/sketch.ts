@@ -50,8 +50,11 @@ export const sketch: Look = {
   // Yellow sticky notes and a highlighter of the same yellow, the one colour on the board that is not a marker's.
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
   highlighter: {color: '#FFE45E', strength: 0.88},
-  // The counter the cast stands behind when captions are burned in: white paper, a faint edge, a soft shadow.
+  // The counter the first design would lay under captions with the cast; this design writes them on the bare board.
   captionDesk: {fill: '#FFFFFF', edge: 'rgba(29, 34, 40, 0.22)', radius: 30, shadowRgb: '29, 34, 40', shadow: 0.12},
+  // Captions written straight on the board with the cast: the board's own white rings every letter, so a word reads
+  // over a marker line or the doctor's coat as on the bare board.
+  captionInk: {halo: '#F6F8FA', width: 3, alpha: 1, soft: 10},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
   // Over a photo: the board's white fades in behind the header and the footer, the photo is a little darkened, and
   // every box is a white card lifted off it with a soft shadow, its marker drawing on the card as on the board.

@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React, {createContext, useContext, useMemo} from 'react';
 import {AbsoluteFill, Sequence, useCurrentFrame} from 'remotion';
 import {formatFor} from '../core/format';
 import type {RenderProps, SubscribeWindow} from '../core/resolve';
@@ -13,9 +13,10 @@ import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
 import {CARRY_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
+import {boardTransform, headerExitFor, headerPresence, headerSections} from './chrome/headerExit';
 import {ScenePhotos} from './chrome/ScenePhotos';
 import {OnPhoto} from './kit/surface';
-import {accentColor, applyTemplate, captionsFor, castLaneFor, stageFor, theme, type Rect} from './theme';
+import {CAST_SAFE_RIGHT, accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
 
 /**
  * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
@@ -46,7 +47,8 @@ export const Short: React.FC<RenderProps> = (props) => {
 
 /**
  * Everything a Short draws over its backdrop, in px of its 1080x1920 frame: the photos behind its scenes, the footer,
- * the header and the board (`ShortBoard`). A lesson draws each of its chapters with it, on its own backdrop, so a
+ * the header (which, with the cast, leaves after the hook) and the board (`ShortBoard`, drawn on the frame by
+ * `BoardOnFrame`). A lesson draws each of its chapters with it, on its own backdrop, so a
  * chapter is the very frame its Short is (src/video/Lesson.tsx). It draws in the template that is in use: the video
  * that holds it applies its own first.
  */
@@ -56,6 +58,15 @@ export const ShortFrame: React.FC<RenderProps> = (props) => {
   // A video with parts says in its header which of them is being taught: each part with the frames it has.
   const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
   const format = formatFor(props.format);
+  // With the cast, the header's title says what the video is through the hook and then leaves, the mark goes up to
+  // its corner, and the board moves up and grows into the room (chrome/headerExit.ts). Without it, nothing moves. A
+  // lesson's chapter is drawn at frames counted from its own first, with its own scenes, so it does the same.
+  const frame = useCurrentFrame();
+  const board = castBoardFor(props.brand, props.format);
+  const exit = useMemo(() => headerExitFor(props.scenes, board !== null, theme.tempo), [props.scenes, board]);
+  const leaving = headerPresence(frame, exit);
+  // A header that leaves names only the parts that start before it does (`headerSections`).
+  const named = useMemo(() => headerSections(sections, exit), [sections, exit]);
   return (
     <>
       {/* The photos behind the scenes that have one: over the ground, under the header, the scenes and the cast. */}
@@ -73,10 +84,38 @@ export const ShortFrame: React.FC<RenderProps> = (props) => {
         // The line under the title runs over the whole video: a 59-second Short says no length, and its header knows it.
         totalFrames={props.durationInFrames}
         // Only a video with parts hands any over: the header of a 59-second Short is given what it always was.
-        {...(sections.length > 0 ? {sections} : {})}
+        {...(named.length > 0 ? {sections: named} : {})}
+        {...(exit ? {leaving} : {})}
       />
-      <ShortBoard {...props} />
+      {/* With the cast, the board is drawn larger than it is laid out, down into the band the player leaves free
+          (`CAST_BOARD`), and once the title has left, higher and a little larger again (`CAST_BOARD_OPEN`). */}
+      <BoardOnFrame board={board ? boardTransform(frame, exit) : null}>
+        <ShortBoard {...props} />
+      </BoardOnFrame>
     </>
+  );
+};
+
+/**
+ * Whether the board being drawn is drawn scaled on its frame (`BoardOnFrame`): then what goes in the lower right of the
+ * cast's lane (the words of the captions, the lane's subscribe button) is kept left of the x drawn at `SAFE.right`. A
+ * lesson's chapter is drawn by the same frame (`ShortFrame`), so its board is scaled just as its Short's is.
+ */
+const BoardScaled = createContext(false);
+
+/**
+ * The board, drawn on the frame as `board` says: scaled about the top of its stage (`CAST_BOARD` in theme.ts, or at a
+ * frame of a video with the cast `boardTransform` in chrome/headerExit.ts), or as it is laid out when there is none.
+ * One transform of the whole layer, so that what is drawn is what was laid out and checked, only larger.
+ */
+export const BoardOnFrame: React.FC<{board: ReturnType<typeof castBoardFor>; children: React.ReactNode}> = ({board, children}) => {
+  if (!board) return <>{children}</>;
+  const dx = board.at.x - board.origin.x * board.scale;
+  const dy = board.at.y - board.origin.y * board.scale;
+  return (
+    <AbsoluteFill data-board-scale={board.scale.toFixed(4)} style={{transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${board.scale.toFixed(5)})`, transformOrigin: '0 0'}}>
+      <BoardScaled.Provider value={true}>{children}</BoardScaled.Provider>
+    </AbsoluteFill>
   );
 };
 
@@ -94,7 +133,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   // Where the channel's cast is drawn, in a video that draws it.
   const lane = castLaneFor(props.brand, props.format);
   // Where burned-in captions are written: with the cast, on the band at the bottom of its lane, which it stands behind.
-  const captioned = captionsFor(props.brand, props.format);
+  const scaled = useContext(BoardScaled);
+  const captioned = captionsFor(props.brand, props.format, scaled);
   const lastIndex = props.scenes.length - 1;
   // When the board changes: what each scene carries on, when the strip is taken, when a card covers the stage, which
   // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
@@ -133,7 +173,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
         ))}
       </AbsoluteFill>
       {/* The cast, over the scenes and under the strip's pieces, in its lane. */}
-      {lane ? <CastLayer props={props} stage={stage} lane={lane} band={props.captions.length > 0 ? (captioned?.backing ?? null) : null} /> : null}
+      {lane ? <CastLayer props={props} stage={stage} lane={lane} band={props.captions.length > 0 ? (captioned?.backing ?? null) : null} reach={scaled ? CAST_SAFE_RIGHT : null} /> : null}
       {hook ? <Hook text={hook} accent={accent} stage={stage} {...(lane ? {castBelow: true} : {})} /> : null}
       {cases ? <CaseNotesAt plan={cases} accent={accent} /> : null}
       {props.captions.length > 0 && captioned ? <Captions pages={props.captions} language={props.language} accent={accent} box={captioned.box} backing={captioned.backing} /> : null}

@@ -141,6 +141,12 @@ export type BoardPlan = {
    * The doctor stands behind it; the plush sits and the lane's subscribe button stands on its top edge (`shelfOf`).
    */
   band: Rect | null;
+  /**
+   * The furthest right the lane's subscribe button, bell and all, may reach, in px of the board, or null for the lane's
+   * own edge: `CAST_SAFE_RIGHT` when the board is drawn scaled (`CAST_BOARD`), so it stays clear of the player's button
+   * column.
+   */
+  reach: number | null;
   /** The strip band: `calloutCentre(stage)` with `STRIP_REACH` either side. */
   strip: Box;
   frames: number;
@@ -652,9 +658,10 @@ function planCode(visual: ResolvedCode, context: SceneContext): Planned {
 // ---------------------------------------------------------------------------------------------- the plan
 
 /** `tempo` is the template's (`theme.tempo` once `applyTemplate` ran): the scenes are played at it, as they are drawn. */
-export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; tempo: Tempo; band?: Rect | null}): BoardPlan {
+export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; tempo: Tempo; band?: Rect | null; reach?: number | null}): BoardPlan {
   const {stage, lane, tempo} = where;
   const band = where.band ?? null;
+  const reach = where.reach ?? null;
   const schedule = shortSchedule(props, stage);
   const frames = props.durationInFrames ?? props.scenes.reduce((end, scene) => Math.max(end, scene.from + scene.durationInFrames), 0);
   const centre = calloutCentre(stage);
@@ -750,6 +757,7 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
     stage,
     lane,
     band,
+    reach,
     strip,
     frames,
     voiceEndFrame: props.voiceEndFrame,

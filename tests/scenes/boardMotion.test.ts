@@ -73,6 +73,7 @@ describe('the tempo of the boards', () => {
       section: {fade: 6, underline: 18},
       code: {panel: 4, line: 11, each: 6, apart: 4, others: 0.34, note: 6},
       underline: 18,
+      header: {leave: 15, rise: 24},
     });
     // 338 px a second at 30 frames a second.
     expect(BOARD_MOTION.travel.speed * 30).toBeCloseTo(338, -1);
