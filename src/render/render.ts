@@ -300,7 +300,7 @@ export function renderShort(props: RenderProps, outputLocation: string, options:
   return bundles.use((serveUrl) => renderVideoFrom(serveUrl, {id: COMPOSITION_ID, props}, outputLocation, options));
 }
 
-/** Render the silent video of a lesson, 1920x1080 and its planned frames. Resolves once the MP4 is written. */
+/** Render the silent video of a lesson, 1080x1920 and its planned frames. Resolves once the MP4 is written. */
 export function renderLesson(props: LessonProps, outputLocation: string, options: RenderShortOptions = {}): Promise<void> {
   return bundles.use((serveUrl) => renderVideoFrom(serveUrl, {id: LESSON_COMPOSITION_ID, props}, outputLocation, options));
 }

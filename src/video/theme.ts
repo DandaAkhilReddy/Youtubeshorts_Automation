@@ -1,6 +1,6 @@
 import type {CaptionSetting, CastSetting, TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
-import {FORMATS, burnsCaptions, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
+import {burnsCaptions, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
 import type {ColorName, NodeKind} from '../core/storyboard';
 import {STEADY_TEMPO, TEMPLATES, type CastLook, type Fills, type Look, type Tempo} from './templates';
 
@@ -261,34 +261,6 @@ export const captionsFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSet
 /** The band of burned-in captions the cast stands behind in a video of a format, or null when it has none. */
 export const castCaptionBandFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): Rect | null =>
   captionsFor(brand, format)?.backing ?? null;
-
-/**
- * Layout of the 1920x1080 frame of a lesson.
- *
- * On the left, the board: everything a Short draws on its stage and in the strip under it, taken as one piece
- * (`LESSON_BOARD_SOURCE`, in px of the Short's frame) and scaled down to the largest size that fits the height of the
- * frame with even margins, so that every layout check made of a Short holds in its lesson as it is, and nothing is
- * laid out twice. On the right, the rail: the lesson's title, its chapters and the part being taught (`RAIL`).
- */
-export const LESSON_MARGIN = 60;
-
-/** What of a Short's frame its board is: the stage, and the strip under it down to where what is drawn there reaches. */
-export const LESSON_BOARD_SOURCE: Rect = {x: STAGE.x, y: STAGE.y, width: STAGE.width, height: STAGE.y + STAGE.height + CALLOUT_OFFSET + STRIP_REACH - STAGE.y};
-
-/** How much smaller the board is drawn in a lesson than on a Short: about 0.86. */
-export const LESSON_BOARD_SCALE = (FORMATS.lesson.height - 2 * LESSON_MARGIN) / LESSON_BOARD_SOURCE.height;
-
-/** Where the board is in the frame of a lesson, in its px. */
-export const LESSON_BOARD: Rect = {
-  x: LESSON_MARGIN,
-  y: LESSON_MARGIN,
-  width: LESSON_BOARD_SOURCE.width * LESSON_BOARD_SCALE,
-  height: LESSON_BOARD_SOURCE.height * LESSON_BOARD_SCALE,
-};
-
-/** The rail at the right of a lesson's frame, as wide as this, with the frame's margin round it. */
-export const RAIL_WIDTH = 900;
-export const RAIL: Rect = {x: FORMATS.lesson.width - LESSON_MARGIN - RAIL_WIDTH, y: LESSON_MARGIN, width: RAIL_WIDTH, height: FORMATS.lesson.height - 2 * LESSON_MARGIN};
 
 /** Type sizes that stay readable on a phone. Nothing on a diagram goes below `small`. */
 export const TYPE = {label: 42, callout: 44, technical: 30, small: 26} as const;

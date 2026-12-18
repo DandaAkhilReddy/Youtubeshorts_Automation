@@ -69,6 +69,7 @@ describe('yts lesson', () => {
     for (const option of ['--silent', '--topics <ids>', '--frames <list>', '--language <code>']) expect(help.output).toContain(option);
     // The help wraps its lines where it likes.
     expect(help.output).toMatch(/never\s+records\s+a\s+voice/);
+    expect(help.output).toMatch(/long\s+vertical\s+video/);
     expect(help.status).toBe(0);
   });
 });

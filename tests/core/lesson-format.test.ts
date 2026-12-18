@@ -1,5 +1,5 @@
 /**
- * The lesson as a format (src/core/format.ts): the long widescreen video of a day, made of its 3-minute Shorts. It
+ * The lesson as a format (src/core/format.ts): the long vertical video of a day, in the frame of a Short, made of its 3-minute Shorts. It
  * is a format a video is made in, never one a storyboard is written in, and its length is a whole number of frames
  * that is sample-exact, as for the Shorts.
  */
@@ -10,8 +10,8 @@ import {FORMATS, FORMAT_IDS, SAMPLES_PER_FRAME, VIDEO_FORMAT_IDS, formatFor, isF
 const LESSON = FORMATS.lesson;
 
 describe('the lesson format', () => {
-  it('is widescreen, 30 fps, fitted to its content under a cap of 900 s, and has no end card', () => {
-    expect(LESSON).toMatchObject({id: 'lesson', width: 1920, height: 1080, length: {kind: 'fitted', minSeconds: 60, maxSeconds: 900}, endCard: false});
+  it('is vertical, a Short\'s frame, 30 fps, fitted to its content under a cap of 900 s, and has no end card', () => {
+    expect(LESSON).toMatchObject({id: 'lesson', width: 1080, height: 1920, length: {kind: 'fitted', minSeconds: 60, maxSeconds: 900}, endCard: false});
     expect(formatFor('lesson')).toBe(LESSON);
     expect(longestLength(LESSON)).toEqual({frames: 27_000, seconds: 900, samples: 27_000 * 1600});
     expect(shortestLength(LESSON)).toEqual({frames: 1800, seconds: 60, samples: 1800 * 1600});

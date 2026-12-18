@@ -26,14 +26,9 @@ export const Short: React.FC<RenderProps> = (props) => {
   // First thing: everything below, and everything the scenes draw, reads the colours and motion of this template,
   // and the tempo it gives a video of this format.
   applyTemplate(props.brand.template, props.format);
-  // The design of that template draws the backdrop and the header; what is on the stage is the board's (ShortBoard).
-  const {Defs, Backdrop, Header, Footer} = design();
+  // The design of that template draws the backdrop; over it, the header and the board (ShortFrame).
+  const {Defs, Backdrop} = design();
   const accent = accentColor(props.brand.accent);
-  // A video with parts says in its header which of them is being taught: each part with the frames it has.
-  const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
-  // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
-  const format = formatFor(props.format);
-
   return (
     <AbsoluteFill>
       <Backdrop accent={accent} />
@@ -44,6 +39,25 @@ export const Short: React.FC<RenderProps> = (props) => {
           </defs>
         </svg>
       ) : null}
+      <ShortFrame {...props} />
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * Everything a Short draws over its backdrop, in px of its 1080x1920 frame: the photos behind its scenes, the footer,
+ * the header and the board (`ShortBoard`). A lesson draws each of its chapters with it, on its own backdrop, so a
+ * chapter is the very frame its Short is (src/video/Lesson.tsx). It draws in the template that is in use: the video
+ * that holds it applies its own first.
+ */
+export const ShortFrame: React.FC<RenderProps> = (props) => {
+  const {Header, Footer} = design();
+  const accent = accentColor(props.brand.accent);
+  // A video with parts says in its header which of them is being taught: each part with the frames it has.
+  const sections = useMemo(() => sectionsOf(props.scenes, props.parts).map((section) => ({title: sectionTitle(section), from: section.from, to: section.to})), [props.scenes, props.parts]);
+  const format = formatFor(props.format);
+  return (
+    <>
       {/* The photos behind the scenes that have one: over the ground, under the header, the scenes and the cast. */}
       <ScenePhotos scenes={props.scenes} />
       {props.brand.footer ? <Footer text={props.brand.footer} /> : null}
@@ -62,16 +76,15 @@ export const Short: React.FC<RenderProps> = (props) => {
         {...(sections.length > 0 ? {sections} : {})}
       />
       <ShortBoard {...props} />
-    </AbsoluteFill>
+    </>
   );
 };
 
 /**
  * What a Short draws on its stage and in the strip under it, in px of its 1080x1920 frame: the scenes, the hook line,
  * burned-in captions, the subscribe animations and the end card. Everything but the backdrop, the header and the
- * footer. A lesson draws the very same board for each of its chapters, scaled into the left of its frame
- * (src/video/Lesson.tsx), so whatever a Short draws there is drawn the same in the lesson. It draws in the template
- * that is in use: the video that holds it applies its own first.
+ * footer (`ShortFrame` draws those round it). It draws in the template that is in use: the video that holds it applies
+ * its own first.
  */
 export const ShortBoard: React.FC<RenderProps> = (props) => {
   const {Hook, Captions, EndCard} = design();

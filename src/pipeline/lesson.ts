@@ -1,5 +1,5 @@
 /**
- * One lesson -> its long widescreen video, made from the takes its 3-minute Shorts were recorded with.
+ * One lesson -> its long vertical video (1080x1920), made from the takes its 3-minute Shorts were recorded with.
  *
  *   content/lessons.json -> storyboards -> recorded takes -> plan -> voice -> mix -> render -> mux -> verify
  *                                                                   (and captions, post text, report)
@@ -205,6 +205,9 @@ export function findLesson(lessonId: string): Lesson {
   if (!lesson) throw new Error(`No lesson "${lessonId}" in content/lessons.json. There are: ${lessons.map((each) => each.id).join(', ')}`);
   return lesson;
 }
+
+/** Up to how long, in seconds, YouTube treats a vertical video as a Short: a lesson, vertical, is longer. */
+export const SHORT_LIMIT_S = 180;
 
 /** A path as the owner would type it: relative to the project when it is inside it. */
 const shown = (file: string): string => {
@@ -644,12 +647,17 @@ export function lessonPostText(input: PostInput): string {
   );
   const minutes = `${Math.floor(input.seconds / 60)}:${String(Math.floor(input.seconds % 60)).padStart(2, '0')}`;
   const chapterList = chapterListProblem(input.marks, input.seconds);
+  const size = `${FORMATS.lesson.width}x${FORMATS.lesson.height}`;
   const upload = input.narrated
     ? [
         `- Altered content: ${input.clone ? 'Yes (the voice is an AI clone of yours).' : 'No.'}`,
         `- Subtitles: upload the .srt file with the same name${input.captions ? ` (${LANGUAGE_INFO[input.language].name})` : ''}.`,
         '- Audience: not made for kids.',
-        `- It is ${minutes} long and widescreen (1920x1080): an ordinary video, not a Short.`,
+        // Vertical, as its chapters are: over YouTube's 3 minutes, which a lesson of a day's three Shorts always is, it
+        // is an ordinary video; at 3 minutes or less YouTube would make a vertical video a Short.
+        input.seconds > SHORT_LIMIT_S
+          ? `- It is ${minutes} long and vertical (${size}), over 3 minutes: an ordinary video, not a Short.`
+          : `- It is ${minutes} long and vertical (${size}), not over 3 minutes: YouTube makes it a Short, not an ordinary video.`,
         `- Chapters: YouTube makes them from the times in the description${chapterList === null ? '' : ` (not for this one: ${chapterList})`}.`,
         ...(input.own ? [] : ['- This lesson was made of other topics than its own (--topics): a trial, not the lesson to post.']),
       ]

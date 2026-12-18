@@ -11,8 +11,8 @@
  * narration ends. The planner, the audio, the resolver, the renderer and the verifier all take it from there, so
  * they agree to the sample: one frame is exactly 1,600 samples.
  *
- * `lesson` is the long video of a day: 1920x1080, the day's 3-minute Shorts played one after another as its
- * chapters, with a short card between two of them (src/core/lesson.ts works out where each goes). It has no
+ * `lesson` is the long video of a day: 1080x1920, the frame of a 3-minute Short, the day's 3-minute Shorts played
+ * one after another as its chapters, each drawn as its Short draws its frame, with a short card between two of them (src/core/lesson.ts works out where each goes). It has no
  * storyboard of its own, so it is not among the formats a storyboard is written in (`FORMAT_IDS`), only among the
  * formats a video is made in (`VIDEO_FORMAT_IDS`). It is as long as its chapters and cards, worked out in one place
  * too (`planLesson`), to a whole number of frames, and never longer than its cap. No Node APIs: this is bundled
@@ -112,8 +112,10 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
   lesson: {
     id: 'lesson',
     name: 'lesson',
-    width: 1920,
-    height: 1080,
+    // Vertical, the frame of its chapters: each is drawn as its Short draws its whole frame. Over three minutes long,
+    // it is an ordinary video, not a Short.
+    width: WIDTH,
+    height: HEIGHT,
     // At least a minute, which any chapter alone is; at most fifteen, three 3-minute Shorts with room to spare.
     length: {kind: 'fitted', minSeconds: 60, maxSeconds: 900},
     // A chapter is laid out as its Short is: the same lead-in before its first word, the same tail after its last.

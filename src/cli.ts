@@ -278,7 +278,7 @@ program
   .description('Check that a video file is exactly 59.000 s, 1080x1920, 30 fps with a full audio track')
   .argument('<file>', 'path to an MP4')
   .option('--quick', 'skip decoding the whole file and measuring loudness')
-  .option('--format <format>', 'the format the file is held to: short59 (the default), short3, a 3-minute Short of 150 to 179 s, or lesson, the 1920x1080 long video of a day', parseVideoFormat, 'short59')
+  .option('--format <format>', 'the format the file is held to: short59 (the default), short3, a 3-minute Short of 150 to 179 s, or lesson, the 1080x1920 long video of a day', parseVideoFormat, 'short59')
   .option('--frames <n>', 'with --format short3 or lesson: the frames planned for this video, which it must have exactly; left out, "frames" of the report.json beside the file', parseFrameCount)
   .action(async (file: string, options: {quick?: boolean; format: VideoFormatId; frames?: number}) => {
     // Said rather than ignored: a 59-second Short is held to its own 1770 frames whatever is asked.
@@ -298,7 +298,7 @@ program
 program
   .command('lesson')
   .description(
-    'Make the long widescreen video of a lesson (content/lessons.json): its 3-minute Shorts as chapters, cut from the takes they were recorded with, ' +
+    'Make the long vertical video of a lesson (content/lessons.json): its 3-minute Shorts as chapters, cut from the takes they were recorded with, ' +
       'into out/lessons/<lesson>/ with its captions, post text and report. Free: it never records a voice, and refuses before rendering anything when a chapter has no take for its words',
   )
   .argument('<lesson>', 'lesson id from content/lessons.json')

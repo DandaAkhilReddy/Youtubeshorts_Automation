@@ -36,7 +36,6 @@ export type {
   PartCardProps,
   PhotoLayerProps,
   PhotoProps,
-  RailProps,
   ReadPointerProps,
   SequenceArrowProps,
   SequenceLabelProps,

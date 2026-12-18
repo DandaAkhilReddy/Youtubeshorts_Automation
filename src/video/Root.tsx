@@ -65,8 +65,8 @@ export const lessonMetadata = (props: LessonProps): {width: number; height: numb
  * handed say otherwise: a video of another format carries its frame and its length in its props (`shapeOf`), and
  * the composition takes its size and its length from them.
  *
- * "Lesson" draws the long widescreen video of a day, 1920x1080, as long as its props say: its chapters are Shorts,
- * each drawn by the same board as a Short (src/video/Lesson.tsx).
+ * "Lesson" draws the long vertical video of a day, 1080x1920, as long as its props say: its chapters are Shorts,
+ * each drawn as its Short draws its whole frame (src/video/Lesson.tsx).
  *
  * "Sheet" is not a video: it is one picture of frames of a video side by side (`stills --sheet`), as large as the
  * tiles it is handed need (`sheetMetadata`).

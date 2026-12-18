@@ -20,7 +20,6 @@ import {
   CAST_FLOOR,
   CAST_LANE,
   FOOTER,
-  LESSON_BOARD_SOURCE,
   SAFE,
   STAGE,
   STAGE_WITH_CAPTIONS,
@@ -52,11 +51,9 @@ describe('the cast lane', () => {
     expect(CAST_FLOOR).toBeLessThan(bottomOf(CAST_LANE));
   });
 
-  it('is part of the board a lesson scales into its frame, so a chapter draws its cast with it', () => {
-    expect(CAST_LANE.y).toBeGreaterThanOrEqual(LESSON_BOARD_SOURCE.y);
-    expect(bottomOf(CAST_LANE)).toBeLessThanOrEqual(bottomOf(LESSON_BOARD_SOURCE));
-    expect(CAST_LANE.x).toBeGreaterThanOrEqual(LESSON_BOARD_SOURCE.x);
-    expect(CAST_LANE.x + CAST_LANE.width).toBeLessThanOrEqual(LESSON_BOARD_SOURCE.x + LESSON_BOARD_SOURCE.width);
+  it('is where a lesson draws it too: a chapter is drawn in the frame of its Short', () => {
+    expect({width: FORMATS.lesson.width, height: FORMATS.lesson.height}).toEqual({width: FORMATS.short3.width, height: FORMATS.short3.height});
+    expect(castLaneFor({cast: {design: CAST_DESIGN_IDS[0]}}, 'lesson')).toEqual(CAST_LANE);
   });
 
   it('holds where burned-in captions are written, which is why the two are never on together', () => {

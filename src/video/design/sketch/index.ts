@@ -17,7 +17,6 @@ import {SketchCommitMarker, SketchLaneName, SketchLogCell, SketchLogMiss, Sketch
 import {SketchPacket} from './Packet';
 import {SketchPartCard} from './PartCard';
 import {SketchPhoto} from './Photo';
-import {SketchRail} from './Rail';
 import {SketchKeyLabel, SketchTally} from './Ring';
 import {SketchFailMark, SketchSequenceArrow} from './SequenceArrow';
 import {SketchShell} from './Shell';
@@ -39,8 +38,7 @@ import {SketchArrowLabel, SketchBadge, SketchDataRows, SketchMark, SketchMessage
  * cards of its agenda and recap (PartCard.tsx), a panel of code with a highlighter band (Code.tsx), and its case,
  * written on a sticky note at the top of the board: its question in marker word by word as it is said, the
  * prescription of its recap, and the next case (CaseNote.tsx). A lesson adds
- * the rail at the right of its frame, written like the header (Rail.tsx), and the card between two chapters, a
- * number circled and a title written on the board (ChapterCard.tsx). A scene with a photo is drawn over it, the
+ * the card between two chapters, a number circled and a title written on the board (ChapterCard.tsx). A scene with a photo is drawn over it, the
  * photo drifting slowly behind the board's pieces and the board's white kept behind the header and footer (Photo.tsx).
  * The hand itself is in hand.ts.
  */
@@ -87,6 +85,5 @@ export const sketch: Design = {
   CodePanel: SketchCodePanel,
   CodeBand: SketchCodeBand,
   CodeLine: SketchCodeLine,
-  Rail: SketchRail,
   ChapterCard: SketchChapterCard,
 };
