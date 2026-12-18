@@ -208,17 +208,28 @@ export const CAST_LANE: Rect = {
 export const CAST_FLOOR = SAFE.bottom - 10;
 
 /**
- * Burned-in captions in a video that draws the cast: a band at the bottom of the cast's lane, 880 x 104 at (56, 1386),
- * down to `SAFE.bottom`. The doctor keeps his size and his place: he stands behind the band, as behind a counter, and
- * it covers his lower coat, never his face (his chin is about 20 px above it at its lowest: tests/cast/castCaptions.test.ts).
- * Fitting him above the band instead would shrink him by about a third, from 284 px to under 190, too small to read
- * his face on a phone. The plush and the lane's subscribe button stand on the band (`CAST_SHELF`), so the band never
- * covers them. The design draws a backing over the whole band (`Look.captionDesk`), so that the words never sit on
- * his coat, and writes the words in `CAST_CAPTIONS`, inside it.
+ * Burned-in captions in a video that draws the cast: a slim band at the bottom of the cast's lane, 880 x 80 at
+ * (56, 1410), down to `SAFE.bottom`, one line of large words. The doctor stands behind it, as behind a counter: with
+ * the band he is drawn `CAST_BAND_SHRINK` of his size and stands that much higher (his head where it is without the
+ * band) and `CAST_BAND_LIFT` higher still, so that it covers only his coat below the top of his name badge, never his collar, his tie, his stethoscope's
+ * tubes or his face (tests/cast/castCaptions.test.ts). The plush and the lane's subscribe button stand on the band
+ * (`CAST_SHELF`), so the band never covers them. The design draws a backing over the whole band (`Look.captionDesk`),
+ * so that the words never sit on his coat, and writes the words in `CAST_CAPTIONS`, inside it.
  */
-export const CAST_CAPTION_BAND: Rect = {x: STAGE.x, y: 1386, width: STAGE.width, height: SAFE.bottom - 1386};
-/** Where the words of a caption page go inside `CAST_CAPTION_BAND`: 840 x 92, one line up to the largest size. */
-export const CAST_CAPTIONS: Rect = {x: CAST_CAPTION_BAND.x + 20, y: CAST_CAPTION_BAND.y + 6, width: CAST_CAPTION_BAND.width - 40, height: CAST_CAPTION_BAND.height - 12};
+export const CAST_BAND_HEIGHT = 80;
+export const CAST_CAPTION_BAND: Rect = {x: STAGE.x, y: SAFE.bottom - CAST_BAND_HEIGHT, width: STAGE.width, height: CAST_BAND_HEIGHT};
+/** Where the words of a caption page go inside `CAST_CAPTION_BAND`: 840 x 72, one line up to the size Telugu's tall line fits. */
+export const CAST_CAPTIONS: Rect = {x: CAST_CAPTION_BAND.x + 20, y: CAST_CAPTION_BAND.y + 4, width: CAST_CAPTION_BAND.width - 40, height: CAST_CAPTION_BAND.height - 8};
+/**
+ * How large the doctor is drawn when he stands behind the band, as a share of his size without it: a little smaller
+ * (never by more than a tenth), and raised so his head stays where it is, so more of his coat shows above the band.
+ */
+export const CAST_BAND_SHRINK = 0.9;
+/**
+ * How much higher than that he stands behind the band, in px: enough that the top of his name badge clears it however
+ * he leans. The cast engine keeps every figure under the ceiling (the strip) all the same.
+ */
+export const CAST_BAND_LIFT = 10;
 /** How far above the band the plush sits and the lane's subscribe button stands: a hair, so it reads as standing on it. */
 export const CAST_SHELF_GAP = 2;
 /** The line the plush sits on and the lane's button stands on when the band is drawn: just above it. */

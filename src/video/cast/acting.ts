@@ -27,7 +27,7 @@
 import type {Beat, BoardPlan, ScenePlan, Target} from '../scenes/board';
 import type {Box, Point} from '../kit/geometry';
 import {subscribeButton} from '../chrome/Subscribe';
-import {CAST_SHELF_GAP} from '../theme';
+import {CAST_BAND_LIFT, CAST_BAND_SHRINK, CAST_SHELF_GAP} from '../theme';
 import {mouthAt, mouthFrame, planMouth, type MouthTrack} from './lipsync';
 import {clamp, hash01, lidCurve} from './motion';
 import {spanAt, stressFrame, wordWeight} from './speech';
@@ -256,9 +256,13 @@ export function clearAngle(rig: CastRig, side: Side): number {
 export function geometryOf(plan: BoardPlan, rig: CastRig): Geometry {
   const lane = plan.lane;
   const w = lane.width;
-  const floor = lane.y + lane.height - 10;
+  // Behind a band of captions the doctor is drawn a little smaller and stands as much higher, his head where it is
+  // without it, and `CAST_BAND_LIFT` higher still (the engine keeps him under the ceiling): the band covers less of him
+  // (`CAST_BAND_SHRINK`). The plush and the lane's button stand on the band.
+  const shrink = plan.band ? CAST_BAND_SHRINK : 1;
+  const floor = lane.y + lane.height - 10 - (1 - shrink) * DOCTOR_HEIGHT - (plan.band ? CAST_BAND_LIFT : 0);
   const shelf = plan.band ? Math.min(floor, plan.band.y - CAST_SHELF_GAP) : floor;
-  const scale = {doctor: DOCTOR_HEIGHT / rig.doctor.height, plush: PLUSH_HEIGHT / rig.plush.seated};
+  const scale = {doctor: (shrink * DOCTOR_HEIGHT) / rig.doctor.height, plush: PLUSH_HEIGHT / rig.plush.seated};
   const width = {doctor: rig.doctor.width * scale.doctor, plush: rig.plush.width * scale.plush};
   const seatX = lane.x + 0.18 * w;
   const homeX = Math.max(lane.x + 0.43 * w, seatX + width.plush / 2 + width.doctor / 2 + 8);

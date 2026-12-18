@@ -1,7 +1,8 @@
 /**
- * Burned-in captions with the cast (`brand.burnCaptions` and `brand.cast` both on): the words are written on a band at
- * the bottom of the cast's lane (`CAST_CAPTION_BAND`), which the doctor stands behind as behind a counter. The band is
- * inside the safe area, under the strip of the stage, and never over his face, at any frame of a whole video; the plush
+ * Burned-in captions with the cast (`brand.burnCaptions` and `brand.cast` both on): the words are written on a slim band
+ * at the bottom of the cast's lane (`CAST_CAPTION_BAND`), which the doctor stands behind as behind a counter. The band is
+ * inside the safe area, under the strip of the stage, and never over his face, his collar, his tie, his stethoscope's
+ * tubes or the top of his name badge, at any frame of a whole video; he is at most a tenth smaller for it; the plush
  * and the lane's subscribe button stand on it, never under it. A page is up while its words are said and none in a long
  * silence; no delivery tag is ever written; every page of every 3-minute Short, in every language, fits the band at a
  * size that reads on a phone; and what is drawn is the same every time.
@@ -26,6 +27,8 @@ import {SketchCaptions} from '../../src/video/design/sketch/Captions';
 import {CAPTION, layoutCaptions} from '../../src/video/design/sketch/captions';
 import {planBoard, type BoardPlan} from '../../src/video/scenes/board';
 import {
+  CAST_BAND_LIFT,
+  CAST_BAND_SHRINK,
   CAST_CAPTION_BAND,
   CAST_CAPTIONS,
   CAST_LANE,
@@ -57,12 +60,23 @@ const storyboards: Array<{name: string; storyboard: StoryboardV2}> = fs
 const bottom = (r: {y: number; height: number}): number => r.y + r.height;
 const right = (r: {x: number; width: number}): number => r.x + r.width;
 
-/** The placed corners of the face's box, as the photo design draws the bust at a state. */
-function faceBottom(state: CastState): number {
-  const [y0, y1, x0, x1] = PICTURE.doctor.face;
+/** The lowest placed corner of a box of the bust ([first row, row after the last, leftmost column, column after the rightmost]), as the photo design draws it at a state. */
+function lowestOf(state: CastState, [y0, y1, x0, x1]: readonly [number, number, number, number]): number {
   const m = placeDoctor(state).m;
   return Math.max(...[{x: x0, y: y0}, {x: x1, y: y0}, {x: x0, y: y1}, {x: x1, y: y1}].map((p) => apply(m, p).y));
 }
+const faceBottom = (state: CastState): number => lowestOf(state, PICTURE.doctor.face);
+/**
+ * What of his outfit has to show above the band, in the bust's pixels (doctor.webp): his collar and the knot and blade
+ * of his tie, both tubes of his stethoscope down to the top of the earpiece on his chest, and the top edge of his name badge (its
+ * blue bar, rows 580 to 588).
+ */
+const OUTFIT: ReadonlyArray<{what: string; box: readonly [number, number, number, number]}> = [
+  {what: 'collar', box: [420, 470, 240, 360]},
+  {what: 'tie', box: [455, 560, 262, 325]},
+  {what: 'stethoscope tubes', box: [440, 575, 210, 420]},
+  {what: 'badge top', box: [580, 588, 420, 545]},
+];
 
 let props: RenderProps;
 let plan: BoardPlan;
@@ -96,8 +110,13 @@ describe('the band of captions with the cast', () => {
     expect(CAST_CAPTIONS.y).toBeGreaterThanOrEqual(CAST_CAPTION_BAND.y);
     expect(right(CAST_CAPTIONS)).toBeLessThanOrEqual(right(CAST_CAPTION_BAND));
     expect(bottom(CAST_CAPTIONS)).toBeLessThanOrEqual(bottom(CAST_CAPTION_BAND));
-    // Room for one line at the largest size, in every script (Telugu's line is the tallest, 1.36 of the size).
-    expect(CAST_CAPTIONS.height).toBeGreaterThanOrEqual(1.36 * CAPTION.max);
+    // Room for one line at a size that reads on a phone, in every script (Telugu's line is the tallest, 1.36 of the size).
+    expect(CAST_CAPTIONS.height).toBeGreaterThanOrEqual(1.36 * CAPTION.oneLine);
+  });
+
+  it('is slim: 80 px, one line of words, its bottom on the safe area\'s', () => {
+    expect(CAST_CAPTION_BAND.height).toBe(80);
+    expect(bottom(CAST_CAPTION_BAND)).toBe(SAFE.bottom);
   });
 
   it('never covers his face, at any frame of a whole video', () => {
@@ -106,10 +125,27 @@ describe('the band of captions with the cast', () => {
     expect(lowest).toBeLessThan(CAST_CAPTION_BAND.y - 4);
   });
 
-  it('keeps his size and his place: he is drawn as he is without the band', () => {
+  it('leaves his collar, his tie, his stethoscope and the top of his name badge in sight above it, at any frame of a whole video', () => {
+    for (const {what, box} of OUTFIT) {
+      let lowest = 0;
+      for (const state of states) lowest = Math.max(lowest, lowestOf(state, box));
+      expect(lowest, what).toBeLessThanOrEqual(CAST_CAPTION_BAND.y);
+    }
+  });
+
+  it('shrinks him by at most a tenth and raises him as much and a little more: his head is about where it is without the band', () => {
+    expect(CAST_BAND_SHRINK).toBeGreaterThanOrEqual(0.9);
+    expect(CAST_BAND_SHRINK).toBeLessThan(1);
     const without = planBoard(props, {stage: STAGE_WITH_CAST, lane: CAST_LANE, tempo: theme.tempo});
     for (const frame of [0, 500, 1500, 3000, plan.frames - 1]) {
-      expect(placeDoctor(states[frame]!).m, `frame ${frame}`).toEqual(placeDoctor(castAt(without, CASTS.photo.rig, frame)).m);
+      const a = states[frame]!;
+      const b = castAt(without, CASTS.photo.rig, frame);
+      expect(a.doctor.scale / b.doctor.scale, `frame ${frame}`).toBeCloseTo(CAST_BAND_SHRINK, 6);
+      // The top of his head (the bust's first row of ink), within a couple of pixels of where it is without the band.
+      const top = (state: CastState) => placeDoctor(state).ink.cy - placeDoctor(state).ink.h / 2;
+      // Raised CAST_BAND_LIFT more, under the same ceiling; turned or leaning, the smaller bust's top swings a little less.
+      expect(Math.abs(top(a) - top(b)), `frame ${frame}`).toBeLessThanOrEqual(CAST_BAND_LIFT + 4);
+      expect(top(a), `frame ${frame}`).toBeGreaterThanOrEqual(a.ceiling);
     }
   });
 
@@ -137,8 +173,10 @@ describe('the band of captions with the cast', () => {
         expect(state.prop.box.cy + state.prop.box.h / 2, `button at ${state.frame}`).toBeLessThanOrEqual(CAST_CAPTION_BAND.y);
       }
     }
-    // It sits on the band as it sits on the floor without it: no deeper into its edge than into the floor.
-    expect(sunk).toBeLessThanOrEqual(sinks + 0.5);
+    // It sits on the band as it sits on the floor without it: no deeper into its edge than into the floor, give or take
+    // the two pixels the corner of its box dips when the doctor, a tenth smaller behind the band, hugs it at the end
+    // and tips it a little further.
+    expect(sunk).toBeLessThanOrEqual(sinks + 2.5);
     expect(plushFrames).toBeGreaterThan(100);
     expect(buttonFrames).toBeGreaterThan(30);
   });
