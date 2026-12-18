@@ -95,13 +95,22 @@ export type Look = {
    */
   highlighter: {color: string; strength: number};
   /**
-   * The band burned-in captions are written on in a video that draws the cast (`CAST_CAPTION_BAND` in theme.ts): the
+   * The band burned-in captions are written on in a video that draws the cast (`CAST_CAPTION_BAND` in theme.ts), as
+   * the first design draws it (the sketch design draws none, and rings the words in `captionInk` instead): the
    * cast stands behind it, as behind a counter, and it covers the doctor's lower coat. Its fill as hex, laid on solid
    * so that nothing of his coat shows through beside the words; the colour of its edge; its corner radius in px; and
    * the colour of the soft shadow it lays on what is behind it, as "r, g, b", with its strength (0 to 1). `text` and
    * the highlighter are read on it.
    */
   captionDesk: {fill: string; edge: string; radius: number; shadowRgb: string; shadow: number};
+  /**
+   * How the words of burned-in captions are set off from what is behind them when a design writes them straight on
+   * the board, with no band or box under them (the sketch design with the cast): a crisp ring of `halo` (hex) round
+   * each letter, `width` px wide (as px of the board the words are laid out on), as strong as `alpha` (0 to 1), and a
+   * soft glow of the same colour `soft` px wide under it, so that a word reads over a line of the diagram or the
+   * doctor's coat as on the bare board. Drawn as text shadows, never as a CSS blur.
+   */
+  captionInk: {halo: string; width: number; alpha: number; soft: number};
   /**
    * The ground of a design that draws one: how strong its printed dot grid is (0 to 1, of `neutral`), and the grey,
    * as hex, of the eraser marks it shows faintly, with how strong the strongest of them is.

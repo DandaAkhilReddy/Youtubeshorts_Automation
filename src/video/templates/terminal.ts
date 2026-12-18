@@ -23,6 +23,7 @@ export const terminal: Look = {
   panelTop: '#0D1A10',
   chip: '#040A06',
   captionDesk: {fill: '#040A06', edge: 'rgba(255, 255, 255, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
+  captionInk: {halo: '#040A06', width: 3, alpha: 1, soft: 10},
   line: 'rgba(134, 239, 172, 0.4)',
   neutral: '#6FAE8A',
   text: '#DCFCE7',

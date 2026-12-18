@@ -522,9 +522,12 @@ describe('whiteboard captions: drawing a page', () => {
     applyTemplate('sketch');
     const html = draw(SketchCaptions, [page(['Viral', 'होते', 'ही'])], 'hi', 25);
     expect(html.match(/<path /g)).toHaveLength(1);
-    // The stroke is drawn before the word it marks, so the word is written over it.
-    expect(html.indexOf('<path ')).toBeLessThan(html.indexOf('>होते<'));
-    expect(html.indexOf('<path ')).toBeGreaterThan(html.indexOf('>Viral<'));
+    // Each word is set twice: the ring round its letters (the look's caption ink) first, then the word's ink. The
+    // stroke is drawn between the two, so the word is written over it and its ring stays under it.
+    expect(html.match(/data-caption-halo="true"/g)).toHaveLength(3);
+    expect(html.indexOf('>होते<')).toBeLessThan(html.indexOf('<path '));
+    expect(html.indexOf('<path ')).toBeLessThan(html.lastIndexOf('>होते<'));
+    expect(html.indexOf('<path ')).toBeGreaterThan(html.lastIndexOf('>Viral<'));
     expect(html).toContain('font-family:&quot;Shantell Sans&quot;');
     expect(html).toContain('font-family:&quot;Anek Devanagari&quot;, &quot;Shantell Sans&quot;, &quot;Anek Latin&quot;, sans-serif;font-weight:600');
     // No panel behind the words: ink on the board.

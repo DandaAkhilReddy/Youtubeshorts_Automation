@@ -262,8 +262,9 @@ export type MarkProps = {type: MarkType; strength: number; box: Box; seed: numbe
  * shown from its first word until the next page starts, in `box` (`captionsFor` in theme.ts: the strip under the
  * shortened stage, `CAPTIONS`, or with the cast the band at the bottom of its lane, `CAST_CAPTIONS`), and the word
  * being spoken is marked. `backing`, when it is given, is the band the cast stands behind (`CAST_CAPTION_BAND`): the
- * design lays it on every frame, with or without a page over it, in the look's `captionDesk`, so that the words never
- * sit on the doctor's coat and the band does not flicker between pages. When pages start and words are spoken is
+ * first design lays it on every frame, with or without a page over it, in the look's `captionDesk`; the sketch design
+ * lays nothing on it and writes the words straight on the board, ringed in the look's `captionInk` (the cast fades out
+ * down the band, so they never sit on the doctor's coat). When pages start and words are spoken is
  * decided by the voice timing; a design only decides how a page looks.
  */
 export type CaptionsProps = {pages: CaptionPage[]; language: Language; accent: string; box: Rect; backing: Rect | null};

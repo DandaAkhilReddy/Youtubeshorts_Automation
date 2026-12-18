@@ -1,7 +1,7 @@
 import React from 'react';
 import {useCurrentFrame} from 'remotion';
 import {seedOf} from '../../kit/seed';
-import {hexToRgba, theme, type Rect} from '../../theme';
+import {hexToRgba, theme} from '../../theme';
 import type {CaptionsProps} from '../types';
 import {captionStates, layoutCaptions, pageWritten, type CaptionLayout, type CaptionWordState, type PlacedWord} from './captions';
 import {boilOf, handHighlight} from './hand';
@@ -10,15 +10,18 @@ const NEXT_INK = 0.5;
 
 /**
  * Burned-in captions on the whiteboard: the narration written in ink under the diagram, a page at a time, with no
- * panel behind it. The word being said is marked the way a presenter marks a word, with a highlighter pulled
- * across it, and the mark moves on to the next word as it is said; words already said are in full ink and the
- * ones still to come a little lighter. English is written in the board's handwriting; in Hindi and Telugu each
- * word is written in a face that can draw it, so the English terms of a code-mixed line keep the handwriting.
+ * panel, band or box behind it, also with the cast (where the words are written on the band the doctor stands
+ * behind, `backing`, and nothing is laid on it). Each letter is ringed in the look's `captionInk`, the board's own
+ * colour, so that a word reads over a marker line or the doctor's coat as on the bare board. The word being said is
+ * marked the way a presenter marks a word, with a highlighter pulled across it, and the mark moves on to the next
+ * word as it is said; words already said are in full ink and the ones still to come a little lighter. English is
+ * written in the board's handwriting; in Hindi and Telugu each word is written in a face that can draw it, so the
+ * English terms of a code-mixed line keep the handwriting.
  *
  * Where each word goes and how large is worked out in captions.ts from the font widths; the browser only sets the
  * words in their faces, and the highlighter stretches to the word it is behind.
  */
-export const SketchCaptions: React.FC<CaptionsProps> = ({pages, box, backing}) => {
+export const SketchCaptions: React.FC<CaptionsProps> = ({pages, box}) => {
   const frame = useCurrentFrame();
   const page = pages.find((p) => frame >= p.from && frame < p.to);
   const layout = page
@@ -27,14 +30,13 @@ export const SketchCaptions: React.FC<CaptionsProps> = ({pages, box, backing}) =
         box,
       )
     : null;
-  const desk = backing ? <CaptionDesk rect={backing} /> : null;
-  if (!page || !layout || layout.lines.length === 0) return desk;
+  if (!page || !layout || layout.lines.length === 0) return null;
   const states = captionStates(page, frame);
   const written = pageWritten(page, frame);
   const boil = boilOf(frame);
+  const halo = captionHalo();
   return (
     <>
-      {desk}
       <div
         style={{
           position: 'absolute',
@@ -67,6 +69,7 @@ export const SketchCaptions: React.FC<CaptionsProps> = ({pages, box, backing}) =
                 layout={layout}
                 seed={seedOf(`${page.from} ${word.index} ${word.text}`)}
                 boil={boil}
+                halo={halo}
               />
             ))}
           </div>
@@ -77,28 +80,18 @@ export const SketchCaptions: React.FC<CaptionsProps> = ({pages, box, backing}) =
 };
 
 /**
- * The band the cast stands behind when captions are burned in with it: the look's `captionDesk`, laid on every frame
- * whether a page is up or not, so that it never flickers on and off over the doctor's coat between two pages.
+ * The ring round every letter of a caption (`captionInk` of the look): eight crisp copies of the letter in the halo's
+ * colour, `width` px out all round, and a soft glow under them. Text shadows: no CSS blur on a large element.
  */
-const CaptionDesk: React.FC<{rect: Rect}> = ({rect}) => {
-  const desk = theme.captionDesk;
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: rect.x,
-        top: rect.y,
-        width: rect.width,
-        height: rect.height,
-        boxSizing: 'border-box',
-        borderRadius: desk.radius,
-        border: `2px solid ${desk.edge}`,
-        background: desk.fill,
-        boxShadow: `0 -6px 18px rgba(${desk.shadowRgb}, ${desk.shadow})`,
-      }}
-    />
-  );
-};
+export function captionHalo(): string {
+  const ink = theme.captionInk;
+  const colour = hexToRgba(ink.halo, ink.alpha);
+  const ring = Array.from({length: 8}, (_, i) => {
+    const angle = (i * Math.PI) / 4;
+    return `${(Math.cos(angle) * ink.width).toFixed(2)}px ${(Math.sin(angle) * ink.width).toFixed(2)}px 0 ${colour}`;
+  });
+  return [...ring, `0 0 ${ink.soft}px ${colour}`].join(', ');
+}
 
 const Word: React.FC<{
   word: PlacedWord;
@@ -106,7 +99,8 @@ const Word: React.FC<{
   layout: CaptionLayout;
   seed: number;
   boil: number;
-}> = ({word, state, layout, seed, boil}) => {
+  halo: string;
+}> = ({word, state, layout, seed, boil, halo}) => {
   const marked = state.drawn > 0.01 && state.strength > 0.01;
   // The stroke is drawn for the width the word was measured at and stretched to the width it is set at, which
   // is the same or a little less (see src/video/kit/scripts.ts).
@@ -125,6 +119,14 @@ const Word: React.FC<{
         whiteSpace: 'nowrap',
       }}
     >
+      {/* The ring round its letters, under the highlighter: the same word set the same way, in no ink of its own. */}
+      <span
+        aria-hidden
+        data-caption-halo="true"
+        style={{position: 'absolute', left: 0, top: 0, right: 0, height: layout.pitch, color: 'transparent', textShadow: halo}}
+      >
+        <span style={{fontFamily: word.face.family, fontWeight: word.face.weight, lineHeight: 0}}>{word.text}</span>
+      </span>
       {marked ? (
         <svg
           viewBox={`0 0 ${across.toFixed(1)} ${layout.band.height.toFixed(1)}`}

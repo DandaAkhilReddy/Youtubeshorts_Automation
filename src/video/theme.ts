@@ -208,18 +208,74 @@ export const CAST_LANE: Rect = {
 export const CAST_FLOOR = SAFE.bottom - 10;
 
 /**
+ * The line burned-in captions end on in a video that draws the cast, in px of the 1080x1920 frame as it is shown:
+ * 1650, 270 px (14 percent of the frame) above its bottom edge.
+ *
+ * The Shorts player writes the channel's name, the title and the sound over the bottom of the frame. Its block of
+ * text takes the bottom 12 percent (y 1690 and below, the line `FOOTER` is kept above); its dark gradient starts a
+ * little above the text, so the words end 40 px above that, on the board's own white. `SAFE.bottom` (1490) is the
+ * conservative line a long title of the player's can reach on some phones when it is expanded: nothing laid out on
+ * the stage goes below it. Captions do, and so does the doctor's lane: they are what is said and who says it, read
+ * at a glance and gone a second later, and the band under 1490 was empty on every phone. A title the viewer opens
+ * covers them, as it covers the picture. Never lower than this: the player's own text would sit on the words.
+ */
+export const SHORTS_CAPTION_LINE = 1650;
+
+/**
+ * How the board of a video that draws the cast (its stage, the strip under it and the cast's lane with the band of
+ * captions at its bottom, all laid out in the board's own px exactly as before) is drawn on the frame: scaled by
+ * `scale` about `origin` (the middle of the top of the stage), which lands on `at` (the middle of the frame, at the
+ * same height). So every check of a storyboard's layout, made on `STAGE_WITH_CAST`, holds as it is, and the diagram,
+ * the doctor and the captions are drawn larger into the band the player leaves free under `SAFE.bottom`.
+ *
+ * The scale is what puts the bottom of the band of captions (`SAFE.bottom` on the board) on `SHORTS_CAPTION_LINE`:
+ * (1650 - 380) / (1490 - 380), about 1.144, so everything on the board is 14.4 percent larger across and 31 percent
+ * larger in area. The board then runs from x 37 to 1043: the stage's top stays under the header (y 380), its bottom
+ * comes to y 1130, the lane is y 1272 to 1650. Wider than `SAFE.left`..`SAFE.right`: the player's button column
+ * covers the right edge from about y 1100 down, so what goes there is kept clear of it on the board itself: the words
+ * of the captions end at `SAFE.right` (`CAST_CAPTIONS`), and the doctor's face never goes past it (tests/cast/castBoard.test.ts).
+ */
+export const CAST_BOARD: {scale: number; origin: {x: number; y: number}; at: {x: number; y: number}} = {
+  scale: (SHORTS_CAPTION_LINE - STAGE.y) / (SAFE.bottom - STAGE.y),
+  origin: {x: STAGE.x + STAGE.width / 2, y: STAGE.y},
+  at: {x: WIDTH / 2, y: STAGE.y},
+};
+
+/** Where a rectangle of the board of a video that draws the cast is on its frame (`CAST_BOARD`). */
+export const onScreen = (rect: Rect, board: typeof CAST_BOARD = CAST_BOARD): Rect => ({
+  x: board.at.x + (rect.x - board.origin.x) * board.scale,
+  y: board.at.y + (rect.y - board.origin.y) * board.scale,
+  width: rect.width * board.scale,
+  height: rect.height * board.scale,
+});
+
+/** The x on the board of a video that draws the cast that is drawn at `x` of its frame. */
+const boardX = (x: number): number => CAST_BOARD.origin.x + (x - CAST_BOARD.at.x) / CAST_BOARD.scale;
+
+/**
  * Burned-in captions in a video that draws the cast: a slim band at the bottom of the cast's lane, 880 x 80 at
- * (56, 1410), down to `SAFE.bottom`, one line of large words. The doctor stands behind it, as behind a counter: with
- * the band he is drawn `CAST_BAND_SHRINK` of his size and stands that much higher (his head where it is without the
- * band) and `CAST_BAND_LIFT` higher still, so that it covers only his coat below the top of his name badge, never his collar, his tie, his stethoscope's
- * tubes or his face (tests/cast/castCaptions.test.ts). The plush and the lane's subscribe button stand on the band
- * (`CAST_SHELF`), so the band never covers them. The design draws a backing over the whole band (`Look.captionDesk`),
- * so that the words never sit on his coat, and writes the words in `CAST_CAPTIONS`, inside it.
+ * (56, 1410) on the board, down to `SAFE.bottom` (on the frame, 1007 x 92 down to `SHORTS_CAPTION_LINE`), one line of
+ * large words written straight on the board, with no box or band drawn under them. The doctor stands behind it, as
+ * behind a counter: with the band he is drawn `CAST_BAND_SHRINK` of his size and stands that much higher (his head
+ * where it is without the band) and `CAST_BAND_LIFT` higher still, so that it covers only his coat below the top of
+ * his name badge, never his collar, his tie, his stethoscope's tubes or his face (tests/cast/castCaptions.test.ts);
+ * the cast's layer fades him out down the band (cast/CastLayer.tsx), so the words are written on the board, not on
+ * his coat, and the cut of his picture never shows. The plush and the lane's subscribe button stand on the band
+ * (`CAST_SHELF`), so the band never covers them. The words go in `CAST_CAPTIONS`, inside it.
  */
 export const CAST_BAND_HEIGHT = 80;
 export const CAST_CAPTION_BAND: Rect = {x: STAGE.x, y: SAFE.bottom - CAST_BAND_HEIGHT, width: STAGE.width, height: CAST_BAND_HEIGHT};
-/** Where the words of a caption page go inside `CAST_CAPTION_BAND`: 840 x 72, one line up to the size Telugu's tall line fits. */
-export const CAST_CAPTIONS: Rect = {x: CAST_CAPTION_BAND.x + 20, y: CAST_CAPTION_BAND.y + 4, width: CAST_CAPTION_BAND.width - 40, height: CAST_CAPTION_BAND.height - 8};
+/**
+ * Where the words of a caption page go inside `CAST_CAPTION_BAND`: 766 x 72 on the board, one line up to the size
+ * Telugu's tall line fits. Its right edge is the x of the board drawn at `SAFE.right` (842), so that no word goes
+ * under the player's button column; on the frame it is 876 x 82, from x 60 to 936.
+ */
+export const CAST_CAPTIONS: Rect = {
+  x: CAST_CAPTION_BAND.x + 20,
+  y: CAST_CAPTION_BAND.y + 4,
+  width: Math.floor(boardX(SAFE.right)) - (CAST_CAPTION_BAND.x + 20),
+  height: CAST_CAPTION_BAND.height - 8,
+};
 /**
  * How large the doctor is drawn when he stands behind the band, as a share of his size without it: a little smaller
  * (never by more than a tenth), and raised so his head stays where it is, so more of his coat shows above the band.
@@ -230,6 +286,11 @@ export const CAST_BAND_SHRINK = 0.9;
  * he leans. The cast engine keeps every figure under the ceiling (the strip) all the same.
  */
 export const CAST_BAND_LIFT = 10;
+/**
+ * How far down the band of captions the cast fades out, in px of the board: from the band's top edge, where it is
+ * whole, to this far below it, where nothing of it shows. The words are written on the board, not on his coat.
+ */
+export const CAST_BAND_FADE = 30;
 /** How far above the band the plush sits and the lane's subscribe button stands: a hair, so it reads as standing on it. */
 export const CAST_SHELF_GAP = 2;
 /** The line the plush sits on and the lane's button stands on when the band is drawn: just above it. */
@@ -250,10 +311,17 @@ export const stageFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSettin
 export const castLaneFor = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): Rect | null => (drawsCast(brand, format) ? CAST_LANE : null);
 
 /**
- * Where a video of a format writes its burned-in captions, for a channel's brand, or null when it burns none: `box`
- * is where the words go, `backing` the band the design draws under them (null: none, the words are written on the
- * board). With the cast, in the band at the bottom of its lane (`CAST_CAPTION_BAND`); without it, in the strip under
- * the shortened stage (`CAPTIONS`).
+ * How the board of a video of a format is drawn on its frame, for a channel's brand: scaled (`CAST_BOARD`) when it
+ * draws the cast, and null, as it is laid out, otherwise.
+ */
+export const castBoardFor = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): typeof CAST_BOARD | null => (drawsCast(brand, format) ? CAST_BOARD : null);
+
+/**
+ * Where a video of a format writes its burned-in captions, for a channel's brand, or null when it burns none, in px
+ * of its board: `box` is where the words go, `backing` the band they are written in that the cast stands behind
+ * (null: no cast). With the cast, in the band at the bottom of its lane (`CAST_CAPTION_BAND`), which a design may
+ * lay a backing on (the first design does) or leave bare (the sketch design writes the words straight on the board);
+ * without it, in the strip under the shortened stage (`CAPTIONS`).
  */
 export const captionsFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): {box: Rect; backing: Rect | null} | null =>
   !burnsCaptions(brand, format) ? null : drawsCast(brand, format) ? {box: CAST_CAPTIONS, backing: CAST_CAPTION_BAND} : {box: CAPTIONS, backing: null};

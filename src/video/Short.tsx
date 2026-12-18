@@ -15,7 +15,7 @@ import {CARRY_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
 import {ScenePhotos} from './chrome/ScenePhotos';
 import {OnPhoto} from './kit/surface';
-import {accentColor, applyTemplate, captionsFor, castLaneFor, stageFor, theme, type Rect} from './theme';
+import {accentColor, applyTemplate, captionsFor, castBoardFor, castLaneFor, stageFor, theme, type Rect} from './theme';
 
 /**
  * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
@@ -61,7 +61,26 @@ export const Short: React.FC<RenderProps> = (props) => {
         // Only a video with parts hands any over: the header of a 59-second Short is given what it always was.
         {...(sections.length > 0 ? {sections} : {})}
       />
-      <ShortBoard {...props} />
+      {/* With the cast, the board is drawn larger than it is laid out, down into the band the player leaves free (`CAST_BOARD`). */}
+      <BoardOnFrame board={castBoardFor(props.brand, props.format)}>
+        <ShortBoard {...props} />
+      </BoardOnFrame>
+    </AbsoluteFill>
+  );
+};
+
+/**
+ * The board, drawn on the frame as `board` says: scaled about the top of its stage (`CAST_BOARD` in theme.ts), or as it
+ * is laid out when there is none. One transform of the whole layer, so that what is drawn is what was laid out and
+ * checked, only larger.
+ */
+const BoardOnFrame: React.FC<{board: ReturnType<typeof castBoardFor>; children: React.ReactNode}> = ({board, children}) => {
+  if (!board) return <>{children}</>;
+  const dx = board.at.x - board.origin.x * board.scale;
+  const dy = board.at.y - board.origin.y * board.scale;
+  return (
+    <AbsoluteFill data-board-scale={board.scale.toFixed(4)} style={{transform: `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${board.scale.toFixed(5)})`, transformOrigin: '0 0'}}>
+      {children}
     </AbsoluteFill>
   );
 };
