@@ -7,7 +7,7 @@
  */
 import type {Brand} from './brand';
 import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
-import {drawsCast, type FormatId} from './format';
+import {burnsCaptions, drawsCast, type FormatId} from './format';
 import type {Language} from './languages';
 import {sameCast, standingAtEnd, writtenAtEnd} from './build';
 import type {
@@ -631,7 +631,7 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     episode: options.episode ?? null,
     scenes,
     voiceEndFrame: clamp(framesFromSeconds(lastTiming.end), 0, totalFrames - 1),
-    captions: options.brand.burnCaptions ? buildCaptionPages(timing, totalFrames) : [],
+    captions: burnsCaptions(options.brand, format.id) ? buildCaptionPages(timing, totalFrames) : [],
     brand: look,
     audioSrc: options.audioSrc ?? null,
   };

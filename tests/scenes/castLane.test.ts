@@ -7,14 +7,16 @@ import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {CAST_DESIGN_IDS, DEFAULT_BRAND, type Brand} from '../../src/core/brand';
 import {FPS} from '../../src/core/constants';
-import {FORMATS, VIDEO_FORMAT_IDS, drawsCast} from '../../src/core/format';
+import {FORMATS, VIDEO_FORMAT_IDS, burnsCaptions, drawsCast} from '../../src/core/format';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
-import {CAST_WITH_CAPTIONS, brandFor, castOf, configSchema, loadConfig} from '../../src/pipeline/config';
+import {brandFor, castOf, configSchema, loadConfig} from '../../src/pipeline/config';
 import {subscribeBox} from '../../src/video/chrome/Subscribe';
 import {
   CAPTIONS,
+  CAST_CAPTIONS,
+  CAST_CAPTION_BAND,
   CAST_FLOOR,
   CAST_LANE,
   FOOTER,
@@ -25,6 +27,7 @@ import {
   STAGE_WITH_CAST,
   STRIP_REACH,
   calloutCentre,
+  captionsFor,
   castLaneFor,
   stageFor,
 } from '../../src/video/theme';
@@ -114,11 +117,33 @@ describe('brand.cast in config/channel.json', () => {
     expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, cast: true}}).success).toBe(false);
   });
 
-  it('is refused together with burned-in captions', () => {
-    const both = configSchema.safeParse({...shipped, brand: {...shipped.brand, burnCaptions: true, cast: CAST}});
-    expect(both.success).toBe(false);
-    expect(both.error?.issues.map((issue) => issue.message)).toContain(CAST_WITH_CAPTIONS);
+  it('goes together with burned-in captions, which are written on a band at the bottom of its lane', () => {
+    const both = configSchema.parse({...shipped, brand: {...shipped.brand, burnCaptions: true, cast: CAST}});
+    const brand = brandFor(both, 'en');
+    expect(stageFor(brand, 'short3')).toBe(STAGE_WITH_CAST);
+    expect(castLaneFor(brand, 'short3')).toBe(CAST_LANE);
+    expect(captionsFor(brand, 'short3')).toEqual({box: CAST_CAPTIONS, backing: CAST_CAPTION_BAND});
+    // A 59-second Short draws no cast: its captions go in the strip under the shortened stage, as they always have.
+    expect(stageFor(brand, undefined)).toBe(STAGE_WITH_CAPTIONS);
+    expect(captionsFor(brand, undefined)).toEqual({box: CAPTIONS, backing: null});
     expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, burnCaptions: true, cast: false}}).success).toBe(true);
+  });
+
+  it('burns captions only under the cast with "cast": the 59-second Short keeps its whole stage and has none', () => {
+    const config = configSchema.parse({...shipped, brand: {...shipped.brand, burnCaptions: 'cast', cast: CAST}});
+    const brand = brandFor(config, 'en');
+    expect(burnsCaptions(brand, 'short3')).toBe(true);
+    expect(burnsCaptions(brand, 'lesson')).toBe(true);
+    expect(burnsCaptions(brand, 'short59')).toBe(false);
+    expect(burnsCaptions(brand, undefined)).toBe(false);
+    expect(captionsFor(brand, 'short3')).toEqual({box: CAST_CAPTIONS, backing: CAST_CAPTION_BAND});
+    expect(captionsFor(brand, 'short59')).toBeNull();
+    expect(stageFor(brand, 'short59')).toBe(STAGE);
+    expect(stageFor(brand, 'short3')).toBe(STAGE_WITH_CAST);
+    // Without a cast, "cast" burns none anywhere.
+    const alone = brandFor(configSchema.parse({...shipped, brand: {...shipped.brand, burnCaptions: 'cast', cast: false}}), 'en');
+    for (const format of ['short59', 'short3', 'lesson'] as const) expect(burnsCaptions(alone, format), format).toBe(false);
+    expect(configSchema.safeParse({...shipped, brand: {...shipped.brand, burnCaptions: 'always'}}).success).toBe(false);
   });
 });
 

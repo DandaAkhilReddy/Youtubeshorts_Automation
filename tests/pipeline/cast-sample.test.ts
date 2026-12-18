@@ -1,7 +1,8 @@
 /**
  * The channel's cast, seen before it is turned on: `stills --cast` and `produce --cast` draw a 3-minute Short with the
  * cast whatever config/channel.json says, as a sample in a folder of its own that is never uploaded, never paying for
- * a voice, never with burned-in captions and never for a 59-second Short. The run records the cast it drew.
+ * a voice and never for a 59-second Short; with burned-in captions, on the band the cast stands behind. The run
+ * records the cast it drew.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,12 +12,11 @@ import {CAST_DESIGN_IDS} from '../../src/core/brand';
 import {SAMPLE_RATE} from '../../src/core/constants';
 import type {RenderProps} from '../../src/core/resolve';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
-import {CAST_WITH_CAPTIONS} from '../../src/pipeline/config';
 import {PATHS, ROOT, outputPaths, storyboardPath} from '../../src/pipeline/paths';
 import {produceShort, type ProduceReport, type ProduceStages} from '../../src/pipeline/produce';
 import {previewOf} from '../../src/pipeline/stills';
 import {decodeLevels} from '../../src/video/cast/lipsync';
-import {STAGE, STAGE_WITH_CAST} from '../../src/video/theme';
+import {CAST_CAPTION_BAND, CAST_CAPTIONS, STAGE, STAGE_WITH_CAST, captionsFor} from '../../src/video/theme';
 import {TOPIC, fakeStages, sampleStoryboard, scratchProject, type ScratchProject} from './project';
 
 const FIXTURE = path.join(ROOT, 'tests', 'fixtures', 'shorts3', `${TOPIC}.json`);
@@ -93,9 +93,17 @@ describe('produce --cast', () => {
     expect(report.cast).toBeNull();
   });
 
-  it('is refused for a voice-over to pay for, with captions, for a 59-second Short, and for the channel\'s own video', async () => {
+  it('draws the captions with the cast, on the band at the bottom of its lane, on the stage of the cast', async () => {
+    const run = stages();
+    await produce({voice: 'cached', cast: DESIGN, captions: true}, run);
+    const props = run.rendered[0]!;
+    expect(props.brand.burnCaptions).toBe(true);
+    expect(props.captions.length).toBeGreaterThan(10);
+    expect(captionsFor(props.brand, props.format)).toEqual({box: CAST_CAPTIONS, backing: CAST_CAPTION_BAND});
+  });
+
+  it('is refused for a voice-over to pay for, for a 59-second Short, and for the channel\'s own video', async () => {
     await expect(produce({voice: 'tts', cast: DESIGN})).rejects.toThrow(/never pays for a voice-over/);
-    await expect(produce({voice: 'cached', cast: DESIGN, captions: true})).rejects.toThrow(CAST_WITH_CAPTIONS);
     await expect(produceShort({topicId: TOPIC, language: 'en', config: project.config, voice: 'cached', sample: 'sketch', cast: DESIGN}, stages().stages)).rejects.toThrow(/3-minute Shorts only/);
     await expect(produceShort({topicId: TOPIC, language: 'en', config: project.config, format: 'short3', voice: 'cached', cast: DESIGN}, stages().stages)).rejects.toThrow(/sample only/);
   });
@@ -115,8 +123,8 @@ describe('stills --cast', () => {
     expect(plain.props.speech).toBeUndefined();
   });
 
-  it('is refused with captions and for a 59-second Short', () => {
-    expect(() => previewOf(TOPIC, 'en', project.config, {episode: 1, format: 'short3', cast: DESIGN, captions: true})).toThrow(CAST_WITH_CAPTIONS);
+  it('keeps the stage of the cast with captions, and is refused for a 59-second Short', () => {
+    expect(previewOf(TOPIC, 'en', project.config, {episode: 1, format: 'short3', cast: DESIGN, captions: true}).stage).toBe(STAGE_WITH_CAST);
     expect(() => previewOf(TOPIC, 'en', project.config, {episode: 1, cast: DESIGN})).toThrow(/3-minute Shorts only/);
   });
 });

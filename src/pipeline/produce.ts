@@ -21,7 +21,7 @@ import {voicePauses} from '../audio/quiet';
 import {seedFromText, synthPad} from '../audio/synth';
 import type {CastDesignId, TemplateId} from '../core/brand';
 import {FPS, SAMPLE_RATE} from '../core/constants';
-import {DEFAULT_FORMAT, castDrawnIn, longestLength, type Format, type FormatId} from '../core/format';
+import {DEFAULT_FORMAT, burnsCaptions, castDrawnIn, longestLength, type Format, type FormatId} from '../core/format';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {resolveStoryboard} from '../core/resolve';
 import {buildSrt} from '../core/srt';
@@ -35,7 +35,7 @@ import {narrate, narrationCost, narrationTakeKey, type NarrationResult} from '..
 import {PersonaError, endingTempoOf, narrationEndingTempo, narrationPacing, narrationTempo, paceOf, pacingOf, voiceTempoOf} from '../tts/persona';
 import {encodeLevels, levelsOf} from '../video/cast/lipsync';
 import {stageFor} from '../video/theme';
-import {CAST_WITH_CAPTIONS, brandFor, spokenBrandOf, type Config} from './config';
+import {brandFor, spokenBrandOf, type Config} from './config';
 import {narrationFingerprint, spokenFingerprint, takeOnlyIssues, voicedNarrations, type SavedTiming} from './inspect';
 import {languageFingerprint} from './madeFrom';
 import {PATHS, outputPaths} from './paths';
@@ -240,7 +240,6 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   const wanted: FormatId = options.format ?? DEFAULT_FORMAT;
   if (options.cast !== undefined) {
     if (options.sample === undefined) throw new Error('The cast can be drawn for a sample only. For the channel\'s own videos, set "cast" under "brand" in config/channel.json.');
-    if (captioned) throw new Error(CAST_WITH_CAPTIONS);
     if (wanted !== 'short3') throw new Error('The cast plays in 3-minute Shorts only: make the sample with --format short3.');
   }
   const out = outputPaths(
@@ -369,7 +368,7 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
     storyboardLanguageSha256: languageFingerprint(storyboard, language),
     videoSha256: sha256File(out.video),
     template: brand.template,
-    burnCaptions: brand.burnCaptions,
+    burnCaptions: burnsCaptions(brand, format.id),
     cast: castDrawnIn(brand, format.id),
     format: format.id,
     frames: length.frames,

@@ -22,6 +22,7 @@ export const midnight: Look = {
   panel: '#111A2E',
   panelTop: '#172238',
   chip: '#060A14',
+  captionDesk: {fill: '#060A14', opacity: 0.94, edge: 'rgba(255, 255, 255, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
   line: 'rgba(148, 163, 184, 0.42)',
   neutral: '#94A3B8',
   text: '#F8FAFC',

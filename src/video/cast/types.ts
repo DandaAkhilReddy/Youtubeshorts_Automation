@@ -41,6 +41,11 @@ export type CastState = {
   /** Where the cast may draw (`CAST_LANE`), and the line its feet and the plush's seat rest on (`CAST_FLOOR`). */
   lane: Rect;
   floor: number;
+  /**
+   * The line the plush sits on and the lane's subscribe button stands on: the floor, or in a video with burned-in
+   * captions the top of their band, which the doctor stands behind (`CAST_SHELF`). A state without it is the floor's.
+   */
+  shelf?: number;
   /** The highest any part of the figures may reach: clear of the strip above the lane by `CEILING_GAP`. */
   ceiling: number;
   /**

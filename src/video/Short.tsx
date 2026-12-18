@@ -13,7 +13,7 @@ import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
 import {CARRY_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
-import {accentColor, applyTemplate, castLaneFor, stageFor, theme, type Rect} from './theme';
+import {accentColor, applyTemplate, captionsFor, castLaneFor, stageFor, theme, type Rect} from './theme';
 
 /**
  * The whole video: 59 seconds, or as long as its props say (`durationInFrames`, for a format that fits its
@@ -76,6 +76,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   const stage = stageFor(props.brand, props.format);
   // Where the channel's cast is drawn, in a video that draws it.
   const lane = castLaneFor(props.brand, props.format);
+  // Where burned-in captions are written: with the cast, on the band at the bottom of its lane, which it stands behind.
+  const captioned = captionsFor(props.brand, props.format);
   const lastIndex = props.scenes.length - 1;
   // When the board changes: what each scene carries on, when the strip is taken, when a card covers the stage, which
   // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
@@ -111,10 +113,10 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
         ))}
       </AbsoluteFill>
       {/* The cast, over the scenes and under the strip's pieces, in its lane. */}
-      {lane ? <CastLayer props={props} stage={stage} lane={lane} /> : null}
+      {lane ? <CastLayer props={props} stage={stage} lane={lane} band={props.captions.length > 0 ? (captioned?.backing ?? null) : null} /> : null}
       {hook ? <Hook text={hook} accent={accent} stage={stage} {...(lane ? {castBelow: true} : {})} /> : null}
       {cases ? <CaseNotesAt plan={cases} accent={accent} /> : null}
-      {props.captions.length > 0 ? <Captions pages={props.captions} language={props.language} accent={accent} /> : null}
+      {props.captions.length > 0 && captioned ? <Captions pages={props.captions} language={props.language} accent={accent} box={captioned.box} backing={captioned.backing} /> : null}
       {/* With the cast, the small one stands in its lane as a button the doctor presses (cast/CastLayer.tsx). */}
       {subscribe.map((window, index) =>
         lane && window.size === 'small' ? null : <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />,

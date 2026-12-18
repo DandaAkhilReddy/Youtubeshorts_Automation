@@ -54,7 +54,7 @@ import {credentialsFromEnv} from '../youtube/credentials';
 import {YoutubeError} from '../youtube/errors';
 import {shortUrl, type UploadDeps} from '../youtube/upload';
 import {SCHEDULE_CHANGE_UNITS, heldPrivateAdvice, readVisibility, setPublishTime, type ScheduleApi} from '../youtube/visibility';
-import {slotCast, type Config} from './config';
+import {channelBurnsCaptions, slotCast, type Config} from './config';
 import {castMismatch, narratedInClone, uploadFailureMessage} from './daily';
 import {currentStoryboard, matchesStoryboard} from './madeFrom';
 import {sha256File} from './produce';
@@ -546,9 +546,9 @@ export async function runPublish(options: PublishRunOptions): Promise<PublishRun
           continue;
         }
         // Burned-in captions are part of the look: with them on the picture and the caption track uploaded too, the narration would show twice.
-        if (slot.burnCaptions !== config.brand.burnCaptions) {
+        if (slot.burnCaptions !== channelBurnsCaptions(config)) {
           refuse(
-            `it was made ${slot.burnCaptions ? 'with' : 'without'} burned-in captions, and the channel has them ${config.brand.burnCaptions ? 'on' : 'off'} now (brand.burnCaptions). Run the weekly job for ${week} again to make it again.`,
+            `it was made ${slot.burnCaptions ? 'with' : 'without'} burned-in captions, and the channel has them ${channelBurnsCaptions(config) ? 'on' : 'off'} now (brand.burnCaptions). Run the weekly job for ${week} again to make it again.`,
           );
           continue;
         }

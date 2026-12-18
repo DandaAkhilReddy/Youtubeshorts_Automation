@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {z} from 'zod';
 import {CAST_DESIGN_IDS, TEMPLATE_IDS, type Brand, type CastDesignId, type CastSetting, type SpokenBrand} from '../core/brand';
-import {castDrawnIn} from '../core/format';
+import {burnsCaptions, castDrawnIn, type VideoFormatId} from '../core/format';
 import {LANGUAGES, type Language} from '../core/languages';
 import {colorSchema} from '../core/storyboard';
 import {modeSchema, quotaSchema, scheduleSchema, storageSchema} from '../schedule/settings';
@@ -20,17 +20,17 @@ const channelSchema = z.strictObject({
 /** What `audio.targetLufs` may be. YouTube plays Shorts back at about -14 LUFS. */
 export const TARGET_LUFS_RANGE = {min: -16, max: -13} as const;
 
-/** Why the cast and burned-in captions are never on together, for the config and for every override that would turn both on. */
-export const CAST_WITH_CAPTIONS =
-  'brand.cast and brand.burnCaptions cannot both be on: the captions are written where the cast stands (CAPTIONS, y 1304 to 1454, is inside the cast\'s lane). Turn one off.';
-
 export const configSchema = z.strictObject({
   brand: z.strictObject({
     /** The series label at the top of the header in the first five templates (midnight to terminal). The sketch header does not draw it. */
     seriesName: z.string().min(1).max(24),
     endCard: z.string().max(34),
     accent: colorSchema,
-    burnCaptions: z.boolean(),
+    /**
+     * Burned-in captions: true in every video, "cast" only in the videos that draw the cast (the 3-minute Short and the
+     * lesson, written on a band under the doctor), false in none (`CaptionSetting` in src/core/brand.ts).
+     */
+    burnCaptions: z.union([z.boolean(), z.literal('cast')]),
     /** The look of every video of the channel. `yts templates <topic>` renders one video in each of them. */
     template: z.enum(TEMPLATE_IDS).default('midnight'),
     /** Written small on every video, in the header: the channel's web address, for example. Plain Latin characters. */
@@ -57,7 +57,8 @@ export const configSchema = z.strictObject({
     /**
      * The channel's recurring characters, and the design they are drawn in (`CastSetting` in src/core/brand.ts):
      * {"design": "<id>"} draws them in every 3-minute Short and lesson, on a shorter stage; false, or no key, draws
-     * none. Never together with burned-in captions, which are written where the cast stands.
+     * none. With burned-in captions too, they are written on a band at the bottom of the cast's lane, which the
+     * doctor stands behind (`CAST_CAPTION_BAND` in src/video/theme.ts).
      */
     cast: z.union([z.literal(false), z.strictObject({design: z.enum(CAST_DESIGN_IDS)})]).optional(),
     /**
@@ -70,10 +71,6 @@ export const configSchema = z.strictObject({
       .max(24)
       .regex(/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/, 'the signature is written on screen: plain Latin characters, one space between words')
       .optional(),
-  }).superRefine((brand, context) => {
-    if (brand.cast && brand.burnCaptions) {
-      context.addIssue({code: 'custom', path: ['cast'], message: CAST_WITH_CAPTIONS});
-    }
   }),
   /** Languages the daily run produces, in order. */
   languages: z.array(z.enum(LANGUAGES)).min(1),
@@ -167,6 +164,9 @@ export const castOf = (config: Config): CastSetting | undefined => config.brand.
  * schedule makes 59-second Shorts, which never draw it, so this is null today; a slot records the cast of its video
  * (`cast` in src/schedule/manifest.ts), and the publish job refuses one made otherwise.
  */
+/** Whether the channel's video of a format has burned-in captions now (`burnsCaptions`): a weekly slot's is a 59-second Short's. */
+export const channelBurnsCaptions = (config: Config, format?: VideoFormatId): boolean => burnsCaptions({burnCaptions: config.brand.burnCaptions, cast: castOf(config)}, format);
+
 export const slotCast = (config: Config): CastDesignId | null => {
   const cast = castOf(config);
   return castDrawnIn(cast === undefined ? {} : {cast}, undefined);

@@ -14,8 +14,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import {FORMATS, FORMAT_IDS, castDrawnIn, formatFor} from '../core/format';
-import {DEFAULT_BRAND, type CastSetting, type TemplateId} from '../core/brand';
+import {FORMATS, FORMAT_IDS, burnsCaptions, castDrawnIn, formatFor} from '../core/format';
+import {DEFAULT_BRAND, type CaptionSetting, type CastSetting, type TemplateId} from '../core/brand';
 import {IDEAL_VOICE_S} from '../core/constants';
 import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {storyboardSchema, type Storyboard} from '../core/storyboard';
@@ -97,7 +97,7 @@ export type Published = {
  * (`castDrawnIn`) is refused as well: the cast's lane and its shorter stage are
  * part of how the video is drawn.
  */
-export function unpublishableReason(topicId: string, language: Language, template?: TemplateId, burnCaptions?: boolean, cast?: CastSetting | null): string | null {
+export function unpublishableReason(topicId: string, language: Language, template?: TemplateId, burnCaptions?: CaptionSetting, cast?: CastSetting | null): string | null {
   const out = outputPaths(topicId, language);
   const otherFormat = otherFormatReason(topicId, language);
   if (otherFormat !== null) return otherFormat;
@@ -124,10 +124,13 @@ export function unpublishableReason(topicId: string, language: Language, templat
   }
   // A report that does not say was written before captions could be burned in, so the video has none.
   const burned = report.burnCaptions ?? false;
-  if (burnCaptions !== undefined && burned !== burnCaptions) {
+  // What the channel burns in a video of this one's format now: "cast" burns them only where the cast is drawn.
+  const wantedCaptions = burnCaptions === undefined ? undefined : burnsCaptions({burnCaptions, ...(cast ? {cast} : {})}, report.format);
+  if (wantedCaptions !== undefined && burned !== wantedCaptions) {
+    const setting = burnCaptions === 'cast' ? '"cast", in the videos that draw the cast only' : String(burnCaptions);
     return burned
-      ? 'the video has the narration burned in as captions, and the channel has them off now (brand.burnCaptions is false)'
-      : 'the video has no burned-in captions, and the channel burns them in now (brand.burnCaptions is true)';
+      ? `the video has the narration burned in as captions, and the channel has them off now (brand.burnCaptions is ${setting})`
+      : `the video has no burned-in captions, and the channel burns them in now (brand.burnCaptions is ${setting})`;
   }
   if (cast !== undefined) {
     // A report that does not say was written before there was a cast, so the video has none.

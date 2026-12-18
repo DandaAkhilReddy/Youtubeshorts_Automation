@@ -22,6 +22,7 @@ export const blueprint: Look = {
   panel: '#0A2E59',
   panelTop: '#0C3668',
   chip: '#08284E',
+  captionDesk: {fill: '#08284E', opacity: 0.94, edge: 'rgba(255, 255, 255, 0.22)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
   line: 'rgba(219, 234, 254, 0.5)',
   neutral: '#BFD7F5',
   text: '#F1F7FF',

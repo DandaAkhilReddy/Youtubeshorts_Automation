@@ -16,12 +16,13 @@ import {estimateTiming} from '../../src/core/timing';
 import {undrawnInCaptions, validateStoryboard} from '../../src/core/validate';
 import {Captions} from '../../src/video/chrome/Captions';
 import {design} from '../../src/video/design';
+import type {CaptionsProps} from '../../src/video/design/types';
 import {SketchCaptions} from '../../src/video/design/sketch/Captions';
 import {CAPTION, FADE_FRAMES, HOLD_FRAMES, captionStates, captionText, layoutCaptions, pageWritten, wordFace, wordWidth, type CaptionLayout, type PlacedWord} from '../../src/video/design/sketch/captions';
 import {WIDTH_SLACK, indicWidth} from '../../src/video/kit/scripts';
 import {textWidth} from '../../src/video/kit/text';
 import {TEMPLATES} from '../../src/video/templates';
-import {CAPTIONS, STAGE, STAGE_WITH_CAPTIONS, applyTemplate, stageFor} from '../../src/video/theme';
+import {CAPTIONS, STAGE, STAGE_WITH_CAPTIONS, applyTemplate, stageFor, type Rect} from '../../src/video/theme';
 
 // Components are drawn at a frame of the test's choosing.
 const clock = vi.hoisted(() => ({frame: 0}));
@@ -30,9 +31,9 @@ vi.mock('remotion', async (importOriginal) => ({...(await importOriginal<typeof 
 afterEach(() => applyTemplate(DEFAULT_BRAND.template));
 
 const ROOT = path.resolve(__dirname, '../..');
-const draw = (piece: React.FC<{pages: CaptionPage[]; language: Language; accent: string}>, pages: CaptionPage[], language: Language, frame: number): string => {
+const draw = (piece: React.FC<CaptionsProps>, pages: CaptionPage[], language: Language, frame: number, where: {box: Rect; backing: Rect | null} = {box: CAPTIONS, backing: null}): string => {
   clock.frame = frame;
-  return renderToStaticMarkup(React.createElement(piece, {pages, language, accent: '#22D3EE'}));
+  return renderToStaticMarkup(React.createElement(piece, {pages, language, accent: '#22D3EE', ...where}));
 };
 
 /** A page of words, each `step` frames after the one before and `length` frames long. */

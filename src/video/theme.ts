@@ -1,6 +1,6 @@
-import type {CastSetting, TemplateId} from '../core/brand';
+import type {CaptionSetting, CastSetting, TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
-import {FORMATS, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
+import {FORMATS, burnsCaptions, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
 import type {ColorName, NodeKind} from '../core/storyboard';
 import {STEADY_TEMPO, TEMPLATES, type CastLook, type Fills, type Look, type Tempo} from './templates';
 
@@ -207,17 +207,48 @@ export const CAST_LANE: Rect = {
 export const CAST_FLOOR = SAFE.bottom - 10;
 
 /**
+ * Burned-in captions in a video that draws the cast: a band at the bottom of the cast's lane, 880 x 104 at (56, 1386),
+ * down to `SAFE.bottom`. The doctor keeps his size and his place: he stands behind the band, as behind a counter, and
+ * it covers his lower coat, never his face (his chin is about 20 px above it at its lowest: tests/cast/castCaptions.test.ts).
+ * Fitting him above the band instead would shrink him by about a third, from 284 px to under 190, too small to read
+ * his face on a phone. The plush and the lane's subscribe button stand on the band (`CAST_SHELF`), so the band never
+ * covers them. The design draws a backing over the whole band (`Look.captionDesk`), so that the words never sit on
+ * his coat, and writes the words in `CAST_CAPTIONS`, inside it.
+ */
+export const CAST_CAPTION_BAND: Rect = {x: STAGE.x, y: 1386, width: STAGE.width, height: SAFE.bottom - 1386};
+/** Where the words of a caption page go inside `CAST_CAPTION_BAND`: 840 x 92, one line up to the largest size. */
+export const CAST_CAPTIONS: Rect = {x: CAST_CAPTION_BAND.x + 20, y: CAST_CAPTION_BAND.y + 6, width: CAST_CAPTION_BAND.width - 40, height: CAST_CAPTION_BAND.height - 12};
+/** How far above the band the plush sits and the lane's subscribe button stands: a hair, so it reads as standing on it. */
+export const CAST_SHELF_GAP = 2;
+/** The line the plush sits on and the lane's button stands on when the band is drawn: just above it. */
+export const CAST_SHELF = CAST_CAPTION_BAND.y - CAST_SHELF_GAP;
+
+/**
  * The stage a video of a format draws its diagrams on, for a channel's brand: shorter when the video draws the cast
- * (`drawsCast`), and shorter when it burns captions in, which a channel cannot do together with the cast. The
+ * (`drawsCast`), and shorter when it burns captions in without the cast (with the cast they go in the cast's lane,
+ * `CAST_CAPTION_BAND`, and the stage is the cast's, `STAGE_WITH_CAST`, either way). The
  * renderer and every check of a storyboard's layout take it from here, so that what is checked is what is drawn.
  * Every caller names the format (`undefined` is the 59-second Short), so that none can check one stage and draw
  * another by forgetting it.
  */
-export const stageFor = (brand: {burnCaptions: boolean; cast?: CastSetting}, format: VideoFormatId | undefined): Rect =>
-  drawsCast(brand, format) ? STAGE_WITH_CAST : brand.burnCaptions ? STAGE_WITH_CAPTIONS : STAGE;
+export const stageFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): Rect =>
+  drawsCast(brand, format) ? STAGE_WITH_CAST : burnsCaptions(brand, format) ? STAGE_WITH_CAPTIONS : STAGE;
 
 /** Where the cast is drawn in a video of a format, for a channel's brand, or null when that video draws none. */
 export const castLaneFor = (brand: {cast?: CastSetting}, format: VideoFormatId | undefined): Rect | null => (drawsCast(brand, format) ? CAST_LANE : null);
+
+/**
+ * Where a video of a format writes its burned-in captions, for a channel's brand, or null when it burns none: `box`
+ * is where the words go, `backing` the band the design draws under them (null: none, the words are written on the
+ * board). With the cast, in the band at the bottom of its lane (`CAST_CAPTION_BAND`); without it, in the strip under
+ * the shortened stage (`CAPTIONS`).
+ */
+export const captionsFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): {box: Rect; backing: Rect | null} | null =>
+  !burnsCaptions(brand, format) ? null : drawsCast(brand, format) ? {box: CAST_CAPTIONS, backing: CAST_CAPTION_BAND} : {box: CAPTIONS, backing: null};
+
+/** The band of burned-in captions the cast stands behind in a video of a format, or null when it has none. */
+export const castCaptionBandFor = (brand: {burnCaptions: CaptionSetting; cast?: CastSetting}, format: VideoFormatId | undefined): Rect | null =>
+  captionsFor(brand, format)?.backing ?? null;
 
 /**
  * Layout of the 1920x1080 frame of a lesson.

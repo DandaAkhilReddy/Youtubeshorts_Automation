@@ -47,5 +47,6 @@ export const blackboard: Look = {
   fills: null,
   paper: {fill: '#F2DC62', ink: '#1D2228', mark: '#1E56C0', shadowRgb: '0, 0, 0', shadow: 0.7},
   highlighter: {color: '#7A6418', strength: 0.88},
+  captionDesk: {fill: '#1F242B', opacity: 0.95, edge: 'rgba(232, 236, 241, 0.28)', radius: 30, shadowRgb: '0, 0, 0', shadow: 0.4},
   ground: {grain: 0.2, residue: '#9AA6B4', smudge: 0.04},
 };

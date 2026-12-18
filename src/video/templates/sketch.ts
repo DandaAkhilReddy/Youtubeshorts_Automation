@@ -50,6 +50,8 @@ export const sketch: Look = {
   // Yellow sticky notes and a highlighter of the same yellow, the one colour on the board that is not a marker's.
   paper: {fill: '#FFE45E', ink: '#1D2228', mark: '#1E5ED0', shadowRgb: '60, 50, 0', shadow: 1},
   highlighter: {color: '#FFE45E', strength: 0.88},
+  // The counter the cast stands behind when captions are burned in: white paper, a faint edge, a soft shadow.
+  captionDesk: {fill: '#FFFFFF', opacity: 0.96, edge: 'rgba(29, 34, 40, 0.22)', radius: 30, shadowRgb: '29, 34, 40', shadow: 0.12},
   ground: {grain: 0.22, residue: '#6F7D8A', smudge: 0.065},
   cast: CAST_LOOK,
   // Filled pictures in the spirit of a clean, colourful system-design diagram: warm yellow databases with a light

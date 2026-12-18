@@ -18,6 +18,12 @@ export type CastDesignId = (typeof CAST_DESIGN_IDS)[number];
 export type CastSetting = {design: CastDesignId};
 
 /** The look-and-feel settings that stay the same for every video of a channel. */
+/**
+ * Where a channel burns its captions in: true in every video, 'cast' only in the videos that draw its cast (the
+ * 3-minute Short and the lesson, under the doctor; the 59-second Short keeps its full stage), false in none.
+ */
+export type CaptionSetting = boolean | 'cast';
+
 export type Brand = {
   /**
    * The series label at the top of the header in the first five looks, e.g. "SYSTEM DESIGN · 59s". The `sketch`
@@ -29,8 +35,12 @@ export type Brand = {
   /** One short line on the end card. */
   endCard: string;
   accent: ColorName;
-  /** Draw word-by-word subtitles over the video. Off by default: the diagram is the content. */
-  burnCaptions: boolean;
+  /**
+   * Draw word-by-word subtitles over the video (`CaptionSetting`): true in every video, 'cast' only in the videos that
+   * draw the channel's cast (written under the doctor), false in none. Off by default: the diagram is the content.
+   * Whether a video of a format has them is `burnsCaptions` (src/core/format.ts).
+   */
+  burnCaptions: CaptionSetting;
   /** The look of the video: its background, colours, the shape of its boxes and how things move. */
   template: TemplateId;
   /** A short mark of the channel written on every video, such as its web address. Null draws none. */

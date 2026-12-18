@@ -27,6 +27,7 @@
 import type {Beat, BoardPlan, ScenePlan, Target} from '../scenes/board';
 import type {Box, Point} from '../kit/geometry';
 import {subscribeButton} from '../chrome/Subscribe';
+import {CAST_SHELF_GAP} from '../theme';
 import {mouthAt, mouthFrame, planMouth, type MouthTrack} from './lipsync';
 import {clamp, hash01, lidCurve} from './motion';
 import {spanAt, stressFrame, wordWeight} from './speech';
@@ -74,6 +75,8 @@ const ANGLE_EASE = 5;
 export const POINT_HOLD = {least: 15, preferred: 24, most: 45} as const;
 /** The box of the small subscribe when it stands in the lane as a button (its bell and button, no drawn hand), in px. */
 export const LANE_BUTTON = {w: 300, h: 96} as const;
+/** How far above the shelf the lane button's box ends, in px, when a band of captions raises it (`Geometry.shelf`). */
+const BUTTON_ON_SHELF = 4;
 /** How far past the button's near end his open hand goes after the press, in px: clear of the word it turns into. */
 const LANE_BUTTON_CLEAR = 30;
 /** The seeds every variation is hashed from: one for each character. */
@@ -161,6 +164,11 @@ export type LaneButton = {
 export type Geometry = {
   lane: {x: number; y: number; width: number; height: number};
   floor: number;
+  /**
+   * The line the plush sits on and the lane's subscribe button stands on: the floor, or, in a video with burned-in
+   * captions, just above their band (`CAST_SHELF`), which the doctor stands behind.
+   */
+  shelf: number;
   scale: {doctor: number; plush: number};
   width: {doctor: number; plush: number};
   seatX: number;
@@ -249,6 +257,7 @@ export function geometryOf(plan: BoardPlan, rig: CastRig): Geometry {
   const lane = plan.lane;
   const w = lane.width;
   const floor = lane.y + lane.height - 10;
+  const shelf = plan.band ? Math.min(floor, plan.band.y - CAST_SHELF_GAP) : floor;
   const scale = {doctor: DOCTOR_HEIGHT / rig.doctor.height, plush: PLUSH_HEIGHT / rig.plush.seated};
   const width = {doctor: rig.doctor.width * scale.doctor, plush: rig.plush.width * scale.plush};
   const seatX = lane.x + 0.18 * w;
@@ -268,6 +277,7 @@ export function geometryOf(plan: BoardPlan, rig: CastRig): Geometry {
   return {
     lane,
     floor,
+    shelf,
     scale,
     width,
     seatX,
@@ -932,7 +942,6 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     const x0 = xAt(from - 30);
     // The fingertip reaches the button's near end at his waist: a little out from his shoulder, a little down.
     const reachX = rig.doctor.tapReach !== undefined ? rig.doctor.tapReach * D : Math.abs(rig.doctor.shoulder.R.x) * D + 0.62 * armLength;
-    const tapY = g.floor - 0.45 * DOCTOR_HEIGHT;
     // The bell at the button's far end from him: its left when the button is on his left, its right when on his right.
     const bellOf = {L: 'left', R: 'right'} as const;
     const localOf = {
@@ -944,6 +953,8 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
       L: {x: localOf.L.x + localOf.L.w - 0.5 * localOf.L.h, y: localOf.L.y + 0.5 * localOf.L.h},
       R: {x: localOf.R.x + 0.5 * localOf.R.h, y: localOf.R.y + 0.5 * localOf.R.h},
     };
+    // At his waist; and with a band of captions, higher if need be, so that the whole button stands on the band.
+    const tapY = Math.min(g.floor - 0.45 * DOCTOR_HEIGHT, g.shelf - BUTTON_ON_SHELF - LANE_BUTTON.h / 2 + Math.min(nearOf.L.y, nearOf.R.y));
     const stepLength = 52;
     // Where he may stand with it on each side: the whole box clear of the plush and inside the lane.
     const plushRight = g.seatX + g.width.plush / 2 + 16;
@@ -1158,7 +1169,7 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     const hugTo = hugFrom + 46;
     const reachIn = 12;
     // His near arm round the plush's near shoulder, clear of its face; its near arm round his back.
-    const shoulderTop = {x: g.seatX + rig.plush.shoulder.R.x * g.scale.plush - 4, y: g.floor + rig.plush.shoulder.R.y * g.scale.plush - 6};
+    const shoulderTop = {x: g.seatX + rig.plush.shoulder.R.x * g.scale.plush - 4, y: g.shelf + rig.plush.shoulder.R.y * g.scale.plush - 6};
     take('doctor', 'hug', hugFrom, hugTo, 'outro');
     if (holding(hugFrom)) arms.L.push({from: hugFrom - 4, at: hugFrom, pose: REST_POSE, curve: 'sine'});
     arms.L.push({from: hugFrom, at: hugFrom + reachIn, pose: {reach: {kind: 'at', point: shoulderTop}, unroll: 1, shape: 'open'}, curve: 'sine'});
@@ -1195,7 +1206,7 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
     arms[free].push({from: finalWave, at: finalWave + 11, pose: {reach: bodyAt(86, -134), unroll: 1, shape: 'wave'}, curve: 'sine'});
     waves.push({arm: free, from: finalWave + 8, to: frames + 30});
     // Its far mitt up and out beside its head, the forearm raised and clear of its face and ear, open.
-    plushArms.L.push({from: finalWave + 2, mode: 'posed', target: {x: g.seatX + rig.plush.shoulder.L.x * g.scale.plush - 60, y: g.floor + rig.plush.shoulder.L.y * g.scale.plush - 84}, frames: 14});
+    plushArms.L.push({from: finalWave + 2, mode: 'posed', target: {x: g.seatX + rig.plush.shoulder.L.x * g.scale.plush - 60, y: g.shelf + rig.plush.shoulder.L.y * g.scale.plush - 84}, frames: 14});
     plushMoves.push({kind: 'wave', from: finalWave + 14, to: frames + 30});
     look(outro.from, last + 1, 2, {kind: 'viewer'});
     plushLooks.push({from: firstWord, to: last + 1, priority: 2, look: {kind: 'viewer'}});

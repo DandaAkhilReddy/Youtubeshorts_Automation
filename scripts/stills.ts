@@ -27,7 +27,7 @@ import {isLanguage} from '../src/core/languages';
 import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming, formatOf} from '../src/core/timing';
 import {formatIssues} from '../src/core/validate';
-import {CAST_WITH_CAPTIONS, brandFor, loadConfig} from '../src/pipeline/config';
+import {brandFor, loadConfig} from '../src/pipeline/config';
 import {checkPreviewFileOfAnyFormat, sheetTiles} from '../src/pipeline/stills';
 import {renderSheets, renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
@@ -51,10 +51,6 @@ if (castArg !== undefined && cast === undefined) {
   console.error(`Unknown cast design "${castArg}". Use one of: ${CAST_DESIGN_IDS.join(', ')}`);
   process.exit(2);
 }
-if (cast !== undefined && captions) {
-  console.error(CAST_WITH_CAPTIONS);
-  process.exit(2);
-}
 const [file, language = 'en', framesArg = '', outDir = 'out/stills'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 if (!file) {
   console.error('Usage: npx tsx scripts/stills.ts <storyboard.json> [language] [frames] [outDir] [--captions] [--template=<name>] [--cast=<design>] [--sheet]');
@@ -76,7 +72,7 @@ if (cast !== undefined && result.storyboard.schemaVersion !== 2) {
   process.exit(2);
 }
 const channel = brandFor(config, language);
-const brand = {...channel, burnCaptions: captions || channel.burnCaptions, template: template ?? channel.template, ...(cast !== undefined ? {cast: {design: cast}} : {})};
+const brand = {...channel, burnCaptions: captions ? true : channel.burnCaptions, template: template ?? channel.template, ...(cast !== undefined ? {cast: {design: cast}} : {})};
 console.log(`Template: ${brand.template}${template ? '' : ", the channel's (config/channel.json)"}`);
 // Whatever does not fit its place is worth knowing before looking at the frames, but does not stop them being drawn.
 // It is laid out on the stage these frames are drawn on, the shorter one when captions are burned in, and played at

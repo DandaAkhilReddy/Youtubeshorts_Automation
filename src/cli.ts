@@ -34,7 +34,7 @@ const parseCast = (value: string): CastDesignId => {
   return found;
 };
 /** What --cast says wherever a command takes it. */
-const CAST_HELP = `draw the channel's cast in this design, whatever the channel says: ${CAST_DESIGN_IDS.join(', ')}. A 3-minute Short only (--format short3), never with --captions; the frames go to templates/<template>-cast-<design>/`;
+const CAST_HELP = `draw the channel's cast in this design, whatever the channel says: ${CAST_DESIGN_IDS.join(', ')}. A 3-minute Short only (--format short3); with --captions, they are written on a band the cast stands behind; the frames go to templates/<template>-cast-<design>/`;
 const parseFormat = (value: string): FormatId => {
   if (!isFormatId(value)) throw new InvalidArgumentError(`Unknown format "${value}". Use one of: ${FORMAT_IDS.join(', ')}`);
   return value;

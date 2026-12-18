@@ -290,6 +290,9 @@ describe('burned-in captions', () => {
     await produce('cached');
     expect(unpublishableReason(TOPIC, 'hi', template, false)).toBeNull();
     expect(unpublishableReason(TOPIC, 'hi', template, true)).toMatch(/has no burned-in captions, and the channel burns them in now/);
+    // "cast" burns them in only where the cast is drawn: a 59-second Short has none, with or without a cast.
+    expect(unpublishableReason(TOPIC, 'hi', template, 'cast')).toBeNull();
+    expect(unpublishableReason(TOPIC, 'hi', template, 'cast', {design: 'photo'})).toBeNull();
   });
 });
 

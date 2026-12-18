@@ -426,7 +426,7 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
   const speed = Math.abs(xOf(f) - xOf(f - 1));
 
   // ---------------------------------------------------------------- the plush
-  const seat = {x: g.seatX, y: g.floor};
+  const seat = {x: g.seatX, y: g.shelf};
   const plushEyes = {x: seat.x + rig.plush.eyes.x * P, y: seat.y + rig.plush.eyes.y * P};
   const plushLookAt = (t: number): Point => {
     const own = spanLook(acting.plush.looks, t);
@@ -466,7 +466,7 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
   // Its arms: the near one in his hand at home, free in its lap when he is away; posed for a clap, a shrug, a cheer.
   const shoulderOf = (side: Side): Point => ({x: seat.x + rig.plush.shoulder[side].x * P, y: seat.y + rig.plush.shoulder[side].y * P});
   const plushArmLength = (rig.plush.arm.upper + rig.plush.arm.fore + rig.plush.arm.mitt) * P;
-  const hanging = (side: Side): Point => ({x: shoulderOf(side).x + (side === 'R' ? 0.32 : -0.32) * plushArmLength, y: g.floor - 22});
+  const hanging = (side: Side): Point => ({x: shoulderOf(side).x + (side === 'R' ? 0.32 : -0.32) * plushArmLength, y: g.shelf - 22});
   const plushArmAt = (side: Side, t: number): {point: Point; mode: PlushArmState['mode']} => {
     const keys = acting.plush.arms[side];
     const index = lastFrom(keys, t);
@@ -547,6 +547,7 @@ export function castAt(plan: BoardPlan, rig: CastRig, frame: number): CastState 
     frame: f,
     lane: g.lane,
     floor: g.floor,
+    shelf: g.shelf,
     ceiling: g.ceiling,
     order: hugging ? 'hug' : 'plush-behind',
     doctor: {

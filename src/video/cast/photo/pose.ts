@@ -48,6 +48,12 @@ export const PICTURE = {
     pivot: {x: 298.5, y: 560},
     /** The face's middle (between the eyes) and the eyes' line. */
     eyes: {x: 285, y: 300},
+    /**
+     * His face, from the brow over the blink to the chin under the widest-open mouth (mouth-aa-6), as [first row, row
+     * after the last, leftmost column, column after the rightmost]: what nothing drawn over the cast may cover, such as
+     * the band of burned-in captions (`CAST_CAPTION_BAND` in theme.ts).
+     */
+    face: [174, 440, 180, 431],
   },
   plush: {
     w: 568,
@@ -674,11 +680,13 @@ export function placePlush(state: CastState, doctor: DoctorPlacement = placeDoct
   const P = PICTURE.plush;
   const k = PLUSH_PX / P.h;
   const half = ((P.ink.x1 - P.ink.x0) * k) / 2;
-  const lane = state.lane;
+  // It keeps above the line it sits on as it keeps above the floor: on a band of captions, the lane ends as far under
+  // the band's top as it ends under the floor.
+  const lane = state.shelf === undefined || state.shelf === state.floor ? state.lane : {...state.lane, height: state.shelf + (state.lane.y + state.lane.height - state.floor) - state.lane.y};
   const prop = state.prop;
   const f = state.frame;
   const sit = (cx: number, lift: number, rot: number, s: number, squash: number): Affine => {
-    let m = translate(cx, state.floor - lift);
+    let m = translate(cx, (state.shelf ?? state.floor) - lift);
     m = mul(m, rotate(rot));
     m = mul(m, scale(k * s * (1 + 0.5 * squash), k * s * (1 - squash)));
     // The seat: the middle of its ink, its bottom row.
@@ -749,7 +757,7 @@ const nowhere = (p: Point): Box => ({cx: p.x, cy: p.y, w: 0, h: 0});
 export function reachOf(state: CastState): {doctor: Box; plush: Box} {
   const doctor = placeDoctor(state);
   const plush = placePlush(state, doctor);
-  return {doctor: doctor.ink, plush: plush ? plush.ink : nowhere({x: state.plush.at.x, y: state.floor - 1})};
+  return {doctor: doctor.ink, plush: plush ? plush.ink : nowhere({x: state.plush.at.x, y: (state.shelf ?? state.floor) - 1})};
 }
 
 /** The doctor's mouth as drawn for a state, in px of the frame: the opening of the patch that shows (none for his own closed mouth). */

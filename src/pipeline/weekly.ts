@@ -26,7 +26,7 @@ import {openStorage, signInAge} from '../storage/index';
 import {StorageError, type Storage} from '../storage/types';
 import {PersonaError, castPersona, storyboardNarrator} from '../tts/persona';
 import type {YoutubeCredentials} from '../youtube/credentials';
-import {slotCast, type Config} from './config';
+import {channelBurnsCaptions, slotCast, type Config} from './config';
 import {ensureStoryboard, produceWithFit, type MakeOptions, type Writer} from './daily';
 import {currentStoryboard, matchesStoryboard, type StoryboardVersion} from './madeFrom';
 import {outputPaths, storyboardPath} from './paths';
@@ -136,7 +136,7 @@ function toMake(slot: Slot, storyboard: StoryboardVersion | null, config: Config
   // Made already: again only when its storyboard or the channel's look (its template, burned-in captions or cast) changed since, or it has no voice, because the publish job would refuse it.
   if (storyboardChanged(slot, storyboard)) return 'remade';
   if (slot.template !== null && slot.template !== config.brand.template) return 'remade';
-  if (slot.burnCaptions !== config.brand.burnCaptions) return 'remade';
+  if (slot.burnCaptions !== channelBurnsCaptions(config)) return 'remade';
   if (slot.cast !== slotCast(config)) return 'remade';
   if (!slot.narrated && voice === 'tts') return 'remade';
   return null;
@@ -146,7 +146,7 @@ function toMake(slot: Slot, storyboard: StoryboardVersion | null, config: Config
 function remadeBecause(slot: Slot, storyboard: StoryboardVersion | null, config: Config): string {
   if (storyboardChanged(slot, storyboard)) return 'its storyboard changed since';
   if (slot.template !== null && slot.template !== config.brand.template) return "the channel's look changed since";
-  if (slot.burnCaptions !== config.brand.burnCaptions) return config.brand.burnCaptions ? 'the channel burns captions in since' : 'the channel stopped burning captions in since';
+  if (slot.burnCaptions !== channelBurnsCaptions(config)) return channelBurnsCaptions(config) ? 'the channel burns captions in since' : 'the channel stopped burning captions in since';
   if (slot.cast !== slotCast(config)) return "the channel's cast changed since";
   return 'it was made without a voice-over';
 }

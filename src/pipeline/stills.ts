@@ -23,7 +23,7 @@ import {narrationTakeKey} from '../tts/narrate';
 import {endingTempoOf, narrationEndingTempo, narrationPacing, narrationTempo, paceOf, voiceTempoOf} from '../tts/persona';
 import type {SheetTile} from '../video/Sheet';
 import {stageFor, type Rect} from '../video/theme';
-import {CAST_WITH_CAPTIONS, brandFor, spokenBrandOf, type Config} from './config';
+import {brandFor, spokenBrandOf, type Config} from './config';
 import {previewTiming} from './inspect';
 import {outputPaths} from './paths';
 import {loadStoryboard, voicedAlready} from './produce';
@@ -61,7 +61,6 @@ export type Preview = {
 export function previewOf(topicId: string, language: Language, config: Config, options: PreviewOptions): Preview {
   const format: FormatId = options.format ?? 'short59';
   if (options.cast !== undefined) {
-    if (options.captions) throw new Error(CAST_WITH_CAPTIONS);
     if (format !== 'short3') throw new Error('The cast plays in 3-minute Shorts only: preview it with --format short3.');
   }
   const brand = {
