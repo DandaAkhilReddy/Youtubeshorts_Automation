@@ -671,23 +671,55 @@ export const VISUAL_V2_TYPES = ['diagram', 'sequence', 'ring', 'log', 'agenda', 
 /**
  * How the photo behind a scene moves while the scene is on: slowly in towards its focus ("push"), slowly out from it
  * ("pull"), across from right to left or from left to right ("pan-left", "pan-right", named for the way the camera
- * turns), or not at all ("still").
+ * turns), in a little with a slight roll of the camera, as if held by hand ("drift"), or not at all ("still").
  */
-export const PHOTO_MOTIONS = ['push', 'pull', 'pan-left', 'pan-right', 'still'] as const;
+export const PHOTO_MOTIONS = ['push', 'pull', 'pan-left', 'pan-right', 'drift', 'still'] as const;
 export type PhotoMotion = (typeof PHOTO_MOTIONS)[number];
 
-/** A file of a photo: a plain file name under public/photos/<topicId>/ (letters, digits, "-", "_", "."), a JPEG, PNG or WebP. */
+/** How far a photo moves: a little ("soft"), clearly ("medium", the default) or a lot ("strong"). src/core/photo.ts says how far each is. */
+export const PHOTO_STRENGTHS = ['soft', 'medium', 'strong'] as const;
+export type PhotoStrength = (typeof PHOTO_STRENGTHS)[number];
+
+/**
+ * What moves over a photo, between it and its foreground: rain falling ("rain"), soft out-of-focus lights drifting
+ * ("lights"), the slow pulse of a screen's light ("glow"), specks of dust floating in the light ("dust"), or nothing
+ * ("none", the default).
+ */
+export const PHOTO_AMBIENTS = ['rain', 'lights', 'glow', 'dust', 'none'] as const;
+export type PhotoAmbient = (typeof PHOTO_AMBIENTS)[number];
+
+/**
+ * A file of a photo: a plain file name under public/photos/<topicId>/ (letters, digits, "-", "_", "."), a JPEG, PNG or
+ * WebP picture, or an MP4 or WebM clip (H.264 or VP9) that plays under the scene as a living photo.
+ */
 export const photoFileSchema = z
   .string()
-  .regex(/^[a-z0-9][a-z0-9_.-]{0,63}\.(jpe?g|png|webp)$/i, 'must be a file name under public/photos/<topicId>/, ending in .jpg, .jpeg, .png or .webp');
+  .regex(/^[a-z0-9][a-z0-9_.-]{0,63}\.(jpe?g|png|webp|mp4|webm)$/i, 'must be a file name under public/photos/<topicId>/, ending in .jpg, .jpeg, .png, .webp, .mp4 or .webm');
 
-/** What a photo says besides its file: where its subject is, how it moves and how far it is dimmed. */
+/** The foreground of a photo: a cut-out of its subject with the rest clear, a PNG or WebP the same size in pixels as the photo. */
+export const photoForegroundSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9_.-]{0,63}\.(png|webp)$/i, 'must be a file name under public/photos/<topicId>/, a PNG or WebP with a clear background, ending in .png or .webp');
+
+/** What a photo says besides its file: where its subject is, how it moves and how far, what it is dimmed by, what floats over it. */
 const photoLook = {
   /** The point of the photo that stays in the frame when it is cropped to fill it, and that a push or pull moves towards: 0 to 1 across and down. */
   focus: z.strictObject({x: z.number().min(0).max(1), y: z.number().min(0).max(1)}).optional(),
   motion: z.enum(PHOTO_MOTIONS).optional(),
+  /** How far it moves (`PHOTO_STRENGTHS`). */
+  strength: z.enum(PHOTO_STRENGTHS).optional(),
   /** How far the photo is darkened under the pictures drawn over it: 0 (not at all) to 0.6. */
   dim: z.number().min(0).max(0.6).optional(),
+  /**
+   * A cut-out of the photo's subject (`photoForegroundSchema`), drawn over it and moved further than it by the same
+   * motion, so that the subject stands out from what is behind it (parallax). Made for a still picture: over a clip whose
+   * subject moves it is checked with a warning (src/pipeline/photos.ts).
+   */
+  fg: photoForegroundSchema.optional(),
+  /** What floats between the photo and its foreground (`PHOTO_AMBIENTS`). */
+  ambient: z.enum(PHOTO_AMBIENTS).optional(),
+  /** A clip shorter than its scene starts again from its first frame (true) instead of holding its last (false, the default). */
+  loop: z.boolean().optional(),
 };
 
 /**

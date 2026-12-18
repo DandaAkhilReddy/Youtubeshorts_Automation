@@ -13,6 +13,7 @@
  * shape of the video: every stage is handed the length worked out for this one
  * video (`videoLengthOf`), so the picture, the sound and the gate agree on it.
  */
+import {withClipFrames} from './photos';
 import fs from 'node:fs';
 import path from 'node:path';
 import {checkMusic, mixTrack, type MixReport} from '../audio/mix';
@@ -326,7 +327,8 @@ export async function produceShort(options: ProduceOptions, stages: Partial<Prod
   // track, comes up as its voice comes back after a pause, which the voice track knows better than the alignment.
   const recorded = timing.source === 'tts' || narrated ? readWavMono(out.voice) : null;
   const pauses = timing.source === 'tts' && recorded !== null ? voicePauses(recorded) : [];
-  const resolved = resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null, pauses});
+  // A clip behind a scene is held to the length of its file: its last frame is held, or it loops (src/pipeline/photos.ts).
+  const resolved = withClipFrames(resolveStoryboard(storyboard, timing, {brand, episode: options.episode ?? null, pauses}));
   // The cast's mouth follows the voice track itself where there is one: it shuts exactly where the voice is silent.
   const voiceTrack = narrated && resolved.speech !== undefined ? recorded : null;
   const props = voiceTrack !== null ? {...resolved, speechLevels: encodeLevels(levelsOf(voiceTrack, SAMPLE_RATE, FPS))} : resolved;

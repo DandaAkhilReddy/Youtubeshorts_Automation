@@ -9,6 +9,8 @@ import type {CastLook} from './types';
  * light is warm and its shade a cool dark, laid over them thinly.
  */
 export const CAST_LOOK: CastLook = {
+  // A warm dark, as soft ground shade is: never a black pool.
+  contact: {rgb: '28, 20, 16', strength: 0.42},
   fur: {fringe: '#211B19', deep: '#4B423D', mid: '#756B63', light: '#988D83', chest: '#AFA79E', tip: '#D4CDC5'},
   skin: {
     face: '#E6BDB3',

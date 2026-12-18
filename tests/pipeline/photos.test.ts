@@ -8,7 +8,9 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import {afterAll, describe, expect, it} from 'vitest';
 import {storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
-import {photoIssues, readPhoto, topicPhotoDir} from '../../src/pipeline/photos';
+import {spawnSync} from 'node:child_process';
+import type {RenderProps} from '../../src/core/resolve';
+import {photoIssues, readClip, readPhoto, topicPhotoDir, withClipFrames} from '../../src/pipeline/photos';
 import {PATHS} from '../../src/pipeline/paths';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-photos-'));
@@ -43,6 +45,27 @@ const idat = broken.indexOf('IDAT');
 broken.fill(0x41, idat + 4, idat + 60);
 fs.writeFileSync(path.join(dir, 'broken.png'), broken);
 
+/** An RGBA PNG of this size, clear but for a grey square in the middle: a cut-out. */
+const cutout = (width: number, height: number): Buffer => {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr.set([8, 6, 0, 0, 0], 8);
+  const rows = Buffer.alloc((width * 4 + 1) * height, 0);
+  for (let y = height >> 2; y < (3 * height) >> 2; y++) for (let x = width >> 2; x < (3 * width) >> 2; x++) rows.fill(0x80, y * (width * 4 + 1) + 1 + 4 * x, y * (width * 4 + 1) + 1 + 4 * x + 4);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+};
+fs.writeFileSync(path.join(dir, 'big-fg.png'), cutout(1080, 1920));
+fs.writeFileSync(path.join(dir, 'edge-fg.png'), cutout(900, 1600));
+/** A clip made here with FFmpeg's own test picture: `seconds` long, `width` x `height`, H.264. */
+const clip = (name: string, width: number, height: number, seconds: number): void => {
+  const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=${width}x${height}:rate=30:duration=${seconds}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', path.join(dir, name)]);
+  if (made.status !== 0) throw new Error(`could not make ${name}: ${made.stderr}`);
+};
+clip('tall.mp4', 720, 1280, 2);
+clip('narrow.mp4', 480, 854, 1);
+fs.writeFileSync(path.join(dir, 'cut.mp4'), fs.readFileSync(path.join(dir, 'tall.mp4')).subarray(0, 3000));
+
 const withPhotos = (photos: Record<number, unknown>, fallback?: unknown): StoryboardV2 => {
   const board = JSON.parse(fs.readFileSync('content/shorts3/what-is-mcp.json', 'utf8')) as {scenes: Array<Record<string, unknown>>; photo?: unknown};
   for (const [index, photo] of Object.entries(photos)) board.scenes[Number(index)]!.photo = photo;
@@ -71,9 +94,9 @@ describe('the photo files of a storyboard', () => {
     expect(issues.every((issue) => issue.level === 'error')).toBe(true);
     expect(at(0)[0]!.message).toMatch(/"nope\.webp" is not in/);
     expect(at(1)[0]!.message).toMatch(/cut short/);
-    expect(at(2)[0]!.message).toMatch(/800x1400: .* enlarged 1\.48 times, more than 1\.25/);
-    // 900x1600 is 1.2 times enlarged to cover the frame: fine still, too much once a push zooms it 1.08 times more.
-    expect(at(3)[0]!.message).toMatch(/enlarged 1\.30 times/);
+    expect(at(2)[0]!.message).toMatch(/800x1400: .* enlarged 1\.54 times, more than 1\.25/);
+    // 900x1600 is 1.2 times enlarged to cover the frame: fine still, too much once a push zooms it 1.12 times more.
+    expect(at(3)[0]!.message).toMatch(/enlarged 1\.34 times/);
     expect(at(4)).toEqual([]);
   });
 
@@ -87,5 +110,72 @@ describe('the photo files of a storyboard', () => {
     const issues = photoIssues(withPhotos({2: false}, {src: 'small.png'}), dir);
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.every((issue) => issue.path === 'photo.src')).toBe(true);
+  });
+});
+
+describe('the clips of a storyboard', () => {
+  it('are read with FFprobe for their size and length, and decoded', () => {
+    expect(readClip(path.join(dir, 'tall.mp4'))).toEqual({ok: true, width: 720, height: 1280, seconds: 2, frames: 60});
+    expect(readClip(path.join(dir, 'nope.mp4'))).toEqual({ok: false, problem: 'missing'});
+    const cut = readClip(path.join(dir, 'cut.mp4'));
+    expect(cut.ok).toBe(false);
+  });
+
+  it('pass when there, decodable and at least 720 px wide; a clip shorter than its scene is a warning, not with a loop', () => {
+    const issues = photoIssues(withPhotos({0: {src: 'tall.mp4'}}), dir);
+    expect(issues.every((issue) => issue.level === 'warning')).toBe(true);
+    // The hook of the storyboard is longer than two seconds: its last frame would be held.
+    expect(issues.map((issue) => issue.message).join('\n')).toMatch(/"tall\.mp4" is 2\.0 s, shorter than the [\d.]+ s it is on from scene "[^"]+"/);
+    expect(issues.some((issue) => /enlarged 1\.68 times/.test(issue.message))).toBe(false);
+    expect(photoIssues(withPhotos({0: {src: 'tall.mp4', loop: true}}), dir).filter((issue) => /shorter than/.test(issue.message))).toEqual([]);
+  });
+
+  it('are refused when missing, cut short, or narrower than 720 px', () => {
+    const issues = photoIssues(withPhotos({0: {src: 'nope.mp4'}, 1: {src: 'cut.mp4'}, 2: {src: 'narrow.mp4'}}), dir);
+    const at = (scene: number) => issues.filter((issue) => issue.path === `scenes[${scene}].photo.src` && issue.level === 'error');
+    expect(at(0)[0]!.message).toMatch(/the clip "nope\.mp4" is not in/);
+    expect(at(1)[0]!.message).toMatch(/the clip "cut\.mp4" is/);
+    expect(at(2)[0]!.message).toMatch(/480x854: at least 720 px wide/);
+  });
+
+  it('hand their length in frames to the renderer, and leave pictures and unreadable clips as they are', () => {
+    const photo = {focus: {x: 0.5, y: 0.5}, motion: 'push' as const, strength: 'medium' as const, ambient: 'none' as const};
+    const props = {
+      scenes: [
+        {from: 0, durationInFrames: 90, photo: {...photo, src: 'tall.mp4', video: true}},
+        {from: 90, durationInFrames: 90, photo: {...photo, src: 'big.png', video: false}},
+        {from: 180, durationInFrames: 90, photo: {...photo, src: 'nope.mp4', video: true}},
+        {from: 270, durationInFrames: 90},
+      ],
+    } as unknown as RenderProps;
+    const measured = withClipFrames(props, dir);
+    expect(measured.scenes[0]!.photo!.clipFrames).toBe(60);
+    expect(measured.scenes[1]).toEqual(props.scenes[1]);
+    expect(measured.scenes[2]).toEqual(props.scenes[2]);
+    expect(measured.scenes[3]).toEqual(props.scenes[3]);
+    // A video without clips is handed back as it is.
+    const still = {scenes: [props.scenes[1], props.scenes[3]]} as unknown as RenderProps;
+    expect(withClipFrames(still, dir)).toBe(still);
+  });
+});
+
+describe('the foreground of a photo', () => {
+  it('passes when it is a clear cut-out the size of its photo', () => {
+    expect(photoIssues(withPhotos({0: {src: 'big.png', fg: 'big-fg.png'}}), dir)).toEqual([]);
+  });
+
+  it('is refused when missing, another size than its photo, or enlarged too far by its stronger move', () => {
+    const issues = photoIssues(withPhotos({0: {src: 'big.png', fg: 'gone.png'}, 1: {src: 'big.png', fg: 'edge-fg.png'}, 2: {src: 'big.png', fg: 'big-fg.png', strength: 'strong'}, 3: {src: 'edge.png', fg: 'edge-fg.png', motion: 'still'}}), dir);
+    const at = (scene: number) => issues.filter((issue) => issue.path === `scenes[${scene}].photo.fg`);
+    expect(at(0)[0]!.message).toMatch(/the foreground "gone\.png" is not in/);
+    expect(at(1)[0]!.message).toMatch(/is 900x1600 and its photo "big\.png" 1080x1920/);
+    // 1080x1920 zoomed 1.18 by a strong push, its cut-out 0.08 more: 1.26, past 1.25.
+    expect(at(2)[0]!.message).toMatch(/enlarged 1\.26 times/);
+    expect(at(3)).toEqual([]);
+  });
+
+  it('over a clip is a warning: it lines up only with a clip whose subject keeps still', () => {
+    const issues = photoIssues(withPhotos({0: {src: 'tall.mp4', fg: 'big-fg.png', loop: true}}), dir);
+    expect(issues.some((issue) => issue.level === 'warning' && /drawn over a clip/.test(issue.message))).toBe(true);
   });
 });

@@ -11,6 +11,7 @@
 import type React from 'react';
 import type {Language} from '../../core/languages';
 import type {PhotoPlacement} from '../../core/photo';
+import type {PhotoAmbient} from '../../core/storyboard';
 import type {CaptionPage, SubscribeSize} from '../../core/resolve';
 import type {Medium, NodeKind} from '../../core/storyboard';
 import type {CaseNoteLayout, CaseNoteState} from '../chrome/caseNote';
@@ -502,8 +503,23 @@ export type SubscribeProps = {
  */
 export type BackdropProps = {accent: string; frame?: {width: number; height: number}};
 
-/** One photo of `PhotoProps`: its path under public/, its focus (0 to 1), where it is placed now, how strong it is and how far it is dimmed. */
-export type PhotoLayerProps = {id: number; src: string; focus: {x: number; y: number}; placement: PhotoPlacement; opacity: number; dim: number};
+/**
+ * One photo of `PhotoProps`: its path under public/, its focus (0 to 1), where it is placed now, how strong it is and how
+ * far it is dimmed. A clip says so with `clipFrame`, the frame of it to show now (frame-locked to its shot, its last
+ * held or looped: `clipFrameAt` in src/core/photo.ts). `fg` is the cut-out of its subject and where it is placed now
+ * (further along the same motion); `ambient` is what floats between them (src/core/ambient.ts) and its own frame.
+ */
+export type PhotoLayerProps = {
+  id: number;
+  src: string;
+  focus: {x: number; y: number};
+  placement: PhotoPlacement;
+  opacity: number;
+  dim: number;
+  clipFrame?: number;
+  fg?: {src: string; placement: PhotoPlacement};
+  ambient: {kind: PhotoAmbient; frame: number};
+};
 
 /**
  * The photos behind the scenes of a 3-minute Short (src/core/photo.ts), over the ground and under everything else:

@@ -112,9 +112,11 @@ export type Look = {
    * over the top and the bottom of the frame so that the header, the strip and the footer written there stay
    * readable on any photo: as strong as `top` (0 to 1) over the header, fading out above the stage, and as strong as
    * `bottom` under the strip. `veil`, as hex, darkens (or lightens) the whole photo by `dim` (0 to 0.6) unless the
-   * storyboard says how far.
+   * storyboard says how far. `ambient` is what floats over a photo whose storyboard asks for it (src/core/ambient.ts):
+   * the colour of the rain, the lights, the screen's glow and the dust, each as "r, g, b", and `strength` (0 to 1), how
+   * strong the strongest of them is laid on.
    */
-  photo: {scrim: string; top: number; bottom: number; veil: string; dim: number};
+  photo: {scrim: string; top: number; bottom: number; veil: string; dim: number; ambient: {rain: string; light: string; glow: string; dust: string; strength: number}};
   /**
    * How the pieces of a scene drawn over a photo are set off from it: each box on a card of `card` (hex) as strong as
    * `alpha`, with corners `radius` px round and a soft shadow of `shadowRgb` ("r, g, b") as strong as `shadow`; the
@@ -329,6 +331,11 @@ export type BoardMotion = {
  * characters are the same on every board.
  */
 export type CastLook = {
+  /**
+   * The soft shadow the cast lays on what it stands on (its contact shadow), so that over a photo it stands in the
+   * picture rather than on it: its colour as "r, g, b", and how strong it is under the middle of him (0 to 1).
+   */
+  contact: {rgb: string; strength: number};
   /**
    * His long, wispy coat: the dark fringe that circles his bare face, the deep brown-grey of his crown, back and
    * shoulders, its middle, a lighter grey-brown, the light grey of his chest, belly and inner arms, and the silver

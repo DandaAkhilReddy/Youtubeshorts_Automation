@@ -1,20 +1,28 @@
 import React, {useMemo} from 'react';
 import {useCurrentFrame} from 'remotion';
-import {photoCover, photoLayersAt, photoMotionAt, photoShots, type PhotoLayer, type ScenePhoto} from '../../core/photo';
+import {clipFrameAt, photoCover, photoLayersAt, photoMotionAt, photoShots, type PhotoLayer, type ScenePhoto} from '../../core/photo';
 import {design} from '../design';
 import type {PhotoLayerProps} from '../design/types';
 import {theme} from '../theme';
 
 /** The photos on screen at `frame` as the design's `Photo` piece is handed them: each placed where its motion has it now. */
 export function photoLayerProps(layers: readonly PhotoLayer[]): PhotoLayerProps[] {
-  return layers.map((layer) => ({
-    id: layer.key,
-    src: layer.photo.src,
-    focus: layer.photo.focus,
-    placement: photoMotionAt(layer.photo.motion, layer.t, layer.photo.focus),
-    opacity: layer.opacity,
-    dim: layer.photo.dim ?? theme.photo.dim,
-  }));
+  return layers.map((layer) => {
+    const {photo} = layer;
+    const options = {strength: photo.strength};
+    return {
+      id: layer.key,
+      src: photo.src,
+      focus: photo.focus,
+      placement: photoMotionAt(photo.motion, layer.t, photo.focus, undefined, options),
+      opacity: layer.opacity,
+      dim: photo.dim ?? theme.photo.dim,
+      ...(photo.video ? {clipFrame: clipFrameAt(layer.since, photo.clipFrames, photo.loop)} : {}),
+      ...(photo.fg ? {fg: {src: photo.fg, placement: photoMotionAt(photo.motion, layer.t, photo.focus, undefined, {...options, fg: true})}} : {}),
+      // Each shot's particles start where its own frames do; a second shot of the same kind is not the first one again.
+      ambient: {kind: photo.ambient, frame: layer.since + 977 * layer.key},
+    };
+  });
 }
 
 /**

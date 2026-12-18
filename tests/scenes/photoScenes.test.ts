@@ -28,8 +28,11 @@ vi.mock('remotion', async (importOriginal) => {
     return frame < 0 || frame >= durationInFrames ? null : createElement(Frame.Provider, {value: frame}, children);
   };
   const Img = (props: Record<string, unknown>) => createElement('img', props);
+  // A clip: the frame of it the player is asked for, as the frame its timeline is at (a Freeze sets it).
+  const OffthreadVideo = (props: Record<string, unknown>) => createElement('video', {...props, 'data-clip-frame': useCurrentFrame()});
+  const Freeze = ({frame, children}: {frame: number; children?: ReactNode}): ReactNode => createElement(Frame.Provider, {value: frame}, children);
   const staticFile = (file: string): string => `/static/${file}`;
-  return {...remotion, useCurrentFrame, Sequence, Img, staticFile};
+  return {...remotion, useCurrentFrame, Sequence, Img, OffthreadVideo, Freeze, staticFile};
 });
 vi.mock('../../src/video/fonts.gen', () => ({fontsLoaded: Promise.resolve([])}));
 
@@ -46,14 +49,53 @@ const drawAt = (props: ReturnType<typeof propsOf>, frame: number): string => {
 
 describe('a scene over a photo', () => {
   const props = propsOf(demo());
-  const [hook, shop, wall, connector, pileup] = props.scenes;
+  const [hook, shop, wall, connector, pileup, usbc] = props.scenes;
 
   it('is handed its photo, and a scene without one has no key for it', () => {
-    expect(hook!.photo).toEqual({src: 'photos/photo-demo/sofa.webp', focus: {x: 0.5, y: 0.42}, motion: 'push'});
+    expect(hook!.photo).toEqual({
+      src: 'photos/photo-demo/night-gate.webp',
+      fg: 'photos/photo-demo/night-gate-fg.webp',
+      focus: {x: 0.6, y: 0.62},
+      motion: 'push',
+      strength: 'medium',
+      ambient: 'rain',
+      video: false,
+    });
     expect(shop!.photo).toEqual(hook!.photo);
     expect(wall!.photo?.motion).toBe('pan-left');
-    expect(connector!.photo?.src).toBe('photos/photo-demo/datacenter.webp');
-    expect(pileup).not.toHaveProperty('photo');
+    expect(connector!.photo).toMatchObject({src: 'photos/photo-demo/desk-night.webp', motion: 'drift', strength: 'strong', ambient: 'glow'});
+    expect(pileup!.photo).toMatchObject({src: 'photos/photo-demo/server-room.mp4', video: true, ambient: 'lights'});
+    expect(usbc).not.toHaveProperty('photo');
+  });
+
+  it('draws its cut-out over the photo and what floats between them, moved further than the photo by the same push', () => {
+    const at = hook!.from + 200;
+    const html = drawAt(props, at);
+    // Where each is drawn (React lists the pictures to preload first: past those).
+    const drawn = (what: RegExp): number => html.search(what);
+    const photo = drawn(/<img[^>]*src="\/static\/photos\/photo-demo\/night-gate\.webp"/);
+    const rain = drawn(/data-ambient="rain"/);
+    const fg = drawn(/<img[^>]*src="\/static\/photos\/photo-demo\/night-gate-fg\.webp"/);
+    expect(photo).toBeGreaterThan(-1);
+    expect(rain).toBeGreaterThan(photo);
+    expect(fg).toBeGreaterThan(rain);
+    // Both are placed with a matrix: the cut-out's scale is the larger.
+    const scales = [...html.matchAll(/transform:matrix\(([-\d.]+),/g)].map((m) => Number(m[1]));
+    expect(scales.length).toBeGreaterThanOrEqual(2);
+    expect(scales[1]!).toBeGreaterThan(scales[0]!);
+    expect(drawAt(props, at)).toBe(html);
+  });
+
+  it('plays a clip frame for frame from the start of its shot, and holds its last frame once it runs out', () => {
+    const clip = {...props, scenes: props.scenes.map((scene) => (scene.photo?.video ? {...scene, photo: {...scene.photo, clipFrames: 90}} : scene))};
+    const frameOf = (frame: number): number => Number(/<video[^>]*data-clip-frame="(\d+)"/.exec(drawAt(clip, frame))![1]);
+    expect(frameOf(pileup!.from + 5)).toBe(5);
+    expect(frameOf(pileup!.from + 89)).toBe(89);
+    expect(frameOf(pileup!.from + 150)).toBe(89);
+    const html = drawAt(clip, pileup!.from + 40);
+    expect(html).toMatch(/<video[^>]*src="\/static\/photos\/photo-demo\/server-room\.mp4"/);
+    expect(html).toMatch(/<video[^>]*muted/);
+    expect(html).toContain('data-ambient="lights"');
   });
 
   it('draws the photo under the header, the scenes and the cast, and the scene as cards with lines on halos', () => {
@@ -74,7 +116,7 @@ describe('a scene over a photo', () => {
   });
 
   it('draws no photo, card or halo on a scene of the board', () => {
-    const html = drawAt(props, pileup!.from + 80);
+    const html = drawAt(props, usbc!.from + 80);
     expect(html).not.toContain('/static/photos/');
     expect(html).not.toContain('data-overlay-card');
   });
@@ -120,6 +162,9 @@ describe('every template', () => {
         expect(share).toBeGreaterThanOrEqual(0);
         expect(share).toBeLessThanOrEqual(1);
       }
+      for (const colour of [photo.ambient.rain, photo.ambient.light, photo.ambient.glow, photo.ambient.dust]) expect(colour).toMatch(RGB);
+      expect(photo.ambient.strength).toBeGreaterThan(0);
+      expect(photo.ambient.strength).toBeLessThanOrEqual(1);
       expect(photo.dim).toBeGreaterThanOrEqual(0);
       expect(photo.dim).toBeLessThanOrEqual(0.6);
       expect(overlay.radius).toBeGreaterThan(0);

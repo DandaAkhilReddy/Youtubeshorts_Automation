@@ -30,6 +30,7 @@ export const tempoOf = (look: Look, format: FormatId | undefined): Tempo => (for
 
 /** The cast's colours of a look, copied: drawing never changes the template's own. */
 const castOf = (cast: CastLook): CastLook => ({
+  contact: {...cast.contact},
   fur: {...cast.fur},
   skin: {...cast.skin},
   hand: {...cast.hand},

@@ -10,20 +10,52 @@
  * No Node APIs: it is bundled into the browser as well as imported by the pipeline.
  */
 import {HEIGHT, WIDTH} from './constants';
-import type {AnyStoryboard, Photo, PhotoMotion} from './storyboard';
+import type {AnyStoryboard, Photo, PhotoAmbient, PhotoMotion, PhotoStrength} from './storyboard';
 
-/** A photo as a scene draws it: its path under public/, where its subject is, how it moves, and how far it is dimmed (the look's when left out). */
-export type ScenePhoto = {src: string; focus: {x: number; y: number}; motion: PhotoMotion; dim?: number};
+/**
+ * A photo as a scene draws it: its path under public/ (a picture, or a clip when `video`), where its subject is, how it
+ * moves and how far, how far it is dimmed (the look's when left out), the cut-out of its subject drawn over it (`fg`,
+ * its path under public/), what floats between them, and for a clip whether it starts again when it runs out (`loop`)
+ * and how many frames it has (`clipFrames`, when the pipeline has measured the file; src/pipeline/photos.ts).
+ */
+export type ScenePhoto = {
+  src: string;
+  focus: {x: number; y: number};
+  motion: PhotoMotion;
+  strength: PhotoStrength;
+  ambient: PhotoAmbient;
+  video: boolean;
+  dim?: number;
+  fg?: string;
+  loop?: boolean;
+  clipFrames?: number;
+};
 
 /** Where a photo's subject is when the storyboard says nothing: the middle. */
 export const DEFAULT_FOCUS = {x: 0.5, y: 0.5} as const;
 /** How a photo moves when the storyboard says nothing: slowly in. */
 export const DEFAULT_MOTION: PhotoMotion = 'push';
+/** How far a photo moves when the storyboard says nothing. */
+export const DEFAULT_STRENGTH: PhotoStrength = 'medium';
 
-/** How much larger a moving photo is drawn at its largest than the crop that just covers the frame. */
-export const PHOTO_ZOOM = 1.08;
+/**
+ * How much larger a moving photo is drawn at its largest than the crop that just covers the frame, by its strength:
+ * the most a push reaches, a pull starts from, and a pan or a drift is drawn at.
+ */
+export const STRENGTH_ZOOM: Record<PhotoStrength, number> = {soft: 1.06, medium: 1.12, strong: 1.18};
+/** The zoom of the default strength. */
+export const PHOTO_ZOOM = STRENGTH_ZOOM[DEFAULT_STRENGTH];
+/**
+ * How much more the foreground of a photo (its subject cut out, `fg`) is zoomed at its largest than the photo itself:
+ * moved further by the same motion, about the same point, it reads as nearer, and the picture as deep.
+ */
+export const FG_EXTRA = 0.08;
+/** The most a drifting photo rolls either way, in degrees: a camera held by hand, never a tilt anyone notices as one. */
+export const DRIFT_ROLL = 0.8;
 /** How much of the room the zoom gives a pan uses: a little is kept, so that rounding never shows an edge. */
 const PAN_REACH = 0.9;
+/** How far from the edges of the frame a drift zooms about, as a share of it: room for the roll at every corner. */
+const DRIFT_ORIGIN: readonly [number, number] = [0.3, 0.7];
 /** Frames over which the photo of a scene fades in over the one before it, or out to the board after it. */
 export const PHOTO_CROSSFADE = 12;
 /**
@@ -31,6 +63,15 @@ export const PHOTO_CROSSFADE = 12;
  * times its motion's zoom): beyond this it shows its pixels on a phone.
  */
 export const MAX_UPSCALE = 1.25;
+/**
+ * A clip is held to less: it is drawn moving, as video is watched, and an AI clip is 720 px wide. It has to be at least
+ * `MIN_CLIP_WIDTH` px wide, and it is reported when it is enlarged more than `MAX_CLIP_UPSCALE` times.
+ */
+export const MIN_CLIP_WIDTH = 720;
+export const MAX_CLIP_UPSCALE = 2;
+
+/** Whether a photo's file is a clip (an MP4 or WebM) rather than a picture. */
+export const isClip = (file: string): boolean => /\.(mp4|webm)$/i.test(file);
 
 /** The folder of a topic's photos under public/, and the path of one of them there (what `staticFile` is handed). */
 export const photoDir = (topicId: string): string => `photos/${topicId}`;
@@ -39,7 +80,8 @@ export const photoPath = (topicId: string, file: string): string => `${photoDir(
 /**
  * The photo behind scene `index` of a storyboard, or null for the board. A storyboard of version 1 has none. A scene
  * names its own, or `false` for none; else it has the storyboard's default when that names a file. What a scene's
- * photo does not say, the default says, else `DEFAULT_FOCUS` and `DEFAULT_MOTION`.
+ * photo does not say, the default says, else `DEFAULT_FOCUS`, `DEFAULT_MOTION`, `DEFAULT_STRENGTH` and no ambient.
+ * A scene that names its own file takes the default's foreground only if it names none: a foreground belongs to its photo.
  */
 export function scenePhotoOf(storyboard: AnyStoryboard, index: number): ScenePhoto | null {
   if (storyboard.schemaVersion !== 2) return null;
@@ -50,51 +92,121 @@ export function scenePhotoOf(storyboard: AnyStoryboard, index: number): ScenePho
   const src = own.src ?? fallback?.src;
   if (src === undefined) return null;
   const dim = own.dim ?? fallback?.dim;
+  const fg = own.fg ?? (own.src === undefined || own.src === fallback?.src ? fallback?.fg : undefined);
+  const loop = own.loop ?? fallback?.loop;
+  const video = isClip(src);
   return {
     src: photoPath(storyboard.topicId, src),
     focus: {...(own.focus ?? fallback?.focus ?? DEFAULT_FOCUS)},
     motion: own.motion ?? fallback?.motion ?? DEFAULT_MOTION,
+    strength: own.strength ?? fallback?.strength ?? DEFAULT_STRENGTH,
+    ambient: own.ambient ?? fallback?.ambient ?? 'none',
+    video,
     ...(dim !== undefined ? {dim} : {}),
+    ...(fg !== undefined ? {fg: photoPath(storyboard.topicId, fg)} : {}),
+    ...(video && loop !== undefined ? {loop} : {}),
   };
 }
 
-/** The largest a photo moving this way is drawn, relative to the crop that just covers the frame. */
-export const peakZoom = (motion: PhotoMotion): number => (motion === 'still' ? 1 : PHOTO_ZOOM);
+/** The largest a photo moving this way is drawn, relative to the crop that just covers the frame; its foreground's when `fg`. */
+export const peakZoom = (motion: PhotoMotion, strength: PhotoStrength = DEFAULT_STRENGTH, fg = false): number =>
+  motion === 'still' ? 1 : STRENGTH_ZOOM[strength] + (fg ? FG_EXTRA : 0);
 
 /**
  * How the frame-sized layer a photo is drawn in is placed `t` of the way through its time on screen (0 to 1): scaled
- * by `scale` about its focus point (`origin`, in px of the frame), then moved `dx` px across. The photo is cropped to
- * cover the layer, so the layer covering the frame is the photo covering it.
+ * by `scale` about its focus point (`origin`, in px of the frame), moved `dx`, `dy` px, then turned `roll` degrees
+ * about the middle of the frame. The photo is cropped to cover the layer, so the layer covering the frame is the photo
+ * covering it.
  */
-export type PhotoPlacement = {scale: number; dx: number; dy: number; origin: {x: number; y: number}};
+export type PhotoPlacement = {scale: number; dx: number; dy: number; origin: {x: number; y: number}; roll: number};
 
 /** Eased both ways, so that a photo starts and ends its move without a jolt. */
 const ease = (t: number): number => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-export function photoMotionAt(motion: PhotoMotion, t: number, focus: {x: number; y: number} = DEFAULT_FOCUS, frame: {width: number; height: number} = {width: WIDTH, height: HEIGHT}): PhotoPlacement {
+/**
+ * Where the photo (or with `fg`, its foreground) is `t` of the way through its time on screen. The foreground moves the
+ * same way about the same point, further: its zoom is the photo's stretched so that it peaks `FG_EXTRA` higher, its
+ * pan as much further, its roll the same. Both cover the frame at every `t` (tests/core/photo.test.ts).
+ */
+export function photoMotionAt(
+  motion: PhotoMotion,
+  t: number,
+  focus: {x: number; y: number} = DEFAULT_FOCUS,
+  frame: {width: number; height: number} = {width: WIDTH, height: HEIGHT},
+  options: {strength?: PhotoStrength; fg?: boolean} = {},
+): PhotoPlacement {
+  const strength = options.strength ?? DEFAULT_STRENGTH;
+  const peak = STRENGTH_ZOOM[strength];
+  // The foreground's zoom and pan are the photo's, stretched by this much.
+  const stretch = options.fg ? (peak - 1 + FG_EXTRA) / (peak - 1) : 1;
+  const zoom = (s: number): number => 1 + (s - 1) * stretch;
   const origin = {x: focus.x * frame.width, y: focus.y * frame.height};
   const k = ease(t);
   switch (motion) {
     case 'still':
-      return {scale: 1, dx: 0, dy: 0, origin};
+      return {scale: 1, dx: 0, dy: 0, origin, roll: 0};
     case 'push':
-      return {scale: 1 + (PHOTO_ZOOM - 1) * k, dx: 0, dy: 0, origin};
+      return {scale: zoom(1 + (peak - 1) * k), dx: 0, dy: 0, origin, roll: 0};
     case 'pull':
-      return {scale: PHOTO_ZOOM - (PHOTO_ZOOM - 1) * k, dx: 0, dy: 0, origin};
+      return {scale: zoom(peak - (peak - 1) * k), dx: 0, dy: 0, origin, roll: 0};
     case 'pan-left':
     case 'pan-right': {
       // Scaled about its focus, the layer reaches (s - 1) * origin.x past the left edge of the frame and
       // (s - 1) * (width - origin.x) past the right: it may slide that far either way and still cover it.
-      const left = (PHOTO_ZOOM - 1) * origin.x * PAN_REACH;
-      const right = (PHOTO_ZOOM - 1) * (frame.width - origin.x) * PAN_REACH;
+      const s = zoom(peak);
+      const left = (s - 1) * origin.x * PAN_REACH;
+      const right = (s - 1) * (frame.width - origin.x) * PAN_REACH;
       // The camera turning left shows more of the left of the photo: the photo slides right, and the other way round.
       const dx = motion === 'pan-left' ? -right + (left + right) * k : left - (left + right) * k;
-      return {scale: PHOTO_ZOOM, dx, dy: 0, origin};
+      return {scale: s, dx, dy: 0, origin, roll: 0};
+    }
+    case 'drift': {
+      // In from a little over half the zoom to all of it, about a point kept off the edges, turning slowly from one
+      // side to the other: the roll is held to what the zoom has room for at its smallest, so no corner ever shows.
+      const least = 1 + (peak - 1) * 0.55;
+      const s = 1 + (peak - 1) * (0.55 + 0.45 * k);
+      const roll = Math.min(DRIFT_ROLL, ((0.25 * (least - 1)) * 180) / Math.PI) * (2 * k - 1);
+      const kept = {x: clamp(origin.x, DRIFT_ORIGIN[0] * frame.width, DRIFT_ORIGIN[1] * frame.width), y: clamp(origin.y, DRIFT_ORIGIN[0] * frame.height, DRIFT_ORIGIN[1] * frame.height)};
+      return {scale: zoom(s), dx: 0, dy: 0, origin: kept, roll: Number(roll.toFixed(6))};
     }
   }
 }
 
-/** Where the layer of a photo placed like this lies in the frame, in px: what has to cover the frame. */
+/** A 2D affine matrix as CSS writes it (`matrix(a, b, c, d, e, f)`, about the layer's top left corner): x' = a x + c y + e, y' = b x + d y + f. */
+export type PhotoMatrix = [a: number, b: number, c: number, d: number, e: number, f: number];
+
+/** The matrix that takes a point of the frame-sized layer to where it is drawn in the frame. */
+export function placementMatrix(placement: PhotoPlacement, frame: {width: number; height: number} = {width: WIDTH, height: HEIGHT}): PhotoMatrix {
+  const {scale: s, dx, dy, origin: o, roll} = placement;
+  const r = (roll * Math.PI) / 180;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  const cx = frame.width / 2;
+  const cy = frame.height / 2;
+  // Scaled about o and moved: o (1 - s) + d + s p; then turned about the middle c: c + R (that - c).
+  const tx = o.x * (1 - s) + dx - cx;
+  const ty = o.y * (1 - s) + dy - cy;
+  return [s * cos, s * sin, -s * sin, s * cos, cx + cos * tx - sin * ty, cy + sin * tx + cos * ty];
+}
+
+/**
+ * How far inside the layer placed like this the frame's corners lie, in px of the layer: the least distance from any
+ * of them to the layer's edge (below 0: an edge of the photo shows). What every motion is held to.
+ */
+export function coverMargin(placement: PhotoPlacement, frame: {width: number; height: number} = {width: WIDTH, height: HEIGHT}): number {
+  const [a, b, c, d, e, f] = placementMatrix(placement, frame);
+  const det = a * d - b * c;
+  let least = Infinity;
+  for (const [x, y] of [[0, 0], [frame.width, 0], [0, frame.height], [frame.width, frame.height]] as const) {
+    const u = (d * (x - e) - c * (y - f)) / det;
+    const v = (-b * (x - e) + a * (y - f)) / det;
+    least = Math.min(least, u, v, frame.width - u, frame.height - v);
+  }
+  return least;
+}
+
+/** Where the layer of a photo placed like this lies in the frame, in px, before its roll (`coverMargin` counts that too). */
 export function placedRect(placement: PhotoPlacement, frame: {width: number; height: number} = {width: WIDTH, height: HEIGHT}): {left: number; top: number; right: number; bottom: number} {
   const {scale, dx, dy, origin} = placement;
   return {
@@ -109,7 +221,15 @@ export function placedRect(placement: PhotoPlacement, frame: {width: number; hei
 export type PhotoShot = {photo: ScenePhoto; from: number; to: number};
 
 const samePhoto = (a: ScenePhoto, b: ScenePhoto): boolean =>
-  a.src === b.src && a.motion === b.motion && a.focus.x === b.focus.x && a.focus.y === b.focus.y && a.dim === b.dim;
+  a.src === b.src &&
+  a.motion === b.motion &&
+  a.strength === b.strength &&
+  a.focus.x === b.focus.x &&
+  a.focus.y === b.focus.y &&
+  a.dim === b.dim &&
+  a.fg === b.fg &&
+  a.ambient === b.ambient &&
+  a.loop === b.loop;
 
 /**
  * The shots of a video's scenes: consecutive scenes with the same photo are one shot, which goes on moving across
@@ -127,8 +247,11 @@ export function photoShots(scenes: ReadonlyArray<{from: number; durationInFrames
   return shots;
 }
 
-/** A photo on screen at a frame: how strong it is (0 to 1) and how far through its move (0 to 1). Later ones are drawn over earlier ones. */
-export type PhotoLayer = {photo: ScenePhoto; opacity: number; t: number; key: number};
+/**
+ * A photo on screen at a frame: how strong it is (0 to 1), how far through its move (0 to 1), and how many frames
+ * since its shot started (`since`: the frame of a clip it shows is counted from it). Later ones are drawn over earlier ones.
+ */
+export type PhotoLayer = {photo: ScenePhoto; opacity: number; t: number; since: number; key: number};
 
 /**
  * The photos on screen at `frame`, bottom first. A shot fades in over its first `PHOTO_CROSSFADE` frames, over the
@@ -147,7 +270,7 @@ export function photoLayersAt(shots: readonly PhotoShot[], frame: number, crossf
     const out = frame < shot.to || followed ? 1 : Math.max(0, 1 - (frame - shot.to + 1) / crossfade);
     const opacity = Math.min(into, out);
     if (opacity <= 0) return;
-    layers.push({photo: shot.photo, opacity: Number(opacity.toFixed(4)), t: (frame - shot.from) / Math.max(1, end - 1 - shot.from), key: index});
+    layers.push({photo: shot.photo, opacity: Number(opacity.toFixed(4)), t: (frame - shot.from) / Math.max(1, end - 1 - shot.from), since: frame - shot.from, key: index});
   });
   return layers;
 }
@@ -258,5 +381,22 @@ export function photoFileInfo(bytes: Uint8Array): PhotoFileInfo {
  * How much a photo `width` x `height` px is enlarged at the largest it is drawn: cropped to cover the frame, then
  * zoomed as far as its motion takes it. Over `MAX_UPSCALE` it is too small.
  */
-export const photoUpscale = (width: number, height: number, motion: PhotoMotion, frame: {width: number; height: number} = {width: WIDTH, height: HEIGHT}): number =>
-  Math.max(frame.width / width, frame.height / height) * peakZoom(motion);
+export const photoUpscale = (
+  width: number,
+  height: number,
+  motion: PhotoMotion,
+  frame: {width: number; height: number} = {width: WIDTH, height: HEIGHT},
+  strength: PhotoStrength = DEFAULT_STRENGTH,
+  fg = false,
+): number => Math.max(frame.width / width, frame.height / height) * peakZoom(motion, strength, fg);
+
+/**
+ * The frame of a clip shown `since` frames into its shot: frame for frame from its first, then its last held for as
+ * long as the shot goes on (or, with `loop`, from its first again). Without its length (`clipFrames` unknown, as in a
+ * preview nothing measured) it is the frame the shot has reached, and the player holds the clip's last.
+ */
+export function clipFrameAt(since: number, clipFrames: number | undefined, loop = false): number {
+  const at = Math.max(0, Math.floor(since));
+  if (clipFrames === undefined || clipFrames <= 0) return at;
+  return loop ? at % clipFrames : Math.min(at, clipFrames - 1);
+}

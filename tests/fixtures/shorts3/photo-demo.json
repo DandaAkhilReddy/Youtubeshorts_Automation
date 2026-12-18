@@ -173,12 +173,14 @@
         "en": "[curious] Can an AI that only {writes}writes words find a {order}real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how."
       },
       "photo": {
-        "src": "sofa.webp",
+        "src": "night-gate.webp",
+        "fg": "night-gate-fg.webp",
         "focus": {
-          "x": 0.5,
-          "y": 0.42
+          "x": 0.6,
+          "y": 0.62
         },
-        "motion": "push"
+        "motion": "push",
+        "ambient": "rain"
       }
     },
     {
@@ -326,12 +328,14 @@
         "en": "{say}Say you run an {online}online shop. A {customer}customer asks: {where}where is order number {fortytwo}forty two?"
       },
       "photo": {
-        "src": "sofa.webp",
+        "src": "night-gate.webp",
+        "fg": "night-gate-fg.webp",
         "focus": {
-          "x": 0.5,
-          "y": 0.42
+          "x": 0.6,
+          "y": 0.62
         },
-        "motion": "push"
+        "motion": "push",
+        "ambient": "rain"
       }
     },
     {
@@ -483,7 +487,8 @@
           "x": 0.5,
           "y": 0.5
         },
-        "motion": "pan-left"
+        "motion": "pan-left",
+        "ambient": "dust"
       }
     },
     {
@@ -697,12 +702,15 @@
         "en": "{so}So someone writes {custom}custom code: a {link}link just for {app}this app and {thisdb}this database. {works}It works, but your {files}files {need}need one too, and so does your {shop}shop's code on {github}GitHub."
       },
       "photo": {
-        "src": "datacenter.webp",
+        "src": "desk-night.webp",
+        "fg": "desk-night-fg.webp",
         "focus": {
-          "x": 0.5,
-          "y": 0.45
+          "x": 0.64,
+          "y": 0.7
         },
-        "motion": "push"
+        "motion": "drift",
+        "strength": "strong",
+        "ambient": "glow"
       }
     },
     {
@@ -944,6 +952,16 @@
       },
       "narration": {
         "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. [serious] {move}Move your orders to a {newdb}new database, and {both}both apps need new links."
+      },
+      "photo": {
+        "src": "server-room.mp4",
+        "focus": {
+          "x": 0.5,
+          "y": 0.45
+        },
+        "motion": "push",
+        "strength": "soft",
+        "ambient": "lights"
       }
     },
     {

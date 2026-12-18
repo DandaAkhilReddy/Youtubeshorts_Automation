@@ -28,6 +28,7 @@ import {resolveStoryboard} from '../src/core/resolve';
 import {estimateTiming, formatOf} from '../src/core/timing';
 import {formatIssues} from '../src/core/validate';
 import {brandFor, loadConfig} from '../src/pipeline/config';
+import {withClipFrames} from '../src/pipeline/photos';
 import {checkPreviewFileOfAnyFormat, sheetTiles} from '../src/pipeline/stills';
 import {renderSheets, renderStills} from '../src/render/render';
 import {lintStoryboard} from '../src/video/lint';
@@ -79,7 +80,8 @@ console.log(`Template: ${brand.template}${template ? '' : ", the channel's (conf
 // the tempo they are drawn at.
 const layoutIssues = lintStoryboard(result.storyboard, {stage: stageFor(brand, formatOf(result.storyboard).id), pace: pacingOf(config), tempo: tempoOf(TEMPLATES[brand.template], formatOf(result.storyboard).id)});
 if (layoutIssues.length > 0) console.log(formatIssues(layoutIssues));
-const props = resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language, narrationPacing(config, result.storyboard, language)), {brand, episode: 1});
+// A clip behind a scene is held to its file's length (src/pipeline/photos.ts).
+const props = withClipFrames(resolveStoryboard(result.storyboard, estimateTiming(result.storyboard, language, narrationPacing(config, result.storyboard, language)), {brand, episode: 1}));
 for (const scene of props.scenes) {
   const steps = scene.visual.type === 'sequence' ? scene.visual.messages : scene.visual.steps;
   console.log(`${scene.id} (${scene.visual.type}): frames ${scene.from}-${scene.from + scene.durationInFrames - 1}, steps at ${steps.map((s) => scene.from + s.frame).join(', ') || 'none'}`);
