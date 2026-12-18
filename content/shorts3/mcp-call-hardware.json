@@ -1292,6 +1292,12 @@
             "label": "mix a into math"
           },
           {
+            "at": "mixes",
+            "from": "dc",
+            "to": "dc",
+            "label": "mix b into math"
+          },
+          {
             "at": "swap",
             "from": "phone",
             "to": "dc",

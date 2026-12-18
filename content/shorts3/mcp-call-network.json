@@ -614,7 +614,7 @@
         ]
       },
       "narration": {
-        "en": "[calm] Okay, {clock}start the clock. Your words {fly}fly by radio to {wifi}Wi-Fi, or a {tower}five G tower nearby."
+        "en": "[calm] Okay, {clock}start the clock. Your words {fly}fly by radio to {wifi}Wi-Fi, or a nearby {tower}five G tower."
       },
       "photo": {
         "src": "v2-C-bg.webp",
@@ -2938,7 +2938,7 @@
   "youtube": {
     "en": {
       "title": "Can one sentence cross the internet twice and book your cab? | Where the seconds go",
-      "description": "You say: book my cab home. A few seconds later your cab is booked. Start the clock and follow your words by radio to Wi-Fi or a 4G or 5G tower, through your ISP and glass fibre to the AI's data center, where the model writes one short request, then across the internet again to the cab app's MCP server, and back. See where the seconds really go, why a lost reply could book two cabs, and how one server becomes many on a rainy Friday night.\n\nApp names are everyday examples; this video does not say any of them uses MCP.\n\nNext: inside the hardware.",
+      "description": "You say: book my cab home. A few seconds later your cab is booked. Start the clock and follow your words by radio to Wi-Fi or a 4G or 5G tower, through your ISP and glass fiber to the AI's data center, where the model writes one short request, then across the internet again to the cab app's MCP server, and back. See where the seconds really go, why a lost reply could book two cabs, and how one server becomes many on a rainy Friday night.\n\nApp names are everyday examples; this video does not say any of them uses MCP.\n\nNext: inside the hardware.",
       "tags": [
         "MCP",
         "Model Context Protocol",
