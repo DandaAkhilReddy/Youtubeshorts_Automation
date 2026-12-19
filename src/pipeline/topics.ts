@@ -52,6 +52,12 @@ export const lessonSchema = z.strictObject({
   title: z.string().min(1).max(60),
   /** The day's three topics, in the order they are taught. Each is the file name of its storyboard in content/shorts3. */
   topics: z.array(z.string().regex(TOPIC_ID)).length(3),
+  /** The plan of the day, for whoever writes its storyboards: the concept, in one line. Read by nothing else. */
+  concept: z.string().min(1).max(300).optional(),
+  /** Where daily users meet the concept, in one line: an everyday app the day's videos start from. Read by nothing else. */
+  story: z.string().min(1).max(300).optional(),
+  /** The working title of each of `topics`, in the same order, and what that video shows. Read by nothing else. */
+  videos: z.array(z.strictObject({title: z.string().min(1).max(60), shows: z.string().min(1).max(300)})).length(3).optional(),
   /**
    * The YouTube text of the day's long video (`yts lesson`), per language, as a storyboard has its own. Without it, a
    * title, a description, tags and hashtags are made from the lesson's title and its chapters' Shorts. The chapter

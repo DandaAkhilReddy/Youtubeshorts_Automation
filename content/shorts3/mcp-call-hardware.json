@@ -158,7 +158,8 @@
         "build": true
       },
       "narration": {
-        "en": "[curious] Can your words turn into {radio}radio waves, {then}then light, then {math}math in a chip? [pause] {want}Want to know how? {heres}Here's how."
+        "en": "[curious] Can your words turn into {radio}radio waves, {then}then light, then {math}math in a chip? [pause] {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] మీ మాటలు {radio}radio waves గా, {then}తర్వాత light గా, తర్వాత chip లో {math}math గా మారగలవా? [pause] {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
       }
     },
     {
@@ -311,7 +312,8 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you run an {online}online shop. {a}A customer {wants}wants order number {forty}forty two. {you}You ask the {ai}AI chat app on your phone."
+        "en": "{say}Say you run an {online}online shop. {a}A customer {wants}wants order number {forty}forty two. {you}You ask the {ai}AI chat app on your phone.",
+        "te": "{say}మీకు {online}online shop ఉంది అనుకోండి. {a}Customer కి {wants}order {forty}forty two కావాలి. {you}phone లో {ai}AI chat app ని అడుగుతారు."
       }
     },
     {
@@ -436,7 +438,8 @@
         ]
       },
       "narration": {
-        "en": "{but}But the AI lives {far}far away, {in}in a data center: {a}a building full of computers."
+        "en": "{but}But the AI lives {far}far away, {in}in a data center: {a}a building full of computers.",
+        "te": "{but}కానీ AI {far}దూరంగా, {in}ఒక data center లో ఉంటుంది: {a}computers నిండిన building."
       }
     },
     {
@@ -592,7 +595,8 @@
         ]
       },
       "narration": {
-        "en": "{tap}Tap send. {your}Your phone keeps {each}each letter {as}as a number, in {ones}ones and zeros: {bits}bits."
+        "en": "{tap}Tap send. {your}Your phone keeps {each}each letter {as}as a number, in {ones}ones and zeros: {bits}bits.",
+        "te": "{tap}Send నొక్కండి. {your}Phone {each}ప్రతి అక్షరాన్ని {as}number గా మారుస్తుంది, {ones}ones and zeros: {bits}bits."
       }
     },
     {
@@ -800,7 +804,8 @@
         ]
       },
       "narration": {
-        "en": "{a}A radio chip {shapes}shapes radio waves {to}to carry those bits. {alittle}A little taller, {later}a little later: {each}each change spells out {afew}a few bits {on}on the waves. {anearby}A nearby cell tower {catches}catches them and {turns}turns them back into bits."
+        "en": "{a}A radio chip {shapes}shapes radio waves {to}to carry those bits. {alittle}A little taller, {later}a little later: {each}each change spells out {afew}a few bits {on}on the waves. {anearby}A nearby cell tower {catches}catches them and {turns}turns them back into bits.",
+        "te": "{a}Radio chip {shapes}waves ని shape చేస్తుంది, {to}bits మోయడానికి. {alittle}కొంచెం ఎత్తు, {later}కొంచెం late: {each}ప్రతి మార్పు {afew}కొన్ని bits {on}waves పై చెప్తుంది. {anearby}దగ్గరి cell tower {catches}పట్టుకుని {turns}bits గా మారుస్తుంది."
       }
     },
     {
@@ -976,7 +981,8 @@
         ]
       },
       "narration": {
-        "en": "{soon}A laser {flashes}flashes them down {hairthin}hair-thin glass fiber. {even}Even in glass, {light}light covers {two}two hundred kilometers in {a}a thousandth of a second."
+        "en": "{soon}A laser {flashes}flashes them down {hairthin}hair-thin glass fiber. {even}Even in glass, {light}light covers {two}two hundred kilometers in {a}a thousandth of a second.",
+        "te": "{soon}Laser {flashes}flash చేస్తుంది, {hairthin}వెంట్రుకంత glass fiber లో. {even}Glass లోనూ {light}light {two}రెండు వందల kilometers {a}ఒక millisecond లో వెళ్తుంది."
       }
     },
     {
@@ -1125,7 +1131,8 @@
         ]
       },
       "narration": {
-        "en": "{routers}Routers read {where}where they're going and {pass}pass them on. [excited] {faster}Faster than a blink, {they}they reach {the}the data center."
+        "en": "{routers}Routers read {where}where they're going and {pass}pass them on. [excited] {faster}Faster than a blink, {they}they reach {the}the data center.",
+        "te": "{routers}Routers {where}address చదివి {pass}పంపుతాయి. [excited] {faster}రెప్పపాటు లోపే, {they}అవి {the}data center కి చేరతాయి."
       }
     },
     {
@@ -1222,7 +1229,8 @@
         "build": true
       },
       "narration": {
-        "en": "{if}If this is helping, {tap}tap subscribe."
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
       }
     },
     {
@@ -1362,7 +1370,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {but}But radio waves {spread}spread out, and {anyone}anyone nearby {can}can catch them. {so}So why can't they {read}read your question?"
+        "en": "[curious] {but}But radio waves {spread}spread out, and {anyone}anyone nearby {can}can catch them. {so}So why can't they {read}read your question?",
+        "te": "[curious] {but}కానీ radio waves {spread}వ్యాపిస్తాయి, {anyone}దగ్గర ఎవరైనా {can}పట్టుకోవచ్చు. {so}మరి మీ question ఎందుకు {read}చదవలేరు?"
       }
     },
     {
@@ -1559,7 +1568,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] {your}Your phone locked it {before}before it left. {thats}That's encryption: {scrambled}scrambled nonsense {only}only the right key {undoes}undoes. {theaddress}The address stays {outside}outside the lock, so {routers}routers can {deliver}deliver it."
+        "en": "[calm] {your}Your phone locked it {before}before it left. {thats}That's encryption: {scrambled}scrambled nonsense {only}only the right key {undoes}undoes. {theaddress}The address stays {outside}outside the lock, so {routers}routers can {deliver}deliver it.",
+        "te": "[calm] {your}మీ phone దాన్ని {before}పంపే ముందే lock చేసింది. {thats}అదే encryption: {scrambled}గజిబిజి, {only}సరైన key తోనే {undoes}విప్పగలం. {theaddress}Address {outside}lock బయటే, {routers}అందుకే routers {deliver}deliver చేయగలవు."
       }
     },
     {
@@ -1647,7 +1657,8 @@
         ]
       },
       "narration": {
-        "en": "[excited] {heres}Here's the part most people miss: {the}the key never travels. {each}Each side mixes {a}a secret number into some math, and {they}they swap only the {results}results. {both}Both get the {same}same key, but {no}no listener can."
+        "en": "[excited] {heres}Here's the part most people miss: {the}the key never travels. {each}Each side mixes {a}a secret number into some math, and {they}they swap only the {results}results. {both}Both get the {same}same key, but {no}no listener can.",
+        "te": "[excited] {heres}చాలా మంది miss అయ్యేది: {the}key అసలు travel చేయదు. {each}ప్రతి side {a}secret number ని math లో కలిపి, {they}అవి {results}results మాత్రమే మార్చుకుంటాయి. {both}రెండింటికీ {same}ఒకే key, కానీ {no}వినేవాళ్ళకి రాదు."
       }
     },
     {
@@ -1860,7 +1871,8 @@
         ]
       },
       "narration": {
-        "en": "[serious] {but}But is that the real data center? {it}It shows a certificate: an ID {signed}signed by someone {your}your phone {trusts}trusts. {anyone}Anyone can copy a certificate, though. {so}So the real data center {signs}signs a fresh note, {with}with a key {no}no copy has."
+        "en": "[serious] {but}But is that the real data center? {it}It shows a certificate: an ID {signed}signed by someone {your}your phone {trusts}trusts. {anyone}Anyone can copy a certificate, though. {so}So the real data center {signs}signs a fresh note, {with}with a key {no}no copy has.",
+        "te": "[serious] {but}కానీ అది అసలు data center అదేనా? {it}Certificate చూపిస్తుంది: {signed}sign చేసిన ID, {your}phone {trusts}నమ్మే వాళ్ళది. {anyone}దాన్ని ఎవరైనా copy చేయొచ్చు. {so}అందుకే అసలుది {signs}fresh note sign చేస్తుంది, {with}copy కి {no}లేని key తో."
       }
     },
     {
@@ -2016,7 +2028,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] {inside}Inside, {a}a CPU, {the}the chip that runs programs, {unlocks}unlocks your question. {builtin}Built-in instructions {for}for locks do it {in}in millionths {of}of a second."
+        "en": "[calm] {inside}Inside, {a}a CPU, {the}the chip that runs programs, {unlocks}unlocks your question. {builtin}Built-in instructions {for}for locks do it {in}in millionths {of}of a second.",
+        "te": "[calm] {inside}లోపల {a}CPU, {the}programs run చేసే chip, {unlocks}question ని unlock చేస్తుంది. {builtin}Built-in instructions {for}locks కోసమే, {in}microseconds {of}లో చేస్తాయి."
       }
     },
     {
@@ -2179,7 +2192,8 @@
         ]
       },
       "narration": {
-        "en": "{now}Now the math: {the}the AI turns your words {into}into its own numbers. {chips}Chips like GPUs, {full}full of tiny calculators, {multiply}multiply them. {billionsx}Billions of multiplications {pickx}pick each next word. {thex}The AI writes a request: {findx}find order, {fortyx}forty two."
+        "en": "{now}Now the math: {the}the AI turns your words {into}into its own numbers. {chips}Chips like GPUs, {full}full of tiny calculators, {multiply}multiply them. {billionsx}Billions of multiplications {pickx}pick each next word. {thex}The AI writes a request: {findx}find order, {fortyx}forty two.",
+        "te": "{now}ఇక math: {the}AI మీ మాటలని {into}numbers చేస్తుంది. {chips}GPU chips, {full}చిన్న calculators తో నిండినవి, {multiply}multiply చేస్తాయి. {billionsx}వందల కోట్ల multiplications {pickx}ప్రతి next word ఎంచుకుంటాయి. {thex}AI request రాస్తుంది: {findx}find order, {fortyx}forty two."
       }
     },
     {
@@ -2388,7 +2402,8 @@
         ]
       },
       "narration": {
-        "en": "{from}From there, {your}your app sends it, {locked}locked, to {yourshops}your shop's MCP server. {its}Its CPU {unlocks}unlocks it and {runs}runs find order. {they}The database {findsy}finds order forty two {kepty}on a storage drive."
+        "en": "{from}From there, {your}your app sends it, {locked}locked, to {yourshops}your shop's MCP server. {its}Its CPU {unlocks}unlocks it and {runs}runs find order. {they}The database {findsy}finds order forty two {kepty}on a storage drive.",
+        "te": "{from}అక్కడ్నుంచి {your}మీ app {locked}lock చేసి {yourshops}మీ shop MCP server కి పంపుతుంది. {its}దాని CPU {unlocks}unlock చేసి {runs}find order run చేస్తుంది. {they}Database {findsy}order forty two {kepty}storage drive లో కనుక్కుంటుంది."
       }
     },
     {
@@ -2589,7 +2604,8 @@
         ]
       },
       "narration": {
-        "en": "{the}The answer comes back, {locked}locked. {theai}The AI writes your reply. It {races}races home {as}as light, {then}then radio."
+        "en": "{the}The answer comes back, {locked}locked. {theai}The AI writes your reply. It {races}races home {as}as light, {then}then radio.",
+        "te": "{the}Answer {locked}lock అయ్యే వస్తుంది. {theai}AI reply రాస్తుంది. {races}మీకు దూసుకొస్తుంది, {as}light గా, {then}తర్వాత radio గా."
       }
     },
     {
@@ -2748,7 +2764,7 @@
             "do": "count",
             "id": "watch",
             "from": 1.97,
-            "to": 2.0,
+            "to": 2,
             "decimals": 2,
             "unit": " s",
             "color": "amber",
@@ -2779,7 +2795,8 @@
         ]
       },
       "narration": {
-        "en": "{your}Your phone unlocks it: {order}order forty two {shipped}shipped yesterday. [thoughtful] {about}About two seconds, {mostly}mostly chips doing math."
+        "en": "{your}Your phone unlocks it: {order}order forty two {shipped}shipped yesterday. [thoughtful] {about}About two seconds, {mostly}mostly chips doing math.",
+        "te": "{your}Phone unlock చేస్తుంది: {order}order forty two {shipped}నిన్నే ship అయింది. [thoughtful] {about}దాదాపు రెండు seconds, {mostly}ఎక్కువగా chips చేసే math."
       }
     },
     {
@@ -2883,7 +2900,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {so}So how did {your}your words turn into {radio}radio waves, {then}then light, {thenmath}then math?"
+        "en": "[curious] {so}So how did {your}your words turn into {radio}radio waves, {then}then light, {thenmath}then math?",
+        "te": "[curious] {so}మరి {your}మీ మాటలు {radio}radio waves గా, {then}light గా, {thenmath}math గా ఎలా మారాయి?"
       }
     },
     {
@@ -3008,7 +3026,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] {your}Your phone locked {yourwords}your words with {a}a key that never travels. {radio}Radio and light carried them {in}in a blink. {chips}Chips did the math, and {the}the math took the time."
+        "en": "[calm] {your}Your phone locked {yourwords}your words with {a}a key that never travels. {radio}Radio and light carried them {in}in a blink. {chips}Chips did the math, and {the}the math took the time.",
+        "te": "[calm] {your}మీ phone {yourwords}మాటలని lock చేసింది, {a}travel చేయని key తో. {radio}Radio, light {in}రెప్పపాటులో మోశాయి. {chips}Chips math చేశాయి, {the}time అంతా ఆ math దే."
       }
     },
     {
@@ -3088,7 +3107,8 @@
         "build": true
       },
       "narration": {
-        "en": "[thoughtful] {your}Your AI only wrote {find}find order, forty two. [pause] {so}So who wrote {the}the rest? [long pause]"
+        "en": "[thoughtful] {your}Your AI only wrote {find}find order, forty two. [pause] {so}So who wrote {the}the rest? [long pause]",
+        "te": "[thoughtful] {your}మీ AI రాసింది కేవలం {find}find order, forty two. [pause] {so}మరి {the}మిగతాదంతా ఎవరు రాశారు? [long pause]"
       }
     },
     {
@@ -3143,7 +3163,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside an MCP message. [warmly] Subscribe to Doctor Punch so you don't miss it."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside an MCP message. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఒక MCP message లోపల. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
       }
     }
   ],
@@ -3170,6 +3191,32 @@
         "#mcp",
         "#aiagents",
         "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "మీ మాటలు radio waves, light, chip లో math గా మారతాయా? | Hardware లోపల, 3 నిమిషాల్లో",
+      "description": "మీ మాటలు radio waves గా, తర్వాత light గా, తర్వాత chip లో math గా మారగలవా? \"order 42 ఎక్కడ?\" అనే ఒక్క question ని follow చేద్దాం: మీ phone లోని radio chip నుంచి cell tower కి, వెంట్రుక అంత సన్నని glass fiber లో ఒక millisecond కి దాదాపు 200 kilometers వేగంతో, routers దాటి data center లోకి, మళ్ళీ వెనక్కి. దారిలో: బయలుదేరే ముందే మీ phone దాన్ని ఎలా lock చేస్తుంది, key ఎందుకు అసలు travel చేయదు, certificate, secret key కలిసి ఎవరు ఎవరో ఎలా prove చేస్తాయి, AI answer లో ప్రతి word కి వందల కోట్ల multiplications ఎందుకు కావాలి.\n\nరోజుకి ఒక concept, animated whiteboard తో.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "how the internet works",
+        "cell tower",
+        "fiber optics",
+        "encryption explained",
+        "encryption Telugu",
+        "TLS",
+        "HTTPS",
+        "data center",
+        "CPU vs GPU",
+        "AI hardware",
+        "how AI works",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
       ]
     }
   }

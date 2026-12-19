@@ -257,7 +257,15 @@ describe('the lessons of the 3-minute series', () => {
     expect(lessonsSchema.safeParse({about: 'One concept a day.', ...lessons}).success).toBe(true);
     expect(lessonsSchema.safeParse({about: 3, ...lessons}).success).toBe(false);
     const day = lessons.lessons[0]!;
+    // A day may carry its plan: the concept, the everyday story, and a working title and a line for each of its videos.
+    const videos = ['one', 'two', 'three'].map((title) => ({title, shows: `What video ${title} shows.`}));
+    expect(lessonsSchema.safeParse({lessons: [{...day, concept: 'One idea.', story: 'Where people meet it.', videos}]}).success).toBe(true);
     for (const broken of [
+      {lessons: [{...day, videos: videos.slice(0, 2)}]},
+      {lessons: [{...day, videos: [...videos.slice(0, 2), {title: 'three'}]}]},
+      {lessons: [{...day, videos: [...videos.slice(0, 2), {...videos[2], extra: true}]}]},
+      {lessons: [{...day, concept: ''}]},
+      {lessons: [{...day, story: 3}]},
       {lessons: []},
       {lessons: [{...day, topics: ['alpha', 'beta']}]},
       {lessons: [{...day, topics: ['alpha', 'beta', 'gamma', 'delta']}]},
@@ -278,56 +286,146 @@ describe('the lessons of the 3-minute series', () => {
     expect(() => loadLessons(write({lessons: [{id: 'day-one', title: 'Day one', topics: ['alpha']}]}))).toThrow(/content\/lessons\.json must look like .*exactly three topic ids/);
   });
 
-  it('are the MCP day, one concept in three videos, then the seven days planned before it, 24 topics, "What is MCP?" first', () => {
+  it('are the MCP day, one concept in three videos, then the 29 concept days planned on 19 December, 90 topics, "What is MCP?" first', () => {
     const committed = loadLessons(path.join(ROOT, 'content', 'lessons.json'));
     expect(committed.lessons.map((lesson) => [lesson.id, lesson.title])).toEqual([
       ['mcp-end-to-end', 'MCP, end to end'],
       ['mcp-on-the-wire', 'Inside an MCP message'],
-      ['building-tools', 'Building tools'],
-      ['beyond-the-happy-path', 'Beyond the happy path'],
-      ['how-models-use-tools', 'How models use tools'],
-      ['trust-and-traces', 'Trust and traces'],
-      ['evals-for-tool-calls', 'Evals for tool calls'],
-      ['evals-in-practice', 'Evals in practice'],
+      ['mcp-tools', 'Tools AI can use'],
+      ['mcp-resources-prompts', 'Resources and prompts'],
+      ['mcp-errors', 'When a tool call fails'],
+      ['mcp-auth', 'Who said you could?'],
+      ['mcp-remote-servers', 'MCP servers in the cloud'],
+      ['how-ai-reads', 'How AI reads text'],
+      ['meaning-as-numbers', 'Meaning as numbers'],
+      ['how-ai-pays-attention', 'How AI pays attention'],
+      ['inside-a-transformer', 'Inside a transformer'],
+      ['learning-vs-answering', 'Learning vs answering'],
+      ['why-ai-needs-gpus', 'Why AI needs GPUs'],
+      ['ai-short-term-memory', "AI's short-term memory"],
+      ['why-answers-differ', 'Why AI answers differ'],
+      ['how-search-finds-it', 'How search finds it'],
+      ['ai-with-an-open-book', 'AI with an open book'],
+      ['finding-by-meaning', 'Finding by meaning'],
+      ['cutting-docs-for-ai', 'Cutting docs for AI'],
+      ['how-ai-remembers-you', 'How AI remembers you'],
+      ['why-ai-searches-the-web', 'Why AI searches the web'],
+      ['how-ai-uses-tools', 'How AI uses tools'],
+      ['the-agent-loop', 'The agent loop'],
+      ['how-agents-plan', 'How agents plan'],
+      ['teams-of-agents', 'Teams of AI agents'],
+      ['agents-end-to-end', 'Agents, end to end'],
+      ['why-ai-makes-things-up', 'Why AI makes things up'],
+      ['prompt-injection', 'Hidden orders in text'],
+      ['testing-an-ai', 'Testing an AI'],
+      ['keeping-agents-safe', 'Keeping AI agents safe'],
     ]);
     expect(committed.lessons.flatMap((lesson) => lesson.topics)).toEqual([
-      // The concept, its network layer ("Where the Seconds Go") and its hardware layer ("Inside the Hardware").
+      // Each day: the concept, its network layer ("Where the Seconds Go") and its hardware layer ("Inside the Hardware").
       'what-is-mcp',
       'mcp-call-network',
       'mcp-call-hardware',
       'mcp-json-rpc',
       'mcp-transports',
-      'mcp-initialize-handshake',
+      'mcp-message-hardware',
       'mcp-tools-list',
-      'mcp-tool-schema',
-      'mcp-build-server',
-      'mcp-tool-errors',
+      'mcp-tools-network',
+      'mcp-tools-hardware',
       'mcp-tools-resources-prompts',
+      'mcp-resources-network',
+      'mcp-resources-hardware',
+      'mcp-tool-errors',
+      'mcp-errors-network',
+      'mcp-errors-hardware',
       'mcp-authorization',
-      'agent-loop',
+      'mcp-auth-network',
+      'mcp-auth-hardware',
+      'mcp-local-vs-remote',
+      'mcp-remote-network',
+      'mcp-remote-hardware',
+      'ai-tokens',
+      'ai-tokens-network',
+      'ai-tokens-hardware',
+      'ai-embeddings',
+      'ai-embeddings-network',
+      'ai-embeddings-hardware',
+      'ai-attention',
+      'ai-attention-network',
+      'ai-attention-hardware',
+      'ai-transformer',
+      'ai-transformer-network',
+      'ai-transformer-hardware',
+      'ai-training-inference',
+      'ai-training-network',
+      'ai-training-hardware',
+      'ai-gpus',
+      'ai-gpus-network',
+      'ai-gpus-hardware',
+      'ai-context-window',
+      'ai-context-network',
+      'ai-context-hardware',
+      'ai-sampling',
+      'ai-sampling-network',
+      'ai-sampling-hardware',
+      'search-index',
+      'search-index-network',
+      'search-index-hardware',
+      'rag-open-book',
+      'rag-network',
+      'rag-hardware',
+      'vector-database',
+      'vector-search-network',
+      'vector-search-hardware',
+      'doc-chunking',
+      'doc-chunking-network',
+      'doc-chunking-hardware',
+      'ai-memory',
+      'ai-memory-network',
+      'ai-memory-hardware',
+      'ai-web-search',
+      'ai-web-search-network',
+      'ai-web-search-hardware',
       'how-model-picks-tool',
-      'too-many-tools',
+      'tool-calling-network',
+      'tool-calling-hardware',
+      'agent-loop',
+      'agent-loop-network',
+      'agent-loop-hardware',
+      'agent-planning',
+      'agent-planning-network',
+      'agent-planning-hardware',
+      'multi-agent',
+      'multi-agent-network',
+      'multi-agent-hardware',
+      'one-agent-request',
+      'agents-end-to-end-network',
+      'agents-end-to-end-hardware',
+      'ai-hallucinations',
+      'ai-hallucinations-network',
+      'ai-hallucinations-hardware',
       'tool-result-prompt-injection',
-      'tool-call-tracing',
-      'tool-call-evals',
-      'tool-selection-evals',
-      'tool-argument-evals',
-      'trajectory-evals',
-      'model-graded-evals',
-      'evals-fix-tool-descriptions',
-      'evals-in-ci',
+      'prompt-injection-network',
+      'prompt-injection-hardware',
+      'ai-evals',
+      'ai-evals-network',
+      'ai-evals-hardware',
+      'ai-guardrails',
+      'ai-guardrails-network',
+      'ai-guardrails-hardware',
     ]);
     expect(lessonEpisode(committed, 'what-is-mcp')).toBe(1);
     expect(lessonEpisode(committed, 'mcp-call-network')).toBe(2);
     expect(lessonEpisode(committed, 'mcp-call-hardware')).toBe(3);
     expect(lessonEpisode(committed, 'mcp-json-rpc')).toBe(4);
-    expect(lessonEpisode(committed, 'evals-in-ci')).toBe(24);
+    expect(lessonEpisode(committed, 'ai-guardrails-hardware')).toBe(90);
+    // Every day after the first carries its plan: the concept, the everyday story, and a title and a line for each video.
+    for (const lesson of committed.lessons.slice(1)) expect([lesson.concept, lesson.story, lesson.videos?.length], lesson.id).toEqual([expect.any(String), expect.any(String), 3]);
     // Videos 2 and 3 of the plan before, handed over on 13 December, are in no day now.
     expect(lessonEpisode(committed, 'mcp-host-client-server')).toBeNull();
     expect(lessonEpisode(committed, 'mcp-tool-call-flow')).toBeNull();
-    // The days after the first are re-planned as concept days before they are written, and the file says so.
+    // The days after the first are planned as concept days, and the file says so.
     expect(committed.about).toMatch(/video 1 explains it, video 2 its network layer .*, video 3 its hardware layer/);
-    expect(committed.about).toMatch(/re-planned as a concept day before its videos are written/);
+    expect(committed.about).toMatch(/Days 2 to 30 were planned as concept days/);
   });
 
   it('number a 3-minute Short, and the curriculum a 59-second one: each series counts on its own', () => {

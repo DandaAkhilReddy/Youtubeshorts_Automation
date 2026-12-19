@@ -227,7 +227,8 @@
         "build": true
       },
       "narration": {
-        "en": "[curious] Can one question {cross}cross the internet {twice}twice and {still}still come back in {two}two seconds? [pause] {want}Want to know how? {heres}Here's how."
+        "en": "[curious] Can one question {cross}cross the internet {twice}twice and {still}still come back in {two}two seconds? [pause] {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] ఒక్క question {cross}internet ని {twice}రెండుసార్లు దాటి, {still}అయినా {two}రెండు seconds లో తిరిగి రాగలదా? [pause] {want}ఎలాగో తెలుసుకోవాలనుందా? {heres}ఇదిగో ఇలా."
       }
     },
     {
@@ -337,7 +338,8 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you run an {online}online shop. {a}A customer is waiting: {where}where is order number {forty}forty two?"
+        "en": "{say}Say you run an {online}online shop. {a}A customer is waiting: {where}where is order number {forty}forty two?",
+        "te": "{say}మీకు {online}online shop ఉంది అనుకోండి. {a}Customer అడుగుతున్నాడు: {where}ఎక్కడ నా order {forty}forty two?"
       }
     },
     {
@@ -489,7 +491,8 @@
         ]
       },
       "narration": {
-        "en": "{you}You ask the {ai}AI chat app on your phone. {two}Two seconds later: {shipped}shipped yesterday. {but}But that AI {isnt}isn't in your phone."
+        "en": "{you}You ask the {ai}AI chat app on your phone. {two}Two seconds later: {shipped}shipped yesterday. {but}But that AI {isnt}isn't in your phone.",
+        "te": "{you}మీ phone లో {ai}AI chat app ని అడుగుతారు. {two}రెండు seconds తర్వాత: {shipped}నిన్నే ship అయింది. {but}కానీ ఆ AI phone లో {isnt}లేదు."
       }
     },
     {
@@ -668,7 +671,8 @@
         ]
       },
       "narration": {
-        "en": "{its}It's in a data center, {a}a building full of computers. {start}Start the clock. {your}Your question flies {by}by radio, to a {wifi}Wi-Fi router or a {cell}cell tower. Soon it {races}races as light, through {glass}glass cables."
+        "en": "{its}It's in a data center, {a}a building full of computers. {start}Start the clock. {your}Your question flies {by}by radio, to a {wifi}Wi-Fi router or a {cell}cell tower. Soon it {races}races as light, through {glass}glass cables.",
+        "te": "{its}అది data center లో ఉంది, {a}computers నిండిన building. {start}Clock start. {your}మీ question {by}radio waves గా {wifi}Wi-Fi router కో {cell}cell tower కో వెళ్తుంది. తర్వాత {races}light గా {glass}glass cables లో దూసుకెళ్తుంది."
       }
     },
     {
@@ -869,7 +873,8 @@
         ]
       },
       "narration": {
-        "en": "{if}If the data center is nearby, {it}it arrives in {tens}tens of milliseconds, {thousandths}thousandths of a second. [excited] {faster}Faster than a {blink}blink! {farther}A farther one means a {longer}longer trip. {from}From across the world, {about}about a tenth of a second."
+        "en": "{if}If the data center is nearby, {it}it arrives in {tens}tens of milliseconds, {thousandths}thousandths of a second. [excited] {faster}Faster than a {blink}blink! {farther}A farther one means a {longer}longer trip. {from}From across the world, {about}about a tenth of a second.",
+        "te": "{if}Data center దగ్గరైతే, {it}అది {tens}పదుల milliseconds లో చేరుతుంది, {thousandths}second లో వెయ్యో వంతు. [excited] {faster}రెప్ప {blink}పాటు కన్నా fast! {farther}దూరమైతే {longer}trip పెద్దది. {from}ప్రపంచం అవతల నుంచి, {about}దాదాపు second లో పదో వంతు."
       }
     },
     {
@@ -1012,7 +1017,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {but}But the answer took {two}two seconds, so {where}where did the rest go? {the}The model, the AI that {writes}writes answers, runs on {special}special chips."
+        "en": "[curious] {but}But the answer took {two}two seconds, so {where}where did the rest go? {the}The model, the AI that {writes}writes answers, runs on {special}special chips.",
+        "te": "[curious] {but}కానీ answer కి {two}రెండు seconds పట్టింది, {where}మిగతాది ఎక్కడ? {the}Model, answers {writes}రాసే AI, {special}special chips మీద run అవుతుంది."
       }
     },
     {
@@ -1149,7 +1155,8 @@
         "build": true
       },
       "narration": {
-        "en": "{if}If this is helping, {tap}tap subscribe."
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
       }
     },
     {
@@ -1328,7 +1335,8 @@
         ]
       },
       "narration": {
-        "en": "{it}The model writes a short request: {find}find order, forty two. That takes {hundreds}hundreds of milliseconds. {reads}It reads the whole chat, {then}then writes the request {piece}piece by {bypiece}piece."
+        "en": "{it}The model writes a short request: {find}find order, forty two. That takes {hundreds}hundreds of milliseconds. {reads}It reads the whole chat, {then}then writes the request {piece}piece by {bypiece}piece.",
+        "te": "{it}Model చిన్న request రాస్తుంది: {find}find order, forty two. దానికి {hundreds}వందల milliseconds. {reads}మొత్తం chat చదివి, {then}దాన్ని {piece}ముక్క {bypiece}ముక్కగా రాస్తుంది."
       }
     },
     {
@@ -1520,7 +1528,8 @@
         ]
       },
       "narration": {
-        "en": "{from}From there, it {crosses}crosses the internet again, to {the}the MCP server that {finds}finds your orders. It's {one}one web request, {an}an HTTP POST, {locked}locked with HTTPS. {it}It arrives in {tens}tens of milliseconds."
+        "en": "{from}From there, it {crosses}crosses the internet again, to {the}the MCP server that {finds}finds your orders. It's {one}one web request, {an}an HTTP POST, {locked}locked with HTTPS. {it}It arrives in {tens}tens of milliseconds.",
+        "te": "{from}అక్కడ్నుంచి {crosses}మళ్ళీ internet దాటి {the}MCP server కి వెళ్తుంది, అదే మీ orders {finds}వెతుకుతుంది. {one}ఒక్క web request, {an}HTTP POST, {locked}HTTPS lock తో. {it}అది {tens}పదుల milliseconds లో చేరుతుంది."
       }
     },
     {
@@ -1608,7 +1617,8 @@
         ]
       },
       "narration": {
-        "en": "{the}The first request {costs}costs extra trips: find its {address}address, {open}open a {connection}connection, {agree}agree on the {lock}lock. {apps}Apps keep connections open to {skip}skip that."
+        "en": "{the}The first request {costs}costs extra trips: find its {address}address, {open}open a {connection}connection, {agree}agree on the {lock}lock. {apps}Apps keep connections open to {skip}skip that.",
+        "te": "{the}మొదటి request కి {costs}extra trips పడతాయి: {address}address వెతకాలి, {open}కొత్త {connection}connection తెరవాలి, {agree}ఏ {lock}lock వాడాలో తేల్చాలి. {apps}Apps connections open గా ఉంచి {skip}అది skip చేస్తాయి."
       }
     },
     {
@@ -1808,7 +1818,8 @@
         ]
       },
       "narration": {
-        "en": "{the}The server finds {order}order forty two {in}in the database, in {a}a few milliseconds. {theanswer}The answer rides back, and {themodel}the model writes {your}your reply: {hundreds}hundreds of milliseconds again."
+        "en": "{the}The server finds {order}order forty two {in}in the database, in {a}a few milliseconds. {theanswer}The answer rides back, and {themodel}the model writes {your}your reply: {hundreds}hundreds of milliseconds again.",
+        "te": "{the}Server {order}order forty two ని {in}database లో, {a}కొన్ని milliseconds లో పట్టేస్తుంది. {theanswer}Answer తిరిగొస్తుంది, {themodel}model {your}reply రాస్తుంది: {hundreds}మళ్ళీ వందల milliseconds."
       }
     },
     {
@@ -1889,7 +1900,8 @@
         ]
       },
       "narration": {
-        "en": "[thoughtful] {now}Now add up {the}the trips: {less}less than half a second. {almost}Almost all the rest was {themodel}the model."
+        "en": "[thoughtful] {now}Now add up {the}the trips: {less}less than half a second. {almost}Almost all the rest was {themodel}the model.",
+        "te": "[thoughtful] {now}ఇప్పుడు {the}trips కలపండి: {less}half second కన్నా తక్కువ. {almost}మిగతాది దాదాపు {themodel}model దే."
       }
     },
     {
@@ -2118,7 +2130,8 @@
         ]
       },
       "narration": {
-        "en": "[serious] {but}But what if {a}a trip fails? {the}The clock keeps running. {your}Your app should set a timeout, {alimit}a limit on waiting. {finding}Finding an order is {safe}safe to try again, {butrefunding}but refunding one {isnt}isn't."
+        "en": "[serious] {but}But what if {a}a trip fails? {the}The clock keeps running. {your}Your app should set a timeout, {alimit}a limit on waiting. {finding}Finding an order is {safe}safe to try again, {butrefunding}but refunding one {isnt}isn't.",
+        "te": "[serious] {but}కానీ {a}trip fail అయితే? {the}Clock ఆగదు. {your}మీ app timeout పెట్టాలి, {alimit}wait కి limit. {finding}Order వెతకడం {safe}retry చేసినా safe, {butrefunding}కానీ refund {isnt}అలా కాదు."
       }
     },
     {
@@ -2291,7 +2304,8 @@
         ]
       },
       "narration": {
-        "en": "{say}Say it works, but {the}the reply gets lost. {resend}Resend it, and the customer is {refunded}refunded twice."
+        "en": "{say}Say it works, but {the}the reply gets lost. {resend}Resend it, and the customer is {refunded}refunded twice.",
+        "te": "{say}Refund అయింది అనుకోండి, కానీ {the}reply దారిలో పోయింది. {resend}మళ్ళీ పంపితే, customer కి {refunded}రెండుసార్లు refund!"
       }
     },
     {
@@ -2497,7 +2511,8 @@
         ]
       },
       "narration": {
-        "en": "{so}So your app shouldn't {blindly}blindly resend a change. It should {say}say what it knows, {not}not guess. [calm] {better}Better: give each refund {an}an ID the database {remembers}remembers. {then}Then resending {is}is safe."
+        "en": "{so}So your app shouldn't {blindly}blindly resend a change. It should {say}say what it knows, {not}not guess. [calm] {better}Better: give each refund {an}an ID the database {remembers}remembers. {then}Then resending {is}is safe.",
+        "te": "{so}అందుకే మీ app మార్పుని {blindly}గుడ్డిగా మళ్ళీ పంపకూడదు. తెలిసింది {say}చెప్పాలి, {not}guess చేయకూడదు. [calm] {better}Better: ప్రతి refund కి {an}database {remembers}గుర్తుంచుకునే ID ఇవ్వండి. {then}అప్పుడు resend {is}safe."
       }
     },
     {
@@ -2724,7 +2739,8 @@
         ]
       },
       "narration": {
-        "en": "{on}On sale day, {thousands}thousands ask at once, and {answers}answers slow down. [excited] {so}So you run copies of {your}your server, and {a}a load balancer {shares}shares out the requests. {any}Any copy can answer: {in}in today's MCP, {each}each request carries {all}all it needs."
+        "en": "{on}On sale day, {thousands}thousands ask at once, and {answers}answers slow down. [excited] {so}So you run copies of {your}your server, and {a}a load balancer {shares}shares out the requests. {any}Any copy can answer: {in}in today's MCP, {each}each request carries {all}all it needs.",
+        "te": "{on}Sale రోజు {thousands}వేల మంది ఒకేసారి అడిగితే, {answers}answers slow. [excited] {so}అందుకే {your}మీ server copies పెడతారు, {a}load balancer requests {shares}పంచుతుంది. {any}ఏ copy అయినా చెప్పగలదు: {in}ఇప్పటి MCP లో {each}ప్రతి request {all}కావాల్సింది తెస్తుంది."
       }
     },
     {
@@ -2837,7 +2853,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {so}So how did one question {cross}cross the internet {twice}twice in {two}two seconds?"
+        "en": "[curious] {so}So how did one question {cross}cross the internet {twice}twice in {two}two seconds?",
+        "te": "[curious] {so}మరి ఒక్క question, {cross}internet ని {twice}రెండుసార్లు, {two}రెండు seconds లో ఎలా దాటింది?"
       }
     },
     {
@@ -3016,7 +3033,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] {all}All the trips {together}together took {less}less than half a second. {most}Most of the two seconds {went}went to the {model}model. {the}The internet is fast, but {themodel}the model takes the time."
+        "en": "[calm] {all}All the trips {together}together took {less}less than half a second. {most}Most of the two seconds {went}went to the {model}model. {the}The internet is fast, but {themodel}the model takes the time.",
+        "te": "[calm] {all}Trips అన్నీ {together}కలిపి {less}half second లోపే. {most}ఎక్కువ time {went}పోయింది {model}model కే. {the}Internet fast, time తీసుకునేది {themodel}model."
       }
     },
     {
@@ -3125,7 +3143,8 @@
         "build": true
       },
       "narration": {
-        "en": "[thoughtful] {your}Your words became {radio}radio waves, {then}then light, {thenmath}then math in a chip. [pause] {how}How? [long pause]"
+        "en": "[thoughtful] {your}Your words became {radio}radio waves, {then}then light, {thenmath}then math in a chip. [pause] {how}How? [long pause]",
+        "te": "[thoughtful] {your}మీ మాటలు {radio}radio waves అయ్యాయి, {then}తర్వాత light, {thenmath}తర్వాత chip లో math. [pause] {how}ఎలా? [long pause]"
       }
     },
     {
@@ -3173,7 +3192,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside the hardware. [warmly] Subscribe to Doctor Punch so you don't miss it."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: inside the hardware. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలనుందా? [pause] తర్వాతి video చూడండి: hardware లోపల. [warmly] miss అవ్వకుండా Doctor Punch ని subscribe చేయండి."
       }
     }
   ],
@@ -3202,6 +3222,32 @@
         "#mcp",
         "#aiagents",
         "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "ఒక్క question internet ని రెండుసార్లు దాటి 2 seconds లో? | Seconds ఎక్కడ పోతాయి, 3 నిమిషాల్లో",
+      "description": "ఒక్క question internet ని రెండుసార్లు దాటి, అయినా రెండు seconds లో తిరిగి రాగలదా? Order 42 ని clock తో ఒక్కో hop follow చేద్దాం: మీ phone నుంచి radio, glass cables ద్వారా AI data center కి, అక్కడ model ఒక చిన్న request రాస్తుంది, తర్వాత మళ్ళీ internet దాటి shop వాళ్ళ MCP server కి, మళ్ళీ వెనక్కి. ఆ రెండు seconds నిజంగా ఎక్కడ పోతాయో, మొదటి request కి extra trips ఎందుకో, trip fail అయితే app ఏం చేయాలో, sale రోజున ఒక server చాలా servers గా ఎలా మారుతుందో చూడండి.\n\nఒక్కో video లో ఒక concept, animated diagram తో. తర్వాత: hardware లోపల.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP server",
+        "MCP latency",
+        "MCP in Telugu",
+        "MCP Telugu",
+        "HTTP POST",
+        "HTTPS",
+        "TLS handshake",
+        "timeouts and retries",
+        "idempotency",
+        "load balancer",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
       ]
     }
   }

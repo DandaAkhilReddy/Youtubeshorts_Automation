@@ -170,7 +170,8 @@
         "build": true
       },
       "narration": {
-        "en": "[curious] Can an AI that only {writes}writes words find a {order}real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how."
+        "en": "[curious] Can an AI that only {writes}writes words find a {order}real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how.",
+        "te": "[curious] మాటలు మాత్రమే {writes}రాసే AI, {order}real order ని {db}real database లో కనిపెట్టగలదా? [pause] {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
       }
     },
     {
@@ -315,7 +316,8 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you run an {online}online shop. A {customer}customer asks: {where}where is order number {fortytwo}forty two?"
+        "en": "{say}Say you run an {online}online shop. A {customer}customer asks: {where}where is order number {fortytwo}forty two?",
+        "te": "{say}మీకు ఒక {online}online shop ఉంది. {customer}customer అడుగుతాడు: {where}నా order number {fortytwo}forty two ఎక్కడ?"
       }
     },
     {
@@ -459,7 +461,8 @@
         ]
       },
       "narration": {
-        "en": "{you}You ask your AI chat app. Its {model}model, the AI that {answers}answers you, {only}only writes words. [serious] {orders}Your orders sit in a {database}database, out of its {reach}reach."
+        "en": "{you}You ask your AI chat app. Its {model}model, the AI that {answers}answers you, {only}only writes words. [serious] {orders}Your orders sit in a {database}database, out of its {reach}reach.",
+        "te": "{you}మీ AI chat app ని అడుగుతారు. దాని {model}model, {answers}answer ఇచ్చే AI, {only}మాటలే రాస్తుంది. [serious] {orders}Orders ఒక {database}database లో ఉంటాయి, దానికి {reach}అందవు."
       }
     },
     {
@@ -670,7 +673,8 @@
         ]
       },
       "narration": {
-        "en": "{so}So someone writes {custom}custom code: a {link}link just for {app}this app and {thisdb}this database. {works}It works, but your {files}files {need}need one too, and so does your {shop}shop's code on {github}GitHub."
+        "en": "{so}So someone writes {custom}custom code: a {link}link just for {app}this app and {thisdb}this database. {works}It works, but your {files}files {need}need one too, and so does your {shop}shop's code on {github}GitHub.",
+        "te": "{so}అందుకే {custom}custom code రాస్తారు: {link}link, {app}ఈ app కీ {thisdb}ఈ database కీ మాత్రమే. {works}పనిచేస్తుంది, కానీ {files}files కీ ఒకటి {need}కావాలి, {shop}shop code కీ, {github}GitHub లో."
       }
     },
     {
@@ -911,7 +915,8 @@
         ]
       },
       "narration": {
-        "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. [serious] {move}Move your orders to a {newdb}new database, and {both}both apps need new links."
+        "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. [serious] {move}Move your orders to a {newdb}new database, and {both}both apps need new links.",
+        "te": "{second}ఇంకో AI app, {helper}code helper, {needs}దానికీ {three}మూడు {own}సొంత links. {apps}రెండు apps, {systems}మూడు systems: {six}ఆరు custom links. [serious] {move}Orders {newdb}కొత్త database కి మారితే, {both}రెండు apps కీ కొత్త links."
       }
     },
     {
@@ -1107,7 +1112,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] So {how}how do you stop {rewriting}rewriting the {same}same code? Phones had {kinds}all kinds of chargers. {usbc}USB-C gave them {plug}one shared plug."
+        "en": "[curious] So {how}how do you stop {rewriting}rewriting the {same}same code? Phones had {kinds}all kinds of chargers. {usbc}USB-C gave them {plug}one shared plug.",
+        "te": "[curious] మరి {how}ఎలా ఆపాలి, {rewriting}మళ్ళీ {same}అదే code రాయడం? Phones కి {kinds}రకరకాల chargers ఉండేవి. {usbc}USB-C {plug}ఒకే plug ఇచ్చింది."
       }
     },
     {
@@ -1346,7 +1352,8 @@
         ]
       },
       "narration": {
-        "en": "{ai}AI apps got the {idea}same idea. {program}One small program sits {next}next to your database: a {server}server. [excited] {both}Both apps {plug}plug {in}in the {way}same way."
+        "en": "{ai}AI apps got the {idea}same idea. {program}One small program sits {next}next to your database: a {server}server. [excited] {both}Both apps {plug}plug {in}in the {way}same way.",
+        "te": "{ai}AI apps కీ {idea}అదే idea వచ్చింది. {program}ఒక చిన్న program, database {next}పక్కనే: ఒక {server}server. [excited] {both}రెండు apps {plug}plug {in}in అవుతాయి, {way}ఒకేలా."
       }
     },
     {
@@ -1447,7 +1454,8 @@
         "build": true
       },
       "narration": {
-        "en": "If this is helping, tap subscribe."
+        "en": "If this is helping, tap subscribe.",
+        "te": "ఇది help అవుతుంటే, subscribe నొక్కండి."
       }
     },
     {
@@ -1626,7 +1634,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] Do the {same}same for your {files}files and {github}GitHub: {three}three servers, {built}built {once}once, {not}not six custom links."
+        "en": "[calm] Do the {same}same for your {files}files and {github}GitHub: {three}three servers, {built}built {once}once, {not}not six custom links.",
+        "te": "[calm] {same}అదే చేయండి {files}files కీ, {github}GitHub కీ: {three}మూడు servers, {built}build {once}ఒక్కసారే, {not}ఆరు links కాదు."
       }
     },
     {
@@ -1795,7 +1804,8 @@
         ]
       },
       "narration": {
-        "en": "{shared}That shared way of {plugging}plugging in is called a {protocol}protocol. [pause] {mcp}This one is MCP, the {full}Model Context Protocol: a {port}USB-C port for AI apps."
+        "en": "{shared}That shared way of {plugging}plugging in is called a {protocol}protocol. [pause] {mcp}This one is MCP, the {full}Model Context Protocol: a {port}USB-C port for AI apps.",
+        "te": "{shared}ఒకేలా {plugging}plug అయ్యే ఈ పద్ధతే {protocol}protocol. [pause] {mcp}ఇది MCP, {full}Model Context Protocol: AI apps కి {port}USB-C port."
       }
     },
     {
@@ -1963,7 +1973,8 @@
         ]
       },
       "narration": {
-        "en": "Its {rules}rules are public, and {many}many AI apps speak it. {switch}Switch between them, and {working}your servers keep working."
+        "en": "Its {rules}rules are public, and {many}many AI apps speak it. {switch}Switch between them, and {working}your servers keep working.",
+        "te": "దీని {rules}rules public, {many}చాలా AI apps support చేస్తాయి. {switch}App మారినా, {working}servers పనిచేస్తూనే ఉంటాయి."
       }
     },
     {
@@ -2107,7 +2118,8 @@
         ]
       },
       "narration": {
-        "en": "Your customer is still {waiting}waiting, and the {model}model only {words}writes words. [curious] So {how}how does it ever find {order}order forty two?"
+        "en": "Your customer is still {waiting}waiting, and the {model}model only {words}writes words. [curious] So {how}how does it ever find {order}order forty two?",
+        "te": "Customer ఇంకా {waiting}wait చేస్తున్నాడు, {model}model {words}మాటలే రాస్తుంది. [curious] మరి {how}ఎలా {order}order forty two ని కనిపెడుతుంది?"
       }
     },
     {
@@ -2277,7 +2289,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] The server {offers}offers tools: {actions}actions the model {ask}can ask for. Your app {asks}asks the server {which}which tools it has. {back}Back comes a list, and your app {hands}hands it to the {model}model."
+        "en": "[calm] The server {offers}offers tools: {actions}actions the model {ask}can ask for. Your app {asks}asks the server {which}which tools it has. {back}Back comes a list, and your app {hands}hands it to the {model}model.",
+        "te": "[calm] Server {offers}tools ఇస్తుంది: {actions}model {ask}అడగగలిగే పనులు. App {asks}అడుగుతుంది, {which}ఏ tools ఉన్నాయని. {back}List వస్తుంది, app {hands}దాన్ని {model}model కి ఇస్తుంది."
       }
     },
     {
@@ -2374,7 +2387,8 @@
         ]
       },
       "narration": {
-        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number. The model {never}never sees how it works, {only}only these lines."
+        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number. The model {never}never sees how it works, {only}only these lines.",
+        "te": "{here}ఇదిగో ఒకటి, {called}పేరు find order. {desc}description {tells}చెప్తుంది అది {does}ఏం చేస్తుందో. {input}Input {number}order number ఒక్కటే. Model కి {never}లోపల కనిపించదు, {only}ఈ lines మాత్రమే."
       }
     },
     {
@@ -2562,7 +2576,8 @@
         ]
       },
       "narration": {
-        "en": "{ask}You ask again: {where}where is order forty two? The {reads}model reads the {list}tool list and {writes}writes one short request: {find}find order, forty two. It {runs}runs nothing. It {only}only writes."
+        "en": "{ask}You ask again: {where}where is order forty two? The {reads}model reads the {list}tool list and {writes}writes one short request: {find}find order, forty two. It {runs}runs nothing. It {only}only writes.",
+        "te": "{ask}మళ్ళీ అడుగుతారు: {where}order forty two ఎక్కడ? {reads}Model {list}tool list చదివి, చిన్న request {writes}రాస్తుంది: {find}find order, forty two. {runs}ఏదీ run చేయదు. {only}రాస్తుంది, అంతే."
       }
     },
     {
@@ -2747,7 +2762,8 @@
         ]
       },
       "narration": {
-        "en": "{check}Your app should check {first}with you {safety}first. {tool}This tool changes nothing, but [serious] {another}another tool could {cancel}cancel an order. {yes}You say yes, and the app {sends}sends the request {server}to the server. It gets {only}only that request, not your {whole}whole chat."
+        "en": "{check}Your app should check {first}with you {safety}first. {tool}This tool changes nothing, but [serious] {another}another tool could {cancel}cancel an order. {yes}You say yes, and the app {sends}sends the request {server}to the server. It gets {only}only that request, not your {whole}whole chat.",
+        "te": "{check}App {first}మిమ్మల్ని {safety}ముందు అడగాలి. {tool}ఈ tool ఏమీ మార్చదు, కానీ [serious] {another}ఇంకో tool order ని {cancel}cancel చేయొచ్చు. {yes}మీరు yes అంటేనే, {sends}request {server}server కి వెళ్తుంది. {only}అది ఒక్కటే, {whole}మొత్తం chat కాదు."
       }
     },
     {
@@ -2952,7 +2968,8 @@
         ]
       },
       "narration": {
-        "en": "The server {finds}finds the order {database}in the database and {sends}sends back {result}the result. Then the {model}model writes {reply}the reply: [pause] {order}order forty two {yesterday}shipped yesterday. {customer}Your customer has an {answer}answer."
+        "en": "The server {finds}finds the order {database}in the database and {sends}sends back {result}the result. Then the {model}model writes {reply}the reply: [pause] {order}order forty two {yesterday}shipped yesterday. {customer}Your customer has an {answer}answer.",
+        "te": "Server {finds}order ని {database}database లో వెతికి, {sends}అది {result}result పంపుతుంది. {model}Model {reply}reply రాస్తుంది: [pause] {order}order forty two {yesterday}నిన్న ship అయింది. {customer}Customer కి {answer}answer దొరికింది."
       }
     },
     {
@@ -3088,7 +3105,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {how}So how did an AI that {words}only writes words {find}find a real order?"
+        "en": "[curious] {how}So how did an AI that {words}only writes words {find}find a real order?",
+        "te": "[curious] {how}మరి ఎలా, {words}మాటలే రాసే AI real order ని {find}కనిపెట్టింది?"
       }
     },
     {
@@ -3293,7 +3311,8 @@
         ]
       },
       "narration": {
-        "en": "[calm] {wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. That server {that}is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP."
+        "en": "[calm] {wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. That server {that}is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP.",
+        "te": "[calm] {wrote}అది {request}చిన్న request రాసింది, {carried}app దాన్ని {server}server కి తీసుకెళ్ళింది. {that}ఆ server {built}ఒక్కసారే build, {helper}code helper {too}కూడా {dot}అదే వాడుతుంది. {mcp}ఆ shared plug పేరే MCP."
       }
     },
     {
@@ -3410,7 +3429,8 @@
         "build": true
       },
       "narration": {
-        "en": "[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did the {gone}seconds go? [long pause]"
+        "en": "[thoughtful] Order forty two {back}came back in two {secs}seconds. [pause] {go}Where... did the {gone}seconds go? [long pause]",
+        "te": "[thoughtful] Order forty two {back}వచ్చింది రెండు {secs}seconds లో. [pause] {go}ఆ seconds... {gone}ఎటు పోయాయి? [long pause]"
       }
     },
     {
@@ -3449,7 +3469,8 @@
         ]
       },
       "narration": {
-        "en": "[curious] {next}Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it."
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: seconds ఎటు పోతాయి. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
       }
     }
   ],
@@ -3474,6 +3495,29 @@
         "#mcp",
         "#aiagents",
         "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "Maatalu maatrame raase AI real order ni kanipettagaladaa? | What is MCP in Telugu",
+      "description": "మాటలు మాత్రమే రాసే ఒక AI, real database లో ఉన్న real order ని కనిపెట్టగలదా? ప్రతి app కి దాని సొంత custom links కావాలంటే అవి ఎలా పోగవుతాయో, ఒకే shared plug దాన్ని ఎలా fix చేస్తుందో చూడండి: MCP, అంటే Model Context Protocol. తర్వాత order 42 ని, customer ప్రశ్న నుంచి answer దాకా follow చేద్దాం.\n\nఒక్కో video లో ఒక concept, animated diagram తో.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "what is MCP",
+        "MCP explained",
+        "MCP in Telugu",
+        "MCP Telugu",
+        "MCP server",
+        "AI agents",
+        "AI tools",
+        "tool calling",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#telugu"
       ]
     }
   }
