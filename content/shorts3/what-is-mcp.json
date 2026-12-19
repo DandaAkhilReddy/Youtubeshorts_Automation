@@ -462,7 +462,7 @@
       },
       "narration": {
         "en": "{you}You ask your AI chat app. Its {model}model, the AI that {answers}answers you, {only}only writes words. [serious] {orders}Your orders sit in a {database}database, out of its {reach}reach.",
-        "te": "{you}మీ AI chat app ని అడుగుతారు. దాని {model}model, మీకు {answers}answer ఇచ్చే AI, {only}మాటలే రాస్తుంది. [serious] {orders}మీ Orders ఒక {database}database లో ఉంటాయి, దానికి {reach}అందవు."
+        "te": "{you}మీ AI chat app ని అడుగుతారు. దాని {model}model, {answers}answer ఇచ్చే AI, {only}మాటలే రాస్తుంది. [serious] {orders}Orders ఒక {database}database లో ఉంటాయి, దానికి {reach}అందవు."
       }
     },
     {
@@ -674,7 +674,7 @@
       },
       "narration": {
         "en": "{so}So someone writes {custom}custom code: a {link}link just for {app}this app and {thisdb}this database. {works}It works, but your {files}files {need}need one too, and so does your {shop}shop's code on {github}GitHub.",
-        "te": "{so}అందుకే ఎవరో ఒకరు {custom}custom code రాస్తారు: {link}link, {app}ఈ app కీ {thisdb}ఈ database కీ మాత్రమే. {works}పనిచేస్తుంది, కానీ మీ {files}files కీ కూడా ఒకటి {need}కావాలి, {shop}మీ shop code కీ కూడా, {github}GitHub లో."
+        "te": "{so}అందుకే {custom}custom code రాస్తారు: {link}link, {app}ఈ app కీ {thisdb}ఈ database కీ మాత్రమే. {works}పనిచేస్తుంది, కానీ {files}files కీ ఒకటి {need}కావాలి, {shop}shop code కీ, {github}GitHub లో."
       }
     },
     {
@@ -916,7 +916,7 @@
       },
       "narration": {
         "en": "A {second}second AI app, a {helper}code helper, {needs}needs {three}three of its {own}own. {apps}Two apps, {systems}three systems: {six}six custom links. [serious] {move}Move your orders to a {newdb}new database, and {both}both apps need new links.",
-        "te": "{second}ఇంకో AI app, {helper}code helper, {needs}దానికీ {three}మూడు {own}సొంత links. {apps}రెండు apps, {systems}మూడు systems: {six}ఆరు custom links. [serious] {move}మీ Orders ని {newdb}కొత్త database కి మారిస్తే, {both}రెండు apps కీ కొత్త links కావాలి."
+        "te": "{second}ఇంకో AI app, {helper}code helper, {needs}దానికీ {three}మూడు {own}సొంత links. {apps}రెండు apps, {systems}మూడు systems: {six}ఆరు custom links. [serious] {move}Orders {newdb}కొత్త database కి మారితే, {both}రెండు apps కీ కొత్త links."
       }
     },
     {
@@ -1353,7 +1353,7 @@
       },
       "narration": {
         "en": "{ai}AI apps got the {idea}same idea. {program}One small program sits {next}next to your database: a {server}server. [excited] {both}Both apps {plug}plug {in}in the {way}same way.",
-        "te": "{ai}AI apps కీ {idea}అదే idea వచ్చింది. {program}ఒక చిన్న program, మీ database {next}పక్కనే ఉంటుంది: ఒక {server}server. [excited] {both}రెండు apps {plug}plug {in}in అవుతాయి, {way}ఒకేలా."
+        "te": "{ai}AI apps కీ {idea}అదే idea వచ్చింది. {program}ఒక చిన్న program, database {next}పక్కనే: ఒక {server}server. [excited] {both}రెండు apps {plug}plug {in}in అవుతాయి, {way}ఒకేలా."
       }
     },
     {
@@ -1635,7 +1635,7 @@
       },
       "narration": {
         "en": "[calm] Do the {same}same for your {files}files and {github}GitHub: {three}three servers, {built}built {once}once, {not}not six custom links.",
-        "te": "[calm] {same}అదే చేయండి {files}files కీ, {github}GitHub కీ: {three}మూడు servers, {built}build {once}ఒక్కసారే, {not}ఆరు custom links కాదు."
+        "te": "[calm] {same}అదే చేయండి {files}files కీ, {github}GitHub కీ: {three}మూడు servers, {built}build {once}ఒక్కసారే, {not}ఆరు links కాదు."
       }
     },
     {
@@ -1805,7 +1805,7 @@
       },
       "narration": {
         "en": "{shared}That shared way of {plugging}plugging in is called a {protocol}protocol. [pause] {mcp}This one is MCP, the {full}Model Context Protocol: a {port}USB-C port for AI apps.",
-        "te": "{shared}ఒకేలా {plugging}plug అయ్యే ఈ పద్ధతినే {protocol}protocol అంటారు. [pause] {mcp}ఇది MCP, {full}Model Context Protocol: AI apps కి {port}USB-C port."
+        "te": "{shared}ఒకేలా {plugging}plug అయ్యే ఈ పద్ధతే {protocol}protocol. [pause] {mcp}ఇది MCP, {full}Model Context Protocol: AI apps కి {port}USB-C port."
       }
     },
     {
@@ -1974,7 +1974,7 @@
       },
       "narration": {
         "en": "Its {rules}rules are public, and {many}many AI apps speak it. {switch}Switch between them, and {working}your servers keep working.",
-        "te": "దీని {rules}rules public, {many}చాలా AI apps support చేస్తాయి. {switch}వాటి మధ్య app మారినా, {working}మీ servers పనిచేస్తూనే ఉంటాయి."
+        "te": "దీని {rules}rules public, {many}చాలా AI apps support చేస్తాయి. {switch}App మారినా, {working}servers పనిచేస్తూనే ఉంటాయి."
       }
     },
     {
@@ -2119,7 +2119,7 @@
       },
       "narration": {
         "en": "Your customer is still {waiting}waiting, and the {model}model only {words}writes words. [curious] So {how}how does it ever find {order}order forty two?",
-        "te": "మీ Customer ఇంకా {waiting}wait చేస్తున్నాడు, {model}model {words}మాటలు మాత్రమే రాస్తుంది. [curious] మరి {how}ఎలా {order}order forty two ని కనిపెడుతుంది?"
+        "te": "Customer ఇంకా {waiting}wait చేస్తున్నాడు, {model}model {words}మాటలే రాస్తుంది. [curious] మరి {how}ఎలా {order}order forty two ని కనిపెడుతుంది?"
       }
     },
     {
@@ -2290,7 +2290,7 @@
       },
       "narration": {
         "en": "[calm] The server {offers}offers tools: {actions}actions the model {ask}can ask for. Your app {asks}asks the server {which}which tools it has. {back}Back comes a list, and your app {hands}hands it to the {model}model.",
-        "te": "[calm] Server {offers}tools ఇస్తుంది: {actions}model {ask}అడగగలిగే పనులు. App server ని {asks}అడుగుతుంది, {which}ఏ tools ఉన్నాయని. {back}List వస్తుంది, app {hands}దాన్ని {model}model కి ఇస్తుంది."
+        "te": "[calm] Server {offers}tools ఇస్తుంది: {actions}model {ask}అడగగలిగే పనులు. App {asks}అడుగుతుంది, {which}ఏ tools ఉన్నాయని. {back}List వస్తుంది, app {hands}దాన్ని {model}model కి ఇస్తుంది."
       }
     },
     {
@@ -2763,7 +2763,7 @@
       },
       "narration": {
         "en": "{check}Your app should check {first}with you {safety}first. {tool}This tool changes nothing, but [serious] {another}another tool could {cancel}cancel an order. {yes}You say yes, and the app {sends}sends the request {server}to the server. It gets {only}only that request, not your {whole}whole chat.",
-        "te": "{check}App {first}మిమ్మల్ని {safety}ముందు అడగాలి. {tool}ఈ tool ఏమీ మార్చదు, కానీ [serious] {another}ఇంకో tool order ని {cancel}cancel చేయొచ్చు. {yes}మీరు yes అంటేనే, app {sends}request ని {server}server కి పంపుతుంది. {only}అది ఒక్కటే, {whole}మీ మొత్తం chat కాదు."
+        "te": "{check}App {first}మిమ్మల్ని {safety}ముందు అడగాలి. {tool}ఈ tool ఏమీ మార్చదు, కానీ [serious] {another}ఇంకో tool order ని {cancel}cancel చేయొచ్చు. {yes}మీరు yes అంటేనే, {sends}request {server}server కి వెళ్తుంది. {only}అది ఒక్కటే, {whole}మొత్తం chat కాదు."
       }
     },
     {
@@ -2969,7 +2969,7 @@
       },
       "narration": {
         "en": "The server {finds}finds the order {database}in the database and {sends}sends back {result}the result. Then the {model}model writes {reply}the reply: [pause] {order}order forty two {yesterday}shipped yesterday. {customer}Your customer has an {answer}answer.",
-        "te": "Server {finds}order ని {database}database లో వెతికి, {sends}అది {result}result పంపుతుంది. తర్వాత {model}Model {reply}reply రాస్తుంది: [pause] {order}order forty two {yesterday}నిన్న ship అయింది. {customer}మీ Customer కి {answer}answer దొరికింది."
+        "te": "Server {finds}order ని {database}database లో వెతికి, {sends}అది {result}result పంపుతుంది. {model}Model {reply}reply రాస్తుంది: [pause] {order}order forty two {yesterday}నిన్న ship అయింది. {customer}Customer కి {answer}answer దొరికింది."
       }
     },
     {
@@ -3312,7 +3312,7 @@
       },
       "narration": {
         "en": "[calm] {wrote}It wrote {request}one short request, and {carried}your app carried it {server}to a server. That server {that}is {built}built once, and your {helper}code helper {too}uses it {dot}too. {mcp}That shared plug is MCP.",
-        "te": "[calm] {wrote}అది {request}చిన్న request రాసింది, {carried}app దాన్ని {server}server కి తీసుకెళ్ళింది. {that}ఆ server {built}ఒక్కసారే build, {helper}మీ code helper {too}కూడా {dot}అదే వాడుతుంది. {mcp}ఆ shared plug పేరే MCP."
+        "te": "[calm] {wrote}అది {request}చిన్న request రాసింది, {carried}app దాన్ని {server}server కి తీసుకెళ్ళింది. {that}ఆ server {built}ఒక్కసారే build, {helper}code helper {too}కూడా {dot}అదే వాడుతుంది. {mcp}ఆ shared plug పేరే MCP."
       }
     },
     {
