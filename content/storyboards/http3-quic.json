@@ -1,0 +1,707 @@
+{
+  "schemaVersion": 1,
+  "topicId": "http3-quic",
+  "title": "HTTP/3 and QUIC",
+  "kicker": "Networking",
+  "hook": "1 lost packet. 3 streams stalled.",
+  "scenes": [
+    {
+      "id": "tcp",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "s1",
+            "kind": "queue",
+            "label": "Stream A"
+          },
+          {
+            "id": "s2",
+            "kind": "queue",
+            "label": "Stream B"
+          },
+          {
+            "id": "s3",
+            "kind": "queue",
+            "label": "Stream C"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "s3",
+            "both": true
+          },
+          {
+            "from": "s1",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "s2",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "s3",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "conn",
+            "label": "TCP",
+            "members": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "three",
+            "do": "send",
+            "path": [
+              "server",
+              "s1",
+              "phone"
+            ]
+          },
+          {
+            "at": "three",
+            "do": "send",
+            "path": [
+              "server",
+              "s2",
+              "phone"
+            ]
+          },
+          {
+            "at": "three",
+            "do": "send",
+            "path": [
+              "server",
+              "s3",
+              "phone"
+            ]
+          },
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "conn"
+            ]
+          },
+          {
+            "at": "lost",
+            "do": "send",
+            "path": [
+              "server",
+              "s2"
+            ],
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "server",
+              "s1"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "server",
+              "s3"
+            ]
+          },
+          {
+            "at": "all",
+            "do": "set",
+            "id": "s1",
+            "sub": "stalled",
+            "color": "amber"
+          },
+          {
+            "at": "all",
+            "do": "set",
+            "id": "s2",
+            "sub": "stalled",
+            "color": "amber"
+          },
+          {
+            "at": "all",
+            "do": "set",
+            "id": "s3",
+            "sub": "stalled",
+            "color": "amber"
+          },
+          {
+            "at": "until",
+            "do": "send",
+            "path": [
+              "server",
+              "s2"
+            ],
+            "label": "resend",
+            "color": "green"
+          },
+          {
+            "at": "resent",
+            "do": "set",
+            "id": "s1",
+            "sub": "",
+            "color": "pink"
+          },
+          {
+            "at": "resent",
+            "do": "set",
+            "id": "s2",
+            "sub": "",
+            "color": "pink"
+          },
+          {
+            "at": "resent",
+            "do": "set",
+            "id": "s3",
+            "sub": "",
+            "color": "pink"
+          },
+          {
+            "at": "resent",
+            "do": "send",
+            "path": [
+              "s1",
+              "phone"
+            ]
+          },
+          {
+            "at": "resent",
+            "do": "send",
+            "path": [
+              "s2",
+              "phone"
+            ]
+          },
+          {
+            "at": "resent",
+            "do": "send",
+            "path": [
+              "s3",
+              "phone"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "HTTP two puts {three}these three streams on {one}one TCP connection. {lost}Lose one packet, and TCP hands your app {order}nothing after it, so {all}all three stall {until}until the resend {resent}arrives."
+      }
+    },
+    {
+      "id": "quic",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "s1",
+            "s2",
+            "s3"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "s1",
+            "kind": "queue",
+            "label": "Stream A"
+          },
+          {
+            "id": "s2",
+            "kind": "queue",
+            "label": "Stream B"
+          },
+          {
+            "id": "s3",
+            "kind": "queue",
+            "label": "Stream C"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "s2",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "s3",
+            "both": true
+          },
+          {
+            "from": "s1",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "s2",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "s3",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "groups": [
+          {
+            "id": "conn",
+            "label": "QUIC",
+            "members": [
+              "s1",
+              "s2",
+              "s3"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "quic",
+            "do": "pulse",
+            "ids": [
+              "conn"
+            ]
+          },
+          {
+            "at": "each",
+            "do": "send",
+            "path": [
+              "server",
+              "s1",
+              "phone"
+            ]
+          },
+          {
+            "at": "each",
+            "do": "send",
+            "path": [
+              "server",
+              "s2",
+              "phone"
+            ]
+          },
+          {
+            "at": "each",
+            "do": "send",
+            "path": [
+              "server",
+              "s3",
+              "phone"
+            ]
+          },
+          {
+            "at": "lost",
+            "do": "send",
+            "path": [
+              "server",
+              "s2"
+            ],
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "only",
+            "do": "set",
+            "id": "s2",
+            "sub": "stalled",
+            "color": "amber"
+          },
+          {
+            "at": "rest",
+            "do": "highlight",
+            "ids": [
+              "s1",
+              "s3"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "rest",
+            "do": "send",
+            "path": [
+              "server",
+              "s1",
+              "phone"
+            ],
+            "count": 2
+          },
+          {
+            "at": "rest",
+            "do": "send",
+            "path": [
+              "server",
+              "s3",
+              "phone"
+            ],
+            "count": 2
+          }
+        ]
+      },
+      "narration": {
+        "en": "HTTP three runs on {quic}QUIC, which sits on UDP and keeps {each}each stream in order on its own. A {lost}lost packet stalls {only}only the streams with data in it, while the {rest}others can keep going."
+      }
+    },
+    {
+      "id": "handshake",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "messages": [
+          {
+            "at": "hello",
+            "from": "phone",
+            "to": "server",
+            "label": "QUIC + TLS hello"
+          },
+          {
+            "at": "reply",
+            "from": "server",
+            "to": "phone",
+            "label": "hello + certificate",
+            "kind": "reply"
+          },
+          {
+            "at": "req",
+            "from": "phone",
+            "to": "server",
+            "label": "encrypted request"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Over TCP, TLS usually waits for TCP's handshake. QUIC {hello}folds TLS one point three into its own handshake, so after {reply}one round trip, your {req}request can go, encrypted."
+      }
+    },
+    {
+      "id": "move",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "wifi",
+            "cell"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone",
+            "sub": "198.51.100.7"
+          },
+          {
+            "id": "wifi",
+            "kind": "cloud",
+            "label": "Wi-Fi"
+          },
+          {
+            "id": "cell",
+            "kind": "cloud",
+            "label": "Mobile Data"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "wifi",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "cell",
+            "both": true,
+            "hidden": true
+          },
+          {
+            "from": "wifi",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "cell",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "id",
+            "do": "send",
+            "path": [
+              "phone",
+              "wifi",
+              "server"
+            ],
+            "label": "connection ID"
+          },
+          {
+            "at": "leave",
+            "do": "dim",
+            "ids": [
+              "wifi",
+              "phone>wifi",
+              "wifi>server"
+            ]
+          },
+          {
+            "at": "cell",
+            "do": "show",
+            "ids": [
+              "phone>cell"
+            ]
+          },
+          {
+            "at": "cell",
+            "do": "set",
+            "id": "phone",
+            "sub": "203.0.113.9"
+          },
+          {
+            "at": "cell",
+            "do": "send",
+            "path": [
+              "phone",
+              "cell",
+              "server"
+            ],
+            "outcome": "ok"
+          },
+          {
+            "at": "keep",
+            "do": "note",
+            "text": "Same connection, new IP",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "QUIC identifies a connection by {id}connection IDs, not IP address, so when your phone {leave}leaves Wi-Fi for {cell}mobile data, the server {keep}can let it keep its connection."
+      }
+    },
+    {
+      "id": "fallback",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "laptop"
+          ],
+          [
+            "cell",
+            "office"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "cell",
+            "kind": "cloud",
+            "label": "Mobile Data"
+          },
+          {
+            "id": "office",
+            "kind": "cloud",
+            "label": "Office Wi-Fi"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "cell",
+            "both": true
+          },
+          {
+            "from": "laptop",
+            "to": "office",
+            "both": true
+          },
+          {
+            "from": "cell",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "office",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "loss",
+            "do": "send",
+            "path": [
+              "phone",
+              "cell",
+              "server"
+            ],
+            "label": "HTTP/3",
+            "outcome": "ok"
+          },
+          {
+            "at": "some",
+            "do": "send",
+            "path": [
+              "laptop",
+              "office"
+            ],
+            "label": "HTTP/3, UDP",
+            "outcome": "fail"
+          },
+          {
+            "at": "block",
+            "do": "set",
+            "id": "office",
+            "sub": "blocks UDP",
+            "color": "red"
+          },
+          {
+            "at": "fall",
+            "do": "send",
+            "path": [
+              "laptop",
+              "office",
+              "server"
+            ],
+            "label": "HTTP/2, TCP",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "So reach for HTTP three where {loss}packets get lost and phones move. But {some}some networks {block}block UDP, and browsers {fall}fall back to TCP."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "One lost packet stalled all three HTTP/2 streams | HTTP/3 and QUIC",
+      "description": "Say three HTTP/2 streams share one TCP connection: lose one packet, and TCP hands your app nothing after it, so all three stall until the resend arrives. HTTP/3 runs on QUIC, which sits on UDP, keeps each stream in order on its own and folds TLS 1.3 into its own handshake, so a lost packet stalls only the streams with data in it, and your request can go after one round trip. QUIC also identifies a connection by connection IDs, so the server can let your phone keep its connection when it leaves Wi-Fi for mobile data; on networks that block UDP, browsers fall back to TCP.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "http3",
+        "http/3",
+        "quic",
+        "quic protocol",
+        "head-of-line blocking",
+        "http2 vs http3",
+        "tls 1.3",
+        "connection migration",
+        "networking",
+        "system design"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#http3",
+        "#backend"
+      ]
+    }
+  }
+}

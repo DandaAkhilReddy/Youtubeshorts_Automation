@@ -1,0 +1,673 @@
+{
+  "schemaVersion": 1,
+  "topicId": "mcp-tool-schema",
+  "title": "Anatomy of an MCP Tool",
+  "kicker": "Tool Calls",
+  "hook": "Tool works. Model never picks it.",
+  "scenes": [
+    {
+      "id": "ignored",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user",
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "tool"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "get_weather",
+            "sub": "MCP tool"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "tool",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "send",
+            "path": [
+              "user",
+              "host",
+              "llm"
+            ],
+            "label": "wear in Pune?",
+            "color": "blue"
+          },
+          {
+            "at": "tool",
+            "do": "highlight",
+            "ids": [
+              "tool"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "user"
+            ],
+            "label": "a guess",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "code",
+            "do": "dim",
+            "ids": [
+              "tool",
+              "host>tool"
+            ]
+          },
+          {
+            "at": "def",
+            "do": "clear"
+          },
+          {
+            "at": "def",
+            "do": "send",
+            "path": [
+              "tool",
+              "host",
+              "llm"
+            ],
+            "label": "definition",
+            "color": "amber"
+          },
+          {
+            "at": "host",
+            "do": "highlight",
+            "ids": [
+              "host"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Your {tool}weather tool works, but the {model}model never picks it. It {code}can't see your code, only this {def}definition, passed on by the {host}host."
+      }
+    },
+    {
+      "id": "parts",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user",
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "name",
+            "desc",
+            "schema"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "name",
+            "kind": "key",
+            "label": "name",
+            "sub": "get_weather",
+            "hidden": true
+          },
+          {
+            "id": "desc",
+            "kind": "file",
+            "label": "description",
+            "sub": "gets data",
+            "hidden": true
+          },
+          {
+            "id": "schema",
+            "kind": "box",
+            "label": "inputSchema",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "name",
+            "to": "host"
+          },
+          {
+            "from": "desc",
+            "to": "host"
+          },
+          {
+            "from": "schema",
+            "to": "host"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tool",
+            "label": "MCP tool",
+            "members": [
+              "name",
+              "desc",
+              "schema"
+            ],
+            "color": "amber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "parts",
+            "do": "pulse",
+            "ids": [
+              "tool"
+            ]
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "ids": [
+              "name"
+            ]
+          },
+          {
+            "at": "desc",
+            "do": "show",
+            "ids": [
+              "desc"
+            ]
+          },
+          {
+            "at": "schema",
+            "do": "show",
+            "ids": [
+              "schema"
+            ]
+          },
+          {
+            "at": "root",
+            "do": "store",
+            "id": "schema",
+            "text": "type: object"
+          },
+          {
+            "at": "prop",
+            "do": "highlight",
+            "ids": [
+              "schema"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "city",
+            "do": "store",
+            "id": "schema",
+            "text": "city: string"
+          },
+          {
+            "at": "req",
+            "do": "store",
+            "id": "schema",
+            "text": "required: city"
+          }
+        ]
+      },
+      "narration": {
+        "en": "Three {parts}parts matter: a {name}name, a {desc}description, and an {schema}input schema in JSON Schema. Its {root}root is always an object, listing each {prop}argument, like {city}city, with a type and a description, and which are {req}required."
+      }
+    },
+    {
+      "id": "vague",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "user",
+            "llm"
+          ],
+          [
+            "host"
+          ],
+          [
+            "name",
+            "desc",
+            "schema"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "user",
+            "kind": "user",
+            "label": "User"
+          },
+          {
+            "id": "llm",
+            "kind": "llm",
+            "label": "LLM"
+          },
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "name",
+            "kind": "key",
+            "label": "name",
+            "sub": "get_weather"
+          },
+          {
+            "id": "desc",
+            "kind": "file",
+            "label": "description",
+            "sub": "gets data"
+          },
+          {
+            "id": "schema",
+            "kind": "box",
+            "label": "inputSchema"
+          }
+        ],
+        "edges": [
+          {
+            "from": "user",
+            "to": "host",
+            "both": true
+          },
+          {
+            "from": "host",
+            "to": "llm",
+            "both": true
+          },
+          {
+            "from": "name",
+            "to": "host"
+          },
+          {
+            "from": "desc",
+            "to": "host"
+          },
+          {
+            "from": "schema",
+            "to": "host"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tool",
+            "label": "MCP tool",
+            "members": [
+              "name",
+              "desc",
+              "schema"
+            ],
+            "color": "amber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "schema",
+            "text": "type: object"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "schema",
+            "text": "city: string"
+          },
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "schema",
+            "text": "required: city"
+          },
+          {
+            "at": "read",
+            "do": "send",
+            "path": [
+              "desc",
+              "host",
+              "llm"
+            ],
+            "label": "description",
+            "color": "amber"
+          },
+          {
+            "at": "vague",
+            "do": "set",
+            "id": "desc",
+            "color": "red"
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "user",
+              "host",
+              "llm"
+            ],
+            "label": "wear in Pune?",
+            "color": "blue"
+          },
+          {
+            "at": "guess",
+            "do": "send",
+            "path": [
+              "llm",
+              "host",
+              "user"
+            ],
+            "label": "a guess",
+            "color": "red",
+            "outcome": "fail"
+          },
+          {
+            "at": "what",
+            "do": "note",
+            "text": "Current weather for one city",
+            "color": "green"
+          },
+          {
+            "at": "args",
+            "do": "note",
+            "text": "city: a city name, like Pune",
+            "color": "green"
+          },
+          {
+            "at": "args",
+            "do": "highlight",
+            "ids": [
+              "schema"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "four",
+            "do": "set",
+            "id": "desc",
+            "sub": "4 sentences",
+            "color": "green"
+          },
+          {
+            "at": "four",
+            "do": "pulse",
+            "ids": [
+              "desc"
+            ]
+          },
+          {
+            "at": "pick",
+            "do": "send",
+            "path": [
+              "llm",
+              "host"
+            ],
+            "label": "get_weather",
+            "color": "green",
+            "outcome": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "The model reads the {read}description to decide when to use it. If it only says {vague}gets data, and you {ask}ask what to wear, the {guess}model may guess. Write {what}what it does, when to use it, when not to, and what each {args}argument means, in at least {four}three or four sentences. {pick}Now the model picks it."
+      }
+    },
+    {
+      "id": "extras",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "host"
+          ],
+          [
+            "name",
+            "desc",
+            "schema"
+          ],
+          [
+            "out",
+            "ann"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "host",
+            "kind": "agent",
+            "label": "Host",
+            "sub": "your AI app"
+          },
+          {
+            "id": "name",
+            "kind": "key",
+            "label": "name",
+            "sub": "get_weather"
+          },
+          {
+            "id": "desc",
+            "kind": "file",
+            "label": "description",
+            "sub": "4 sentences",
+            "color": "green"
+          },
+          {
+            "id": "schema",
+            "kind": "box",
+            "label": "inputSchema",
+            "sub": "type: object"
+          },
+          {
+            "id": "out",
+            "kind": "box",
+            "label": "outputSchema",
+            "hidden": true
+          },
+          {
+            "id": "ann",
+            "kind": "file",
+            "label": "annotations",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "name",
+            "to": "host"
+          },
+          {
+            "from": "desc",
+            "to": "host"
+          },
+          {
+            "from": "schema",
+            "to": "host"
+          }
+        ],
+        "groups": [
+          {
+            "id": "tool",
+            "label": "MCP tool",
+            "members": [
+              "name",
+              "desc",
+              "schema",
+              "out",
+              "ann"
+            ],
+            "color": "amber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "out",
+            "do": "dim",
+            "ids": [
+              "host",
+              "name",
+              "desc",
+              "schema"
+            ]
+          },
+          {
+            "at": "out",
+            "do": "show",
+            "ids": [
+              "out"
+            ]
+          },
+          {
+            "at": "struct",
+            "do": "store",
+            "id": "out",
+            "text": "rain: boolean"
+          },
+          {
+            "at": "ann",
+            "do": "show",
+            "ids": [
+              "ann"
+            ]
+          },
+          {
+            "at": "ann",
+            "do": "store",
+            "id": "ann",
+            "text": "readOnlyHint"
+          },
+          {
+            "at": "hints",
+            "do": "badge",
+            "id": "ann",
+            "text": "hint",
+            "color": "amber"
+          },
+          {
+            "at": "hints",
+            "do": "highlight",
+            "ids": [
+              "ann"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "lever",
+            "do": "clear"
+          },
+          {
+            "at": "lever",
+            "do": "highlight",
+            "ids": [
+              "desc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "lever",
+            "do": "send",
+            "path": [
+              "desc",
+              "host"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "You can also add an {out}output schema for {struct}structured results, and {ann}annotations like read only hint, which are {hints}hints, not guarantees. But the {lever}description is your biggest lever."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Why the model never picks your working tool | Anatomy of an MCP Tool",
+      "description": "Your weather tool works, but the model never picks it. The model never sees your code, only the tool definition the host passes on: a name, a description, and an inputSchema in JSON Schema, whose root is an object that lists each argument with its type and which ones are required. The model reads the description to decide when to use the tool, so write what it does, when to use it, when not to, and what each argument means. You can also add an outputSchema for structured results, and annotations such as readOnlyHint, which are hints, not guarantees.\n\nOne concept per video, explained with an animated diagram.",
+      "tags": [
+        "mcp",
+        "model context protocol",
+        "mcp tools",
+        "mcp server",
+        "tool schema",
+        "json schema",
+        "tool description",
+        "tool calling",
+        "ai agents"
+      ],
+      "hashtags": [
+        "#systemdesign",
+        "#mcp",
+        "#aiagents"
+      ]
+    }
+  }
+}

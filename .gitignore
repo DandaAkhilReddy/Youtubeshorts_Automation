@@ -1,0 +1,21 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+.env.local
+.env.*.local
+
+# Dependencies and build output
+node_modules/
+out/
+.cache/
+*.tsbuildinfo
+
+# Credentials that must never be committed (Google's default download names)
+client_secret*.json
+/credentials.json
+/token.json
+/tokens.json
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
