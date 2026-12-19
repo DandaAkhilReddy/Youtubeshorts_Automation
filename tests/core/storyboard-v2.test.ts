@@ -396,6 +396,17 @@ describe('the narration of a 3-minute Short', () => {
     expect(narrationCharsAt(1.05, 1, 8)).toEqual({min: 2400, max: 2600});
   });
 
+  it("budgets a voice of another language at that language's rate and its own pace as recorded", () => {
+    // The default is the channel's English clone: the same budget as when no voice is named.
+    expect(narrationCharsAt(1.05, 1, 21, {charsPerSecond: LANGUAGE_INFO.en.charsPerSecond, pace: SHORT3_RULES.budget.pace})).toEqual(narrationCharsAt(1.05, 1, 21));
+    // A Telugu voice measured 1.14 times the Telugu rate, played at 0.94, says about as much as the English clone at 1.05.
+    const telugu = narrationCharsAt(0.94, 0.94, 21, {charsPerSecond: LANGUAGE_INFO.te.charsPerSecond, pace: 1.14});
+    const english = narrationCharsAt(1.05, 1, 21);
+    expect(Math.abs(telugu.max - english.max)).toBeLessThanOrEqual(150);
+    // A faster voice takes more words in the same time.
+    expect(narrationCharsAt(1, 1, 21, {charsPerSecond: 14.5, pace: 1.2}).max).toBeGreaterThan(narrationCharsAt(1, 1, 21, {charsPerSecond: 14.5, pace: 1}).max);
+  });
+
   it("grows with the voice's tempo and its ending's: 2,325 to 2,550 from the owner's voice, played at 1.05 with its ending at 1, for videos of 2:40 to 2:55", () => {
     expect(narrationCharsAt(1.05, 1)).toEqual({min: 2325, max: 2550});
     // The ending at the voice's tempo too, and the old tempo of 1.1, by the same estimate.

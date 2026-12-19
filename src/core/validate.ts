@@ -909,12 +909,21 @@ export const SHORT3_RULES = {
  * takes the rest of the video at the voice's tempo. Each end is rounded inwards to a multiple of the step, so that a
  * narration the budget takes is estimated within those lengths, whatever its number of scenes: for 21 scenes, 2,225
  * to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's English voice, played at 1.05 with
- * its ending at 1; about 5 characters fewer for each scene more, and more for each scene fewer.
+ * its ending at 1; about 5 characters fewer for each scene more, and more for each scene fewer. A voice of another
+ * language (`voice`) is budgeted the same way at its language's rate and its own pace as recorded, so that it is held
+ * to the same length of video; the standard ending is still the English one's, an approximation for that language.
  */
-export function narrationCharsAt(tempo: number, endingTempo: number = tempo, scenes: number = SHORT3_RULES.budget.scenes): {min: number; max: number} {
-  const {seconds, pace, ending, step} = SHORT3_RULES.budget;
+export function narrationCharsAt(
+  tempo: number,
+  endingTempo: number = tempo,
+  scenes: number = SHORT3_RULES.budget.scenes,
+  voice: {charsPerSecond: number; pace: number} = {charsPerSecond: LANGUAGE_INFO.en.charsPerSecond, pace: SHORT3_RULES.budget.pace},
+): {min: number; max: number} {
+  const {seconds, ending, step} = SHORT3_RULES.budget;
   const format = FORMATS.short3;
-  const rate = (at: number): number => LANGUAGE_INFO.en.charsPerSecond * playedPace(pace, at);
+  // The budget is for the voice that reads it: by default the channel's English clone at its measured pace; a voice
+  // of another language is budgeted at that language's rate and its own measured pace.
+  const rate = (at: number): number => voice.charsPerSecond * playedPace(voice.pace, at);
   const characters = (length: number): number => {
     const speech = length - format.leadInSeconds - format.tailSeconds - ESTIMATED_PAUSE_S * (scenes - 1) - ending.pauseSeconds - ending.characters / rate(endingTempo);
     return speech * rate(tempo) + ending.characters;
@@ -2096,7 +2105,10 @@ function checkShort3Narration(
   // A voice played faster says more in the same time: its budget grows with its tempo, and with its ending's. Each
   // break between scenes is a pause, so it is worked out for the storyboard's own scenes.
   const scenes = storyboard.scenes.length;
-  const {min, max} = narrationCharsAt(tempo, endingTempo, scenes);
+  // A voice of another language is budgeted at its own rate and measured pace (as recorded: the pace above is as
+  // heard, its tempo included); English keeps the channel's budget.
+  const own = language === 'en' || options.pace === undefined ? undefined : {charsPerSecond: LANGUAGE_INFO[language].charsPerSecond, pace: recordedPace(pace, tempo)};
+  const {min, max} = narrationCharsAt(tempo, endingTempo, scenes, own);
   const characters = spoken.reduce((sum, text) => sum + codePointLength(text), 0);
   const played = tempo === 1 && endingTempo === 1 ? '' : ` from a voice played at a tempo of ${tempo}${endingTempo === tempo ? '' : `, its ending at ${endingTempo}`}`;
   const budget = `${name} narration is ${characters} spoken characters; a 3-minute Short of ${scenes} scenes takes ${min} to ${max}${played}.`;

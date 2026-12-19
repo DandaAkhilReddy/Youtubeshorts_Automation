@@ -39,7 +39,9 @@
       "te": {
         "id": "mpczT0cSl1ToZqjDaMcq",
         "name": "Owner clone (Telugu)",
-        "clone": true
+        "clone": true,
+        "pace": 1.14,
+        "tempo": 0.94
       }
     },
     "personas": [

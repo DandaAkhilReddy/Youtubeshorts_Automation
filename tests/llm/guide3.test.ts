@@ -237,8 +237,9 @@ describe('short3Guide', () => {
     expect(GUIDE3_VOICE).toEqual({pace: 0.94, tempo: 1.05, endingTempo: 1});
     expect(GUIDE3_PACE).toBe(0.987);
     expect(GUIDE3_PACING).toEqual({pace: 0.987, ending: 0.94});
-    // Hindi and Telugu are played as recorded.
-    expect([voice.voices.hi.tempo, voice.voices.te.tempo]).toEqual([undefined, undefined]);
+    // Hindi is played as recorded. The owner's Telugu clone (19 December) reads 1.14 times the Telugu rate, so it is
+    // played a little slower; the guide is written for the English voice either way.
+    expect([voice.voices.hi.tempo, voice.voices.te.pace, voice.voices.te.tempo]).toEqual([undefined, 1.14, 0.94]);
     expect(guide).toContain('It speaks at a pace of 0.94 as recorded (as `yts pace` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of 1.05');
     expect(guide).toContain('so it is heard at 0.987 there: about 15.6 characters a second.');
     expect(guide).toContain('Its ending, the next scene and the outro, is played as recorded (`endingTempo`: 1), and heard at 0.94: about 14.9 characters a second.');
