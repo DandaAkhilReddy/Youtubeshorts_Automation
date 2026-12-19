@@ -161,11 +161,14 @@ describe('short3Guide', () => {
     expect(ask).toBeLessThanOrEqual(GUIDE3_SUBSCRIBE_AIM.max);
     // The hook: the template's fewest characters, and the most the hook's time allows at the voice's pace; video 1's in between.
     expect(GUIDE3_HOOK_MIN_CHARS).toBe(95);
-    expect(guide).toContain('| The hook | 95 to 143 characters, the question and the hook line: at most 9.2 s, its pauses included (135 characters with a [pause]) |');
+    expect(guide).toContain('| The hook | 95 to 143 characters, the question, the day line and the hook line: at most 9.2 s, its pauses included (135 characters with a [pause]) |');
     expect(guide).toContain('The hook is 95 to 143 characters, the question and the hook line');
     const hook = Array.from(parseNarration(GUIDE3_SERIES.hook).text).length;
     expect(hook).toBeGreaterThanOrEqual(GUIDE3_HOOK_MIN_CHARS);
     expect(hook).toBeLessThanOrEqual(143);
+    // The day line (19 December 2026) counts towards the hook's time: day one's, with its space, leaves the rest to the
+    // question and the hook line, and no room for a [pause].
+    expect(guide).toContain('The day line counts too: "Day one of learning AI, from zero to hero." is 43 characters with its space, about 2.8 s, so a hook with it leaves about 100 characters to the question and the hook line, and no room for a [pause]');
   });
 
   it('gives what validate checks, at the levels it checks them, with the numbers its rules hold', () => {
@@ -173,7 +176,8 @@ describe('short3Guide', () => {
     for (const row of [
       "| The hook's first sentence is a question: it ends on a question mark | error |",
       '| The hook ends with `brand.hookLine`, word for word (English) | error, a warning once voiced |',
-      '| The hook is its question and the hook line, nothing else (English); at most three sentences (Hindi, Telugu) | error, a warning once voiced |',
+      '| The hook is its question, the day line and the hook line, nothing else (English); at most three sentences besides the day line (Hindi, Telugu) | error, a warning once voiced |',
+      '| The second sentence of the hook of a video in a day of `content/lessons.json` is the day line, with that day\'s number: "Day <N> of learning AI, from zero to hero." word for word (English); "Day", N and "zero to hero" (Hindi, Telugu) | error, a warning once voiced |',
       '| The question does not open with "Why" (English) | error, a warning once voiced |',
       '| The question does not open with "How" (English) | warning |',
       `| The question has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} (a warning once voiced) |`,

@@ -152,10 +152,13 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
         expect(lintStoryboard(board, {stage: STAGE_WITH_CAPTIONS, pace: () => lintPace, ...(tempo ? {tempo} : {})}).filter((issue) => issue.level === 'error'), at).toEqual([]);
       }
     }
-    // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records.
+    // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records. It was handed over
+    // and voiced before the day line of 19 December, which day one of the plan now asks of it: told once, as a warning.
     const inspection = inspectStoryboard(raw(), ['en'], {format: 'short3'});
     expect(inspection.ok).toBe(true);
-    expect(inspection.issues.map((issue) => `${issue.level} ${issue.path}`)).toEqual([]);
+    expect(inspection.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`)).toEqual([
+      'warning scenes[0].narration.en: the hook does not say which day of the series this is: this video is in day 1 of content/lessons.json. Right after the hook\'s question, say the day line: "Day one of learning AI, from zero to hero." It is voiced already, as it was handed over: this matters only if the narration is written again.',
+    ]);
   }, 60_000);
 
   it('is refused with an ending that does not lead into video 2: the outro of 14 December, or a next scene that asks nothing', () => {

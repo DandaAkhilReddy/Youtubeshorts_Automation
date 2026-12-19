@@ -133,8 +133,13 @@ describe('the question the episode before left open', () => {
     expect(askedBack(video1())).toEqual([]);
     expect(askedBack({...video1(), topicId: 'not-in-a-lesson'})).toEqual([]);
     expect(askedBack({...video1(), topicId: 'third-topic'})).toEqual([]);
-    // A caller may name it, as for the series.
-    expect(inspectStoryboard(second, ['en'], {format: 'short3', previousNext: () => undefined}).issues).toEqual([]);
+    // A caller may name it, as for the series. Video 1 was handed over before the day line, which a caller names the same
+    // way: of no day, it is asked none.
+    expect(inspectStoryboard(second, ['en'], {format: 'short3', previousNext: () => undefined, day: () => undefined}).issues).toEqual([]);
+    // Of the plan's day one, it is told it does not say its day.
+    expect(inspectStoryboard(second, ['en'], {format: 'short3', previousNext: () => undefined}).issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`)).toEqual([
+      'error scenes[0].narration.en: the hook does not say which day of the series this is: this video is in day 1 of content/lessons.json. Right after the hook\'s question, say the day line: "Day one of learning AI, from zero to hero."',
+    ]);
   });
 });
 

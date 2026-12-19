@@ -575,6 +575,12 @@ export type ComesNext = {kind: 'video'} | {kind: 'lesson'; title: string};
  */
 export type ComesNextOf = (storyboard: StoryboardV2) => ComesNext | undefined;
 
+/**
+ * Which day of the series a 3-minute Short is in: its lesson's place in content/lessons.json, counted from 1, which
+ * the day line of its hook says (`checkDayLine`). Undefined for a topic no lesson lists: it is in no day, and says none.
+ */
+export type DayOf = (storyboard: StoryboardV2) => number | undefined;
+
 /** How a storyboard is checked. */
 export type CheckOptions = {
   /**
@@ -629,6 +635,12 @@ export type CheckOptions = {
    * (`channelComesNext`), from content/lessons.json.
    */
   comesNext?: ComesNextOf;
+  /**
+   * Which day of the series each 3-minute Short is in, which the day line right after its hook's question says
+   * (`checkDayLine`): "Day one of learning AI, from zero to hero." Without it, for a topic in no day, or for a channel
+   * that is no series (`series`), no narration is held to a day line. src/pipeline/inspect.ts gives the channel's (`channelDay`), from content/lessons.json.
+   */
+  day?: DayOf;
 };
 
 /** Semantic checks on a storyboard, of either version, that already matches its schema. */
@@ -1352,6 +1364,109 @@ export const soundsLike = (sentence: string, line: string): boolean => {
   return words.length > 0 && words.filter((word) => its.has(word)).length * 2 >= words.length;
 };
 
+// ---------------------------------------------------------------------------
+// The day line: which day of the series a video is, right after its hook's question
+
+/** The numbers below twenty in English words. */
+const UNITS_EN = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+/** The tens in English words, from twenty. */
+const TENS_EN = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+/** The most days a day line is written for: a number a voice says as words, written as words. */
+export const MOST_DAYS = 99;
+
+/**
+ * A day's number in English words, as a voice reads it without a guess: "one", "twelve", "twenty-one". The series
+ * writes it so in every language, in Latin letters, as its narration writes "two seconds" and "రెండు seconds".
+ */
+export function dayInWords(day: number): string {
+  if (!Number.isInteger(day) || day < 1 || day > MOST_DAYS) throw new Error(`a day is a whole number from 1 to ${MOST_DAYS}: ${day}`);
+  if (day < 20) return UNITS_EN[day]!;
+  const unit = day % 10;
+  return unit === 0 ? TENS_EN[Math.floor(day / 10)]! : `${TENS_EN[Math.floor(day / 10)]}-${UNITS_EN[unit]}`;
+}
+
+/** Each day's number as a day line may say it: in words, with a hyphen or a space in "twenty-one", and in digits. */
+const DAY_NUMBERS: ReadonlyMap<string, number> = new Map(
+  Array.from({length: MOST_DAYS}, (_, index) => index + 1).flatMap((day) => {
+    const words = dayInWords(day);
+    return [[words, day], [words.replace('-', ' '), day], [String(day), day]] as Array<[string, number]>;
+  }),
+);
+/** "Day" and a number after it, in words or digits, in Latin letters: "Day one", "day 12", "Day twenty-one". */
+const DAY_SAID = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}])day\\s+(?<number>\\p{Nd}+|${[...DAY_NUMBERS.keys()].filter((key) => !/^\d/u.test(key)).sort((a, b) => b.length - a.length).map((key) => key.replace(/[ -]/gu, '[\\s-]')).join('|')})${WORD_END}`,
+  'iu',
+);
+/** The series' name, which every language's day line says in English words. */
+const ZERO_TO_HERO = /(?<![\p{L}\p{N}])zero\s+to\s+hero(?![\p{L}\p{N}])/iu;
+
+/**
+ * The day line in English, word for word: "Day <the number> of learning AI, from zero to hero." The comma may be left
+ * out, and it may end on an exclamation mark.
+ */
+const DAY_LINE_EN = new RegExp(`^${DAY_SAID.source}\\s+of\\s+learning\\s+AI,?\\s+from\\s+zero\\s+to\\s+hero[.!]?$`, 'iu');
+
+/**
+ * The day line of the series in a language, for a writer to say right after the hook's question: the owner's English
+ * of 19 December 2026, and in Hindi and Telugu the same in the narrator's code-mixed words, with "Day", the number in
+ * words and "zero to hero" in Latin letters.
+ */
+export function dayLine(day: number, language: Language): string {
+  const number = dayInWords(day);
+  switch (language) {
+    case 'en':
+      return `Day ${number} of learning AI, from zero to hero.`;
+    case 'hi':
+      return `Day ${number}, AI को zero to hero सीखते हैं।`;
+    case 'te':
+      return `Day ${number}, AI ని zero to hero నేర్చుకుందాం.`;
+  }
+}
+
+/**
+ * The day a sentence says, if it is a day line: "Day" and a number, and "zero to hero", in any language. Undefined
+ * for any other sentence.
+ */
+export function dayOfLine(sentence: string): number | undefined {
+  const said = DAY_SAID.exec(sentence);
+  if (said === null || !ZERO_TO_HERO.test(sentence)) return undefined;
+  const number = said.groups!.number!.toLowerCase().replace(/\s+/gu, ' ');
+  return DAY_NUMBERS.get(number) ?? Number.NaN;
+}
+
+/** Whether a sentence is a day line, whatever day it says. */
+export const isDayLine = (sentence: string): boolean => dayOfLine(sentence) !== undefined;
+
+/**
+ * The day line of a video of the series (the owner, 19 December 2026): its hook asks its question exactly as before,
+ * and right after it the narrator says which day of the series this is, "Day <N> of learning AI, from zero to hero.",
+ * in English word for word, and in Hindi and Telugu in their own words with "Day", the number and "zero to hero" in
+ * Latin letters (`dayLine`). N is the place of the video's lesson in content/lessons.json, and all three videos of a
+ * day say the same N. Then the hook line follows as before. An error, a warning for a narration voiced already, which
+ * was handed over without it.
+ */
+function checkDayLine(text: string, language: Language, day: number, path: string, level: Issue['level'], add: AddIssue): void {
+  const line = dayLine(day, language);
+  const since = level === 'warning' ? VOICED_ALREADY : '';
+  const sentences = sentencesOf(text);
+  const at = sentences.findIndex(isDayLine);
+  if (at < 0) {
+    add(level, path, `the hook does not say which day of the series this is: this video is in day ${day} of content/lessons.json. Right after the hook's question, say the day line: "${line}"${since}`);
+    return;
+  }
+  const said = sentences[at]!;
+  const says = dayOfLine(said)!;
+  if (says !== day) {
+    add(level, path, `the day line says "${said}", but this video is in day ${day} of content/lessons.json, as the other videos of its day are: "${line}"${since}`);
+  } else if (language === 'en' && !DAY_LINE_EN.test(said)) {
+    add(level, path, `the day line is said "${said}"; every video of the series says it word for word: "${line}"${since}`);
+  }
+  if (at !== 1) {
+    add(level, path, `the day line "${said}" comes right after the hook's question, before the hook line: the question first, then the day, then "Want to know how? Here's how."${since}`);
+  }
+}
+
 /** Small words, which say nothing of what a sentence is about (`contentWords`). */
 const SMALL_WORDS = new Set(
   (
@@ -1628,8 +1743,11 @@ function checkSeries(
 
     // The question, then the hook line, and nothing else: a sentence more answers the question before the picture does.
     const rest = text.slice(first.length).trim();
-    /** The sentences after the question, and those of the hook line, which the hook says as a run of them, word for word. */
-    const after = sentencesOf(rest);
+    /**
+     * The sentences after the question, and those of the hook line, which the hook says as a run of them, word for word.
+     * The day line is no sentence more: the series says it between the two (`checkDayLine` holds it to its place).
+     */
+    const after = sentencesOf(rest).filter((sentence) => !isDayLine(sentence));
     const line = hookLine === undefined ? [] : sentencesOf(hookLine);
     const lineAt = hookLine === undefined ? -1 : after.findIndex((_, index) => line.every((sentence, offset) => asSaid(after[index + offset] ?? '') === sentence));
     const more = (said: string): string =>
@@ -1652,7 +1770,7 @@ function checkSeries(
         if (others.length > 0) find('hook-shape', 'voiced', where(hook), more(others.join(' ')));
       }
     } else {
-      const count = sentencesOf(text).length;
+      const count = sentencesOf(text).filter((sentence) => !isDayLine(sentence)).length;
       if (count > 3) {
         find('hook-shape', 'voiced', where(hook), `the hook says ${count} sentences: it is its question and the hook line, three at most. A sentence more answers the question before the picture does: move it into the first teach scene.`);
       }
@@ -2116,6 +2234,9 @@ function checkShort3Narration(
   else if (characters > max) add(level, where, `${budget} Cut about ${characters - max}.${sinceVoiced}`);
 
   const series = isSeries(options.series) ? options.series : undefined;
+  // Which day of the series it is, right after the hook's question, in a video of a day of a series.
+  const day = series === undefined ? undefined : options.day?.(storyboard);
+  if (day !== undefined) checkDayLine(spoken[0]!, language, day, `scenes[0].narration.${language}`, level, add);
   const first = firstSentence(spoken[0]!);
   // A series holds its hook to more: its first sentence is a question (`checkSeries`), which is always a stake.
   if (series === undefined && !opensOnAStake(first, language)) {

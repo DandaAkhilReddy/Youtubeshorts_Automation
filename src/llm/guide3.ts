@@ -34,7 +34,7 @@ import {
   type SceneV2,
 } from '../core/storyboard';
 import {ESTIMATED_PAUSE_S, endingPace, pacingAt, playedPace, teachingPace, type Pacing} from '../core/timing';
-import {SHORT3_RULES, TAG_RULES, narrationCharsAt, outroClose, outroLine, outroNext} from '../core/validate';
+import {SHORT3_RULES, TAG_RULES, dayLine, narrationCharsAt, outroClose, outroLine, outroNext} from '../core/validate';
 import {RX_LINES_MOST} from '../core/written';
 import {DRIFT_ROLL, FG_EXTRA, MAX_CLIP_UPSCALE, MAX_UPSCALE, MIN_CLIP_WIDTH, STRENGTH_ZOOM} from '../core/photo';
 import {QUESTION_SIZE, RX_LINE_SIZE} from '../video/chrome/caseNote';
@@ -409,6 +409,10 @@ export function short3Guide(): string {
   const hookMost = Math.floor(hookSeconds * rate);
   /** The most characters of a hook with one [pause] in it, as video 1's has. */
   const hookMostPaused = Math.floor((hookSeconds - pause) * rate);
+  /** The day line of day one, in English, as a hook says it, and how long it takes at the voice's pace. */
+  const dayOne = dayLine(1, 'en');
+  const dayOneChars = codePointLength(dayOne) + 1;
+  const dayOneSeconds = dayOneChars / rate;
   const {spokenName, hookLine, subscribeLine, outroAsk} = GUIDE3_CHANNEL;
   const close = outroClose(spokenName);
   const estimate = video1Estimate(GUIDE3_PACING);
@@ -580,9 +584,10 @@ At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken cha
 ### 5.1 The formula
 
 > **Can + <something the viewer already uses or knows> + <doing something that sounds impossible for it>?**
+> **Day <the day, in words> of learning AI, from zero to hero.**
 > **${hookLine}**
 
-Then straight into the story: no plan, no promise of parts. Video 1: "${GUIDE3_SERIES.hook}"
+Then straight into the story: no plan, no promise of parts. Video 1, as it was handed over before the day line: "${GUIDE3_SERIES.hook}" With it, on day one: "${spokenOf(GUIDE3_SERIES.hook).replace(/\?\s+/u, `? ${dayOne} `)}"
 
 ### 5.2 The question
 
@@ -599,15 +604,19 @@ Then straight into the story: no plan, no promise of parts. Video 1: "${GUIDE3_S
 | In a series, it asks back the open question of the \`next\` scene of the episode before, as if for the first time. Never "last time", a greeting, the channel's name or an episode number. | Each ending makes the viewer curious about the next video, and the next video pays it off. |
 | A new question every video. The hook line stays; the question never repeats its shape word for word. | The same question every day wears thin. |
 
-### 5.3 The hook line
+### 5.3 The day line and the hook line
+
+> **Day <N> of learning AI, from zero to hero.**
+
+The owner's choice of 19 December 2026: the question stays exactly as it is, and right after it the narrator says which day of the series this is. N is the place of the video's lesson in \`content/lessons.json\`, counted from 1 (the MCP day, \`mcp-end-to-end\`, is day one), and all three videos of a day say the same N. Write N in words, as the narration writes every number the voice says ("${dayOne}", "Day twelve", "Day twenty-one"), so the voice never guesses how to read it. English says it word for word. Hindi and Telugu say it in the narrator's code-mixed words, with "Day", the number and "zero to hero" in Latin letters: "${dayLine(1, 'te')}", "${dayLine(1, 'hi')}". Put a cue marker on "Day" and land a step there (a pulse on the hook's subject), or the picture stands still through it. \`validate\` reads the day from \`content/lessons.json\` and holds the first scene of every video of a day to it; a topic in no day says none.
 
 > **${hookLine}**
 
-It is said word for word after the question, in every video: a channel setting, \`brand.hookLine\` in \`config/channel.json\`, like the subscribe line. "Want to know how?" names the gap and invites a silent yes; "Here's how." promises the answer and starts it in the same breath. Hindi and Telugu say it in the narrator's own words.
+The hook line is said word for word after the day line, in every video: a channel setting, \`brand.hookLine\` in \`config/channel.json\`, like the subscribe line. "Want to know how?" names the gap and invites a silent yes; "Here's how." promises the answer and starts it in the same breath. Hindi and Telugu say it in the narrator's own words.
 
 ### 5.4 What the hook never says
 
-- Anything between the question and the hook line, or after the hook line. The hook is exactly the question, then "${hookLine}" A sentence in between answers the question before the picture does ("Nothing connects the two. MCP does.").
+- Anything between the question and the hook line but the day line, or anything after the hook line. The hook is exactly the question, the day line, then "${hookLine}" A sentence in between answers the question before the picture does ("Nothing connects the two. MCP does.").
 - A greeting, "today", "in this video", the channel's name, an episode number, "last time".
 - A plan or a part's name.
 - An acronym other than AI, or a word the video exists to explain.
@@ -615,7 +624,7 @@ It is said word for word after the question, in every video: a channel setting, 
 
 ### 5.5 The first ten seconds
 
-The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s at the voice's pace, the pauses of its tags included, so the first teaching sentence starts by 10 s, and enough for a question of twelve words or more. With a [pause] before the hook line, as video 1's has, it is ${hookMostPaused} characters at most. Video 1's is ${codePointLength(spokenOf(GUIDE3_SERIES.hook))}.
+The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s at the voice's pace, the pauses of its tags included, so the first teaching sentence starts by 10 s, and enough for a question of twelve words or more. With a [pause] before the hook line, as video 1's has, it is ${hookMostPaused} characters at most. Video 1's is ${codePointLength(spokenOf(GUIDE3_SERIES.hook))}. The day line counts too: "${dayOne}" is ${dayOneChars} characters with its space, about ${dayOneSeconds.toFixed(1)} s, so a hook with it leaves about ${hookMost - dayOneChars} characters to the question and the hook line, and no room for a [pause]: the day line is the beat after the question. Keep the question short.
 
 | By | Said | On screen |
 |---|---|---|
@@ -623,7 +632,8 @@ The hook is ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and
 | about 2.5 s | The subject and its limit ("Can an AI that only writes words..."). | The limit acted out on its word. The written hook line is being written at the top of the stage, each word as it is said. |
 | about 4 s | The impossible part ("...find a real order..."). | Both sides of the paradox are on the board: a muted viewer can read the stake. |
 | about 5 s | The question is complete. | The barrier lands on its word: a dashed link, a message that fails with the red cross. |
-| about 7 s | "${hookLine}" | A step on "Want" (the gap pulses). On "Here's" the picture turns decisively: everything but where the answer starts dims, and that is highlighted. |
+| about 6 s | The day line ("${dayOne}"). | A step on "Day": the hook's subject pulses. |
+| about 8 s | "${hookLine}" | A step on "Want" (the gap pulses). On "Here's" the picture turns decisively: everything but where the answer starts dims, and that is highlighted. |
 | by 10 s | The first teaching sentence is under way, in plain words. | At least five steps have landed since frame 0, and nothing has stood still for more than 3 s. |
 
 The hook of video 1, its picture built on its words, with a step on "Want" and the turn on "Here's":
@@ -723,7 +733,8 @@ Its words are spoken for ${outroSeconds.min} to ${outroSeconds.max} s at the pac
 
 | Scene | What it says, the same way in every video |
 |---|---|
-| \`hook\`, after the question | ${hookLine} (\`brand.hookLine\`) |
+| \`hook\`, right after the question | The day line: "Day <N> of learning AI, from zero to hero.", N the lesson's day in \`content/lessons.json\`, in words (section 5.3) |
+| \`hook\`, after the day line | ${hookLine} (\`brand.hookLine\`) |
 | \`subscribe\` | The channel's line, word for word: "${subscribeLine}" (\`brand.subscribeLine\`) |
 | \`next\` | Not fixed: "[What the running example just did, and the twist.] [The open question, one to eight words]?" |
 | \`outro\` | "${outroLine(GUIDE3_CHANNEL)}" (\`brand.outroAsk\`, \`brand.spokenName\`) |
@@ -739,7 +750,7 @@ ${line('recap')}
 ${line('next')}
 ${line('outro')}
 
-In Hindi and Telugu the narrator says the hook line, the subscribe line and the outro in their own words, and the channel's name as it is, in Latin letters.
+In Hindi and Telugu the narrator says the day line, the hook line, the subscribe line and the outro in their own words, and the channel's name, "Day", the day's number and "zero to hero" as they are, in Latin letters.
 
 ### 8.7 Delivery: tags, pauses and a slow ending
 
@@ -815,7 +826,8 @@ A written word goes up as the voice says the same word; a word the voice does no
 | The hook's first sentence is a question: it ends on a question mark | error |
 | The hook does not open with a greeting, the episode before ("last time", "in the last episode"), the channel's name or an episode number; the name counts anywhere in the first sentence | error |
 | The hook ends with \`brand.hookLine\`, word for word (English) | error, a warning once voiced |
-| The hook is its question and the hook line, nothing else (English); at most three sentences (Hindi, Telugu) | error, a warning once voiced |
+| The hook is its question, the day line and the hook line, nothing else (English); at most three sentences besides the day line (Hindi, Telugu) | error, a warning once voiced |
+| The second sentence of the hook of a video in a day of \`content/lessons.json\` is the day line, with that day's number: "Day <N> of learning AI, from zero to hero." word for word (English); "Day", N and "zero to hero" (Hindi, Telugu) | error, a warning once voiced |
 | The question does not open with "Why" (English) | error, a warning once voiced |
 | The question does not open with "How" (English) | warning |
 | The question has at most ${hookQuestionWords.warning} words (English) | warning; an error over ${hookQuestionWords.error} (a warning once voiced) |
@@ -871,7 +883,7 @@ The budget of characters stands for a length of video, ${clock(budget.seconds.mi
 |---|---|
 | Spoken characters in all (spaces counted, cue markers and delivery tags not) | ${narrationChars.min} to ${narrationChars.max} for ${budget.scenes} scenes; about ${perScene} fewer for each scene more, and more for each scene fewer |
 | Estimated length | at most ${maxEstimatedSeconds} s |
-| The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question and the hook line: at most ${hookSeconds} s, its pauses included (${hookMostPaused} characters with a [pause]) |
+| The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question, the day line and the hook line: at most ${hookSeconds} s, its pauses included (${hookMostPaused} characters with a [pause]) |
 | The hook's question | at most ${hookQuestionWords.warning} words, never over ${hookQuestionWords.error} |
 | The subscribe line starts | between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}: about ${at(subscribeStart.min)} to ${at(subscribeStart.max)} characters in; ${aim} |
 | The subscribe line is spoken for | about ${minSubscribeSeconds} s or more (a warning under it) |
@@ -1004,7 +1016,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 
 - [ ] \`schemaVersion\` is 2 and \`format\` is \`"short3"\`; the file is in \`content/shorts3\`.
 - [ ] Scenes are in the template's order: hook, the teach scenes with one subscribe scene among them, why, recap, next, outro. No agenda.
-- [ ] The hook is exactly one question of at most ${hookQuestionWords.warning} words that opens with "Can", then "${hookLine}"
+- [ ] The hook is exactly one question of at most ${hookQuestionWords.warning} words that opens with "Can", then the day line ("Day <N> of learning AI, from zero to hero.", N the lesson's day in words), then "${hookLine}"
 - [ ] The question is literally true, concrete, free of acronyms (but AI) and of the video's \`terms\`, and the video answers it; in a series it asks back the \`next\` question of the episode before, with no "last time".
 - [ ] The written hook line says the same question in ${writtenHookWords} words or fewer.
 - [ ] By 3 s both sides of the paradox are on the board; a step lands on "Want" and on "Here's".

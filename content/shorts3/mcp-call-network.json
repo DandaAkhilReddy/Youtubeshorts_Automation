@@ -161,6 +161,13 @@
             "color": "green"
           },
           {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
             "at": "want",
             "do": "send",
             "path": [
@@ -227,8 +234,8 @@
         "build": true
       },
       "narration": {
-        "en": "[curious] Can one question {cross}cross the internet {twice}twice and {still}still come back in {two}two seconds? [pause] {want}Want to know how? {heres}Here's how.",
-        "te": "[curious] ఒక్క question {cross}internet ని {twice}రెండుసార్లు దాటి, {still}అయినా {two}రెండు seconds లో తిరిగి రాగలదా? [pause] {want}ఎలాగో తెలుసుకోవాలనుందా? {heres}ఇదిగో ఇలా."
+        "en": "[curious] Can one question {cross}cross the internet {twice}twice and {still}still come back in {two}two seconds? {day}Day one of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] ఒక్క question {cross}internet ని {twice}రెండుసార్లు దాటి, {still}అయినా {two}రెండు seconds లో తిరిగి రాగలదా? {day}Day one, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలనుందా? {heres}ఇదిగో ఇలా."
       }
     },
     {
@@ -338,7 +345,7 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you run an {online}online shop. {a}A customer is waiting: {where}where is order number {forty}forty two?",
+        "en": "{say}Say you run an {online}online shop. {a}A customer asks: {where}where is order {forty}forty two?",
         "te": "{say}మీకు {online}online shop ఉంది అనుకోండి. {a}Customer అడుగుతున్నాడు: {where}ఎక్కడ నా order {forty}forty two?"
       }
     },
@@ -671,7 +678,7 @@
         ]
       },
       "narration": {
-        "en": "{its}It's in a data center, {a}a building full of computers. {start}Start the clock. {your}Your question flies {by}by radio, to a {wifi}Wi-Fi router or a {cell}cell tower. Soon it {races}races as light, through {glass}glass cables.",
+        "en": "{its}It's in a data center, {a}a building full of computers. {start}Start the clock. {your}Your question flies {by}by radio, to a {wifi}Wi-Fi router or a {cell}cell tower. It {races}races as light, through {glass}glass cables.",
         "te": "{its}అది data center లో ఉంది, {a}computers నిండిన building. {start}Clock start. {your}మీ question {by}radio waves గా {wifi}Wi-Fi router కో {cell}cell tower కో వెళ్తుంది. తర్వాత {races}light గా {glass}glass cables లో దూసుకెళ్తుంది."
       }
     },
@@ -1335,7 +1342,7 @@
         ]
       },
       "narration": {
-        "en": "{it}The model writes a short request: {find}find order, forty two. That takes {hundreds}hundreds of milliseconds. {reads}It reads the whole chat, {then}then writes the request {piece}piece by {bypiece}piece.",
+        "en": "{it}The model writes a request: {find}find order, forty two. That takes {hundreds}hundreds of milliseconds. {reads}It reads the whole chat, {then}then writes the request {piece}piece by {bypiece}piece.",
         "te": "{it}Model చిన్న request రాస్తుంది: {find}find order, forty two. దానికి {hundreds}వందల milliseconds. {reads}మొత్తం chat చదివి, {then}దాన్ని {piece}ముక్క {bypiece}ముక్కగా రాస్తుంది."
       }
     },
@@ -1617,7 +1624,7 @@
         ]
       },
       "narration": {
-        "en": "{the}The first request {costs}costs extra trips: find its {address}address, {open}open a {connection}connection, {agree}agree on the {lock}lock. {apps}Apps keep connections open to {skip}skip that.",
+        "en": "{the}The first request {costs}costs extra trips: find its {address}address, {open}open a {connection}connection, {agree}agree on the {lock}lock. {apps}Apps keep them open to {skip}skip that.",
         "te": "{the}మొదటి request కి {costs}extra trips పడతాయి: {address}address వెతకాలి, {open}కొత్త {connection}connection తెరవాలి, {agree}ఏ {lock}lock వాడాలో తేల్చాలి. {apps}Apps connections open గా ఉంచి {skip}అది skip చేస్తాయి."
       }
     },
@@ -1818,7 +1825,7 @@
         ]
       },
       "narration": {
-        "en": "{the}The server finds {order}order forty two {in}in the database, in {a}a few milliseconds. {theanswer}The answer rides back, and {themodel}the model writes {your}your reply: {hundreds}hundreds of milliseconds again.",
+        "en": "{the}The server finds {order}order forty two {in}in the database, in {a}a few milliseconds. {theanswer}The answer rides back, and {themodel}the model writes {your}your reply: {hundreds}hundreds of milliseconds.",
         "te": "{the}Server {order}order forty two ని {in}database లో, {a}కొన్ని milliseconds లో పట్టేస్తుంది. {theanswer}Answer తిరిగొస్తుంది, {themodel}model {your}reply రాస్తుంది: {hundreds}మళ్ళీ వందల milliseconds."
       }
     },
@@ -2739,7 +2746,7 @@
         ]
       },
       "narration": {
-        "en": "{on}On sale day, {thousands}thousands ask at once, and {answers}answers slow down. [excited] {so}So you run copies of {your}your server, and {a}a load balancer {shares}shares out the requests. {any}Any copy can answer: {in}in today's MCP, {each}each request carries {all}all it needs.",
+        "en": "{on}On sale day, {thousands}thousands ask at once, and {answers}answers slow down. [excited] {so}So you run copies of {your}your server, and {a}a load balancer {shares}shares the requests. {any}Any copy can answer: {in}in today's MCP, {each}each request carries {all}all it needs.",
         "te": "{on}Sale రోజు {thousands}వేల మంది ఒకేసారి అడిగితే, {answers}answers slow. [excited] {so}అందుకే {your}మీ server copies పెడతారు, {a}load balancer requests {shares}పంచుతుంది. {any}ఏ copy అయినా చెప్పగలదు: {in}ఇప్పటి MCP లో {each}ప్రతి request {all}కావాల్సింది తెస్తుంది."
       }
     },

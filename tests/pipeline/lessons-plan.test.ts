@@ -18,8 +18,20 @@ import {episodeOf, loadLessons} from '../../src/pipeline/topics';
 import {STAGE} from '../../src/video/theme';
 
 const read = (file: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
-/** Video 1 remade on the template, which passes the series with nothing to say: a storyboard to check as any topic of the day. */
-const model = (): StoryboardV2 => read('tests/fixtures/shorts3/the-template.json');
+/**
+ * Video 1 remade on the template, which passes the series with nothing to say: a storyboard to check as any topic of the
+ * day. It was handed over before the day line of 19 December; as a storyboard of day one it says it, right after its
+ * question, as the MCP day's storyboards do: with a step on "Day", and without the [pause] the line takes the place of.
+ */
+function model(): StoryboardV2 {
+  const board = read('tests/fixtures/shorts3/the-template.json');
+  const hook = board.scenes[0]!;
+  hook.narration.en = hook.narration.en.replace('? [pause] {want}', '? {day}Day one of learning AI, from zero to hero. {want}');
+  if (hook.visual.type !== 'diagram') throw new Error('the model\'s hook is a diagram');
+  const steps = hook.visual.steps ?? [];
+  steps.splice(steps.findIndex((step) => step.at === 'want'), 0, {at: 'day', do: 'pulse', ids: ['chat']});
+  return board;
+}
 /** The model with an outro that says `next` between the channel's ask and its close. */
 function ending(next: string): StoryboardV2 {
   const board = model();
@@ -81,9 +93,16 @@ describe('the days of the series as content/lessons.json plans them', () => {
     // voice as recorded (pace 0.94, tempo 1), so it is checked at that voice, whose budget it was written to: at the
     // tempo the voice teaches at now, it is a little short of the budget. Its pictures are laid out on the full stage
     // they were drawn for: the shorter stage of the channel's cast is `validate`'s to check on a storyboard written for it.
+    // Its day line, day one's, is said; at that slower pace it makes the hook longer than the series gives it, a warning.
     const inspection = inspectStoryboard({...ending(`Watch the next video: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 0.94, voiceTempo: () => 1, stage: STAGE});
     expect(inspection.ok).toBe(true);
-    expect(inspection.issues).toEqual([]);
+    expect(inspection.issues).toEqual([
+      {
+        level: 'warning',
+        path: 'scenes[0].narration.en',
+        message: 'the hook is estimated at 9.6 s (143 characters), over the 9.2 s the series gives it: the first teaching sentence should start by 10 s.',
+      },
+    ]);
   }, 60_000);
 
   it('say what comes after each video, which its outro names: the next video of its day, or after the last, the next day by its title', () => {

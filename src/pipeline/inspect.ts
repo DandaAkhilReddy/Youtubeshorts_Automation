@@ -18,7 +18,7 @@ import {LANGUAGE_INFO, type Language} from '../core/languages';
 import {parseNarration} from '../core/narration';
 import {storyboardV2Schema, type AnyStoryboard, type Storyboard, type StoryboardOf} from '../core/storyboard';
 import {endingFrom, endingPace, estimateSpeechSeconds, estimateTiming, formatOf, pacingAt, teachingPace, type PaceOf, type Pacing, type PacingOf, type TempoOf, type VoiceTiming} from '../core/timing';
-import {formatIssues, storyboardLanguages, validateStoryboard, type ComesNextOf, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
+import {formatIssues, storyboardLanguages, validateStoryboard, type ComesNextOf, type DayOf, type Issue, type PreviousNextOf, type VoicedOf} from '../core/validate';
 import {endingTempoOf, paceOf, pacingOf, voiceTempoOf, withPersonaProblems} from '../tts/persona';
 import {lintIssues, lintStoryboard} from '../video/lint';
 import {TEMPLATES, type Tempo} from '../video/templates';
@@ -61,6 +61,9 @@ import {handedOver, handedOverSpoken, isPublished, loadLedger, loadLessons, load
  * `comesNext` is what comes after each 3-minute Short in the plan of the series, which the outro of a series names: the
  * next video, or the next day's lesson by its title. Without it, the series' as content/lessons.json has it
  * (`channelComesNext`), for a 3-minute Short.
+ *
+ * `day` is which day of the series each 3-minute Short is in, which the day line right after its hook's question says.
+ * Without it, the series' as content/lessons.json has it (`channelDay`), for a 3-minute Short.
  */
 export type InspectOptions<F extends FormatId = 'short59'> = {
   stage?: Rect;
@@ -69,6 +72,7 @@ export type InspectOptions<F extends FormatId = 'short59'> = {
   series?: SpokenBrand;
   previousNext?: PreviousNextOf;
   comesNext?: ComesNextOf;
+  day?: DayOf;
   /**
    * The folder the photos of a 3-minute Short's scenes are read from (src/pipeline/photos.ts): the topic's under
    * public/photos/ unless a caller names another, such as a test with its fixtures.
@@ -189,6 +193,23 @@ export function channelComesNext(): ComesNextOf {
 }
 
 /**
+ * Which day of the series each 3-minute Short is in, as content/lessons.json has it now: the place of the lesson that
+ * lists its topic, counted from 1, which the day line of its hook says. None for a topic no lesson lists, or a plan that
+ * is not there or not readable: no day line is asked of it.
+ */
+export function channelDay(): DayOf {
+  return (storyboard) => {
+    try {
+      if (!fs.existsSync(PATHS.lessons)) return undefined;
+      const at = loadLessons().lessons.findIndex((lesson) => lesson.topics.includes(storyboard.topicId));
+      return at < 0 ? undefined : at + 1;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+/**
  * The narrations whose video is out, as the committed records have it now: uploaded through the API
  * (content/ledger.json) or handed over to be uploaded by hand (content/manual-posts.json). Each was voiced to make
  * that video, and is voiced again only if the video is made again.
@@ -264,7 +285,8 @@ export function inspectStoryboard<F extends FormatId = 'short59'>(input: unknown
   const series = options.series ?? (options.format === 'short3' ? channelSeries() : undefined);
   const previousNext = options.previousNext ?? (options.format === 'short3' ? channelPreviousNext() : undefined);
   const comesNext = options.comesNext ?? (options.format === 'short3' ? channelComesNext() : undefined);
-  const validated = validateStoryboard(input, {pace, voiceTempo, endingTempo, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext, comesNext});
+  const day = options.day ?? (options.format === 'short3' ? channelDay() : undefined);
+  const validated = validateStoryboard(input, {pace, voiceTempo, endingTempo, voiced: options.voiced ?? voicedNarrations(), format: options.format, series, previousNext, comesNext, day});
   if (!validated.ok) return {ok: false, storyboard: null, issues: validated.issues, missingLanguages: [], readyForDaily: false};
 
   // The layout is measured from boxes and arrows the validator has just confirmed exist.

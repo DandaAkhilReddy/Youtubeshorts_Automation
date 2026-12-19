@@ -119,6 +119,13 @@
             "color": "violet"
           },
           {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
             "at": "want",
             "do": "badge",
             "id": "gpu",
@@ -158,8 +165,8 @@
         "build": true
       },
       "narration": {
-        "en": "[curious] Can your words turn into {radio}radio waves, {then}then light, then {math}math in a chip? [pause] {want}Want to know how? {heres}Here's how.",
-        "te": "[curious] మీ మాటలు {radio}radio waves గా, {then}తర్వాత light గా, తర్వాత chip లో {math}math గా మారగలవా? [pause] {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+        "en": "[curious] Can your words turn into {radio}radio waves, {then}then light, then {math}math in a chip? {day}Day one of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] మీ మాటలు {radio}radio waves గా, {then}తర్వాత light గా, తర్వాత chip లో {math}math గా మారగలవా? {day}Day one, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
       }
     },
     {
@@ -312,7 +319,7 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you run an {online}online shop. {a}A customer {wants}wants order number {forty}forty two. {you}You ask the {ai}AI chat app on your phone.",
+        "en": "{say}Say you run an {online}online shop. {a}A customer {wants}wants order {forty}forty two. {you}You ask the {ai}AI chat app on your phone.",
         "te": "{say}మీకు {online}online shop ఉంది అనుకోండి. {a}Customer కి {wants}order {forty}forty two కావాలి. {you}phone లో {ai}AI chat app ని అడుగుతారు."
       }
     },
@@ -804,7 +811,7 @@
         ]
       },
       "narration": {
-        "en": "{a}A radio chip {shapes}shapes radio waves {to}to carry those bits. {alittle}A little taller, {later}a little later: {each}each change spells out {afew}a few bits {on}on the waves. {anearby}A nearby cell tower {catches}catches them and {turns}turns them back into bits.",
+        "en": "{a}A radio chip {shapes}shapes radio waves {to}to carry those bits. {alittle}A little taller, {later}a little later: {each}each change spells {afew}a few bits {on}on the waves. {anearby}A nearby cell tower {catches}catches them and {turns}turns them back into bits.",
         "te": "{a}Radio chip {shapes}waves ని shape చేస్తుంది, {to}bits మోయడానికి. {alittle}కొంచెం ఎత్తు, {later}కొంచెం late: {each}ప్రతి మార్పు {afew}కొన్ని bits {on}waves పై చెప్తుంది. {anearby}దగ్గరి cell tower {catches}పట్టుకుని {turns}bits గా మారుస్తుంది."
       }
     },
@@ -1657,7 +1664,7 @@
         ]
       },
       "narration": {
-        "en": "[excited] {heres}Here's the part most people miss: {the}the key never travels. {each}Each side mixes {a}a secret number into some math, and {they}they swap only the {results}results. {both}Both get the {same}same key, but {no}no listener can.",
+        "en": "[excited] {heres}Here's the part most people miss: {the}the key never travels. {each}Each side mixes {a}a secret number into math, and {they}they swap only the {results}results. {both}Both get the {same}same key, but {no}no listener can.",
         "te": "[excited] {heres}చాలా మంది miss అయ్యేది: {the}key అసలు travel చేయదు. {each}ప్రతి side {a}secret number ని math లో కలిపి, {they}అవి {results}results మాత్రమే మార్చుకుంటాయి. {both}రెండింటికీ {same}ఒకే key, కానీ {no}వినేవాళ్ళకి రాదు."
       }
     },
@@ -1871,7 +1878,7 @@
         ]
       },
       "narration": {
-        "en": "[serious] {but}But is that the real data center? {it}It shows a certificate: an ID {signed}signed by someone {your}your phone {trusts}trusts. {anyone}Anyone can copy a certificate, though. {so}So the real data center {signs}signs a fresh note, {with}with a key {no}no copy has.",
+        "en": "[serious] {but}But is that the real data center? {it}It shows a certificate: an ID {signed}signed by someone {your}your phone {trusts}trusts. {anyone}Anyone can copy a certificate. {so}So the real one {signs}signs a fresh note, {with}with a key {no}no copy has.",
         "te": "[serious] {but}కానీ అది అసలు data center అదేనా? {it}Certificate చూపిస్తుంది: {signed}sign చేసిన ID, {your}phone {trusts}నమ్మే వాళ్ళది. {anyone}దాన్ని ఎవరైనా copy చేయొచ్చు. {so}అందుకే అసలుది {signs}fresh note sign చేస్తుంది, {with}copy కి {no}లేని key తో."
       }
     },
@@ -2402,7 +2409,7 @@
         ]
       },
       "narration": {
-        "en": "{from}From there, {your}your app sends it, {locked}locked, to {yourshops}your shop's MCP server. {its}Its CPU {unlocks}unlocks it and {runs}runs find order. {they}The database {findsy}finds order forty two {kepty}on a storage drive.",
+        "en": "{from}Then {your}your app sends it, {locked}locked, to {yourshops}your shop's MCP server. {its}Its CPU {unlocks}unlocks it and {runs}runs find order. {they}The database {findsy}finds the order {kepty}on a storage drive.",
         "te": "{from}అక్కడ్నుంచి {your}మీ app {locked}lock చేసి {yourshops}మీ shop MCP server కి పంపుతుంది. {its}దాని CPU {unlocks}unlock చేసి {runs}find order run చేస్తుంది. {they}Database {findsy}order forty two {kepty}storage drive లో కనుక్కుంటుంది."
       }
     },

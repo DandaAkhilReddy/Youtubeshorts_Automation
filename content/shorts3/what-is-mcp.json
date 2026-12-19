@@ -130,6 +130,13 @@
             "outcome": "fail"
           },
           {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
             "at": "want",
             "do": "highlight",
             "ids": [
@@ -170,8 +177,8 @@
         "build": true
       },
       "narration": {
-        "en": "[curious] Can an AI that only {writes}writes words find a {order}real order in a {db}real database? [pause] {want}Want to know how? {here}Here's how.",
-        "te": "[curious] మాటలు మాత్రమే {writes}రాసే AI, {order}real order ని {db}real database లో కనిపెట్టగలదా? [pause] {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
+        "en": "[curious] Can an AI that only {writes}writes words find a {order}real order in a {db}real database? {day}Day one of learning AI, from zero to hero. {want}Want to know how? {here}Here's how.",
+        "te": "[curious] మాటలు మాత్రమే {writes}రాసే AI, {order}real order ని {db}real database లో కనిపెట్టగలదా? {day}Day one, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
       }
     },
     {
@@ -316,7 +323,7 @@
         ]
       },
       "narration": {
-        "en": "{say}Say you run an {online}online shop. A {customer}customer asks: {where}where is order number {fortytwo}forty two?",
+        "en": "{say}Say you run an {online}online shop. A {customer}customer asks: {where}where is order {fortytwo}forty two?",
         "te": "{say}మీకు ఒక {online}online shop ఉంది. {customer}customer అడుగుతాడు: {where}నా order number {fortytwo}forty two ఎక్కడ?"
       }
     },
@@ -673,7 +680,7 @@
         ]
       },
       "narration": {
-        "en": "{so}So someone writes {custom}custom code: a {link}link just for {app}this app and {thisdb}this database. {works}It works, but your {files}files {need}need one too, and so does your {shop}shop's code on {github}GitHub.",
+        "en": "{so}So someone writes {custom}custom code: a {link}link for {app}this app and {thisdb}this database. {works}It works, but your {files}files {need}need one too, and your {shop}shop's code on {github}GitHub.",
         "te": "{so}అందుకే ఎవరో ఒకరు {custom}custom code రాస్తారు: {link}link, {app}ఈ app కీ {thisdb}ఈ database కీ మాత్రమే. {works}పనిచేస్తుంది, కానీ మీ {files}files కీ కూడా ఒకటి {need}కావాలి, {shop}మీ shop code కీ కూడా, {github}GitHub లో."
       }
     },
@@ -1352,7 +1359,7 @@
         ]
       },
       "narration": {
-        "en": "{ai}AI apps got the {idea}same idea. {program}One small program sits {next}next to your database: a {server}server. [excited] {both}Both apps {plug}plug {in}in the {way}same way.",
+        "en": "{ai}AI apps got the {idea}same idea. {program}One program sits {next}next to your database: a {server}server. [excited] {both}Both apps {plug}plug {in}in the {way}same way.",
         "te": "{ai}AI apps కీ {idea}అదే idea వచ్చింది. {program}ఒక చిన్న program, మీ database {next}పక్కనే ఉంటుంది: ఒక {server}server. [excited] {both}రెండు apps {plug}plug {in}in అవుతాయి, {way}ఒకేలా."
       }
     },
@@ -2387,7 +2394,7 @@
         ]
       },
       "narration": {
-        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is just {number}an order number. The model {never}never sees how it works, {only}only these lines.",
+        "en": "{here}Here's one, {called}called find order: its {desc}description {tells}tells the model {does}what it does. Its {input}input is {number}an order number. The model {never}never sees how it works, {only}only these lines.",
         "te": "{here}ఇదిగో ఒకటి, {called}పేరు find order. {desc}description {tells}చెప్తుంది అది {does}ఏం చేస్తుందో. {input}Input {number}order number ఒక్కటే. Model కి {never}లోపల కనిపించదు, {only}ఈ lines మాత్రమే."
       }
     },
@@ -2968,7 +2975,7 @@
         ]
       },
       "narration": {
-        "en": "The server {finds}finds the order {database}in the database and {sends}sends back {result}the result. Then the {model}model writes {reply}the reply: [pause] {order}order forty two {yesterday}shipped yesterday. {customer}Your customer has an {answer}answer.",
+        "en": "The server {finds}finds the order {database}in the database and {sends}sends {result}the result. Then the {model}model writes {reply}the reply: [pause] {order}order forty two {yesterday}shipped yesterday. {customer}Your customer has an {answer}answer.",
         "te": "Server {finds}order ని {database}database లో వెతికి, {sends}అది {result}result పంపుతుంది. తర్వాత {model}Model {reply}reply రాస్తుంది: [pause] {order}order forty two {yesterday}నిన్న ship అయింది. {customer}మీ Customer కి {answer}answer దొరికింది."
       }
     },

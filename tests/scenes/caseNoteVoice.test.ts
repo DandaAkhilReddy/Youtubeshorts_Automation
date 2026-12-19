@@ -301,6 +301,7 @@ describe("validate and the layout checks of a 3-minute Short, at the pace the vo
         series: GUIDE3_CHANNEL,
         previousNext: () => undefined,
         comesNext: () => undefined,
+        day: () => undefined,
       });
       return {inspection, paces: estimates.mock.calls.filter(([storyboard]) => storyboard.topicId === board.topicId).map(([, , pacing]): Pacing | undefined => pacing)};
     };
@@ -329,8 +330,9 @@ describe("the guide's model, with its tags and its case notes", () => {
   it('validates as the guide says, and lays out with nothing to say at the pace voice D is heard at, its next case cued on the question\'s first word', () => {
     const board = template();
     // As the guide says of it: no error and no warning for a voice played as recorded, and a layout with nothing to say.
+    // Checked on its own, of no day: it was handed over before the day line (tests/core/dayLine.test.ts).
     for (const pace of [1, GUIDE3_VOICE.pace]) {
-      const result = inspectStoryboard(board, ['en'], {format: 'short3', stage: STAGE, pace: () => pace, voiceTempo: () => 1, voiced: () => false, series: GUIDE3_CHANNEL, previousNext: () => undefined, comesNext: () => undefined});
+      const result = inspectStoryboard(board, ['en'], {format: 'short3', stage: STAGE, pace: () => pace, voiceTempo: () => 1, voiced: () => false, series: GUIDE3_CHANNEL, previousNext: () => undefined, comesNext: () => undefined, day: () => undefined});
       expect(result.issues, `pace ${pace}`).toEqual([]);
     }
     // Its notes laid out at the pace voice D is heard at, as the channel draws it.
