@@ -11,8 +11,9 @@
  * narration ends. The planner, the audio, the resolver, the renderer and the verifier all take it from there, so
  * they agree to the sample: one frame is exactly 1,600 samples.
  *
- * `lesson` is the long video of a day: 1080x1920, the frame of a 3-minute Short, the day's 3-minute Shorts played
- * one after another as its chapters, each drawn as its Short draws its frame, with a short card between two of them (src/core/lesson.ts works out where each goes). It has no
+ * `lesson` is the long video of a day: widescreen, 1920x1080, a regular YouTube video, the day's 3-minute Shorts played
+ * one after another as its chapters, each chapter's board drawn as its Short lays it out, with a short card between two
+ * of them (src/core/lesson.ts works out where each goes), and its last 20 seconds held calm for the end screen. It has no
  * storyboard of its own, so it is not among the formats a storyboard is written in (`FORMAT_IDS`), only among the
  * formats a video is made in (`VIDEO_FORMAT_IDS`). It is as long as its chapters and cards, worked out in one place
  * too (`planLesson`), to a whole number of frames, and never longer than its cap. No Node APIs: this is bundled
@@ -76,7 +77,18 @@ export type Format = {
    * turning the cast on never changes one of those videos, its props or its checks.
    */
   cast: boolean;
+  /**
+   * How long the end of a video of the format is kept calm, in seconds, with the right half of its frame clear for the
+   * boxes of YouTube's end screen, which a regular video can show over its last 5 to 20 seconds. Only the lesson has one.
+   */
+  endScreenSeconds?: number;
 };
+
+/** The lesson's frame: widescreen, 1920x1080, a regular YouTube video. */
+export const LESSON_WIDTH = 1920;
+export const LESSON_HEIGHT = 1080;
+/** How long the lesson ends on its outro held calm for YouTube's end screen: its longest, 20 seconds. */
+export const LESSON_END_SCREEN_S = 20;
 
 /** The format of a Short: one a storyboard is written in. */
 export type ShortFormat = Format & {id: FormatId};
@@ -112,10 +124,10 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
   lesson: {
     id: 'lesson',
     name: 'lesson',
-    // Vertical, the frame of its chapters: each is drawn as its Short draws its whole frame. Over three minutes long,
-    // it is an ordinary video, not a Short.
-    width: WIDTH,
-    height: HEIGHT,
+    // Widescreen: a regular YouTube video, watched on computers and TVs as much as on phones. Each chapter's board is
+    // its 3-minute Short's, drawn on the left of the frame, with Dr. Punch on the right (src/video/Lesson.tsx).
+    width: LESSON_WIDTH,
+    height: LESSON_HEIGHT,
     // At least a minute, which any chapter alone is; at most fifteen, three 3-minute Shorts with room to spare.
     length: {kind: 'fitted', minSeconds: 60, maxSeconds: 900},
     // A chapter is laid out as its Short is: the same lead-in before its first word, the same tail after its last.
@@ -124,8 +136,11 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     maxSceneGapSeconds: 0,
     endCard: false,
     seriesName: null,
-    // The last chapter ends on its spoken close, a tail before the last frame: the sound runs to the end.
-    quietEndSeconds: 5,
+    // The lesson ends on its outro's picture held calm for YouTube's end screen (`endScreenSeconds`), which starts half a
+    // second after the last word (src/core/lesson.ts, `endScreenFrom`): the voice stops that long before the end and
+    // half a second more, never longer, so the gate allows 21 s. The bed plays to the last frame whatever the voice does.
+    quietEndSeconds: LESSON_END_SCREEN_S + 1,
+    endScreenSeconds: LESSON_END_SCREEN_S,
     // Its chapters are 3-minute Shorts, and draw the cast as they do.
     cast: true,
   },

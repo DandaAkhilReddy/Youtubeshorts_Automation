@@ -1,5 +1,5 @@
 /**
- * One lesson -> its long vertical video (1080x1920), made from the takes its 3-minute Shorts were recorded with.
+ * One lesson -> its long widescreen video (1920x1080, a regular YouTube video), made from the takes its 3-minute Shorts were recorded with.
  *
  *   content/lessons.json -> storyboards -> recorded takes -> plan -> voice -> mix -> render -> mux -> verify
  *                                                                   (and captions, post text, report)
@@ -32,7 +32,7 @@ import {srtText} from '../core/srt';
 import type {AnyStoryboard, StoryboardV2} from '../core/storyboard';
 import {endingFrom, estimateTake} from '../core/timing';
 import {muxShort} from '../render/mux';
-import {renderLesson, renderLessonStills} from '../render/render';
+import {renderLesson, renderLessonStills, renderLessonThumbnail} from '../render/render';
 import {formatReport, verifyShort, type VerifyReport} from '../render/verify';
 import {findCachedTake, narrationRequest, takeCacheKey, type TtsTake} from '../tts/cache';
 import {PersonaError, endingTempoOf, narrationPacing, paceOf, speaksInClone, storyboardNarrator, voiceTempoOf} from '../tts/persona';
@@ -77,6 +77,7 @@ export type LessonStages = {
   mixTrack: typeof mixTrack;
   renderLesson: typeof renderLesson;
   renderLessonStills: typeof renderLessonStills;
+  renderLessonThumbnail: typeof renderLessonThumbnail;
   muxShort: typeof muxShort;
   verifyShort: typeof verifyShort;
 };
@@ -133,9 +134,10 @@ export type LessonReport = {
   mix: MixReport | null;
   warnings: string[];
   videoSha256: string;
-  /** The files written beside it: its captions (a voiced lesson only) and its post text. */
+  /** The files written beside it: its captions (a voiced lesson only), its post text and its thumbnail (1280x720). */
   captions: string | null;
   post: string;
+  thumbnail: string;
 };
 
 export type LessonResult = {
@@ -143,6 +145,8 @@ export type LessonResult = {
   video: string | null;
   captions: string | null;
   post: string | null;
+  /** Its thumbnail, 1280x720, written on every run. */
+  thumbnail: string;
   report: LessonReport | null;
   /** The pictures drawn, when frames were asked for. */
   stills: string[];
@@ -194,6 +198,7 @@ export function lessonPaths(lessonId: string, kind: 'final' | 'preview' | 'trial
     post: path.join(dir, `${name}.txt`),
     report: path.join(dir, 'report.json'),
     stills: path.join(dir, 'stills'),
+    thumbnail: path.join(dir, 'thumbnail.png'),
   };
 }
 
@@ -205,9 +210,6 @@ export function findLesson(lessonId: string): Lesson {
   if (!lesson) throw new Error(`No lesson "${lessonId}" in content/lessons.json. There are: ${lessons.map((each) => each.id).join(', ')}`);
   return lesson;
 }
-
-/** Up to how long, in seconds, YouTube treats a vertical video as a Short: a lesson, vertical, is longer. */
-export const SHORT_LIMIT_S = 180;
 
 /** A path as the owner would type it: relative to the project when it is inside it. */
 const shown = (file: string): string => {
@@ -422,7 +424,7 @@ function placeSplices(sources: ChapterSource[], takes: ReadonlyArray<ChapterTake
 }
 
 export async function produceLesson(options: LessonOptions, stages: Partial<LessonStages> = {}): Promise<LessonResult> {
-  const run: LessonStages = {checkMusic, mixTrack, renderLesson, renderLessonStills, muxShort, verifyShort, ...stages};
+  const run: LessonStages = {checkMusic, mixTrack, renderLesson, renderLessonStills, renderLessonThumbnail, muxShort, verifyShort, ...stages};
   const stage = (name: string): void => options.onStage?.(name);
   const {config, language, lessonId} = options;
   const lesson = findLesson(lessonId);
@@ -495,12 +497,14 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
     stage('stills');
     const frames = options.frames.map((frame) => Math.min(Math.max(0, Math.round(frame)), plan.length.frames - 1));
     const stills = await run.renderLessonStills(props, frames, out.stills);
-    return {video: null, captions: null, post: null, report: null, stills, plan, warnings};
+    // And its thumbnail, a picture too, with the frames: drawn from the props alone, as the finished lesson's is.
+    const thumbnail = await run.renderLessonThumbnail(props, path.join(out.stills, 'thumbnail.png'));
+    return {video: null, captions: null, post: null, thumbnail, report: null, stills, plan, warnings};
   }
 
   fs.mkdirSync(out.dir, {recursive: true});
   // A run that stops halfway must not leave the files of the last one looking like its result. The report goes first.
-  for (const file of [out.report, out.video, out.captions, out.post]) fs.rmSync(file, {force: true});
+  for (const file of [out.report, out.video, out.captions, out.post, out.thumbnail]) fs.rmSync(file, {force: true});
 
   stage('voice');
   const voice = new Float32Array(plan.length.samples);
@@ -550,6 +554,10 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
   // Held to the frames planned for it, its frame and its cap; a voiced lesson to its loudness and sound to its end too.
   const verify = await run.verifyShort(out.video, {deep: narrated, format: 'lesson', frames: plan.length.frames});
 
+  // Its thumbnail: drawn from the props alone, the same with a voice or without one.
+  stage('thumbnail');
+  const thumbnail = await run.renderLessonThumbnail(drawn, out.thumbnail);
+
   const marks = chapterMarks(plan);
   const chapterList = chapterListProblem(marks, plan.length.seconds);
   if (chapterList !== null) warnings.push(`YouTube will make no chapters of this video: ${chapterList}.`);
@@ -567,6 +575,7 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
       clone,
       narrated,
       captions: captions ? path.basename(captions) : null,
+      thumbnail: path.basename(thumbnail),
     }),
   );
 
@@ -610,10 +619,11 @@ export async function produceLesson(options: LessonOptions, stages: Partial<Less
     videoSha256: sha256File(out.video),
     captions: captions ? path.basename(captions) : null,
     post: path.basename(out.post),
+    thumbnail: path.basename(thumbnail),
   };
   fs.writeFileSync(out.report, JSON.stringify(report, null, 2));
   if (!verify.ok) throw new Error(`The finished lesson failed verification and must not be published:\n${formatReport(verify)}`);
-  return {video: out.video, captions, post: out.post, report, stills: [], plan, warnings};
+  return {video: out.video, captions, post: out.post, thumbnail, report, stills: [], plan, warnings};
 }
 
 /** What the post text of a lesson is written from. */
@@ -629,11 +639,14 @@ type PostInput = {
   clone: boolean;
   narrated: boolean;
   captions: string | null;
+  /** The file name of its thumbnail, written beside it. */
+  thumbnail: string;
 };
 
 /**
  * The post text of a lesson, as the daily delivery writes a Short's: its title, its description with the chapter
- * list, its tags, and what to set when uploading it by hand, the altered content label first when the voice is a clone.
+ * list, its tags, and what to set when uploading it by hand: the altered content label first (Yes when the voice is a
+ * clone), its subtitles, that it is widescreen (1920x1080), a regular YouTube video, its thumbnail and its end screen.
  */
 export function lessonPostText(input: PostInput): string {
   const meta = buildLessonMetadata(
@@ -648,17 +661,17 @@ export function lessonPostText(input: PostInput): string {
   const minutes = `${Math.floor(input.seconds / 60)}:${String(Math.floor(input.seconds % 60)).padStart(2, '0')}`;
   const chapterList = chapterListProblem(input.marks, input.seconds);
   const size = `${FORMATS.lesson.width}x${FORMATS.lesson.height}`;
+  const endScreen = FORMATS.lesson.endScreenSeconds ?? 0;
   const upload = input.narrated
     ? [
-        `- Altered content: ${input.clone ? 'Yes (the voice is an AI clone of yours).' : 'No.'}`,
+        `- Altered content: ${input.clone ? 'Yes (the voice is an AI clone of yours). Set it under "Altered content" in the Details step.' : 'No.'}`,
         `- Subtitles: upload the .srt file with the same name${input.captions ? ` (${LANGUAGE_INFO[input.language].name})` : ''}.`,
         '- Audience: not made for kids.',
-        // Vertical, as its chapters are: over YouTube's 3 minutes, which a lesson of a day's three Shorts always is, it
-        // is an ordinary video; at 3 minutes or less YouTube would make a vertical video a Short.
-        input.seconds > SHORT_LIMIT_S
-          ? `- It is ${minutes} long and vertical (${size}), over 3 minutes: an ordinary video, not a Short.`
-          : `- It is ${minutes} long and vertical (${size}), not over 3 minutes: YouTube makes it a Short, not an ordinary video.`,
+        // Widescreen, and over 3 minutes: an ordinary video, which YouTube plays full frame on computers and TVs.
+        `- It is ${minutes} long and widescreen (${size}), a regular YouTube video, not a Short.`,
         `- Chapters: YouTube makes them from the times in the description${chapterList === null ? '' : ` (not for this one: ${chapterList})`}.`,
+        `- Thumbnail: upload ${input.thumbnail} (1280x720) under "Thumbnail" in the Details step.`,
+        `- End screen: in the Video elements step, add an end screen (a "Video" or "Best for viewer" box and a "Subscribe" box) over the last ${endScreen} seconds, and place the boxes in the right half of the frame: the lesson keeps it clear for them.`,
         ...(input.own ? [] : ['- This lesson was made of other topics than its own (--topics): a trial, not the lesson to post.']),
       ]
     : ['- This is a preview without a voice. It is not for upload.'];

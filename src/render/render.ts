@@ -300,7 +300,7 @@ export function renderShort(props: RenderProps, outputLocation: string, options:
   return bundles.use((serveUrl) => renderVideoFrom(serveUrl, {id: COMPOSITION_ID, props}, outputLocation, options));
 }
 
-/** Render the silent video of a lesson, 1080x1920 and its planned frames. Resolves once the MP4 is written. */
+/** Render the silent video of a lesson, 1920x1080 and its planned frames. Resolves once the MP4 is written. */
 export function renderLesson(props: LessonProps, outputLocation: string, options: RenderShortOptions = {}): Promise<void> {
   return bundles.use((serveUrl) => renderVideoFrom(serveUrl, {id: LESSON_COMPOSITION_ID, props}, outputLocation, options));
 }
@@ -369,6 +369,25 @@ async function renderStillsFrom(serveUrl: string, drawn: Drawn, frames: number[]
   } finally {
     await browser.close({silent: true});
   }
+}
+
+/**
+ * Render a lesson's thumbnail, 1280x720, as a PNG (src/video/Thumbnail.tsx). One still, drawn from the lesson's props
+ * alone: the same lesson always gives the same picture.
+ */
+export function renderLessonThumbnail(props: LessonProps, output: string): Promise<string> {
+  return bundles.use(async (serveUrl) => {
+    const {browserExecutable, chromeMode} = await readyBrowser();
+    fs.mkdirSync(path.dirname(output), {recursive: true});
+    const browser = await openBrowser('chrome', {browserExecutable, chromeMode});
+    try {
+      const composition = await selectComposition({serveUrl, id: 'Thumbnail', inputProps: props, puppeteerInstance: browser, logLevel: 'error'});
+      await renderStill({serveUrl, composition, inputProps: props, output, frame: 0, imageFormat: 'png', puppeteerInstance: browser, overwrite: true, logLevel: 'error'});
+      return output;
+    } finally {
+      await browser.close({silent: true});
+    }
+  });
 }
 
 /** How many tiles a contact sheet holds: four across, three down. */

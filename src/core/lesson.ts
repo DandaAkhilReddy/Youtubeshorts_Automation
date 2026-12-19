@@ -1,5 +1,5 @@
 /**
- * The lesson: the long vertical video of a day (1080x1920, a Short's frame), in which the day's 3-minute Shorts are played one after another as
+ * The lesson: the long widescreen video of a day (1920x1080, a regular YouTube video), in which the day's 3-minute Shorts are played one after another as
  * its chapters, topic by topic, with the voice they were recorded with.
  *
  * A chapter is its Short with three kinds of scene left out where the lesson would say them twice. The `subscribe`
@@ -38,6 +38,20 @@ export const CARD_FRAMES = 2 * FPS;
  * picture still for the tail a Short ends on (`tailSeconds` of the format), which the last chapter keeps for its close.
  */
 export const CHAPTER_TAIL_S = 0.8;
+
+/** How long the lesson ends calm for YouTube's end screen, in frames (`endScreenSeconds` of the format). */
+export const END_SCREEN_FRAMES = Math.round((LESSON.endScreenSeconds ?? 0) * FPS);
+
+/** How long after the last word of the lesson its end screen starts, in seconds: Dr. Punch finishes his line first. */
+export const END_SCREEN_AFTER_VOICE_S = 0.5;
+
+/**
+ * The frame of the last chapter (from its first) from which the lesson's end screen starts: the first whole frame at
+ * or after `END_SCREEN_AFTER_VOICE_S` past its last word, the outro's last. The end screen is never over anything that
+ * is said: the chapter holds its last picture (and the bed plays on) for `END_SCREEN_FRAMES` after it, so the cast is
+ * on screen for every word, and the picture held for YouTube's end screen is all after the voice.
+ */
+export const endScreenFrom = (timing: VoiceTiming): number => Math.ceil((timing.scenes[timing.scenes.length - 1]!.end + END_SCREEN_AFTER_VOICE_S) * FPS - 1e-6);
 
 /** The least a chapter of YouTube's chapter list may last, in seconds. A chapter of a lesson is far longer. */
 export const YOUTUBE_CHAPTER_LEAST_S = 10;
@@ -149,7 +163,8 @@ export class LessonTooLongError extends Error {
  * Where everything goes in a lesson made of these Shorts, in this order. Each chapter keeps the scenes `keepsScene`
  * says, cut and closed up as `cutChapter` does, and lasts from the lead-in before its first word (the lesson format's,
  * which is the Short's) to a tail after its last: `CHAPTER_TAIL_S` rounded up to a whole second for every chapter but
- * the last, and the Short's own tail for the last. A card of `CARD_FRAMES` goes before every chapter but the first.
+ * the last, and the Short's own tail for the last, which is held on its outro's picture until `END_SCREEN_FRAMES` after
+ * `endScreenFrom`, half a second past its last word: the end screen goes over nothing that is said. A card of `CARD_FRAMES` goes before every chapter but the first.
  */
 export function planLesson(sources: readonly ChapterSource[]): LessonPlan {
   if (sources.length === 0) throw new Error('A lesson has at least one chapter');
@@ -168,7 +183,7 @@ export function planLesson(sources: readonly ChapterSource[]): LessonPlan {
     // Before a card, a breath of a tail, and the first whole second after it.
     const lastWord = cut.timing.scenes[cut.timing.scenes.length - 1]!.end;
     const ends = (tail: number): number => Math.ceil((lastWord + tail) * FPS - 1e-6);
-    const durationInFrames = last ? ends(LESSON.tailSeconds) : Math.ceil(ends(CHAPTER_TAIL_S) / FPS) * FPS;
+    const durationInFrames = last ? Math.max(ends(LESSON.tailSeconds), endScreenFrom(cut.timing) + END_SCREEN_FRAMES) : Math.ceil(ends(CHAPTER_TAIL_S) / FPS) * FPS;
     const card = index === 0 ? null : {from: cursor, durationInFrames: CARD_FRAMES};
     if (card) cursor += card.durationInFrames;
     const from = cursor;

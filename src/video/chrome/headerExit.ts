@@ -13,7 +13,7 @@
 import type {SceneRole} from '../../core/storyboard';
 import {easeInOut, ramp} from '../kit/anim';
 import type {Tempo} from '../templates';
-import {CAST_BOARD, CAST_BOARD_OPEN} from '../theme';
+import {CAST_BOARD, CAST_BOARD_OPEN, LESSON_WIDE_BOARD, LESSON_WIDE_BOARD_END, LESSON_WIDE_BOARD_OPEN} from '../theme';
 
 /** When the header leaves: its first frame of leaving, and how many frames it takes. */
 export type HeaderExit = {from: number; frames: number; rise: number};
@@ -70,4 +70,30 @@ export function boardTransform(frame: number, exit: HeaderExit | null): typeof C
     origin: CAST_BOARD.origin,
     at: {x: mix(CAST_BOARD.at.x, CAST_BOARD_OPEN.at.x), y: mix(CAST_BOARD.at.y, CAST_BOARD_OPEN.at.y)},
   };
+}
+
+/** How many frames the widescreen lesson takes to make room for YouTube's end screen: a calm second. */
+export const LESSON_END_FRAMES = 30;
+
+/**
+ * How far a chapter of the widescreen lesson has made room for YouTube's end screen at `frame` (of the chapter), eased:
+ * 0 before `endFrom`, 1 once `LESSON_END_FRAMES` have gone. Null `endFrom`: a chapter the end screen is not over.
+ */
+export const lessonEndPresence = (frame: number, endFrom: number | null): number => (endFrom === null ? 0 : easeInOut(ramp(frame, endFrom, LESSON_END_FRAMES)));
+
+/** How many frames a chapter's board of the widescreen lesson takes to grow into the room its title leaves. */
+export const LESSON_BOARD_GROW = 15;
+
+/**
+ * How a chapter's board is drawn on the widescreen lesson's frame at `frame` (of the chapter): `LESSON_WIDE_BOARD`
+ * under the header through the hook and while its title leaves, `LESSON_WIDE_BOARD_OPEN` once it has gone (growing,
+ * eased, over `LESSON_BOARD_GROW` frames from the header's last, so it never reaches a title still to be seen), and
+ * `LESSON_WIDE_BOARD_END`, inside the left half, over the lesson's last seconds. Scale and place move together, so
+ * every point of the board moves on a straight line between where each has it.
+ */
+export function lessonBoardTransform(frame: number, exit: HeaderExit | null, endFrom: number | null): typeof CAST_BOARD {
+  const mix = (a: typeof CAST_BOARD, b: typeof CAST_BOARD, t: number): typeof CAST_BOARD =>
+    t <= 0 ? a : t >= 1 ? b : {scale: a.scale + (b.scale - a.scale) * t, origin: a.origin, at: {x: a.at.x + (b.at.x - a.at.x) * t, y: a.at.y + (b.at.y - a.at.y) * t}};
+  const open = mix(LESSON_WIDE_BOARD, LESSON_WIDE_BOARD_OPEN, exit ? easeInOut(ramp(frame, exit.from + exit.frames, LESSON_BOARD_GROW)) : 1);
+  return mix(open, LESSON_WIDE_BOARD_END, lessonEndPresence(frame, endFrom));
 }

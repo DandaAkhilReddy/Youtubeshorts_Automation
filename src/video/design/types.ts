@@ -498,8 +498,8 @@ export type SubscribeProps = {
 };
 
 /**
- * The ground behind everything, filling the frame: a Short's (1080x1920, which a lesson's is too) unless `frame` says
- * otherwise, as a review sheet's does (scripts/sheet). A design that marks its ground places those marks for the frame
+ * The ground behind everything, filling the frame: a Short's (1080x1920) unless `frame` says otherwise, as the
+ * widescreen lesson's (1920x1080), its thumbnail's and a review sheet's do (scripts/sheet). A design that marks its ground places those marks for the frame
  * it fills.
  */
 export type BackdropProps = {accent: string; frame?: {width: number; height: number}};

@@ -51,9 +51,14 @@ describe('the YouTube text of a lesson', () => {
     const meta = buildLessonMetadata({title: 'MCP, end to end', youtube, chapters}, 'en');
     expect(meta.title).toBe(youtube.title);
     expect(meta.title.length).toBeLessThanOrEqual(YOUTUBE_LIMITS.titleChars);
-    expect(meta.description.startsWith(`${youtube.description}\n\nChapters\n0:00 What Is MCP?`)).toBe(true);
+    // What a search reads first: its own words, then what it covers, chapter by chapter.
+    expect(meta.description.startsWith(`${youtube.description}\n\nIn this video, in 3 chapters: What Is MCP?; Host, Client, Server; How a Tool Call Flows.\n\nChapters\n0:00 What Is MCP?`)).toBe(true);
     expect(meta.description.trimEnd().endsWith('#mcp #aiagents')).toBe(true);
-    expect(meta.tags).toEqual(youtube.tags);
+    // Its own tags first, then its chapters' Shorts', each once.
+    expect(meta.tags.slice(0, youtube.tags.length)).toEqual(youtube.tags);
+    expect(meta.tags).toEqual(expect.arrayContaining(['what is MCP']));
+    expect(new Set(meta.tags.map((tag) => tag.toLowerCase())).size).toBe(meta.tags.length);
+    expect(countTagCharacters(meta.tags)).toBeLessThanOrEqual(YOUTUBE_LIMITS.tagChars);
     // A title too long for YouTube is cut on a word, never past the limit.
     const long = buildLessonMetadata({title: 'x', youtube: {...youtube, title: `${'Long words '.repeat(12)}end`}, chapters}, 'en');
     expect(long.title.length).toBeLessThanOrEqual(100);
@@ -62,7 +67,7 @@ describe('the YouTube text of a lesson', () => {
   it('without a text of its own, makes one from the lesson\'s title and its chapters\' tags and hashtags', () => {
     const meta = buildLessonMetadata({title: 'MCP, end to end', chapters}, 'en');
     expect(meta.title).toBe('MCP, end to end: 3 topics in one lesson');
-    expect(meta.description.startsWith('MCP, end to end: 3 topics in one lesson, one after another, each explained with an animated diagram.\n\nChapters\n')).toBe(true);
+    expect(meta.description.startsWith('MCP, end to end: 3 topics in one lesson, one after another, each explained with an animated diagram.\n\nIn this video, in 3 chapters: What Is MCP?; Host, Client, Server; How a Tool Call Flows.\n\nChapters\n')).toBe(true);
     // The chapters' tags, each once, within the 500 characters of the list.
     expect(meta.tags).toEqual(expect.arrayContaining(['MCP', 'Model Context Protocol', 'what is MCP']));
     // The channel by the name it has now, as its Shorts are tagged, never by the one it had before 14 December.

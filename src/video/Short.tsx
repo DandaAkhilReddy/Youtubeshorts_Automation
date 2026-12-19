@@ -48,9 +48,8 @@ export const Short: React.FC<RenderProps> = (props) => {
 /**
  * Everything a Short draws over its backdrop, in px of its 1080x1920 frame: the photos behind its scenes, the footer,
  * the header (which, with the cast, leaves after the hook) and the board (`ShortBoard`, drawn on the frame by
- * `BoardOnFrame`). A lesson draws each of its chapters with it, on its own backdrop, so a
- * chapter is the very frame its Short is (src/video/Lesson.tsx). It draws in the template that is in use: the video
- * that holds it applies its own first.
+ * `BoardOnFrame`). The widescreen lesson draws its chapters' boards itself (`ShortBoard`, src/video/Lesson.tsx). It
+ * draws in the template that is in use: the video that holds it applies its own first.
  */
 export const ShortFrame: React.FC<RenderProps> = (props) => {
   const {Header, Footer} = design();
@@ -98,10 +97,19 @@ export const ShortFrame: React.FC<RenderProps> = (props) => {
 
 /**
  * Whether the board being drawn is drawn scaled on its frame (`BoardOnFrame`): then what goes in the lower right of the
- * cast's lane (the words of the captions, the lane's subscribe button) is kept left of the x drawn at `SAFE.right`. A
- * lesson's chapter is drawn by the same frame (`ShortFrame`), so its board is scaled just as its Short's is.
+ * cast's lane (the words of the captions, the lane's subscribe button) is kept left of the x drawn at `SAFE.right`. The
+ * widescreen lesson draws its chapters' boards scaled too, without the cast and the captions (`BoardParts`).
  */
 const BoardScaled = createContext(false);
+
+/**
+ * What of the board `ShortBoard` draws itself. A Short draws all of it; the widescreen lesson draws a chapter's cast
+ * and its captions in places of their own on its frame (src/video/Lesson.tsx), so its board leaves both out. Its cast's
+ * lane has no room for the small subscribe as a button beside him (cast/acting.ts places none there), so without the
+ * cast the board draws it in its strip, as a Short without the cast does. The default is the Short's, so a Short draws
+ * exactly what it always drew.
+ */
+export const BoardParts = createContext<{cast: boolean; captions: boolean}>({cast: true, captions: true});
 
 /**
  * The board, drawn on the frame as `board` says: scaled about the top of its stage (`CAST_BOARD` in theme.ts, or at a
@@ -135,6 +143,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   // Where burned-in captions are written: with the cast, on the band at the bottom of its lane, which it stands behind.
   const scaled = useContext(BoardScaled);
   const captioned = captionsFor(props.brand, props.format, scaled);
+  const parts = useContext(BoardParts);
   const lastIndex = props.scenes.length - 1;
   // When the board changes: what each scene carries on, when the strip is taken, when a card covers the stage, which
   // scenes open a part (scenes/schedule.ts). The cast reads the same schedule, so the two always agree.
@@ -173,13 +182,13 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
         ))}
       </AbsoluteFill>
       {/* The cast, over the scenes and under the strip's pieces, in its lane. */}
-      {lane ? <CastLayer props={props} stage={stage} lane={lane} band={props.captions.length > 0 ? (captioned?.backing ?? null) : null} reach={scaled ? CAST_SAFE_RIGHT : null} /> : null}
+      {lane && parts.cast ? <CastLayer props={props} stage={stage} lane={lane} band={props.captions.length > 0 ? (captioned?.backing ?? null) : null} reach={scaled ? CAST_SAFE_RIGHT : null} /> : null}
       {hook ? <Hook text={hook} accent={accent} stage={stage} {...(lane ? {castBelow: true} : {})} /> : null}
       {cases ? <CaseNotesAt plan={cases} accent={accent} /> : null}
-      {props.captions.length > 0 && captioned ? <Captions pages={props.captions} language={props.language} accent={accent} box={captioned.box} backing={captioned.backing} /> : null}
+      {props.captions.length > 0 && captioned && parts.captions ? <Captions pages={props.captions} language={props.language} accent={accent} box={captioned.box} backing={captioned.backing} /> : null}
       {/* With the cast, the small one stands in its lane as a button the doctor presses (cast/CastLayer.tsx). */}
       {subscribe.map((window, index) =>
-        lane && window.size === 'small' ? null : <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />,
+        lane && parts.cast && window.size === 'small' ? null : <SubscribeAt key={`subscribe-${index}`} window={window} stage={stage} accent={accent} seed={index + 1} />,
       )}
       {format.endCard ? <EndCard from={props.voiceEndFrame} line={props.brand.endCard} handle={props.brand.handle} accent={accent} stage={stage} /> : null}
     </>

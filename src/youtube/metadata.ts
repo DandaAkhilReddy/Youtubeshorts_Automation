@@ -315,9 +315,12 @@ export function buildLessonMetadata(input: LessonMetadataInput, language: Langua
     ...(episodes.length > 1 ? [`Episodes ${listed(episodes.map(String))} of the series, as one lesson.`] : []),
     ...(hashtags.length > 0 ? [hashtags.join(' ')] : []),
   ].join('\n\n');
-  const body = cleanDescription(own?.description ?? `${input.title}: ${input.chapters.length} topics in one lesson, one after another, each explained with an animated diagram.`);
+  // What a search reads first: the lesson's own words, then what it covers, chapter by chapter, in plain words.
+  const covers = `In this video, in ${input.chapters.length} chapters: ${input.chapters.map((chapter) => cleanTitle(chapter.title)).join('; ')}.`;
+  const body = cleanDescription(`${own?.description ?? `${input.title}: ${input.chapters.length} topics in one lesson, one after another, each explained with an animated diagram.`}\n\n${covers}`);
   const separator = '\n\n';
   const description = [shorten(body, YOUTUBE_LIMITS.descriptionBytes - utf8Bytes(footer) - utf8Bytes(separator), utf8Bytes), footer].filter((part) => part.length > 0).join(separator);
-  const tags = cleanTags((own?.tags ?? input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.tags ?? [])).filter(notShort));
+  // Its own tags first, then its chapters' Shorts', as far as YouTube's limit lets them: what each chapter is searched by.
+  const tags = cleanTags([...(own?.tags ?? []), ...input.chapters.flatMap((chapter) => chapter.storyboard.youtube[language]?.tags ?? [])].filter(notShort));
   return {title, description, tags, chapterLines};
 }

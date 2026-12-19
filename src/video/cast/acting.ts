@@ -194,6 +194,11 @@ export type Geometry = {
   eyesY: number;
   /** No ink of the cast above this line: `CEILING_GAP` under the strip's band. */
   ceiling: number;
+  /**
+   * Whether the lane lies under the strip, as a Short's does. A lane beside the stage (the widescreen lesson's) has no
+   * ceiling but its own top, and no room for the small subscribe as a button beside him: the board draws it in its strip.
+   */
+  underStrip: boolean;
   /** The steepest a hand may rise on each side and still clear his head, in degrees off vertical. */
   clear: Record<Side, number>;
 };
@@ -282,7 +287,10 @@ export function geometryOf(plan: BoardPlan, rig: CastRig): Geometry {
   const held = {x: homeX + shoulder.x * scale.doctor - 0.28 * arm, y: pelvisY + shoulder.y * scale.doctor + 0.82 * arm};
   const step = 0.55 * (rig.doctor.leg.thigh + rig.doctor.leg.shin) * scale.doctor;
   const band = plan.strip.cy + plan.strip.h / 2;
-  const ceiling = Math.max(lane.y + 4, band + CEILING_GAP);
+  // The strip is only a ceiling over a lane under it (a Short's). A lane beside the stage and the strip (the
+  // widescreen lesson's, theme.ts `LESSON_WIDE_LANE`) has nothing over it but its own top.
+  const under = lane.x < plan.strip.cx + plan.strip.w / 2 && lane.x + lane.width > plan.strip.cx - plan.strip.w / 2;
+  const ceiling = under ? Math.max(lane.y + 4, band + CEILING_GAP) : lane.y + 4;
   return {
     lane,
     floor,
@@ -300,6 +308,7 @@ export function geometryOf(plan: BoardPlan, rig: CastRig): Geometry {
     step,
     eyesY: pelvisY + rig.doctor.eyes.y * scale.doctor,
     ceiling,
+    underStrip: under,
     clear: {L: clearAngle(rig, 'L'), R: clearAngle(rig, 'R')},
   };
 }
@@ -983,6 +992,10 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
       ...(leftMost <= g.xMax ? [{side: 'L' as Side, stand: clamp(x0 - stepLength, Math.max(leftMost, g.xMin), g.xMax)}] : []),
       ...(rightMost >= g.xMin ? [{side: 'R' as Side, stand: clamp(x0 + stepLength, g.xMin, Math.min(rightMost, g.xMax))}] : []),
     ];
+    // A lane beside the stage (the widescreen lesson's, where he is drawn larger in a lane of his own, too narrow for the
+    // button beside him) has none: the board draws the small subscribe in its strip instead (`BoardParts` in Short.tsx).
+    // A lane under the strip (a Short's) always has one, where he stands when neither side has room, as it always had.
+    if (!g.underStrip) return;
     // The one that is a step away, nearest a step's length; the button on his left (its bell away from him) on a tie.
     const chosen = options.sort((a, b) => Math.abs(Math.abs(a.stand - x0) - stepLength) - Math.abs(Math.abs(b.stand - x0) - stepLength))[0] ?? {side: 'R' as Side, stand: x0};
     const side = chosen.side;
