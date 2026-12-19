@@ -9,8 +9,12 @@ import {THUMBNAIL, THUMBNAIL_DIAGRAM_OPACITY, THUMBNAIL_DOCTOR, THUMBNAIL_TITLE,
 
 export {THUMBNAIL};
 
-/** How the chapter's board is drawn behind the title: its stage across the thumbnail's left part, larger than it fits. */
-const DIAGRAM_BOARD: typeof CAST_BOARD = {scale: 0.95, origin: {x: STAGE.x + STAGE.width / 2, y: STAGE.y}, at: {x: 440, y: 40}};
+/**
+ * How the chapter's board is drawn behind the title: its stage across the thumbnail's left part, all of it on the
+ * picture. At 0.76 its 880 px of stage are 669 px, from x 37 to 706, clear of Dr. Punch (from x 721,
+ * `THUMBNAIL_DOCTOR`), and its stage and the strip under it, about 760 px from the stage's top, end near y 640.
+ */
+const DIAGRAM_BOARD: typeof CAST_BOARD = {scale: 0.76, origin: {x: STAGE.x + STAGE.width / 2, y: STAGE.y}, at: {x: 372, y: 64}};
 
 /**
  * A lesson's thumbnail, 1280x720 (`yts lesson` writes it as thumbnail.png beside the video): the lesson's title large in

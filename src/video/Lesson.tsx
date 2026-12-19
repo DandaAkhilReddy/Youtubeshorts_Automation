@@ -43,8 +43,8 @@ import {
  * channel's mark at the top right. Where each goes is worked out in theme.ts (`LESSON_WIDE_*`). No panel or rail.
  *
  * Between two chapters, the card that names the next fills the frame. Over the last `END_SCREEN_FRAMES` of the lesson,
- * the outro, the board moves into the left half and the doctor leaves, so the right half is clear for the boxes of
- * YouTube's end screen.
+ * which start half a second after its last word (`endScreenFrom`), the board moves into the left half and the doctor
+ * leaves, so the right half is clear for the boxes of YouTube's end screen.
  */
 export const Lesson: React.FC<LessonProps> = (props) => {
   // The chapters are 3-minute Shorts: everything is drawn in the look of this template, at the tempo it gives them.

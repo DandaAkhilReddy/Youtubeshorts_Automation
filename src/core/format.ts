@@ -136,8 +136,9 @@ export const FORMATS: {readonly [Id in VideoFormatId]: Format & {id: Id}} = {
     maxSceneGapSeconds: 0,
     endCard: false,
     seriesName: null,
-    // The lesson ends on its outro held calm for YouTube's end screen (`endScreenSeconds`): the voice can stop that
-    // long before the end, and a second more. The bed plays to the last frame whatever the voice does.
+    // The lesson ends on its outro's picture held calm for YouTube's end screen (`endScreenSeconds`), which starts half a
+    // second after the last word (src/core/lesson.ts, `endScreenFrom`): the voice stops that long before the end and
+    // half a second more, never longer, so the gate allows 21 s. The bed plays to the last frame whatever the voice does.
     quietEndSeconds: LESSON_END_SCREEN_S + 1,
     endScreenSeconds: LESSON_END_SCREEN_S,
     // Its chapters are 3-minute Shorts, and draw the cast as they do.

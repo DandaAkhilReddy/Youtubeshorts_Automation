@@ -992,11 +992,12 @@ export function planActing(plan: BoardPlan, rig: CastRig, log?: (line: string) =
       ...(leftMost <= g.xMax ? [{side: 'L' as Side, stand: clamp(x0 - stepLength, Math.max(leftMost, g.xMin), g.xMax)}] : []),
       ...(rightMost >= g.xMin ? [{side: 'R' as Side, stand: clamp(x0 + stepLength, g.xMin, Math.min(rightMost, g.xMax))}] : []),
     ];
-    // The one that is a step away, nearest a step's length; the button on his left (its bell away from him) on a tie.
     // A lane beside the stage (the widescreen lesson's, where he is drawn larger in a lane of his own, too narrow for the
     // button beside him) has none: the board draws the small subscribe in its strip instead (`BoardParts` in Short.tsx).
-    if (!g.underStrip || options.length === 0) return;
-    const chosen = options.sort((a, b) => Math.abs(Math.abs(a.stand - x0) - stepLength) - Math.abs(Math.abs(b.stand - x0) - stepLength))[0]!;
+    // A lane under the strip (a Short's) always has one, where he stands when neither side has room, as it always had.
+    if (!g.underStrip) return;
+    // The one that is a step away, nearest a step's length; the button on his left (its bell away from him) on a tie.
+    const chosen = options.sort((a, b) => Math.abs(Math.abs(a.stand - x0) - stepLength) - Math.abs(Math.abs(b.stand - x0) - stepLength))[0] ?? {side: 'R' as Side, stand: x0};
     const side = chosen.side;
     const stand = chosen.stand;
     const out = side === 'R' ? 1 : -1;

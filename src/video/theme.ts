@@ -444,7 +444,7 @@ export const colorOf = (color: ColorName | undefined, kind: NodeKind): string =>
  * at the top right. No panel or rail is drawn round any of it: everything is on the one whiteboard.
  *
  * Every number below is worked out from the margin, the gap and the board's own size, and
- * tests/video/lessonWide.test.ts holds them apart: board, cast, captions, header and mark never overlap, and each keeps
+ * tests/scenes/lessonWide.test.ts holds them apart: board, cast, captions, header and mark never overlap, and each keeps
  * the margin from the frame's edges.
  */
 export const LESSON_WIDE_FRAME = {width: LESSON_WIDTH, height: LESSON_HEIGHT} as const;

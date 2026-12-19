@@ -46,6 +46,12 @@ const hashOf = (props: Parameters<typeof Short>[0], frames: readonly number[]): 
   return hash.digest('hex');
 };
 
+/**
+ * The storyboards the hashes were taken of, copied from content/ as they were at f5e94f8 (three 3-minute Shorts and a
+ * 59-second one), so that a later edit of a storyboard changes no hash: only a change to the code that draws a Short does.
+ */
+const FIXTURES = 'tests/fixtures/short-unchanged';
+
 /** The markup hashes every Short drew before the lesson went widescreen (commit f5e94f8). */
 const BEFORE: Record<string, string> = {
   'mcp-call-hardware': 'e3b723304234177f06c5daae7d5b4158b7ae61bbef880763c5864b157c6f361a',
@@ -58,7 +64,7 @@ describe('a Short, after the lesson went widescreen', () => {
   it('draws every frame exactly as it did before: the 3-minute Shorts with the cast and captions, and a 59-second Short', () => {
     const now: Record<string, string> = {};
     for (const name of ['mcp-call-hardware', 'mcp-call-network', 'what-is-mcp']) {
-      const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(`content/shorts3/${name}.json`, 'utf8')));
+      const storyboard = storyboardV2Schema.parse(JSON.parse(fs.readFileSync(`${FIXTURES}/${name}.json`, 'utf8')));
       const props = resolveStoryboard(storyboard, estimateTiming(storyboard, 'en', 0.9), {brand: BRAND, episode: 1});
       applyTemplate(BRAND.template, props.format);
       const small = props.subscribe?.find((window) => window.size === 'small');
@@ -66,7 +72,7 @@ describe('a Short, after the lesson went widescreen', () => {
       const frames = [0, 60, 240, 400, 900, ...(small ? [small.from + 20, small.from + 40] : []), 2500, 4000, end - 200, end - 1];
       now[name] = hashOf(props, frames);
     }
-    const short = storyboardSchema.parse(JSON.parse(fs.readFileSync('content/storyboards/load-balancing.json', 'utf8')));
+    const short = storyboardSchema.parse(JSON.parse(fs.readFileSync(`${FIXTURES}/load-balancing.json`, 'utf8')));
     const props = resolveStoryboard(short, estimateTiming(short, 'en'), {brand: {...BRAND, cast: undefined, burnCaptions: false}, episode: 1});
     applyTemplate(BRAND.template, props.format);
     now['load-balancing (59 s)'] = hashOf(props, [0, 300, 900, 1500, 1769]);

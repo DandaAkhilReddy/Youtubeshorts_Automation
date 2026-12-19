@@ -9,7 +9,7 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS, videoLength} from '../../src/core/format';
-import {CARD_FRAMES, CHAPTER_TAIL_S, END_SCREEN_FRAMES, LessonTooLongError, endScreenFrom, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, moveCuts, planLesson, spliceWindow, type ChapterSource} from '../../src/core/lesson';
+import {CARD_FRAMES, CHAPTER_TAIL_S, END_SCREEN_AFTER_VOICE_S, END_SCREEN_FRAMES, LESSON, LessonTooLongError, endScreenFrom, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, moveCuts, planLesson, spliceWindow, type ChapterSource} from '../../src/core/lesson';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {sectionsOf} from '../../src/core/sections';
 import {SCENE_ROLES, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
@@ -143,16 +143,20 @@ describe('planning a lesson', () => {
     for (const chapter of plan.chapters) {
       const lastWord = chapter.timing.scenes.at(-1)!.end;
       if (chapter === last) {
-        // The last ends as its Short does, the tail of a fitted video on the next frame, unless its outro is said in
-        // less than the end screen's 20 s: then it holds its last picture until 20 s after the outro's first word.
+        // The last holds its last picture until 20 s after the end screen starts, half a second after its last word:
+        // longer than the tail a fitted video ends on.
         const natural = videoLength(FORMATS.lesson, lastWord).frames;
         expect(natural).toBe(Math.ceil((lastWord + 1.5) * FPS - 1e-6));
         const outro = endScreenFrom(chapter.timing);
-        expect(outro).toBe(Math.ceil(chapter.timing.scenes.at(-1)!.start * FPS - 1e-6));
+        expect(END_SCREEN_AFTER_VOICE_S).toBe(0.5);
+        expect(outro).toBe(Math.ceil((lastWord + 0.5) * FPS - 1e-6));
         expect(END_SCREEN_FRAMES).toBe(600);
         expect(chapter.durationInFrames).toBe(Math.max(natural, outro + END_SCREEN_FRAMES));
-        // The end screen goes over the outro and nothing before it.
-        expect(chapter.durationInFrames - END_SCREEN_FRAMES).toBeGreaterThanOrEqual(outro);
+        expect(chapter.durationInFrames).toBe(outro + END_SCREEN_FRAMES);
+        // The end screen goes over nothing that is said: it starts after the last word, and lasts its 20 s.
+        expect(chapter.durationInFrames - END_SCREEN_FRAMES).toBeGreaterThanOrEqual(Math.ceil(lastWord * FPS));
+        // And the voice stops no longer before the end than the gate allows (`quietEndSeconds`).
+        expect(chapter.durationInFrames / FPS - lastWord).toBeLessThanOrEqual(LESSON.quietEndSeconds!);
         continue;
       }
       // Before a card, the card is the pause: a breath after the last word, then the first whole second.

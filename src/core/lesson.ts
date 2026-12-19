@@ -42,12 +42,16 @@ export const CHAPTER_TAIL_S = 0.8;
 /** How long the lesson ends calm for YouTube's end screen, in frames (`endScreenSeconds` of the format). */
 export const END_SCREEN_FRAMES = Math.round((LESSON.endScreenSeconds ?? 0) * FPS);
 
+/** How long after the last word of the lesson its end screen starts, in seconds: Dr. Punch finishes his line first. */
+export const END_SCREEN_AFTER_VOICE_S = 0.5;
+
 /**
- * The frame of the last chapter (from its first) from which its last scene, the outro, is said: the first whole frame at
- * or after its first word. The lesson's end screen is never over anything before it: when the outro is said in less
- * than `END_SCREEN_FRAMES`, the chapter holds its last picture (and the bed plays on) until that many frames after it.
+ * The frame of the last chapter (from its first) from which the lesson's end screen starts: the first whole frame at
+ * or after `END_SCREEN_AFTER_VOICE_S` past its last word, the outro's last. The end screen is never over anything that
+ * is said: the chapter holds its last picture (and the bed plays on) for `END_SCREEN_FRAMES` after it, so the cast is
+ * on screen for every word, and the picture held for YouTube's end screen is all after the voice.
  */
-export const endScreenFrom = (timing: VoiceTiming): number => Math.ceil(timing.scenes[timing.scenes.length - 1]!.start * FPS - 1e-6);
+export const endScreenFrom = (timing: VoiceTiming): number => Math.ceil((timing.scenes[timing.scenes.length - 1]!.end + END_SCREEN_AFTER_VOICE_S) * FPS - 1e-6);
 
 /** The least a chapter of YouTube's chapter list may last, in seconds. A chapter of a lesson is far longer. */
 export const YOUTUBE_CHAPTER_LEAST_S = 10;
@@ -160,7 +164,7 @@ export class LessonTooLongError extends Error {
  * says, cut and closed up as `cutChapter` does, and lasts from the lead-in before its first word (the lesson format's,
  * which is the Short's) to a tail after its last: `CHAPTER_TAIL_S` rounded up to a whole second for every chapter but
  * the last, and the Short's own tail for the last, which is held on its outro's picture until `END_SCREEN_FRAMES` after
- * its outro is first said if that is later (`endScreenFrom`): the end screen goes over the outro and nothing before it. A card of `CARD_FRAMES` goes before every chapter but the first.
+ * `endScreenFrom`, half a second past its last word: the end screen goes over nothing that is said. A card of `CARD_FRAMES` goes before every chapter but the first.
  */
 export function planLesson(sources: readonly ChapterSource[]): LessonPlan {
   if (sources.length === 0) throw new Error('A lesson has at least one chapter');
