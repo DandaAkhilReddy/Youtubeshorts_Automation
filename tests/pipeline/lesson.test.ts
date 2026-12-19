@@ -70,6 +70,12 @@ function stagesFor(): {stages: LessonStages; calls: string[]; handed: {mix: unkn
         handed.stills.push([props, frames, dir]);
         return frames.map((frame) => path.join(dir, `frame-${frame}.png`));
       },
+      renderLessonThumbnail: async (_props, output) => {
+        calls.push('thumbnail');
+        fs.mkdirSync(path.dirname(output), {recursive: true});
+        fs.writeFileSync(output, 'png');
+        return output;
+      },
       muxShort: async (...args) => {
         calls.push('mux');
         handed.mux.push(args);
@@ -208,7 +214,7 @@ describe('a lesson and the takes it is cut from', () => {
     record(SHORTS[2]!, 14, {lags: {scene: 'ask', seconds: 0.25}});
     const {stages, calls} = stagesFor();
     const result = await made('cached', stages);
-    expect(calls).toEqual(['mix', 'render', 'mux', 'verify']);
+    expect(calls).toEqual(['mix', 'render', 'mux', 'verify', 'thumbnail']);
     const report = JSON.parse(fs.readFileSync(lessonPaths(LESSON.id, 'final').report, 'utf8')) as LessonReport;
     const [before, after] = report.chapters[2]!.splices;
     // The cut before the line was silent and stays; the one after it is moved back into the quarter second of silence.
@@ -297,7 +303,7 @@ describe.skipIf(!hasFfmpeg)('a lesson made from its recorded takes', () => {
   it('lays each chapter\'s take into one voice track, and hands every stage the length its plan gave it', () => {
     const {calls, handed} = recorded;
     const out = lessonPaths(LESSON.id, 'final');
-    expect(calls).toEqual(['mix', 'render', 'mux', 'verify']);
+    expect(calls).toEqual(['mix', 'render', 'mux', 'verify', 'thumbnail']);
     const frames = result.plan.length.frames;
     expect(result.plan.length.samples).toBe(frames * 1600);
 
@@ -328,7 +334,7 @@ describe.skipIf(!hasFfmpeg)('a lesson made from its recorded takes', () => {
     expect(handed.mix).toEqual([expect.objectContaining({voice: out.voice, music: out.music, output: out.mix, totalSamples: frames * 1600})]);
     expect(readWavMono(out.music)!.length).toBe(frames * 1600);
     expect(handed.render).toHaveLength(1);
-    expect(handed.render[0]).toMatchObject({format: 'lesson', width: 1080, height: 1920, durationInFrames: frames, title: LESSON.title});
+    expect(handed.render[0]).toMatchObject({format: 'lesson', width: 1920, height: 1080, durationInFrames: frames, title: LESSON.title});
     expect(handed.mux).toEqual([[out.silentVideo, out.mix, out.video, {frames, seconds: frames / FPS, samples: frames * 1600}]]);
     expect(handed.verify).toEqual([[out.video, {deep: true, format: 'lesson', frames}]]);
   });
@@ -393,9 +399,15 @@ describe.skipIf(!hasFfmpeg)('a lesson made from its recorded takes', () => {
     expect(text).toContain(`Chapters\n0:00 Load Balancing\n${stamp(second!.card!.from)} Load Balancing\n${stamp(third!.card!.from)} Balancing Again\n`);
     expect(text).toMatch(/^TITLE\nLoad balancing, the big picture: 3 topics in one lesson\n/);
     expect(text).toContain('- Altered content: Yes (the voice is an AI clone of yours).');
-    expect(text).not.toContain('1920x1080');
-    expect(text).not.toContain('widescreen');
-    expect(text).toContain(result.plan.length.seconds > 180 ? 'vertical (1080x1920), over 3 minutes: an ordinary video, not a Short' : 'vertical (1080x1920), not over 3 minutes');
+    // Widescreen, a regular YouTube video, never vertical.
+    expect(text).toContain('widescreen (1920x1080), a regular YouTube video, not a Short');
+    expect(text).not.toContain('1080x1920');
+    expect(text).not.toContain('vertical');
+    // Its thumbnail beside it, and the end screen over the seconds the lesson keeps calm for it, in the right half.
+    expect(text).toContain('- Thumbnail: upload thumbnail.png (1280x720)');
+    expect(text).toMatch(/- End screen: .* over the last 20 seconds, and place the boxes in the right half of the frame/);
+    expect(result.thumbnail).toBe(path.join(path.dirname(result.post!), 'thumbnail.png'));
+    expect(fs.existsSync(result.thumbnail)).toBe(true);
     expect(text).not.toContain('a trial');
   });
 });
@@ -412,7 +424,7 @@ describe('a lesson without a voice, or of other topics', () => {
     expect(path.relative(PATHS.root, out.dir)).toBe(path.join('out', 'lessons', LESSON.id, 'preview'));
     expect(result.captions).toBeNull();
     // With no bed, nothing is mixed: the track is silence of the lesson's length. The gate is the structural one.
-    expect(calls).toEqual(['render', 'mux', 'verify']);
+    expect(calls).toEqual(['render', 'mux', 'verify', 'thumbnail']);
     expect(readWavMono(out.mix)!.length).toBe(result.plan.length.samples);
     expect(handed.verify).toEqual([[out.video, {deep: false, format: 'lesson', frames: result.plan.length.frames}]]);
     expect(fs.readFileSync(out.post, 'utf8')).toContain('This is a preview without a voice. It is not for upload.');
@@ -491,7 +503,7 @@ describe('a lesson without a voice, or of other topics', () => {
   it('only draws the frames asked for, and writes nothing else', async () => {
     const {stages, calls, handed} = stagesFor();
     const result = await made('silent', stages, {frames: [0, 120, 999_999]});
-    expect(calls).toEqual(['stills']);
+    expect(calls).toEqual(['stills', 'thumbnail']);
     expect(handed.stills[0]![1]).toEqual([0, 120, result.plan.length.frames - 1]);
     expect(result.video).toBeNull();
     expect(fs.existsSync(lessonPaths(LESSON.id, 'preview').report)).toBe(false);
@@ -543,7 +555,7 @@ describe('the MCP day as content/lessons.json plans it, before its videos 2 and 
     const {stages, calls} = stagesFor();
     const result = await day(stages, {topics: ['what-is-mcp'], frames: [0]});
     expect(result.plan.chapters.map((chapter) => chapter.topicId)).toEqual(['what-is-mcp']);
-    expect(calls).toEqual(['stills']);
+    expect(calls).toEqual(['stills', 'thumbnail']);
     // A day whose Shorts are all written is made beside it, as it would be without it.
     const plan = JSON.parse(fs.readFileSync(PATHS.lessons, 'utf8')) as {lessons: unknown[]};
     fs.writeFileSync(PATHS.lessons, JSON.stringify({...plan, lessons: [...plan.lessons, LESSON]}));

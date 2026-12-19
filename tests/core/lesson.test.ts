@@ -9,7 +9,7 @@ import {describe, expect, it} from 'vitest';
 import {DEFAULT_BRAND} from '../../src/core/brand';
 import {FPS, SAMPLE_RATE} from '../../src/core/constants';
 import {FORMATS, videoLength} from '../../src/core/format';
-import {CARD_FRAMES, CHAPTER_TAIL_S, LessonTooLongError, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, moveCuts, planLesson, spliceWindow, type ChapterSource} from '../../src/core/lesson';
+import {CARD_FRAMES, CHAPTER_TAIL_S, END_SCREEN_FRAMES, LessonTooLongError, endScreenFrom, chapterMarks, chapterSplices, chapterStamp, cutChapter, keepsScene, lessonCues, lessonPlacements, lessonProps, moveCuts, planLesson, spliceWindow, type ChapterSource} from '../../src/core/lesson';
 import {resolveStoryboard} from '../../src/core/resolve';
 import {sectionsOf} from '../../src/core/sections';
 import {SCENE_ROLES, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
@@ -143,10 +143,16 @@ describe('planning a lesson', () => {
     for (const chapter of plan.chapters) {
       const lastWord = chapter.timing.scenes.at(-1)!.end;
       if (chapter === last) {
-        // The last ends as its Short does: the tail of a fitted video, on the next frame.
+        // The last ends as its Short does, the tail of a fitted video on the next frame, unless its outro is said in
+        // less than the end screen's 20 s: then it holds its last picture until 20 s after the outro's first word.
         const natural = videoLength(FORMATS.lesson, lastWord).frames;
         expect(natural).toBe(Math.ceil((lastWord + 1.5) * FPS - 1e-6));
-        expect(chapter.durationInFrames).toBe(natural);
+        const outro = endScreenFrom(chapter.timing);
+        expect(outro).toBe(Math.ceil(chapter.timing.scenes.at(-1)!.start * FPS - 1e-6));
+        expect(END_SCREEN_FRAMES).toBe(600);
+        expect(chapter.durationInFrames).toBe(Math.max(natural, outro + END_SCREEN_FRAMES));
+        // The end screen goes over the outro and nothing before it.
+        expect(chapter.durationInFrames - END_SCREEN_FRAMES).toBeGreaterThanOrEqual(outro);
         continue;
       }
       // Before a card, the card is the pause: a breath after the last word, then the first whole second.
@@ -166,8 +172,10 @@ describe('planning a lesson', () => {
     expect(plan.length.frames).toBe(last.from + last.durationInFrames);
     expect(plan.length.samples).toBe(plan.length.frames * 1600);
     expect(plan.length.seconds).toBe(plan.length.frames / FPS);
-    // The last chapter ends as a fitted video does: the lesson's length is `videoLength` of its last word.
-    expect(plan.length).toEqual(videoLength(FORMATS.lesson, last.from / FPS + last.timing.scenes.at(-1)!.end));
+    // The last chapter ends as a fitted video does, or held for the end screen: the lesson's length is the later of
+    // `videoLength` of its last word and 20 s after its outro's first word.
+    const natural = videoLength(FORMATS.lesson, last.from / FPS + last.timing.scenes.at(-1)!.end).frames;
+    expect(plan.length.frames).toBe(Math.max(natural, last.from + endScreenFrom(last.timing) + END_SCREEN_FRAMES));
     // Every chapter's voice starts on a sample of its own first frame.
     for (const chapter of plan.chapters) expect(lessonPlacements(chapter)[0]!.timelineStart * SAMPLE_RATE).toBeCloseTo(chapter.from * 1600 + 0.3 * SAMPLE_RATE, 6);
   });
@@ -205,10 +213,12 @@ describe('planning a lesson', () => {
     // Nothing is cut or moved: its words and its stretches of take are where its Short has them.
     expect(chapter.timing).toEqual(one.timing);
     expect(chapter.placements).toEqual(one.plan.placements);
-    // It ends as its Short does, a tail after its last word on the next frame, not on a whole second.
+    // It ends as its Short does, a tail after its last word on the next frame, not on a whole second, and then holds
+    // its outro's picture for the end screen: 20 s after the outro's first word, its outro being shorter.
     const lastWord = one.timing.scenes.at(-1)!.end;
-    expect(alone.length).toEqual(videoLength(FORMATS.lesson, lastWord));
-    expect(alone.length.frames).toBe(videoLength(FORMATS.short3, lastWord).frames);
+    expect(videoLength(FORMATS.lesson, lastWord).frames).toBe(videoLength(FORMATS.short3, lastWord).frames);
+    expect(alone.length.frames).toBe(Math.max(videoLength(FORMATS.lesson, lastWord).frames, endScreenFrom(one.timing) + END_SCREEN_FRAMES));
+    expect(alone.length.frames).toBeGreaterThan(videoLength(FORMATS.lesson, lastWord).frames);
     expect(chapter.durationInFrames).toBe(alone.length.frames);
     expect(chapterMarks(alone)).toEqual([{seconds: 0, title: 'What Is MCP?'}]);
     // The subscribe line and the close are both its own, said once each.
@@ -233,10 +243,10 @@ describe('planning a lesson', () => {
     expect(splices[2]!.map((splice) => splice.boundary)).toEqual([ask, ask + 1]);
     // A Short played whole has none: its own first and last cuts are its Short's.
     expect(chapterSplices(planLesson([source(MCP)]).chapters[0]!, source(MCP))).toEqual([]);
-    // A take that goes on past the end of its chapter is cut there, which is a splice too.
+    // A take that goes on past the end of its chapter is cut there, which is a splice too: past the end screen's hold.
     const long = source(MCP);
     const close = MCP.scenes.length - 1;
-    long.plan = {placements: long.plan.placements.map((placement, index) => (index === close ? {...placement, sourceEnd: placement.sourceEnd + 5} : placement))};
+    long.plan = {placements: long.plan.placements.map((placement, index) => (index === close ? {...placement, sourceEnd: placement.sourceEnd + 30} : placement))};
     const [chapter] = planLesson([long]).chapters;
     const cut = chapterSplices(chapter!, long);
     expect(cut).toEqual([{take: chapter!.placements.at(-1)!.sourceEnd, why: 'where the chapter ends while its take goes on', boundary: null}]);
@@ -262,8 +272,8 @@ describe('what a lesson is drawn from', () => {
   const plan = planLesson(sources);
   const props = lessonProps(plan, sources, {lessonId: 'mcp-end-to-end', title: 'MCP, end to end', brand, episodes: [1, null, 1]});
 
-  it('is a vertical video of the planned frames, in the frame of a Short, its chapters each a Short of its own length', () => {
-    expect(props).toMatchObject({format: 'lesson', width: 1080, height: 1920, durationInFrames: plan.length.frames, lessonId: 'mcp-end-to-end', title: 'MCP, end to end', language: 'en'});
+  it('is a widescreen video of the planned frames, 1920x1080, its chapters each a Short of its own length', () => {
+    expect(props).toMatchObject({format: 'lesson', width: 1920, height: 1080, durationInFrames: plan.length.frames, lessonId: 'mcp-end-to-end', title: 'MCP, end to end', language: 'en'});
     props.chapters.forEach((chapter, index) => {
       const planned = plan.chapters[index]!;
       expect(chapter).toMatchObject({number: planned.number, topicId: planned.topicId, title: planned.title, card: planned.card, from: planned.from, durationInFrames: planned.durationInFrames});

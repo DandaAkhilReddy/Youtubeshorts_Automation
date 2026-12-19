@@ -1,6 +1,6 @@
 import type {CaptionSetting, CastSetting, TemplateId} from '../core/brand';
 import {WIDTH} from '../core/constants';
-import {burnsCaptions, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
+import {LESSON_HEIGHT, LESSON_WIDTH, burnsCaptions, drawsCast, type FormatId, type VideoFormatId} from '../core/format';
 import type {ColorName, NodeKind} from '../core/storyboard';
 import {STEADY_TEMPO, TEMPLATES, type CastLook, type Fills, type Look, type Tempo} from './templates';
 
@@ -342,7 +342,7 @@ export const CAST_CAPTIONS: Rect = {
 };
 /**
  * The same words' box on a board drawn as it is laid out, not scaled (`ShortBoard` drawn without `BoardOnFrame`; a
- * Short and each chapter of a lesson draw it scaled): 840 x 72, the band less 20 px either side. The button column is
+ * Short draws it scaled): 840 x 72, the band less 20 px either side. The button column is
  * not over it there, so the words may use the band's width.
  */
 export const CAST_CAPTIONS_UNSCALED: Rect = {...CAST_CAPTIONS, width: CAST_CAPTION_BAND.width - 40};
@@ -402,7 +402,7 @@ export const castBoardFor = (brand: {cast?: CastSetting}, format: VideoFormatId 
 export const captionsFor = (
   brand: {burnCaptions: CaptionSetting; cast?: CastSetting},
   format: VideoFormatId | undefined,
-  /** Whether the board is drawn scaled on its frame (`CAST_BOARD`: a Short's, and each lesson chapter's), or as it is laid out. */
+  /** Whether the board is drawn scaled on its frame (`CAST_BOARD`: a Short's), or as it is laid out. */
   scaled = true,
 ): {box: Rect; backing: Rect | null} | null =>
   !burnsCaptions(brand, format)
@@ -428,3 +428,160 @@ export const hexToRgba = (hex: string, alpha: number): string => {
 
 export const colorOf = (color: ColorName | undefined, kind: NodeKind): string =>
   COLOR_HEX[color ?? KIND_COLOR[kind]];
+
+// ------------------------------------------------------------------------------------------- the widescreen lesson
+
+/**
+ * The lesson is a regular YouTube video, 1920x1080 (`FORMATS.lesson`), not a Short: nothing of the Shorts player is
+ * over it, so the frame keeps `LESSON_WIDE_MARGIN` clear on every side (a TV's overscan and the player's own controls,
+ * which fade in at the bottom while a viewer moves the mouse) and nothing else is kept out of.
+ *
+ * Each chapter is still its 3-minute Short's board, laid out and checked exactly as the Short lays it out (the stage
+ * `STAGE_WITH_CAST` and the strip under it, in the board's own px): only where it is drawn changes. It goes on the
+ * left, as large as the frame's height lets it be; Dr. Punch stands in a lane of his own on the right, drawn larger
+ * than the board; the burned-in captions are written in a band at the bottom, under the board; the chapter's title is
+ * written at the top left while its hook is on and leaves after it (chrome/headerExit.ts), and the channel's mark stays
+ * at the top right. No panel or rail is drawn round any of it: everything is on the one whiteboard.
+ *
+ * Every number below is worked out from the margin, the gap and the board's own size, and
+ * tests/video/lessonWide.test.ts holds them apart: board, cast, captions, header and mark never overlap, and each keeps
+ * the margin from the frame's edges.
+ */
+export const LESSON_WIDE_FRAME = {width: LESSON_WIDTH, height: LESSON_HEIGHT} as const;
+/** The room every side of the frame that nothing is drawn in. */
+export const LESSON_WIDE_MARGIN = 48;
+/** The least room between two things on the frame: the board and the captions, the header and the board, the board and the cast. */
+export const LESSON_WIDE_GAP = 24;
+
+/** The part of a chapter's board that is drawn: the stage of the cast and the strip under it, down to the strip's lower reach. */
+export const LESSON_WIDE_BOARD_AREA: Rect = {
+  x: STAGE_WITH_CAST.x,
+  y: STAGE_WITH_CAST.y,
+  width: STAGE_WITH_CAST.width,
+  height: STAGE_WITH_CAST.height + CALLOUT_OFFSET + STRIP_REACH,
+};
+
+/**
+ * The band of burned-in captions: at the bottom of the frame, under the board, inside the left half (so that it is clear
+ * of the end screen too), as tall as one line of the largest captions (62 px, 1.22 of it a line).
+ */
+export const LESSON_WIDE_CAPTIONS: Rect = {
+  x: LESSON_WIDE_MARGIN,
+  y: LESSON_WIDE_FRAME.height - LESSON_WIDE_MARGIN - 80,
+  width: LESSON_WIDE_FRAME.width / 2 - LESSON_WIDE_GAP - LESSON_WIDE_MARGIN,
+  height: 80,
+};
+
+/** How large the header of a chapter (a Short's `HEADER`, laid out as there) is drawn at the top left. */
+export const LESSON_WIDE_HEADER_SCALE = 0.72;
+/** Where the header of a chapter is drawn: `HEADER` scaled by `LESSON_WIDE_HEADER_SCALE`, its top left on the margins. */
+export const LESSON_WIDE_HEADER: Rect = {
+  x: LESSON_WIDE_MARGIN,
+  y: LESSON_WIDE_MARGIN,
+  width: Math.round(HEADER.width * LESSON_WIDE_HEADER_SCALE),
+  height: Math.round(HEADER.height * LESSON_WIDE_HEADER_SCALE),
+};
+
+/** How large the channel's mark is drawn at the top right: the mark of a header that has left (`HEADER_MARK_ROW`), scaled. */
+export const LESSON_WIDE_MARK_SCALE = 1.5;
+/**
+ * Where the channel's mark is written: right-aligned on the right margin, in the row at the top of the frame. As wide
+ * as a mark of the header's largest size (28 px) and up to 12 letters of the handwriting can be, scaled.
+ */
+export const LESSON_WIDE_MARK: Rect = {
+  x: LESSON_WIDE_FRAME.width - LESSON_WIDE_MARGIN - Math.ceil(28 * 0.75 * 12 * LESSON_WIDE_MARK_SCALE),
+  y: LESSON_WIDE_MARGIN,
+  width: Math.ceil(28 * 0.75 * 12 * LESSON_WIDE_MARK_SCALE),
+  height: Math.round(HEADER_MARK_ROW.height * LESSON_WIDE_MARK_SCALE),
+};
+
+/** A board placed on the lesson's frame: scaled by `scale`, the top left of its area at (`x`, `y`). */
+type WidePlace = {scale: number; x: number; y: number};
+
+/** The same placement as `CAST_BOARD` gives one: the middle of the top of the stage, and where it lands. */
+const boardOf = ({scale, x, y}: WidePlace): typeof CAST_BOARD => ({
+  scale,
+  origin: {x: STAGE.x + STAGE.width / 2, y: STAGE.y},
+  at: {x: Math.ceil((x + (STAGE.width / 2) * scale) * 100) / 100, y},
+});
+
+const floorTo = (value: number, places: number): number => Math.floor(value * 10 ** places) / 10 ** places;
+
+/** The lowest the board may reach: the gap above the band of captions. */
+const BOARD_FLOOR = LESSON_WIDE_CAPTIONS.y - LESSON_WIDE_GAP;
+
+/**
+ * How a chapter's board is drawn while its title is in the header (through its hook): under the header, down to the
+ * gap above the captions, at the left margin. About 0.91 of its size: 804 x 711 at (48, 209).
+ */
+export const LESSON_WIDE_BOARD: typeof CAST_BOARD = (() => {
+  const top = LESSON_WIDE_HEADER.y + LESSON_WIDE_HEADER.height + LESSON_WIDE_GAP;
+  return boardOf({scale: floorTo((BOARD_FLOOR - top) / LESSON_WIDE_BOARD_AREA.height, 4), x: LESSON_WIDE_MARGIN, y: top});
+})();
+
+/**
+ * How it is drawn once the title has left: from the top margin down to the gap above the captions, as large as that
+ * height lets it be (the board is taller than it is wide for this frame, so its height binds). About 1.12 of its size:
+ * 986 x 872 at (48, 48), a little over half of the frame's width.
+ */
+export const LESSON_WIDE_BOARD_OPEN: typeof CAST_BOARD = boardOf({
+  scale: floorTo((BOARD_FLOOR - LESSON_WIDE_MARGIN) / LESSON_WIDE_BOARD_AREA.height, 4),
+  x: LESSON_WIDE_MARGIN,
+  y: LESSON_WIDE_MARGIN,
+});
+
+/**
+ * How it is drawn over the last `LESSON_END_SCREEN_S` of the lesson (src/core/format.ts): inside the left half of the frame, the gap
+ * short of its middle, centred up and down in the same room, so that the right half is clear for YouTube's end screen.
+ * About 1.01 of its size: 888 x 785.
+ */
+export const LESSON_WIDE_BOARD_END: typeof CAST_BOARD = (() => {
+  const scale = floorTo((LESSON_WIDE_FRAME.width / 2 - LESSON_WIDE_GAP - LESSON_WIDE_MARGIN) / LESSON_WIDE_BOARD_AREA.width, 4);
+  const room = BOARD_FLOOR - LESSON_WIDE_MARGIN;
+  return boardOf({scale, x: LESSON_WIDE_MARGIN, y: Math.round(LESSON_WIDE_MARGIN + (room - LESSON_WIDE_BOARD_AREA.height * scale) / 2)});
+})();
+
+/**
+ * How much larger than the board Dr. Punch is drawn in the lesson: his lane is laid out in the board's px (so he points
+ * at the boxes on the stage as on the board), and drawn this many times its size on the frame, where the board is drawn
+ * about 1.1 times its. He is 284 px tall in the board's px, so about 570 px on the frame, over half its height.
+ */
+export const LESSON_WIDE_CAST_SCALE = 2;
+
+/**
+ * Where Dr. Punch is drawn: a lane on the right, from the gap after the open board to the right margin, standing on
+ * the bottom margin, under the mark. 800 x 840 at (1072, 192).
+ */
+export const LESSON_WIDE_CAST: Rect = (() => {
+  const open = onScreen(LESSON_WIDE_BOARD_AREA, LESSON_WIDE_BOARD_OPEN);
+  const x = Math.ceil((open.x + open.width + LESSON_WIDE_GAP) / 8) * 8;
+  const width = LESSON_WIDE_FRAME.width - LESSON_WIDE_MARGIN - x;
+  const height = 420 * LESSON_WIDE_CAST_SCALE;
+  return {x, y: LESSON_WIDE_FRAME.height - LESSON_WIDE_MARGIN - height, width, height};
+})();
+
+/**
+ * The same lane in the board's px, as the cast's plan lays it out (`planBoard`, cast/acting.ts): beside the stage, on
+ * its right, where its bottom left corner is when the open board is drawn on the frame (`LESSON_WIDE_BOARD_OPEN`), and
+ * `LESSON_WIDE_CAST_SCALE` times smaller than it is drawn. So the boxes he points at are up and to his left, as they
+ * are on the frame. 400 x 420.
+ */
+export const LESSON_WIDE_LANE: Rect = (() => {
+  const board = LESSON_WIDE_BOARD_OPEN;
+  const toBoard = (x: number, y: number): {x: number; y: number} => ({
+    x: board.origin.x + (x - board.at.x) / board.scale,
+    y: board.origin.y + (y - board.at.y) / board.scale,
+  });
+  const corner = toBoard(LESSON_WIDE_CAST.x, LESSON_WIDE_CAST.y + LESSON_WIDE_CAST.height);
+  const width = LESSON_WIDE_CAST.width / LESSON_WIDE_CAST_SCALE;
+  const height = LESSON_WIDE_CAST.height / LESSON_WIDE_CAST_SCALE;
+  return {x: Math.round(corner.x), y: Math.round(corner.y - height), width, height};
+})();
+
+/** The card between two chapters fills the frame inside its margins. */
+export const LESSON_WIDE_CARD: Rect = {
+  x: LESSON_WIDE_MARGIN,
+  y: LESSON_WIDE_MARGIN,
+  width: LESSON_WIDE_FRAME.width - 2 * LESSON_WIDE_MARGIN,
+  height: LESSON_WIDE_FRAME.height - 2 * LESSON_WIDE_MARGIN,
+};

@@ -13,6 +13,7 @@ import {storyboardV2Schema} from '../../src/core/storyboard';
 import {estimateTiming} from '../../src/core/timing';
 import {brandFor, castOf, configSchema, loadConfig} from '../../src/pipeline/config';
 import {subscribeBox} from '../../src/video/chrome/Subscribe';
+import {LESSON_WIDE_LANE} from '../../src/video/theme';
 import {
   CAPTIONS,
   CAST_CAPTIONS,
@@ -51,9 +52,11 @@ describe('the cast lane', () => {
     expect(CAST_FLOOR).toBeLessThan(bottomOf(CAST_LANE));
   });
 
-  it('is where a lesson draws it too: a chapter is drawn in the frame of its Short', () => {
-    expect({width: FORMATS.lesson.width, height: FORMATS.lesson.height}).toEqual({width: FORMATS.short3.width, height: FORMATS.short3.height});
+  it('is a Short\'s lane in a lesson too, whose chapters are laid out as their Shorts; the widescreen lesson draws him in a lane of its own', () => {
+    expect({width: FORMATS.lesson.width, height: FORMATS.lesson.height}).toEqual({width: 1920, height: 1080});
     expect(castLaneFor({cast: {design: CAST_DESIGN_IDS[0]}}, 'lesson')).toEqual(CAST_LANE);
+    // The lesson's own lane is beside the stage, on its right, never under the strip as a Short's.
+    expect(LESSON_WIDE_LANE.x).toBeGreaterThan(CAST_LANE.x + CAST_LANE.width);
   });
 
   it('holds where burned-in captions are written, which is why the two are never on together', () => {
