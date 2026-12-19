@@ -1684,7 +1684,7 @@ function checkSeries(
   spoken: readonly string[],
   series: SpokenBrand,
   voiced: {is: boolean; level: Issue['level']; since: string},
-  context: {pace: number; hookPauses: {before: number; within: number; after: number}; previousNext: string | undefined; comesNext: ComesNext | undefined},
+  context: {pace: number; hookPauses: {before: number; within: number; after: number}; previousNext: string | undefined; comesNext: ComesNext | undefined; day: number | undefined},
   add: AddIssue,
 ): void {
   const indexOf = (role: StoryboardV2['scenes'][number]['role']): number => storyboard.scenes.findIndex((scene) => scene.role === role);
@@ -1745,9 +1745,15 @@ function checkSeries(
     const rest = text.slice(first.length).trim();
     /**
      * The sentences after the question, and those of the hook line, which the hook says as a run of them, word for word.
-     * The day line is no sentence more: the series says it between the two (`checkDayLine` holds it to its place).
+     * The day line of a video in a day of the series is no sentence more: it says it between the two (`checkDayLine`
+     * holds it to its place and its words). Only its first one, and only in a video that has a day: a second day line,
+     * or one in a video of no day, is a sentence more like any other.
      */
-    const after = sentencesOf(rest).filter((sentence) => !isDayLine(sentence));
+    const withoutDayLine = (sentences: readonly string[]): string[] => {
+      const at = context.day === undefined ? -1 : sentences.findIndex(isDayLine);
+      return at < 0 ? [...sentences] : sentences.filter((_, index) => index !== at);
+    };
+    const after = withoutDayLine(sentencesOf(rest));
     const line = hookLine === undefined ? [] : sentencesOf(hookLine);
     const lineAt = hookLine === undefined ? -1 : after.findIndex((_, index) => line.every((sentence, offset) => asSaid(after[index + offset] ?? '') === sentence));
     const more = (said: string): string =>
@@ -1770,7 +1776,7 @@ function checkSeries(
         if (others.length > 0) find('hook-shape', 'voiced', where(hook), more(others.join(' ')));
       }
     } else {
-      const count = sentencesOf(text).filter((sentence) => !isDayLine(sentence)).length;
+      const count = withoutDayLine(sentencesOf(text)).length;
       if (count > 3) {
         find('hook-shape', 'voiced', where(hook), `the hook says ${count} sentences: it is its question and the hook line, three at most. A sentence more answers the question before the picture does: move it into the first teach scene.`);
       }
@@ -2250,7 +2256,7 @@ function checkShort3Narration(
     const previousNext = language === 'en' ? options.previousNext?.(storyboard) : undefined;
     // "Watch the next video" is English, which Hindi and Telugu say in their own words.
     const comesNext = language === 'en' ? options.comesNext?.(storyboard) : undefined;
-    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, hookPauses: tagPauses(parsed[0]!), previousNext, comesNext}, add);
+    checkSeries(storyboard, language, spoken, series, {is: voiced, level, since: sinceVoiced}, {pace, hookPauses: tagPauses(parsed[0]!), previousNext, comesNext, day}, add);
   }
 
   const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pacing) + format.tailSeconds;

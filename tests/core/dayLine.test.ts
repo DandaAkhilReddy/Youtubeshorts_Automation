@@ -121,4 +121,12 @@ describe('the day line', () => {
       'the hook says more than its question and the hook line ("Nothing connects the two."). A sentence between them answers the question before the picture does: move it into the first teach scene.',
     ]);
   });
+
+  it('counts a day line as a sentence more in a video of no day, and a second one in any video', () => {
+    const middle = '{day}Day one of learning AI, from zero to hero.';
+    const more = (said: string): string =>
+      `the hook says more than its question and the hook line ("${said}"). A sentence between them answers the question before the picture does: move it into the first teach scene.`;
+    expect(shapeFindings(check(hookSaying(middle), {day: () => undefined}))).toEqual([more('Day one of learning AI, from zero to hero.')]);
+    expect(shapeFindings(check(hookSaying(`${middle} Day one of learning AI, from zero to hero.`)))).toEqual([more('Day one of learning AI, from zero to hero.')]);
+  });
 });
