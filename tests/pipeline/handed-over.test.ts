@@ -113,6 +113,9 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
       ['2026-12-16', spoken],
       // 18 December: remade as the everyday cab story, a new narration, so its own words.
       ['2026-12-18', '4cc9a8da44983e1e9f97da5977fa395cd6ba2ff6dc9a7f6130799ccb54a8e8c5'],
+      // 19 December, Day 1: recorded again with the day line, in English and in Telugu.
+      ['2026-12-19', '46a646bc69d3d0468639e2e5393985610dffd5c4b8bc36df2c6e68cea7530143'],
+      ['2026-12-19', '41fa2cd7a19594e642a6b2cb20b09c04a53e7e13a93068ff00906ed2b21b2038'],
     ]);
     expect(posts.slice(0, 3).map((post) => post.spokenSha256)).not.toContain(spoken);
     expect(publishedNarrations()(video1(), 'en')).toBe(true);

@@ -183,6 +183,60 @@
       "title": "Can your words turn into radio waves, then light, then math? | Inside the hardware",
       "format": "short3",
       "spokenSha256": "c373d7b1591cd97073e957704d3b9f58f8b847e44ef2c9afad3b1095fb5d3caa"
+    },
+    {
+      "date": "2026-12-19",
+      "topicId": "what-is-mcp",
+      "language": "en",
+      "episode": 1,
+      "title": "Can an AI that only writes words find a real order? | What is MCP in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "46a646bc69d3d0468639e2e5393985610dffd5c4b8bc36df2c6e68cea7530143"
+    },
+    {
+      "date": "2026-12-19",
+      "topicId": "what-is-mcp",
+      "language": "te",
+      "episode": 1,
+      "title": "Maatalu maatrame raase AI real order ni kanipettagaladaa? | What is MCP in Telugu",
+      "format": "short3",
+      "spokenSha256": "41fa2cd7a19594e642a6b2cb20b09c04a53e7e13a93068ff00906ed2b21b2038"
+    },
+    {
+      "date": "2026-12-19",
+      "topicId": "mcp-call-network",
+      "language": "en",
+      "episode": 2,
+      "title": "Can one question cross the internet twice in two seconds? | Where the seconds go, in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "80d330b38dbad1d4e4ffa055653c150431477fb518da41cc5d790f2ad5f6e4d4"
+    },
+    {
+      "date": "2026-12-19",
+      "topicId": "mcp-call-network",
+      "language": "te",
+      "episode": 2,
+      "title": "ఒక్క question internet ని రెండుసార్లు దాటి 2 seconds లో? | Seconds ఎక్కడ పోతాయి, 3 నిమిషాల్లో",
+      "format": "short3",
+      "spokenSha256": "d0670fcc9553824784ddfde321899450cca49d149b81c7e9228dd6e8b3a4107a"
+    },
+    {
+      "date": "2026-12-19",
+      "topicId": "mcp-call-hardware",
+      "language": "en",
+      "episode": 3,
+      "title": "Can your words turn into radio waves, then light, then math? | Inside the Hardware in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "02cf87ecc956c5b345b0f335cf9e0b628495be6562f18bc3a326c0e7e40e0fdb"
+    },
+    {
+      "date": "2026-12-19",
+      "topicId": "mcp-call-hardware",
+      "language": "te",
+      "episode": 3,
+      "title": "మీ మాటలు radio waves, light, chip లో math గా మారతాయా? | Hardware లోపల, 3 నిమిషాల్లో",
+      "format": "short3",
+      "spokenSha256": "ac3bb64e0a808e32b0dcc950d63162232ae704e8684ad43d1b12c37de5e99d83"
     }
   ]
 }
