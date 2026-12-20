@@ -1,8 +1,8 @@
 /**
  * The days of the 3-minute series as content/lessons.json plans them now: the MCP day first, one concept in three
- * videos, all three written now, then the days planned before 14 December. Nothing that reads the
- * plan refuses for a topic still to be written: the episode numbers, the question the episode before left open, the
- * check of a storyboard of the day. The lesson command refuses that one day only, naming what is missing
+ * videos, all three written now, then day 2 (inside an MCP message), written too, then days not written yet. Nothing
+ * that reads the plan refuses for a topic still to be written: the episode numbers, the question the episode before
+ * left open, the check of a storyboard of the day. The lesson command refuses that one day only, naming what is missing
  * (tests/pipeline/lesson.test.ts). The outro of each video names what the plan has after it, "Watch the next video:":
  * the next video of its day, or after the last, the next day's lesson by its title. Read from the committed plan and
  * storyboards, and the owner's channel.
@@ -44,11 +44,14 @@ const written = (topic: string): boolean => fs.existsSync(storyboardPath(topic, 
 describe('the days of the series as content/lessons.json plans them', () => {
   const lessons = loadLessons();
 
-  it("name the MCP day's three videos, all written, and days after it whose storyboards are not written yet", () => {
+  it("name the MCP day's three videos and day 2's, all written, and days after them whose storyboards are not written yet", () => {
     expect(lessons.lessons[0]!.topics).toEqual(['what-is-mcp', 'mcp-call-network', 'mcp-call-hardware']);
     expect(lessons.lessons[0]!.topics.map(written)).toEqual([true, true, true]);
-    // The days after it are not written as 3-minute Shorts either: they are re-planned first.
-    expect(lessons.lessons.slice(1).flatMap((lesson) => lesson.topics).filter(written)).toEqual([]);
+    // Day 2, inside an MCP message, is written too.
+    expect(lessons.lessons[1]!.topics).toEqual(['mcp-json-rpc', 'mcp-transports', 'mcp-message-hardware']);
+    expect(lessons.lessons[1]!.topics.map(written)).toEqual([true, true, true]);
+    // The days after them are not written as 3-minute Shorts yet.
+    expect(lessons.lessons.slice(2).flatMap((lesson) => lesson.topics).filter(written)).toEqual([]);
   });
 
   it("are what the guide's model of video 1 ends on: a question of where the seconds go, and the MCP day's network layer next", () => {
@@ -80,8 +83,15 @@ describe('the days of the series as content/lessons.json plans them', () => {
     // The first video of the next day asks back what video 3, the last of the MCP day, left open.
     const video3 = read(storyboardPath('mcp-call-hardware', 'short3'));
     expect(asTopic('mcp-json-rpc')).toBe(parseNarration(video3.scenes.find((scene) => scene.role === 'next')!.narration.en).text);
-    // The second video of the next day comes after a video with no storyboard yet: no question is known.
-    expect(asTopic('mcp-transports')).toBeUndefined();
+    // Day 2 is written: its second video asks back what its first left open, and its third what its second did.
+    const day2 = (topic: string) => read(storyboardPath(topic, 'short3'));
+    expect(asTopic('mcp-transports')).toBe(parseNarration(day2('mcp-json-rpc').scenes.find((scene) => scene.role === 'next')!.narration.en).text);
+    expect(asTopic('mcp-message-hardware')).toBe(parseNarration(day2('mcp-transports').scenes.find((scene) => scene.role === 'next')!.narration.en).text);
+    // The first video of day 3 asks back what the last of day 2 left open.
+    const [day3first, day3second] = lessons.lessons[2]!.topics;
+    expect(asTopic(day3first!)).toBe(parseNarration(day2('mcp-message-hardware').scenes.find((scene) => scene.role === 'next')!.narration.en).text);
+    // The second video of day 3 comes after a video with no storyboard yet: no question is known.
+    expect(asTopic(day3second!)).toBeUndefined();
     // The first episode has none, nor a topic no day lists.
     expect(asTopic('what-is-mcp')).toBeUndefined();
     expect(asTopic('mcp-host-client-server')).toBeUndefined();

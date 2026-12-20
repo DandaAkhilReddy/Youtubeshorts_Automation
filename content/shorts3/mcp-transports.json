@@ -616,10 +616,8 @@
           },
           {
             "at": "one",
-            "do": "mark",
-            "lines": [
-              1
-            ]
+            "do": "note",
+            "text": "One note, one line"
           },
           {
             "at": "a",
@@ -629,13 +627,6 @@
           {
             "at": "ends",
             "do": "show",
-            "lines": [
-              2
-            ]
-          },
-          {
-            "at": "ends",
-            "do": "mark",
             "lines": [
               2
             ]
@@ -1372,23 +1363,12 @@
           },
           {
             "at": "repeats",
-            "do": "mark",
-            "lines": [
-              5,
-              6,
-              7
-            ]
+            "do": "note",
+            "text": "Headers repeat what is inside"
           },
           {
             "at": "version",
             "do": "show",
-            "lines": [
-              1
-            ]
-          },
-          {
-            "at": "version",
-            "do": "mark",
             "lines": [
               1
             ]
@@ -1401,34 +1381,16 @@
             ]
           },
           {
-            "at": "method",
-            "do": "mark",
-            "lines": [
-              2
-            ]
-          },
-          {
             "at": "tool",
             "do": "show",
-            "lines": [
-              3
-            ]
-          },
-          {
-            "at": "tool",
-            "do": "mark",
             "lines": [
               3
             ]
           },
           {
             "at": "so",
-            "do": "mark",
-            "lines": [
-              1,
-              2,
-              3
-            ]
+            "do": "note",
+            "text": "A load balancer reads these"
           },
           {
             "at": "without",

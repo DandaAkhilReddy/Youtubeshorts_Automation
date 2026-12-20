@@ -1372,7 +1372,7 @@
           {
             "at": "jsonrpc",
             "do": "note",
-            "text": "JSON-RPC: a request written as text",
+            "text": "JSON-RPC: a request as text",
             "color": "cyan"
           },
           {
@@ -1469,21 +1469,13 @@
           },
           {
             "at": "two",
-            "do": "mark",
-            "lines": [
-              1
-            ]
+            "do": "note",
+            "text": "JSON-RPC version 2.0",
+            "color": "slate"
           },
           {
             "at": "id",
             "do": "show",
-            "lines": [
-              2
-            ]
-          },
-          {
-            "at": "id",
-            "do": "mark",
             "lines": [
               2
             ]
@@ -1491,13 +1483,6 @@
           {
             "at": "method",
             "do": "show",
-            "lines": [
-              3
-            ]
-          },
-          {
-            "at": "call",
-            "do": "mark",
             "lines": [
               3
             ]
@@ -1752,10 +1737,9 @@
           },
           {
             "at": "now",
-            "do": "mark",
-            "lines": [
-              1
-            ]
+            "do": "note",
+            "text": "Since July 2026",
+            "color": "slate"
           },
           {
             "at": "none",
@@ -1766,13 +1750,6 @@
           {
             "at": "every",
             "do": "show",
-            "lines": [
-              3
-            ]
-          },
-          {
-            "at": "every",
-            "do": "mark",
             "lines": [
               3
             ]
