@@ -237,6 +237,60 @@
       "title": "మీ మాటలు radio waves, light, chip లో math గా మారతాయా? | Hardware లోపల, 3 నిమిషాల్లో",
       "format": "short3",
       "spokenSha256": "ac3bb64e0a808e32b0dcc950d63162232ae704e8684ad43d1b12c37de5e99d83"
+    },
+    {
+      "date": "2026-12-20",
+      "topicId": "mcp-json-rpc",
+      "language": "en",
+      "episode": 4,
+      "title": "Can a few words from your AI find your meetings? | What one MCP message says, in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "2803bdbc45181a412730e435cfa22fb98421b279c9e0932da50d7c93506bd20d"
+    },
+    {
+      "date": "2026-12-20",
+      "topicId": "mcp-json-rpc",
+      "language": "te",
+      "episode": 4,
+      "title": "మీ AI రాసే కొన్ని మాటలు మీ meetings ని కనిపెడతాయా? | ఒక MCP message లోపల, 3 నిమిషాల్లో",
+      "format": "short3",
+      "spokenSha256": "aeda5390d0321e484153b05ca1f68f0b9af222391658af1d995ce813d4b61110"
+    },
+    {
+      "date": "2026-12-20",
+      "topicId": "mcp-transports",
+      "language": "en",
+      "episode": 5,
+      "title": "Can one note reach your laptop and across the world? | How an MCP message travels",
+      "format": "short3",
+      "spokenSha256": "3747036574453e5968230e8f106973cff816158d2b6636883928c9373d2c1449"
+    },
+    {
+      "date": "2026-12-20",
+      "topicId": "mcp-transports",
+      "language": "te",
+      "episode": 5,
+      "title": "ఒక్క note మీ laptop కీ, ప్రపంచం అవతలికీ చేరగలదా? | MCP message ఎలా ప్రయాణిస్తుంది",
+      "format": "short3",
+      "spokenSha256": "b76fd482cc4452ca48c62de6528c2d48cdfb003be1eebad48c88bd7d2306b13a"
+    },
+    {
+      "date": "2026-12-20",
+      "topicId": "mcp-message-hardware",
+      "language": "en",
+      "episode": 6,
+      "title": "Can your calendar question cross wires that carry no letters? | A message as bytes in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "994f8c5e0e0e2f8002d9a080b96b492296437a2e211b4fb6c54a506eccdc668a"
+    },
+    {
+      "date": "2026-12-20",
+      "topicId": "mcp-message-hardware",
+      "language": "te",
+      "episode": 6,
+      "title": "అక్షరాలే మోయని wires ని మీ calendar question దాటగలదా? | Bytes గా ఒక message, 3 నిమిషాల్లో",
+      "format": "short3",
+      "spokenSha256": "8334d2c153253d7f18fb5c852dfbda423ac344b896992ad5e03b3292b61e5a12"
     }
   ]
 }
