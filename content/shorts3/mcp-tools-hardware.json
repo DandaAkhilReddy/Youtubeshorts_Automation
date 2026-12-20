@@ -1,0 +1,2487 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-tools-hardware",
+  "title": "Where a Tool Really Runs",
+  "kicker": "MCP",
+  "hook": "AI words really bring a car?",
+  "parts": [
+    {
+      "id": "cpu",
+      "title": "A note on a chip"
+    },
+    {
+      "id": "ssd",
+      "title": "Saved in flash"
+    },
+    {
+      "id": "gps",
+      "title": "Found from space"
+    },
+    {
+      "id": "trip",
+      "title": "Radio to a driver"
+    }
+  ],
+  "terms": [
+    "CPU",
+    "schema",
+    "database",
+    "RAM",
+    "SSD",
+    "flash",
+    "GPS",
+    "satellites",
+    "cell tower"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "app"
+          ],
+          [
+            "driver"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "driver",
+            "kind": "user",
+            "label": "Driver",
+            "sub": "in a car"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "driver",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "badge",
+            "id": "app",
+            "text": "words",
+            "color": "amber"
+          },
+          {
+            "at": "bring",
+            "do": "show",
+            "ids": [
+              "driver",
+              "app>driver"
+            ]
+          },
+          {
+            "at": "car",
+            "do": "send",
+            "path": [
+              "app",
+              "driver"
+            ],
+            "label": "book_ride",
+            "color": "amber"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "badge",
+            "id": "driver",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "driver"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "you",
+              "driver",
+              "app>driver"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can a few {words}words from an AI really {bring}bring a {car}car to your door? {day}Day three of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}AI రాసిన {words}కొన్ని మాటలు, {bring}నిజంగా మీ ఇంటికి {car}ఒక car ని తేగలవా? {day}Day three, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "cpu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "app"
+          ],
+          [
+            "watch",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "ride server"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "show",
+            "ids": [
+              "app",
+              "you>app"
+            ]
+          },
+          {
+            "at": "book",
+            "do": "send",
+            "path": [
+              "you",
+              "app"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "to",
+            "do": "badge",
+            "id": "app",
+            "text": "airport",
+            "color": "amber"
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "ride",
+            "do": "badge",
+            "id": "app",
+            "text": "book_ride",
+            "color": "amber"
+          },
+          {
+            "at": "it",
+            "do": "note",
+            "text": "Pickup: Home. Drop: Airport",
+            "color": "slate"
+          },
+          {
+            "at": "drop",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you tell {claude}Claude: {book}book me an Uber {to}to the airport. {the}The model picks a tool, {ride}book ride. {it}It writes its two inputs: pickup, home; {drop}drop, the airport.",
+        "te": "{say}మీరు {claude}Claude తో అంటారు: {book}airport కి ఒక Uber {to}book చెయ్. {the}Model ఒక tool ఎంచుకుంటుంది, {ride}book ride. {it}రెండు inputs రాస్తుంది: pickup, home; {drop}drop, airport."
+      }
+    },
+    {
+      "id": "server",
+      "role": "teach",
+      "part": "cpu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "app"
+          ],
+          [
+            "watch",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "ride server"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "book_ride",
+            "color": "amber"
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "over",
+            "do": "show",
+            "ids": [
+              "server",
+              "app>server"
+            ]
+          },
+          {
+            "at": "to",
+            "do": "send",
+            "path": [
+              "app",
+              "server"
+            ],
+            "label": "book_ride",
+            "color": "amber"
+          },
+          {
+            "at": "in",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "there",
+            "do": "badge",
+            "id": "server",
+            "text": "JSON",
+            "color": "amber"
+          },
+          {
+            "at": "bytes",
+            "do": "note",
+            "text": "A few hundred bytes",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{your}Your app sends it {over}over the internet {to}to a ride company's server, {in}in a data center. {there}There, it's just {bytes}a few hundred bytes of JSON.",
+        "te": "{your}మీ app దాన్ని {over}internet మీదుగా {to}ride company server కి పంపుతుంది, {in}data center లో. {there}అది {bytes}కొన్ని వందల bytes JSON అంతే."
+      }
+    },
+    {
+      "id": "cpu",
+      "role": "teach",
+      "part": "cpu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "app"
+          ],
+          [
+            "watch",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "ride server"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "server",
+            "text": "JSON",
+            "color": "amber"
+          },
+          {
+            "at": "inside",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "cpu",
+            "do": "badge",
+            "id": "server",
+            "text": ""
+          },
+          {
+            "at": "cpu",
+            "do": "set",
+            "id": "server",
+            "kind": "cpu",
+            "label": "Server CPU",
+            "sub": "ride server"
+          },
+          {
+            "at": "chip",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "it",
+            "do": "badge",
+            "id": "server",
+            "text": "JSON",
+            "color": "amber"
+          },
+          {
+            "at": "against",
+            "do": "badge",
+            "id": "server",
+            "text": "check",
+            "color": "blue"
+          },
+          {
+            "at": "schema",
+            "do": "note",
+            "text": "Schema: rules for inputs",
+            "color": "blue"
+          },
+          {
+            "at": "rules",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{inside}Inside the server sits a {cpu}CPU, {chip}the chip that runs programs. {it}It reads the note and checks it {against}against the tool's {schema}schema: {rules}the rules for its inputs.",
+        "te": "{inside}Server లోపల ఒక {cpu}CPU, {chip}programs run చేసే chip. {it}అది note చదివి, {against}tool {schema}schema తో, అంటే {rules}inputs rules తో, check చేస్తుంది."
+      }
+    },
+    {
+      "id": "check",
+      "role": "teach",
+      "part": "cpu",
+      "visual": {
+        "type": "code",
+        "title": "what the CPU checks",
+        "lines": [
+          "\"name\": \"book_ride\",",
+          "\"arguments\": {",
+          "  \"pickup\": \"Home\",",
+          "  \"drop\": \"Airport\"",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "here",
+            "do": "show",
+            "lines": [
+              2,
+              5
+            ]
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "yes",
+            "do": "note",
+            "text": "A real tool",
+            "color": "green"
+          },
+          {
+            "at": "pickup",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "drop",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "ok",
+            "do": "note",
+            "text": "Inputs match",
+            "color": "green"
+          },
+          {
+            "at": "must",
+            "do": "note",
+            "text": "MCP: check every input",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{here}Here's what the CPU checks. {name}Is book ride a real tool? {yes}Yes. {pickup}Is there a pickup? {drop}And a drop? Both are there, {ok}so the call passes. {must}MCP says a server must check every input.",
+        "te": "{here}CPU ఏం check చేస్తుందో చూడండి. {name}Book ride నిజమైన tool ఆ? {yes}అవును. {pickup}Pickup ఉందా? {drop}Drop? రెండూ ఉన్నాయి, {ok}call pass. {must}ప్రతి input check చేయాలని MCP చెప్తుంది."
+      }
+    },
+    {
+      "id": "fast",
+      "role": "teach",
+      "part": "cpu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "app"
+          ],
+          [
+            "watch",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "ride server"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "server",
+            "kind": "cpu",
+            "label": "Server CPU",
+            "sub": "ride server"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "server",
+            "text": "book_ride",
+            "color": "amber"
+          },
+          {
+            "at": "billions",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "so",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 2,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 1
+          },
+          {
+            "at": "under",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.05,
+            "decimals": 2,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 1,
+            "color": "amber"
+          },
+          {
+            "at": "under",
+            "do": "note",
+            "text": "Under a millisecond",
+            "color": "green"
+          },
+          {
+            "at": "but",
+            "do": "clear"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "still",
+            "do": "badge",
+            "id": "server",
+            "text": "no ride",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{billions}It runs billions of steps a second, {so}so the check takes {under}under a millisecond. [serious] {but}But a checked note {still}still books nothing.",
+        "te": "{billions}అది second కి వందల కోట్ల steps చేస్తుంది, {so}check కి {under}ఒక millisecond కూడా పట్టదు. [serious] {but}కానీ ఆ note {still}ఇంకా ఏమీ book చేయలేదు."
+      }
+    },
+    {
+      "id": "sub",
+      "role": "subscribe",
+      "part": "cpu",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "app"
+          ],
+          [
+            "watch",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "server",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "ride server"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "server",
+            "kind": "cpu",
+            "label": "Server CPU",
+            "sub": "ride server"
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.05,
+            "to": 0.05,
+            "decimals": 2,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 1
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "db",
+      "role": "teach",
+      "part": "ssd",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "cpu",
+            "db"
+          ],
+          [
+            "watch",
+            "ram",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "cpu",
+            "kind": "cpu",
+            "label": "Server CPU"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Rides DB"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "fast memory"
+          },
+          {
+            "id": "ssd",
+            "kind": "cache",
+            "label": "SSD",
+            "sub": "flash chips"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "cpu",
+            "to": "db"
+          },
+          {
+            "from": "db",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "ssd"
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "show",
+            "ids": [
+              "cpu"
+            ]
+          },
+          {
+            "at": "live",
+            "do": "pulse",
+            "ids": [
+              "cpu"
+            ]
+          },
+          {
+            "at": "database",
+            "do": "show",
+            "ids": [
+              "db",
+              "cpu>db"
+            ]
+          },
+          {
+            "at": "record",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "writes",
+            "do": "send",
+            "path": [
+              "cpu",
+              "db"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "ride",
+            "do": "store",
+            "id": "db",
+            "text": "Home to Airport"
+          },
+          {
+            "at": "waiting",
+            "do": "badge",
+            "id": "db",
+            "text": "no driver",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So where does your ride {live}live? In a {database}database, {record}the company's record of every trip. The server {writes}writes a new row: {ride}home to airport, {waiting}waiting for a driver.",
+        "te": "[curious] {so}మరి మీ ride {live}ఎక్కడ ఉంటుంది? ఒక {database}database లో, {record}ప్రతి trip రాసుకునే record. Server {writes}కొత్త row రాస్తుంది: {ride}home నుంచి airport, {waiting}driver కోసం waiting."
+      }
+    },
+    {
+      "id": "ram",
+      "role": "teach",
+      "part": "ssd",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "cpu",
+            "db"
+          ],
+          [
+            "watch",
+            "ram",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "cpu",
+            "kind": "cpu",
+            "label": "Server CPU"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Rides DB"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "fast memory"
+          },
+          {
+            "id": "ssd",
+            "kind": "cache",
+            "label": "SSD",
+            "sub": "flash chips"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "cpu",
+            "to": "db"
+          },
+          {
+            "from": "db",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "ssd"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "Home to Airport"
+          },
+          {
+            "at": "first",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "ram",
+            "do": "show",
+            "ids": [
+              "ram",
+              "db>ram"
+            ]
+          },
+          {
+            "at": "ram",
+            "do": "send",
+            "path": [
+              "db",
+              "ram"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "fast",
+            "do": "highlight",
+            "ids": [
+              "ram"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "forgets",
+            "do": "fail",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "when",
+            "do": "note",
+            "text": "Power off: RAM forgets",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{first}First, the row lands in {ram}RAM, {fast}the server's fast memory. {but}But RAM {forgets}forgets everything {when}the moment the power goes out.",
+        "te": "{first}ముందు row {ram}RAM లో పడుతుంది, {fast}server fast memory. {but}కానీ RAM {forgets}అంతా మర్చిపోతుంది, {when}power పోగానే."
+      }
+    },
+    {
+      "id": "ssd",
+      "role": "teach",
+      "part": "ssd",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "cpu",
+            "db"
+          ],
+          [
+            "watch",
+            "ram",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "cpu",
+            "kind": "cpu",
+            "label": "Server CPU"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Rides DB"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "fast memory"
+          },
+          {
+            "id": "ssd",
+            "kind": "cache",
+            "label": "SSD",
+            "sub": "flash chips"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "cpu",
+            "to": "db"
+          },
+          {
+            "from": "db",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "ssd"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "Home to Airport"
+          },
+          {
+            "at": "so",
+            "do": "recover",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "ssd",
+            "do": "show",
+            "ids": [
+              "ssd",
+              "ram>ssd"
+            ]
+          },
+          {
+            "at": "ssd",
+            "do": "send",
+            "path": [
+              "ram",
+              "ssd"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "flash",
+            "do": "highlight",
+            "ids": [
+              "ssd"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "each",
+            "do": "pulse",
+            "ids": [
+              "ssd"
+            ]
+          },
+          {
+            "at": "traps",
+            "do": "badge",
+            "id": "ssd",
+            "text": "charge",
+            "color": "green"
+          },
+          {
+            "at": "with",
+            "do": "note",
+            "text": "Flash keeps it, power off",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So the database also writes it to an {ssd}SSD, a drive made of {flash}flash memory chips. {each}Each tiny cell {traps}traps an electric charge and holds it, {with}even with no power.",
+        "te": "{so}అందుకే database దాన్ని {ssd}SSD లో కూడా రాస్తుంది: {flash}flash memory chips. {each}ప్రతి cell {traps}electric charge ని పట్టి ఉంచుతుంది, {with}power లేకపోయినా."
+      }
+    },
+    {
+      "id": "saved",
+      "role": "teach",
+      "part": "ssd",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "cpu",
+            "db"
+          ],
+          [
+            "watch",
+            "ram",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "cpu",
+            "kind": "cpu",
+            "label": "Server CPU"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Rides DB"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "fast memory"
+          },
+          {
+            "id": "ssd",
+            "kind": "cache",
+            "label": "SSD",
+            "sub": "flash chips"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "cpu",
+            "to": "db"
+          },
+          {
+            "from": "db",
+            "to": "ram"
+          },
+          {
+            "from": "ram",
+            "to": "ssd"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "store",
+            "id": "db",
+            "text": "Home to Airport"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "ssd",
+            "text": "charge",
+            "color": "green"
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 2,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 1
+          },
+          {
+            "at": "in",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.1,
+            "decimals": 2,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 1,
+            "color": "amber"
+          },
+          {
+            "at": "then",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "saved",
+            "do": "stamp",
+            "id": "db",
+            "stamp": "ok"
+          },
+          {
+            "at": "now",
+            "do": "highlight",
+            "ids": [
+              "db",
+              "ssd"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "even",
+            "do": "note",
+            "text": "Survives a power cut",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{a}A fast SSD saves it {in}in about a tenth of a millisecond. {then}Then the database says: {saved}saved. [excited] {now}Now your ride survives {even}even a power cut!",
+        "te": "{a}Fast SSD {in}millisecond లో పదో వంతులో save చేస్తుంది. {then}Database అంటుంది: {saved}saved. [excited] {now}ఇప్పుడు power పోయినా {even}మీ ride safe!"
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "gps",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "sats"
+          ],
+          [
+            "phone",
+            "clock"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "sats",
+            "kind": "box",
+            "label": "Satellites",
+            "sub": "GPS, in orbit"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "sats",
+            "to": "phone",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "but",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "badge",
+            "id": "phone",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "and",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "note",
+            "text": "Where is a real car?",
+            "color": "slate"
+          },
+          {
+            "at": "find",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But the AI only wrote words, {and}and a database only keeps them. {so}So how does a real car {find}find you?",
+        "te": "[curious] {but}కానీ AI రాసింది మాటలే, {and}database దాచుకునేదీ మాటలే. {so}మరి నిజమైన car మిమ్మల్ని {find}ఎలా కనుక్కుంటుంది?"
+      }
+    },
+    {
+      "id": "gps",
+      "role": "teach",
+      "part": "gps",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "sats"
+          ],
+          [
+            "phone",
+            "clock"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "sats",
+            "kind": "box",
+            "label": "Satellites",
+            "sub": "GPS, in orbit"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "sats",
+            "to": "phone",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "every",
+            "do": "badge",
+            "id": "phone",
+            "text": ""
+          },
+          {
+            "at": "every",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "gps",
+            "do": "set",
+            "id": "phone",
+            "kind": "cpu",
+            "label": "GPS Chip",
+            "sub": "in the phone"
+          },
+          {
+            "at": "it",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "satellites",
+            "do": "show",
+            "ids": [
+              "sats",
+              "sats>phone"
+            ]
+          },
+          {
+            "at": "about",
+            "do": "note",
+            "text": "About 20000 km up",
+            "color": "slate"
+          },
+          {
+            "at": "each",
+            "do": "send",
+            "path": [
+              "sats",
+              "phone"
+            ],
+            "label": "time",
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "{every}Every driver's phone has a {gps}GPS chip. {it}It listens to {satellites}satellites {about}about twenty thousand kilometers up, {each}each sending the exact time.",
+        "te": "{every}ప్రతి driver phone లో ఒక {gps}GPS chip. {it}అది {satellites}satellites మాట వింటుంది, {about}ఇరవై వేల kilometers పైన, {each}ప్రతిదీ exact time పంపుతుంది."
+      }
+    },
+    {
+      "id": "fix",
+      "role": "teach",
+      "part": "gps",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "sats"
+          ],
+          [
+            "phone",
+            "clock"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "sats",
+            "kind": "box",
+            "label": "Satellites",
+            "sub": "GPS, in orbit"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone"
+          },
+          {
+            "id": "clock",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          }
+        ],
+        "edges": [
+          {
+            "from": "sats",
+            "to": "phone",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "phone",
+            "kind": "cpu",
+            "label": "GPS Chip",
+            "sub": "in the phone"
+          },
+          {
+            "at": "the",
+            "do": "show",
+            "ids": [
+              "clock"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "count",
+            "id": "clock",
+            "from": 0,
+            "to": 0,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100
+          },
+          {
+            "at": "how",
+            "do": "send",
+            "path": [
+              "sats",
+              "phone"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "about",
+            "do": "count",
+            "id": "clock",
+            "from": 0,
+            "to": 70,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 100,
+            "color": "amber"
+          },
+          {
+            "at": "with",
+            "do": "set",
+            "id": "phone",
+            "sub": "4 signals"
+          },
+          {
+            "at": "it",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "where",
+            "do": "set",
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone",
+            "sub": "found"
+          },
+          {
+            "at": "within",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "ok"
+          },
+          {
+            "at": "within",
+            "do": "note",
+            "text": "Within a few meters",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The chip times {how}how long each signal took: {about}about seventy milliseconds. {with}With four or more, {it}it works out {where}where the phone is, {within}to within a few meters.",
+        "te": "{the}ప్రతి signal కి {how}ఎంత time పట్టిందో chip కొలుస్తుంది: {about}దాదాపు seventy milliseconds. {with}నాలుగు లేదా ఎక్కువ signals తో, {it}అది {where}phone ఎక్కడుందో {within}కొన్ని meters లోపల చెప్తుంది."
+      }
+    },
+    {
+      "id": "report",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "app",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Ride Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "server",
+            "medium": "fiber"
+          },
+          {
+            "from": "server",
+            "to": "app",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "every",
+            "do": "badge",
+            "id": "phone",
+            "text": "location",
+            "color": "amber"
+          },
+          {
+            "at": "sends",
+            "do": "show",
+            "ids": [
+              "tower",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "by",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "tower",
+            "do": "highlight",
+            "ids": [
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "then",
+            "do": "show",
+            "ids": [
+              "server",
+              "tower>server"
+            ]
+          },
+          {
+            "at": "fiber",
+            "do": "send",
+            "path": [
+              "tower",
+              "server"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "fiber",
+            "do": "note",
+            "text": "Every few seconds",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{every}Every few seconds, the driver's phone {sends}sends its spot {by}by radio to a {tower}cell tower. {then}Then it goes down fiber {fiber}to the ride server.",
+        "te": "{every}కొన్ని seconds కి ఒకసారి, driver phone {sends}location ని {by}radio తో {tower}cell tower కి పంపుతుంది. {then}తర్వాత fiber లో {fiber}ride server కి."
+      }
+    },
+    {
+      "id": "match",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "app",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Ride Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "server",
+            "medium": "fiber"
+          },
+          {
+            "from": "server",
+            "to": "app",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "tower",
+              "server"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "set",
+            "id": "server",
+            "sub": "drivers in RAM"
+          },
+          {
+            "at": "and",
+            "do": "set",
+            "id": "server",
+            "kind": "cpu",
+            "label": "Server CPU",
+            "sub": "drivers in RAM"
+          },
+          {
+            "at": "picks",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "ravi",
+            "do": "set",
+            "id": "server",
+            "kind": "server",
+            "label": "Ride Server",
+            "sub": "nearest: Ravi"
+          },
+          {
+            "at": "two",
+            "do": "badge",
+            "id": "phone",
+            "text": "2 km",
+            "color": "green"
+          },
+          {
+            "at": "two",
+            "do": "set",
+            "id": "phone",
+            "label": "Ravi's Phone"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{the}The server keeps nearby drivers {in}in RAM. {and}Its CPU {picks}picks the closest one: {ravi}Ravi, {two}two kilometers away.",
+        "te": "{the}Server దగ్గర్లోని drivers ని {in}RAM లో ఉంచుతుంది. {and}CPU {picks}దగ్గరి driver ని ఎంచుకుంటుంది: {ravi}Ravi, {two}రెండు kilometers దూరం."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "trip",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "app",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Ride Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "server",
+            "medium": "fiber"
+          },
+          {
+            "from": "server",
+            "to": "app",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "tower",
+              "server"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "phone",
+            "label": "Ravi's Phone"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "server",
+            "sub": "nearest: Ravi"
+          },
+          {
+            "at": "it",
+            "do": "send",
+            "path": [
+              "server",
+              "tower",
+              "phone"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "through",
+            "do": "highlight",
+            "ids": [
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "buzzes",
+            "do": "highlight",
+            "ids": [
+              "phone"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "accept",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower",
+              "server"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "the",
+            "do": "set",
+            "id": "server",
+            "sub": "Ravi accepted"
+          },
+          {
+            "at": "claude",
+            "do": "show",
+            "ids": [
+              "app",
+              "server>app"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "send",
+            "path": [
+              "server",
+              "app"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "ravi",
+            "do": "note",
+            "text": "Ravi: 4 minutes away",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{it}It sends Ravi the ride {through}through the tower, and his phone {buzzes}buzzes. [excited] He taps {accept}accept! {the}The server answers the tool call, {claude}and Claude tells you: [pause] {ravi}Ravi is four minutes away.",
+        "te": "{it}Server {through}tower ద్వారా Ravi కి ride పంపుతుంది, {buzzes}phone buzz అవుతుంది. [excited] అతను {accept}accept నొక్కాడు! {the}Tool call కి answer వస్తుంది, {claude}Claude చెప్తుంది: [pause] {ravi}Ravi నాలుగు నిమిషాల్లో వస్తాడు."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "app"
+          ],
+          [
+            "driver"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "driver",
+            "kind": "user",
+            "label": "Driver",
+            "sub": "in a car"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "driver",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "you",
+              "app>driver"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "words",
+            "do": "badge",
+            "id": "app",
+            "text": "words",
+            "color": "amber"
+          },
+          {
+            "at": "bring",
+            "do": "send",
+            "path": [
+              "app",
+              "driver"
+            ],
+            "label": "book_ride",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "car",
+            "do": "pulse",
+            "ids": [
+              "driver"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did a few {words}words from an AI really {bring}bring a {car}car?",
+        "te": "[curious] {so}మరి AI రాసిన {words}కొన్ని మాటలు, {bring}నిజంగా ఒక {car}car ని ఎలా తెచ్చాయి?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ssd",
+            "cpu",
+            "phone"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "cpu",
+            "kind": "cpu",
+            "label": "Server CPU"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Driver Phone"
+          },
+          {
+            "id": "ssd",
+            "kind": "cache",
+            "label": "SSD"
+          }
+        ],
+        "edges": [
+          {
+            "from": "cpu",
+            "to": "ssd"
+          },
+          {
+            "from": "cpu",
+            "to": "phone",
+            "medium": "radio"
+          }
+        ],
+        "steps": [
+          {
+            "at": "cpu",
+            "do": "clear"
+          },
+          {
+            "at": "cpu",
+            "do": "pulse",
+            "ids": [
+              "cpu"
+            ]
+          },
+          {
+            "at": "as",
+            "do": "highlight",
+            "ids": [
+              "cpu"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "as",
+            "do": "note",
+            "text": "A CPU checks the call",
+            "color": "green"
+          },
+          {
+            "at": "flash",
+            "do": "send",
+            "path": [
+              "cpu",
+              "ssd"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "saved",
+            "do": "stamp",
+            "id": "ssd",
+            "stamp": "ok"
+          },
+          {
+            "at": "saved",
+            "do": "note",
+            "text": "Flash saves the ride",
+            "color": "green"
+          },
+          {
+            "at": "gps",
+            "do": "badge",
+            "id": "phone",
+            "text": "GPS",
+            "color": "amber"
+          },
+          {
+            "at": "found",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "found",
+            "do": "note",
+            "text": "GPS finds the car",
+            "color": "green"
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "cpu",
+              "phone"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "called",
+            "do": "stamp",
+            "id": "phone",
+            "stamp": "ok"
+          },
+          {
+            "at": "car",
+            "do": "note",
+            "text": "AI writes, chips act",
+            "color": "green"
+          },
+          {
+            "at": "chips",
+            "do": "pulse",
+            "ids": [
+              "cpu",
+              "ssd",
+              "phone"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {cpu}A server's CPU checked the words {as}as a tool call. {flash}Flash memory {saved}saved your ride. {gps}A GPS chip {found}found the car, {radio}and radio {called}called its driver. {car}The AI wrote words; {chips}chips did the rest.",
+        "te": "[calm] {cpu}Server CPU ఆ మాటలని {as}tool call గా check చేసింది. {flash}Flash memory ride ని {saved}save చేసింది. {gps}GPS chip {found}car ఎక్కడుందో కనుక్కుంది, {radio}radio {called}driver ని పిలిచింది. {car}AI రాసింది మాటలే; {chips}మిగతాది chips చేశాయి."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ai",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "ai",
+            "kind": "llm",
+            "label": "Your AI"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "Your File"
+          }
+        ],
+        "edges": [
+          {
+            "from": "ai",
+            "to": "file",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "the",
+            "do": "show",
+            "ids": [
+              "ai"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "highlight",
+            "ids": [
+              "ai"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "ride",
+            "do": "badge",
+            "id": "ai",
+            "text": "book_ride",
+            "color": "green"
+          },
+          {
+            "at": "but",
+            "do": "note",
+            "text": "What if AI only reads?",
+            "color": "slate"
+          },
+          {
+            "at": "only",
+            "do": "show",
+            "ids": [
+              "file",
+              "ai>file"
+            ]
+          },
+          {
+            "at": "only",
+            "do": "pulse",
+            "ids": [
+              "file"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {the}The tool booked {ride}a real ride. [pause] {but}But what if the AI {only}only needs to read? [long pause]",
+        "te": "[thoughtful] {the}Tool ఒక {ride}నిజమైన ride book చేసింది. [pause] {but}కానీ AI కేవలం {only}చదవాలి అంటే? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "ai",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "ai",
+            "kind": "llm",
+            "label": "Your AI",
+            "hidden": true
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "Your File",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "ai",
+            "to": "file",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "ai",
+            "text": "book_ride",
+            "color": "green"
+          },
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: resources and prompts. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: resources, prompts. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can AI words really bring a car to your door? | Where a tool really runs, in 3 minutes",
+      "description": "Can a few words from an AI really bring a car to your door? Tell Claude or ChatGPT to book you an Uber to the airport, and follow the one MCP tool call, book_ride, to the machines that make it real. See a server's CPU check the call against the tool's input schema in under a millisecond, a database keep your ride in RAM and save it to an SSD's flash memory so it survives a power cut, the driver's phone find itself with a GPS chip listening to satellites about 20,000 km up, and its location travel by radio to a cell tower and down fiber to the ride server, which picks the nearest driver and calls him.\n\nOne concept a day, explained with an animated whiteboard.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP explained",
+        "MCP tools",
+        "tools/call",
+        "how GPS works",
+        "SSD",
+        "flash memory",
+        "RAM",
+        "CPU",
+        "how the internet works",
+        "AI agents",
+        "tool calling",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "AI మాటలు నిజంగా ఒక car ని మీ ఇంటికి తేగలవా? | Tool నిజంగా ఎక్కడ run అవుతుంది, 3 నిమిషాల్లో",
+      "description": "AI రాసిన కొన్ని మాటలు నిజంగా ఒక car ని మీ ఇంటి ముందుకి తేగలవా? Claude లేదా ChatGPT ని airport కి Uber book చేయమని అడగండి, ఆ ఒక్క MCP tool call, book_ride, ని నిజం చేసే machines వరకు follow చేద్దాం. Server CPU ఆ call ని tool input schema తో ఒక millisecond లోపే ఎలా check చేస్తుంది, database మీ ride ని RAM లో ఉంచి, power పోయినా పోకుండా SSD flash memory లో ఎలా save చేస్తుంది, driver phone లోని GPS chip దాదాపు 20,000 km పైన ఉన్న satellites మాట విని తను ఎక్కడుందో ఎలా కనుక్కుంటుంది, ఆ location radio తో cell tower కి, fiber లో ride server కి ఎలా వెళ్తుంది, server దగ్గర్లోని driver ని ఎలా ఎంచుకుని పిలుస్తుంది.\n\nరోజుకి ఒక concept, animated whiteboard తో.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "MCP tools",
+        "tools/call",
+        "how GPS works",
+        "SSD",
+        "flash memory",
+        "RAM",
+        "CPU",
+        "how the internet works",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

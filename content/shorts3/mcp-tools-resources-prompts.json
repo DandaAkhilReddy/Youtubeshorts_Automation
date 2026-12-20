@@ -1,0 +1,3001 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-tools-resources-prompts",
+  "title": "Three Things a Server Offers",
+  "kicker": "MCP",
+  "hook": "Read a file, never ask?",
+  "parts": [
+    {
+      "id": "asks",
+      "title": "Only the model asks"
+    },
+    {
+      "id": "attach",
+      "title": "A file you attach"
+    },
+    {
+      "id": "pick",
+      "title": "A shortcut you pick"
+    },
+    {
+      "id": "act",
+      "title": "An action the AI picks"
+    }
+  ],
+  "terms": [
+    "MCP server",
+    "tool",
+    "resource",
+    "URI",
+    "prompt",
+    "slash command"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "read",
+            "do": "badge",
+            "id": "model",
+            "text": "reads",
+            "color": "amber"
+          },
+          {
+            "at": "drive",
+            "do": "show",
+            "ids": [
+              "g"
+            ]
+          },
+          {
+            "at": "drive",
+            "do": "send",
+            "path": [
+              "g",
+              "srv",
+              "chat",
+              "model"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "never",
+            "do": "badge",
+            "id": "model",
+            "text": "0 asks",
+            "color": "red"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "g"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "g"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "here",
+            "do": "clear"
+          },
+          {
+            "at": "here",
+            "do": "dim",
+            "ids": [
+              "model",
+              "g",
+              "srv",
+              "chat"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can your AI {read}read a {drive}Google Drive file {never}without ever asking for it? {day}Day four of learning AI, from zero to hero. {want}Want to know how? {here}Here's how.",
+        "te": "[curious] {can}మీ AI {read}చదవగలదా, ఒక {drive}Google Drive file ని, {never}అస్సలు అడగకుండానే? {day}Day four, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "trip",
+      "role": "teach",
+      "part": "asks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "say",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "goa",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "plan",
+            "do": "pulse",
+            "ids": [
+              "g"
+            ]
+          },
+          {
+            "at": "gd",
+            "do": "highlight",
+            "ids": [
+              "g"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "name",
+            "do": "note",
+            "text": "Goa Trip: one file",
+            "color": "blue"
+          },
+          {
+            "at": "ask",
+            "do": "show",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "ask",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "my plan?",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "what",
+            "do": "note",
+            "text": "What's in my Goa plan?",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you plan a {goa}Goa trip with three friends. {plan}The plan sits in {gd}Google Drive, in a file called {name}Goa trip. {ask}You open Claude and ask: {what}what's in my plan?",
+        "te": "{say}ముగ్గురు friends తో {goa}Goa trip plan చేస్తున్నారు అనుకోండి. {plan}ఆ plan ఉండేది {gd}Google Drive లో, {name}Goa trip అనే file లో. {ask}Claude ని అడుగుతారు: {what}నా plan లో ఏముంది?"
+      }
+    },
+    {
+      "id": "tool",
+      "role": "teach",
+      "part": "asks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "g"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "tools",
+            "do": "show",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "tools",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "actions",
+            "do": "badge",
+            "id": "srv",
+            "text": "tools",
+            "color": "cyan"
+          },
+          {
+            "at": "search",
+            "do": "set",
+            "id": "srv",
+            "sub": "search_files"
+          },
+          {
+            "at": "model",
+            "do": "clear"
+          },
+          {
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "decides",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "my plan?",
+            "color": "amber"
+          },
+          {
+            "at": "writes",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "writes",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "search plan",
+            "color": "amber",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "{tools}Your app's MCP server offers tools: {actions}actions the model can ask for. {search}One is search files. {model}So the model {decides}decides to ask, {writes}and writes: search, plan.",
+        "te": "{tools}మీ app వాడే MCP server, tools ఇస్తుంది: {actions}model అడగగలిగే actions. {search}ఒకటి search files. {model}Model {decides}అడగాలని decide చేసి, {writes}రాస్తుంది: search, plan."
+      }
+    },
+    {
+      "id": "guess",
+      "role": "teach",
+      "part": "asks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srv",
+            "sub": "search_files"
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "search plan",
+            "color": "amber"
+          },
+          {
+            "at": "twelve",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "12 files",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "twelve",
+            "do": "count",
+            "id": "chat",
+            "from": 0,
+            "to": 12,
+            "color": "amber"
+          },
+          {
+            "at": "which",
+            "do": "badge",
+            "id": "model",
+            "text": "?",
+            "color": "red"
+          },
+          {
+            "at": "which",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "color": "amber",
+            "label": "search again"
+          },
+          {
+            "at": "round",
+            "do": "badge",
+            "id": "chat",
+            "text": "2",
+            "color": "red"
+          },
+          {
+            "at": "round",
+            "do": "set",
+            "id": "chat",
+            "sub": "2 trips"
+          },
+          {
+            "at": "guess",
+            "do": "note",
+            "text": "Still a guess",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {back}Back come {twelve}twelve files with plan in their names. {which}Which one is the Goa trip? {again}So it asks again. {round}Two round trips, {guess}and still a guess.",
+        "te": "[serious] {back}వస్తాయి {twelve}పేరులో plan ఉన్న twelve files. {which}వీటిలో Goa ది ఏది? {again}మళ్ళీ అడుగుతుంది. {round}రెండు round trips, {guess}అయినా guess యే."
+      }
+    },
+    {
+      "id": "clinic",
+      "role": "teach",
+      "part": "attach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srv",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "chat",
+            "sub": "Claude"
+          },
+          {
+            "at": "so",
+            "do": "clear"
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "model",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "clinic",
+            "do": "note",
+            "text": "A clinic: the nurse brings the file",
+            "color": "slate"
+          },
+          {
+            "at": "nurse",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "nurse",
+            "do": "badge",
+            "id": "chat",
+            "text": "nurse",
+            "color": "cyan"
+          },
+          {
+            "at": "file",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "desk",
+            "do": "badge",
+            "id": "model",
+            "text": "doctor",
+            "color": "violet"
+          },
+          {
+            "at": "desk",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "nobody",
+            "do": "note",
+            "text": "Nobody asks for the file",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So why make the model guess at all? {clinic}Think of a clinic. {nurse}Before the doctor sees you, {file}the nurse puts your file {desk}on the desk. {nobody}Nobody has to ask for it.",
+        "te": "[curious] {so}Model ఎందుకు guess చేయాలి? {clinic}ఒక clinic ని చూడండి. {nurse}Doctor చూసే ముందే, {file}nurse మీ file ని {desk}desk మీద పెడుతుంది. {nobody}ఎవరూ అడగక్కర్లేదు."
+      }
+    },
+    {
+      "id": "attach",
+      "role": "teach",
+      "part": "attach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "same",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "same",
+            "do": "badge",
+            "id": "model",
+            "text": ""
+          },
+          {
+            "at": "same",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "plus",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "+ Goa Trip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "pick",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "reads",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "read",
+            "color": "amber"
+          },
+          {
+            "at": "itself",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat",
+              "model"
+            ],
+            "label": "Goa Trip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "never",
+            "do": "badge",
+            "id": "model",
+            "text": "0 asks",
+            "color": "green"
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "The model never asked",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{same}Your app can do the same. {plus}You tap the plus, {pick}pick Goa trip from your Drive. {reads}Your app reads the file {itself}itself. [pause] {never}The model never asked.",
+        "te": "{same}మీ app కూడా అదే చేయొచ్చు. {plus}మీరు plus నొక్కి, {pick}Drive నుంచి Goa trip pick చేస్తారు. {reads}App ఆ file ని {itself}తనే చదువుతుంది. [pause] {never}Model అసలు అడగనే లేదు."
+      }
+    },
+    {
+      "id": "sub",
+      "role": "subscribe",
+      "part": "attach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "model",
+            "text": "0 asks",
+            "color": "green"
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "g"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "name",
+      "role": "teach",
+      "part": "attach",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "model",
+            "text": "0 asks",
+            "color": "green"
+          },
+          {
+            "at": "that",
+            "do": "pulse",
+            "ids": [
+              "g"
+            ]
+          },
+          {
+            "at": "resource",
+            "do": "badge",
+            "id": "g",
+            "text": "resource",
+            "color": "cyan"
+          },
+          {
+            "at": "resource",
+            "do": "note",
+            "text": "Resource: data your app reads in",
+            "color": "cyan"
+          },
+          {
+            "at": "data",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "Goa Trip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "each",
+            "do": "pulse",
+            "ids": [
+              "g"
+            ]
+          },
+          {
+            "at": "uri",
+            "do": "set",
+            "id": "g",
+            "sub": "gdrive:///..."
+          },
+          {
+            "at": "like",
+            "do": "highlight",
+            "ids": [
+              "g"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "gdrive",
+            "do": "note",
+            "text": "URI: gdrive:///goa-trip",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{that}That file is now a {resource}resource: {data}data your app reads in. {each}Each has an address, {uri}a URI, {like}like a web link: {gdrive}g drive, then the file's name.",
+        "te": "{that}ఆ file ఒక {resource}resource: {data}మీ app చదివే data. {each}దాని address {uri}ఒక URI, {like}web link లాగా: {gdrive}g drive, తర్వాత file పేరు."
+      }
+    },
+    {
+      "id": "read",
+      "role": "teach",
+      "part": "attach",
+      "visual": {
+        "type": "code",
+        "title": "resources/read",
+        "lines": [
+          "\"method\": \"resources/read\",",
+          "\"params\": {",
+          "  \"uri\": \"gdrive:///goa-trip\"}",
+          "",
+          "\"result\": {\"contents\": [{",
+          "  \"uri\": \"gdrive:///goa-trip\",",
+          "  \"text\": \"Day 1: Baga beach...\"",
+          "}]}"
+        ],
+        "steps": [
+          {
+            "at": "asks",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "method",
+            "do": "note",
+            "text": "Read one resource",
+            "color": "slate"
+          },
+          {
+            "at": "uri",
+            "do": "show",
+            "lines": [
+              2,
+              3
+            ]
+          },
+          {
+            "at": "back",
+            "do": "show",
+            "lines": [
+              4,
+              5,
+              6,
+              8
+            ]
+          },
+          {
+            "at": "back",
+            "do": "note",
+            "text": "The reply: the contents",
+            "color": "green"
+          },
+          {
+            "at": "text",
+            "do": "show",
+            "lines": [
+              7
+            ]
+          },
+          {
+            "at": "model",
+            "do": "note",
+            "text": "The app hands it to the model",
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{asks}Your app asks the server: {method}resources slash read, {uri}with that URI. {back}Back come the contents: {text}the text of your plan. The app hands it {model}to the model.",
+        "te": "{asks}App server ని అడుగుతుంది: {method}resources slash read, {uri}ఆ URI తో. {back}Contents వస్తాయి: {text}మీ plan text. App దాన్ని {model}model కి ఇస్తుంది."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "pick",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "g",
+            "text": "resource",
+            "color": "cyan"
+          },
+          {
+            "at": "sits",
+            "do": "pulse",
+            "ids": [
+              "g"
+            ]
+          },
+          {
+            "at": "only",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "what",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "Goa Trip",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "who",
+            "do": "badge",
+            "id": "model",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "who",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "next",
+            "do": "note",
+            "text": "Who decides what happens next?",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "But a file just {sits}sits there. The model {only}only reads {what}what it's handed. [curious] {who}So who decides {next}what happens to it next?",
+        "te": "File అక్కడే {sits}ఉంటుంది. Model {only}తనకి {what}ఇచ్చిందే చదువుతుంది. [curious] {who}మరి ఎవరు decide చేస్తారు, {next}దాంతో తర్వాత ఏం జరగాలో?"
+      }
+    },
+    {
+      "id": "slash",
+      "role": "teach",
+      "part": "pick",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "g",
+            "text": "resource",
+            "color": "cyan"
+          },
+          {
+            "at": "you",
+            "do": "badge",
+            "id": "model",
+            "text": ""
+          },
+          {
+            "at": "you",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "type",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "/",
+            "color": "violet",
+            "wait": false
+          },
+          {
+            "at": "menu",
+            "do": "badge",
+            "id": "chat",
+            "text": "menu",
+            "color": "violet"
+          },
+          {
+            "at": "summ",
+            "do": "note",
+            "text": "/summarize   /split_budget",
+            "color": "violet"
+          },
+          {
+            "at": "budget",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "each",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "prompt",
+            "do": "set",
+            "id": "srv",
+            "sub": "prompts"
+          },
+          {
+            "at": "ready",
+            "do": "note",
+            "text": "Prompt: ready-made instructions",
+            "color": "violet"
+          },
+          {
+            "at": "wrote",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{you}Sometimes, you do. {type}Type a slash. {menu}A menu pops up: {summ}summarize, {budget}split the budget. {each}Each is a {prompt}prompt: {ready}ready-made instructions {wrote}the server wrote.",
+        "te": "{you}కొన్నిసార్లు, మీరే. {type}Slash type చేయండి. {menu}Menu వస్తుంది: {summ}summarize, {budget}split the budget. {each}ఒక్కోటి ఒక {prompt}prompt: {ready}ready-made instructions, {wrote}server రాసినవి."
+      }
+    },
+    {
+      "id": "get",
+      "role": "teach",
+      "part": "pick",
+      "visual": {
+        "type": "code",
+        "title": "prompts/get",
+        "lines": [
+          "\"method\": \"prompts/get\",",
+          "\"params\": {",
+          "  \"name\": \"summarize\",",
+          "  \"arguments\": {\"doc\":\"Goa trip\"}}",
+          "\"result\": {\"messages\": [{",
+          "  \"role\": \"user\",",
+          "  \"content\": {\"type\": \"text\",",
+          "  \"text\": \"Sum up in 5 lines\"}}]}"
+        ],
+        "steps": [
+          {
+            "at": "pick",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "get",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "arg",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "msgs",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "msgs",
+            "do": "note",
+            "text": "The reply: messages",
+            "color": "green"
+          },
+          {
+            "at": "ready",
+            "do": "show",
+            "lines": [
+              6,
+              7
+            ]
+          },
+          {
+            "at": "lines",
+            "do": "show",
+            "lines": [
+              8
+            ]
+          },
+          {
+            "at": "lines",
+            "do": "note",
+            "text": "Written by the server",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{pick}You pick summarize. {get}Your app sends prompts slash get, {name}with its name {arg}and your file. {msgs}Back come messages, {ready}ready for the model: {lines}sum up this plan in five lines.",
+        "te": "{pick}మీరు summarize pick చేస్తారు. {get}App పంపుతుంది prompts slash get, {name}పేరు, {arg}మీ file తో. {msgs}Messages వస్తాయి, {ready}model కి ready గా: {lines}ఈ plan ని five lines లో చెప్పు."
+      }
+    },
+    {
+      "id": "yours",
+      "role": "teach",
+      "part": "pick",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srv",
+            "sub": "prompts"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "chat",
+            "text": ""
+          },
+          {
+            "at": "slash",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "menu",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "/summarize",
+            "color": "violet"
+          },
+          {
+            "at": "you",
+            "do": "badge",
+            "id": "you",
+            "text": "decides",
+            "color": "violet"
+          },
+          {
+            "at": "when",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "prompts/get",
+            "color": "violet"
+          },
+          {
+            "at": "not",
+            "do": "dim",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "app",
+            "do": "dim",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "own",
+            "do": "note",
+            "text": "Prompts: you decide",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{slash}That's a slash command, {menu}picked from a menu. {you}You decide {when}when it runs: {not}not the model, {app}and not your app. {own}It's meant to run only when you pick it.",
+        "te": "{slash}ఇది slash command, {menu}menu నుంచి. {you}ఎప్పుడు run అవ్వాలో {when}మీరే decide చేస్తారు: {not}model కాదు, {app}app కాదు. {own}మీరు pick చేసినప్పుడే run అవ్వాలి."
+      }
+    },
+    {
+      "id": "mail",
+      "role": "teach",
+      "part": "act",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srv",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "at": "now",
+            "do": "clear"
+          },
+          {
+            "at": "now",
+            "do": "badge",
+            "id": "you",
+            "text": ""
+          },
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "mail",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "mail Ravi",
+            "color": "amber"
+          },
+          {
+            "at": "menu",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "list",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "label": "tool list",
+            "color": "amber"
+          },
+          {
+            "at": "picks",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "send",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "send_email",
+            "color": "amber",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] {now}Now you type: {mail}mail the summary to Ravi. {menu}No menu this time. {list}The model reads the tool list {picks}and picks one: {send}send email.",
+        "te": "[excited] {now}ఇప్పుడు type చేయండి: {mail}summary ని Ravi కి mail చెయ్. {menu}ఈసారి menu లేదు. {list}Model tool list చదివి, {picks}ఒకటి pick చేస్తుంది: {send}send email."
+      }
+    },
+    {
+      "id": "call",
+      "role": "teach",
+      "part": "act",
+      "visual": {
+        "type": "code",
+        "title": "tools/call",
+        "lines": [
+          "\"method\": \"tools/call\",",
+          "\"params\": {",
+          "  \"name\": \"send_email\",",
+          "  \"arguments\": {",
+          "    \"to\": \"ravi@example.com\",",
+          "    \"subject\": \"Goa trip\"",
+          "  }",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "app",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              2,
+              3,
+              8
+            ]
+          },
+          {
+            "at": "to",
+            "do": "show",
+            "lines": [
+              4,
+              5,
+              7
+            ]
+          },
+          {
+            "at": "subject",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "check",
+            "do": "note",
+            "text": "Should ask you first",
+            "color": "amber"
+          },
+          {
+            "at": "yes",
+            "do": "note",
+            "text": "You tap yes",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{app}Your app sends tools slash call: {name}send email, {to}to Ravi, {subject}subject Goa trip. [serious] {check}But first, it should check with you. {yes}You tap yes.",
+        "te": "{app}App పంపుతుంది tools slash call: {name}send email, {to}Ravi కి, {subject}subject Goa trip. [serious] {check}కానీ ముందు మిమ్మల్ని అడగాలి. {yes}మీరు yes నొక్కుతారు."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "act",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>g"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "sent",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "send_email",
+            "color": "amber"
+          },
+          {
+            "at": "sent",
+            "do": "set",
+            "id": "g",
+            "label": "Gmail",
+            "sub": "to Ravi"
+          },
+          {
+            "at": "ravi",
+            "do": "send",
+            "path": [
+              "srv",
+              "g"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "ravi",
+            "do": "stamp",
+            "id": "g",
+            "stamp": "ok"
+          },
+          {
+            "at": "tells",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat",
+              "model"
+            ],
+            "label": "sent",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "done",
+            "do": "send",
+            "path": [
+              "model",
+              "chat",
+              "you"
+            ],
+            "label": "Sent to Ravi",
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "done",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{sent}The server sends it through Gmail. {ravi}Ravi gets five lines about Goa. {tells}And your AI tells you: [pause] {done}summary sent to Ravi.",
+        "te": "{sent}Server Gmail ద్వారా పంపుతుంది. {ravi}Ravi కి five lines వస్తాయి. {tells}AI చెప్తుంది: [pause] {done}summary Ravi కి వెళ్ళింది."
+      }
+    },
+    {
+      "id": "three",
+      "role": "teach",
+      "part": "act",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "prompt",
+            "res",
+            "tool"
+          ],
+          [
+            "srv"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "prompt",
+            "kind": "file",
+            "label": "Prompt",
+            "sub": "you pick",
+            "color": "violet"
+          },
+          {
+            "id": "res",
+            "kind": "storage",
+            "label": "Resource",
+            "sub": "app picks",
+            "color": "cyan"
+          },
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "Tool",
+            "sub": "model picks",
+            "color": "amber"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "prompt",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "res",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "tool",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "prompt",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "res",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "tool",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "one",
+            "do": "show",
+            "ids": [
+              "srv",
+              "chat"
+            ]
+          },
+          {
+            "at": "three",
+            "do": "show",
+            "ids": [
+              "prompt",
+              "res",
+              "tool"
+            ]
+          },
+          {
+            "at": "who",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "prompts",
+            "do": "highlight",
+            "ids": [
+              "prompt"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "you",
+            "do": "send",
+            "path": [
+              "chat",
+              "prompt"
+            ],
+            "color": "violet",
+            "wait": false
+          },
+          {
+            "at": "resources",
+            "do": "highlight",
+            "ids": [
+              "res"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "chat",
+              "res"
+            ],
+            "color": "cyan",
+            "wait": false
+          },
+          {
+            "at": "tools",
+            "do": "highlight",
+            "ids": [
+              "tool"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "chat",
+              "tool"
+            ],
+            "color": "amber",
+            "wait": false
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{one}So one MCP server offers {three}three things, {who}and each one has its own boss. {prompts}Prompts, {you}you pick. {resources}Resources, {app}your app picks. {tools}Tools, {model}the model picks.",
+        "te": "{one}అంటే ఒక MCP server {three}మూడు ఇస్తుంది, {who}ఒక్కోదానికి ఒక్కో boss. {prompts}Prompts, {you}మీరు pick చేస్తారు. {resources}Resources, {app}మీ app. {tools}Tools, {model}model."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "you",
+              "chat",
+              "srv",
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>g"
+            ]
+          },
+          {
+            "at": "read",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "read",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "file",
+            "do": "pulse",
+            "ids": [
+              "g"
+            ]
+          },
+          {
+            "at": "file",
+            "do": "highlight",
+            "ids": [
+              "g"
+            ],
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did your AI {read}read a Drive {file}file it never asked for?",
+        "te": "[curious] {so}మరి మీ AI, {read}అడగని Drive {file}file ని ఎలా చదివింది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "g"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Drive, Gmail"
+          },
+          {
+            "id": "g",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "Goa Trip"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "g",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "app",
+            "do": "clear"
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat",
+              "model"
+            ],
+            "label": "Goa Trip",
+            "color": "cyan",
+            "wait": false
+          },
+          {
+            "at": "app",
+            "do": "note",
+            "text": "App reads it: a resource",
+            "color": "cyan"
+          },
+          {
+            "at": "attach",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "you",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "/summarize",
+            "color": "violet",
+            "wait": false
+          },
+          {
+            "at": "you",
+            "do": "note",
+            "text": "You pick it: a prompt",
+            "color": "violet"
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "send_email",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "model",
+            "do": "note",
+            "text": "Model picks it: a tool",
+            "color": "amber"
+          },
+          {
+            "at": "one",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "one",
+            "do": "note",
+            "text": "One server, three bosses",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {app}Your app read it, {attach}because you attached it: a resource. {you}You picked summarize: a prompt. {model}The model picked send email: a tool. {one}One server, three things, three bosses.",
+        "te": "[calm] {app}App చదివింది, {attach}మీరు attach చేశారు: resource. {you}Summarize మీరు pick చేశారు: prompt. {model}Send email model pick చేసింది: tool. {one}ఒక server, మూడు things, మూడు bosses."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "doc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "MCP client"
+          },
+          {
+            "id": "doc",
+            "kind": "file",
+            "label": "Goa Trip",
+            "sub": "1 page"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "doc",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "that",
+            "do": "show",
+            "ids": [
+              "doc"
+            ]
+          },
+          {
+            "at": "that",
+            "do": "show",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "blink",
+            "do": "send",
+            "path": [
+              "doc",
+              "chat"
+            ],
+            "label": "read",
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "inblink",
+            "do": "badge",
+            "id": "doc",
+            "text": "fast",
+            "color": "green"
+          },
+          {
+            "at": "but",
+            "do": "note",
+            "text": "What about a huge file?",
+            "color": "slate"
+          },
+          {
+            "at": "what",
+            "do": "badge",
+            "id": "doc",
+            "text": ""
+          },
+          {
+            "at": "what",
+            "do": "set",
+            "id": "doc",
+            "label": "Huge File",
+            "sub": "10,000 pages"
+          },
+          {
+            "at": "huge",
+            "do": "pulse",
+            "ids": [
+              "doc"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {that}That file was small, {blink}read in a {inblink}blink. [pause] {but}But {what}what about a {huge}huge one? [long pause]",
+        "te": "[thoughtful] {that}ఆ file చిన్నది, {blink}రెప్పపాటులో {inblink}చదివేసింది. [pause] {but}మరి {what}చాలా పెద్ద {huge}file అయితే? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "doc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "MCP client",
+            "hidden": true
+          },
+          {
+            "id": "doc",
+            "kind": "file",
+            "label": "Goa Trip",
+            "sub": "1 page",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "doc",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: reading a big file fast. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: పెద్ద file ని fast గా చదవడం. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can your AI read a file it never asked for? | Three things an MCP server offers, in 3 minutes",
+      "description": "Can your AI read a Google Drive file without ever asking for it? Plan a Goa trip in Claude and follow what an MCP server offers besides tools. A file you attach is a resource: your app reads it with resources/read, by its URI, and hands it to the model. A slash command such as /summarize is a prompt: ready-made instructions the server wrote, fetched with prompts/get when you pick it. Asking the AI to mail the summary is a tool: the model picks send_email and your app runs it with tools/call, after checking with you. Tools are model-controlled, resources application-driven, prompts user-controlled, as the MCP specification (2026-07-28) puts it.\n\nOne concept a day, explained with an animated whiteboard. Next: reading a big file fast.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP resources",
+        "MCP prompts",
+        "MCP tools",
+        "resources/read",
+        "prompts/get",
+        "tools/call",
+        "slash commands",
+        "MCP server",
+        "how MCP works",
+        "AI agents",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "మీ AI అడగని file ని చదవగలదా? | ఒక MCP server ఇచ్చే మూడు things, 3 నిమిషాల్లో",
+      "description": "మీ AI, ఒక Google Drive file ని ఒక్కసారి కూడా అడగకుండానే చదవగలదా? Claude లో Goa trip plan చేస్తూ, ఒక MCP server tools తో పాటు ఇంకా ఏం ఇస్తుందో చూద్దాం. మీరు attach చేసిన file ఒక resource: మీ app దాన్ని దాని URI తో resources/read ద్వారా చదివి model కి ఇస్తుంది. /summarize లాంటి slash command ఒక prompt: server రాసిన ready-made instructions, మీరు pick చేసినప్పుడు prompts/get తో వస్తాయి. Summary ని mail చేయమంటే అది tool: model send_email pick చేస్తుంది, మిమ్మల్ని అడిగాక app tools/call తో run చేస్తుంది. MCP specification (2026-07-28) ప్రకారం tools ని model, resources ని app, prompts ని user control చేస్తారు.\n\nరోజుకి ఒక concept, animated whiteboard తో. తర్వాత: పెద్ద file ని fast గా చదవడం.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "MCP resources",
+        "MCP prompts",
+        "MCP tools",
+        "resources/read",
+        "prompts/get",
+        "tools/call",
+        "slash commands",
+        "MCP server",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

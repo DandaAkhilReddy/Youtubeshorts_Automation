@@ -1,0 +1,2868 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-resources-network",
+  "title": "Reading a Big File Fast",
+  "kicker": "MCP",
+  "hook": "Fetch once. Know when it changes?",
+  "parts": [
+    {
+      "id": "find",
+      "title": "Page by page"
+    },
+    {
+      "id": "read",
+      "title": "One big read"
+    },
+    {
+      "id": "cache",
+      "title": "A copy kept fresh"
+    },
+    {
+      "id": "listen",
+      "title": "Hear when it changes"
+    }
+  ],
+  "terms": [
+    "resource",
+    "URI",
+    "cursor",
+    "time to live",
+    "cache",
+    "subscription",
+    "notification"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "cache"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "cache",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "file",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "can",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "fetch",
+            "do": "show",
+            "ids": [
+              "net",
+              "mcp"
+            ]
+          },
+          {
+            "at": "huge",
+            "do": "show",
+            "ids": [
+              "file"
+            ]
+          },
+          {
+            "at": "huge",
+            "do": "send",
+            "path": [
+              "file",
+              "mcp"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "once",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "20 MB",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "know",
+            "do": "show",
+            "ids": [
+              "cache"
+            ]
+          },
+          {
+            "at": "moment",
+            "do": "set",
+            "id": "file",
+            "sub": "changed",
+            "color": "red"
+          },
+          {
+            "at": "changes",
+            "do": "pulse",
+            "ids": [
+              "file"
+            ]
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>mcp",
+              "mcp>file"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "cache",
+              "file"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "cache",
+              "file",
+              "app>cache",
+              "mcp>file"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "app",
+              "app>net",
+              "net>mcp"
+            ],
+            "color": "cyan"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can your AI {fetch}fetch a {huge}huge file {once}once, yet {know}know the {moment}moment it {changes}changes? {day}Day four of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}మీ AI {fetch}పెద్ద {huge}file {once}ఒక్కసారే తెచ్చి, {know}మారిన {moment}క్షణమే {changes}పసిగట్టగలదా? {day}Day four, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలనుందా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "find",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "attach",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "drive",
+            "do": "show",
+            "ids": [
+              "gdrive"
+            ]
+          },
+          {
+            "at": "sales",
+            "do": "note",
+            "text": "Attached: sales.csv",
+            "color": "slate"
+          },
+          {
+            "at": "big",
+            "do": "badge",
+            "id": "gdrive",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "then",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "which",
+            "do": "note",
+            "text": "Which month sold best?",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you use {claude}Claude. {attach}You attach a file from {drive}Google Drive: {sales}your sales sheet, {big}twenty megabytes of rows. {then}Then you ask: {which}which month sold best?",
+        "te": "{say}మీరు {claude}Claude లో {attach}file attach చేశారు, {drive}Google Drive నుంచి: {sales}మీ sales sheet, {big}twenty megabytes rows. {then}అడుగుతారు: {which}ఏ నెలలో ఎక్కువ sales వచ్చాయి?"
+      }
+    },
+    {
+      "id": "resource",
+      "role": "teach",
+      "part": "find",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "gdrive"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "gdrive",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "to",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "that",
+            "do": "highlight",
+            "ids": [
+              "gdrive"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "data",
+            "do": "note",
+            "text": "Resource: data an app reads",
+            "color": "cyan"
+          },
+          {
+            "at": "name",
+            "do": "pulse",
+            "ids": [
+              "gdrive"
+            ]
+          },
+          {
+            "at": "uri",
+            "do": "note",
+            "text": "URI: gdrive:///sales.csv",
+            "color": "slate"
+          },
+          {
+            "at": "like",
+            "do": "badge",
+            "id": "gdrive",
+            "text": "URI",
+            "color": "cyan"
+          },
+          {
+            "at": "for",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{to}To the app, {that}that file is a resource: {data}data it can read. {name}Each one has an address, {uri}a URI, {like}like a web link {for}for your Drive file.",
+        "te": "{to}App కి {that}ఆ file ఒక resource: {data}అది చదివే data. {name}దానికో address ఉంటుంది, {uri}ఒక URI, {like}web link లాగా, {for}మీ Drive file కి."
+      }
+    },
+    {
+      "id": "list",
+      "role": "teach",
+      "part": "find",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "gdrive"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "how",
+            "do": "show",
+            "ids": [
+              "net",
+              "mcp"
+            ]
+          },
+          {
+            "at": "holds",
+            "do": "highlight",
+            "ids": [
+              "gdrive"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "ten",
+            "do": "count",
+            "id": "gdrive",
+            "from": 0,
+            "to": 10000,
+            "color": "amber"
+          },
+          {
+            "at": "one",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "all files?",
+            "color": "amber"
+          },
+          {
+            "at": "would",
+            "do": "note",
+            "text": "One list: huge and slow",
+            "color": "red"
+          },
+          {
+            "at": "slow",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But first, {how}how does the app find it? {holds}Your Drive holds {ten}ten thousand files. {one}One list of all of them {would}would be huge, {slow}and slow to build.",
+        "te": "[curious] {but}కానీ ముందు {how}app దాన్ని ఎలా కనుక్కుంటుంది? {holds}మీ Drive లో {ten}పది వేల files. {one}అన్నిటి list ఒకేసారి అంటే {would}చాలా పెద్దది, {slow}slow కూడా."
+      }
+    },
+    {
+      "id": "pages",
+      "role": "teach",
+      "part": "find",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "gdrive"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "gdrive",
+            "text": "10000",
+            "color": "amber"
+          },
+          {
+            "at": "so",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "page",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "page 1",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "say",
+            "do": "note",
+            "text": "Server picks the page size",
+            "color": "slate"
+          },
+          {
+            "at": "and",
+            "do": "badge",
+            "id": "app",
+            "text": "cursor",
+            "color": "cyan"
+          },
+          {
+            "at": "bookmark",
+            "do": "note",
+            "text": "Cursor: a bookmark",
+            "color": "cyan"
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "cursor",
+            "color": "cyan"
+          },
+          {
+            "at": "next",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "page 2",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "until",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "until",
+            "do": "note",
+            "text": "Found: sales.csv",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So the server sends {page}one page, {say}say fifty files, {and}and a cursor: {bookmark}a bookmark. {back}The app sends it back {next}for the next page, {until}until it finds your sheet.",
+        "te": "{so}అందుకే server {page}ఒక page పంపుతుంది, {say}ఓ fifty files, {and}ఒక cursor తో, {bookmark}bookmark లాగా. {back}App దాన్ని తిరిగిస్తుంది {next}next page కోసం, {until}sheet దొరికే దాకా."
+      }
+    },
+    {
+      "id": "cursor",
+      "role": "teach",
+      "part": "find",
+      "visual": {
+        "type": "code",
+        "title": "resources/list result",
+        "lines": [
+          "{\"resources\": [",
+          "  {\"uri\": \"gdrive:///sales.csv\",",
+          "   \"name\": \"sales.csv\",",
+          "   \"size\": 20000000},",
+          "  ...],",
+          " \"nextCursor\": \"eyJwYWdlIjoyfQ==\"}"
+        ],
+        "steps": [
+          {
+            "at": "here",
+            "do": "show",
+            "lines": [
+              1,
+              5
+            ]
+          },
+          {
+            "at": "each",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "uri",
+            "do": "note",
+            "text": "Each file: a URI"
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "size",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "size",
+            "do": "note",
+            "text": "Size in bytes, if given"
+          },
+          {
+            "at": "end",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "cursor",
+            "do": "note",
+            "text": "nextCursor: the bookmark",
+            "color": "cyan"
+          },
+          {
+            "at": "no",
+            "do": "note",
+            "text": "No cursor: last page",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{here}Here's a page. {each}Each file has {uri}its URI, {name}a name, {size}and often its size. {end}At the end, {cursor}the cursor. {no}No cursor means the last page.",
+        "te": "{here}ఇదిగో ఒక page. {each}ప్రతి file కీ {uri}URI, {name}name, {size}చాలాసార్లు size కూడా. {end}చివర్లో {cursor}cursor. {no}Cursor లేదంటే అదే last page."
+      }
+    },
+    {
+      "id": "sub",
+      "role": "subscribe",
+      "part": "find",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "gdrive"
+            ]
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "gdrive"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "gdrive"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "gdrive"
+            ]
+          },
+          {
+            "at": "twenty",
+            "do": "note",
+            "text": "sales.csv: 20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "get",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "read",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "resources/read",
+            "color": "amber"
+          },
+          {
+            "at": "with",
+            "do": "note",
+            "text": "One request, by its URI",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But the file is {twenty}twenty megabytes. {so}So how does it {get}get to you? {one}The app sends one request, {read}resources slash read, {with}with the file's URI.",
+        "te": "[curious] {but}కానీ file {twenty}twenty megabytes. {so}మీ దగ్గరికి {get}ఎలా వస్తుంది? {one}App ఒకే request పంపుతుంది, {read}resources slash read, {with}file URI తో."
+      }
+    },
+    {
+      "id": "result",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "code",
+        "title": "resources/read result",
+        "lines": [
+          "{\"contents\": [{",
+          "  \"uri\": \"gdrive:///sales.csv\",",
+          "  \"mimeType\": \"text/csv\",",
+          "  \"text\": \"month,total\\n...\"",
+          "}],"
+        ],
+        "steps": [
+          {
+            "at": "back",
+            "do": "show",
+            "lines": [
+              1,
+              5
+            ]
+          },
+          {
+            "at": "whole",
+            "do": "note",
+            "text": "The whole file, one reply"
+          },
+          {
+            "at": "uri",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "type",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "text",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "no",
+            "do": "note",
+            "text": "No pages for a read"
+          },
+          {
+            "at": "all",
+            "do": "note",
+            "text": "All 20 MB in one answer",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{back}Back comes one answer {whole}with the whole file: {uri}its URI, {type}its type, {text}and the text itself. {no}No pages here. {all}It's all in one reply.",
+        "te": "{back}ఒకే answer వస్తుంది, {whole}మొత్తం file తో: {uri}దాని URI, {type}దాని type, {text}అసలు text. {no}ఇక్కడ pages లేవు. {all}అంతా ఒకే reply లో."
+      }
+    },
+    {
+      "id": "clock",
+      "role": "teach",
+      "part": "read",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "gdrive"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "gdrive",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "pulls",
+            "do": "send",
+            "path": [
+              "gdrive",
+              "mcp"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "from",
+            "do": "pulse",
+            "ids": [
+              "gdrive"
+            ]
+          },
+          {
+            "at": "then",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "20 MB",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "down",
+            "do": "highlight",
+            "ids": [
+              "mcp>net",
+              "net>app"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "twenty",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 1.8,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "amber"
+          },
+          {
+            "at": "line",
+            "do": "note",
+            "text": "Home line, 100 Mbps",
+            "color": "slate"
+          },
+          {
+            "at": "almost",
+            "do": "note",
+            "text": "20 MB: almost 2 seconds",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{start}Start the clock. {pulls}The server pulls the file {from}from Google, {then}then sends it {down}down to you. {twenty}Twenty megabytes, {line}on a fast home line: {almost}almost two seconds.",
+        "te": "{start}Clock start. {pulls}Server file ని {from}Google నుంచి తెచ్చి, {then}మీకు {down}పంపుతుంది. {twenty}Twenty megabytes, {line}fast home internet లో {almost}దాదాపు రెండు seconds."
+      }
+    },
+    {
+      "id": "again",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "gdrive"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.00 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "gdrive",
+            "kind": "cloud",
+            "label": "Google Drive",
+            "sub": "your files"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "gdrive",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "gdrive",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 1.8,
+            "to": 1.8,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "week",
+            "do": "note",
+            "text": "And which week?",
+            "color": "amber"
+          },
+          {
+            "at": "without",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "read again",
+            "color": "amber"
+          },
+          {
+            "at": "reads",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "20 MB",
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "two",
+            "do": "count",
+            "id": "watch",
+            "from": 1.8,
+            "to": 3.6,
+            "decimals": 2,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "red"
+          },
+          {
+            "at": "same",
+            "do": "note",
+            "text": "Same bytes, twice",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {now}Now ask a second question: {week}and which week? {without}Without a copy, {reads}the app reads it all {again}again. {two}Two more seconds, {same}same bytes.",
+        "te": "[curious] {now}ఇప్పుడు రెండో ప్రశ్న: {week}మరి ఏ week? {without}Copy లేకపోతే {reads}app మొత్తం {again}మళ్ళీ చదువుతుంది. {two}ఇంకో రెండు seconds, {same}అవే bytes కి."
+      }
+    },
+    {
+      "id": "ttl",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "code",
+        "title": "resources/read result",
+        "lines": [
+          "{\"contents\": [{",
+          "  \"uri\": \"gdrive:///sales.csv\",",
+          "  \"mimeType\": \"text/csv\",",
+          "  \"text\": \"month,total\\n...\"",
+          "}],",
+          "\"ttlMs\": 300000}"
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "show",
+            "lines": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "at": "carries",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "ttlMs: time to live, in ms",
+            "color": "cyan"
+          },
+          {
+            "at": "five",
+            "do": "note",
+            "text": "300000 ms = 5 minutes",
+            "color": "cyan"
+          },
+          {
+            "at": "fresh",
+            "do": "note",
+            "text": "Fresh until then",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So the answer {carries}carries a time to live, {in}in milliseconds: three hundred thousand. {five}Five minutes. Until then, {fresh}the app may treat its copy as fresh.",
+        "te": "{so}అందుకే answer తో {carries}ఒక time to live వస్తుంది, {in}milliseconds లో: three hundred thousand, {five}ఐదు నిమిషాలు. అప్పటిదాకా {fresh}app తన copy ని fresh అనుకోవచ్చు."
+      }
+    },
+    {
+      "id": "cache",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "cache",
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.000 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "cache",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "keeps",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp"
+            ]
+          },
+          {
+            "at": "memory",
+            "do": "show",
+            "ids": [
+              "cache"
+            ]
+          },
+          {
+            "at": "memory",
+            "do": "send",
+            "path": [
+              "app",
+              "cache"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "cache",
+            "do": "highlight",
+            "ids": [
+              "cache"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "second",
+            "do": "note",
+            "text": "And which week?",
+            "color": "amber"
+          },
+          {
+            "at": "reads",
+            "do": "send",
+            "path": [
+              "cache",
+              "app"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "clock",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "clock",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2
+          },
+          {
+            "at": "barely",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.001,
+            "decimals": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 2,
+            "color": "green"
+          },
+          {
+            "at": "zero",
+            "do": "dim",
+            "ids": [
+              "net",
+              "mcp",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "zero",
+            "do": "note",
+            "text": "No bytes on the network",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{keeps}It keeps the file {memory}in memory: {cache}a cache. {second}Your second question {reads}reads that copy. [excited] {clock}The clock {barely}barely moves, {zero}and no bytes cross the network.",
+        "te": "{keeps}App file ని {memory}memory లో ఉంచుతుంది: {cache}ఒక cache. {second}రెండో ప్రశ్న {reads}ఆ copy నే చదువుతుంది. [excited] {clock}Clock {barely}దాదాపు కదలదు, {zero}network మీద ఒక్క byte పోదు."
+      }
+    },
+    {
+      "id": "stale",
+      "role": "teach",
+      "part": "listen",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "cache"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "cache",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "file",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "cache",
+              "net",
+              "mcp",
+              "file"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "file"
+            ]
+          },
+          {
+            "at": "adds",
+            "do": "set",
+            "id": "file",
+            "sub": "edited?",
+            "color": "amber"
+          },
+          {
+            "at": "copy",
+            "do": "pulse",
+            "ids": [
+              "cache"
+            ]
+          },
+          {
+            "at": "old",
+            "do": "badge",
+            "id": "cache",
+            "text": "old",
+            "color": "red"
+          },
+          {
+            "at": "five",
+            "do": "note",
+            "text": "5 minutes not up yet",
+            "color": "slate"
+          },
+          {
+            "at": "ttl",
+            "do": "pulse",
+            "ids": [
+              "cache"
+            ]
+          },
+          {
+            "at": "cant",
+            "do": "note",
+            "text": "A TTL can't see a change",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}What if your teammate {adds}adds today's sales? {copy}Your copy is {old}out of date, {five}and five minutes haven't passed. {ttl}A time to live {cant}can't see that.",
+        "te": "[serious] {but}కానీ మీ teammate {adds}ఈ రోజు sales కలిపితే? {copy}మీ copy {old}పాతబడుతుంది, {five}ఐదు నిమిషాలు అవ్వకముందే. {ttl}Time to live కి {cant}అది తెలియదు."
+      }
+    },
+    {
+      "id": "listen",
+      "role": "teach",
+      "part": "listen",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "cache"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "cache",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "file",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "cache",
+              "net",
+              "mcp",
+              "file"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "hear",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "opens",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "listen",
+            "color": "cyan"
+          },
+          {
+            "at": "listen",
+            "do": "note",
+            "text": "subscriptions/listen",
+            "color": "cyan"
+          },
+          {
+            "at": "uri",
+            "do": "note",
+            "text": "Watching: sales.csv",
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how does the app {hear}hear about it? {if}If the server offers it, {opens}the app subscribes after the read. {listen}Subscriptions slash listen, {uri}with the file's URI.",
+        "te": "[curious] {so}మరి app కి {hear}ఇది ఎలా తెలుస్తుంది? {if}Server support చేస్తే, {opens}చదివిన వెంటనే app subscribe అవుతుంది: {listen}subscriptions slash listen, {uri}file URI తో."
+      }
+    },
+    {
+      "id": "notify",
+      "role": "teach",
+      "part": "listen",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "cache"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "cache",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "file",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "cache",
+              "net",
+              "mcp",
+              "file"
+            ]
+          },
+          {
+            "at": "ack",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "got it",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "open",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>mcp"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "when",
+            "do": "pulse",
+            "ids": [
+              "file"
+            ]
+          },
+          {
+            "at": "when",
+            "do": "set",
+            "id": "file",
+            "sub": "today added",
+            "color": "amber"
+          },
+          {
+            "at": "sends",
+            "do": "send",
+            "path": [
+              "file",
+              "mcp"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "comes",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "updated",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "updated",
+            "do": "note",
+            "text": "resources/updated + URI",
+            "color": "amber"
+          },
+          {
+            "at": "just",
+            "do": "badge",
+            "id": "cache",
+            "text": "old",
+            "color": "red"
+          },
+          {
+            "at": "just",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{ack}The server says got it, {open}and the stream stays open. {when}When today's sales land, {sends}a tiny notification {comes}comes down: {updated}resource updated, {just}just the URI.",
+        "te": "{ack}Server got it అంటుంది, {open}stream తెరిచే ఉంటుంది. {when}Teammate ఈ రోజు sales కలపగానే {sends}ఒక చిన్న notification {comes}వస్తుంది: {updated}resource updated, {just}URI మాత్రమే."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "listen",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "cache"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "cache",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "file",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "cache",
+              "net",
+              "mcp",
+              "file"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "file",
+            "sub": "today added",
+            "color": "amber"
+          },
+          {
+            "at": "stale",
+            "do": "badge",
+            "id": "cache",
+            "text": "stale",
+            "color": "red"
+          },
+          {
+            "at": "at",
+            "do": "pulse",
+            "ids": [
+              "cache"
+            ]
+          },
+          {
+            "at": "reads",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "read again",
+            "color": "amber"
+          },
+          {
+            "at": "only",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "20 MB",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "your",
+            "do": "send",
+            "path": [
+              "app",
+              "cache"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "your",
+            "do": "badge",
+            "id": "cache",
+            "text": "fresh",
+            "color": "green"
+          },
+          {
+            "at": "march",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "march",
+            "do": "note",
+            "text": "March sold best",
+            "color": "green"
+          },
+          {
+            "at": "today",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{stale}The copy is stale {at}at once. {reads}The app reads the file again, {only}only because it changed. {your}Your AI tells you: [pause] {march}March sold best, {today}even with today's sales.",
+        "te": "{stale}Copy {at}వెంటనే stale. {reads}App file ని మళ్ళీ చదువుతుంది, {only}మారింది కాబట్టే. {your}మీ AI చెబుతుంది: [pause] {march}March లోనే ఎక్కువ sales, {today}ఈ రోజు sales తో కూడా."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "cache"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "cache",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "file",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "fetch",
+            "do": "dim",
+            "ids": [
+              "net",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "fetch",
+            "do": "pulse",
+            "ids": [
+              "file"
+            ]
+          },
+          {
+            "at": "once",
+            "do": "highlight",
+            "ids": [
+              "cache"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "yet",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "know",
+            "do": "highlight",
+            "ids": [
+              "file"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did your AI {fetch}fetch a huge file {once}once, {yet}yet {know}know when it changed?",
+        "te": "[curious] {so}మరి మీ AI {fetch}పెద్ద file ని {once}ఒక్కసారే తెచ్చి, {yet}అయినా {know}అది మారినప్పుడు ఎలా తెలుసుకుంది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "cache"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "label": "Copy",
+            "sub": "in memory"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "cache",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "file",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "pages",
+            "do": "clear"
+          },
+          {
+            "at": "pages",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "list",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "cursor",
+            "do": "note",
+            "text": "Found page by page",
+            "color": "cyan"
+          },
+          {
+            "at": "read",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "20 MB",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "copy",
+            "do": "send",
+            "path": [
+              "app",
+              "cache"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "ttl",
+            "do": "note",
+            "text": "Read once, keep a copy",
+            "color": "cyan"
+          },
+          {
+            "at": "sub",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "updated",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "changed",
+            "do": "note",
+            "text": "Told when it changes",
+            "color": "cyan"
+          },
+          {
+            "at": "fresh",
+            "do": "highlight",
+            "ids": [
+              "app",
+              "cache"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "fresh",
+            "do": "note",
+            "text": "Read again only then",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {pages}It found the file {cursor}page by page. {read}It read it once, {copy}and kept a copy {ttl}for its time to live. {sub}A subscription {changed}said when it changed. {fresh}Only then did it read again.",
+        "te": "[calm] {pages}File ని page by page, {cursor}cursor తో వెతికింది. {read}ఒక్కసారే చదివి, {copy}copy ఉంచుకుంది, {ttl}time to live అంతా. {sub}మారగానే {changed}subscription చెప్పింది. {fresh}అప్పుడే మళ్ళీ చదివింది."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "fiber"
+          },
+          {
+            "from": "net",
+            "to": "file",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "those",
+            "do": "show",
+            "ids": [
+              "file"
+            ]
+          },
+          {
+            "at": "came",
+            "do": "show",
+            "ids": [
+              "net",
+              "app"
+            ]
+          },
+          {
+            "at": "came",
+            "do": "send",
+            "path": [
+              "file",
+              "net",
+              "app"
+            ],
+            "label": "20 MB",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "where",
+            "do": "dim",
+            "ids": [
+              "app",
+              "net",
+              "app>net",
+              "net>file"
+            ]
+          },
+          {
+            "at": "where",
+            "do": "note",
+            "text": "Where do the bytes live?",
+            "color": "slate"
+          },
+          {
+            "at": "live",
+            "do": "pulse",
+            "ids": [
+              "file"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {those}Those twenty megabytes {came}came from somewhere. [pause] {where}Where do they {live}live? [long pause]",
+        "te": "[thoughtful] {those}ఆ twenty megabytes {came}ఎక్కడి నుంచో వచ్చాయి. [pause] {where}అవి అసలు ఎక్కడ {live}ఉంటాయి? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "file"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "hidden": true
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet",
+            "hidden": true
+          },
+          {
+            "id": "file",
+            "kind": "file",
+            "label": "sales.csv",
+            "sub": "20 MB",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: where a resource lives. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలనుందా? [pause] తర్వాతి video చూడండి: resource ఎక్కడ ఉంటుంది. [warmly] miss అవ్వకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can your AI fetch a huge file once, yet know when it changes? | Reading MCP resources fast",
+      "description": "Can your AI fetch a huge file only once, yet know the moment it changes? Attach a twenty-megabyte sales sheet from Google Drive to Claude and follow it over the network. The app finds it among ten thousand files page by page, with an opaque cursor from resources/list. It reads it with one resources/read request: the whole file in one answer. The answer carries ttlMs, a time to live, so a second question reads the cached copy and no bytes cross the network. And when a teammate changes the file, a subscription (subscriptions/listen) brings a notifications/resources/updated message, and the app reads it again, only then.\n\nOne concept per video, explained with an animated diagram. Next: where a resource lives.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP resources",
+        "resources/read",
+        "MCP pagination",
+        "cursor pagination",
+        "ttlMs",
+        "caching",
+        "subscriptions",
+        "MCP server",
+        "Google Drive",
+        "AI agents",
+        "Claude",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "పెద్ద file ని ఒక్కసారే తెచ్చి, మారగానే తెలుసుకోగలదా? | MCP resources fast గా",
+      "description": "మీ AI ఒక పెద్ద file ని ఒక్కసారే తెచ్చి, అది మారిన క్షణమే పసిగట్టగలదా? Google Drive లోని twenty megabytes sales sheet ని Claude కి attach చేసి, network మీద దాన్ని follow చేద్దాం. పది వేల files లో దాన్ని app page by page, resources/list ఇచ్చే cursor తో కనుక్కుంటుంది. ఒకే resources/read request తో చదువుతుంది: మొత్తం file ఒకే answer లో. Answer తో ttlMs, ఒక time to live వస్తుంది, అందుకే రెండో ప్రశ్న cache లోని copy నే చదువుతుంది, network మీద ఒక్క byte కూడా వెళ్ళదు. Teammate file మార్చగానే server, subscription (subscriptions/listen) stream మీద notifications/resources/updated పంపుతుంది, అప్పుడే app మళ్ళీ చదువుతుంది.\n\nఒక్కో video లో ఒక concept, animated diagram తో. తర్వాత: resource ఎక్కడ ఉంటుంది.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP resources",
+        "resources/read",
+        "MCP pagination",
+        "ttlMs",
+        "caching",
+        "MCP in Telugu",
+        "MCP Telugu",
+        "MCP server",
+        "Google Drive",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

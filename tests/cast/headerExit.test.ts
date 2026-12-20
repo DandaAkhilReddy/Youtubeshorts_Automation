@@ -82,7 +82,20 @@ afterAll(() => applyTemplate(DEFAULT_BRAND.template));
 
 describe('when the header leaves', () => {
   it('leaves on the first frame after the hook scene, over the look\'s header.leave frames, in every 3-minute Short', () => {
-    expect(storyboards.map((entry) => entry.name)).toEqual(['mcp-call-hardware', 'mcp-call-network', 'mcp-json-rpc', 'mcp-message-hardware', 'mcp-transports', 'what-is-mcp']);
+    expect(storyboards.map((entry) => entry.name)).toEqual([
+      'mcp-call-hardware',
+      'mcp-call-network',
+      'mcp-json-rpc',
+      'mcp-message-hardware',
+      'mcp-resources-hardware',
+      'mcp-resources-network',
+      'mcp-tools-hardware',
+      'mcp-tools-list',
+      'mcp-tools-network',
+      'mcp-tools-resources-prompts',
+      'mcp-transports',
+      'what-is-mcp',
+    ]);
     for (const {name, storyboard} of storyboards) {
       const props = propsOf(storyboard);
       const hook = props.scenes.find((scene) => scene.role === 'hook')!;

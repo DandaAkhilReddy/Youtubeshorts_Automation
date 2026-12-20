@@ -1,0 +1,2657 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-tools-network",
+  "title": "The Cost of a Tool List",
+  "kicker": "MCP",
+  "hook": "Whole menu, every time, fast?",
+  "parts": [
+    {
+      "id": "cost",
+      "title": "Tools cost tokens"
+    },
+    {
+      "id": "keep",
+      "title": "Ask once, keep it"
+    },
+    {
+      "id": "cache",
+      "title": "Same start, cache hit"
+    },
+    {
+      "id": "both",
+      "title": "Two calls at once"
+    }
+  ],
+  "terms": [
+    "token",
+    "time to live",
+    "prompt cache",
+    "cache hit"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "list"
+          ],
+          [
+            "app"
+          ],
+          [
+            "model",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "list",
+            "kind": "file",
+            "label": "Tool List",
+            "sub": "50 tools"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "list",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "model",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "can",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "get",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "menu",
+            "do": "show",
+            "ids": [
+              "list"
+            ]
+          },
+          {
+            "at": "menu",
+            "do": "send",
+            "path": [
+              "list",
+              "app"
+            ],
+            "label": "50 tools",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "every",
+            "do": "show",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "app",
+              "model"
+            ],
+            "label": "tools + chat",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "fast",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "list>app",
+              "app>model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "you",
+              "model",
+              "you>app",
+              "app>model"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "list"
+            ],
+            "color": "cyan"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can your AI {get}get the whole tool {menu}menu {every}every time {fast}and stay fast? {day}Day three of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}మీ AI కి {get}మొత్తం tool {menu}menu {every}ప్రతిసారీ వెళ్తే, {fast}fast గా ఉండగలదా? {day}Day three, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలనుందా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "cost",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "app"
+          ],
+          [
+            "uber",
+            "gmail",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber"
+          },
+          {
+            "id": "gmail",
+            "kind": "mcp",
+            "label": "Gmail"
+          },
+          {
+            "id": "cal",
+            "kind": "mcp",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "gmail",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "chatgpt",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "book",
+            "do": "send",
+            "path": [
+              "you",
+              "app"
+            ],
+            "label": "Uber, airport",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "airport",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "uber",
+            "do": "show",
+            "ids": [
+              "uber",
+              "app>uber"
+            ]
+          },
+          {
+            "at": "gmail",
+            "do": "show",
+            "ids": [
+              "gmail",
+              "app>gmail"
+            ]
+          },
+          {
+            "at": "cal",
+            "do": "show",
+            "ids": [
+              "cal",
+              "app>cal"
+            ]
+          },
+          {
+            "at": "fifty",
+            "do": "set",
+            "id": "app",
+            "sub": "50 tools"
+          },
+          {
+            "at": "fifty",
+            "do": "note",
+            "text": "50 tools: the whole menu",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you ask {chatgpt}ChatGPT: {book}book me an Uber {airport}to the airport. {your}Your app has servers {uber}for Uber, {gmail}Gmail {cal}and Calendar: {fifty}fifty tools, the whole menu.",
+        "te": "{say}మీరు {chatgpt}ChatGPT ని అడిగారు: {book}airport కి Uber {airport}book చెయ్యి. {your}మీ app కి servers: {uber}Uber, {gmail}Gmail, {cal}Calendar. {fifty}యాభై tools, మొత్తం menu."
+      }
+    },
+    {
+      "id": "card",
+      "role": "teach",
+      "part": "cost",
+      "visual": {
+        "type": "code",
+        "title": "one tool: book_ride",
+        "lines": [
+          "{\"name\": \"book_ride\",",
+          " \"description\": \"Book an Uber\",",
+          " \"inputSchema\": {",
+          "  \"type\": \"object\",",
+          "  \"properties\": {",
+          "   \"pickup\": {\"type\": \"string\"},",
+          "   \"dropoff\": {\"type\": \"string\"}",
+          "}}}"
+        ],
+        "steps": [
+          {
+            "at": "here",
+            "do": "show",
+            "lines": [
+              1,
+              8
+            ]
+          },
+          {
+            "at": "name",
+            "do": "note",
+            "text": "Name: book_ride"
+          },
+          {
+            "at": "desc",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "reads",
+            "do": "note",
+            "text": "The model reads this"
+          },
+          {
+            "at": "schema",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "input",
+            "do": "show",
+            "lines": [
+              4,
+              5
+            ]
+          },
+          {
+            "at": "pickup",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "dest",
+            "do": "show",
+            "lines": [
+              7
+            ]
+          },
+          {
+            "at": "text",
+            "do": "note",
+            "text": "All plain text"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{here}Here's one: {name}book ride. {desc}A description {reads}the model reads. {schema}A schema {input}for its input: {pickup}a pickup {dest}and a drop-off. {text}All plain text.",
+        "te": "{here}అందులో ఒకటి: {name}book ride. {desc}Model {reads}చదివే description. {schema}ఇంకా {input}input కి ఒక schema: {pickup}pickup, {dest}drop-off. {text}అంతా plain text."
+      }
+    },
+    {
+      "id": "tokens",
+      "role": "teach",
+      "part": "cost",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "list",
+            "tool"
+          ],
+          [
+            "model"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "tool",
+            "kind": "tool",
+            "label": "book_ride",
+            "sub": "0 tok"
+          },
+          {
+            "id": "list",
+            "kind": "file",
+            "label": "All 50 Tools",
+            "sub": "0 tok"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          }
+        ],
+        "edges": [
+          {
+            "from": "tool",
+            "to": "model"
+          },
+          {
+            "from": "list",
+            "to": "model"
+          }
+        ],
+        "steps": [
+          {
+            "at": "reads",
+            "do": "show",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "show",
+            "ids": [
+              "tool"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "send",
+            "path": [
+              "tool",
+              "model"
+            ],
+            "label": "tokens",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "pieces",
+            "do": "note",
+            "text": "Token: a piece of a word"
+          },
+          {
+            "at": "one",
+            "do": "pulse",
+            "ids": [
+              "tool"
+            ]
+          },
+          {
+            "at": "is",
+            "do": "count",
+            "id": "tool",
+            "from": 0,
+            "to": 100,
+            "unit": " tok",
+            "where": "sub",
+            "color": "amber"
+          },
+          {
+            "at": "all",
+            "do": "show",
+            "ids": [
+              "list"
+            ]
+          },
+          {
+            "at": "about",
+            "do": "count",
+            "id": "list",
+            "from": 0,
+            "to": 5000,
+            "unit": " tok",
+            "where": "sub",
+            "color": "amber"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "list",
+              "model"
+            ],
+            "color": "amber",
+            "count": 3,
+            "wait": false
+          },
+          {
+            "at": "every",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "every",
+            "do": "note",
+            "text": "Sent with every message",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{reads}Models read text {in}in tokens, {pieces}pieces of words. {one}This one tool {is}is about a hundred. {all}All fifty: {about}five thousand tokens. [serious] {again}Sent again {every}with every message.",
+        "te": "{reads}Models text ని {in}tokens గా {pieces}చదువుతాయి, పదాల ముక్కలు. {one}ఈ ఒక్క tool {is}దాదాపు వంద. {all}యాభై కలిపి: {about}ఐదు వేల tokens. [serious] {again}అవి మళ్ళీ {every}ప్రతి message తో వెళ్తాయి."
+      }
+    },
+    {
+      "id": "trips",
+      "role": "teach",
+      "part": "keep",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "app"
+          ],
+          [
+            "uber",
+            "gmail",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber"
+          },
+          {
+            "id": "gmail",
+            "kind": "mcp",
+            "label": "Gmail"
+          },
+          {
+            "id": "cal",
+            "kind": "mcp",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "gmail",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "app",
+              "uber",
+              "gmail",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>app",
+              "app>uber",
+              "app>gmail",
+              "app>cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "app",
+            "sub": "50 tools"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "asks",
+            "do": "broadcast",
+            "from": "app",
+            "to": [
+              "uber",
+              "gmail",
+              "cal"
+            ],
+            "label": "tools/list",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "tools",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "tools",
+            "do": "highlight",
+            "ids": [
+              "uber"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "every",
+            "do": "set",
+            "id": "uber",
+            "sub": "asked again"
+          },
+          {
+            "at": "four",
+            "do": "note",
+            "text": "3 more trips, every message",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}And where does the list come from? {asks}Your app asks each server: {tools}tools slash list. {every}Before every message, {four}that's three more round trips.",
+        "te": "[curious] {but}మరి ఆ list ఎక్కడిది? {asks}App ప్రతి server ని అడుగుతుంది: {tools}tools slash list. {every}ప్రతి message ముందూ అడిగితే, {four}ఇంకో మూడు trips."
+      }
+    },
+    {
+      "id": "ttl",
+      "role": "teach",
+      "part": "keep",
+      "visual": {
+        "type": "code",
+        "title": "tools/list result",
+        "lines": [
+          "{\"result\": {",
+          "  \"tools\": [ ...50 tools ],",
+          "  \"ttlMs\": 300000,",
+          "  \"cacheScope\": \"public\"",
+          "}}"
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "show",
+            "lines": [
+              1,
+              5
+            ]
+          },
+          {
+            "at": "says",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "ttl",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "ms",
+            "do": "note",
+            "text": "ttlMs: time to live, in ms"
+          },
+          {
+            "at": "five",
+            "do": "note",
+            "text": "300000 ms"
+          },
+          {
+            "at": "minutes",
+            "do": "note",
+            "text": "300000 ms = 5 minutes"
+          },
+          {
+            "at": "until",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "copy",
+            "do": "note",
+            "text": "Still fresh: no trip",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So the answer {says}says how long it stays fresh: {ttl}a time to live, {ms}in milliseconds. {five}Three hundred thousand {minutes}is five minutes. {until}Until then, {copy}your app keeps its copy.",
+        "te": "{so}అందుకే answer {says}ఎంతసేపు fresh గా ఉంటుందో చెబుతుంది: {ttl}time to live, {ms}milliseconds లో. {five}మూడు లక్షలు అంటే {minutes}ఐదు నిమిషాలు. {until}అప్పటి దాకా {copy}app తన copy నే వాడుతుంది."
+      }
+    },
+    {
+      "id": "sub",
+      "role": "subscribe",
+      "part": "keep",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "app"
+          ],
+          [
+            "uber",
+            "gmail",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber"
+          },
+          {
+            "id": "gmail",
+            "kind": "mcp",
+            "label": "Gmail"
+          },
+          {
+            "id": "cal",
+            "kind": "mcp",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "gmail",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "app",
+              "uber",
+              "gmail",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>app",
+              "app>uber",
+              "app>gmail",
+              "app>cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "app",
+            "sub": "list kept"
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "changed",
+      "role": "teach",
+      "part": "keep",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you"
+          ],
+          [
+            "app"
+          ],
+          [
+            "uber",
+            "gmail",
+            "cal"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber"
+          },
+          {
+            "id": "gmail",
+            "kind": "mcp",
+            "label": "Gmail"
+          },
+          {
+            "id": "cal",
+            "kind": "mcp",
+            "label": "Calendar"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "gmail",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "cal",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "app",
+              "uber",
+              "gmail",
+              "cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>app",
+              "app>uber",
+              "app>gmail",
+              "app>cal"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "app",
+            "sub": "list kept"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "adds",
+            "do": "set",
+            "id": "uber",
+            "sub": "new tool"
+          },
+          {
+            "at": "listen",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "says",
+            "do": "send",
+            "path": [
+              "uber",
+              "app"
+            ],
+            "label": "changed",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "old",
+            "do": "set",
+            "id": "app",
+            "sub": "old list"
+          },
+          {
+            "at": "thrown",
+            "do": "set",
+            "id": "app",
+            "sub": "ChatGPT"
+          },
+          {
+            "at": "new",
+            "do": "send",
+            "path": [
+              "app",
+              "uber"
+            ],
+            "label": "tools/list",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "new",
+            "do": "note",
+            "text": "List changed: fetch again",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{but}But what if Uber {adds}adds a tool? {listen}If your app is listening, {says}the server says the list changed. {old}The old copy {thrown}is thrown away, {new}and a new one fetched.",
+        "te": "{but}కానీ Uber కొత్త tool {adds}add చేస్తే? {listen}App వింటూ ఉంటే, {says}list మారిందని server చెబుతుంది. {old}పాత copy {thrown}పోతుంది, {new}కొత్తది వస్తుంది."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "list"
+          ],
+          [
+            "app"
+          ],
+          [
+            "model",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "list",
+            "kind": "file",
+            "label": "Tool List",
+            "sub": "50 tools"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "list",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "model",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "list",
+              "app",
+              "model",
+              "uber"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>app",
+              "list>app",
+              "app>model",
+              "app>uber"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "tokens",
+            "do": "badge",
+            "id": "list",
+            "text": "5000 tok",
+            "color": "amber"
+          },
+          {
+            "at": "every",
+            "do": "send",
+            "path": [
+              "app",
+              "model"
+            ],
+            "label": "tools + chat",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "stay",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "start",
+            "do": "highlight",
+            "ids": [
+              "list"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "sits",
+            "do": "note",
+            "text": "Tools: start of the prompt",
+            "color": "cyan"
+          },
+          {
+            "at": "of",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{but}But the model still gets {tokens}five thousand tokens {every}every message. [curious] {so}So how does it {stay}stay fast? {start}The tools sit {sits}at the start of the prompt, {of}the text it's sent.",
+        "te": "{but}కానీ model కి ఇంకా {tokens}ఐదు వేల tokens {every}ప్రతి message లో. [curious] {so}మరి అది {stay}fast గా ఎలా? {start}Tools prompt {sits}మొదట్లో ఉంటాయి, {of}model కి పంపే text లో."
+      }
+    },
+    {
+      "id": "bookmark",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "t1",
+            "label": "Tonight"
+          },
+          {
+            "id": "t2",
+            "label": "Tomorrow"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "think",
+            "do": "append",
+            "lane": "t1",
+            "text": "1-10"
+          },
+          {
+            "at": "bookmark",
+            "do": "append",
+            "lane": "t1",
+            "text": "11-20"
+          },
+          {
+            "at": "read",
+            "do": "append",
+            "lane": "t1",
+            "text": "21-30"
+          },
+          {
+            "at": "fifty",
+            "do": "append",
+            "lane": "t1",
+            "text": "31-40"
+          },
+          {
+            "at": "fifty",
+            "do": "append",
+            "lane": "t1",
+            "text": "41-50"
+          },
+          {
+            "at": "slip",
+            "do": "read",
+            "lane": "t1",
+            "index": 5
+          },
+          {
+            "at": "tomorrow",
+            "do": "replicate",
+            "from": "t1",
+            "to": [
+              "t2"
+            ]
+          },
+          {
+            "at": "skip",
+            "do": "commit",
+            "index": 5
+          },
+          {
+            "at": "skip",
+            "do": "read",
+            "lane": "t2",
+            "index": 5
+          },
+          {
+            "at": "only",
+            "do": "append",
+            "lane": "t2",
+            "text": "51-60",
+            "color": "amber"
+          },
+          {
+            "at": "new",
+            "do": "note",
+            "text": "Skip what you already read",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{think}Think of a {bookmark}bookmark. {read}You read {fifty}fifty pages {slip}and slip it in. {tomorrow}Tomorrow you {skip}skip to the bookmark, {only}and read {new}only what's new.",
+        "te": "{think}ఒక {bookmark}bookmark ఊహించుకోండి. {read}రాత్రి {fifty}యాభై pages చదివి, {slip}bookmark పెట్టారు. {tomorrow}రేపు {skip}నేరుగా అక్కడికే వెళ్ళి, {only}కొత్తది {new}మాత్రమే చదువుతారు."
+      }
+    },
+    {
+      "id": "cache",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "m1",
+            "label": "Message 1"
+          },
+          {
+            "id": "m2",
+            "label": "Message 2"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "ai",
+            "do": "note",
+            "text": "AI providers: same trick"
+          },
+          {
+            "at": "first",
+            "do": "append",
+            "lane": "m1",
+            "text": "Uber"
+          },
+          {
+            "at": "tools",
+            "do": "append",
+            "lane": "m1",
+            "text": "Gmail"
+          },
+          {
+            "at": "tools",
+            "do": "append",
+            "lane": "m1",
+            "text": "Cal"
+          },
+          {
+            "at": "then",
+            "do": "append",
+            "lane": "m1",
+            "text": "Ask 1",
+            "color": "amber"
+          },
+          {
+            "at": "next",
+            "do": "replicate",
+            "from": "m1",
+            "to": [
+              "m2"
+            ]
+          },
+          {
+            "at": "starts",
+            "do": "highlight",
+            "lanes": [
+              "m1",
+              "m2"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "keep",
+            "do": "append",
+            "lane": "m2",
+            "text": "Reply"
+          },
+          {
+            "at": "saves",
+            "do": "append",
+            "lane": "m2",
+            "text": "Ask 2",
+            "color": "amber"
+          },
+          {
+            "at": "on",
+            "do": "commit",
+            "index": 4
+          },
+          {
+            "at": "that",
+            "do": "note",
+            "text": "Prompt cache: same start",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{ai}AI providers do the same. {first}Your first message: {tools}the tools, {then}then your words. {next}The next one {starts}starts exactly the same. {keep}The provider {saves}keeps the work {on}it did on that start: {that}a prompt cache.",
+        "te": "{ai}AI providers కూడా అంతే. {first}మొదటి message: {tools}ముందు tools, {then}తర్వాత మీ మాటలు. {next}తర్వాతిది {starts}అచ్చం అలాగే మొదలవుతుంది. {keep}Provider {saves}ఆ మొదలు {on}మీద చేసిన పని దాచుకుంటుంది: {that}prompt cache."
+      }
+    },
+    {
+      "id": "hit",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "m1",
+            "label": "Message 1"
+          },
+          {
+            "id": "m2",
+            "label": "Message 2"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m1",
+            "text": "Uber"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m1",
+            "text": "Gmail"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m1",
+            "text": "Cal"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m1",
+            "text": "Ask 1",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m2",
+            "text": "Uber"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m2",
+            "text": "Gmail"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m2",
+            "text": "Cal"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m2",
+            "text": "Ask 1",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m2",
+            "text": "Reply"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "m2",
+            "text": "Ask 2",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "commit",
+            "index": 4
+          },
+          {
+            "at": "hit",
+            "do": "highlight",
+            "lanes": [
+              "m2"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "new",
+            "do": "read",
+            "lane": "m2",
+            "index": 5
+          },
+          {
+            "at": "chat",
+            "do": "highlight",
+            "lanes": [
+              "m2"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "faster",
+            "do": "note",
+            "text": "Cache hit: replies sooner",
+            "color": "green"
+          },
+          {
+            "at": "far",
+            "do": "note",
+            "text": "Cached tokens: far cheaper",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] {hit}That's a cache hit! The model only works {new}on what's new: {chat}the latest chat. {faster}It replies sooner, and cached tokens cost {far}far less.",
+        "te": "[excited] {hit}అదే cache hit! Model {new}కొత్త భాగం మీదే పని చేస్తుంది: {chat}latest chat. {faster}Reply త్వరగా, cached tokens {far}చాలా చవక."
+      }
+    },
+    {
+      "id": "shuffle",
+      "role": "teach",
+      "part": "cache",
+      "visual": {
+        "type": "log",
+        "lanes": [
+          {
+            "id": "s1",
+            "label": "Message 1"
+          },
+          {
+            "id": "s2",
+            "label": "Shuffled"
+          }
+        ],
+        "capacity": 6,
+        "steps": [
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "s1",
+            "text": "Uber"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "s1",
+            "text": "Gmail"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "s1",
+            "text": "Cal"
+          },
+          {
+            "at": "@start",
+            "do": "append",
+            "lane": "s1",
+            "text": "Ask 1",
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "highlight",
+            "lanes": [
+              "s1"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "shuffles",
+            "do": "append",
+            "lane": "s2",
+            "text": "Gmail",
+            "color": "red"
+          },
+          {
+            "at": "shuffles",
+            "do": "append",
+            "lane": "s2",
+            "text": "Uber",
+            "color": "red"
+          },
+          {
+            "at": "start",
+            "do": "append",
+            "lane": "s2",
+            "text": "Cal"
+          },
+          {
+            "at": "start",
+            "do": "read",
+            "lane": "s2",
+            "index": 1
+          },
+          {
+            "at": "miss",
+            "do": "note",
+            "text": "Start changed: cache miss",
+            "color": "red"
+          },
+          {
+            "at": "all",
+            "do": "append",
+            "lane": "s2",
+            "text": "Ask 1",
+            "color": "amber"
+          },
+          {
+            "at": "again",
+            "do": "fail",
+            "lane": "s2"
+          },
+          {
+            "at": "so",
+            "do": "recover",
+            "lane": "s2"
+          },
+          {
+            "at": "same",
+            "do": "highlight",
+            "lanes": [
+              "s1"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "in",
+            "do": "note",
+            "text": "Same order, every time",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}But what if the tools {shuffles}come in a new order? {start}The start changes, {miss}and the cache misses. {all}Five thousand tokens, {again}all over again. {so}So servers should {same}keep their tools {in}in the same order.",
+        "te": "[serious] {but}కానీ tools {shuffles}వేరే order లో వస్తే? {start}మొదలు మారుతుంది, {miss}cache miss. {all}ఐదు వేల tokens {again}మళ్ళీ మొదటి నుంచి. {so}అందుకే servers tools ని {same}ప్రతిసారీ {in}ఒకే order లో ఉంచాలి."
+      }
+    },
+    {
+      "id": "two",
+      "role": "teach",
+      "part": "both",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "model",
+            "you",
+            "watch"
+          ],
+          [
+            "app"
+          ],
+          [
+            "uber",
+            "weather"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 s"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          },
+          {
+            "id": "weather",
+            "kind": "mcp",
+            "label": "Weather MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "model",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "weather",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "now",
+            "do": "show",
+            "ids": [
+              "you",
+              "app"
+            ]
+          },
+          {
+            "at": "weather",
+            "do": "send",
+            "path": [
+              "you",
+              "app"
+            ],
+            "label": "weather?",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "at",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "show",
+            "ids": [
+              "model",
+              "app>model"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "model",
+              "app"
+            ],
+            "label": "2 calls",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "two",
+            "do": "badge",
+            "id": "app",
+            "text": "2 calls",
+            "color": "amber"
+          },
+          {
+            "at": "two",
+            "do": "show",
+            "ids": [
+              "uber",
+              "weather"
+            ]
+          },
+          {
+            "at": "once",
+            "do": "highlight",
+            "ids": [
+              "app>uber",
+              "app>weather"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "book",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          },
+          {
+            "at": "get",
+            "do": "pulse",
+            "ids": [
+              "weather"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{now}Say you also asked: {weather}what's the weather {at}at the airport? {model}The model asks for {two}two tools {once}at once: {book}book ride, {get}and get weather.",
+        "te": "{now}ఇది కూడా అడిగారు అనుకోండి: {weather}airport దగ్గర {at}weather ఎలా ఉంది? {model}Model ఒకేసారి {two}రెండు tools {once}అడుగుతుంది: {book}book ride, {get}get weather."
+      }
+    },
+    {
+      "id": "parallel",
+      "role": "teach",
+      "part": "both",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "model",
+            "you",
+            "watch"
+          ],
+          [
+            "app"
+          ],
+          [
+            "uber",
+            "weather"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 s"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          },
+          {
+            "id": "weather",
+            "kind": "mcp",
+            "label": "Weather MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "model",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "weather",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "app",
+              "uber",
+              "weather"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "2 calls",
+            "color": "amber"
+          },
+          {
+            "at": "they",
+            "do": "pulse",
+            "ids": [
+              "uber",
+              "weather"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "sends",
+            "do": "broadcast",
+            "from": "app",
+            "to": [
+              "uber",
+              "weather"
+            ],
+            "label": "tools/call",
+            "color": "amber"
+          },
+          {
+            "at": "together",
+            "do": "highlight",
+            "ids": [
+              "app>uber",
+              "app>weather"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "each",
+            "do": "note",
+            "text": "Each call: its own id"
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "decimals": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 1
+          },
+          {
+            "at": "one",
+            "do": "note",
+            "text": "One by one: 0.6 s",
+            "color": "red"
+          },
+          {
+            "at": "add",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "wait",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.4,
+            "decimals": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 1,
+            "color": "green"
+          },
+          {
+            "at": "only",
+            "do": "note",
+            "text": "Together: 0.4 s",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{they}They don't need each other. {so}So your app {sends}sends both {together}together, {each}each with its own id. {start}Start the clock. {one}One by one, {add}the times add up. {wait}Together, you wait {only}for the slower one.",
+        "te": "{they}వాటికి ఒకదానితో ఒకటి పని లేదు. {so}అందుకే app {sends}రెండూ {together}ఒకేసారి పంపుతుంది, {each}ఒక్కోటి తన id తో. {start}Clock start చేద్దాం. {one}ఒకటి తర్వాత ఒకటైతే {add}time కూడుతుంది. {wait}ఒకేసారైతే {only}slow దాని కోసమే wait."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "both",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "model",
+            "you",
+            "watch"
+          ],
+          [
+            "app"
+          ],
+          [
+            "uber",
+            "weather"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 s"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          },
+          {
+            "id": "weather",
+            "kind": "mcp",
+            "label": "Weather MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "model",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "weather",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "app",
+              "uber",
+              "weather",
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0.4,
+            "to": 0.4,
+            "decimals": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 1
+          },
+          {
+            "at": "both",
+            "do": "send",
+            "path": [
+              "uber",
+              "app"
+            ],
+            "label": "4 min",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "each",
+            "do": "send",
+            "path": [
+              "weather",
+              "app"
+            ],
+            "label": "sunny",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "each",
+            "do": "badge",
+            "id": "app",
+            "text": ""
+          },
+          {
+            "at": "your",
+            "do": "send",
+            "path": [
+              "app",
+              "you"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "cab",
+            "do": "note",
+            "text": "Uber: 4 minutes away",
+            "color": "green"
+          },
+          {
+            "at": "sunny",
+            "do": "note",
+            "text": "Airport: sunny",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{both}Both answers come back, {each}matched by id. {your}Your AI tells you: [pause] {cab}your Uber arrives in four minutes, {sunny}and it's sunny at the airport.",
+        "te": "{both}రెండు answers వస్తాయి, {each}తమ ids తో match అవుతూ. {your}మీ AI చెబుతుంది: [pause] {cab}Uber నాలుగు నిమిషాల్లో వస్తుంది, {sunny}airport దగ్గర ఎండగా ఉంది."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "list"
+          ],
+          [
+            "app"
+          ],
+          [
+            "model",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "list",
+            "kind": "file",
+            "label": "Tool List",
+            "sub": "50 tools"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "list",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "model",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "get",
+            "do": "highlight",
+            "ids": [
+              "list",
+              "list>app"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "every",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "and",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did your AI {get}get the whole menu {every}every time {and}and stay fast?",
+        "te": "[curious] {so}మరి మీ AI కి {get}మొత్తం menu {every}ప్రతిసారీ వెళ్ళినా, {and}fast గా ఎలా ఉంది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "list"
+          ],
+          [
+            "app"
+          ],
+          [
+            "model",
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "list",
+            "kind": "file",
+            "label": "Tool List",
+            "sub": "50 tools"
+          },
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "app",
+            "both": true
+          },
+          {
+            "from": "list",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "model",
+            "both": true
+          },
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "sent",
+            "do": "clear"
+          },
+          {
+            "at": "sent",
+            "do": "send",
+            "path": [
+              "list",
+              "app",
+              "model"
+            ],
+            "label": "tools + chat",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "every",
+            "do": "note",
+            "text": "Tools ride every message"
+          },
+          {
+            "at": "copy",
+            "do": "pulse",
+            "ids": [
+              "list"
+            ]
+          },
+          {
+            "at": "ttl",
+            "do": "note",
+            "text": "App keeps list: ttlMs"
+          },
+          {
+            "at": "order",
+            "do": "highlight",
+            "ids": [
+              "list>app"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "hit",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "hit",
+            "do": "note",
+            "text": "Same order: cache hit"
+          },
+          {
+            "at": "both",
+            "do": "send",
+            "path": [
+              "app",
+              "uber"
+            ],
+            "label": "tools/call",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "went",
+            "do": "note",
+            "text": "Calls go out together",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {sent}The tools rode along {every}with every message. {copy}Your app kept the list {ttl}for its time to live. {order}Same order, same start: {hit}the prompt cache hit. {both}And separate calls {went}went out together.",
+        "te": "[calm] {sent}Tools ప్రతి message తో {every}వెళ్ళాయి. {copy}App list ని {ttl}time to live దాకా ఉంచుకుంది. {order}ఒకే order, ఒకే మొదలు, {hit}అందుకే prompt cache hit. {both}వేరు వేరు calls {went}ఒకేసారి వెళ్ళాయి."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "sub": "ChatGPT"
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "uber",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "ride",
+            "do": "show",
+            "ids": [
+              "app",
+              "uber"
+            ]
+          },
+          {
+            "at": "ride",
+            "do": "send",
+            "path": [
+              "uber",
+              "app"
+            ],
+            "label": "car coming",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "car",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "where",
+            "do": "dim",
+            "ids": [
+              "app",
+              "app>uber"
+            ]
+          },
+          {
+            "at": "where",
+            "do": "highlight",
+            "ids": [
+              "uber"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "where",
+            "do": "note",
+            "text": "Where did it really run?",
+            "color": "slate"
+          },
+          {
+            "at": "really",
+            "do": "pulse",
+            "ids": [
+              "uber"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {ride}Book ride said: {car}a car is coming. [pause] {where}But where did it {really}really run? [long pause]",
+        "te": "[thoughtful] {ride}Book ride చెప్పింది: {car}car వస్తోంది. [pause] {where}కానీ అది నిజంగా {really}ఎక్కడ run అయింది? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "uber"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "AI App",
+            "hidden": true
+          },
+          {
+            "id": "uber",
+            "kind": "mcp",
+            "label": "Uber MCP",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: where a tool really runs. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలనుందా? [pause] తర్వాతి video చూడండి: tool అసలు ఎక్కడ run అవుతుంది. [warmly] miss అవ్వకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can your AI carry every tool in every message and still be fast? | The cost of an MCP tool list",
+      "description": "Can your AI carry every tool in every message and still be fast? Ask ChatGPT to book an Uber to the airport and count what the model is sent: fifty tool descriptions, about five thousand tokens, with every message. See how the app keeps the tools/list answer for its time to live (ttlMs) instead of asking again, how a server that lists its tools in the same order every time lets the prompt cache hit, and why two tool calls that don't need each other go out together.\n\nOne concept per video, explained with an animated diagram. Next: where a tool really runs.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP tools",
+        "tools/list",
+        "MCP server",
+        "tokens",
+        "prompt caching",
+        "prompt cache",
+        "ttlMs",
+        "parallel tool calls",
+        "AI agents",
+        "ChatGPT",
+        "Claude",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "మీ AI ప్రతి message లో ప్రతి tool ని మోస్తూ fast గా ఉండగలదా? | MCP tool list ఖర్చు",
+      "description": "మీ AI ప్రతి message లో ప్రతి tool ని మోస్తూ కూడా fast గా ఉండగలదా? ChatGPT ని airport కి Uber book చెయ్యమని అడిగి, model కి ఏం వెళ్తుందో లెక్కపెడదాం: యాభై tool descriptions, దాదాపు ఐదు వేల tokens, ప్రతి message తో. App tools/list answer ని దాని time to live (ttlMs) దాకా ఎలా ఉంచుకుంటుందో, server tools ని ప్రతిసారీ ఒకే order లో ఇస్తే prompt cache ఎలా hit అవుతుందో, ఒకదానితో ఒకటి పని లేని రెండు tool calls ఒకేసారి ఎందుకు వెళ్తాయో చూడండి.\n\nఒక్కో video లో ఒక concept, animated diagram తో. తర్వాత: tool నిజంగా ఎక్కడ run అవుతుంది.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP tools",
+        "tools/list",
+        "MCP in Telugu",
+        "MCP Telugu",
+        "MCP server",
+        "tokens",
+        "prompt caching",
+        "ttlMs",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

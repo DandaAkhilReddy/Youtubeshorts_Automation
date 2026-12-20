@@ -1,0 +1,2367 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-resources-hardware",
+  "title": "Where a Resource Lives",
+  "kicker": "MCP",
+  "hook": "Slow disks, off in a blink?",
+  "parts": [
+    {
+      "id": "name",
+      "title": "A name, not a place"
+    },
+    {
+      "id": "flash",
+      "title": "Flash in your laptop"
+    },
+    {
+      "id": "disks",
+      "title": "Disks far away"
+    },
+    {
+      "id": "ram",
+      "title": "Copies in RAM"
+    }
+  ],
+  "terms": [
+    "URI",
+    "SSD",
+    "flash",
+    "data center",
+    "object storage",
+    "hard disk",
+    "RAM",
+    "cache"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop"
+          ],
+          [
+            "dc"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Google"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "megabytes",
+            "do": "show",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "megabytes",
+            "do": "badge",
+            "id": "disks",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "slow",
+            "do": "show",
+            "ids": [
+              "dc",
+              "laptop>dc",
+              "dc>disks"
+            ]
+          },
+          {
+            "at": "spinning",
+            "do": "highlight",
+            "ids": [
+              "disks"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "blink",
+            "do": "send",
+            "path": [
+              "disks",
+              "dc",
+              "laptop"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "badge",
+            "id": "dc",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "dc",
+              "disks",
+              "laptop>dc",
+              "dc>disks"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can twenty {megabytes}megabytes on {slow}slow, {spinning}spinning disks come off {blink}in a blink? {day}Day four of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}Twenty {megabytes}megabytes, {slow}నెమ్మదైన {spinning}తిరిగే disks నుంచి {blink}రెప్పపాటులో రాగలవా? {day}Day four, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "attach",
+      "role": "teach",
+      "part": "name",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "laptop"
+          ],
+          [
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Claude",
+            "sub": "your laptop"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "sub": "on the web"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "laptop",
+            "both": true
+          },
+          {
+            "from": "laptop",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "sales",
+            "do": "badge",
+            "id": "you",
+            "text": "sheet",
+            "color": "amber"
+          },
+          {
+            "at": "drive",
+            "do": "note",
+            "text": "Sales sheet in Drive",
+            "color": "slate"
+          },
+          {
+            "at": "twenty",
+            "do": "badge",
+            "id": "you",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "claude",
+            "do": "show",
+            "ids": [
+              "laptop",
+              "you>laptop"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "send",
+            "path": [
+              "you",
+              "laptop"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "for",
+            "do": "show",
+            "ids": [
+              "server",
+              "laptop>server"
+            ]
+          },
+          {
+            "at": "by",
+            "do": "send",
+            "path": [
+              "laptop",
+              "server"
+            ],
+            "label": "URI",
+            "color": "amber"
+          },
+          {
+            "at": "name",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
+            "at": "like",
+            "do": "note",
+            "text": "URI: a name, an address",
+            "color": "blue"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say your {sales}sales sheet sits in {drive}Google Drive: {twenty}twenty megabytes. {claude}Claude asks the Drive server {for}for it {by}by its URI: {name}its name, {like}like a street address.",
+        "te": "{say}మీ {sales}sales sheet {drive}Google Drive లో ఉంది: {twenty}twenty megabytes. {claude}Claude, Drive server ని {for}దాని కోసం {by}URI తో అడుగుతుంది: {name}దాని పేరు, {like}street address లాగా."
+      }
+    },
+    {
+      "id": "uri",
+      "role": "teach",
+      "part": "name",
+      "visual": {
+        "type": "code",
+        "title": "two kinds of URI",
+        "lines": [
+          "file:///home/you/sales.csv",
+          "",
+          "gdrive:///sales.csv"
+        ],
+        "steps": [
+          {
+            "at": "laptop",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "file",
+            "do": "note",
+            "text": "file:// on your laptop",
+            "color": "slate"
+          },
+          {
+            "at": "drive",
+            "do": "show",
+            "lines": [
+              2,
+              3
+            ]
+          },
+          {
+            "at": "own",
+            "do": "note",
+            "text": "Drive: a kind of its own",
+            "color": "slate"
+          },
+          {
+            "at": "which",
+            "do": "note",
+            "text": "Which file: yes",
+            "color": "green"
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "Which disk: no",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{laptop}A sheet on your laptop gets {file}a file URI. {drive}A Drive sheet gets {own}one of its own. {which}Both say which file. [serious] {never}Neither says which disk.",
+        "te": "{laptop}Laptop లోని sheet కి {file}file URI. {drive}Drive sheet కి {own}దాని సొంత రకం. {which}రెండూ ఏ file అని చెప్తాయి. [serious] {never}ఏ disk అని ఏదీ చెప్పదు."
+      }
+    },
+    {
+      "id": "laptop",
+      "role": "teach",
+      "part": "flash",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "watch",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Files Server",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "ssd",
+            "kind": "storage",
+            "label": "SSD",
+            "sub": "flash chips"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "server",
+            "to": "ssd",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "say",
+            "do": "badge",
+            "id": "app",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "ids": [
+              "server",
+              "app>server"
+            ]
+          },
+          {
+            "at": "reads",
+            "do": "highlight",
+            "ids": [
+              "server"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "from",
+            "do": "show",
+            "ids": [
+              "ssd",
+              "server>ssd"
+            ]
+          },
+          {
+            "at": "ssd",
+            "do": "pulse",
+            "ids": [
+              "ssd"
+            ]
+          },
+          {
+            "at": "solid",
+            "do": "note",
+            "text": "SSD: solid state drive",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So where do the bytes live? {say}Say the sheet sits on your laptop. {a}A files server {reads}reads it {from}from your {ssd}SSD: {solid}a solid state drive.",
+        "te": "[curious] {so}మరి bytes ఎక్కడ ఉంటాయి? {say}Sheet మీ laptop లోనే ఉందనుకోండి. {a}Files server దాన్ని {reads}చదువుతుంది, {from}మీ {ssd}SSD నుంచి: {solid}solid state drive."
+      }
+    },
+    {
+      "id": "flash",
+      "role": "teach",
+      "part": "flash",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "watch",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Files Server",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "ssd",
+            "kind": "storage",
+            "label": "SSD",
+            "sub": "flash chips"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "server",
+            "to": "ssd",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "inside",
+            "do": "set",
+            "id": "ssd",
+            "kind": "cache",
+            "label": "Flash Chips",
+            "sub": "inside the SSD",
+            "color": "blue"
+          },
+          {
+            "at": "flash",
+            "do": "highlight",
+            "ids": [
+              "ssd"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "each",
+            "do": "pulse",
+            "ids": [
+              "ssd"
+            ]
+          },
+          {
+            "at": "traps",
+            "do": "badge",
+            "id": "ssd",
+            "text": "charge",
+            "color": "blue"
+          },
+          {
+            "at": "bits",
+            "do": "badge",
+            "id": "ssd",
+            "text": "0 1",
+            "color": "blue"
+          },
+          {
+            "at": "no",
+            "do": "note",
+            "text": "No moving parts",
+            "color": "slate"
+          },
+          {
+            "at": "power",
+            "do": "note",
+            "text": "Keeps data, power off",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{inside}Inside are {flash}flash chips. {each}Each tiny cell {traps}traps electric charge, {bits}and the charge stands for bits. [calm] {no}No moving parts, {power}and it keeps data with the power off.",
+        "te": "{inside}లోపల {flash}flash chips. {each}ప్రతి చిన్న cell {traps}electric charge ని పట్టి ఉంచుతుంది, {bits}ఆ charge నే bits. [calm] {no}కదిలే భాగాలు లేవు, {power}power పోయినా data ఉంటుంది."
+      }
+    },
+    {
+      "id": "ssdclock",
+      "role": "teach",
+      "part": "flash",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "watch",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Files Server",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "ssd",
+            "kind": "storage",
+            "label": "SSD",
+            "sub": "flash chips"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "server",
+            "to": "ssd",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "ssd",
+            "kind": "storage",
+            "label": "SSD",
+            "sub": "flash chips"
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200,
+            "decimals": 1
+          },
+          {
+            "at": "finding",
+            "do": "send",
+            "path": [
+              "server",
+              "ssd"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "finding",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0.1,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200,
+            "decimals": 1,
+            "color": "amber"
+          },
+          {
+            "at": "tenth",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "all",
+            "do": "pulse",
+            "ids": [
+              "ssd"
+            ]
+          },
+          {
+            "at": "stream",
+            "do": "send",
+            "path": [
+              "ssd",
+              "server",
+              "app"
+            ],
+            "count": 4,
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "stream",
+            "do": "count",
+            "id": "watch",
+            "from": 0.1,
+            "to": 40,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200,
+            "decimals": 1,
+            "color": "green"
+          },
+          {
+            "at": "under",
+            "do": "note",
+            "text": "All 20 MB: under 0.1 s",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{start}Start the clock. {finding}Finding a piece takes about {tenth}a tenth of a millisecond. [excited] {all}All twenty megabytes {stream}stream off {under}in well under a tenth of a second.",
+        "te": "{start}Clock start చేయండి. {finding}ఒక ముక్క వెతకడానికి {tenth}millisecond లో పదో వంతు. [excited] {all}మొత్తం twenty megabytes {stream}రావడానికి {under}second లో పదో వంతు కూడా పట్టదు."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "subscribe",
+      "part": "flash",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ],
+          [
+            "watch",
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude"
+          },
+          {
+            "id": "server",
+            "kind": "server",
+            "label": "Files Server",
+            "sub": "on your laptop"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0.0 ms"
+          },
+          {
+            "id": "ssd",
+            "kind": "storage",
+            "label": "SSD",
+            "sub": "flash chips"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          },
+          {
+            "from": "server",
+            "to": "ssd",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 40,
+            "to": 40,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200,
+            "decimals": 1
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "ssd"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "disks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop"
+          ],
+          [
+            "dc"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "lives",
+            "do": "show",
+            "ids": [
+              "dc",
+              "laptop>dc"
+            ]
+          },
+          {
+            "at": "not",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "send",
+            "path": [
+              "laptop",
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "now",
+            "do": "badge",
+            "id": "dc",
+            "text": "?",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But your sheet {lives}lives in Google Drive, {not}not on your laptop. {so}So where are its bytes {now}now?",
+        "te": "[curious] {but}కానీ మీ sheet {lives}Google Drive లో ఉంది, {not}laptop లో కాదు. {so}మరి దాని bytes {now}ఇప్పుడు ఎక్కడ?"
+      }
+    },
+    {
+      "id": "copies",
+      "role": "teach",
+      "part": "disks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop"
+          ],
+          [
+            "dc"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "in",
+            "do": "badge",
+            "id": "dc",
+            "text": "",
+            "color": "slate"
+          },
+          {
+            "at": "in",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "data",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "many",
+            "do": "show",
+            "ids": [
+              "disks",
+              "dc>disks"
+            ]
+          },
+          {
+            "at": "many",
+            "do": "send",
+            "path": [
+              "dc",
+              "disks"
+            ],
+            "count": 3,
+            "color": "amber"
+          },
+          {
+            "at": "copies",
+            "do": "store",
+            "id": "disks",
+            "text": "sales.csv"
+          },
+          {
+            "at": "on",
+            "do": "store",
+            "id": "disks",
+            "text": "copy"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "loses",
+            "do": "note",
+            "text": "Copies: nothing lost",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{in}In Google's {data}data centers, on {many}many thousands of disks. [calm] {copies}Drive keeps extra copies {on}on other disks, {so}so one broken disk {loses}loses nothing.",
+        "te": "{in}Google {data}data centers లో, {many}వేల కొద్దీ disks మీద. [calm] {copies}Drive వేరే disks మీద {on}అదనపు copies ఉంచుతుంది, {so}ఒక disk పాడైనా {loses}ఏమీ పోదు."
+      }
+    },
+    {
+      "id": "object",
+      "role": "teach",
+      "part": "disks",
+      "visual": {
+        "type": "code",
+        "title": "object storage",
+        "lines": [
+          "object:   photo.jpg",
+          "bucket:   my-bucket",
+          "key:      photo.jpg",
+          "copies:   on other disks"
+        ],
+        "steps": [
+          {
+            "at": "clouds",
+            "do": "note",
+            "text": "Storage you can rent",
+            "color": "slate"
+          },
+          {
+            "at": "object",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "object",
+            "do": "note",
+            "text": "Object storage",
+            "color": "blue"
+          },
+          {
+            "at": "each",
+            "do": "note",
+            "text": "One file, one object",
+            "color": "blue"
+          },
+          {
+            "at": "in",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "found",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "amazon",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "amazon",
+            "do": "note",
+            "text": "Like Amazon S3",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{clouds}Big clouds rent out storage like this. {object}It's called object storage. {each}Each file is one object {in}in a bucket, {found}found by its key. {amazon}Amazon S3 works this way.",
+        "te": "{clouds}పెద్ద clouds ఇలాంటి storage అద్దెకిస్తాయి. {object}పేరు object storage. {each}ప్రతి file ఒక object, {in}ఒక bucket లో, {found}key తో దొరుకుతుంది. {amazon}Amazon S3 ఇలాగే."
+      }
+    },
+    {
+      "id": "hdd",
+      "role": "teach",
+      "part": "disks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop"
+          ],
+          [
+            "dc"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "laptop",
+              "dc",
+              "disks",
+              "laptop>dc",
+              "dc>disks"
+            ]
+          },
+          {
+            "at": "many",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "are",
+            "do": "highlight",
+            "ids": [
+              "disks"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "magnetic",
+            "do": "badge",
+            "id": "disks",
+            "text": "platter",
+            "color": "blue"
+          },
+          {
+            "at": "spinning",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "seven",
+            "do": "badge",
+            "id": "disks",
+            "text": "7200rpm",
+            "color": "blue"
+          },
+          {
+            "at": "a",
+            "do": "note",
+            "text": "A tiny arm reads them",
+            "color": "slate"
+          },
+          {
+            "at": "reads",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{many}Many {are}are hard disks: {magnetic}magnetic platters, {spinning}spinning {seven}seven thousand two hundred times a minute. {a}A tiny arm {reads}reads them as they turn.",
+        "te": "{many}వాటిలో చాలా {are}hard disks: {magnetic}magnetic platters, {spinning}నిమిషానికి {seven}ఏడు వేల రెండు వందల సార్లు తిరుగుతాయి. {a}చిన్న arm {reads}తిరుగుతుంటే చదువుతుంది."
+      }
+    },
+    {
+      "id": "slow",
+      "role": "teach",
+      "part": "disks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dc",
+            "watch"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Google"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dc",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "dc",
+              "disks"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "disks",
+            "text": "7200rpm",
+            "color": "blue"
+          },
+          {
+            "at": "start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "waits",
+            "do": "highlight",
+            "ids": [
+              "disks"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "turn",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "the",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 10,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200,
+            "color": "amber"
+          },
+          {
+            "at": "several",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "hundred",
+            "do": "note",
+            "text": "100x slower than flash",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{start}Start the clock. {the}The arm swings over, {waits}then waits for the platter {turn}to turn: {several}about ten milliseconds. [serious] {hundred}About a hundred times slower than flash.",
+        "te": "{start}Clock start చేయండి. {the}Arm జరిగి, {waits}platter {turn}తిరిగే వరకు ఆగుతుంది: {several}దాదాపు పది milliseconds. [serious] {hundred}Flash కంటే దాదాపు వంద రెట్లు నెమ్మది."
+      }
+    },
+    {
+      "id": "stream",
+      "role": "teach",
+      "part": "disks",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "dc",
+            "watch"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Google"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 ms"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "dc",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 10,
+            "to": 10,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "once",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "streams",
+            "do": "send",
+            "path": [
+              "disks",
+              "dc"
+            ],
+            "count": 4,
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "rate",
+            "do": "badge",
+            "id": "disks",
+            "text": "200 MB/s",
+            "color": "blue"
+          },
+          {
+            "at": "twenty",
+            "do": "badge",
+            "id": "disks",
+            "text": "20 MB",
+            "color": "green"
+          },
+          {
+            "at": "twenty",
+            "do": "count",
+            "id": "watch",
+            "from": 10,
+            "to": 110,
+            "unit": " ms",
+            "where": "sub",
+            "turn": 200,
+            "color": "green"
+          },
+          {
+            "at": "tenth",
+            "do": "note",
+            "text": "About a blink",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how is that a blink? {once}Once the arm is in place, {streams}the disk streams fast, {rate}about two hundred megabytes a second. {twenty}Twenty megabytes, {tenth}in about a tenth of a second.",
+        "te": "[curious] {so}మరి అది రెప్పపాటు ఎలా? {once}Arm సరైన చోటుకి వచ్చాక, {streams}disk వేగంగా చదువుతుంది, {rate}second కి దాదాపు రెండు వందల megabytes. {twenty}Twenty megabytes, {tenth}దాదాపు second లో పదో వంతులో."
+      }
+    },
+    {
+      "id": "ram",
+      "role": "teach",
+      "part": "ram",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop"
+          ],
+          [
+            "ram"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM Cache",
+            "sub": "data center"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "ram",
+            "medium": "fiber"
+          },
+          {
+            "from": "ram",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "and",
+            "do": "show",
+            "ids": [
+              "laptop",
+              "disks"
+            ]
+          },
+          {
+            "at": "and",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "copies",
+            "do": "show",
+            "ids": [
+              "ram",
+              "laptop>ram",
+              "ram>disks"
+            ]
+          },
+          {
+            "at": "storage",
+            "do": "pulse",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "busy",
+            "do": "badge",
+            "id": "ram",
+            "text": "copies",
+            "color": "violet"
+          },
+          {
+            "at": "ram",
+            "do": "highlight",
+            "ids": [
+              "ram"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "memory",
+            "do": "pulse",
+            "ids": [
+              "ram"
+            ]
+          },
+          {
+            "at": "thousand",
+            "do": "note",
+            "text": "1000x faster than flash",
+            "color": "violet"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {and}And the reads that repeat? {copies}Copies. {storage}Storage servers keep {busy}busy data in {ram}RAM, {memory}memory chips {thousand}a thousand times faster than flash.",
+        "te": "[curious] {and}మరి మళ్ళీ వచ్చే reads? {copies}Copies. {storage}Storage servers {busy}ఎక్కువ వాడే data ని {ram}RAM లో ఉంచుతాయి: {memory}memory chips, {thousand}flash కంటే వెయ్యి రెట్లు వేగం."
+      }
+    },
+    {
+      "id": "pagecache",
+      "role": "teach",
+      "part": "ram",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "lram"
+          ],
+          [
+            "ssd"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop",
+            "sub": "Claude app"
+          },
+          {
+            "id": "lram",
+            "kind": "cache",
+            "label": "RAM",
+            "sub": "spare memory"
+          },
+          {
+            "id": "ssd",
+            "kind": "storage",
+            "label": "SSD",
+            "sub": "flash chips"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "lram",
+            "both": true
+          },
+          {
+            "from": "laptop",
+            "to": "ssd",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "your",
+            "do": "show",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "show",
+            "ids": [
+              "ssd",
+              "laptop>ssd"
+            ]
+          },
+          {
+            "at": "a",
+            "do": "send",
+            "path": [
+              "ssd",
+              "laptop"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "stays",
+            "do": "show",
+            "ids": [
+              "lram",
+              "laptop>lram"
+            ]
+          },
+          {
+            "at": "stays",
+            "do": "badge",
+            "id": "lram",
+            "text": "copy",
+            "color": "violet"
+          },
+          {
+            "at": "app",
+            "do": "pulse",
+            "ids": [
+              "lram"
+            ]
+          },
+          {
+            "at": "lives",
+            "do": "badge",
+            "id": "lram",
+            "text": "cache",
+            "color": "violet"
+          },
+          {
+            "at": "cache",
+            "do": "send",
+            "path": [
+              "lram",
+              "laptop"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "cache",
+            "do": "note",
+            "text": "Closest copy is fastest",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{your}Your laptop does it too. {a}A file read from the SSD {stays}stays in spare RAM. {app}And the app's cache {lives}lives in RAM. {cache}A copy kept close is fastest.",
+        "te": "{your}మీ laptop కూడా అంతే. {a}SSD నుంచి చదివిన file {stays}ఖాళీ RAM లో ఉంటుంది. {app}App cache కూడా {lives}RAM లోనే. {cache}దగ్గర copy నే అన్నిటికన్నా వేగం."
+      }
+    },
+    {
+      "id": "compare",
+      "role": "teach",
+      "part": "ram",
+      "visual": {
+        "type": "code",
+        "title": "time to find a piece",
+        "lines": [
+          "RAM          0.0001 ms",
+          "SSD          0.1 ms",
+          "hard disk    10 ms",
+          "web trip     tens of ms"
+        ],
+        "steps": [
+          {
+            "at": "side",
+            "do": "note",
+            "text": "Closer is faster",
+            "color": "slate"
+          },
+          {
+            "at": "ram",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "ssd",
+            "do": "show",
+            "lines": [
+              2
+            ]
+          },
+          {
+            "at": "disk",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "web",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "tens",
+            "do": "note",
+            "text": "The trip costs most",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{side}Side by side: {ram}RAM, a ten-thousandth of a millisecond. {ssd}The SSD, a tenth. {disk}A hard disk, about ten. [thoughtful] {web}The trip across the web, {tens}tens more.",
+        "te": "{side}పక్క పక్కన: {ram}RAM, millisecond లో పది వేలో వంతు. {ssd}SSD, పదో వంతు. {disk}Hard disk, దాదాపు పది. [thoughtful] {web}Web trip, {tens}ఇంకో పదుల milliseconds."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "ram",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop"
+          ],
+          [
+            "ram"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM Cache",
+            "sub": "data center"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "ram",
+            "medium": "fiber"
+          },
+          {
+            "from": "ram",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "laptop",
+              "ram",
+              "disks"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "came",
+            "do": "send",
+            "path": [
+              "disks",
+              "ram"
+            ],
+            "count": 3,
+            "color": "amber"
+          },
+          {
+            "at": "in",
+            "do": "highlight",
+            "ids": [
+              "ram"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "the",
+            "do": "send",
+            "path": [
+              "ram",
+              "laptop"
+            ],
+            "label": "20 MB",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "took",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "your",
+            "do": "highlight",
+            "ids": [
+              "laptop"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "march",
+            "do": "note",
+            "text": "March sold best",
+            "color": "green"
+          },
+          {
+            "at": "march",
+            "do": "stamp",
+            "id": "laptop",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So your sheet {came}came off the disks {in}in a blink. {the}The trip to you {took}took the rest. {your}Your AI tells you: [pause] {march}March sold best.",
+        "te": "{so}అలా మీ sheet {came}disks నుంచి {in}రెప్పపాటులో వచ్చింది. {the}మీ దాకా trip {took}మిగతా time తీసుకుంది. {your}మీ AI చెప్తుంది: [pause] {march}March లోనే ఎక్కువ అమ్మకాలు."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop"
+          ],
+          [
+            "dc"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Google"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "dc",
+              "laptop>dc",
+              "dc>disks"
+            ]
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "disks",
+            "text": "20 MB",
+            "color": "amber"
+          },
+          {
+            "at": "slow",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "spinning",
+            "do": "highlight",
+            "ids": [
+              "disks"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "blink",
+            "do": "send",
+            "path": [
+              "disks",
+              "dc",
+              "laptop"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did twenty megabytes on {slow}slow, {spinning}spinning disks {blink}come off in a blink?",
+        "te": "[curious] {so}మరి twenty megabytes, {slow}నెమ్మదైన {spinning}తిరిగే disks నుంచి {blink}రెప్పపాటులో ఎలా వచ్చాయి?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "laptop",
+            "ssd"
+          ],
+          [
+            "ram"
+          ],
+          [
+            "disks"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "laptop",
+            "kind": "client",
+            "label": "Laptop"
+          },
+          {
+            "id": "ssd",
+            "kind": "storage",
+            "label": "SSD"
+          },
+          {
+            "id": "ram",
+            "kind": "cache",
+            "label": "RAM Cache"
+          },
+          {
+            "id": "disks",
+            "kind": "database",
+            "label": "Hard Disks"
+          }
+        ],
+        "edges": [
+          {
+            "from": "laptop",
+            "to": "ssd",
+            "both": true
+          },
+          {
+            "from": "laptop",
+            "to": "ram",
+            "medium": "fiber"
+          },
+          {
+            "from": "ram",
+            "to": "disks",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "name",
+            "do": "clear"
+          },
+          {
+            "at": "name",
+            "do": "pulse",
+            "ids": [
+              "laptop"
+            ]
+          },
+          {
+            "at": "name",
+            "do": "note",
+            "text": "A URI is only a name",
+            "color": "green"
+          },
+          {
+            "at": "laptop",
+            "do": "pulse",
+            "ids": [
+              "ssd"
+            ]
+          },
+          {
+            "at": "flash",
+            "do": "highlight",
+            "ids": [
+              "ssd"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "flash",
+            "do": "note",
+            "text": "Laptop: bytes in flash",
+            "color": "green"
+          },
+          {
+            "at": "drive",
+            "do": "pulse",
+            "ids": [
+              "disks"
+            ]
+          },
+          {
+            "at": "disks",
+            "do": "note",
+            "text": "Drive: disks, with copies",
+            "color": "green"
+          },
+          {
+            "at": "stream",
+            "do": "send",
+            "path": [
+              "disks",
+              "ram",
+              "laptop"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "ram",
+            "do": "highlight",
+            "ids": [
+              "ram"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "ram",
+            "do": "note",
+            "text": "RAM copies: fastest",
+            "color": "green"
+          },
+          {
+            "at": "answer",
+            "do": "stamp",
+            "id": "laptop",
+            "stamp": "ok"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {name}A URI is only a name. {laptop}On your laptop, {flash}the bytes sit in flash. {drive}In Drive, {disks}on spinning disks, with copies. {stream}Once the arm is in place, they stream fast. {ram}Copies in RAM {answer}answer the rest.",
+        "te": "[calm] {name}URI ఒక పేరు మాత్రమే. {laptop}Laptop లో, {flash}bytes flash లో. {drive}Drive లో, {disks}తిరిగే disks మీద, copies తో. {stream}Arm సరైన చోటుకి వచ్చాక వేగంగా వస్తాయి. {ram}RAM copies {answer}మిగతావి చూసుకుంటాయి."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude"
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "Drive MCP"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "every",
+            "do": "show",
+            "ids": [
+              "app",
+              "server"
+            ]
+          },
+          {
+            "at": "came",
+            "do": "send",
+            "path": [
+              "server",
+              "app"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "tools",
+            "do": "badge",
+            "id": "server",
+            "text": "tools",
+            "color": "slate"
+          },
+          {
+            "at": "but",
+            "do": "note",
+            "text": "What if a call fails?",
+            "color": "slate"
+          },
+          {
+            "at": "fails",
+            "do": "send",
+            "path": [
+              "app",
+              "server"
+            ],
+            "color": "red",
+            "outcome": "fail"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {every}The sheet {came}came back. [pause] {but}But Claude calls {tools}tools too. What if a call {fails}fails? [long pause]",
+        "te": "[thoughtful] {every}మీ sheet {came}వచ్చేసింది. [pause] {but}కానీ Claude {tools}tools నీ వాడుతుంది. Call {fails}fail అయితే? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "server"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "client",
+            "label": "Claude",
+            "hidden": true
+          },
+          {
+            "id": "server",
+            "kind": "mcp",
+            "label": "Drive MCP",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "server",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "server",
+            "stamp": "fail"
+          },
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: when a tool call fails. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: tool call fail అయితే. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Can 20 MB on slow, spinning disks come off in a blink? | Where a resource lives in 3 minutes",
+      "description": "Can twenty megabytes on slow, spinning disks come off in a blink? Attach your sales sheet from Google Drive to Claude, and follow its bytes to where they live. An MCP resource is named by a URI, which says which file but never which disk. On your laptop, the bytes sit in flash chips on an SSD: about a tenth of a millisecond to find a piece, and all twenty megabytes in well under a tenth of a second. In Google Drive, they sit in Google's data centers on many thousands of disks, with extra copies, much as object storage such as Amazon S3 keeps each file as an object in a bucket, found by its key. Many of those disks are hard disks spinning 7,200 times a minute: about ten milliseconds to find a piece, then about a tenth of a second for twenty megabytes. Copies in RAM, a cache in front of the disks and on your laptop, answer the reads that repeat.\n\nOne concept a day, explained with an animated whiteboard.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP resources",
+        "MCP explained",
+        "SSD",
+        "flash memory",
+        "hard disk",
+        "object storage",
+        "RAM",
+        "cache",
+        "Google Drive",
+        "AI agents",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "నెమ్మదైన disks మీద 20 MB రెప్పపాటులో వస్తుందా? | Resource ఎక్కడ ఉంటుంది",
+      "description": "నెమ్మదైన, తిరిగే disks మీద ఉన్న twenty megabytes రెప్పపాటులో బయటికి రాగలవా? Google Drive లోని మీ sales sheet ని Claude కి attach చేసి, దాని bytes అసలు ఎక్కడ ఉంటాయో follow చేద్దాం. MCP resource కి ఒక URI పేరు ఉంటుంది: ఏ file అని చెప్తుంది కానీ ఏ disk అని చెప్పదు. మీ laptop లో bytes SSD లోని flash chips లో ఉంటాయి: ఒక ముక్క వెతకడానికి millisecond లో పదో వంతు, మొత్తం twenty megabytes కి second లో పదో వంతు కూడా పట్టదు. Google Drive లో అవి Google data centers లోని వేల కొద్దీ disks మీద అదనపు copies తో ఉంటాయి, Amazon S3 లాంటి object storage ప్రతి file ని bucket లో key తో దొరికే object గా ఉంచినట్టే. ఆ disks లో చాలా hard disks, నిమిషానికి 7,200 సార్లు తిరుగుతాయి: ఒక ముక్క వెతకడానికి దాదాపు పది milliseconds, తర్వాత twenty megabytes కి దాదాపు second లో పదో వంతు. Disks ముందు, మీ laptop లో కూడా, RAM లోని copies, అంటే cache, మళ్ళీ వచ్చే reads కి జవాబిస్తాయి.\n\nరోజుకి ఒక concept, animated whiteboard తో.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "MCP resources",
+        "SSD",
+        "flash memory",
+        "hard disk",
+        "object storage",
+        "RAM",
+        "cache Telugu",
+        "Google Drive",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}
