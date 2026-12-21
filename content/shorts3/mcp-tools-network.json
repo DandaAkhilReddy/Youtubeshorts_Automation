@@ -1082,7 +1082,7 @@
         ]
       },
       "narration": {
-        "en": "{but}But what if Uber {adds}adds a tool? {listen}If your app is listening, {says}the server says the list changed. {old}The old copy {thrown}is thrown away, {new}and a new one fetched.",
+        "en": "{but}But what if Uber {adds}adds a tool? {listen}If your app is listening, {says}the server says the list changed. {old}The old copy, even with minutes left, {thrown}is thrown away, {new}and a new one fetched.",
         "te": "{but}కానీ Uber కొత్త tool {adds}add చేస్తే? {listen}App వింటూ ఉంటే, {says}list మారిందని server చెబుతుంది. {old}పాత copy {thrown}పోతుంది, {new}కొత్తది వస్తుంది."
       }
     },
@@ -1241,7 +1241,7 @@
         ]
       },
       "narration": {
-        "en": "{but}But the model still gets {tokens}five thousand tokens {every}every message. [curious] {so}So how does it {stay}stay fast? {start}The tools sit {sits}at the start of the prompt, {of}the text it's sent.",
+        "en": "{but}But the model still gets {tokens}five thousand tokens {every}every message, and that takes time. [curious] {so}So how does it {stay}stay fast? {start}The tools sit {sits}at the start of the prompt, {of}the text it's sent.",
         "te": "{but}కానీ model కి ఇంకా {tokens}ఐదు వేల tokens {every}ప్రతి message లో. [curious] {so}మరి అది {stay}fast గా ఎలా? {start}Tools prompt {sits}మొదట్లో ఉంటాయి, {of}model కి పంపే text లో."
       }
     },
@@ -1430,7 +1430,7 @@
         ]
       },
       "narration": {
-        "en": "{ai}AI providers do the same. {first}Your first message: {tools}the tools, {then}then your words. {next}The next one {starts}starts exactly the same. {keep}The provider {saves}keeps the work {on}it did on that start: {that}a prompt cache.",
+        "en": "{ai}AI providers do the same. {first}Your first message: {tools}the tools, {then}then your words. {next}The next one repeats all of that, so it {starts}starts exactly the same. {keep}The provider {saves}keeps the work {on}it did on that start: {that}a prompt cache.",
         "te": "{ai}AI providers కూడా అంతే. {first}మొదటి message: {tools}ముందు tools, {then}తర్వాత మీ మాటలు. {next}తర్వాతిది {starts}అచ్చం అలాగే మొదలవుతుంది. {keep}Provider {saves}ఆ మొదలు {on}మీద చేసిన పని దాచుకుంటుంది: {that}prompt cache."
       }
     },
@@ -1678,7 +1678,7 @@
         ]
       },
       "narration": {
-        "en": "[serious] {but}But what if the tools {shuffles}come in a new order? {start}The start changes, {miss}and the cache misses. {all}Five thousand tokens, {again}all over again. {so}So servers should {same}keep their tools {in}in the same order.",
+        "en": "[serious] {but}But what if the tools {shuffles}come in a new order? {start}The start changes, the tools don't, {miss}and the cache misses. {all}Five thousand tokens, {again}all over again, slower and at full price. {so}So servers should {same}keep their tools {in}in the same order.",
         "te": "[serious] {but}కానీ tools {shuffles}వేరే order లో వస్తే? {start}మొదలు మారుతుంది, {miss}cache miss. {all}ఐదు వేల tokens {again}మళ్ళీ మొదటి నుంచి. {so}అందుకే servers tools ని {same}ప్రతిసారీ {in}ఒకే order లో ఉంచాలి."
       }
     },
@@ -2042,7 +2042,7 @@
         ]
       },
       "narration": {
-        "en": "{they}They don't need each other. {so}So your app {sends}sends both {together}together, {each}each with its own id. {start}Start the clock. {one}One by one, {add}the times add up. {wait}Together, you wait {only}for the slower one.",
+        "en": "{they}They don't need each other. {so}So your app {sends}sends both {together}together, {each}each with its own id. {start}Start the clock. {one}One by one, zero point six seconds: {add}the times add up. {wait}Together, zero point four: you wait {only}for the slower one.",
         "te": "{they}వాటికి ఒకదానితో ఒకటి పని లేదు. {so}అందుకే app {sends}రెండూ {together}ఒకేసారి పంపుతుంది, {each}ఒక్కోటి తన id తో. {start}Clock start చేద్దాం. {one}ఒకటి తర్వాత ఒకటైతే {add}time కూడుతుంది. {wait}ఒకేసారైతే {only}slow దాని కోసమే wait."
       }
     },
@@ -2206,7 +2206,7 @@
         ]
       },
       "narration": {
-        "en": "{both}Both answers come back, {each}matched by id. {your}Your AI tells you: [pause] {cab}your Uber arrives in four minutes, {sunny}and it's sunny at the airport.",
+        "en": "{both}Both answers come back, in any order, {each}matched by id. {your}Your AI tells you: [pause] {cab}your Uber arrives in four minutes, {sunny}and it's sunny at the airport.",
         "te": "{both}రెండు answers వస్తాయి, {each}తమ ids తో match అవుతూ. {your}మీ AI చెబుతుంది: [pause] {cab}Uber నాలుగు నిమిషాల్లో వస్తుంది, {sunny}airport దగ్గర ఎండగా ఉంది."
       }
     },

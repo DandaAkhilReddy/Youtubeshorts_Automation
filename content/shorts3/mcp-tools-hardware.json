@@ -942,7 +942,7 @@
         ]
       },
       "narration": {
-        "en": "[curious] {so}So where does your ride {live}live? In a {database}database, {record}the company's record of every trip. The server {writes}writes a new row: {ride}home to airport, {waiting}waiting for a driver.",
+        "en": "[curious] {so}So where does your ride {live}live? Not in the AI. In a {database}database, {record}the company's record of every trip. The server {writes}writes a new row: {ride}home to airport, {waiting}waiting for a driver.",
         "te": "[curious] {so}మరి మీ ride {live}ఎక్కడ ఉంటుంది? ఒక {database}database లో, {record}ప్రతి trip రాసుకునే record. Server {writes}కొత్త row రాస్తుంది: {ride}home నుంచి airport, {waiting}driver కోసం waiting."
       }
     },
@@ -1530,7 +1530,7 @@
         ]
       },
       "narration": {
-        "en": "{every}Every driver's phone has a {gps}GPS chip. {it}It listens to {satellites}satellites {about}about twenty thousand kilometers up, {each}each sending the exact time.",
+        "en": "{every}Every driver's phone has a {gps}GPS chip. It sends nothing. {it}It listens to {satellites}satellites {about}about twenty thousand kilometers up, {each}each sending the exact time.",
         "te": "{every}ప్రతి driver phone లో ఒక {gps}GPS chip. {it}అది {satellites}satellites మాట వింటుంది, {about}ఇరవై వేల kilometers పైన, {each}ప్రతిదీ exact time పంపుతుంది."
       }
     },
@@ -1659,7 +1659,7 @@
         ]
       },
       "narration": {
-        "en": "{the}The chip times {how}how long each signal took: {about}about seventy milliseconds. {with}With four or more, {it}it works out {where}where the phone is, {within}to within a few meters.",
+        "en": "{the}The chip times {how}how long each signal took, at light speed: {about}about seventy milliseconds. {with}With four or more, {it}it works out {where}where the phone is, {within}to within a few meters.",
         "te": "{the}ప్రతి signal కి {how}ఎంత time పట్టిందో chip కొలుస్తుంది: {about}దాదాపు seventy milliseconds. {with}నాలుగు లేదా ఎక్కువ signals తో, {it}అది {where}phone ఎక్కడుందో {within}కొన్ని meters లోపల చెప్తుంది."
       }
     },
@@ -1786,7 +1786,7 @@
         ]
       },
       "narration": {
-        "en": "{every}Every few seconds, the driver's phone {sends}sends its spot {by}by radio to a {tower}cell tower. {then}Then it goes down fiber {fiber}to the ride server.",
+        "en": "So far, only the phone knows that. {every}Every few seconds, the driver's phone {sends}sends its spot {by}by radio to a {tower}cell tower. {then}Then it goes down fiber {fiber}to the ride server, as pulses of light.",
         "te": "{every}కొన్ని seconds కి ఒకసారి, driver phone {sends}location ని {by}radio తో {tower}cell tower కి పంపుతుంది. {then}తర్వాత fiber లో {fiber}ride server కి."
       }
     },
@@ -1908,7 +1908,7 @@
         ]
       },
       "narration": {
-        "en": "{the}The server keeps nearby drivers {in}in RAM. {and}Its CPU {picks}picks the closest one: {ravi}Ravi, {two}two kilometers away.",
+        "en": "{the}The server keeps nearby drivers {in}in RAM. So finding them is fast. {and}Its CPU {picks}picks the closest one: {ravi}Ravi, {two}two kilometers away.",
         "te": "{the}Server దగ్గర్లోని drivers ని {in}RAM లో ఉంచుతుంది. {and}CPU {picks}దగ్గరి driver ని ఎంచుకుంటుంది: {ravi}Ravi, {two}రెండు kilometers దూరం."
       }
     },
@@ -2060,7 +2060,7 @@
         ]
       },
       "narration": {
-        "en": "{it}It sends Ravi the ride {through}through the tower, and his phone {buzzes}buzzes. [excited] He taps {accept}accept! {the}The server answers the tool call, {claude}and Claude tells you: [pause] {ravi}Ravi is four minutes away.",
+        "en": "{it}It sends Ravi the ride {through}through the tower, and his phone {buzzes}buzzes. [excited] He taps {accept}accept! Now your ride has a driver. {the}The server answers the tool call, {claude}and Claude tells you: [pause] {ravi}Ravi is four minutes away.",
         "te": "{it}Server {through}tower ద్వారా Ravi కి ride పంపుతుంది, {buzzes}phone buzz అవుతుంది. [excited] అతను {accept}accept నొక్కాడు! {the}Tool call కి answer వస్తుంది, {claude}Claude చెప్తుంది: [pause] {ravi}Ravi నాలుగు నిమిషాల్లో వస్తాడు."
       }
     },
