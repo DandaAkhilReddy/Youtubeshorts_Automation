@@ -1,5 +1,5 @@
 {
-  "about": "Every take of a 3-minute Short voiced from the template on (days 1 to 4), as its run's out/<topic>/<language>/short3/report.json had it on 21 December 2026: the narration the take says (spokenSha256), its spoken characters and scenes, the length the estimate gives it before a take exists (src/core/timing.ts, lead-in and tail included) at the voice's pace and tempos below, and the frames the video was held to (30 a second), which is the length it plays. The first 23, twelve English and eleven Telugu, were measured first, and the budget was calibrated from them: each is of a narration written before that. The last four, whose \"budget\" is \"calibrated\", were recorded later that day: the second takes of the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos 1 and 2), each lengthened into the calibrated budget and recorded again in the same voice at the same pace and tempos. The first takes of those four stay, as measurements of the narrations they were recorded from, which content/shorts3 no longer says. SHORT3_RULES.takes in src/core/validate.ts is the spread of frames / 30 / estimatedSeconds over all of them, per language: 16 English takes and 11 Telugu.",
+  "about": "Every take of a 3-minute Short voiced from the template on (days 1 to 4), as its run's out/<topic>/<language>/short3/report.json had it on 21 December 2026: the narration the take says (spokenSha256), its spoken characters and scenes, the length the estimate gives it before a take exists (src/core/timing.ts, lead-in and tail included) at the voice's pace and tempos below, and the frames the video was held to (30 a second), which is the length it plays. The first 24, twelve English and twelve Telugu, are the first takes of the twelve videos of those days, each of a narration written before the budget was calibrated. 23 of them were measured first, and the budget was calibrated from them; the Telugu take of mcp-resources-hardware (Day 4's video 3) was recorded before that measurement but left out of it, and added on review later that day: it played 1.018 of its estimate, inside the spread of the other eleven Telugu takes, so it moved neither end of the spread, nor the budget. The last four, whose \"budget\" is \"calibrated\", were recorded later that day: the second takes of the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos 1 and 2), each lengthened into the calibrated budget and recorded again in the same voice at the same pace and tempos. The first takes of those four stay, as measurements of the narrations they were recorded from, which content/shorts3 no longer says. SHORT3_RULES.takes in src/core/validate.ts is the spread of frames / 30 / estimatedSeconds over all of them, per language: 16 English takes and 12 Telugu. A video of those days recorded again and handed over gets its row here too: tests/core/short3-takes.test.ts holds the rows to the narration content/manual-posts.json says each was last handed over with.",
   "voices": {
     "en": {
       "pace": 0.98,
@@ -94,6 +94,15 @@
       "scenes": 21,
       "estimatedSeconds": 168.67,
       "frames": 4999
+    },
+    {
+      "topic": "mcp-resources-hardware",
+      "language": "te",
+      "spokenSha256": "9144ef6b81064c05e92435cff830cd6c97029783dea799e5667df13b5f194ce5",
+      "spokenCharacters": 2445,
+      "scenes": 21,
+      "estimatedSeconds": 173.01,
+      "frames": 5283
     },
     {
       "topic": "mcp-resources-network",
