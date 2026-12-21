@@ -683,7 +683,7 @@
         ]
       },
       "narration": {
-        "en": "[serious] {back}Back come {twelve}twelve files with plan in their names. {which}Which one is the Goa trip? {again}So it asks again. {round}Two round trips, {guess}and still a guess.",
+        "en": "[serious] {back}Back come {twelve}twelve files with plan in their names. {which}Which one is the Goa trip? {again}So it asks again. {round}Two round trips, while you wait, {guess}and still a guess.",
         "te": "[serious] {back}వస్తాయి {twelve}పేరులో plan ఉన్న twelve files. {which}వీటిలో Goa ది ఏది? {again}మళ్ళీ అడుగుతుంది. {round}రెండు round trips, {guess}అయినా guess యే."
       }
     },
@@ -1006,7 +1006,7 @@
         ]
       },
       "narration": {
-        "en": "{same}Your app can do the same. {plus}You tap the plus, {pick}pick Goa trip from your Drive. {reads}Your app reads the file {itself}itself. [pause] {never}The model never asked.",
+        "en": "{same}Your app can do the same. {plus}You tap the plus, {pick}pick Goa trip from your Drive. {reads}Your app reads the file {itself}itself, in one round trip. [pause] {never}The model never asked.",
         "te": "{same}మీ app కూడా అదే చేయొచ్చు. {plus}మీరు plus నొక్కి, {pick}Drive నుంచి Goa trip pick చేస్తారు. {reads}App ఆ file ని {itself}తనే చదువుతుంది. [pause] {never}Model అసలు అడగనే లేదు."
       }
     },
@@ -1343,7 +1343,7 @@
         ]
       },
       "narration": {
-        "en": "{asks}Your app asks the server: {method}resources slash read, {uri}with that URI. {back}Back come the contents: {text}the text of your plan. The app hands it {model}to the model.",
+        "en": "{asks}Your app asks the server: {method}resources slash read, {uri}with that URI. It names one exact file. {back}Back come the contents: {text}the text of your plan. The app hands it {model}to the model.",
         "te": "{asks}App server ని అడుగుతుంది: {method}resources slash read, {uri}ఆ URI తో. {back}Contents వస్తాయి: {text}మీ plan text. App దాన్ని {model}model కి ఇస్తుంది."
       }
     },
@@ -1750,7 +1750,7 @@
         ]
       },
       "narration": {
-        "en": "{pick}You pick summarize. {get}Your app sends prompts slash get, {name}with its name {arg}and your file. {msgs}Back come messages, {ready}ready for the model: {lines}sum up this plan in five lines.",
+        "en": "{pick}You pick summarize. {get}Your app sends prompts slash get, {name}with its name {arg}and your file. The server fills in the rest. {msgs}Back come messages, {ready}ready for the model: {lines}sum up this plan in five lines.",
         "te": "{pick}మీరు summarize pick చేస్తారు. {get}App పంపుతుంది prompts slash get, {name}పేరు, {arg}మీ file తో. {msgs}Messages వస్తాయి, {ready}model కి ready గా: {lines}ఈ plan ని five lines లో చెప్పు."
       }
     },
@@ -2088,7 +2088,7 @@
         ]
       },
       "narration": {
-        "en": "[excited] {now}Now you type: {mail}mail the summary to Ravi. {menu}No menu this time. {list}The model reads the tool list {picks}and picks one: {send}send email.",
+        "en": "[excited] {now}Now you type: {mail}mail the summary to Ravi. {menu}No menu this time. Just plain words. {list}The model reads the tool list {picks}and picks one: {send}send email. It writes the details too.",
         "te": "[excited] {now}ఇప్పుడు type చేయండి: {mail}summary ని Ravi కి mail చెయ్. {menu}ఈసారి menu లేదు. {list}Model tool list చదివి, {picks}ఒకటి pick చేస్తుంది: {send}send email."
       }
     },
@@ -2157,7 +2157,7 @@
         ]
       },
       "narration": {
-        "en": "{app}Your app sends tools slash call: {name}send email, {to}to Ravi, {subject}subject Goa trip. [serious] {check}But first, it should check with you. {yes}You tap yes.",
+        "en": "{app}Your app sends tools slash call: {name}send email, {to}to Ravi, {subject}subject Goa trip. [serious] {check}But first, it should check with you. {yes}You tap yes. Only then does it go out.",
         "te": "{app}App పంపుతుంది tools slash call: {name}send email, {to}Ravi కి, {subject}subject Goa trip. [serious] {check}కానీ ముందు మిమ్మల్ని అడగాలి. {yes}మీరు yes నొక్కుతారు."
       }
     },

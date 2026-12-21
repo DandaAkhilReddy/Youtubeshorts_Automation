@@ -804,7 +804,7 @@
         ]
       },
       "narration": {
-        "en": "{so}So the server sends {page}one page, {say}say fifty files, {and}and a cursor: {bookmark}a bookmark. {back}The app sends it back {next}for the next page, {until}until it finds your sheet.",
+        "en": "{so}So the server sends {page}one page, {say}say fifty files, {and}and a cursor: {bookmark}a bookmark. {back}The app sends it back, untouched, {next}for the next page, {until}until it finds your sheet.",
         "te": "{so}అందుకే server {page}ఒక page పంపుతుంది, {say}ఓ fifty files, {and}ఒక cursor తో, {bookmark}bookmark లాగా. {back}App దాన్ని తిరిగిస్తుంది {next}next page కోసం, {until}sheet దొరికే దాకా."
       }
     },
@@ -1190,7 +1190,7 @@
         ]
       },
       "narration": {
-        "en": "{back}Back comes one answer {whole}with the whole file: {uri}its URI, {type}its type, {text}and the text itself. {no}No pages here. {all}It's all in one reply.",
+        "en": "{back}Back comes one answer {whole}with the whole file: {uri}its URI, {type}its type, {text}and the text itself. {no}No pages here. Only lists have pages. {all}It's all in one reply.",
         "te": "{back}ఒకే answer వస్తుంది, {whole}మొత్తం file తో: {uri}దాని URI, {type}దాని type, {text}అసలు text. {no}ఇక్కడ pages లేవు. {all}అంతా ఒకే reply లో."
       }
     },
@@ -1520,7 +1520,7 @@
         ]
       },
       "narration": {
-        "en": "[curious] {now}Now ask a second question: {week}and which week? {without}Without a copy, {reads}the app reads it all {again}again. {two}Two more seconds, {same}same bytes.",
+        "en": "[curious] {now}Now ask a second question: {week}and which week? {without}Without a copy, {reads}the app reads it all {again}again. {two}Two more seconds, {same}same bytes, for every question.",
         "te": "[curious] {now}ఇప్పుడు రెండో ప్రశ్న: {week}మరి ఏ week? {without}Copy లేకపోతే {reads}app మొత్తం {again}మళ్ళీ చదువుతుంది. {two}ఇంకో రెండు seconds, {same}అవే bytes కి."
       }
     },
@@ -1750,7 +1750,7 @@
         ]
       },
       "narration": {
-        "en": "{keeps}It keeps the file {memory}in memory: {cache}a cache. {second}Your second question {reads}reads that copy. [excited] {clock}The clock {barely}barely moves, {zero}and no bytes cross the network.",
+        "en": "{keeps}It keeps the file {memory}in memory: {cache}a cache. {second}Your second question {reads}reads that copy. [excited] {clock}The clock {barely}barely moves, about a millisecond, {zero}and no bytes cross the network.",
         "te": "{keeps}App file ని {memory}memory లో ఉంచుతుంది: {cache}ఒక cache. {second}రెండో ప్రశ్న {reads}ఆ copy నే చదువుతుంది. [excited] {clock}Clock {barely}దాదాపు కదలదు, {zero}network మీద ఒక్క byte పోదు."
       }
     },
@@ -2024,7 +2024,7 @@
         ]
       },
       "narration": {
-        "en": "[curious] {so}So how does the app {hear}hear about it? {if}If the server offers it, {opens}the app subscribes after the read. {listen}Subscriptions slash listen, {uri}with the file's URI.",
+        "en": "[curious] {so}So how does the app {hear}hear about it? It asks to be told. {if}If the server offers it, {opens}the app subscribes after the read. {listen}Subscriptions slash listen, {uri}with the file's URI.",
         "te": "[curious] {so}మరి app కి {hear}ఇది ఎలా తెలుస్తుంది? {if}Server support చేస్తే, {opens}చదివిన వెంటనే app subscribe అవుతుంది: {listen}subscriptions slash listen, {uri}file URI తో."
       }
     },
@@ -2192,7 +2192,7 @@
         ]
       },
       "narration": {
-        "en": "{ack}The server says got it, {open}and the stream stays open. {when}When today's sales land, {sends}a tiny notification {comes}comes down: {updated}resource updated, {just}just the URI.",
+        "en": "{ack}The server says got it, {open}and the stream stays open. {when}When today's sales land, {sends}a tiny notification {comes}comes down: {updated}resource updated, {just}just the URI. Not the file.",
         "te": "{ack}Server got it అంటుంది, {open}stream తెరిచే ఉంటుంది. {when}Teammate ఈ రోజు sales కలపగానే {sends}ఒక చిన్న notification {comes}వస్తుంది: {updated}resource updated, {just}URI మాత్రమే."
       }
     },
@@ -2365,7 +2365,7 @@
         ]
       },
       "narration": {
-        "en": "{stale}The copy is stale {at}at once. {reads}The app reads the file again, {only}only because it changed. {your}Your AI tells you: [pause] {march}March sold best, {today}even with today's sales.",
+        "en": "{stale}The copy is stale {at}at once, with minutes still left. {reads}The app reads the file again, {only}only because it changed. {your}Your AI tells you: [pause] {march}March sold best, {today}even with today's sales.",
         "te": "{stale}Copy {at}వెంటనే stale. {reads}App file ని మళ్ళీ చదువుతుంది, {only}మారింది కాబట్టే. {your}మీ AI చెబుతుంది: [pause] {march}March లోనే ఎక్కువ sales, {today}ఈ రోజు sales తో కూడా."
       }
     },
@@ -2652,7 +2652,7 @@
         ]
       },
       "narration": {
-        "en": "[calm] {pages}It found the file {cursor}page by page. {read}It read it once, {copy}and kept a copy {ttl}for its time to live. {sub}A subscription {changed}said when it changed. {fresh}Only then did it read again.",
+        "en": "[calm] {pages}It found the file {cursor}page by page, following the cursor. {read}It read it once, {copy}and kept a copy {ttl}for its time to live. {sub}A subscription {changed}said when it changed. {fresh}Only then did it read again.",
         "te": "[calm] {pages}File ని page by page, {cursor}cursor తో వెతికింది. {read}ఒక్కసారే చదివి, {copy}copy ఉంచుకుంది, {ttl}time to live అంతా. {sub}మారగానే {changed}subscription చెప్పింది. {fresh}అప్పుడే మళ్ళీ చదివింది."
       }
     },
