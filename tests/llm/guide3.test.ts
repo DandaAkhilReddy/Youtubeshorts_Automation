@@ -73,17 +73,18 @@ describe('short3Guide', () => {
     const {maxPlayedSeconds, minOutroSeconds, still} = SHORT3_RULES;
     // The budget of the channel's voice, played at its tempo and its ending at the ending's.
     const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
-    // At the pace measured on 20 December 2026 (0.98) and by how the voice's takes played (21 December), for videos that
-    // play 2:45 to 2:57 (tests/core/short3-takes.test.ts).
-    expect(narrationChars).toEqual({min: 2675, max: 2710});
+    // At the pace measured on 20 December 2026 (0.98) and by how the voice's takes played (21 December, all sixteen: the
+    // four second takes of that day put the floor 5 characters higher), for videos that play 2:45 to 2:57
+    // (tests/core/short3-takes.test.ts).
+    expect(narrationChars).toEqual({min: 2680, max: 2710});
     expect(guide).toContain(`| ${narrationChars.min} to ${narrationChars.max} for 21 scenes; about 6 fewer for each scene more, and more for each scene fewer |`);
     expect(guide).toContain(
-      "For a video of 21 scenes, as video 1 remade has, it is 2,675 to 2,710 for the channel's voice, played at 1.05 with its ending at 1 (and 2,390 to 2,540 for it played as recorded, a voice none of whose takes are measured, held to 2:45 to 2:55 as estimated), each end rounded inwards to 5: a narrow budget, since the takes spread over most of the window.",
+      "For a video of 21 scenes, as video 1 remade has, it is 2,680 to 2,710 for the channel's voice, played at 1.05 with its ending at 1 (and 2,390 to 2,540 for it played as recorded, a voice none of whose takes are measured, held to 2:45 to 2:55 as estimated), each end rounded inwards to 5: a narrow budget, since the takes spread over most of the window.",
     );
     // Each storyboard is held to the budget of its own scenes, which the guide says, with the two ends of the schema.
-    expect(guide).toContain('for the channel\'s voice, 2,745 to 2,785 for 8 scenes, the fewest, and 2,635 to 2,670 for 28, the most. `validate` holds each storyboard to the budget of its own scenes');
-    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 8)).toEqual({min: 2745, max: 2785});
-    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 28)).toEqual({min: 2635, max: 2670});
+    expect(guide).toContain('for the channel\'s voice, 2,755 to 2,785 for 8 scenes, the fewest, and 2,640 to 2,670 for 28, the most. `validate` holds each storyboard to the budget of its own scenes');
+    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 8)).toEqual({min: 2755, max: 2785});
+    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 28)).toEqual({min: 2640, max: 2670});
     expect(guide).toContain('at the top of the budget there is room for 2 more `[pause]` before the cap of 178 s played by the take that played longest (an estimate of 179.3 s), whatever the number of scenes');
     expect(guide).toContain(`| at most 179.3 s, which the take that played longest would play for ${maxPlayedSeconds} s |`);
     expect(guide).toContain('between 0:40 and 1:05');

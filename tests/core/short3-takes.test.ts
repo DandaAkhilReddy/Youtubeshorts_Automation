@@ -5,6 +5,14 @@
  * from the template on (tests/fixtures/measured/short3-takes.json). The English clone, at its measured pace of 0.98,
  * still played 1 to 6% shorter than the estimate, so a budget worked out from its pace alone (2,500 to 2,650 for 21
  * scenes) let Day 3's and Day 4's narrations play 2:39 to 2:47.
+ *
+ * Later on 21 December the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3,
+ * Day 4's videos 1 and 2) were lengthened into the budget those takes gave, 2,675 to 2,710 for 21 scenes, and recorded
+ * again. Their second takes, the rows of the fixture whose `budget` is `calibrated`, played 2:47 to 2:53: the
+ * calibration did what it was for. One of them played 0.9378 of its estimate, under the 0.939 that was the shortest
+ * until then, so the four are in the measurement too: 16 English takes, a low of 0.937, and for 21 scenes 2,680 to
+ * 2,710. Their first takes stay, as takes of the narrations they were recorded from, which content/shorts3 no longer
+ * says.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,13 +25,24 @@ import {estimateSpeechSeconds, pacingAt, playedPace} from '../../src/core/timing
 import {SHORT3_RULES, UNMEASURED_TAKES, checkStoryboard, narrationCharsAt, takeSpread} from '../../src/core/validate';
 import {spokenFingerprint} from '../../src/pipeline/inspect';
 
-type Take = {topic: string; language: Language; spokenSha256: string; spokenCharacters: number; scenes: number; estimatedSeconds: number; frames: number};
+/** A take of the fixture. `budget` is `calibrated` on one recorded from a narration written to the budget the takes before it gave. */
+type Take = {topic: string; language: Language; spokenSha256: string; spokenCharacters: number; scenes: number; estimatedSeconds: number; frames: number; budget?: 'calibrated'};
 type Measured = {voices: Record<'en' | 'te', {pace: number; tempo: number; endingTempo: number}>; fps: number; takes: Take[]};
 
 const MEASURED = JSON.parse(fs.readFileSync('tests/fixtures/measured/short3-takes.json', 'utf8')) as Measured;
 const played = (take: Take): number => take.frames / MEASURED.fps;
-const ratios = (language: 'en' | 'te'): number[] => MEASURED.takes.filter((take) => take.language === language).map((take) => played(take) / take.estimatedSeconds);
+/** How long a take played, against the estimate of the narration it says. */
+const ratio = (take: Take): number => played(take) / take.estimatedSeconds;
+const ratios = (language: 'en' | 'te'): number[] => MEASURED.takes.filter((take) => take.language === language).map(ratio);
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+/** The spread of some takes as SHORT3_RULES.takes holds one: the shortest and the longest against their estimate, rounded outwards to three decimals. */
+const spreadOver = (takes: readonly Take[]) => ({low: Math.floor(Math.min(...takes.map(ratio)) * 1000) / 1000, high: Math.ceil(Math.max(...takes.map(ratio)) * 1000) / 1000});
+/** Whether a take was recorded from a narration written to the calibrated budget: the second takes of 21 December 2026. */
+const calibrated = (take: Take): boolean => take.budget === 'calibrated';
+/** The English takes the budget was calibrated from: each of a narration written before there was a calibrated budget. */
+const firstEnglish = (): Take[] => MEASURED.takes.filter((take) => take.language === 'en' && !calibrated(take));
+/** The owner's rule of 20 December 2026: every 3-minute Short plays 2:45 to 3:00, 165 to 178 s, a second under the format's 179. */
+const OWNER_WINDOW = {min: 165, max: 178} as const;
 
 /** How the takes of the voice a language's takes were measured with played, as validate holds that voice. */
 const spreadOf = (language: 'en' | 'te') => takeSpread(language, MEASURED.voices[language].pace, MEASURED.voices[language].tempo, MEASURED.voices[language].endingTempo);
@@ -47,12 +66,20 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
       expect(rules.low, language).toBe(Math.floor(Math.min(...each) * 1000) / 1000);
       expect(rules.high, language).toBe(Math.ceil(Math.max(...each) * 1000) / 1000);
     }
-    // Measured 21 December 2026: the English clone plays its videos 0.7% to 6% shorter than estimated, 3% on average;
+    // Measured 21 December 2026: the English clone plays its videos 0.7% to 6.2% shorter than estimated, 3.3% on average;
     // the Telugu clone 4.5% shorter to 3.5% longer, 0.7% longer on average.
-    expect(SHORT3_RULES.takes.en).toEqual({...MEASURED.voices.en, low: 0.939, high: 0.993, takes: 12});
+    expect(SHORT3_RULES.takes.en).toEqual({...MEASURED.voices.en, low: 0.937, high: 0.993, takes: 16});
     expect(SHORT3_RULES.takes.te).toEqual({...MEASURED.voices.te, low: 0.954, high: 1.035, takes: 11});
-    expect(mean(ratios('en'))).toBeCloseTo(0.970, 3);
+    expect(mean(ratios('en'))).toBeCloseTo(0.967, 3);
     expect(mean(ratios('te'))).toBeCloseTo(1.007, 3);
+    // The English spread was 0.939 to 0.993 over the twelve first takes, 3% shorter on average, until the four second
+    // takes of that day were in: one of them, of Day 3's mcp-tools-network, is the shortest of the sixteen.
+    const first = firstEnglish();
+    expect(first).toHaveLength(12);
+    expect(spreadOver(first)).toEqual({low: 0.939, high: 0.993});
+    expect(mean(first.map(ratio))).toBeCloseTo(0.970, 3);
+    const shortest = MEASURED.takes.filter((take) => take.language === 'en').reduce((least, take) => (ratio(take) < ratio(least) ? take : least));
+    expect([shortest.topic, shortest.budget, Number(ratio(shortest).toFixed(4))]).toEqual(['mcp-tools-network', 'calibrated', 0.9378]);
   });
 
   it('are measured at the voices config/channel.json has', () => {
@@ -77,7 +104,9 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
       expect(board.scenes.reduce((sum, scene) => sum + codePointLength(parseNarration(scene.narration[take.language]!).text), 0), `${take.topic} ${take.language}`).toBe(take.spokenCharacters);
       expect(board.scenes, `${take.topic} ${take.language}`).toHaveLength(take.scenes);
     }
-    // On 21 December 2026 every one of them; a storyboard written again since is no longer the narration its take says.
+    // On 21 December 2026 every one of the 23 first measured; a storyboard written again since is no longer the narration
+    // its take says. The four English narrations lengthened later that day are what their second takes say, and no
+    // longer what their first takes do.
     expect(matched).toBeGreaterThan(0);
   });
 
@@ -103,7 +132,7 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
 describe('the budget of a 3-minute Short, by how the takes played', () => {
   it('lets the English narration of 21 scenes play 2:45 to 2:57 by every take measured, and fits each scene count', () => {
     const english = narrationCharsAt(1.05, 1, 21);
-    expect(english).toEqual({min: 2675, max: 2710});
+    expect(english).toEqual({min: 2680, max: 2710});
     expect(narrationCharsAt(1.05, 1, 21, voiceOf('en'))).toEqual(english);
     const {low, high} = spreadOf('en');
     for (const scenes of [8, 13, 20, 21, 24, 28]) {
@@ -116,13 +145,71 @@ describe('the budget of a 3-minute Short, by how the takes played', () => {
     }
   });
 
-  it('would have refused the English narrations of days 1 to 4, each of which played under 2:48, nine of the twelve under 2:45', () => {
-    const takes = MEASURED.takes.filter((take) => take.language === 'en');
+  it('would have refused the English narrations of days 1 to 4 as they were first recorded, each of which played under 2:48, nine of the twelve under 2:45', () => {
+    // The twelve first takes: each of a narration written before the budget was calibrated.
+    const takes = firstEnglish();
+    expect(takes).toHaveLength(12);
     for (const take of takes) {
       expect(take.spokenCharacters, take.topic).toBeLessThan(narrationCharsAt(1.05, 1, take.scenes).min);
       expect(played(take), take.topic).toBeLessThan(168);
     }
-    expect(takes.filter((take) => played(take) < 165).length).toBe(9);
+    expect(takes.filter((take) => played(take) < OWNER_WINDOW.min).length).toBe(9);
+  });
+
+  it("has had every narration written to it play inside the owner's 2:45 to 2:58: the four so far played 2:47 to 2:53, each inside the spread the rules now hold", () => {
+    // The takes recorded from a narration written to the calibrated budget: so far the second takes of 21 December 2026,
+    // of the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos
+    // 1 and 2).
+    const takes = MEASURED.takes.filter(calibrated);
+    expect(takes.map((take) => `${take.topic} ${take.language}`)).toEqual(['mcp-tools-network en', 'mcp-tools-hardware en', 'mcp-tools-resources-prompts en', 'mcp-resources-network en']);
+    expect({min: SHORT3_RULES.budget.seconds.min, max: SHORT3_RULES.maxPlayedSeconds}).toEqual(OWNER_WINDOW);
+    for (const take of takes) {
+      const language = take.language as 'en' | 'te';
+      const at = `${take.topic} ${language}`;
+      // Its narration is inside the budget of its own scenes, as the rules now hold it for its voice.
+      const {min, max} = narrationCharsAt(MEASURED.voices[language].tempo, MEASURED.voices[language].endingTempo, take.scenes, voiceOf(language));
+      expect(take.spokenCharacters, at).toBeGreaterThanOrEqual(min);
+      expect(take.spokenCharacters, at).toBeLessThanOrEqual(max);
+      // Its take played inside the owner's window.
+      expect(played(take), at).toBeGreaterThanOrEqual(OWNER_WINDOW.min);
+      expect(played(take), at).toBeLessThanOrEqual(OWNER_WINDOW.max);
+      // And inside the spread the rules now hold for its voice, with nothing given.
+      const {low, high} = spreadOf(language);
+      expect(ratio(take), at).toBeGreaterThanOrEqual(low);
+      expect(ratio(take), at).toBeLessThanOrEqual(high);
+    }
+    // 2:47.4, 2:52.8, 2:50.5 and 2:52.2, where their first takes had played 2:38.8, 2:42.7, 2:39.0 and 2:43.8.
+    expect(takes.map((take) => Number(played(take).toFixed(2)))).toEqual([167.4, 172.77, 170.53, 172.23]);
+    const firstOf = (take: Take): Take => firstEnglish().find((each) => each.topic === take.topic)!;
+    expect(takes.map((take) => Number(played(firstOf(take)).toFixed(2)))).toEqual([158.8, 162.67, 159, 163.77]);
+  });
+
+  it('holds those four takes too: one played shorter against its estimate than any before it, so its floor is 5 or 10 characters higher and its top where it was', () => {
+    const takes = MEASURED.takes.filter(calibrated);
+    // They were written to the budget the twelve first takes gave, by a spread of 0.939 to 0.993: 2,675 to 2,710 for 21
+    // scenes, 2,680 to 2,715 for 20.
+    const before = spreadOver(firstEnglish());
+    expect(before).toEqual({low: 0.939, high: 0.993});
+    const budgetBefore = (scenes: number) => narrationCharsAt(1.05, 1, scenes, {...voiceOf('en'), takes: before});
+    expect([budgetBefore(21), budgetBefore(20)]).toEqual([{min: 2675, max: 2710}, {min: 2680, max: 2715}]);
+    for (const take of takes) {
+      expect(take.spokenCharacters, take.topic).toBeGreaterThanOrEqual(budgetBefore(take.scenes).min);
+      expect(take.spokenCharacters, take.topic).toBeLessThanOrEqual(budgetBefore(take.scenes).max);
+    }
+    // One of them, of Day 3's mcp-tools-network, then played 0.9378 of its estimate, shorter than that spread: inside the
+    // owner's window all the same, at 2:47.4, but "by every take measured" was no longer true of the budget.
+    expect(takes.filter((take) => ratio(take) < before.low).map((take) => [take.topic, Number(ratio(take).toFixed(4))])).toEqual([['mcp-tools-network', 0.9378]]);
+    expect(takes.filter((take) => ratio(take) > before.high)).toEqual([]);
+    // With the four in the measurement the spread is 0.937 to 0.993: for 21 scenes 2,680 to 2,710, for 20 2,685 to 2,715,
+    // and the four narrations are inside that too (the test before this one). No take played longer against its estimate
+    // than the longest before, so every top is where it was; every floor is 5 or 10 characters higher.
+    expect(spreadOf('en')).toEqual({low: 0.937, high: 0.993});
+    expect([narrationCharsAt(1.05, 1, 21), narrationCharsAt(1.05, 1, 20)]).toEqual([{min: 2680, max: 2710}, {min: 2685, max: 2715}]);
+    for (let scenes = 8; scenes <= 28; scenes++) {
+      const [was, now] = [budgetBefore(scenes), narrationCharsAt(1.05, 1, scenes)];
+      expect(now.max, `${scenes} scenes`).toBe(was.max);
+      expect([5, 10], `${scenes} scenes`).toContain(now.min - was.min);
+    }
   });
 
   it('keeps the Telugu top where the take that played longest stays under 2:58, and its floor 40 characters under it', () => {
@@ -148,7 +235,7 @@ describe('the budget of a 3-minute Short, by how the takes played', () => {
     const request = longer.scenes.find((scene) => scene.id === 'request')!;
     request.narration.en = `${request.narration.en} It writes it once, and only once, in a single short line of plain text, with nothing more in it at all, and nothing less.`;
     const lines = checkStoryboard(longer, channel).filter((issue) => issue.path === 'narration.en').map((issue) => `${issue.level}: ${issue.message}`);
-    expect(lines[0]).toMatch(/^error: English narration is 28\d\d spoken characters; a 3-minute Short of 21 scenes takes 2675 to 2710 /);
+    expect(lines[0]).toMatch(/^error: English narration is 28\d\d spoken characters; a 3-minute Short of 21 scenes takes 2680 to 2710 /);
     expect(lines[1]).toMatch(/^error: the English video is estimated at 18\ds at the pace of its voice .*, which the take of its voice that played longest against its estimate would play at 18\ds; at most 178s played keeps it safely a Short\. Cut about \d+ characters\.$/);
     // Hindi's voice has no measured takes, nor has a voice played otherwise than the takes were, such as a stock voice at
     // the language's rate: an estimate over 176 s is refused as it always was, and the budget is the window as estimated.
