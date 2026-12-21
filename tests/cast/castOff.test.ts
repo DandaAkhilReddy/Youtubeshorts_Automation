@@ -65,6 +65,6 @@ describe('the cast while the channel has none', () => {
   });
 
   it('covers every 3-minute storyboard handed over that is still in the repository', () => {
-    expect(handedOver.filter((entry) => entry.format === 'short3').map((entry) => entry.topic).sort()).toEqual(['mcp-call-hardware', 'mcp-call-network', 'mcp-json-rpc', 'mcp-message-hardware', 'mcp-resources-hardware', 'mcp-resources-network', 'mcp-tools-hardware', 'mcp-tools-list', 'mcp-tools-network', 'mcp-tools-resources-prompts', 'mcp-transports', 'what-is-mcp']);
+    expect(handedOver.filter((entry) => entry.format === 'short3').map((entry) => entry.topic).sort()).toEqual(['mcp-call-hardware', 'mcp-call-network', 'mcp-errors-hardware', 'mcp-errors-network', 'mcp-json-rpc', 'mcp-message-hardware', 'mcp-resources-hardware', 'mcp-resources-network', 'mcp-tool-errors', 'mcp-tools-hardware', 'mcp-tools-list', 'mcp-tools-network', 'mcp-tools-resources-prompts', 'mcp-transports', 'what-is-mcp']);
   });
 });

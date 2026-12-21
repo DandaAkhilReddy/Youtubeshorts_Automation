@@ -399,6 +399,60 @@
       "title": "నెమ్మదైన disks మీద 20 MB రెప్పపాటులో వస్తుందా? | Resource ఎక్కడ ఉంటుంది",
       "format": "short3",
       "spokenSha256": "9144ef6b81064c05e92435cff830cd6c97029783dea799e5667df13b5f194ce5"
+    },
+    {
+      "date": "2026-12-23",
+      "topicId": "mcp-tool-errors",
+      "language": "en",
+      "episode": 13,
+      "title": "Day 5: Can an AI whose order failed still get you dinner? | Two ways an MCP call fails",
+      "format": "short3",
+      "spokenSha256": "c3b375d4ba18d9c7c7479eee410e09cea3c537bc855ff05013a53d7ff906da1a"
+    },
+    {
+      "date": "2026-12-23",
+      "topicId": "mcp-tool-errors",
+      "language": "te",
+      "episode": 13,
+      "title": "Day 5: Order fail అయినా AI మీకు dinner తెప్పించగలదా? | MCP call fail అయ్యే రెండు దారులు",
+      "format": "short3",
+      "spokenSha256": "12ef5a52b29a9e75362418de91a674dd4766c0a665d1e80b40565d6fdf1eec29"
+    },
+    {
+      "date": "2026-12-23",
+      "topicId": "mcp-errors-network",
+      "language": "en",
+      "episode": 14,
+      "title": "Day 5: Can your AI keep trying when Swiggy never answers, yet order once? | Timeouts, retries",
+      "format": "short3",
+      "spokenSha256": "5c8b098bc858eb92fdc54f7f9fa3e316a72f5918d118048379d819b1194d6c48"
+    },
+    {
+      "date": "2026-12-23",
+      "topicId": "mcp-errors-network",
+      "language": "te",
+      "episode": 14,
+      "title": "Day 5: Swiggy reply ఇవ్వకపోయినా, AI ఒక్కసారే order చేయగలదా? | Timeouts, retries",
+      "format": "short3",
+      "spokenSha256": "3634394afe60fe32249a5b90d9d8169753ee4114427ac1bedeaad7b2cf13af72"
+    },
+    {
+      "date": "2026-12-23",
+      "topicId": "mcp-errors-hardware",
+      "language": "en",
+      "episode": 15,
+      "title": "Day 5: Can a ride in a lift break your AI's food order? | What breaks physically",
+      "format": "short3",
+      "spokenSha256": "3c715d7f10e2f482c3ece1e8fa9e5ab58a62b0c7c5e4388a93730feb3f2796f3"
+    },
+    {
+      "date": "2026-12-23",
+      "topicId": "mcp-errors-hardware",
+      "language": "te",
+      "episode": 15,
+      "title": "Day 5: Lift లో ఒక్క ride మీ AI food order ని break చేస్తుందా? | Physically ఏం break అవుతుంది",
+      "format": "short3",
+      "spokenSha256": "46228d05f0169b0d7a969cccd559ff567241f8db9399d2d5c681ab1e364a84c1"
     }
   ]
 }
