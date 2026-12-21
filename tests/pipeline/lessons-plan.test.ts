@@ -31,12 +31,14 @@ function model(): StoryboardV2 {
   if (hook.visual.type !== 'diagram') throw new Error('the model\'s hook is a diagram');
   const steps = hook.visual.steps ?? [];
   steps.splice(steps.findIndex((step) => step.at === 'want'), 0, {at: 'day', do: 'pulse', ids: ['chat']});
-  // The day line says 42 characters more than video 1, whose budget is narrow (21 December 2026): one sentence of why
-  // it matters is left out for them, with its two steps.
-  const swap = board.scenes.find((scene) => scene.id === 'swap')!;
-  swap.narration.en = swap.narration.en.replace('{anyone}Anyone can build a server for them, {lang}in any language. ', '');
-  if (swap.visual.type !== 'diagram') throw new Error('the model\'s swap scene is a diagram');
-  swap.visual.steps = (swap.visual.steps ?? []).filter((step) => step.at !== 'anyone' && step.at !== 'lang');
+  // The day line says 43 characters more than video 1, its space counted, and video 1's budget is narrow (21 December
+  // 2026): one clause of why the app asks first, 37 characters, is left out for them, with its step. A sentence of 53
+  // was left out until the four second takes of that day were measured: the model was then 2,678 characters, 2 under
+  // the floor they gave for 21 scenes, 2,680. It is 2,694 now.
+  const consent = board.scenes.find((scene) => scene.id === 'consent')!;
+  consent.narration.en = consent.narration.en.replace(', {change}since a tool can change real things', '');
+  if (consent.visual.type !== 'diagram') throw new Error('the model\'s consent scene is a diagram');
+  consent.visual.steps = (consent.visual.steps ?? []).filter((step) => step.at !== 'change');
   return board;
 }
 /** The model with an outro that says `next` between the channel's ask and its close. */

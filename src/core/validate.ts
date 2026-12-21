@@ -866,16 +866,22 @@ export const SHORT3_RULES = {
    * longest (`high`), over `takes` takes, rounded outwards to three decimals. Measured on 21 December 2026 from the
    * report.json of every 3-minute Short voiced from the template on (days 1 to 4): their frames against the estimate
    * at the English clone's 0.98, played at 1.05 with its ending at 1, and the Telugu clone's 1.11, played at 0.94
-   * (tests/fixtures/measured/short3-takes.json). The estimate gives the English voice too long a video, by 1 to 6%
-   * (a mean of 3%), the pauses of its take shorter than the estimate's; the Telugu voice runs from 4.5% short to 3.5%
-   * long (a mean of 0.7% long). A take's own length can differ from another's of the same length of text by that
-   * much: no budget makes every take land on one length, and the budget and the cap hold the whole spread. They are of
-   * those voices as config/channel.json plays them (`pace` as recorded, `tempo`, `endingTempo`): a voice at any other
-   * pace or tempo, such as a stock voice at the language's rate, has no takes measured, and is held as before.
+   * (tests/fixtures/measured/short3-takes.json). First 12 English takes and 12 Telugu ones (the budget was calibrated
+   * from the English twelve and eleven of the Telugu: Day 4's Telugu video 3 was left out, and added on review that
+   * day, inside the spread of the eleven); then, later that day, the second takes of the four English narrations of
+   * days 3 and 4 that had played under 2:45, each lengthened into the budget the first twelve gave and recorded again:
+   * 16 English takes in all. Those four played 2:47 to 2:53, inside the owner's window, and one of them 0.9378 of its
+   * estimate, shorter than any take before it, so `low` went from 0.939 to 0.937. The estimate gives the English voice
+   * too long a video, by 1 to 6% (a mean of 3%), the pauses of its take shorter than the estimate's; the Telugu voice
+   * runs from 4.5% short to 3.5% long (a mean of 0.8% long). A take's own length can differ from another's of the same
+   * length of text by that much: no budget makes every take land on one length, and the budget and the cap hold the
+   * whole spread. They are of those voices as config/channel.json plays them (`pace` as recorded, `tempo`,
+   * `endingTempo`): a voice at any other pace or tempo, such as a stock voice at the language's rate, has no takes
+   * measured, and is held as before.
    */
   takes: {
-    en: {pace: 0.98, tempo: 1.05, endingTempo: 1, low: 0.939, high: 0.993, takes: 12},
-    te: {pace: 1.11, tempo: 0.94, endingTempo: 0.94, low: 0.954, high: 1.035, takes: 11},
+    en: {pace: 0.98, tempo: 1.05, endingTempo: 1, low: 0.937, high: 0.993, takes: 16},
+    te: {pace: 1.11, tempo: 0.94, endingTempo: 0.94, low: 0.954, high: 1.035, takes: 12},
   } as Partial<Record<Language, {pace: number; tempo: number; endingTempo: number; low: number; high: number; takes: number}>>,
   /**
    * The longest a video may play, in seconds, by the take of its voice that played longest against its estimate
@@ -980,7 +986,7 @@ export function takeSpread(language: Language, pace: number, tempo: number, endi
  * heard with its pause tags at the ending's tempo, and the teaching takes the rest of the video at the voice's tempo.
  * Each end is rounded inwards to a multiple of the step; where the takes spread wider than the window, so that no
  * narration is inside it by all of them, the top is kept and the floor put the budget's `room` under it. For 21 scenes,
- * 2,675 to 2,710 for the channel's English voice played at 1.05 with its ending at 1; about 6 characters fewer for each
+ * 2,680 to 2,710 for the channel's English voice played at 1.05 with its ending at 1; about 6 characters fewer for each
  * scene more, and more for each scene fewer. `voice` is the language's rate, the pace its voice records at and how its
  * takes played (`takeSpread`); without it, the channel's English voice at `SHORT3_RULES.budget.pace`, with the takes
  * measured of it when it is played at the tempos they were measured at. A voice with no takes measured is budgeted to
