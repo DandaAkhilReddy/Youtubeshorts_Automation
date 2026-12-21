@@ -830,7 +830,7 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
 export const SHORT3_RULES = {
   /**
    * The budget of spoken characters of the whole narration (cue markers, delivery tags and the breaks between scenes
-   * excluded, spaces included): what the channel's English voice says in a video of `seconds`, 2:40 to 2:55, by the
+   * excluded, spaces included): what the voice that reads it says in a video of `seconds`, 2:45 to 2:55, by the
    * estimate of a narration (src/core/timing.ts), worked out by `narrationCharsAt` for the tempo it is played at, the
    * tempo of its ending and its number of scenes. The video it is worked out for has the template's shape: its scenes,
    * the pause the estimate gives each break between them, and the standard ending of the guide (`ending`), video 1
@@ -838,14 +838,20 @@ export const SHORT3_RULES = {
    * three pause tags. Each break between scenes is a pause of the video, so a storyboard of more scenes says a few
    * characters fewer in the same time, and one of fewer scenes a few more: each storyboard is held to the budget of
    * its own scenes, so that the top of its budget is never estimated over `maxEstimatedSeconds`. `scenes` is the
-   * number the guide gives the numbers for, video 1 remade's. The voice is the owner's English clone as `yts pace`
-   * measured it on 15 December 2026, at a pace of 0.94 over 19 takes. Each end is rounded inwards to a multiple of
-   * `step`: for 21 scenes, 2,225 to 2,425 for a voice played as recorded, and 2,325 to 2,550 at the channel's tempo
-   * of 1.05 with its ending at 1; at those tempos, 2,375 to 2,575 for 13 scenes and 2,300 to 2,500 for 28.
+   * number the guide gives the numbers for, video 1 remade's.
+   *
+   * Each language is budgeted at its own voice's pace as config/channel.json has it, when the caller knows it; `pace`
+   * is the voice a caller that names none gets, the owner's English clone as `yts pace` measured it on 20 December
+   * 2026, 0.98 over 31 takes (54,596 characters in 3,527.8 s). The owner's rule of 20 December 2026 is that every
+   * 3-minute Short plays 2:45 to 3:00; the window was 2:40 to 2:55 at a pace of 0.94 (15 December, 19 takes), which
+   * estimated the English voice about 6% slow: narrations it put at the top of its budget played 2:41 to 2:45. Each
+   * end is rounded inwards to a multiple of `step`: for 21 scenes, 2,400 to 2,525 for a voice played as recorded, and
+   * 2,500 to 2,650 at the channel's tempo of 1.05 with its ending at 1; at those tempos, 2,550 to 2,700 for 13 scenes
+   * and 2,475 to 2,600 for 28.
    */
   budget: {
-    seconds: {min: 160, max: 175},
-    pace: 0.94,
+    seconds: {min: 165, max: 175},
+    pace: 0.98,
     scenes: 21,
     // Video 1 remade's next scene and outro say 69 and 105 spoken characters.
     ending: {characters: 174, pauseSeconds: DELIVERY_TAGS.pause.pauseSeconds * 2 + DELIVERY_TAGS['long pause'].pauseSeconds},
@@ -882,8 +888,8 @@ export const SHORT3_RULES = {
     /** The most words a sentence of the narration has in English, for a viewer who hears it once: a warning over it. */
     sentenceWords: 16,
     /**
-     * Spoken characters of the next scene, about 3.7 to 4.7 s at the pace the channel's English voice is heard at in
-     * the ending, as recorded (0.94): a warning outside the first range, an error outside the second.
+     * Spoken characters of the next scene, about 3.6 to 4.5 s at the pace the channel's English voice is heard at in
+     * the ending, as recorded (0.98): a warning outside the first range, an error outside the second.
      */
     nextChars: {warning: {min: 55, max: 70}, error: {min: 45, max: 80}},
     /**
@@ -891,14 +897,17 @@ export const SHORT3_RULES = {
      * without the pauses of its tags), over the full subscribe card: a warning outside. The window of the owner's line
      * of 15 December 2026 ("Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't
      * miss it.") with a topic of 7 to 24 characters, 92 to 109 spoken characters, at the pace the channel's English
-     * voice records at (0.94), which is the pace its ending is heard at, played as recorded. Held at that pace, it
-     * admits exactly those lines however fast the voice is played.
+     * voice was measured to record at then (0.94), which is the pace its ending is heard at, played as recorded. Held
+     * at the pace the voice records at, it admits the same lines however fast the voice is played. It is a length of
+     * the subscribe card, so it is kept as the voice is measured anew: at 0.98 (20 December 2026) the line takes a topic
+     * of 11 to 24 characters, the shorter ones now said faster than the card plays.
      */
     outroSeconds: {min: 6.2, max: 7.3},
     /**
      * The most characters of the topic the outro names after "Watch the next video:", in English, the next lesson's
-     * title after the last video of a day among them: the most that keeps the owner's line inside `outroSeconds`, 109
-     * spoken characters at the pace the channel's English voice records at, whatever its tempo.
+     * title after the last video of a day among them: the most that kept the owner's line inside `outroSeconds`, 109
+     * spoken characters, at the pace of 0.94 the channel's English voice was measured at on 15 December 2026. At the 0.98
+     * measured on 20 December the window takes a few characters more, and the titles stay held to this.
      */
     outroTopicChars: 24,
     /**
@@ -915,15 +924,16 @@ export const SHORT3_RULES = {
 /**
  * The budget of spoken characters of a 3-minute Short of `scenes` scenes whose voice is played at `tempo`, and its
  * ending, the next scene and the outro, at `endingTempo` (the voice's tempo unless it is given one of its own): the
- * characters the channel's English voice says, at those tempos, in a video of the length `SHORT3_RULES.budget` gives,
- * 2:40 to 2:55, by the estimate of a narration of the template's shape with that many scenes, a pause at each break
- * between them. The ending is the standard one, heard with its pause tags at the ending's tempo, and the teaching
- * takes the rest of the video at the voice's tempo. Each end is rounded inwards to a multiple of the step, so that a
- * narration the budget takes is estimated within those lengths, whatever its number of scenes: for 21 scenes, 2,225
- * to 2,425 for a voice played as recorded, and 2,325 to 2,550 for the channel's English voice, played at 1.05 with
- * its ending at 1; about 5 characters fewer for each scene more, and more for each scene fewer. A voice of another
- * language (`voice`) is budgeted the same way at its language's rate and its own pace as recorded, so that it is held
- * to the same length of video; the standard ending is still the English one's, an approximation for that language.
+ * characters the voice says, at those tempos, in a video of the length `SHORT3_RULES.budget` gives, 2:45 to 2:55, by
+ * the estimate of a narration of the template's shape with that many scenes, a pause at each break between them. The
+ * ending is the standard one, heard with its pause tags at the ending's tempo, and the teaching takes the rest of the
+ * video at the voice's tempo. Each end is rounded inwards to a multiple of the step, so that a narration the budget
+ * takes is estimated within those lengths, whatever its number of scenes: for 21 scenes, 2,400 to 2,525 for the
+ * channel's English voice played as recorded, and 2,500 to 2,650 played at 1.05 with its ending at 1; about 5
+ * characters fewer for each scene more, and more for each scene fewer. `voice` is the language's rate and the pace
+ * its voice records at; without it, the channel's English voice at `SHORT3_RULES.budget.pace`. Every language is
+ * budgeted with its own voice's measured pace, English too, so that each is held to the same length of video; the
+ * standard ending is the English one's, an approximation for another language.
  */
 export function narrationCharsAt(
   tempo: number,
@@ -2229,9 +2239,10 @@ function checkShort3Narration(
   // A voice played faster says more in the same time: its budget grows with its tempo, and with its ending's. Each
   // break between scenes is a pause, so it is worked out for the storyboard's own scenes.
   const scenes = storyboard.scenes.length;
-  // A voice of another language is budgeted at its own rate and measured pace (as recorded: the pace above is as
-  // heard, its tempo included); English keeps the channel's budget.
-  const own = language === 'en' || options.pace === undefined ? undefined : {charsPerSecond: LANGUAGE_INFO[language].charsPerSecond, pace: recordedPace(pace, tempo)};
+  // Each language's voice is budgeted at its own rate and measured pace (as recorded: the pace above is as heard, its
+  // tempo included), English too: budgeting English at a fixed pace of its own, apart from the voice's, put the top of
+  // its budget at 2:41 to 2:45 played when the voice was measured faster (20 December 2026).
+  const own = options.pace === undefined ? undefined : {charsPerSecond: LANGUAGE_INFO[language].charsPerSecond, pace: recordedPace(pace, tempo)};
   const {min, max} = narrationCharsAt(tempo, endingTempo, scenes, own);
   const characters = spoken.reduce((sum, text) => sum + codePointLength(text), 0);
   const played = tempo === 1 && endingTempo === 1 ? '' : ` from a voice played at a tempo of ${tempo}${endingTempo === tempo ? '' : `, its ending at ${endingTempo}`}`;

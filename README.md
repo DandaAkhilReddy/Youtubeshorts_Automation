@@ -196,7 +196,7 @@ How it is built, in `src/video/cast/` and `src/video/scenes/board.ts`:
 
 | Language | Default voice | Rate scripts are written to |
 |---|---|---|
-| English | Owner clone: the owner's cloned voice, marked `"clone": true` (see [Your own voice](#your-own-voice)) | 15.8 characters a second; for the clone, 14.9 as recorded (its measured `"pace": 0.94`), played a twentieth faster while it teaches (`"tempo": 1.05`), so 15.6 as heard, and as recorded in a 3-minute Short's ending (`"endingTempo": 1`) |
+| English | Owner clone: the owner's cloned voice, marked `"clone": true` (see [Your own voice](#your-own-voice)) | 15.8 characters a second; for the clone, 15.5 as recorded (its `"pace": 0.98`, measured over 31 takes on 20 December 2026), played a twentieth faster while it teaches (`"tempo": 1.05`), so 16.3 as heard, and as recorded in a 3-minute Short's ending (`"endingTempo": 1`) |
 | Hindi | Bunty - Punchy, Crisp and Reel King | 14.5 characters a second |
 | Telugu | Owner clone (Telugu): the owner's own voice cloned in Telugu, marked `"clone": true` | 14.5 characters a second, until its first take measures its own `pace` |
 

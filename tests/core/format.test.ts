@@ -156,7 +156,8 @@ describe('planTimeline, in the 3-minute Short', () => {
 
 describe('estimateTiming, for a 3-minute storyboard', () => {
   it('lays the narration out at its own length, cues inside their scenes, and the video inside the format', () => {
-    for (const pace of [1, 0.9]) {
+    // At the English rate and at the owner's pace as measured on 20 December 2026, for the fixture lengthened then.
+    for (const pace of [1, 0.98]) {
       const timing = estimateTiming(long, 'en', pace);
       expect(timing.scenes).toHaveLength(long.scenes.length);
       let previousEnd = 0;

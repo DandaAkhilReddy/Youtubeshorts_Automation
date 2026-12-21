@@ -90,7 +90,7 @@ describe('a take of a 3-minute narration', () => {
   };
 
   it('is laid on the timeline of the 3-minute Short, and gives a video a tail longer than its last word', () => {
-    const {script, alignment, takeSeconds} = aligned(14.2);
+    const {script, alignment, takeSeconds} = aligned(15.6);
     const take = timingFromAlignment(script, alignment, takeSeconds, undefined, SHORT3);
     expect(take.timeline.tempo).toBe(1);
     expect(take.timeline.extraGap).toBe(0);
@@ -106,8 +106,8 @@ describe('a take of a 3-minute narration', () => {
   });
 
   it('is sped up when it would run over 179 s, and its voice track still holds every scene', () => {
-    // At 12.6 characters a second the 2,301 characters take just over three minutes.
-    const {script, alignment, takeSeconds} = aligned(12.6);
+    // At 13.8 characters a second the fixture's 2,523 characters (lengthened on 20 December 2026) take just over three minutes.
+    const {script, alignment, takeSeconds} = aligned(13.8);
     const take = timingFromAlignment(script, alignment, takeSeconds, undefined, SHORT3);
     expect(take.timeline.tempo).toBeGreaterThan(1);
     expect(take.timeline.tempo).toBeLessThanOrEqual(1.07);
@@ -125,7 +125,7 @@ describe('a take of a 3-minute narration', () => {
   });
 
   it('is refused when even the speed-up cannot fit it', () => {
-    const {script, alignment, takeSeconds} = aligned(11.4);
+    const {script, alignment, takeSeconds} = aligned(12.5);
     expect(() => timingFromAlignment(script, alignment, takeSeconds, undefined, SHORT3)).toThrow(/Narration runs 20\d\.\ds but at most 189\.6s fits \(even after speeding up by 7%\)\. Shorten the script by about \d+%\./);
   });
 });

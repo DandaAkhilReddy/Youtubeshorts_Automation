@@ -52,16 +52,17 @@ const num = (value: unknown, what: string): number => {
 
 /**
  * The voice the 3-minute budget is written for, as config/channel.json has the channel's English voice: it speaks at
- * 0.94 of the language's rate as recorded (`pace`, as `yts pace` measured it on 15 December 2026), is played five
+ * 0.98 of the language's rate as recorded (`pace`, as `yts pace` measured it on 20 December 2026, over 31 takes; 0.94
+ * on 15 December, over 19, which estimated its videos about 6% long), is played five
  * percent faster while it teaches (`tempo`), its pitch kept, and plays its ending, the next scene and the outro, as it
  * was recorded (`endingTempo`): the owner's "voice D".
  */
-export const GUIDE3_VOICE = {pace: 0.94, tempo: 1.05, endingTempo: 1} as const;
+export const GUIDE3_VOICE = {pace: 0.98, tempo: 1.05, endingTempo: 1} as const;
 
-/** The pace the 3-minute budget is written for: that voice as it is heard while it teaches, its pace times its tempo (0.987). */
+/** The pace the 3-minute budget is written for: that voice as it is heard while it teaches, its pace times its tempo (1.029). */
 export const GUIDE3_PACE = playedPace(GUIDE3_VOICE.pace, GUIDE3_VOICE.tempo);
 
-/** How that voice is heard, scene by scene: at `GUIDE3_PACE` while it teaches, and in the ending at its pace as recorded (0.94). */
+/** How that voice is heard, scene by scene: at `GUIDE3_PACE` while it teaches, and in the ending at its pace as recorded (0.98). */
 export const GUIDE3_PACING: Pacing = pacingAt(GUIDE3_PACE, GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
 
 /**
@@ -262,15 +263,15 @@ export const GUIDE3_FLOW: ReadonlyArray<{id: string; role: SceneRole; does: stri
   {id: 'fix', role: 'teach', does: 'The turn: a question in the viewer\'s words, and one everyday comparison', says: '[curious] So how do you stop rewriting the same code? Phones had all kinds of chargers, until USB-C gave them one shared plug.'},
   {id: 'server', role: 'teach', does: 'The fix, shown before it is named', says: 'AI apps got the same idea. One small program sits next to your database: a server. Every AI app plugs into it the same way.'},
   {id: 'ask', role: 'subscribe', does: 'The subscribe line, right after the first payoff', says: 'If this is helping, tap subscribe.'},
-  {id: 'three', role: 'teach', does: 'The fix at full size', says: 'Do the same for your files and for GitHub. Three servers, each built once, for every app.'},
-  {id: 'name', role: 'teach', does: 'Its name, with a gloss, and the comparison once more', says: 'That shared way of plugging in is called a protocol. [pause] This one is MCP, the Model Context Protocol: a USB-C port for AI apps.'},
-  {id: 'swap', role: 'teach', does: 'Why it matters', says: 'Its rules are public, so any AI app can use them. Switch apps, and the same servers still work.'},
-  {id: 'rehook', role: 'teach', does: 'The re-hook: the hook\'s limit said again, and a new question', says: 'But the model only writes words. [curious] So how does it get your order? The server offers tools: actions the model can ask for, like find order.'},
-  {id: 'list', role: 'teach', does: 'Follow the example: one hop per sentence', says: 'First, your app asks the server which tools it has. Back comes a short description of each one.'},
-  {id: 'tool', role: 'teach', does: 'One step closer: the panel of code', says: "Here's one, called find order. Its description tells the model when to use it. Its input is an order number."},
-  {id: 'request', role: 'teach', does: 'The worked example: the value travels the picture', says: 'Now you ask: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It runs nothing. It only writes.'},
-  {id: 'consent', role: 'teach', does: 'The next hop', says: 'Your app should check with you first. You say yes, and the app sends the request to the server.'},
-  {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: 'The server finds the order in the database and sends back the result. And your AI tells you: [pause] order forty two shipped yesterday.'},
+  {id: 'three', role: 'teach', does: 'The fix at full size', says: 'Now do the same for your files and for your code on GitHub. Three small servers, each built only once, ready for every app.'},
+  {id: 'name', role: 'teach', does: 'Its name, with a gloss, and the comparison once more', says: 'That shared way of plugging in is called a protocol, a set of rules. [pause] This one is MCP, the Model Context Protocol: a USB-C port for AI apps.'},
+  {id: 'swap', role: 'teach', does: 'Why it matters', says: 'Its rules are public and free, so any AI app can use them. Switch to another app, and the same servers still work, with no new code.'},
+  {id: 'rehook', role: 'teach', does: 'The re-hook: the hook\'s limit said again, and a new question', says: 'But remember, the model only writes words. [curious] So how does it ever get your order? The server offers tools: small actions the model can ask for by name, like find order.'},
+  {id: 'list', role: 'teach', does: 'Follow the example: one hop per sentence', says: 'First of all, your app asks the server which tools it has to offer. Back comes a short, plain description of each one, in words.'},
+  {id: 'tool', role: 'teach', does: 'One step closer: the panel of code', says: "Here's one of them, called simply find order. Its description tells the model when it should use it. Its input is just an order number, like forty two."},
+  {id: 'request', role: 'teach', does: 'The worked example: the value travels the picture', says: 'Now you type your question: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It runs nothing itself. It only writes text.'},
+  {id: 'consent', role: 'teach', does: 'The next hop', says: 'Your app should always check with you first. You say yes, and then the app sends the request on to the right server.'},
+  {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: "The server finds the order in the shop's database and sends back the result. And then your AI tells you: [pause] order forty two shipped yesterday."},
   {id: 'why', role: 'why', does: 'The hook, asked back', says: '[curious] So how did an AI that only writes words find a real order?'},
   {id: 'recap', role: 'recap', does: 'The answer, in plain sentences, with no numbers', says: '[calm] It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP.'},
   {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: '[thoughtful] Order forty two came back in seconds. [pause] But where did those seconds go? [long pause]'},
@@ -462,7 +463,7 @@ Every 3-minute Short follows one template, the owner's of 14 December 2026: **on
 
 The models:
 
-- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template, with its delivery tags. It validates with no error and no warning for a voice played as recorded, and its layout has nothing to say. Section 4 quotes it scene by scene. It was written for the voice as recorded: inside ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} characters, the budget of a voice played as recorded, it is a little short for the voice as it is heard now (section 10), and a new video says about a twentieth more.
+- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template, with its delivery tags. It validates with no error and no warning for a voice played as recorded, and its layout has nothing to say. Section 4 quotes it scene by scene. It was lengthened on 20 December 2026, when the owner asked that every 3-minute Short play 2:45 to 3:00, and fits both budgets of section 10: ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} characters for a voice played as recorded, and ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} for the channel's voice as it is heard.
 - \`tests/fixtures/shorts3/every-picture.json\` (every picture, no warning) and \`tests/fixtures/shorts3/load-balancing.json\`: models of the pictures and the budget. Both are older than the template, as are the three videos handed over on 13 December in \`content/shorts3\`: their agenda, their spoken part numbers and their counted recap are what the template removed.
 
 ## 1. What is different

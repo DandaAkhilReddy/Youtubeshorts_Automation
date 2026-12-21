@@ -54,7 +54,7 @@ describe('the composition', () => {
 
   it('takes the frame and the length a video of another format carries in its props', () => {
     const props = propsOf('sketch', 'long');
-    expect(shortMetadata(props)).toEqual({width: 1080, height: 1920, durationInFrames: 4549});
+    expect(shortMetadata(props)).toEqual({width: 1080, height: 1920, durationInFrames: 4971});
     expect(shortMetadata({...props, width: 1920, height: 1080, durationInFrames: 18_000})).toEqual({width: 1920, height: 1080, durationInFrames: 18_000});
   });
 });

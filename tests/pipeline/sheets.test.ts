@@ -34,7 +34,7 @@ describe('a preview of a 3-minute Short', () => {
   it('is drawn from the topic\'s 3-minute storyboard, and keeps its frames and sheets in the folder of that format', () => {
     const long = previewOf(TOPIC, 'en', project.config, {episode: 4, format: 'short3'});
     expect(long.storyboard.schemaVersion).toBe(2);
-    expect(long.props).toMatchObject({format: 'short3', durationInFrames: 4549, episode: 4});
+    expect(long.props).toMatchObject({format: 'short3', durationInFrames: 4971, episode: 4});
     expect(long.timing.source).toBe('estimate');
     expect(long.folder).toBe(outputPaths(TOPIC, 'en', 'final', 'short3').stills);
     expect(long.sheets).toBe(outputPaths(TOPIC, 'en', 'final', 'short3').sheets);

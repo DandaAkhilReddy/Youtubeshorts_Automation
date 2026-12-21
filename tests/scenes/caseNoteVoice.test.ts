@@ -50,8 +50,8 @@ afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
 
 /** The guide's model, video 1 remade on the template, with the delivery tags of voice D. */
 const template = (): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/the-template.json', 'utf8')));
-/** The pace voice D is heard at: 0.94 as recorded, played at 1.05 while it teaches, and as recorded in its ending. */
-const VOICE_D = {pace: 0.987, ending: 0.94} as const;
+/** The pace voice D is heard at: 0.98 as recorded (measured on 20 December 2026), played at 1.05 while it teaches, and as recorded in its ending. */
+const VOICE_D = {pace: 1.029, ending: 0.98} as const;
 const BRAND = {...DEFAULT_BRAND, template: 'sketch' as const, signature: 'Dr. Example'};
 /** The stage the cast leaves the picture, 656 px tall, as tests/scenes/caseNote.test.ts has it. */
 const CAST_STAGE = {...STAGE, height: 656};

@@ -108,7 +108,7 @@ describe('where the storyboards of a format are kept', () => {
     // So what the estimate finds in the 3-minute narration is an error, as for any narration still to be voiced: here,
     // over the budget of its 13 scenes.
     const tooLong = longStoryboard();
-    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(5)}`;
+    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(3)}`;
     const inspection = inspectStoryboard(tooLong, ['en'], {format: 'short3'});
     expect(inspection.ok).toBe(false);
     // Too many characters, and, since the words added cue no step, a picture that stands while they are said.
@@ -190,7 +190,7 @@ describe('a 3-minute Short handed over', () => {
   it('makes what the estimate finds warnings, as for any narration voiced already', () => {
     // Over the budget of its 13 scenes.
     const tooLong = longStoryboard();
-    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(5)}`;
+    tooLong.scenes[7]!.narration.en = `${tooLong.scenes[7]!.narration.en} ${'And then a little more, and more again. '.repeat(3)}`;
     expect(inspectStoryboard(tooLong, ['en'], {format: 'short3'}).ok).toBe(false);
     handOver(post(spokenFingerprint(tooLong, 'en')));
     const voiced = inspectStoryboard(tooLong, ['en'], {format: 'short3'});
@@ -265,10 +265,10 @@ describe('a run of the 3-minute Short', () => {
     const result = await long('cached', stages);
     const out = outputPaths(TOPIC, 'en', 'final', 'short3');
 
-    // The stand-in voice is the estimate, relabelled as a take: 2,301 characters at the English rate.
+    // The stand-in voice is the estimate, relabelled as a take: 2,523 characters at the English rate.
     const timing = {...estimateTiming(longStoryboard(), 'en'), source: 'tts' as const};
     const frames = Math.ceil((timing.scenes.at(-1)!.end + 1.5) * 30 - 1e-6);
-    expect(frames).toBe(4549);
+    expect(frames).toBe(4971);
 
     const props = JSON.parse(fs.readFileSync(out.props, 'utf8')) as RenderProps;
     expect(props).toMatchObject({format: 'short3', width: 1080, height: 1920, durationInFrames: frames});
@@ -302,7 +302,7 @@ describe('a run of the 3-minute Short', () => {
     const lastWord = estimateTiming(longStoryboard(), 'en').scenes.at(-1)!.end;
     expect(stamps.at(-1)!.start).toBeGreaterThan(140);
     expect(stamps.at(-1)!.end).toBeGreaterThan(lastWord);
-    expect(stamps.at(-1)!.end).toBeLessThanOrEqual(4549 / 30);
+    expect(stamps.at(-1)!.end).toBeLessThanOrEqual(4971 / 30);
     // The whole narration, to its last words.
     expect(srt.trimEnd().split('\n').at(-1)).toMatch(/the next one\.$/);
     expect(srt).toContain('Why does your app crash');

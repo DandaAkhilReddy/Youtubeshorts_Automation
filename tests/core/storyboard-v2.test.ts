@@ -11,7 +11,7 @@ import {LANGUAGE_INFO} from '../../src/core/languages';
 import {parseNarration, pauseSecondsOf} from '../../src/core/narration';
 import {resolveStoryboard, type RenderProps} from '../../src/core/resolve';
 import {SCENE_ROLES, anyStoryboardSchema, formatIdOf, storyboardSchema, storyboardV2Schema, type StoryboardV2} from '../../src/core/storyboard';
-import {ESTIMATED_PAUSE_S, estimateTiming} from '../../src/core/timing';
+import {ESTIMATED_PAUSE_S, estimateTiming, playedPace} from '../../src/core/timing';
 import {SHORT3_RULES, checkStoryboard, firstSentence, narrationCharsAt, opensOnAStake, stillStretches, validateStoryboard, type Issue} from '../../src/core/validate';
 import {lintStoryboard} from '../../src/video/lint';
 import {STAGE, STAGE_WITH_CAPTIONS} from '../../src/video/theme';
@@ -102,8 +102,10 @@ describe('the schema of version 2', () => {
 });
 
 describe('validating a storyboard as a format', () => {
-  it('passes the fixture as a 3-minute Short, at the rate of its language and at the pace of a slower voice', () => {
-    for (const pace of [1, 0.9]) {
+  it("passes the fixture as a 3-minute Short, at the rate of its language and at the pace of the channel's voice as recorded", () => {
+    // Each voice is budgeted at its own pace (20 December 2026), so the fixture, lengthened to the owner's 2:45 to 3:00,
+    // fits a voice of about the language's rate, as the channel's is (0.98), and not one a tenth slower.
+    for (const pace of [1, 0.98]) {
       const result = validateStoryboard(read(FIXTURE), {format: 'short3', pace: () => pace});
       expect(result.issues, `pace ${pace}`).toEqual([]);
       expect(result.ok).toBe(true);
@@ -355,45 +357,69 @@ describe('the narration of a 3-minute Short', () => {
       else scene.narration.en = scene.narration.en.replace(/ Need more .*$/, '').slice(0, count) + '.';
     });
 
-  it('is 2,225 to 2,425 spoken characters for 21 scenes from a voice played as recorded, and the budget of its own scenes for a storyboard of others', () => {
-    expect(SHORT3_RULES.budget).toEqual({seconds: {min: 160, max: 175}, pace: 0.94, scenes: 21, ending: {characters: 174, pauseSeconds: 2.1}, step: 25});
+  it('is 2,400 to 2,525 spoken characters for 21 scenes from a voice played as recorded, and the budget of its own scenes for a storyboard of others', () => {
+    // Measured 20 December 2026: the owner's English clone speaks at 0.98 (31 takes, 54,596 characters in 3,527.8 s), and
+    // every 3-minute Short plays 2:45 to 3:00; the window was 2:40 to 2:55 at a pace of 0.94.
+    expect(SHORT3_RULES.budget).toEqual({seconds: {min: 165, max: 175}, pace: 0.98, scenes: 21, ending: {characters: 174, pauseSeconds: 2.1}, step: 25});
+    expect(Math.round((54596 / 3527.8 / LANGUAGE_INFO.en.charsPerSecond) * 100) / 100).toBe(SHORT3_RULES.budget.pace);
     // The standard ending it is worked out with is video 1 remade's: its next scene and outro, and their pause tags.
     const template = storyboardV2Schema.parse(read('tests/fixtures/shorts3/the-template.json'));
     const ending = template.scenes.slice(-2).map((scene) => parseNarration(scene.narration.en));
     expect(ending.reduce((sum, scene) => sum + Array.from(scene.text).length, 0)).toBe(SHORT3_RULES.budget.ending.characters);
     expect(ending.reduce((sum, scene) => sum + scene.tags.reduce((seconds, tag) => seconds + pauseSecondsOf(tag.name), 0), 0)).toBeCloseTo(SHORT3_RULES.budget.ending.pauseSeconds, 9);
     expect(template.scenes).toHaveLength(SHORT3_RULES.budget.scenes);
-    expect(narrationCharsAt(1)).toEqual({min: 2225, max: 2425});
+    expect(narrationCharsAt(1)).toEqual({min: 2400, max: 2525});
     // The fixture has 13 scenes, so 8 breaks fewer: its budget is that many pauses longer.
     expect(fixture().scenes).toHaveLength(13);
-    expect(narrationCharsAt(1, 1, 13)).toEqual({min: 2275, max: 2475});
-    expect(spokenLength(fixture())).toBe(2301);
-    expect(at(checkStoryboard(resized(174)), 'narration.en')).toEqual([]);
-    const over = resized(175);
-    expect(spokenLength(over)).toBe(2476);
-    expect(at(checkStoryboard(over), 'narration.en')).toEqual(['error: English narration is 2476 spoken characters; a 3-minute Short of 13 scenes takes 2275 to 2475. Cut about 1.']);
+    expect(narrationCharsAt(1, 1, 13)).toEqual({min: 2450, max: 2575});
+    expect(spokenLength(fixture())).toBe(2523);
+    expect(at(checkStoryboard(resized(52)), 'narration.en')).toEqual([]);
+    const over = resized(53);
+    expect(spokenLength(over)).toBe(2576);
+    expect(at(checkStoryboard(over), 'narration.en')).toEqual(['error: English narration is 2576 spoken characters; a 3-minute Short of 13 scenes takes 2450 to 2575. Cut about 1.']);
     const under = changed((board) => {
       for (const index of [6, 8]) board.scenes[index]!.narration.en = board.scenes[index]!.narration.en.replace(/\. [^.]*\.$/, '.');
     });
-    expect(spokenLength(under)).toBeLessThan(2275);
-    expect(at(checkStoryboard(under), 'narration.en')[0]).toBe(`error: English narration is ${spokenLength(under)} spoken characters; a 3-minute Short of 13 scenes takes 2275 to 2475. Add about ${2275 - spokenLength(under)}.`);
+    expect(spokenLength(under)).toBeLessThan(2450);
+    expect(at(checkStoryboard(under), 'narration.en')[0]).toBe(`error: English narration is ${spokenLength(under)} spoken characters; a 3-minute Short of 13 scenes takes 2450 to 2575. Add about ${2450 - spokenLength(under)}.`);
   });
 
-  it('keeps the top of the budget inside the cap of the estimate, and its bottom inside 2:40, whatever the number of scenes', () => {
-    // The estimate of a video of `scenes` scenes from the owner's voice, ending on the standard ending, as below.
-    const seconds = (characters: number, scenes: number): number =>
-      0.3 + (characters - 174) / (LANGUAGE_INFO.en.charsPerSecond * 0.987) + 174 / (LANGUAGE_INFO.en.charsPerSecond * 0.94) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
+  /** The estimate of a video of `scenes` scenes from the owner's voice (0.98 played at 1.05), ending on the standard ending as recorded. */
+  const ownerSeconds = (characters: number, scenes = 21): number =>
+    0.3 + (characters - 174) / (LANGUAGE_INFO.en.charsPerSecond * 1.029) + 174 / (LANGUAGE_INFO.en.charsPerSecond * 0.98) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
+
+  it('keeps the top of the budget inside the cap of the estimate, and its bottom inside 2:45, whatever the number of scenes', () => {
     for (let scenes = 8; scenes <= 28; scenes++) {
       const {min, max} = narrationCharsAt(1.05, 1, scenes);
-      expect(seconds(min, scenes), `${scenes} scenes`).toBeGreaterThanOrEqual(160);
-      expect(seconds(max, scenes), `${scenes} scenes`).toBeLessThanOrEqual(175);
-      expect(seconds(max, scenes) + 2 * 0.5, `${scenes} scenes`).toBeLessThanOrEqual(SHORT3_RULES.maxEstimatedSeconds);
+      expect(ownerSeconds(min, scenes), `${scenes} scenes`).toBeGreaterThanOrEqual(165);
+      expect(ownerSeconds(max, scenes), `${scenes} scenes`).toBeLessThanOrEqual(175);
+      expect(ownerSeconds(max, scenes) + 2 * 0.5, `${scenes} scenes`).toBeLessThanOrEqual(SHORT3_RULES.maxEstimatedSeconds);
     }
-    // Before, the 21 scenes' 2,550 held every storyboard: from 24 scenes on, a narration the budget took was over the cap.
-    expect(seconds(2550, 24)).toBeGreaterThan(SHORT3_RULES.maxEstimatedSeconds);
-    expect(narrationCharsAt(1.05, 1, 24)).toEqual({min: 2325, max: 2525});
-    expect(narrationCharsAt(1.05, 1, 28)).toEqual({min: 2300, max: 2500});
-    expect(narrationCharsAt(1.05, 1, 8)).toEqual({min: 2400, max: 2600});
+    expect(narrationCharsAt(1.05, 1, 24)).toEqual({min: 2500, max: 2625});
+    expect(narrationCharsAt(1.05, 1, 28)).toEqual({min: 2475, max: 2600});
+    expect(narrationCharsAt(1.05, 1, 8)).toEqual({min: 2575, max: 2725});
+  });
+
+  it('lets the English narration of 21 scenes play at least 2:45 at the pace the voice was measured at on 20 December 2026', () => {
+    // Day 2's English narrations of about 2,480 to 2,556 characters, at the ceiling of the budget of 15 December (2,325
+    // to 2,550, worked out at a pace of 0.94), played 2:41 to 2:45. At the measured 0.98 that budget spans about 2:34
+    // to 2:48; the budget of 21 scenes now starts where a narration is estimated at 2:45, and its top stays under the cap.
+    const before = {min: 2325, max: 2550};
+    const now = narrationCharsAt(1.05, 1, 21, {charsPerSecond: LANGUAGE_INFO.en.charsPerSecond, pace: 0.98});
+    expect(now).toEqual({min: 2500, max: 2650});
+    expect(now).toEqual(narrationCharsAt(1.05, 1, 21));
+    expect(ownerSeconds(before.min)).toBeLessThan(155);
+    expect(ownerSeconds(before.max)).toBeLessThan(169);
+    expect(ownerSeconds(now.min)).toBeGreaterThanOrEqual(165);
+    expect(ownerSeconds(now.max)).toBeLessThanOrEqual(SHORT3_RULES.maxEstimatedSeconds);
+    // validate holds English to its own voice's measured pace, as it holds every other language: the owner's voice as
+    // config/channel.json has it takes those 2,500 to 2,650, and a voice a tenth slower is held to fewer (and its
+    // video is then estimated over the cap as well).
+    const owner = {pace: () => 1.029, voiceTempo: () => 1.05, endingTempo: () => 1};
+    const template = storyboardV2Schema.parse(read('tests/fixtures/shorts3/the-template.json'));
+    expect(at(checkStoryboard(template, owner), 'narration.en')).toEqual([]);
+    const slower = {pace: () => playedPace(0.88, 1.05), voiceTempo: () => 1.05, endingTempo: () => 1};
+    expect(at(checkStoryboard(template, slower), 'narration.en')[0]).toEqual(expect.stringMatching(/^error: English narration is 2514 spoken characters; a 3-minute Short of 21 scenes takes 2\d{3} to 2\d{3} from a voice played at a tempo of 1\.05, its ending at 1\. Cut about \d+\.$/));
   });
 
   it("budgets a voice of another language at that language's rate and its own pace as recorded", () => {
@@ -407,48 +433,51 @@ describe('the narration of a 3-minute Short', () => {
     expect(narrationCharsAt(1, 1, 21, {charsPerSecond: 14.5, pace: 1.2}).max).toBeGreaterThan(narrationCharsAt(1, 1, 21, {charsPerSecond: 14.5, pace: 1}).max);
   });
 
-  it("grows with the voice's tempo and its ending's: 2,325 to 2,550 from the owner's voice, played at 1.05 with its ending at 1, for videos of 2:40 to 2:55", () => {
-    expect(narrationCharsAt(1.05, 1)).toEqual({min: 2325, max: 2550});
+  it("grows with the voice's tempo and its ending's: 2,500 to 2,650 from the owner's voice, played at 1.05 with its ending at 1, for videos of 2:45 to 2:55", () => {
+    expect(narrationCharsAt(1.05, 1)).toEqual({min: 2500, max: 2650});
     // The ending at the voice's tempo too, and the old tempo of 1.1, by the same estimate.
-    expect(narrationCharsAt(1.05)).toEqual({min: 2350, max: 2550});
-    expect(narrationCharsAt(1.1)).toEqual({min: 2450, max: 2675});
-    // The estimate of a video of 21 scenes from the owner's voice: its teaching at 0.94 played at 1.05, and the standard
-    // ending's 174 characters as recorded with its three pause tags. The budget lands it inside 2:40 to 2:55.
-    const seconds = (characters: number, scenes = 21): number =>
-      0.3 + (characters - 174) / (LANGUAGE_INFO.en.charsPerSecond * 0.987) + 174 / (LANGUAGE_INFO.en.charsPerSecond * 0.94) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
-    expect(seconds(2325)).toBeGreaterThanOrEqual(160);
-    expect(seconds(2325) - 160).toBeLessThan(1);
-    expect(seconds(2550)).toBeLessThanOrEqual(175);
-    expect(175 - seconds(2550)).toBeLessThan(1);
-    // The day's lengthened scripts: one of 2,550 characters fits; one of 2,575 or 2,580 is over the budget, and so over
-    // the cap the estimate holds a video to, ending as the standard ending does.
-    for (const characters of [2575, 2580]) expect(seconds(characters), `${characters}`).toBeGreaterThan(SHORT3_RULES.maxEstimatedSeconds);
+    expect(narrationCharsAt(1.05)).toEqual({min: 2525, max: 2650});
+    expect(narrationCharsAt(1.1)).toEqual({min: 2625, max: 2775});
+    // The estimate of a video of 21 scenes from the owner's voice: its teaching at 0.98 played at 1.05, and the standard
+    // ending's 174 characters as recorded with its three pause tags. The budget lands it inside 2:45 to 2:55.
+    expect(ownerSeconds(2500)).toBeGreaterThanOrEqual(165);
+    expect(ownerSeconds(2500) - 165).toBeLessThan(1);
+    expect(ownerSeconds(2650)).toBeLessThanOrEqual(175);
+    expect(175 - ownerSeconds(2650)).toBeLessThan(1);
+    // A script of 2,700 or 2,725 characters is over the budget, and so over the cap the estimate holds a video to,
+    // ending as the standard ending does.
+    for (const characters of [2700, 2725]) expect(ownerSeconds(characters), `${characters}`).toBeGreaterThan(SHORT3_RULES.maxEstimatedSeconds);
 
-    // validate holds a narration to it, at the voice's tempos and for its own scenes: the fixture's 2,301 in 13 scenes
-    // are now short.
-    const owner = {pace: () => 0.987, voiceTempo: () => 1.05, endingTempo: () => 1};
-    expect(narrationCharsAt(1.05, 1, 13)).toEqual({min: 2375, max: 2575});
-    expect(at(checkStoryboard(fixture(), owner), 'narration.en')).toEqual(['error: English narration is 2301 spoken characters; a 3-minute Short of 13 scenes takes 2375 to 2575 from a voice played at a tempo of 1.05, its ending at 1. Add about 74.']);
-    expect(at(checkStoryboard(resized(74), owner), 'narration.en')).toEqual([]);
-    expect(at(checkStoryboard(resized(274), owner), 'narration.en')).toEqual([]);
-    expect(at(checkStoryboard(resized(275), owner), 'narration.en')).toEqual(['error: English narration is 2576 spoken characters; a 3-minute Short of 13 scenes takes 2375 to 2575 from a voice played at a tempo of 1.05, its ending at 1. Cut about 1.']);
+    // validate holds a narration to it, at the voice's tempos and for its own scenes: the fixture's 2,523 in 13 scenes
+    // are a little short for the owner's voice played faster.
+    const owner = {pace: () => 1.029, voiceTempo: () => 1.05, endingTempo: () => 1};
+    expect(narrationCharsAt(1.05, 1, 13)).toEqual({min: 2550, max: 2700});
+    expect(at(checkStoryboard(fixture(), owner), 'narration.en')).toEqual(['error: English narration is 2523 spoken characters; a 3-minute Short of 13 scenes takes 2550 to 2700 from a voice played at a tempo of 1.05, its ending at 1. Add about 27.']);
+    expect(at(checkStoryboard(resized(27), owner), 'narration.en')).toEqual([]);
+    expect(at(checkStoryboard(resized(177), owner), 'narration.en')).toEqual([]);
+    expect(at(checkStoryboard(resized(178), owner), 'narration.en')).toEqual(['error: English narration is 2701 spoken characters; a 3-minute Short of 13 scenes takes 2550 to 2700 from a voice played at a tempo of 1.05, its ending at 1. Cut about 1.']);
     // Voiced already, it is a warning, as every finding of the estimate is.
-    expect(at(checkStoryboard(fixture(), {...owner, voiced: () => true}), 'narration.en')).toEqual([expect.stringMatching(/^warning: English narration is 2301 spoken characters; .* Add about 74\. It is voiced already/)]);
+    expect(at(checkStoryboard(fixture(), {...owner, voiced: () => true}), 'narration.en')).toEqual([expect.stringMatching(/^warning: English narration is 2523 spoken characters; .* Add about 27\. It is voiced already/)]);
   });
 
   it('makes a video estimated at 176 s at most, at the pace of the voice that reads it', () => {
     expect(SHORT3_RULES.maxEstimatedSeconds).toBe(176);
-    // 2,301 characters fit at the English rate and at the owner's 0.9, and run over at 0.85.
-    expect(at(checkStoryboard(fixture(), {pace: () => 0.9}), 'narration.en')).toEqual([]);
-    expect(at(checkStoryboard(fixture(), {pace: () => 0.85}), 'narration.en')).toEqual([
-      'error: the English video is estimated at 177s at the pace of its voice (0.85 times the English rate); at most 176s keeps it safely a Short. Cut about 18 characters.',
+    // 2,523 characters fit at the English rate and at the owner's 0.98. A voice of 0.9 runs over the cap with them, and
+    // is budgeted at its own pace, so they are over its budget too.
+    expect(at(checkStoryboard(fixture(), {pace: () => 1}), 'narration.en')).toEqual([]);
+    expect(at(checkStoryboard(fixture(), {pace: () => 0.98}), 'narration.en')).toEqual([]);
+    expect(at(checkStoryboard(fixture(), {pace: () => 0.9}), 'narration.en')).toEqual([
+      'error: English narration is 2523 spoken characters; a 3-minute Short of 13 scenes takes 2250 to 2350. Cut about 173.',
+      'error: the English video is estimated at 183s at the pace of its voice (0.9 times the English rate); at most 176s keeps it safely a Short. Cut about 106 characters.',
     ]);
   });
 
   it('is warned when its video would be padded to the least length of the format', () => {
-    // A voice a fifth faster than the English rate says 2,301 characters in about two minutes.
+    // A voice a fifth faster than the English rate says 2,523 characters in under two and a half minutes; budgeted at its
+    // own pace, it is asked for more of them too.
     expect(at(checkStoryboard(fixture(), {pace: () => 1.2}), 'narration.en')).toEqual([
-      'warning: the English video is estimated at only 127s at the pace of its voice (1.2 times the English rate); a 3-minute Short is at least 150s long, so it would hold on its last picture for about 23s.',
+      'error: English narration is 2523 spoken characters; a 3-minute Short of 13 scenes takes 2975 to 3150. Add about 452.',
+      'warning: the English video is estimated at only 139s at the pace of its voice (1.2 times the English rate); a 3-minute Short is at least 150s long, so it would hold on its last picture for about 11s.',
     ]);
   });
 
@@ -457,8 +486,8 @@ describe('the narration of a 3-minute Short', () => {
     const voiced = checkStoryboard(over, {voiced: () => true, pace: () => 0.85});
     expect(errors(voiced)).toEqual([]);
     expect(at(voiced, 'narration.en')).toEqual([
-      'warning: English narration is 2487 spoken characters; a 3-minute Short of 13 scenes takes 2275 to 2475. Cut about 12. It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.',
-      expect.stringMatching(/^warning: the English video is estimated at 19\ds at the pace of its voice \(0\.85 times the English rate\); at most 176s keeps it safely a Short\. Cut about \d+ characters\. It is voiced already/),
+      'warning: English narration is 2709 spoken characters; a 3-minute Short of 13 scenes takes 2125 to 2225. Cut about 484. It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.',
+      expect.stringMatching(/^warning: the English video is estimated at 2\d\ds at the pace of its voice \(0\.85 times the English rate\); at most 176s keeps it safely a Short\. Cut about \d+ characters\. It is voiced already/),
     ]);
     expect(validateStoryboard(over, {format: 'short3', voiced: () => true, pace: () => 0.85}).ok).toBe(true);
     expect(validateStoryboard(over, {format: 'short3', pace: () => 0.85}).ok).toBe(false);
@@ -477,12 +506,12 @@ describe('the subscribe line and the outro', () => {
       [board.scenes[3], board.scenes[4]] = [board.scenes[4]!, board.scenes[3]!];
     });
     expect(at(checkStoryboard(early), 'scenes[3].narration.en')).toEqual(['error: the subscribe line starts at 0:32.8 (estimated); it belongs between 0:40.0 and 1:05.0. Move the scene later, or move words across it.']);
-    // Asked for two scenes later, in the middle of the second part, after a minute and a quarter.
+    // Asked for two scenes later, in the middle of the second part, after a minute and a quarter and more.
     const late = changed((board) => {
       const [ask] = board.scenes.splice(4, 1);
       board.scenes.splice(6, 0, {...ask!, part: 'share'});
     });
-    expect(at(checkStoryboard(late), 'scenes[6].narration.en')).toEqual(['error: the subscribe line starts at 1:13.9 (estimated); it belongs between 0:40.0 and 1:05.0. Move the scene earlier, or move words across it.']);
+    expect(at(checkStoryboard(late), 'scenes[6].narration.en')).toEqual(['error: the subscribe line starts at 1:18.3 (estimated); it belongs between 0:40.0 and 1:05.0. Move the scene earlier, or move words across it.']);
     // The estimate needs a storyboard that is sound: with an error in it already, nothing is timed.
     const unsound = changed((board) => {
       [board.scenes[3], board.scenes[4]] = [board.scenes[4]!, board.scenes[3]!];
@@ -557,7 +586,7 @@ describe('a picture that never stands still for long', () => {
   });
 
   it('has none longer than 3 seconds in the fixture, where every scene cues a step every few words', () => {
-    for (const pace of [1, 0.9]) {
+    for (const pace of [1, 0.98]) {
       const board = fixture();
       const longest = Math.max(...stillStretches(resolveStoryboard(board, estimateTiming(board, 'en', pace), {brand: DEFAULT_BRAND})).map((stretch) => stretch.to - stretch.from));
       expect(longest / FPS, `pace ${pace}`).toBeLessThanOrEqual(3);
@@ -585,7 +614,7 @@ describe('a picture that never stands still for long', () => {
     });
     const found = stills(still);
     expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(/^error scenes\[5\]\.visual: nothing new is drawn for 1\d\.\ds, from 1:0\d\.\d to 1:1\d\.\d \(estimated\), in scene "share-copies": cue a step on a word in that stretch\./);
+    expect(found[0]).toMatch(/^error scenes\[5\]\.visual: nothing new is drawn for 1\d\.\ds, from 1:0\d\.\d to 1:2\d\.\d \(estimated\), in scene "share-copies": cue a step on a word in that stretch\./);
     expect(validateStoryboard(still, {format: 'short3'}).ok).toBe(false);
     // Voiced, the estimate no longer decides: a warning, and what the take does is said when the video is made.
     expect(stills(still, {voiced: () => true})[0]).toMatch(/^warning scenes\[5\]\.visual: .* It is voiced already/);
@@ -600,7 +629,7 @@ describe('the props of a 3-minute Short', () => {
   it('carry the shape of the video: its format, its frame and a length that ends a tail after the last word', () => {
     expect(props.format).toBe('short3');
     expect([props.width, props.height]).toEqual([1080, 1920]);
-    expect(props.durationInFrames).toBe(4549);
+    expect(props.durationInFrames).toBe(4971);
     expect(props.durationInFrames).toBe(Math.ceil((timing.scenes.at(-1)!.end + 1.5) * FPS - 1e-6));
     expect(props.voiceEndFrame).toBe(Math.round(timing.scenes.at(-1)!.end * FPS));
     // Back-to-back scenes that cover exactly that many frames.

@@ -93,7 +93,9 @@ describe('the series of a channel', () => {
   });
 
   it('passes video 1 remade on the template with no finding at all, and lays it out with nothing to say', () => {
-    for (const pace of [1, PACE]) {
+    // At the English rate and at the owner's pace as measured on 20 December 2026 (0.98): each voice is budgeted at its
+    // own pace, and the template, lengthened for the owner's 2:45 to 3:00, is long for the slower 0.94 of 15 December.
+    for (const pace of [1, 0.98]) {
       const result = validateStoryboard(read(TEMPLATE), {format: 'short3', pace: () => pace, series: SERIES});
       expect(result.issues, `pace ${pace}`).toEqual([]);
       expect(result.ok).toBe(true);
@@ -863,7 +865,7 @@ describe('the ending', () => {
     expect(ending(video())).toEqual([]);
     expect(ending(video(), {pace: () => 1})).toEqual([]);
     // Its words without their pauses fall short.
-    expect(ending(untagged())).toEqual([`warning: the ending, the next scene and the outro, is heard for 12.1s (estimated at its voice's pace of 0.94); the series gives it 13s or more, so that it lands slow and curious. ${WRITE}`]);
+    expect(ending(untagged())).toEqual([`warning: the ending, the next scene and the outro, is heard for 12.0s (estimated at its voice's pace of 0.94); the series gives it 13s or more, so that it lands slow and curious. ${WRITE}`]);
     // Much shorter is an error for a new narration, and a warning for one voiced already.
     const short = saying('outro', "Want to know? Watch the next video: AI. Subscribe to Doctor Punch so you don't miss it.", 'en', saying('next', 'It came back in two seconds. Where did they go?'));
     const SHORT = `the ending, the next scene and the outro, is heard for 9.4s (estimated at its voice's pace of 0.94); the series gives it 13s or more, and never under 10s, so that it lands slow and curious. ${WRITE}`;
@@ -993,13 +995,15 @@ describe('the outro', () => {
     expect(Array.from('where did the seconds go')).toHaveLength(24);
     expect(outroOf(naming('where did the seconds go'))).toEqual([]);
     // One more is said in more than the outro's time as well.
-    const TIME = /^warning: the outro is spoken in 7\.4s/;
+    // Its time to a tenth of a second as heard and its words' differ by a frame where the video 1 lengthened on 20 December
+    // 2026 puts the outro.
+    const TIME = /^warning: the outro is spoken in 7\.3s .*its words in 7\.4s at the pace its voice records at/;
     const TOPIC = 'the outro names the next video in 25 characters ("where all of seconds went"); the series names it in 24 or fewer, in a few plain words. Cut about 1.';
     expect(outroOf(naming('where all of seconds went'))).toEqual([`error: ${TOPIC}`, expect.stringMatching(TIME)]);
     expect(matching(check(saying('outro', naming('where all of seconds went')), {voiced: () => true}), path('outro'), /names the next/)).toEqual([`warning: ${TOPIC}${VOICED}`]);
     expect(outroOf(naming('the whole MCP specification'))).toEqual([
       'error: the outro names the next video in 27 characters ("the whole MCP specification"); the series names it in 24 or fewer, in a few plain words. Cut about 3.',
-      expect.stringMatching(/^warning: the outro is spoken in 7\.5s/),
+      expect.stringMatching(/^warning: the outro is spoken in 7\.4s .*its words in 7\.5s at the pace its voice records at/),
     ]);
     // A colon and nothing after it names nothing.
     expect(matching(check(saying('outro', "Want to know? Watch the next video:. Subscribe to Doctor Punch so you don't miss it.")), path('outro'), /names nothing/)).toEqual([
@@ -1084,7 +1088,7 @@ describe('the outro', () => {
     // Only a topic longer than the series names one in says it in more than the card's time.
     expect(outroOf("Want to know? Watch the next video: the whole MCP specification. Subscribe to Doctor Punch so you don't miss it.")).toEqual([
       expect.stringMatching(/^error: the outro names the next video in 27 characters/),
-      `warning: the outro is spoken in 7.5s (estimated at its voice's pace of 0.94); the series' outro takes 6.2 to 7.3s, over the full subscribe card: ${LINE} Cut about 4 characters.`,
+      `warning: the outro is spoken in 7.4s (estimated at its voice's pace of 0.94), its words in 7.5s at the pace its voice records at (0.94); the series' outro takes 6.2 to 7.3s at that pace, over the full subscribe card: ${LINE} Cut about 4 characters.`,
     ]);
     // Its words are held, not its pauses: a [pause] lengthens the outro as heard, and takes no line the window refuses.
     expect(outroOf("[curious] Want to know? [pause] Watch the next video: tracing. [warmly] Subscribe to Doctor Punch so you don't miss it.")).toEqual([]);
@@ -1133,21 +1137,20 @@ describe('the outro', () => {
   });
 
   it('speaks to a Hindi or Telugu narrator of their own line, and says that a voiced take decides', () => {
-    const CARD = 'the series\' outro takes 6.2 to 7.3s, over the full subscribe card:';
     const ESTIMATE = ' It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.';
     const hindi = 'जानना है? अगला video: host, client और server, तीनों एक साथ, step by step. Doctor Punch को subscribe करें, ताकि कुछ भी miss न हो।';
     for (const voiced of [false, true]) {
       expect(at(check(saying('outro', hindi, 'hi', alsoIn('hi')), {pace: () => 1, voiced: () => voiced}), path('outro', 'hi')), `voiced: ${voiced}`).toEqual([
-        `warning: the outro is spoken in 8.8s (estimated, in Hindi); ${CARD} the narrator's own words for ${LINE} Cut about 23 characters.${voiced ? ESTIMATE : ''}`,
+        `warning: the outro is spoken in 8.5s (estimated, in Hindi), its words in 8.8s at the pace its voice records at (1); the series' outro takes 6.2 to 7.3s at that pace, over the full subscribe card: the narrator's own words for ${LINE} Cut about 23 characters.${voiced ? ESTIMATE : ''}`,
       ]);
     }
     const telugu = 'తెలుసుకోవాలా? తదుపరి video: host, client, server అన్నీ కలిపి, step by step. Doctor Punchని subscribe చేయండి, ఏదీ miss అవ్వకుండా.';
     expect(at(check(saying('outro', telugu, 'te', alsoIn('te')), {pace: () => 1}), path('outro', 'te'))).toEqual([
-      `warning: the outro is spoken in 8.8s (estimated, in Telugu); ${CARD} the narrator's own words for ${LINE} Cut about 23 characters.`,
+      `warning: the outro is spoken in 8.5s (estimated, in Telugu), its words in 8.8s at the pace its voice records at (1); the series' outro takes 6.2 to 7.3s at that pace, over the full subscribe card: the narrator's own words for ${LINE} Cut about 23 characters.`,
     ]);
     // In English, voiced, the line itself and the note.
     expect(matching(check(saying('outro', "Want to know? Watch the next video: the whole MCP specification. Subscribe to Doctor Punch so you don't miss it."), {voiced: () => true}), path('outro'), /spoken in/)).toEqual([
-      `warning: the outro is spoken in 7.5s (estimated at its voice's pace of 0.94); ${CARD} ${LINE} Cut about 4 characters.${ESTIMATE}`,
+      `warning: the outro is spoken in 7.4s (estimated at its voice's pace of 0.94), its words in 7.5s at the pace its voice records at (0.94); the series' outro takes 6.2 to 7.3s at that pace, over the full subscribe card: ${LINE} Cut about 4 characters.${ESTIMATE}`,
     ]);
   });
 });

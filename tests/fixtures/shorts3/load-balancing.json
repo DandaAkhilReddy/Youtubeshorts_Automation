@@ -581,7 +581,7 @@
         ]
       },
       "narration": {
-        "en": "{part}Part two. The fix is not a {bigger}bigger server. It is {more}more servers: three {copies}copies of your app, and one box in {front}front of them, a load {name}balancer. Users only {talk}talk to the balancer, and never see what {hides}hides behind it."
+        "en": "{part}Part two. The fix is not a {bigger}bigger server. It is {more}more servers: three identical {copies}copies of your app, and one small box in {front}front of them, a load {name}balancer. Users only ever {talk}talk to the balancer, and they never see what {hides}hides behind it."
       }
     },
     {
@@ -738,7 +738,7 @@
         ]
       },
       "narration": {
-        "en": "{every}Every request {lands}lands on the balancer first. It {picks}picks a server and {passes}passes the request on. The {simple}simplest rule is {rule}round robin, which just takes turns: the {first}first server, the {second}second, the {third}third, and then {again}around again."
+        "en": "{every}Every single request {lands}lands on the balancer first. It {picks}picks one healthy server and {passes}passes the request on to it. The {simple}simplest rule of all is {rule}round robin, which just takes turns: the {first}first server, the {second}second server, the {third}third server, and then {again}around again."
       }
     },
     {
@@ -883,7 +883,7 @@
         ]
       },
       "narration": {
-        "en": "{now}Now ten thousand {split}requests are split {ways}three ways. Each server {third}carries a third of the {load}load, so none of them is {none}maxed out any more. Need more {room}room? Start another {copy}copy, tell the balancer, and it {uses}uses that one too."
+        "en": "{now}Now those ten thousand {split}requests are now split {ways}three ways. Each server {third}carries just a third of the {load}load, so none of them is {none}maxed out any more. Need more {room}room? Start another {copy}copy, tell the balancer all about it, and it {uses}uses that new one too."
       }
     },
     {
@@ -1026,7 +1026,7 @@
         ]
       },
       "narration": {
-        "en": "{part}Part three. {die}Servers die. A disk {disk}fills up, or a deploy goes {wrong}wrong. So every few seconds the {check}balancer sends each server a health {alive}check: are you alive? A healthy {okay}server answers okay, and {keeps}keeps its place in the rotation."
+        "en": "{part}Part three. {die}Servers die, sooner or later. A disk {disk}fills up, or a bad deploy goes {wrong}wrong. So every few seconds the {check}balancer sends each server a health {alive}check: are you still alive? A healthy {okay}server answers okay right away, and {keeps}keeps its place in the rotation."
       }
     },
     {
@@ -1187,7 +1187,7 @@
         ]
       },
       "narration": {
-        "en": "{now}Now server two {stops}stops answering. After a few {missed}missed checks the balancer marks it {marks}unhealthy and sends it {nothing}nothing at all. Your users {keep}keep getting answers from one and {three}three. When two comes {back}back and {passes}passes its checks, it {joins}joins the rotation again."
+        "en": "{now}Now server two suddenly {stops}stops answering. After a few {missed}missed checks the balancer marks it {marks}unhealthy and sends it {nothing}nothing at all. Your users {keep}keep getting answers from servers one and {three}three. When two comes {back}back online and {passes}passes its checks again, it {joins}joins the rotation again."
       }
     },
     {
@@ -1299,7 +1299,7 @@
         ]
       },
       "narration": {
-        "en": "{so}So, {things}three things to {keep}keep. One server alone is a {single}single point of {fail}failure. A load balancer {spreads}spreads requests across {copies}copies of your app. And health {checks}checks let it {route}route around a server that {breaks}breaks."
+        "en": "{so}So, in short, {things}three things to {keep}keep. One server on its own is a {single}single point of {fail}failure. A load balancer {spreads}spreads requests across {copies}all the copies of your app. And health {checks}checks let it {route}route around a server that {breaks}breaks down."
       }
     },
     {
@@ -1393,7 +1393,7 @@
         ]
       },
       "narration": {
-        "en": "Next time: {same}round robin treats every server the {even}same, even one that is {busy}already busy with slow work. The {fix}fix is a smarter rule called {least}least connections."
+        "en": "Next time, a catch: {same}round robin treats every server the {even}same, even one that is {busy}already busy with slow, heavy work. The {fix}fix is a smarter, fairer rule called {least}least connections."
       }
     },
     {

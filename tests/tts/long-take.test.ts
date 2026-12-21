@@ -25,11 +25,12 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'yts-long-take-'));
 afterAll(() => fs.rmSync(tmp, {recursive: true, force: true}));
 
 describe('the request for a take', () => {
-  it('is one request of the whole narration: for a 3-minute Short, about 2,300 characters', () => {
+  it('is one request of the whole narration: for a 3-minute Short, about 2,500 characters', () => {
     const script = buildNarrationScript(long, 'en');
     const characters = Array.from(script.text).length;
-    // 2,301 spoken characters, and a paragraph break between each two of the 13 scenes.
-    expect(characters).toBe(2301 + 12 * 2);
+    // 2,523 spoken characters (the fixture lengthened on 20 December 2026 for the owner's 2:45 to 3:00), and a
+    // paragraph break between each two of the 13 scenes.
+    expect(characters).toBe(2523 + 12 * 2);
     expect(script.scenes).toHaveLength(13);
     expect(narrationCost(long, 'en', config, path.join(tmp, 'no-cache'))).toEqual({characters, recorded: false});
     // Its take is its own: not the take of the 59-second narration of the same topic.
@@ -77,16 +78,16 @@ describe.skipIf(!hasFfmpeg)('narrate, for a 3-minute storyboard', () => {
 
   it('lays the take on a timeline as long as the take makes it, and writes a voice track of exactly that length', async () => {
     const outputFile = path.join(tmp, 'fits', 'voice.wav');
-    const {take} = recorded('fits', 14.2);
+    const {take} = recorded('fits', 15.6);
     const result = await narrate({storyboard: long, language: 'en', config, outputFile, service: serviceWith(take)});
     expect(result.timing.source).toBe('tts');
     expect(result.timing.scenes).toHaveLength(13);
     expect(result.stats.tempo).toBe(1);
     expect(result.stats.extraGapSeconds).toBe(0);
-    expect(result.stats.characters).toBe(2325);
+    expect(result.stats.characters).toBe(2547);
     expect(result.warnings).toEqual([]);
 
-    // 2,301 characters at 14.2 a second and twelve pauses: about 167 s of speech, so a video of about 169 s.
+    // 2,523 characters at 15.6 a second and twelve pauses: about 167 s of speech, so a video of about 169 s.
     const lastWord = result.timing.scenes.at(-1)!.end;
     const length = videoLength(FORMATS.short3, lastWord);
     expect(length.seconds).toBeGreaterThan(165);
@@ -103,7 +104,7 @@ describe.skipIf(!hasFfmpeg)('narrate, for a 3-minute storyboard', () => {
 
   it('speeds up a take a little too long for 179 s, and says how much', async () => {
     const outputFile = path.join(tmp, 'tight', 'voice.wav');
-    const {take} = recorded('tight', 12.7);
+    const {take} = recorded('tight', 13.9);
     const result = await narrate({storyboard: long, language: 'en', config, outputFile, service: serviceWith(take)});
     expect(result.stats.tempo).toBeGreaterThan(1.01);
     expect(result.stats.tempo).toBeLessThanOrEqual(1.07);
@@ -115,7 +116,7 @@ describe.skipIf(!hasFfmpeg)('narrate, for a 3-minute storyboard', () => {
 
   it('refuses a take that cannot be made to fit, before any voice track is written', async () => {
     const outputFile = path.join(tmp, 'over', 'voice.wav');
-    const {take} = recorded('over', 11.2);
+    const {take} = recorded('over', 12.3);
     const failure = await narrate({storyboard: long, language: 'en', config, outputFile, service: serviceWith(take)}).then(
       () => null,
       (error: unknown) => error,
@@ -127,8 +128,8 @@ describe.skipIf(!hasFfmpeg)('narrate, for a 3-minute storyboard', () => {
 
   it('warns when the narration is so short that the video is held at its least length', async () => {
     const outputFile = path.join(tmp, 'quick', 'voice.wav');
-    // A voice far faster than any of the channel's: the 2,301 characters in under two minutes.
-    const {take} = recorded('quick', 21);
+    // A voice far faster than any of the channel's: the 2,523 characters in under two minutes.
+    const {take} = recorded('quick', 23);
     const result = await narrate({storyboard: long, language: 'en', config, outputFile, service: serviceWith(take)});
     expect(readWavMono(outputFile)).toHaveLength(150 * SAMPLE_RATE);
     expect(result.warnings).toEqual([expect.stringMatching(/^English narration is only 11\d\.\d s long; a 3-minute Short is at least 150 s, so the video holds on its last picture for 3\d\.\d s\.$/)]);
