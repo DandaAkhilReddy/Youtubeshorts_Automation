@@ -291,6 +291,114 @@
       "title": "అక్షరాలే మోయని wires ని మీ calendar question దాటగలదా? | Bytes గా ఒక message, 3 నిమిషాల్లో",
       "format": "short3",
       "spokenSha256": "8334d2c153253d7f18fb5c852dfbda423ac344b896992ad5e03b3292b61e5a12"
+    },
+    {
+      "date": "2026-12-21",
+      "topicId": "mcp-tools-list",
+      "language": "en",
+      "episode": 7,
+      "title": "Can an AI that never learned your apps book an Uber? | How AI sees its tools, in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "d4a2385133b9365434832f2d9bd28c346378acbac74313de34b13a310d7c4565"
+    },
+    {
+      "date": "2026-12-21",
+      "topicId": "mcp-tools-list",
+      "language": "te",
+      "episode": 7,
+      "title": "మీ apps నేర్చుకోని AI, Uber book చేయగలదా? | AI తన tools ని ఎలా చూస్తుంది, 3 నిమిషాల్లో",
+      "format": "short3",
+      "spokenSha256": "8b9237cbcb971d2f907da053aadd8fee9ed8af17b59364cbdfdcc2866eea50fd"
+    },
+    {
+      "date": "2026-12-21",
+      "topicId": "mcp-tools-network",
+      "language": "en",
+      "episode": 8,
+      "title": "Can your AI carry every tool in every message and still be fast? | The cost of an MCP tool list",
+      "format": "short3",
+      "spokenSha256": "1f8d1951ea5e028ca940800b293790d3bb10ec5cdb2e4b4ab907a9a2173b2375"
+    },
+    {
+      "date": "2026-12-21",
+      "topicId": "mcp-tools-network",
+      "language": "te",
+      "episode": 8,
+      "title": "మీ AI ప్రతి message లో ప్రతి tool ని మోస్తూ fast గా ఉండగలదా? | MCP tool list ఖర్చు",
+      "format": "short3",
+      "spokenSha256": "0e24dc38635f7efda0379c12e480187afb9a0eae725487892a17ea90f843b6fb"
+    },
+    {
+      "date": "2026-12-21",
+      "topicId": "mcp-tools-hardware",
+      "language": "en",
+      "episode": 9,
+      "title": "Can AI words really bring a car to your door? | Where a tool really runs, in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "ceab5deb8839b941f1fa4b47ea3bcaa8df4325159b1e1975ece5b222b460431b"
+    },
+    {
+      "date": "2026-12-21",
+      "topicId": "mcp-tools-hardware",
+      "language": "te",
+      "episode": 9,
+      "title": "AI మాటలు నిజంగా ఒక car ని మీ ఇంటికి తేగలవా? | Tool నిజంగా ఎక్కడ run అవుతుంది, 3 నిమిషాల్లో",
+      "format": "short3",
+      "spokenSha256": "87cf5916873778e05763eb2887a58ac104b633579caeed733a0afd26eefc2062"
+    },
+    {
+      "date": "2026-12-22",
+      "topicId": "mcp-tools-resources-prompts",
+      "language": "en",
+      "episode": 10,
+      "title": "Can your AI read a file it never asked for? | Three things an MCP server offers, in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "7fc0775d7246459ff33de6862a2d189bdc3590d030edc855f0c9dce3a0a2413b"
+    },
+    {
+      "date": "2026-12-22",
+      "topicId": "mcp-tools-resources-prompts",
+      "language": "te",
+      "episode": 10,
+      "title": "మీ AI అడగని file ని చదవగలదా? | ఒక MCP server ఇచ్చే మూడు things, 3 నిమిషాల్లో",
+      "format": "short3",
+      "spokenSha256": "50da628bb77e66cc1699154695950846646d049f8055b782cb5e3b5328b17a20"
+    },
+    {
+      "date": "2026-12-22",
+      "topicId": "mcp-resources-network",
+      "language": "en",
+      "episode": 11,
+      "title": "Can your AI fetch a huge file once, yet know when it changes? | Reading MCP resources fast",
+      "format": "short3",
+      "spokenSha256": "1c45226b186eb6d5aa6b8898c5b678c44da9ff7718e8f20d50b56893384b9dff"
+    },
+    {
+      "date": "2026-12-22",
+      "topicId": "mcp-resources-network",
+      "language": "te",
+      "episode": 11,
+      "title": "పెద్ద file ని ఒక్కసారే తెచ్చి, మారగానే తెలుసుకోగలదా? | MCP resources fast గా",
+      "format": "short3",
+      "spokenSha256": "419124b6f518c3eeb3fdd6706ca188f157d7f83ee7e9943f173abe1d823e1fd4"
+    },
+    {
+      "date": "2026-12-22",
+      "topicId": "mcp-resources-hardware",
+      "language": "en",
+      "episode": 12,
+      "title": "Can 20 MB on slow, spinning disks come off in a blink? | Where a resource lives in 3 minutes",
+      "format": "short3",
+      "spokenSha256": "7431dbbda1f87bcf81954064b4a215dc7af6457313fcb64f73f2da6c0c6c133d"
+    },
+    {
+      "date": "2026-12-22",
+      "topicId": "mcp-resources-hardware",
+      "language": "te",
+      "episode": 12,
+      "title": "నెమ్మదైన disks మీద 20 MB రెప్పపాటులో వస్తుందా? | Resource ఎక్కడ ఉంటుంది",
+      "format": "short3",
+      "spokenSha256": "9144ef6b81064c05e92435cff830cd6c97029783dea799e5667df13b5f194ce5"
     }
   ]
 }
