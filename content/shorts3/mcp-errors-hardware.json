@@ -1,0 +1,2843 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-errors-hardware",
+  "title": "What Breaks Physically",
+  "kicker": "MCP",
+  "hook": "Lift ride breaks biryani order?",
+  "parts": [
+    {
+      "id": "lift",
+      "title": "Signal lost in a lift"
+    },
+    {
+      "id": "server",
+      "title": "A server goes dark"
+    },
+    {
+      "id": "disk",
+      "title": "A disk fills up"
+    },
+    {
+      "id": "cable",
+      "title": "A cable gets cut"
+    }
+  ],
+  "terms": [
+    "cell tower",
+    "TCP",
+    "signal",
+    "timeout",
+    "stream",
+    "load balancer",
+    "internal error",
+    "fiber",
+    "router"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "lift",
+            "do": "show",
+            "ids": [
+              "you",
+              "lift",
+              "you>phone"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "show",
+            "ids": [
+              "tower",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "label": "order",
+            "color": "amber",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "show",
+            "ids": [
+              "dc",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "badge",
+            "id": "dc",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "tower",
+              "dc",
+              "phone>tower",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "lift"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can a ride {lift}in a lift really break {order}your AI's biryani order? {day}Day five of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}Lift లో {lift}ఒక్క ride, మీ AI {order}biryani order ని break చేయగలదా? {day}Day five, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "order",
+      "role": "teach",
+      "part": "lift",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "watch",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Timeout",
+            "sub": "0 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "into",
+            "do": "show",
+            "ids": [
+              "lift"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "show",
+            "ids": [
+              "phone",
+              "you>phone"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "you",
+              "phone"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "tool",
+            "do": "badge",
+            "id": "phone",
+            "text": "place order",
+            "color": "amber"
+          },
+          {
+            "at": "sends",
+            "do": "show",
+            "ids": [
+              "tower",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "sends",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you step {into}into a lift {claude}and tell Claude: {order}order one biryani on Swiggy. {tool}Claude picks Swiggy's place order tool, {sends}and your phone sends it.",
+        "te": "{say}మీరు {into}lift ఎక్కి, {claude}Claude తో: {order}Swiggy లో ఒక biryani order చెయ్. {tool}Claude, place order tool వాడుతుంది, {sends}phone పంపుతుంది."
+      }
+    },
+    {
+      "id": "steel",
+      "role": "teach",
+      "part": "lift",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "watch",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Timeout",
+            "sub": "0 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "lift",
+              "phone",
+              "tower",
+              "you>phone",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "radio",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "to",
+            "do": "highlight",
+            "ids": [
+              "tower"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "lift"
+            ]
+          },
+          {
+            "at": "steel",
+            "do": "highlight",
+            "ids": [
+              "lift"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "block",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "bars",
+            "do": "badge",
+            "id": "phone",
+            "text": "no signal",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{radio}Radio waves carry it {to}to a cell tower nearby. [serious] {but}But a lift is {steel}a steel box, {block}and steel blocks most radio waves. {bars}Your bars drop to zero.",
+        "te": "{radio}Radio waves దాన్ని {to}దగ్గరి cell tower కి చేరుస్తాయి. [serious] {but}కానీ lift ఒక {steel}steel box. {block}Steel, radio waves ని ఆపేస్తుంది. {bars}Signal సున్నా."
+      }
+    },
+    {
+      "id": "tcp",
+      "role": "teach",
+      "part": "lift",
+      "visual": {
+        "type": "sequence",
+        "actors": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "srv",
+            "kind": "datacenter",
+            "label": "Swiggy"
+          }
+        ],
+        "messages": [
+          {
+            "at": "call",
+            "from": "phone",
+            "to": "srv",
+            "label": "piece 1"
+          },
+          {
+            "at": "rules",
+            "from": "srv",
+            "to": "phone",
+            "label": "got piece 1",
+            "kind": "reply"
+          },
+          {
+            "at": "ack",
+            "from": "phone",
+            "to": "srv",
+            "label": "piece 2",
+            "kind": "fail"
+          },
+          {
+            "at": "no",
+            "from": "phone",
+            "to": "phone",
+            "label": "no reply yet"
+          },
+          {
+            "at": "again",
+            "from": "phone",
+            "to": "srv",
+            "label": "piece 2, again"
+          },
+          {
+            "at": "wait",
+            "from": "phone",
+            "to": "phone",
+            "label": "wait longer"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{call}The call rides on TCP, {rules}the internet's delivery rules. {ack}Every piece must be acknowledged. {no}No reply? {again}TCP sends it again, {wait}waiting longer each time.",
+        "te": "{call}Call, TCP మీద వెళ్తుంది: {rules}internet delivery rules. {ack}ప్రతి piece కి reply రావాలి. {no}రాలేదా? {again}TCP మళ్ళీ పంపుతుంది, {wait}ప్రతిసారీ ఇంకాస్త ఆగి."
+      }
+    },
+    {
+      "id": "gap",
+      "role": "teach",
+      "part": "lift",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "watch",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Timeout",
+            "sub": "0 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "lift",
+              "phone",
+              "tower",
+              "you>phone",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "phone",
+            "text": "no signal",
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "break",
+            "do": "pulse",
+            "ids": [
+              "lift"
+            ]
+          },
+          {
+            "at": "no",
+            "do": "pulse",
+            "ids": [
+              "tower"
+            ]
+          },
+          {
+            "at": "signal",
+            "do": "badge",
+            "id": "phone",
+            "text": "signal back",
+            "color": "green"
+          },
+          {
+            "at": "two",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "fills",
+            "do": "show",
+            "ids": [
+              "dc",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "fills",
+            "do": "send",
+            "path": [
+              "tower",
+              "dc"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "nobody",
+            "do": "note",
+            "text": "Short gap: no error",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So does a short gap {break}break your order? {no}No. {signal}The signal comes back {two}two seconds later, {fills}TCP fills the gap, {nobody}and nobody sees an error.",
+        "te": "[curious] {so}చిన్న gap {break}break చేస్తుందా? {no}లేదు. {signal}Signal {two}రెండు seconds లో వస్తుంది, {fills}TCP gap నింపేస్తుంది, {nobody}error కనిపించదు."
+      }
+    },
+    {
+      "id": "timeout",
+      "role": "teach",
+      "part": "lift",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "watch",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Timeout",
+            "sub": "0 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "lift",
+              "phone",
+              "tower",
+              "dc",
+              "you>phone",
+              "phone>tower",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "phone",
+            "text": "no signal",
+            "color": "red"
+          },
+          {
+            "at": "but",
+            "do": "highlight",
+            "ids": [
+              "lift"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "between",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "timeout",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "timeout",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "its",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 60,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "red"
+          },
+          {
+            "at": "runs",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "closes",
+            "do": "dim",
+            "ids": [
+              "phone>tower",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "line",
+            "do": "note",
+            "text": "Stream closed",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}But get stuck {between}between floors for a minute. {timeout}Your app's timeout, {its}its limit on waiting, {runs}runs out. {closes}It closes the stream, {line}the open line for the answer.",
+        "te": "[serious] {but}కానీ నిమిషం {between}floors మధ్య ఇరుక్కుపోతే? {timeout}App timeout, {its}అంటే wait limit, {runs}అయిపోతుంది. {closes}App stream ని close చేస్తుంది, {line}answer వచ్చే line."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "subscribe",
+      "part": "lift",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "watch",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Timeout",
+            "sub": "0 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "lift",
+              "phone",
+              "tower",
+              "dc",
+              "you>phone",
+              "phone>tower",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 60,
+            "to": 60,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "resend",
+      "role": "teach",
+      "part": "lift",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "watch",
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Timeout",
+            "sub": "0 s"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "lift",
+              "phone",
+              "tower",
+              "dc",
+              "you>phone",
+              "phone>tower",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 60,
+            "to": 60,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "swiggy",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "closed",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "as",
+            "do": "badge",
+            "id": "dc",
+            "text": "cancel",
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "ever",
+            "do": "badge",
+            "id": "phone",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "like",
+            "do": "note",
+            "text": "Call dropped? Call back",
+            "color": "slate"
+          },
+          {
+            "at": "you",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "mcp",
+            "do": "badge",
+            "id": "dc",
+            "text": ""
+          },
+          {
+            "at": "mcp",
+            "do": "badge",
+            "id": "phone",
+            "text": "new id",
+            "color": "green"
+          },
+          {
+            "at": "new",
+            "do": "note",
+            "text": "New request, new ID",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{swiggy}Swiggy's server treats {closed}the closed stream {as}as cancelled. [curious] {so}So how does your biryani {ever}get ordered? {like}Like a dropped phone call: {you}you call back. {mcp}With signal back, the app must send it again. {new}A new request, with a new ID.",
+        "te": "{swiggy}Swiggy server {closed}close అయిన stream ని {as}cancel అనుకుంటుంది. [curious] {so}మరి biryani {ever}ఎలా? {like}Phone call cut అయితే, {you}మళ్ళీ call చేస్తాం. {mcp}Signal వచ్చాక, app మళ్ళీ పంపాలి, {new}కొత్త ID తో, కొత్త request గా."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "server",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "but",
+            "do": "show",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "one",
+            "do": "badge",
+            "id": "phone",
+            "text": "signal ok",
+            "color": "green"
+          },
+          {
+            "at": "so",
+            "do": "note",
+            "text": "What breaks at Swiggy?",
+            "color": "slate"
+          },
+          {
+            "at": "at",
+            "do": "show",
+            "ids": [
+              "lb",
+              "phone>lb"
+            ]
+          },
+          {
+            "at": "inside",
+            "do": "show",
+            "ids": [
+              "s1",
+              "s2",
+              "lb>s1",
+              "lb>s2"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But say your signal {one}is fine. {so}What can still break {at}at Swiggy's end, {inside}inside its data center?",
+        "te": "[curious] {but}కానీ signal {one}బాగానే ఉన్నా, {so}మరి Swiggy {at}data center {inside}లోపల ఏం break అవ్వచ్చు?"
+      }
+    },
+    {
+      "id": "crash",
+      "role": "teach",
+      "part": "server",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "lb",
+              "s1",
+              "s2",
+              "phone>lb",
+              "lb>s1",
+              "lb>s2"
+            ]
+          },
+          {
+            "at": "its",
+            "do": "pulse",
+            "ids": [
+              "s1",
+              "s2"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "highlight",
+            "ids": [
+              "s1",
+              "s2"
+            ],
+            "color": "slate"
+          },
+          {
+            "at": "say",
+            "do": "pulse",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "power",
+            "do": "badge",
+            "id": "s1",
+            "text": "power",
+            "color": "amber"
+          },
+          {
+            "at": "burns",
+            "do": "fail",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "dark",
+            "do": "badge",
+            "id": "s1",
+            "text": "dark",
+            "color": "red"
+          },
+          {
+            "at": "lost",
+            "do": "send",
+            "path": [
+              "lb",
+              "s1"
+            ],
+            "count": 2,
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "{its}Its servers are machines {in}in long racks. [serious] {say}Say one machine's {power}power supply {burns}burns out. {dark}It goes dark, {lost}and every call on it is just lost.",
+        "te": "{its}వాళ్ళ servers {in}racks లో machines. [serious] {say}ఒక machine {power}power supply {burns}కాలిపోతే? {dark}అది ఆగిపోతుంది, {lost}దానిపై ఉన్న calls పోతాయి."
+      }
+    },
+    {
+      "id": "health",
+      "role": "teach",
+      "part": "server",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone"
+          ],
+          [
+            "lb"
+          ],
+          [
+            "s1",
+            "s2"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "lb",
+            "kind": "loadbalancer",
+            "label": "Load Balancer"
+          },
+          {
+            "id": "s1",
+            "kind": "server",
+            "label": "Server 1"
+          },
+          {
+            "id": "s2",
+            "kind": "server",
+            "label": "Server 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "lb",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s1",
+            "both": true
+          },
+          {
+            "from": "lb",
+            "to": "s2",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "phone",
+              "lb",
+              "s1",
+              "s2",
+              "phone>lb",
+              "lb>s1",
+              "lb>s2"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "fail",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "in",
+            "do": "highlight",
+            "ids": [
+              "lb"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "spreads",
+            "do": "send",
+            "path": [
+              "phone",
+              "lb",
+              "s2"
+            ],
+            "count": 2,
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "checks",
+            "do": "broadcast",
+            "from": "lb",
+            "to": [
+              "s1",
+              "s2"
+            ],
+            "label": "ok?",
+            "color": "slate",
+            "wait": false
+          },
+          {
+            "at": "every",
+            "do": "note",
+            "text": "Checks every few seconds",
+            "color": "slate"
+          },
+          {
+            "at": "no",
+            "do": "pulse",
+            "ids": [
+              "s1"
+            ]
+          },
+          {
+            "at": "stops",
+            "do": "dim",
+            "ids": [
+              "s1",
+              "lb>s1"
+            ]
+          },
+          {
+            "at": "stops",
+            "do": "badge",
+            "id": "s1",
+            "text": "out",
+            "color": "red"
+          },
+          {
+            "at": "lands",
+            "do": "send",
+            "path": [
+              "phone",
+              "lb",
+              "s2"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "{in}In front sits a load balancer, {spreads}spreading calls across servers. {checks}It checks each one {every}every few seconds. {no}No answer? {stops}It stops sending there, {lands}so your retry lands on a healthy one.",
+        "te": "{in}ముందు load balancer, {spreads}calls ని servers కి పంచుతుంది. {checks}ప్రతి server ని {every}కొన్ని seconds కి check చేస్తుంది. {no}జవాబు లేదా? {stops}అక్కడికి పంపదు, {lands}మీ retry healthy server కి వెళ్తుంది."
+      }
+    },
+    {
+      "id": "disk",
+      "role": "teach",
+      "part": "disk",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "srv",
+            "eng"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "srv",
+            "kind": "server",
+            "label": "Server 2",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "eng",
+            "kind": "user",
+            "label": "Engineer"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "srv",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "eng",
+            "to": "db"
+          }
+        ],
+        "steps": [
+          {
+            "at": "what",
+            "do": "show",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "what",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "show",
+            "ids": [
+              "db",
+              "srv>db"
+            ]
+          },
+          {
+            "at": "full",
+            "do": "count",
+            "id": "db",
+            "from": 90,
+            "to": 100,
+            "unit": "%",
+            "color": "red"
+          },
+          {
+            "at": "the",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "to",
+            "do": "send",
+            "path": [
+              "srv",
+              "db"
+            ],
+            "color": "amber",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "space",
+            "do": "note",
+            "text": "No space left on device",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {what}What if the machine stays up, {but}but its disk {full}fills up? {the}The database tries {to}to save your order. The disk answers: {space}no space left.",
+        "te": "[curious] {what}Machine బాగుంది, {but}కానీ disk {full}నిండితే? {the}Database మీ order ని {to}save చేయబోతుంది. Disk: {space}no space left."
+      }
+    },
+    {
+      "id": "internal",
+      "role": "teach",
+      "part": "disk",
+      "visual": {
+        "type": "code",
+        "title": "the server's answer",
+        "lines": [
+          "{",
+          "  \"jsonrpc\": \"2.0\",",
+          "  \"id\": 8,",
+          "  \"error\": {",
+          "    \"code\": -32603,",
+          "    \"message\": \"Internal error\"",
+          "  }",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "show",
+            "lines": [
+              1,
+              8
+            ]
+          },
+          {
+            "at": "answers",
+            "do": "show",
+            "lines": [
+              2,
+              3
+            ]
+          },
+          {
+            "at": "code",
+            "do": "show",
+            "lines": [
+              4,
+              7
+            ]
+          },
+          {
+            "at": "minus",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "internal",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "not",
+            "do": "note",
+            "text": "Not the AI's mistake",
+            "color": "slate"
+          },
+          {
+            "at": "fix",
+            "do": "note",
+            "text": "Rewording won't fix it",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So the server {answers}sends back an error. {code}Its code, {minus}minus three two six zero three, {internal}means internal error. [calm] {not}Not the AI's mistake, {fix}so rewording won't fix it.",
+        "te": "{so}Server {answers}error పంపుతుంది: {code}code {minus}minus three two six zero three, {internal}internal error. [calm] {not}AI తప్పు కాదు, {fix}మాటలు మార్చినా fix కాదు."
+      }
+    },
+    {
+      "id": "alarm",
+      "role": "teach",
+      "part": "disk",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "srv",
+            "eng"
+          ],
+          [
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "srv",
+            "kind": "server",
+            "label": "Server 2",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "eng",
+            "kind": "user",
+            "label": "Engineer"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB"
+          }
+        ],
+        "edges": [
+          {
+            "from": "srv",
+            "to": "db",
+            "both": true
+          },
+          {
+            "from": "eng",
+            "to": "db"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "srv",
+              "db",
+              "srv>db"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "db",
+            "text": "100%",
+            "color": "red"
+          },
+          {
+            "at": "alarm",
+            "do": "show",
+            "ids": [
+              "eng"
+            ]
+          },
+          {
+            "at": "alarm",
+            "do": "badge",
+            "id": "eng",
+            "text": "alarm",
+            "color": "red"
+          },
+          {
+            "at": "on",
+            "do": "pulse",
+            "ids": [
+              "eng"
+            ]
+          },
+          {
+            "at": "old",
+            "do": "send",
+            "path": [
+              "eng",
+              "db"
+            ],
+            "label": "clean logs",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "space",
+            "do": "badge",
+            "id": "db",
+            "text": "60%",
+            "color": "green"
+          },
+          {
+            "at": "next",
+            "do": "send",
+            "path": [
+              "srv",
+              "db"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "saves",
+            "do": "note",
+            "text": "A later try can save it",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{alarm}An alarm wakes up an engineer {on}on call. {old}Old log files get cleared, {space}space comes back, {next}and a later try {saves}can save your order.",
+        "te": "{alarm}Alarm, on call engineer ని {on}లేపుతుంది. {old}పాత logs clear, {space}space వస్తుంది, {next}తర్వాతి try {saves}order ని save చేయగలదు."
+      }
+    },
+    {
+      "id": "fiber",
+      "role": "teach",
+      "part": "cable",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "r2",
+            "r1"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "r2",
+            "kind": "router",
+            "label": "Router B"
+          },
+          {
+            "id": "r1",
+            "kind": "router",
+            "label": "Router A"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "r1",
+            "medium": "fiber"
+          },
+          {
+            "from": "r1",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "r1",
+            "to": "r2",
+            "medium": "fiber"
+          },
+          {
+            "from": "r2",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "now",
+            "do": "show",
+            "ids": [
+              "tower",
+              "r1",
+              "dc",
+              "tower>r1",
+              "r1>dc"
+            ]
+          },
+          {
+            "at": "digger",
+            "do": "pulse",
+            "ids": [
+              "r1>dc"
+            ]
+          },
+          {
+            "at": "digger",
+            "do": "note",
+            "text": "Digger at work",
+            "color": "amber"
+          },
+          {
+            "at": "cuts",
+            "do": "highlight",
+            "ids": [
+              "r1>dc"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "under",
+            "do": "pulse",
+            "ids": [
+              "r1"
+            ]
+          },
+          {
+            "at": "light",
+            "do": "send",
+            "path": [
+              "tower",
+              "r1",
+              "dc"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "as",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "cut",
+            "do": "hide",
+            "ids": [
+              "r1>dc"
+            ]
+          },
+          {
+            "at": "stops",
+            "do": "send",
+            "path": [
+              "tower",
+              "r1"
+            ],
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "stops",
+            "do": "note",
+            "text": "Fiber cut: no light",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {now}Now a classic: {digger}a digger {cuts}cuts a fiber cable {under}under the road. {light}Your data travels {as}as light in glass. {cut}Cut the glass, {stops}and the light stops.",
+        "te": "[serious] {now}ఒక classic: {digger}road పనుల్లో digger, {cuts}fiber cable ని {under}కట్ చేస్తుంది. {light}Data, glass లో {as}light గా వెళ్తుంది. {cut}Glass కట్, {stops}light ఆగిపోతుంది."
+      }
+    },
+    {
+      "id": "reroute",
+      "role": "teach",
+      "part": "cable",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "r2",
+            "r1"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "r2",
+            "kind": "router",
+            "label": "Router B"
+          },
+          {
+            "id": "r1",
+            "kind": "router",
+            "label": "Router A"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "r1",
+            "medium": "fiber"
+          },
+          {
+            "from": "r1",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "r1",
+            "to": "r2",
+            "medium": "fiber"
+          },
+          {
+            "from": "r2",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "tower",
+              "r1",
+              "dc",
+              "tower>r1"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "r1>dc"
+            ]
+          },
+          {
+            "at": "routers",
+            "do": "highlight",
+            "ids": [
+              "r1"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "notice",
+            "do": "pulse",
+            "ids": [
+              "r1"
+            ]
+          },
+          {
+            "at": "they",
+            "do": "show",
+            "ids": [
+              "r2",
+              "r1>r2",
+              "r2>dc"
+            ]
+          },
+          {
+            "at": "another",
+            "do": "send",
+            "path": [
+              "tower",
+              "r1",
+              "r2",
+              "dc"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "within",
+            "do": "note",
+            "text": "New path in seconds",
+            "color": "green"
+          },
+          {
+            "at": "lost",
+            "do": "pulse",
+            "ids": [
+              "r2"
+            ]
+          },
+          {
+            "at": "tcp",
+            "do": "send",
+            "path": [
+              "r1",
+              "r2",
+              "dc"
+            ],
+            "count": 2,
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "new",
+            "do": "highlight",
+            "ids": [
+              "r2"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{routers}The router {notice}notices the light is gone. {they}It sends traffic {another}another way, {within}usually within seconds. {lost}Lost pieces? {tcp}TCP sends them again, {new}on the new path.",
+        "te": "{routers}Router {notice}light పోయిందని గమనిస్తుంది, {they}traffic ని {another}వేరే దారిలో, {within}సాధారణంగా seconds లో పంపుతుంది. {lost}పోయిన pieces? {tcp}TCP మళ్ళీ పంపుతుంది, {new}కొత్త దారిలో."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "cable",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "r2",
+            "r1"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "r2",
+            "kind": "router",
+            "label": "Router B"
+          },
+          {
+            "id": "r1",
+            "kind": "router",
+            "label": "Router A"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "r1",
+            "medium": "fiber"
+          },
+          {
+            "from": "r1",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "r1",
+            "to": "r2",
+            "medium": "fiber"
+          },
+          {
+            "from": "r2",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "tower",
+              "r1",
+              "r2",
+              "dc",
+              "tower>r1",
+              "r1>r2",
+              "r2>dc"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "hide",
+            "ids": [
+              "r1>dc"
+            ]
+          },
+          {
+            "at": "doors",
+            "do": "show",
+            "ids": [
+              "phone",
+              "phone>tower"
+            ]
+          },
+          {
+            "at": "doors",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          },
+          {
+            "at": "bars",
+            "do": "badge",
+            "id": "phone",
+            "text": "signal back",
+            "color": "green"
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower",
+              "r1",
+              "r2",
+              "dc"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "healthy",
+            "do": "highlight",
+            "ids": [
+              "dc"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "over",
+            "do": "pulse",
+            "ids": [
+              "r2"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "send",
+            "path": [
+              "dc",
+              "r2",
+              "r1",
+              "tower",
+              "phone"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "biryani",
+            "do": "note",
+            "text": "Biryani in 30 minutes",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] {doors}The lift doors open, {bars}and your bars come back. {app}Your app sends the order again, {healthy}to a healthy server, {over}over working glass. {claude}Claude tells you: [pause] {biryani}biryani in thirty minutes.",
+        "te": "[excited] {doors}Lift doors తెరుచుకుంటాయి, {bars}signal వస్తుంది. {app}App order మళ్ళీ పంపుతుంది, {healthy}healthy server కి, {over}పనిచేసే glass మీదుగా. {claude}Claude: [pause] {biryani}ముప్పై నిమిషాల్లో biryani."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "phone"
+          ],
+          [
+            "tower"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "phone",
+            "both": true
+          },
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "groups": [
+          {
+            "id": "lift",
+            "label": "Steel Lift",
+            "members": [
+              "you",
+              "phone"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "tower",
+              "dc",
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "lift",
+            "do": "highlight",
+            "ids": [
+              "lift"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "label": "order",
+            "color": "amber",
+            "outcome": "fail",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did a ride {lift}in a lift break {order}your AI's biryani order?",
+        "te": "[curious] {so}మరి lift లో {lift}ఒక్క ride, {order}biryani order ని ఎలా break చేసింది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "phone",
+            "tower"
+          ],
+          [
+            "db",
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "phone",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "tower",
+            "kind": "tower",
+            "label": "Cell Tower"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "phone",
+            "to": "tower",
+            "medium": "radio"
+          },
+          {
+            "from": "tower",
+            "to": "dc",
+            "medium": "fiber"
+          },
+          {
+            "from": "dc",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "steel",
+            "do": "clear"
+          },
+          {
+            "at": "steel",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower"
+            ],
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "steel",
+            "do": "note",
+            "text": "Steel blocks the radio",
+            "color": "green"
+          },
+          {
+            "at": "wait",
+            "do": "badge",
+            "id": "phone",
+            "text": "timed out",
+            "color": "red"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "phone",
+              "tower",
+              "dc"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "new",
+            "do": "note",
+            "text": "New request, new ID",
+            "color": "green"
+          },
+          {
+            "at": "crash",
+            "do": "pulse",
+            "ids": [
+              "dc",
+              "db"
+            ]
+          },
+          {
+            "at": "cut",
+            "do": "pulse",
+            "ids": [
+              "tower>dc"
+            ]
+          },
+          {
+            "at": "cut",
+            "do": "note",
+            "text": "Crashes, full disks, cuts",
+            "color": "green"
+          },
+          {
+            "at": "healthy",
+            "do": "send",
+            "path": [
+              "dc",
+              "tower",
+              "phone"
+            ],
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "healthy",
+            "do": "note",
+            "text": "Retry on healthy hardware",
+            "color": "green"
+          },
+          {
+            "at": "job",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {steel}Steel walls blocked the radio, {wait}and the wait timed out. {again}So the app sent the order again, {new}as a new request. {crash}Servers crash, disks fill up {cut}and cables get cut, too. {healthy}A retry on healthy hardware {job}finishes the job.",
+        "te": "[calm] {steel}Steel, radio ని ఆపేసింది, {wait}wait time out. {again}App order ని మళ్ళీ పంపింది, {new}కొత్త request గా. {crash}Servers crash, disks full, {cut}cables cut. {healthy}Healthy hardware మీద retry {job}పని చేసేస్తుంది."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "acct"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App"
+          },
+          {
+            "id": "acct",
+            "kind": "key",
+            "label": "Your Account",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "acct",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "your",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "is",
+            "do": "badge",
+            "id": "app",
+            "text": "biryani",
+            "color": "green"
+          },
+          {
+            "at": "but",
+            "do": "note",
+            "text": "Who let Claude order?",
+            "color": "slate"
+          },
+          {
+            "at": "order",
+            "do": "show",
+            "ids": [
+              "acct",
+              "app>acct"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "pulse",
+            "ids": [
+              "acct"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {your}Your biryani {is}is on its way. [pause] {but}But who let Claude {order}order for you? [long pause]",
+        "te": "[thoughtful] {your}మీ biryani {is}దారిలో ఉంది. [pause] {but}కానీ Claude కి {order}order permission ఎవరిచ్చారు? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "acct"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude App",
+            "hidden": true
+          },
+          {
+            "id": "acct",
+            "kind": "key",
+            "label": "Your Account",
+            "sub": "Swiggy",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "acct",
+            "dashed": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "app",
+            "text": "biryani",
+            "color": "green"
+          },
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: who said you could. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: ఎవరు permission ఇచ్చారు. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Day 5: Can a ride in a lift break your AI's food order? | What breaks physically",
+      "description": "Can a ride in a lift really break your AI's food order? You ask Claude to order a biryani on Swiggy, and follow the call through the hardware that can fail under it. In a lift, steel walls block most radio waves and your phone loses its signal. A short gap is hidden by TCP, which sends lost pieces again, waiting longer each time. Stuck longer, your app's timeout runs out and it closes the stream; Swiggy's server treats the closed stream as cancelled, and MCP says the app must send the request again as a new request with a new ID. In the data center, a server whose power supply burns out loses every call it was handling, and a load balancer's health checks steer your retry to a healthy one. A full disk makes the database refuse the write, and the server answers with a JSON-RPC error, -32603, internal error, which rewording cannot fix. A digger that cuts a fiber cable stops the light; routers send traffic another way, usually within seconds, and TCP resends what was lost. A retry on healthy hardware finishes the job.\n\nDay 5 of learning AI, from zero to hero. One concept a day, explained with an animated whiteboard.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP errors",
+        "MCP explained",
+        "TCP retransmission",
+        "timeout",
+        "load balancer",
+        "fiber optic cable",
+        "cell tower",
+        "JSON-RPC error",
+        "Swiggy",
+        "AI agents",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "Day 5: Lift లో ఒక్క ride మీ AI food order ని break చేస్తుందా? | Physically ఏం break అవుతుంది",
+      "description": "Lift లో ఒక్క ride, మీ AI food order ని నిజంగా break చేయగలదా? Swiggy లో ఒక biryani order చెయ్ అని Claude కి చెప్పి, ఆ call కింద fail అయ్యే hardware ని follow చేద్దాం. Lift లో steel గోడలు చాలా radio waves ని ఆపేస్తాయి, phone signal పోతుంది. చిన్న gap ని TCP దాచేస్తుంది: పోయిన pieces ని ప్రతిసారీ ఇంకాస్త ఎక్కువ ఆగి మళ్ళీ పంపుతుంది. ఇంకా ఎక్కువసేపు ఇరుక్కుపోతే app timeout అయిపోయి stream ని close చేస్తుంది; Swiggy server దాన్ని cancel గా తీసుకుంటుంది, MCP rule ప్రకారం app కొత్త ID తో కొత్త request గా మళ్ళీ పంపాలి. Data center లో power supply కాలిపోయిన server అది చేస్తున్న ప్రతి call ని పోగొట్టుకుంటుంది, load balancer health checks మీ retry ని healthy server కి పంపుతాయి. Disk నిండితే database write ని ఒప్పుకోదు, server JSON-RPC error పంపుతుంది: -32603, internal error, మాటలు మార్చినా fix అవ్వదు. Digger fiber cable ని కట్ చేస్తే light ఆగిపోతుంది; routers సాధారణంగా కొన్ని seconds లో traffic ని వేరే దారిలో పంపుతాయి, పోయినవి TCP మళ్ళీ పంపుతుంది. Healthy hardware మీద retry పని పూర్తి చేస్తుంది.\n\nDay 5, AI ని zero to hero నేర్చుకుందాం. రోజుకి ఒక concept, animated whiteboard తో.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "MCP errors",
+        "TCP",
+        "timeout",
+        "load balancer",
+        "fiber cable",
+        "cell tower",
+        "JSON-RPC error",
+        "Swiggy",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

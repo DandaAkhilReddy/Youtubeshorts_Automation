@@ -1,0 +1,2954 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-errors-network",
+  "title": "Timeouts and Retries",
+  "kicker": "MCP",
+  "hook": "Keep trying, but order once?",
+  "parts": [
+    {
+      "id": "wait",
+      "title": "Waiting forever"
+    },
+    {
+      "id": "retry",
+      "title": "Try again, gently"
+    },
+    {
+      "id": "stream",
+      "title": "A broken stream"
+    },
+    {
+      "id": "twice",
+      "title": "Never order twice"
+    }
+  ],
+  "terms": [
+    "tool",
+    "timeout",
+    "cancel",
+    "stream",
+    "progress",
+    "retry",
+    "backoff",
+    "idempotent"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "can",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "keep",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "place_order",
+            "color": "amber"
+          },
+          {
+            "at": "swiggy",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "show",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "never",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 30,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "red"
+          },
+          {
+            "at": "yet",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "retry",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "once",
+            "do": "show",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "once",
+            "do": "set",
+            "id": "db",
+            "sub": "1 order"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>mcp"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "clear"
+          },
+          {
+            "at": "heres",
+            "do": "dim",
+            "ids": [
+              "watch",
+              "db",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "heres",
+            "do": "highlight",
+            "ids": [
+              "app",
+              "app>net"
+            ],
+            "color": "cyan"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can your AI {keep}keep trying when {swiggy}Swiggy {never}never answers, {yet}yet {once}order once? {day}Day five of learning AI, from zero to hero. {want}Want to know how? {heres}Here's how.",
+        "te": "[curious] {can}మీ AI {keep}మళ్ళీ try చేసి, {swiggy}Swiggy {never}పలకకపోయినా, {yet}ఒక్కసారే {once}ఆర్డర్ చేయగలదా? {day}Day five, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {heres}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "ask",
+      "role": "teach",
+      "part": "wait",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "say",
+            "do": "show",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "claude",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "note",
+            "text": "Order my usual biryani",
+            "color": "amber"
+          },
+          {
+            "at": "from",
+            "do": "show",
+            "ids": [
+              "net",
+              "mcp",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "place",
+            "do": "note",
+            "text": "Tool: place_order",
+            "color": "slate"
+          },
+          {
+            "at": "basket",
+            "do": "badge",
+            "id": "app",
+            "text": "bsk_a1",
+            "color": "cyan"
+          },
+          {
+            "at": "sends",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "place_order",
+            "color": "amber"
+          },
+          {
+            "at": "to",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say you ask {claude}Claude: {order}order my usual biryani {from}from Swiggy. {model}The model picks a tool, {place}place order, {basket}with your basket. {sends}Your app sends it {to}to Swiggy's MCP server.",
+        "te": "{say}మీరు {claude}Claude తో: {order}నా usual biryani {from}Swiggy లో order చెయ్. {model}Model ఒక tool ఎంచుకుంటుంది, {place}place order, {basket}మీ basket తో. {sends}App {to}Swiggy MCP server కి పంపుతుంది."
+      }
+    },
+    {
+      "id": "call",
+      "role": "teach",
+      "part": "wait",
+      "visual": {
+        "type": "code",
+        "title": "tools/call request",
+        "lines": [
+          "{\"jsonrpc\": \"2.0\", \"id\": 7,",
+          " \"method\": \"tools/call\",",
+          " \"params\": {",
+          "  \"name\": \"place_order\",",
+          "  \"arguments\": {",
+          "   \"basket_id\": \"bsk_a1\"}}}"
+        ],
+        "steps": [
+          {
+            "at": "here",
+            "do": "show",
+            "lines": [
+              2,
+              3
+            ]
+          },
+          {
+            "at": "id",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "seven",
+            "do": "note",
+            "text": "Request id: 7",
+            "color": "cyan"
+          },
+          {
+            "at": "match",
+            "do": "note",
+            "text": "The answer brings it back",
+            "color": "cyan"
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "basket",
+            "do": "show",
+            "lines": [
+              5,
+              6
+            ]
+          },
+          {
+            "at": "waits",
+            "do": "note",
+            "text": "Now: wait",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{here}Here's the call. {id}It carries an id, {seven}number seven, {match}so the answer finds its request. {name}The tool's name, {basket}and your basket's id. [pause] {waits}Then it waits.",
+        "te": "{here}ఇదిగో call. {id}దానికో id, {seven}seven, {match}answer ఏ request దో తెలియడానికి. {name}Tool పేరు, {basket}మీ basket id. [pause] {waits}ఇక wait."
+      }
+    },
+    {
+      "id": "silent",
+      "role": "teach",
+      "part": "wait",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "watch",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "nothing",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "no",
+            "do": "note",
+            "text": "No result. No error.",
+            "color": "red"
+          },
+          {
+            "at": "spin",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "spin",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 10,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "amber"
+          },
+          {
+            "at": "ten",
+            "do": "count",
+            "id": "watch",
+            "from": 10,
+            "to": 10,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "amber"
+          },
+          {
+            "at": "thirty",
+            "do": "count",
+            "id": "watch",
+            "from": 30,
+            "to": 30,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "amber"
+          },
+          {
+            "at": "minute",
+            "do": "count",
+            "id": "watch",
+            "from": 60,
+            "to": 60,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "red"
+          },
+          {
+            "at": "minute",
+            "do": "highlight",
+            "ids": [
+              "watch"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "placed",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "lost",
+            "do": "note",
+            "text": "Placed, or lost?",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {nothing}But nothing comes back. {no}No result, no error. {spin}The phone just spins. {ten}Ten seconds. {thirty}Thirty. {minute}A minute. {placed}Was it placed, {lost}or lost?",
+        "te": "[serious] {nothing}ఏమీ రాదు. {no}Result లేదు, error లేదు. {spin}Phone తిరుగుతోంది. {ten}పది seconds. {thirty}ముప్పై. {minute}ఒక నిమిషం. {placed}Order అయిందా, {lost}పోయిందా?"
+      }
+    },
+    {
+      "id": "timeout",
+      "role": "teach",
+      "part": "wait",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "watch",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 60,
+            "to": 60,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "limit",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "timeout",
+            "do": "badge",
+            "id": "watch",
+            "text": "limit",
+            "color": "red"
+          },
+          {
+            "at": "timeout",
+            "do": "note",
+            "text": "Timeout: the longest wait",
+            "color": "cyan"
+          },
+          {
+            "at": "spec",
+            "do": "note",
+            "text": "Every request: a timeout",
+            "color": "cyan"
+          },
+          {
+            "at": "say",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 30,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how long should it wait? {limit}Your app sets a limit: {timeout}a timeout. {spec}MCP says every request should have one. {say}Say thirty seconds.",
+        "te": "[curious] {so}ఎంతసేపు wait చేయాలి? {limit}App ఒక limit పెడుతుంది: {timeout}timeout. {spec}ప్రతి request కీ ఉండాలంటుంది MCP. {say}ఓ thirty seconds."
+      }
+    },
+    {
+      "id": "sub",
+      "role": "subscribe",
+      "part": "wait",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "watch",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 30,
+            "to": 30,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "cancel",
+      "role": "teach",
+      "part": "wait",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "watch",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 30,
+            "to": 30,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "when",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "stops",
+            "do": "highlight",
+            "ids": [
+              "watch"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "and",
+            "do": "note",
+            "text": "Stop waiting, cancel",
+            "color": "red"
+          },
+          {
+            "at": "own",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>mcp"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "back",
+            "do": "note",
+            "text": "One stream per call",
+            "color": "cyan"
+          },
+          {
+            "at": "closing",
+            "do": "dim",
+            "ids": [
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "means",
+            "do": "note",
+            "text": "Close it: cancel",
+            "color": "red"
+          },
+          {
+            "at": "stop",
+            "do": "badge",
+            "id": "mcp",
+            "text": "stop",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {when}And after thirty seconds? {stops}The app stops waiting {and}and cancels. {own}Over HTTP, each call has {back}its own answer stream. {closing}Closing it {means}means cancel. {stop}The server should stop.",
+        "te": "[curious] {when}Thirty seconds అయిపోతే? {stops}App wait ఆపి, {and}cancel చేస్తుంది. {own}HTTP లో ప్రతి call కీ {back}సొంత answer stream. {closing}అది మూసేస్తే {means}cancel. {stop}Server పని ఆపాలి."
+      }
+    },
+    {
+      "id": "progress",
+      "role": "teach",
+      "part": "wait",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "watch",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "some",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "asked",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "violet"
+          },
+          {
+            "at": "sends",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "progress",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "still",
+            "do": "note",
+            "text": "Still working",
+            "color": "green"
+          },
+          {
+            "at": "may",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 45,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "amber"
+          },
+          {
+            "at": "never",
+            "do": "badge",
+            "id": "watch",
+            "text": "max",
+            "color": "red"
+          },
+          {
+            "at": "never",
+            "do": "note",
+            "text": "Never forever: a max",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{some}Some calls are slow. {asked}If the app asks, {sends}the server can send progress: {still}still working. {may}The app may wait longer, {never}but never forever.",
+        "te": "{some}కొన్ని calls slow. {asked}App అడిగితే, {sends}server progress పంపొచ్చు: {still}still working. {may}App ఇంకాసేపు ఆగొచ్చు, {never}ఎప్పటికీ కాదు."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "retry",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "db",
+              "app>net",
+              "net>mcp",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "still",
+            "do": "note",
+            "text": "Still no answer",
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "try",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "without",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "retry",
+            "do": "badge",
+            "id": "app",
+            "text": "retry",
+            "color": "amber"
+          },
+          {
+            "at": "sends",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "place_order",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {but}But Swiggy {still}never answered, and you're hungry. {so}So how does your AI {try}try again {without}without making it worse? {retry}It retries: {sends}sends the call again.",
+        "te": "[curious] {but}కానీ Swiggy {still}పలకలేదు, మీకేమో ఆకలి. {so}మరి మీ AI {try}మళ్ళీ ఎలా try చేయాలి, {without}ఇంకా పాడుచేయకుండా? {retry}Retry: {sends}call మళ్ళీ పంపుతుంది."
+      }
+    },
+    {
+      "id": "swamp",
+      "role": "teach",
+      "part": "retry",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "others"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "others",
+            "kind": "mobile",
+            "label": "Other Apps",
+            "sub": "thousands"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "others",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "swamped",
+            "do": "highlight",
+            "ids": [
+              "mcp"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "thousands",
+            "do": "show",
+            "ids": [
+              "others"
+            ]
+          },
+          {
+            "at": "thousands",
+            "do": "count",
+            "id": "others",
+            "from": 0,
+            "to": 5000,
+            "color": "red"
+          },
+          {
+            "at": "retry",
+            "do": "send",
+            "path": [
+              "others",
+              "net",
+              "mcp"
+            ],
+            "color": "red",
+            "count": 5,
+            "wait": false
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "retry",
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "more",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "slow",
+            "do": "badge",
+            "id": "mcp",
+            "text": "busy",
+            "color": "red"
+          },
+          {
+            "at": "slow",
+            "do": "note",
+            "text": "More load, even slower",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}But what if Swiggy is {swamped}swamped at dinner time? {thousands}Thousands of apps {retry}retry at once, {again}again and again. {more}More load {slow}on a server already slow.",
+        "te": "[serious] {but}కానీ dinner time లో Swiggy {swamped}busy గా ఉంటే? {thousands}వేల apps {retry}ఒకేసారి retry చేస్తాయి, {again}మళ్ళీ మళ్ళీ. {more}ఇంకా load, {slow}అసలే slow server మీద."
+      }
+    },
+    {
+      "id": "backoff",
+      "role": "teach",
+      "part": "retry",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "watch",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 0,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "waits",
+            "do": "note",
+            "text": "Wait longer each time",
+            "color": "cyan"
+          },
+          {
+            "at": "one",
+            "do": "count",
+            "id": "watch",
+            "from": 0,
+            "to": 1,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "cyan"
+          },
+          {
+            "at": "two",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "retry",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "two",
+            "do": "count",
+            "id": "watch",
+            "from": 1,
+            "to": 3,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "cyan"
+          },
+          {
+            "at": "four",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "four",
+            "do": "count",
+            "id": "watch",
+            "from": 3,
+            "to": 7,
+            "unit": " s",
+            "where": "sub",
+            "turn": 60,
+            "color": "cyan"
+          },
+          {
+            "at": "that",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "retry",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "that",
+            "do": "note",
+            "text": "Backoff: 1 s, 2 s, 4 s",
+            "color": "cyan"
+          },
+          {
+            "at": "random",
+            "do": "badge",
+            "id": "watch",
+            "text": "random",
+            "color": "violet"
+          },
+          {
+            "at": "spread",
+            "do": "note",
+            "text": "Apps spread out",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So each retry {waits}waits longer: {one}one second, {two}then two, {four}then four. {that}That's backoff. {random}Add some randomness, {spread}so apps don't return together.",
+        "te": "{so}అందుకే ప్రతి retry {waits}ఇంకాస్త ఆగుతుంది: {one}ఒక second, {two}రెండు, {four}నాలుగు. {that}ఇదే backoff. {random}కొంచెం randomness తో, {spread}apps ఒకేసారి రావు."
+      }
+    },
+    {
+      "id": "broken",
+      "role": "teach",
+      "part": "stream",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "db",
+              "app>net",
+              "net>mcp",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "reached",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "id 7",
+            "color": "amber"
+          },
+          {
+            "at": "answer",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net"
+            ],
+            "label": "result",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "started",
+            "do": "highlight",
+            "ids": [
+              "net>mcp"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "drops",
+            "do": "send",
+            "path": [
+              "net",
+              "app"
+            ],
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "drops",
+            "do": "highlight",
+            "ids": [
+              "app>net"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "gone",
+            "do": "note",
+            "text": "Stream broken",
+            "color": "red"
+          },
+          {
+            "at": "with",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {now}A worse case. {reached}The call reached Swiggy, {answer}and the answer {started}started streaming back. {drops}Then your connection drops. {gone}The stream is gone, {with}answer and all.",
+        "te": "[serious] {now}ఇంకా పెద్ద problem. {reached}Call Swiggy కి చేరింది, {answer}answer {started}stream అవుతోంది. {drops}సగంలో connection పోయింది. {gone}Stream పోయింది, {with}answer తో సహా."
+      }
+    },
+    {
+      "id": "newid",
+      "role": "teach",
+      "part": "stream",
+      "visual": {
+        "type": "code",
+        "title": "tools/call, again",
+        "lines": [
+          "{\"jsonrpc\": \"2.0\", \"id\": 8,",
+          " \"method\": \"tools/call\",",
+          " \"params\": {",
+          "  \"name\": \"place_order\",",
+          "  \"arguments\": {",
+          "   \"basket_id\": \"bsk_a1\"}}}"
+        ],
+        "steps": [
+          {
+            "at": "pick",
+            "do": "show",
+            "lines": [
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "at": "pick",
+            "do": "note",
+            "text": "Pick up where it stopped?",
+            "color": "slate"
+          },
+          {
+            "at": "not",
+            "do": "note",
+            "text": "Streams don't resume",
+            "color": "red"
+          },
+          {
+            "at": "lost",
+            "do": "note",
+            "text": "That request is lost",
+            "color": "red"
+          },
+          {
+            "at": "must",
+            "do": "note",
+            "text": "Send it again",
+            "color": "amber"
+          },
+          {
+            "at": "as",
+            "do": "note",
+            "text": "A new request",
+            "color": "amber"
+          },
+          {
+            "at": "new",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "eight",
+            "do": "note",
+            "text": "New id: 8, not 7",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {pick}Can it pick up where it stopped? {not}Not in MCP's newest version. {lost}That request is lost. {must}The app must send it again, {as}as a new request. {new}It gets a new id: {eight}eight, not seven.",
+        "te": "[curious] {pick}ఆగిన చోటు నుంచి కొనసాగుతుందా? {not}MCP కొత్త version లో లేదు. {lost}ఆ request పోయింది. {must}App మళ్ళీ పంపాలి, {as}కొత్త request గా, {new}కొత్త id తో: {eight}seven కాదు, eight."
+      }
+    },
+    {
+      "id": "late",
+      "role": "teach",
+      "part": "twice",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s",
+            "hidden": true
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "db",
+              "app>net",
+              "net>mcp",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "closing",
+            "do": "highlight",
+            "ids": [
+              "app>net",
+              "net>mcp"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "late",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "kitchen",
+            "do": "set",
+            "id": "db",
+            "sub": "1 order",
+            "color": "amber"
+          },
+          {
+            "at": "again",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "place_order",
+            "color": "red"
+          },
+          {
+            "at": "two",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "two",
+            "do": "set",
+            "id": "db",
+            "sub": "2 orders",
+            "color": "red"
+          },
+          {
+            "at": "paid",
+            "do": "badge",
+            "id": "db",
+            "text": "x2",
+            "color": "red"
+          },
+          {
+            "at": "paid",
+            "do": "note",
+            "text": "Two biryanis, paid twice",
+            "color": "red"
+          }
+        ],
+        "build": false
+      },
+      "narration": {
+        "en": "[serious] {here}Here's the part most people miss. {closing}A closed stream asks the server to stop. {late}It may be too late: {kitchen}the restaurant has your order. {again}Send it again, {two}that's two biryanis, {paid}paid twice.",
+        "te": "[serious] {here}చాలామంది miss అయ్యేది ఇదే. {closing}Stream మూస్తే, ఆపమని అర్థం. {late}కానీ late కావచ్చు: {kitchen}order restaurant కి చేరింది. {again}మళ్ళీ పంపితే, {two}రెండు biryanis, {paid}రెండు payments."
+      }
+    },
+    {
+      "id": "key",
+      "role": "teach",
+      "part": "twice",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "db",
+              "app>net",
+              "net>mcp",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "db",
+            "sub": "1 order"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
+            "at": "basket",
+            "do": "note",
+            "text": "basket_id: bsk_a1",
+            "color": "cyan"
+          },
+          {
+            "at": "server",
+            "do": "highlight",
+            "ids": [
+              "mcp"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "one",
+            "do": "note",
+            "text": "One order per basket",
+            "color": "cyan"
+          },
+          {
+            "at": "same",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "bsk_a1",
+            "color": "amber"
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "already",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "order 1",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how do you stop that? {basket}The basket id. {server}A good order tool keeps {one}one order per basket. {same}Same basket again? {back}It returns {already}the order it already placed.",
+        "te": "[curious] {so}దీన్ని ఎలా ఆపాలి? {basket}Basket id తో. {server}మంచి order tool లో {one}basket కి ఒకే order. {same}అదే basket మళ్ళీ వస్తే? {back}ముందటి {already}order నే ఇస్తుంది."
+      }
+    },
+    {
+      "id": "idem",
+      "role": "teach",
+      "part": "twice",
+      "visual": {
+        "type": "code",
+        "title": "tool definition",
+        "lines": [
+          "{\"name\": \"place_order\",",
+          " \"inputSchema\": {...},",
+          " \"annotations\": {",
+          "  \"readOnlyHint\": false,",
+          "  \"idempotentHint\": true}}"
+        ],
+        "steps": [
+          {
+            "at": "that",
+            "do": "show",
+            "lines": [
+              1,
+              2
+            ]
+          },
+          {
+            "at": "twice",
+            "do": "note",
+            "text": "Idempotent: twice, same as once",
+            "color": "cyan"
+          },
+          {
+            "at": "say",
+            "do": "show",
+            "lines": [
+              3,
+              4
+            ]
+          },
+          {
+            "at": "true",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "true",
+            "do": "note",
+            "text": "idempotentHint: true",
+            "color": "green"
+          },
+          {
+            "at": "trust",
+            "do": "note",
+            "text": "A hint, not a promise",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{that}That's called idempotent: {twice}doing it twice has the same effect as once. {say}A tool can say so with a hint: {true}idempotent, true. {trust}It's a hint, not a promise.",
+        "te": "{that}దీన్నే idempotent అంటారు: {twice}రెండుసార్లు చేసినా ఒకసారి చేసినట్టే. {say}Tool hint తో చెప్పొచ్చు: {true}idempotent, true. {trust}hint మాత్రమే, promise కాదు."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "twice",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "app",
+              "net",
+              "mcp",
+              "db",
+              "app>net",
+              "net>mcp",
+              "mcp>db"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "db",
+            "sub": "1 order"
+          },
+          {
+            "at": "so",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "id 8, bsk_a1",
+            "color": "amber"
+          },
+          {
+            "at": "new",
+            "do": "badge",
+            "id": "app",
+            "text": "id 8",
+            "color": "amber"
+          },
+          {
+            "at": "and",
+            "do": "note",
+            "text": "Same basket: bsk_a1",
+            "color": "cyan"
+          },
+          {
+            "at": "finds",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "placed",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "only",
+            "do": "badge",
+            "id": "db",
+            "text": "1 order",
+            "color": "green"
+          },
+          {
+            "at": "tells",
+            "do": "send",
+            "path": [
+              "mcp",
+              "net",
+              "app"
+            ],
+            "label": "order 1",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "biryani",
+            "do": "highlight",
+            "ids": [
+              "app"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "biryani",
+            "do": "note",
+            "text": "1 biryani, in 30 min",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[excited] {so}The retry goes out, {new}with a new id {and}and the same basket. {finds}Swiggy finds {placed}the order it placed, {only}just one. {tells}Your AI tells you: [pause] {biryani}one biryani, in thirty minutes.",
+        "te": "[excited] {so}Retry వెళ్తుంది, {new}కొత్త id, {and}అదే basket. {finds}Swiggy {placed}ముందటి order నే చూస్తుంది, {only}కొత్తది చేయదు. {tells}మీ AI చెబుతుంది: [pause] {biryani}ఒక biryani, thirty minutes లో."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "app"
+            ]
+          },
+          {
+            "at": "keep",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "retry",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "never",
+            "do": "pulse",
+            "ids": [
+              "mcp"
+            ]
+          },
+          {
+            "at": "yet",
+            "do": "dim",
+            "ids": [
+              "net",
+              "watch",
+              "app>net",
+              "net>mcp"
+            ]
+          },
+          {
+            "at": "once",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "cyan"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did your AI {keep}keep trying when Swiggy {never}never answered, {yet}yet {once}order once?",
+        "te": "[curious] {so}మరి మీ AI {keep}మళ్ళీ try చేసి, {never}Swiggy పలకకపోయినా, {yet}ఒక్కసారే {once}ఆర్డర్ ఎలా చేసింది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app",
+            "watch"
+          ],
+          [
+            "net"
+          ],
+          [
+            "mcp",
+            "db"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Claude",
+            "sub": "on your phone"
+          },
+          {
+            "id": "watch",
+            "kind": "stopwatch",
+            "label": "Clock",
+            "sub": "0 s"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "mcp",
+            "kind": "mcp",
+            "label": "Swiggy MCP",
+            "sub": "the server"
+          },
+          {
+            "id": "db",
+            "kind": "database",
+            "label": "Orders DB",
+            "sub": "at Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "mcp",
+            "medium": "fiber"
+          },
+          {
+            "from": "mcp",
+            "to": "db",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "timeout",
+            "do": "clear"
+          },
+          {
+            "at": "timeout",
+            "do": "pulse",
+            "ids": [
+              "watch"
+            ]
+          },
+          {
+            "at": "timeout",
+            "do": "note",
+            "text": "Stop at a timeout",
+            "color": "cyan"
+          },
+          {
+            "at": "backoff",
+            "do": "send",
+            "path": [
+              "app",
+              "net",
+              "mcp"
+            ],
+            "label": "retry",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "backoff",
+            "do": "note",
+            "text": "Retry, wait longer",
+            "color": "cyan"
+          },
+          {
+            "at": "stream",
+            "do": "highlight",
+            "ids": [
+              "app>net"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "id",
+            "do": "note",
+            "text": "Broken stream: new id",
+            "color": "cyan"
+          },
+          {
+            "at": "basket",
+            "do": "send",
+            "path": [
+              "mcp",
+              "db"
+            ],
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "basket",
+            "do": "note",
+            "text": "One basket, one order",
+            "color": "green"
+          },
+          {
+            "at": "tries",
+            "do": "highlight",
+            "ids": [
+              "db"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {timeout}It stopped waiting at a timeout. {backoff}It retried, waiting longer each time. {stream}A broken stream meant a new request, {id}with a new id. {basket}One basket meant one order, {tries}however many tries.",
+        "te": "[calm] {timeout}Timeout దగ్గర wait ఆపింది. {backoff}ప్రతిసారీ ఇంకా ఆగి retry చేసింది. {stream}Stream పోతే కొత్త request, {id}కొత్త id తో. {basket}ఒక basket కి ఒకే order, {tries}ఎన్ని tries అయినా."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Your Phone"
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet"
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center"
+          }
+        ],
+        "edges": [
+          {
+            "from": "app",
+            "to": "net",
+            "medium": "radio"
+          },
+          {
+            "from": "net",
+            "to": "dc",
+            "medium": "fiber"
+          }
+        ],
+        "steps": [
+          {
+            "at": "order",
+            "do": "show",
+            "ids": [
+              "dc"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "show",
+            "ids": [
+              "net",
+              "app"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "dc",
+              "net",
+              "app"
+            ],
+            "label": "1 biryani",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "but",
+            "do": "dim",
+            "ids": [
+              "app",
+              "app>net",
+              "net>dc"
+            ]
+          },
+          {
+            "at": "but",
+            "do": "note",
+            "text": "What broke in the first place?",
+            "color": "slate"
+          },
+          {
+            "at": "broke",
+            "do": "pulse",
+            "ids": [
+              "net"
+            ]
+          },
+          {
+            "at": "place",
+            "do": "pulse",
+            "ids": [
+              "dc"
+            ]
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {order}The biryani is on its way. [pause] {but}But what {broke}broke in the first {place}place? [long pause]",
+        "te": "[thoughtful] {order}మీ biryani దారిలో ఉంది. [pause] {but}కానీ అసలు ముందు {broke}ఏం break {place}అయింది? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "app"
+          ],
+          [
+            "net"
+          ],
+          [
+            "dc"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "app",
+            "kind": "mobile",
+            "label": "Your Phone",
+            "hidden": true
+          },
+          {
+            "id": "net",
+            "kind": "cloud",
+            "label": "Internet",
+            "hidden": true
+          },
+          {
+            "id": "dc",
+            "kind": "datacenter",
+            "label": "Data Center",
+            "hidden": true
+          }
+        ],
+        "edges": [],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: what breaks physically. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: physical గా ఏం break అవుతుంది. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Day 5: Can your AI keep trying when Swiggy never answers, yet order once? | Timeouts, retries",
+      "description": "Can your AI keep trying when Swiggy never answers, yet order your biryani only once? Ask Claude to order from Swiggy and follow one MCP tool call, place_order, when no answer comes back. The app stops waiting at a timeout, which MCP says every request should have, and cancels: over Streamable HTTP, closing the call's own response stream is the cancel. Progress notifications may stretch the wait, never forever. It retries with backoff, one second, then two, then four, with a little randomness so thousands of apps don't hit a busy server together. When the connection drops halfway, the stream can't be resumed in the 2026-07-28 revision of MCP: the app sends the request again as a new request with a new id. And because a cancel can arrive too late, a good order tool is idempotent: one basket, one order, however many tries, and it can say so with the idempotentHint annotation, a hint, not a promise.\n\nOne concept a day, explained with an animated whiteboard. Next: what breaks physically.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP errors",
+        "timeouts",
+        "retries",
+        "exponential backoff",
+        "idempotency",
+        "cancellation",
+        "Streamable HTTP",
+        "tools/call",
+        "AI agents",
+        "Claude",
+        "Swiggy",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "Day 5: Swiggy reply ఇవ్వకపోయినా, AI ఒక్కసారే order చేయగలదా? | Timeouts, retries",
+      "description": "Swiggy reply ఇవ్వకపోయినా మీ AI మళ్ళీ మళ్ళీ try చేసి, మీ biryani ని ఒక్కసారే order చేయగలదా? Claude ని Swiggy లో order చేయమని అడిగి, answer రాని ఒక MCP tool call, place_order, ని follow చేద్దాం. App ఒక timeout దగ్గర wait ఆపేస్తుంది, ప్రతి request కీ timeout ఉండాలని MCP చెబుతుంది, తర్వాత cancel చేస్తుంది: Streamable HTTP లో ఆ call సొంత response stream ని మూసేయడమే cancel. Progress notifications wait ని పెంచొచ్చు, కానీ ఎప్పటికీ కాదు. App backoff తో retry చేస్తుంది, ఒక second, తర్వాత రెండు, తర్వాత నాలుగు, కొంచెం randomness తో, వేల apps ఒకేసారి busy server మీద పడకుండా. Connection సగంలో పోతే, MCP 2026-07-28 revision లో stream resume అవ్వదు: app ఆ request ని కొత్త id తో కొత్త request గా మళ్ళీ పంపుతుంది. Cancel late గా చేరొచ్చు కాబట్టి, మంచి order tool idempotent: ఒక basket కి ఒకే order, ఎన్ని సార్లు try చేసినా. idempotentHint annotation తో tool అది చెప్పొచ్చు కూడా, అది hint మాత్రమే, promise కాదు.\n\nరోజుకి ఒక concept, animated whiteboard తో. తర్వాత: physical గా ఏం break అవుతుంది.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "MCP errors",
+        "timeouts",
+        "retries",
+        "exponential backoff",
+        "idempotency",
+        "cancellation",
+        "Streamable HTTP",
+        "AI agents",
+        "Swiggy",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

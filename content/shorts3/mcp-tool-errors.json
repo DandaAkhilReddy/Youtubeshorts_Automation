@@ -1,0 +1,2873 @@
+{
+  "schemaVersion": 2,
+  "format": "short3",
+  "topicId": "mcp-tool-errors",
+  "title": "Two Ways a Call Fails",
+  "kicker": "MCP",
+  "hook": "Order failed. Still get dinner?",
+  "parts": [
+    {
+      "id": "order",
+      "title": "Biryani at nine"
+    },
+    {
+      "id": "words",
+      "title": "An error in words"
+    },
+    {
+      "id": "wrong",
+      "title": "A request gone wrong"
+    },
+    {
+      "id": "retry",
+      "title": "Dinner after all"
+    }
+  ],
+  "terms": [
+    "MCP server",
+    "tool",
+    "tools slash call",
+    "tool execution error",
+    "is error",
+    "protocol error",
+    "JSON-RPC",
+    "error code",
+    "invalid params"
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "can",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "swiggy",
+            "do": "send",
+            "path": [
+              "model",
+              "chat",
+              "srv"
+            ],
+            "label": "biryani",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "failed",
+            "do": "send",
+            "path": [
+              "srv",
+              "rest"
+            ],
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "failed",
+            "do": "badge",
+            "id": "rest",
+            "text": "closed",
+            "color": "red"
+          },
+          {
+            "at": "dinner",
+            "do": "show",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "dinner",
+            "do": "badge",
+            "id": "you",
+            "text": "hungry",
+            "color": "amber"
+          },
+          {
+            "at": "day",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "pulse",
+            "ids": [
+              "rest"
+            ]
+          },
+          {
+            "at": "want",
+            "do": "highlight",
+            "ids": [
+              "rest"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "here",
+            "do": "clear"
+          },
+          {
+            "at": "here",
+            "do": "dim",
+            "ids": [
+              "model",
+              "chat",
+              "srv",
+              "rest"
+            ]
+          },
+          {
+            "at": "here",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[curious] {can}Can an AI whose {swiggy}Swiggy order just {failed}failed still {dinner}get you dinner? {day}Day five of learning AI, from zero to hero. {want}Want to know how? {here}Here's how.",
+        "te": "[curious] {can}AI చేసిన {swiggy}Swiggy order {failed}fail అయినా, {dinner}మీకు dinner తెప్పించగలదా? {day}Day five, AI ని zero to hero నేర్చుకుందాం. {want}ఎలాగో తెలుసుకోవాలా? {here}ఇదిగో ఇలా."
+      }
+    },
+    {
+      "id": "hungry",
+      "role": "teach",
+      "part": "order",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "dim",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "blue"
+          },
+          {
+            "at": "nine",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "hungry",
+            "do": "badge",
+            "id": "you",
+            "text": "hungry",
+            "color": "amber"
+          },
+          {
+            "at": "open",
+            "do": "show",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "you",
+              "chat"
+            ],
+            "label": "1 biryani",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "from",
+            "do": "show",
+            "ids": [
+              "rest"
+            ]
+          },
+          {
+            "at": "from",
+            "do": "pulse",
+            "ids": [
+              "rest"
+            ]
+          },
+          {
+            "at": "on",
+            "do": "note",
+            "text": "1 chicken biryani, 9 pm",
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{nine}It's nine at night, {hungry}and you're hungry. {open}You open Claude and type: {order}order one chicken biryani {from}from Biryani House, {on}on Swiggy.",
+        "te": "{nine}రాత్రి తొమ్మిది, {hungry}ఆకలేస్తోంది. {open}Claude లో type చేస్తారు: {order}ఒక chicken biryani order చెయ్, {from}Biryani House నుంచి, {on}Swiggy లో."
+      }
+    },
+    {
+      "id": "server",
+      "role": "teach",
+      "part": "order",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "you",
+            "text": "hungry",
+            "color": "amber"
+          },
+          {
+            "at": "say",
+            "do": "clear"
+          },
+          {
+            "at": "say",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "mcp",
+            "do": "show",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "mcp",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "tool",
+            "do": "badge",
+            "id": "srv",
+            "text": "tool",
+            "color": "cyan"
+          },
+          {
+            "at": "place",
+            "do": "set",
+            "id": "srv",
+            "sub": "place_order"
+          },
+          {
+            "at": "action",
+            "do": "note",
+            "text": "Tool: an action to ask for",
+            "color": "cyan"
+          },
+          {
+            "at": "model",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "picks",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{say}Say Swiggy runs an {mcp}MCP server. {tool}It has a tool, {place}place order: {action}an action the model can ask for. {model}So the model {picks}picks it.",
+        "te": "{say}Swiggy కి ఒక {mcp}MCP server ఉంది అనుకోండి. {tool}అందులో ఒక tool, {place}place order: {action}model అడగగలిగే action. {model}Model {picks}దాన్ని pick చేస్తుంది."
+      }
+    },
+    {
+      "id": "call",
+      "role": "teach",
+      "part": "order",
+      "visual": {
+        "type": "code",
+        "title": "tools/call",
+        "lines": [
+          "\"method\": \"tools/call\",",
+          "\"params\": {",
+          "  \"name\": \"place_order\",",
+          "  \"arguments\": {",
+          "    \"restaurant\": \"Biryani House\",",
+          "    \"dish\": \"chicken biryani\"",
+          "  }",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "writes",
+            "do": "show",
+            "lines": [
+              2,
+              8
+            ]
+          },
+          {
+            "at": "method",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "name",
+            "do": "show",
+            "lines": [
+              3
+            ]
+          },
+          {
+            "at": "rest",
+            "do": "show",
+            "lines": [
+              4,
+              5,
+              7
+            ]
+          },
+          {
+            "at": "dish",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "yes",
+            "do": "note",
+            "text": "You tap yes: it goes",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{writes}It writes the request, {method}tools slash call: {name}place order, {rest}Biryani House, {dish}one chicken biryani. {yes}You tap yes, and off it goes.",
+        "te": "{writes}అది request రాస్తుంది, {method}tools slash call: {name}place order, {rest}Biryani House, {dish}ఒక chicken biryani. {yes}మీరు yes అంటే, వెళ్తుంది."
+      }
+    },
+    {
+      "id": "closed",
+      "role": "teach",
+      "part": "order",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srv",
+            "sub": "place_order"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "srv",
+            "text": ""
+          },
+          {
+            "at": "but",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "place_order",
+            "color": "amber"
+          },
+          {
+            "at": "closed",
+            "do": "send",
+            "path": [
+              "srv",
+              "rest"
+            ],
+            "color": "amber",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "closed",
+            "do": "badge",
+            "id": "rest",
+            "text": "closed",
+            "color": "red"
+          },
+          {
+            "at": "lazy",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "code",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "-32603",
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "internal",
+            "do": "note",
+            "text": "Internal error",
+            "color": "red"
+          },
+          {
+            "at": "nothing",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "nothing",
+            "do": "badge",
+            "id": "model",
+            "text": "why?",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[serious] {but}But Biryani House {closed}closed at nine. {lazy}A lazy server just fails: {code}a protocol error, a bare message, {internal}internal error. {nothing}Nothing says why.",
+        "te": "[serious] {but}కానీ Biryani House {closed}తొమ్మిదికే close. {lazy}Lazy server fail అవుతుంది: {code}protocol error, చిన్న message, {internal}internal error. {nothing}ఎందుకో చెప్పదు."
+      }
+    },
+    {
+      "id": "waiter",
+      "role": "teach",
+      "part": "words",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "rest",
+            "text": "closed",
+            "color": "red"
+          },
+          {
+            "at": "so",
+            "do": "clear"
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "model",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "you",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "badge",
+            "id": "rest",
+            "text": ""
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "waiter",
+            "do": "note",
+            "text": "A waiter says what's ready",
+            "color": "slate"
+          },
+          {
+            "at": "over",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "biryani over",
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "pulao",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "pulao ready",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "now",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how should a failure sound? {waiter}Think of a waiter. {over}Biryani's over, {pulao}but the pulao is ready. {now}Now you can order.",
+        "te": "[curious] {so}మరి failure ఎలా చెప్పాలి? {waiter}ఒక waiter ని ఊహించండి. {over}Biryani అయిపోయింది, {pulao}pulao ready. {now}ఇప్పుడు order చేయొచ్చు."
+      }
+    },
+    {
+      "id": "words",
+      "role": "teach",
+      "part": "words",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "rest",
+            "text": "closed",
+            "color": "red"
+          },
+          {
+            "at": "tool",
+            "do": "clear"
+          },
+          {
+            "at": "tool",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "back",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat",
+              "model"
+            ],
+            "label": "result",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "plain",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "closed",
+            "do": "note",
+            "text": "Biryani House is closed",
+            "color": "amber"
+          },
+          {
+            "at": "spice",
+            "do": "note",
+            "text": "Spice Hut, nearby, is open",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{tool}A good tool talks like that waiter. {back}It sends back a normal result, {plain}in plain words: {closed}Biryani House is closed. {spice}Spice Hut, nearby, is open.",
+        "te": "{tool}మంచి tool ఆ waiter లాగే చెప్తుంది. {back}మామూలు result పంపుతుంది, {plain}simple మాటల్లో: {closed}Biryani House close అయింది. {spice}దగ్గర్లో Spice Hut open."
+      }
+    },
+    {
+      "id": "sub",
+      "role": "subscribe",
+      "part": "words",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "rest",
+            "text": "closed",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "if",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "tap",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{if}If this is helping, {tap}tap subscribe.",
+        "te": "{if}ఇది help అవుతుంటే, {tap}subscribe నొక్కండి."
+      }
+    },
+    {
+      "id": "name",
+      "role": "teach",
+      "part": "words",
+      "visual": {
+        "type": "code",
+        "title": "tools/call result",
+        "lines": [
+          "\"resultType\": \"complete\",",
+          "\"content\": [{",
+          "  \"type\": \"text\",",
+          "  \"text\": \"Closed. Try Spice Hut.\"",
+          "}],",
+          "\"isError\": true"
+        ],
+        "steps": [
+          {
+            "at": "that",
+            "do": "show",
+            "lines": [
+              1
+            ]
+          },
+          {
+            "at": "exec",
+            "do": "note",
+            "text": "Tool execution error",
+            "color": "amber"
+          },
+          {
+            "at": "flag",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "text",
+            "do": "show",
+            "lines": [
+              2,
+              3,
+              5
+            ]
+          },
+          {
+            "at": "fix",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "should",
+            "do": "note",
+            "text": "Pass it to the model",
+            "color": "green"
+          },
+          {
+            "at": "retry",
+            "do": "note",
+            "text": "So the model can retry",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{that}That's a {exec}tool execution error. {flag}It's flagged is error, true. {text}Its text is written {fix}for the model to read and fix. {should}Your app should pass it to the model, {retry}so it can try again.",
+        "te": "{that}దీన్ని {exec}tool execution error అంటారు. {flag}అందులో is error, true. {text}దాని text, {fix}model చదివి fix చేయడానికే. {should}App దాన్ని model కి ఇవ్వాలి, {retry}మళ్ళీ try చేయడానికి."
+      }
+    },
+    {
+      "id": "wrong",
+      "role": "teach",
+      "part": "wrong",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "rest",
+            "text": ""
+          },
+          {
+            "at": "now",
+            "do": "clear"
+          },
+          {
+            "at": "now",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "say",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "called",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "order_food",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "no",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "order_food",
+            "color": "red",
+            "outcome": "fail",
+            "wait": false
+          },
+          {
+            "at": "none",
+            "do": "set",
+            "id": "srv",
+            "sub": "no such tool"
+          },
+          {
+            "at": "itself",
+            "do": "note",
+            "text": "The request itself is wrong",
+            "color": "red"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{now}Now a different failure. {say}Say the model asks for a tool {called}called order food, a name it made up. {no}The server has {none}no tool by that name. [serious] {itself}The request itself is wrong.",
+        "te": "{now}ఇప్పుడు వేరే failure. {say}Model ఒక tool అడిగిందనుకోండి, {called}order food అనే, తనే అల్లిన పేరుతో. {no}Server లో {none}ఆ పేరుతో tool లేదు. [serious] {itself}Request నే తప్పు."
+      }
+    },
+    {
+      "id": "rpc",
+      "role": "teach",
+      "part": "wrong",
+      "visual": {
+        "type": "code",
+        "title": "JSON-RPC error",
+        "lines": [
+          "\"jsonrpc\": \"2.0\",",
+          "\"id\": 7,",
+          "\"error\": {",
+          "  \"code\": -32602,",
+          "  \"message\":",
+          "    \"Unknown tool: order_food\"",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "show",
+            "lines": [
+              3,
+              7
+            ]
+          },
+          {
+            "at": "protocol",
+            "do": "note",
+            "text": "Protocol error",
+            "color": "red"
+          },
+          {
+            "at": "json",
+            "do": "show",
+            "lines": [
+              1,
+              2
+            ]
+          },
+          {
+            "at": "code",
+            "do": "show",
+            "lines": [
+              4
+            ]
+          },
+          {
+            "at": "invalid",
+            "do": "note",
+            "text": "-32602: Invalid params",
+            "color": "red"
+          },
+          {
+            "at": "msg",
+            "do": "show",
+            "lines": [
+              5,
+              6
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{so}So back comes a {protocol}protocol error, {json}a JSON-RPC error, in place of a result. {code}Its error code is minus three two six oh two: {invalid}invalid params. {msg}And a message: unknown tool.",
+        "te": "{so}అప్పుడు {protocol}protocol error వస్తుంది, {json}JSON-RPC error. {code}Error code, minus three two six oh two: {invalid}invalid params. {msg}Message: unknown tool."
+      }
+    },
+    {
+      "id": "who",
+      "role": "teach",
+      "part": "wrong",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srv",
+            "sub": "no such tool"
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "-32602",
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "app",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "may",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "less",
+            "do": "badge",
+            "id": "model",
+            "text": "?",
+            "color": "slate"
+          },
+          {
+            "at": "bug",
+            "do": "note",
+            "text": "A bug in the request",
+            "color": "red"
+          },
+          {
+            "at": "not",
+            "do": "pulse",
+            "ids": [
+              "rest"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{app}This one usually stays with your app. {may}It may show it to the model, {less}but models are less likely to fix it. {bug}It's a bug in the request, {not}not a closed shop.",
+        "te": "{app}ఇది ఎక్కువగా app దగ్గరే ఆగుతుంది. {may}Model కి చూపించొచ్చు, {less}కానీ fix అయ్యే chance తక్కువ. {bug}ఇది request లో bug, {not}shop close అవ్వడం కాదు."
+      }
+    },
+    {
+      "id": "two",
+      "role": "teach",
+      "part": "wrong",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat",
+            "model"
+          ],
+          [
+            "perr",
+            "terr"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "perr",
+            "kind": "file",
+            "label": "Protocol Error",
+            "sub": "-32602",
+            "color": "red"
+          },
+          {
+            "id": "terr",
+            "kind": "file",
+            "label": "Tool Error",
+            "sub": "isError: true",
+            "color": "amber"
+          }
+        ],
+        "edges": [
+          {
+            "from": "perr",
+            "to": "chat"
+          },
+          {
+            "from": "terr",
+            "to": "model"
+          }
+        ],
+        "steps": [
+          {
+            "at": "so",
+            "do": "show",
+            "ids": [
+              "chat",
+              "model"
+            ]
+          },
+          {
+            "at": "broken",
+            "do": "show",
+            "ids": [
+              "perr"
+            ]
+          },
+          {
+            "at": "gets",
+            "do": "pulse",
+            "ids": [
+              "perr"
+            ]
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "perr",
+              "chat"
+            ],
+            "color": "red",
+            "wait": false
+          },
+          {
+            "at": "app",
+            "do": "highlight",
+            "ids": [
+              "chat"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "told",
+            "do": "show",
+            "ids": [
+              "terr"
+            ]
+          },
+          {
+            "at": "is",
+            "do": "pulse",
+            "ids": [
+              "terr"
+            ]
+          },
+          {
+            "at": "model",
+            "do": "send",
+            "path": [
+              "terr",
+              "model"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "model",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[calm] {so}So there are two kinds. {broken}A broken request {gets}gets a protocol error, {app}for your app to handle. {told}A failure in words {is}gets is error, {model}for the model to act on.",
+        "te": "[calm] {so}అంటే రెండు రకాలు. {broken}తప్పు request కి {gets}protocol error, {app}మీ app కోసం. {told}మాటల్లో failure కి {is}is error, {model}model చదవడానికి."
+      }
+    },
+    {
+      "id": "rehook",
+      "role": "teach",
+      "part": "retry",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "srv",
+            "sub": "Swiggy"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "rest",
+            "text": "closed",
+            "color": "red"
+          },
+          {
+            "at": "but",
+            "do": "pulse",
+            "ids": [
+              "rest"
+            ]
+          },
+          {
+            "at": "still",
+            "do": "stamp",
+            "id": "rest",
+            "stamp": "fail"
+          },
+          {
+            "at": "so",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "dinner",
+            "do": "badge",
+            "id": "you",
+            "text": "hungry",
+            "color": "amber"
+          },
+          {
+            "at": "dinner",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "watch",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "cyan"
+          },
+          {
+            "at": "next",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          }
+        ]
+      },
+      "narration": {
+        "en": "{but}But your first order {still}still failed. [curious] {so}So how does {dinner}dinner get to you tonight? {watch}Watch what the model reads, {next}and what it does next.",
+        "te": "{but}కానీ మొదటి order {still}fail అయింది. [curious] {so}మరి ఈ రాత్రి {dinner}dinner ఎలా వస్తుంది? {watch}Model ఏం చదివి, {next}ఏం చేస్తుందో చూడండి."
+      }
+    },
+    {
+      "id": "read",
+      "role": "teach",
+      "part": "retry",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "stamp",
+            "id": "rest",
+            "stamp": "fail"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "rest",
+            "text": "closed",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "you",
+            "text": "hungry",
+            "color": "amber"
+          },
+          {
+            "at": "app",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "closed",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "to",
+            "do": "send",
+            "path": [
+              "chat",
+              "model"
+            ],
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "reads",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "closed",
+            "do": "pulse",
+            "ids": [
+              "rest"
+            ]
+          },
+          {
+            "at": "spice",
+            "do": "stamp",
+            "id": "rest",
+            "stamp": "none"
+          },
+          {
+            "at": "spice",
+            "do": "badge",
+            "id": "rest",
+            "text": ""
+          },
+          {
+            "at": "spice",
+            "do": "set",
+            "id": "rest",
+            "label": "Spice Hut",
+            "sub": "open",
+            "color": "green"
+          },
+          {
+            "at": "writes",
+            "do": "send",
+            "path": [
+              "model",
+              "chat"
+            ],
+            "label": "place_order",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "place",
+            "do": "badge",
+            "id": "model",
+            "text": "retry",
+            "color": "amber"
+          },
+          {
+            "at": "new",
+            "do": "note",
+            "text": "New call: Spice Hut",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{app}Your app hands the error text {to}to the model. {reads}It reads: {closed}closed, {spice}Spice Hut is open. {writes}So it writes a new call: {place}place order, {new}Spice Hut, one chicken biryani.",
+        "te": "{app}App ఆ error text {to}model కి ఇస్తుంది. {reads}చదువుతుంది: {closed}closed, {spice}Spice Hut open. {writes}కొత్త call రాస్తుంది: {place}place order, {new}Spice Hut, chicken biryani."
+      }
+    },
+    {
+      "id": "retry",
+      "role": "teach",
+      "part": "retry",
+      "visual": {
+        "type": "code",
+        "title": "tools/call",
+        "lines": [
+          "\"method\": \"tools/call\",",
+          "\"params\": {",
+          "  \"name\": \"place_order\",",
+          "  \"arguments\": {",
+          "    \"restaurant\": \"Spice Hut\",",
+          "    \"dish\": \"chicken biryani\"",
+          "  }",
+          "}"
+        ],
+        "steps": [
+          {
+            "at": "check",
+            "do": "show",
+            "lines": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "at": "check",
+            "do": "note",
+            "text": "Should ask you first",
+            "color": "amber"
+          },
+          {
+            "at": "new",
+            "do": "show",
+            "lines": [
+              5
+            ]
+          },
+          {
+            "at": "same",
+            "do": "show",
+            "lines": [
+              6
+            ]
+          },
+          {
+            "at": "goes",
+            "do": "show",
+            "lines": [
+              7,
+              8
+            ]
+          },
+          {
+            "at": "as",
+            "do": "note",
+            "text": "A brand new request",
+            "color": "slate"
+          },
+          {
+            "at": "only",
+            "do": "note",
+            "text": "Only the restaurant changed",
+            "color": "slate"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{check}Your app should check with you first: {new}a new restaurant, {same}the same dish. You tap yes, {goes}and it goes to the server {as}as a brand new request. {only}Only the restaurant changed.",
+        "te": "{check}App ముందు మిమ్మల్ని అడగాలి: {new}కొత్త restaurant, {same}అదే dish. మీరు yes అంటారు. {goes}Server కి వెళ్తుంది, {as}కొత్త request గా. {only}మారింది restaurant ఒక్కటే."
+      }
+    },
+    {
+      "id": "answer",
+      "role": "teach",
+      "part": "retry",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you",
+              "model",
+              "chat",
+              "srv",
+              "rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "show",
+            "ids": [
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>rest"
+            ]
+          },
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "rest",
+            "label": "Spice Hut",
+            "sub": "open",
+            "color": "green"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "you",
+            "text": "hungry",
+            "color": "amber"
+          },
+          {
+            "at": "places",
+            "do": "send",
+            "path": [
+              "chat",
+              "srv"
+            ],
+            "label": "place_order",
+            "color": "amber"
+          },
+          {
+            "at": "order",
+            "do": "send",
+            "path": [
+              "srv",
+              "rest"
+            ],
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "result",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat",
+              "model"
+            ],
+            "label": "isError: false",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "false",
+            "do": "highlight",
+            "ids": [
+              "srv"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "tells",
+            "do": "send",
+            "path": [
+              "model",
+              "chat",
+              "you"
+            ],
+            "label": "30 minutes",
+            "color": "green",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "eta",
+            "do": "badge",
+            "id": "you",
+            "text": "dinner",
+            "color": "green"
+          },
+          {
+            "at": "thirty",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "{places}This time the server {order}places the order, and Spice Hut accepts it. {result}Back comes a result: {false}is error, false. {tells}Your AI tells you: [pause] {eta}biryani from Spice Hut, {thirty}in thirty minutes.",
+        "te": "{places}ఈసారి server {order}order place చేస్తుంది. {result}Result వస్తుంది: {false}is error, false. {tells}మీ AI చెప్తుంది: [pause] {eta}Spice Hut నుంచి biryani, {thirty}ముప్పై నిమిషాల్లో."
+      }
+    },
+    {
+      "id": "why",
+      "role": "why",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "@start",
+            "do": "set",
+            "id": "rest",
+            "label": "Biryani House",
+            "sub": "restaurant",
+            "color": "red"
+          },
+          {
+            "at": "@start",
+            "do": "badge",
+            "id": "you",
+            "text": "dinner",
+            "color": "green"
+          },
+          {
+            "at": "so",
+            "do": "dim",
+            "ids": [
+              "chat",
+              "srv",
+              "model",
+              "you>chat",
+              "model>chat",
+              "chat>srv",
+              "srv>rest"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "pulse",
+            "ids": [
+              "rest"
+            ]
+          },
+          {
+            "at": "order",
+            "do": "highlight",
+            "ids": [
+              "rest"
+            ],
+            "color": "red"
+          },
+          {
+            "at": "dinner",
+            "do": "pulse",
+            "ids": [
+              "you"
+            ]
+          },
+          {
+            "at": "dinner",
+            "do": "highlight",
+            "ids": [
+              "you"
+            ],
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {so}So how did an AI whose {order}order failed {dinner}still get you dinner?",
+        "te": "[curious] {so}మరి {order}order fail అయినా, AI మీకు {dinner}dinner ఎలా తెప్పించింది?"
+      }
+    },
+    {
+      "id": "recap",
+      "role": "recap",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "you",
+            "model"
+          ],
+          [
+            "chat"
+          ],
+          [
+            "srv",
+            "rest"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "you",
+            "kind": "user",
+            "label": "You"
+          },
+          {
+            "id": "model",
+            "kind": "llm",
+            "label": "Model",
+            "sub": "the AI"
+          },
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Chat App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          },
+          {
+            "id": "rest",
+            "kind": "service",
+            "label": "Biryani House",
+            "sub": "restaurant"
+          }
+        ],
+        "edges": [
+          {
+            "from": "you",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "model",
+            "to": "chat",
+            "both": true
+          },
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          },
+          {
+            "from": "srv",
+            "to": "rest",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "words",
+            "do": "clear"
+          },
+          {
+            "at": "words",
+            "do": "set",
+            "id": "rest",
+            "label": "Spice Hut",
+            "sub": "open",
+            "color": "green"
+          },
+          {
+            "at": "words",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat",
+              "model"
+            ],
+            "label": "closed",
+            "color": "amber",
+            "wait": false
+          },
+          {
+            "at": "words",
+            "do": "note",
+            "text": "Failure told in plain words",
+            "color": "amber"
+          },
+          {
+            "at": "plain",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "flag",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "amber"
+          },
+          {
+            "at": "fixed",
+            "do": "pulse",
+            "ids": [
+              "model"
+            ]
+          },
+          {
+            "at": "picked",
+            "do": "send",
+            "path": [
+              "model",
+              "chat",
+              "srv"
+            ],
+            "label": "Spice Hut",
+            "color": "green",
+            "wait": false
+          },
+          {
+            "at": "fixed",
+            "do": "note",
+            "text": "Model reads it and retries",
+            "color": "green"
+          },
+          {
+            "at": "broken",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
+          },
+          {
+            "at": "broken",
+            "do": "note",
+            "text": "Bad request: protocol error",
+            "color": "red"
+          },
+          {
+            "at": "act",
+            "do": "highlight",
+            "ids": [
+              "model"
+            ],
+            "color": "green"
+          },
+          {
+            "at": "act",
+            "do": "note",
+            "text": "Errors the AI can act on",
+            "color": "green"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[calm] {words}The tool said what went wrong, {plain}in plain words. {flag}Flagged is error, {fixed}the model read it, {picked}picked Spice Hut, and ordered again. {broken}A broken request gets a protocol error instead. {act}A good error is one the AI can act on.",
+        "te": "[calm] {words}Tool తప్పు ఏంటో {plain}మాటల్లో చెప్పింది. {flag}Is error చూసి, {fixed}model చదివి, {picked}Spice Hut కి మళ్ళీ order చేసింది. {broken}తప్పు request కి protocol error. {act}AI act చేయగలిగే error నే మంచి error."
+      }
+    },
+    {
+      "id": "next",
+      "role": "next",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "srv"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "Claude"
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy"
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "that",
+            "do": "show",
+            "ids": [
+              "chat",
+              "srv"
+            ]
+          },
+          {
+            "at": "that",
+            "do": "send",
+            "path": [
+              "srv",
+              "chat"
+            ],
+            "label": "error",
+            "color": "amber",
+            "outcome": "ok",
+            "wait": false
+          },
+          {
+            "at": "fast",
+            "do": "badge",
+            "id": "srv",
+            "text": "fast",
+            "color": "green"
+          },
+          {
+            "at": "but",
+            "do": "note",
+            "text": "What if no answer comes?",
+            "color": "slate"
+          },
+          {
+            "at": "but",
+            "do": "badge",
+            "id": "srv",
+            "text": ""
+          },
+          {
+            "at": "never",
+            "do": "pulse",
+            "ids": [
+              "srv"
+            ]
+          },
+          {
+            "at": "comes",
+            "do": "set",
+            "id": "srv",
+            "sub": "no answer"
+          }
+        ],
+        "build": true
+      },
+      "narration": {
+        "en": "[thoughtful] {that}That error came back {fast}fast. [pause] {but}But what if {never}no answer ever {comes}comes? [long pause]",
+        "te": "[thoughtful] {that}ఆ error {fast}వెంటనే తిరిగొచ్చింది. [pause] {but}కానీ {never}answer ఎప్పటికీ {comes}రాకపోతే ఏంటి? [long pause]"
+      }
+    },
+    {
+      "id": "outro",
+      "role": "outro",
+      "visual": {
+        "type": "diagram",
+        "rows": [
+          [
+            "chat"
+          ],
+          [
+            "srv"
+          ]
+        ],
+        "nodes": [
+          {
+            "id": "chat",
+            "kind": "client",
+            "label": "Your App",
+            "sub": "Claude",
+            "hidden": true
+          },
+          {
+            "id": "srv",
+            "kind": "mcp",
+            "label": "MCP Server",
+            "sub": "Swiggy",
+            "hidden": true
+          }
+        ],
+        "edges": [
+          {
+            "from": "chat",
+            "to": "srv",
+            "both": true
+          }
+        ],
+        "steps": [
+          {
+            "at": "next",
+            "do": "clear"
+          }
+        ]
+      },
+      "narration": {
+        "en": "[curious] {next}Want to know? [pause] Watch the next video: timeouts and retries. [warmly] Subscribe to Doctor Punch so you don't miss it.",
+        "te": "[curious] {next}తెలుసుకోవాలా? [pause] తర్వాతి video చూడండి: timeouts and retries. [warmly] miss కాకుండా Doctor Punch ని subscribe చేయండి."
+      }
+    }
+  ],
+  "youtube": {
+    "en": {
+      "title": "Day 5: Can an AI whose order failed still get you dinner? | Two ways an MCP call fails",
+      "description": "Can an AI whose Swiggy order just failed still get you dinner? Ask Claude for a chicken biryani at nine at night, and follow a tool call that fails. The model writes a tools/call for place_order, but the restaurant has closed. A lazy server just fails with a bare error code; a good tool sends back a normal result, flagged isError: true, with text the model can read: closed, try Spice Hut. That is a tool execution error, and your app should pass it to the model so it can correct itself and try again. When the request itself is wrong, such as a tool name the server does not have, back comes a protocol error instead: a JSON-RPC error with a code like -32602, invalid params, which the app may pass on but which is less likely to help. As the MCP specification (2026-07-28) puts it: tool execution errors carry actionable feedback; protocol errors are about the request itself.\n\nOne concept a day, explained with an animated whiteboard. Next: timeouts and retries.",
+      "tags": [
+        "MCP",
+        "Model Context Protocol",
+        "MCP errors",
+        "MCP tools",
+        "isError",
+        "tool execution error",
+        "protocol error",
+        "JSON-RPC error",
+        "tools/call",
+        "error handling",
+        "MCP server",
+        "AI agents",
+        "system design",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#systemdesign"
+      ]
+    },
+    "te": {
+      "title": "Day 5: Order fail అయినా AI మీకు dinner తెప్పించగలదా? | MCP call fail అయ్యే రెండు దారులు",
+      "description": "AI చేసిన Swiggy order fail అయినా, అది మీకు dinner తెప్పించగలదా? రాత్రి తొమ్మిదికి Claude ని ఒక chicken biryani అడిగి, fail అయ్యే ఒక tool call ని follow చేద్దాం. Model place_order కోసం tools/call రాస్తుంది, కానీ restaurant close అయింది. Lazy server ఒక చిన్న error code తో fail అవుతుంది; మంచి tool మామూలు result నే పంపుతుంది, isError: true తో, model చదవగలిగే text తో: closed, Spice Hut try చేయండి. అదే tool execution error: model తనని తాను సరిదిద్దుకుని మళ్ళీ try చేయడానికి app దాన్ని model కి ఇవ్వాలి. Request నే తప్పైతే, ఉదాహరణకి server లో లేని tool పేరు, protocol error వస్తుంది: -32602 (invalid params) లాంటి code ఉన్న JSON-RPC error; app దాన్ని model కి ఇవ్వొచ్చు, కానీ దాంతో fix అయ్యే chance తక్కువ. MCP specification (2026-07-28) ప్రకారం tool execution errors లో act చేయగలిగే feedback ఉంటుంది; protocol errors request గురించే.\n\nరోజుకి ఒక concept, animated whiteboard తో. తర్వాత: timeouts and retries.",
+      "tags": [
+        "MCP",
+        "MCP in Telugu",
+        "Model Context Protocol",
+        "MCP errors",
+        "MCP tools",
+        "isError",
+        "tool execution error",
+        "protocol error",
+        "JSON-RPC error",
+        "tools/call",
+        "MCP server",
+        "AI agents",
+        "system design Telugu",
+        "Dr. Punch"
+      ],
+      "hashtags": [
+        "#mcp",
+        "#aiagents",
+        "#telugu"
+      ]
+    }
+  }
+}

@@ -1,7 +1,7 @@
 /**
  * The days of the 3-minute series as content/lessons.json plans them now: the MCP day first, one concept in three
- * videos, all three written now, then days 2 to 4 (inside an MCP message, tools AI can use, resources and prompts),
- * written too, then days not written yet. Nothing
+ * videos, all three written now, then days 2 to 5 (inside an MCP message, tools AI can use, resources and prompts,
+ * when a tool call fails), written too, then days not written yet. Nothing
  * that reads the plan refuses for a topic still to be written: the episode numbers, the question the episode before
  * left open, the check of a storyboard of the day. The lesson command refuses that one day only, naming what is missing
  * (tests/pipeline/lesson.test.ts). The outro of each video names what the plan has after it, "Watch the next video:":
@@ -53,7 +53,7 @@ const written = (topic: string): boolean => fs.existsSync(storyboardPath(topic, 
 describe('the days of the series as content/lessons.json plans them', () => {
   const lessons = loadLessons();
 
-  it("name the MCP day's three videos and those of days 2 to 4, all written, and days after them whose storyboards are not written yet", () => {
+  it("name the MCP day's three videos and those of days 2 to 5, all written, and days after them whose storyboards are not written yet", () => {
     expect(lessons.lessons[0]!.topics).toEqual(['what-is-mcp', 'mcp-call-network', 'mcp-call-hardware']);
     expect(lessons.lessons[0]!.topics.map(written)).toEqual([true, true, true]);
     // Day 2, inside an MCP message, is written too.
@@ -64,8 +64,11 @@ describe('the days of the series as content/lessons.json plans them', () => {
     expect(lessons.lessons[2]!.topics.map(written)).toEqual([true, true, true]);
     expect(lessons.lessons[3]!.topics).toEqual(['mcp-tools-resources-prompts', 'mcp-resources-network', 'mcp-resources-hardware']);
     expect(lessons.lessons[3]!.topics.map(written)).toEqual([true, true, true]);
+    // Day 5, when a tool call fails, is written too.
+    expect(lessons.lessons[4]!.topics).toEqual(['mcp-tool-errors', 'mcp-errors-network', 'mcp-errors-hardware']);
+    expect(lessons.lessons[4]!.topics.map(written)).toEqual([true, true, true]);
     // The days after them are not written as 3-minute Shorts yet.
-    expect(lessons.lessons.slice(4).flatMap((lesson) => lesson.topics).filter(written)).toEqual([]);
+    expect(lessons.lessons.slice(5).flatMap((lesson) => lesson.topics).filter(written)).toEqual([]);
   });
 
   it("are what the guide's model of video 1 ends on: a question of where the seconds go, and the MCP day's network layer next", () => {
@@ -101,17 +104,17 @@ describe('the days of the series as content/lessons.json plans them', () => {
     const day2 = (topic: string) => read(storyboardPath(topic, 'short3'));
     expect(asTopic('mcp-transports')).toBe(parseNarration(day2('mcp-json-rpc').scenes.find((scene) => scene.role === 'next')!.narration.en).text);
     expect(asTopic('mcp-message-hardware')).toBe(parseNarration(day2('mcp-transports').scenes.find((scene) => scene.role === 'next')!.narration.en).text);
-    // Days 3 and 4 are written: each video asks back what the one before it left open, the first of each day what the
+    // Days 3, 4 and 5 are written: each video asks back what the one before it left open, the first of each day what the
     // last of the day before did.
     const nextOf = (topic: string): string => parseNarration(day2(topic).scenes.find((scene) => scene.role === 'next')!.narration.en).text;
-    const chain = ['mcp-message-hardware', ...lessons.lessons[2]!.topics, ...lessons.lessons[3]!.topics];
-    expect(chain).toHaveLength(7);
+    const chain = ['mcp-message-hardware', ...lessons.lessons[2]!.topics, ...lessons.lessons[3]!.topics, ...lessons.lessons[4]!.topics];
+    expect(chain).toHaveLength(10);
     for (let k = 1; k < chain.length; k += 1) expect(asTopic(chain[k]!), chain[k]).toBe(nextOf(chain[k - 1]!));
-    // The first video of day 5 asks back what the last of day 4 left open.
-    const [day5first, day5second] = lessons.lessons[4]!.topics;
-    expect(asTopic(day5first!)).toBe(nextOf('mcp-resources-hardware'));
-    // The second video of day 5 comes after a video with no storyboard yet: no question is known.
-    expect(asTopic(day5second!)).toBeUndefined();
+    // The first video of day 6 asks back what the last of day 5 left open.
+    const [day6first, day6second] = lessons.lessons[5]!.topics;
+    expect(asTopic(day6first!)).toBe(nextOf('mcp-errors-hardware'));
+    // The second video of day 6 comes after a video with no storyboard yet: no question is known.
+    expect(asTopic(day6second!)).toBeUndefined();
     // The first episode has none, nor a topic no day lists.
     expect(asTopic('what-is-mcp')).toBeUndefined();
     expect(asTopic('mcp-host-client-server')).toBeUndefined();

@@ -85,10 +85,13 @@ describe('when the header leaves', () => {
     expect(storyboards.map((entry) => entry.name)).toEqual([
       'mcp-call-hardware',
       'mcp-call-network',
+      'mcp-errors-hardware',
+      'mcp-errors-network',
       'mcp-json-rpc',
       'mcp-message-hardware',
       'mcp-resources-hardware',
       'mcp-resources-network',
+      'mcp-tool-errors',
       'mcp-tools-hardware',
       'mcp-tools-list',
       'mcp-tools-network',
