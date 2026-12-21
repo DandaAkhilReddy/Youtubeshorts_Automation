@@ -70,21 +70,22 @@ describe('short3Guide', () => {
   });
 
   it("states the template's numbers as they are", () => {
-    const {maxEstimatedSeconds, minOutroSeconds, still} = SHORT3_RULES;
+    const {maxPlayedSeconds, minOutroSeconds, still} = SHORT3_RULES;
     // The budget of the channel's voice, played at its tempo and its ending at the ending's.
     const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
-    // At the pace measured on 20 December 2026 (0.98), for videos of 2:45 to 2:55.
-    expect(narrationChars).toEqual({min: 2500, max: 2650});
+    // At the pace measured on 20 December 2026 (0.98) and by how the voice's takes played (21 December), for videos that
+    // play 2:45 to 2:57 (tests/core/short3-takes.test.ts).
+    expect(narrationChars).toEqual({min: 2675, max: 2710});
     expect(guide).toContain(`| ${narrationChars.min} to ${narrationChars.max} for 21 scenes; about 6 fewer for each scene more, and more for each scene fewer |`);
     expect(guide).toContain(
-      "For a video of 21 scenes, as video 1 remade has, it is 2,400 to 2,525 for a voice played as recorded, and 2,500 to 2,650 for the channel's voice, played at 1.05 with its ending at 1, each end rounded inwards to 25.",
+      "For a video of 21 scenes, as video 1 remade has, it is 2,675 to 2,710 for the channel's voice, played at 1.05 with its ending at 1 (and 2,390 to 2,540 for it played as recorded, a voice none of whose takes are measured, held to 2:45 to 2:55 as estimated), each end rounded inwards to 5: a narrow budget, since the takes spread over most of the window.",
     );
     // Each storyboard is held to the budget of its own scenes, which the guide says, with the two ends of the schema.
-    expect(guide).toContain('for the channel\'s voice, 2,575 to 2,725 for 8 scenes, the fewest, and 2,475 to 2,600 for 28, the most. `validate` holds each storyboard to the budget of its own scenes');
-    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 8)).toEqual({min: 2575, max: 2725});
-    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 28)).toEqual({min: 2475, max: 2600});
-    expect(guide).toContain('at the top of the budget there is room for 2 more `[pause]` before the cap of 176 s, whatever the number of scenes');
-    expect(guide).toContain(`| at most ${maxEstimatedSeconds} s |`);
+    expect(guide).toContain('for the channel\'s voice, 2,745 to 2,785 for 8 scenes, the fewest, and 2,635 to 2,670 for 28, the most. `validate` holds each storyboard to the budget of its own scenes');
+    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 8)).toEqual({min: 2745, max: 2785});
+    expect(narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo, 28)).toEqual({min: 2635, max: 2670});
+    expect(guide).toContain('at the top of the budget there is room for 2 more `[pause]` before the cap of 178 s played by the take that played longest (an estimate of 179.3 s), whatever the number of scenes');
+    expect(guide).toContain(`| at most 179.3 s, which the take that played longest would play for ${maxPlayedSeconds} s |`);
     expect(guide).toContain('between 0:40 and 1:05');
     expect(guide).toContain(`at least ${minOutroSeconds} s`);
     expect(guide).toContain(`never over ${still.errorSeconds} s`);
@@ -129,27 +130,28 @@ describe('short3Guide', () => {
     expect(GUIDE3_BEATS.flatMap((beat) => beat.ids)).toEqual(GUIDE3_FLOW.map((scene) => scene.id));
     expect(guide).toContain('### 3.4 Beat by beat');
     // At the voice as heard, played at its tempo of 1.05 and its ending as recorded, every pause of its tags included:
-    // video 1, lengthened on 20 December 2026 for the owner's 2:45 to 3:00, is about 168 s.
+    // video 1, lengthened on 21 December 2026 for the owner's 2:45 to 3:00, is estimated at about 178 s, which the
+    // voice's takes so far would play in 167 to 177 s.
     for (const row of [
       '| Hook | `hook` | 0:00 to 0:07: `hook` | The question and the hook line: 95 to 149 characters |',
       '| Start | 1 or 2 `teach` | 0:07 to 0:20: `model`, `shop` |',
       '| The turn | 1 or 2 `teach` | 0:37 to 0:52: `fix`, `server` |',
       '| Subscribe | `subscribe` | 0:52 to 0:55: `ask` | The channel\'s line, word for word. It starts between 0:40 and 1:05; aim for 0:50 to 1:00, right after the fix is shown |',
-      '| Follow the example | 4 or 5 `teach` | 1:31 to 2:08: `list`, `tool`, `request`, `consent` |',
-      '| Why | `why` | 2:17 to 2:21: `why` | The hook, asked back: 40 to 80 characters |',
-      '| Next | `next` | 2:32 to 2:37: `next` | What the example just did, the twist, a short question: 55 to 70 characters, then a [long pause]; with the outro, heard for 13 s or more |',
-      '| Outro | `outro` | 2:38 to 2:46: `outro` | The ask, the next video, then subscribe: its words spoken for 6.2 to 7.3 s as recorded, which is how the ending is heard |',
+      '| Follow the example | 4 or 5 `teach` | 1:31 to 2:14: `list`, `tool`, `request`, `consent` |',
+      '| Why | `why` | 2:28 to 2:32: `why` | The hook, asked back: 40 to 80 characters |',
+      '| Next | `next` | 2:43 to 2:48: `next` | What the example just did, the twist, a short question: 55 to 70 characters, then a [long pause]; with the outro, heard for 13 s or more |',
+      '| Outro | `outro` | 2:49 to 2:56: `outro` | The ask, the next video, then subscribe: its words spoken for 6.2 to 7.3 s as recorded, which is how the ending is heard |',
     ]) {
       expect(guide, row).toContain(row);
     }
     // Each scene of video 1 with its spoken characters, its tags not counted, and its start, as the template's table of video 1 has them.
     const estimate = video1Estimate(GUIDE3_PACING);
     const {scenes} = estimate;
-    expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2514);
+    expect(scenes.map((scene) => scene.characters).reduce((sum, characters) => sum + characters, 0)).toBe(2688);
     // Its ending, as the standard ending has it: heard for 13 s or more.
     expect(estimate.ending).toBeGreaterThanOrEqual(SHORT3_RULES.series.endingSeconds.warning);
     expect(guide).toContain(`and its ending, the next scene and the outro, is heard for about ${estimate.ending.toFixed(1)} s.`);
-    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.3'], ['ask', 34, '0:52.9'], ['rehook', 165, '1:21.1'], ['why', 58, '2:17.8'], ['outro', 105, '2:38.8']] as const) {
+    for (const [id, characters, start] of [['hook', 100, '0:00.3'], ['model', 94, '0:07.3'], ['ask', 34, '0:52.9'], ['rehook', 144, '1:22.0'], ['why', 58, '2:28.5'], ['outro', 105, '2:49.5']] as const) {
       const entry = GUIDE3_FLOW.find((scene) => scene.id === id)!;
       expect(guide, id).toContain(`| ${entry.says} | ${characters} | ${start} |`);
     }

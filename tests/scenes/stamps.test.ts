@@ -217,7 +217,7 @@ describe('a stamp in a storyboard', () => {
     expect(namedBy({do: 'stamp', id: 'phone'})).toEqual(['phone']);
     const story = fixture();
     diagramOf(story, 'lock').steps!.push({at: 'key', do: 'stamp', id: 'nobody', stamp: 'ok'});
-    expect(inspectStoryboard(story, ['en'], {format: 'short3', voiced: () => false}).issues.filter((issue) => issue.level === 'error').map((issue) => issue.path)).toEqual(['scenes[3].visual.steps[9]']);
+    expect(inspectStoryboard(story, ['en'], {format: 'short3', voiced: () => false}).issues.filter((issue) => issue.level === 'error').map((issue) => issue.path)).toEqual(['scenes[3].visual.steps[10]']);
   });
 
   it('counts among the small things a picture holds at once', () => {

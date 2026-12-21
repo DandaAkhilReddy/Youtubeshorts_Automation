@@ -25,7 +25,7 @@ import {caseNotesOf, resolveStoryboard, type CaseNote, type RenderProps} from '.
 import {storyboardV2Schema, type SceneRole, type StoryboardV2} from '../../src/core/storyboard';
 import {endingFrom, estimateTake, estimateTiming, type Pacing, type VoiceTiming} from '../../src/core/timing';
 import {comparable, matchable, questionSpan, writeAlong} from '../../src/core/written';
-import {GUIDE3_CHANNEL, GUIDE3_PACING, GUIDE3_VOICE} from '../../src/llm/guide3';
+import {GUIDE3_CHANNEL, GUIDE3_PACE, GUIDE3_PACING, GUIDE3_VOICE} from '../../src/llm/guide3';
 import {configSchema, loadConfig, type Config} from '../../src/pipeline/config';
 import {channelTempo, inspectStoryboard} from '../../src/pipeline/inspect';
 import type {Alignment, TtsTake} from '../../src/tts/cache';
@@ -175,8 +175,12 @@ describe("the case notes at the pace the voice is heard at, its ending at the en
   });
 });
 
-/** The owner's voice as recorded: 0.94 of English's 15.8 characters a second. */
-const CHARACTER_S = 1 / 14.85;
+/**
+ * The owner's voice as recorded: 0.98 of English's 15.8 characters a second (0.94 until 20 December 2026), its takes of
+ * 3-minute Shorts 3% shorter on average than the estimate at that pace (SHORT3_RULES.takes, 21 December 2026), which
+ * video 1, lengthened to the budget those takes give, needs to fit the format.
+ */
+const CHARACTER_S = 0.97 / (15.8 * 0.98);
 /** What the owner's clone took over each character of a tag (src/tts/take.ts): about a hundredth of a second, in silence. */
 const TAG_CHARACTER_S = 0.01;
 
@@ -329,10 +333,12 @@ describe("validate and the layout checks of a 3-minute Short, at the pace the vo
 describe("the guide's model, with its tags and its case notes", () => {
   it('validates as the guide says, and lays out with nothing to say at the pace voice D is heard at, its next case cued on the question\'s first word', () => {
     const board = template();
-    // As the guide says of it: no error and no warning for a voice played as recorded, and a layout with nothing to say.
-    // Checked on its own, of no day: it was handed over before the day line (tests/core/dayLine.test.ts).
-    for (const pace of [1, GUIDE3_VOICE.pace]) {
-      const result = inspectStoryboard(board, ['en'], {format: 'short3', stage: STAGE, pace: () => pace, voiceTempo: () => 1, voiced: () => false, series: GUIDE3_CHANNEL, previousNext: () => undefined, comesNext: () => undefined, day: () => undefined});
+    // As the guide says of it: no error and no warning for the channel's voice as it is heard (voice D, its budget held
+    // by how its takes played, 21 December 2026), and a layout with nothing to say. Checked on its own, of no day: it
+    // was handed over before the day line (tests/core/dayLine.test.ts).
+    {
+      const pace = GUIDE3_PACE;
+      const result = inspectStoryboard(board, ['en'], {format: 'short3', stage: STAGE, pace: () => pace, voiceTempo: () => GUIDE3_VOICE.tempo, endingTempo: () => GUIDE3_VOICE.endingTempo, voiced: () => false, series: GUIDE3_CHANNEL, previousNext: () => undefined, comesNext: () => undefined, day: () => undefined});
       expect(result.issues, `pace ${pace}`).toEqual([]);
     }
     // Its notes laid out at the pace voice D is heard at, as the channel draws it.

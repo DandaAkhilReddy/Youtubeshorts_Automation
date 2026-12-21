@@ -1330,7 +1330,7 @@
         ]
       },
       "narration": {
-        "en": "{same}Now do the same for your {files}files and for your {gh}code on GitHub. {three}Three small servers, {each}each built only once, {every}ready for every app."
+        "en": "{same}Do the same for your {files}files and for your {gh}code on GitHub. {three}Three servers, {each}each built once, {every}for every app."
       }
     },
     {
@@ -1561,6 +1561,22 @@
             ]
           },
           {
+            "at": "anyone",
+            "do": "pulse",
+            "ids": [
+              "sg",
+              "so",
+              "sf"
+            ]
+          },
+          {
+            "at": "lang",
+            "do": "pulse",
+            "ids": [
+              "helper"
+            ]
+          },
+          {
             "at": "switch",
             "do": "dim",
             "ids": [
@@ -1594,7 +1610,7 @@
         ]
       },
       "narration": {
-        "en": "{rules}Its rules are {public}public and free, so any AI app {use}can use them. {switch}Switch to another app, and the {same}same servers {still}still work, with no new code."
+        "en": "{rules}Its rules are {public}public and free, so any AI app {use}can use them. {anyone}Anyone can build a server for them, {lang}in any language. {switch}Switch to another app, and the {same}same servers {still}still work."
       }
     },
     {
@@ -1728,7 +1744,7 @@
         ]
       },
       "narration": {
-        "en": "{but}But remember, the model only {words}writes words. [curious] {how}So how does it {get}ever get your order? {offers}The server offers tools: {actions}small actions the model can ask for by name, {find}like find order."
+        "en": "{but}But the model only {words}writes words. [curious] {how}So how does it {get}get your order? {offers}The server offers tools: {actions}actions the model can ask for by name, {find}like find order."
       }
     },
     {
@@ -1854,11 +1870,18 @@
             "ids": [
               "tools"
             ]
+          },
+          {
+            "at": "plain",
+            "do": "pulse",
+            "ids": [
+              "chat"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{first}First of all, your app {asks}asks the server {which}which tools it has to offer. {back}Back comes {short}a short, plain description {each}of each one, in words."
+        "en": "{first}First, your app {asks}asks the server {which}which tools it has. {back}Back comes {short}a short description {each}of each one, {plain}in plain words the model can read."
       }
     },
     {
@@ -1940,11 +1963,25 @@
             "lines": [
               5
             ]
+          },
+          {
+            "at": "schema",
+            "do": "mark",
+            "lines": [
+              3,
+              4
+            ]
+          },
+          {
+            "at": "follow",
+            "do": "note",
+            "text": "The model must follow it",
+            "color": "slate"
           }
         ]
       },
       "narration": {
-        "en": "{here}Here's one of them, {called}called simply find order. Its {desc}description {tells}tells the model when it should use it. Its {input}input is just an {number}order number, like forty two."
+        "en": "{here}Here's one, {called}called find order. Its {desc}description {tells}tells the model when to use it. Its {input}input is an {number}order number, like forty two. {schema}This shape is its input schema, {follow}and the model has to follow it."
       }
     },
     {
@@ -2061,6 +2098,20 @@
             "color": "amber"
           },
           {
+            "at": "json",
+            "do": "badge",
+            "id": "chat",
+            "text": "JSON",
+            "color": "amber"
+          },
+          {
+            "at": "name",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
+          },
+          {
             "at": "runs",
             "do": "pulse",
             "ids": [
@@ -2078,7 +2129,7 @@
         ]
       },
       "narration": {
-        "en": "{now}Now you type your question: {where}where is order forty two? The {model}model reads the {list}tool list and {writes}writes one short request: {find}find order, forty two. It {runs}runs nothing itself. It {only}only writes text."
+        "en": "{now}Now you ask: {where}where is order forty two? The {model}model reads the {list}tool list and {writes}writes one short request: {find}find order, forty two. {json}It is a few lines of JSON: {name}the tool's name and its input. It {runs}runs nothing. It {only}only writes."
       }
     },
     {
@@ -2164,6 +2215,13 @@
             "color": "amber"
           },
           {
+            "at": "change",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
             "at": "yes",
             "do": "send",
             "path": [
@@ -2194,7 +2252,7 @@
         ]
       },
       "narration": {
-        "en": "{check}Your app should always check with you first. {yes}You say yes, and then the app {sends}sends the request {server}on to the right server."
+        "en": "{check}Your app should check with you first, {change}since a tool can change real things. {yes}You say yes, and the app {sends}sends the request {server}to the server that has the tool."
       }
     },
     {
@@ -2276,6 +2334,13 @@
             "color": "amber"
           },
           {
+            "at": "status",
+            "do": "pulse",
+            "ids": [
+              "db"
+            ]
+          },
+          {
             "at": "back",
             "do": "send",
             "path": [
@@ -2286,6 +2351,13 @@
             "label": "shipped",
             "color": "amber",
             "outcome": "ok"
+          },
+          {
+            "at": "json",
+            "do": "pulse",
+            "ids": [
+              "server"
+            ]
           },
           {
             "at": "tells",
@@ -2316,7 +2388,7 @@
         ]
       },
       "narration": {
-        "en": "{finds}The server finds the order {db}in the shop's database and {back}sends back the result. {tells}And then your AI tells you: [pause] {order}order forty two {shipped}shipped yesterday."
+        "en": "{finds}The server runs find order {db}and looks the order up in the shop's database. {status}Its status there says shipped. It {back}sends back the result, {json}as a few lines of JSON too. {tells}And your AI tells you: [pause] {order}order forty two {shipped}shipped yesterday."
       }
     },
     {

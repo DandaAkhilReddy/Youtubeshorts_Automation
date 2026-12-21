@@ -73,6 +73,16 @@ const asSeries = (config: Config): Config => ({
   ...config,
   brand: {...config.brand, spokenName: 'Doctor Punch', hookLine: "Want to know how? Here's how.", subscribeLine: 'If this is helping, tap subscribe.', outroAsk: 'Want to know?'},
 });
+/**
+ * And the owner's English voice as config/channel.json plays it (0.98 as recorded, 1.05 while it teaches, its ending as
+ * recorded), which video 1 remade is written for: its budget is held by how that voice's takes played (21 December
+ * 2026), and a stock voice at the language's rate says it in too long a video. The older fixture is written for a stock
+ * voice.
+ */
+const asOwners = (config: Config): Config => ({
+  ...asSeries(config),
+  voice: {...config.voice, voices: {...config.voice.voices, en: {...config.voice.voices.en!, pace: 0.98, tempo: 1.05, endingTempo: 1}}},
+});
 
 describe('a check of a 3-minute storyboard', () => {
   it("holds it to the channel's series when the caller names none, as config/channel.json has it now", () => {
@@ -82,7 +92,8 @@ describe('a check of a 3-minute storyboard', () => {
     const held = inspectStoryboard(fixture(), ['en'], {format: 'short3'});
     expect(held.ok).toBe(false);
     expect(seriesFindings(held.issues)).toEqual(SERIES_FINDINGS);
-    // Video 1 remade follows the template.
+    // Video 1 remade follows the template, read by the owner's voice.
+    project.writeConfig(asOwners(project.config));
     const first = inspectStoryboard(video1(), ['en'], {format: 'short3'});
     expect(first.ok).toBe(true);
     expect(first.issues).toEqual([]);
@@ -115,7 +126,7 @@ describe('the question the episode before left open', () => {
   };
 
   it('is read from content/lessons.json and the storyboard of the topic before, for the hook to ask back', () => {
-    project.writeConfig(asSeries(project.config));
+    project.writeConfig(asOwners(project.config));
     const second = {...video1(), topicId: 'second-topic'};
     // No lessons: no episode before.
     writeBefore('Send two calls at once: which result is which?');

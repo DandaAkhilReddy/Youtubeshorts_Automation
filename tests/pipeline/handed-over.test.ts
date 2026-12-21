@@ -157,9 +157,12 @@ describe('video 1, remade with the line and the ending of 15 December', () => {
     }
     // As `validate --format short3` checks it: the channel's series, pace, plan, stage and records. It was handed over
     // and voiced before the day line of 19 December, which day one of the plan now asks of it: told once, as a warning.
+    // And at the owner's voice as the channel plays it, budgeted by how its takes played (21 December 2026), it is short:
+    // its take played 2:41. A warning too, since it is voiced.
     const inspection = inspectStoryboard(raw(), ['en'], {format: 'short3'});
     expect(inspection.ok).toBe(true);
     expect(inspection.issues.map((issue) => `${issue.level} ${issue.path}: ${issue.message}`)).toEqual([
+      'warning narration.en: English narration is 2531 spoken characters; a 3-minute Short of 21 scenes takes 2675 to 2710 from a voice played at a tempo of 1.05, its ending at 1. Add about 144. It is voiced already, and its take, not this estimate, says how it is: this matters only if it is voiced again.',
       'warning scenes[0].narration.en: the hook does not say which day of the series this is: this video is in day 1 of content/lessons.json. Right after the hook\'s question, say the day line: "Day one of learning AI, from zero to hero." It is voiced already, as it was handed over: this matters only if the narration is written again.',
     ]);
   }, 60_000);

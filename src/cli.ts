@@ -96,7 +96,12 @@ program
       const bytes = fs.readFileSync(file);
       if (options.format !== 'short59') {
         // The weekly schedule and its waiting videos are of the 59-second Shorts: a 3-minute storyboard is held to its narrators only.
-        const result = withPersonaProblems(inspectStoryboard(JSON.parse(bytes.toString('utf8')), config.languages, {voiced: voicedNarrations(published), format: options.format}), config, published);
+        // A narration recorded already, as the take it would be recorded as now, is voiced too, as produce and stills
+        // count it (voicedAlready): its take, not the estimate, says how long its video plays, and making it again is free.
+        const {voicedAlready} = await import('./pipeline/produce');
+        const recorded = voicedAlready([], 'silent', config);
+        const voiced: typeof published = (storyboard, language) => voicedNarrations(published)(storyboard, language) || recorded(storyboard, language);
+        const result = withPersonaProblems(inspectStoryboard(JSON.parse(bytes.toString('utf8')), config.languages, {voiced, format: options.format}), config, published);
         console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${id}`);
         if (result.issues.length > 0) console.log(formatIssues(result.issues).replace(/^/gm, '     '));
         if (result.missingLanguages.length > 0) console.log(`     NOTE no ${result.missingLanguages.map((language) => LANGUAGE_INFO[language].name).join(', ')} narration: only the languages it has can be produced.`);

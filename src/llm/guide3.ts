@@ -34,7 +34,7 @@ import {
   type SceneV2,
 } from '../core/storyboard';
 import {ESTIMATED_PAUSE_S, endingPace, pacingAt, playedPace, teachingPace, type Pacing} from '../core/timing';
-import {SHORT3_RULES, TAG_RULES, dayLine, narrationCharsAt, outroClose, outroLine, outroNext} from '../core/validate';
+import {SHORT3_RULES, TAG_RULES, dayLine, narrationCharsAt, outroClose, outroLine, outroNext, takeSpread} from '../core/validate';
 import {RX_LINES_MOST} from '../core/written';
 import {DRIFT_ROLL, FG_EXTRA, MAX_CLIP_UPSCALE, MAX_UPSCALE, MIN_CLIP_WIDTH, STRENGTH_ZOOM} from '../core/photo';
 import {QUESTION_SIZE, RX_LINE_SIZE} from '../video/chrome/caseNote';
@@ -53,9 +53,9 @@ const num = (value: unknown, what: string): number => {
 /**
  * The voice the 3-minute budget is written for, as config/channel.json has the channel's English voice: it speaks at
  * 0.98 of the language's rate as recorded (`pace`, as `yts pace` measured it on 20 December 2026, over 31 takes; 0.94
- * on 15 December, over 19, which estimated its videos about 6% long), is played five
- * percent faster while it teaches (`tempo`), its pitch kept, and plays its ending, the next scene and the outro, as it
- * was recorded (`endingTempo`): the owner's "voice D".
+ * on 15 December, over 19), is played five percent faster while it teaches (`tempo`), its pitch kept, and plays its
+ * ending, the next scene and the outro, as it was recorded (`endingTempo`): the owner's "voice D". Its 3-minute Shorts
+ * still play 1 to 6% shorter than the estimate at that pace says (`SHORT3_RULES.takes`), which the budget holds.
  */
 export const GUIDE3_VOICE = {pace: 0.98, tempo: 1.05, endingTempo: 1} as const;
 
@@ -263,15 +263,15 @@ export const GUIDE3_FLOW: ReadonlyArray<{id: string; role: SceneRole; does: stri
   {id: 'fix', role: 'teach', does: 'The turn: a question in the viewer\'s words, and one everyday comparison', says: '[curious] So how do you stop rewriting the same code? Phones had all kinds of chargers, until USB-C gave them one shared plug.'},
   {id: 'server', role: 'teach', does: 'The fix, shown before it is named', says: 'AI apps got the same idea. One small program sits next to your database: a server. Every AI app plugs into it the same way.'},
   {id: 'ask', role: 'subscribe', does: 'The subscribe line, right after the first payoff', says: 'If this is helping, tap subscribe.'},
-  {id: 'three', role: 'teach', does: 'The fix at full size', says: 'Now do the same for your files and for your code on GitHub. Three small servers, each built only once, ready for every app.'},
+  {id: 'three', role: 'teach', does: 'The fix at full size', says: 'Do the same for your files and for your code on GitHub. Three servers, each built once, for every app.'},
   {id: 'name', role: 'teach', does: 'Its name, with a gloss, and the comparison once more', says: 'That shared way of plugging in is called a protocol, a set of rules. [pause] This one is MCP, the Model Context Protocol: a USB-C port for AI apps.'},
-  {id: 'swap', role: 'teach', does: 'Why it matters', says: 'Its rules are public and free, so any AI app can use them. Switch to another app, and the same servers still work, with no new code.'},
-  {id: 'rehook', role: 'teach', does: 'The re-hook: the hook\'s limit said again, and a new question', says: 'But remember, the model only writes words. [curious] So how does it ever get your order? The server offers tools: small actions the model can ask for by name, like find order.'},
-  {id: 'list', role: 'teach', does: 'Follow the example: one hop per sentence', says: 'First of all, your app asks the server which tools it has to offer. Back comes a short, plain description of each one, in words.'},
-  {id: 'tool', role: 'teach', does: 'One step closer: the panel of code', says: "Here's one of them, called simply find order. Its description tells the model when it should use it. Its input is just an order number, like forty two."},
-  {id: 'request', role: 'teach', does: 'The worked example: the value travels the picture', says: 'Now you type your question: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It runs nothing itself. It only writes text.'},
-  {id: 'consent', role: 'teach', does: 'The next hop', says: 'Your app should always check with you first. You say yes, and then the app sends the request on to the right server.'},
-  {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: "The server finds the order in the shop's database and sends back the result. And then your AI tells you: [pause] order forty two shipped yesterday."},
+  {id: 'swap', role: 'teach', does: 'Why it matters', says: 'Its rules are public and free, so any AI app can use them. Anyone can build a server for them, in any language. Switch to another app, and the same servers still work.'},
+  {id: 'rehook', role: 'teach', does: 'The re-hook: the hook\'s limit said again, and a new question', says: 'But the model only writes words. [curious] So how does it get your order? The server offers tools: actions the model can ask for by name, like find order.'},
+  {id: 'list', role: 'teach', does: 'Follow the example: one hop per sentence', says: 'First, your app asks the server which tools it has. Back comes a short description of each one, in plain words the model can read.'},
+  {id: 'tool', role: 'teach', does: 'One step closer: the panel of code', says: "Here's one, called find order. Its description tells the model when to use it. Its input is an order number, like forty two. This shape is its input schema, and the model has to follow it."},
+  {id: 'request', role: 'teach', does: 'The worked example: the value travels the picture', says: "Now you ask: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It is a few lines of JSON: the tool's name and its input. It runs nothing. It only writes."},
+  {id: 'consent', role: 'teach', does: 'The next hop', says: 'Your app should check with you first, since a tool can change real things. You say yes, and the app sends the request to the server that has the tool.'},
+  {id: 'answer', role: 'teach', does: 'The payoff, in words anyone understands', says: "The server runs find order and looks the order up in the shop's database. Its status there says shipped. It sends back the result, as a few lines of JSON too. And your AI tells you: [pause] order forty two shipped yesterday."},
   {id: 'why', role: 'why', does: 'The hook, asked back', says: '[curious] So how did an AI that only writes words find a real order?'},
   {id: 'recap', role: 'recap', does: 'The answer, in plain sentences, with no numbers', says: '[calm] It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP.'},
   {id: 'next', role: 'next', does: 'What the example just did, the twist, and the open question', says: '[thoughtful] Order forty two came back in seconds. [pause] But where did those seconds go? [long pause]'},
@@ -392,7 +392,7 @@ export function video1Estimate(pacing: Pacing): {
 export function short3Guide(): string {
   const format = FORMATS.short3;
   if (format.length.kind !== 'fitted') throw new Error('The 3-minute guide is written for a format that fits its narration');
-  const {budget, maxEstimatedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
+  const {budget, maxPlayedSeconds, subscribeStart, minSubscribeSeconds, minOutroSeconds, still} = SHORT3_RULES;
   const {hookQuestionWords, hookSeconds, writtenHookWords, whyChars, recapChars, sentenceWords, nextChars, outroSeconds, outroTopicChars, endingSeconds} = SHORT3_RULES.series;
   // Everything a viewer lives through is timed at the voice as it is heard: teaching at its tempo, the ending at the
   // ending's. The budget grows with both.
@@ -418,8 +418,13 @@ export function short3Guide(): string {
   const close = outroClose(spokenName);
   const estimate = video1Estimate(GUIDE3_PACING);
   const tags = DELIVERY_TAG_NAMES.map((name) => `\`[${name}]\``).join(', ');
-  /** How many more [pause] tags fit at the top of the budget before the estimate's cap. */
-  const roomAtTop = Math.floor((maxEstimatedSeconds - budget.seconds.max) / pause);
+  /** How the channel's English takes played against their estimate, shortest and longest. */
+  const takes = takeSpread('en', GUIDE3_VOICE.pace, GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
+  const measured = SHORT3_RULES.takes.en!;
+  /** How many more [pause] tags fit at the top of the budget before the cap, by the take that played longest. */
+  const roomAtTop = Math.floor((maxPlayedSeconds - budget.seconds.max) / takes.high / pause);
+  /** The percentages the English takes played shorter than their estimate, the most and the least. */
+  const shorter = {most: Math.round((1 - takes.low) * 100), least: Math.round((1 - takes.high) * 1000) / 10};
   const aim = `aim for ${clock(GUIDE3_SUBSCRIBE_AIM.min)} to ${clock(GUIDE3_SUBSCRIBE_AIM.max)}`;
   /** What a beat's scenes are held to, after what it does. */
   const held: Readonly<Record<string, string>> = {
@@ -463,7 +468,7 @@ Every 3-minute Short follows one template, the owner's of 14 December 2026: **on
 
 The models:
 
-- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template, with its delivery tags. It validates with no error and no warning for a voice played as recorded, and its layout has nothing to say. Section 4 quotes it scene by scene. It was lengthened on 20 December 2026, when the owner asked that every 3-minute Short play 2:45 to 3:00, and fits both budgets of section 10: ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} characters for a voice played as recorded, and ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} for the channel's voice as it is heard.
+- \`tests/fixtures/shorts3/the-template.json\`: video 1, "What Is MCP?", remade on the template, with its delivery tags. It validates with no error and no warning for the channel's voice as it is heard, and its layout has nothing to say. Section 4 quotes it scene by scene. It was lengthened on 21 December 2026, when the owner asked that every 3-minute Short play 2:45 to 3:00, to the budget of section 10, ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} characters for that voice: its worked example gained steps: the input schema of the tool, the request and the result as a few lines of JSON, and the order's status in the shop's database.
 - \`tests/fixtures/shorts3/every-picture.json\` (every picture, no warning) and \`tests/fixtures/shorts3/load-balancing.json\`: models of the pictures and the budget. Both are older than the template, as are the three videos handed over on 13 December in \`content/shorts3\`: their agenda, their spoken part numbers and their counted recap are what the template removed.
 
 ## 1. What is different
@@ -578,7 +583,7 @@ Video 1 remade, \`tests/fixtures/shorts3/the-template.json\`, follows the story 
 |---|---|---|---|---|---|
 ${GUIDE3_FLOW.map((scene, index) => `| \`${scene.id}\` | \`${scene.role}\` | ${scene.does} | ${scene.says} | ${estimate.scenes[index]!.characters} | ${tenths(estimate.scenes[index]!.start)} |`).join('\n')}
 
-At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken characters and about ${Math.round(estimate.seconds)} s. The question ends at about ${estimate.question.toFixed(1)} s, the first teaching sentence starts at about ${estimate.firstTeach.toFixed(1)} s, the subscribe line at about ${tenths(estimate.subscribe)}, and its ending, the next scene and the outro, is heard for about ${estimate.ending.toFixed(1)} s.
+At the voice's pace it is ${estimate.characters.toLocaleString('en')} spoken characters and about ${Math.round(estimate.seconds)} s by the estimate, which the voice's takes so far would play in ${Math.round(estimate.seconds * takes.low)} to ${Math.round(estimate.seconds * takes.high)} s (section 10). The question ends at about ${estimate.question.toFixed(1)} s, the first teaching sentence starts at about ${estimate.firstTeach.toFixed(1)} s, the subscribe line at about ${tenths(estimate.subscribe)}, and its ending, the next scene and the outro, is heard for about ${estimate.ending.toFixed(1)} s.
 
 ## 5. The hook
 
@@ -876,14 +881,14 @@ The scenes are shared by every language. So where any language of a storyboard i
 
 ## 10. The budget
 
-The numbers are for the channel's English voice. It speaks at a pace of ${GUIDE3_VOICE.pace} as recorded (as \`yts pace\` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of ${GUIDE3_VOICE.tempo} (\`tempo\` in \`config/channel.json\`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at ${GUIDE3_PACE} there: about ${rate.toFixed(1)} characters a second. Its ending, the next scene and the outro, is played as recorded (\`endingTempo\`: ${GUIDE3_VOICE.endingTempo}), and heard at ${endingHeard}: about ${endingRate.toFixed(1)} characters a second. The estimate gives ${ESTIMATED_PAUSE_S} s between scenes, ${pause} s for a \`[pause]\` and ${longPause} s for a \`[long pause]\`, what the owner's voice took for them. Every time below is a time of the video, at those paces; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take.
+The numbers are for the channel's English voice. It speaks at a pace of ${GUIDE3_VOICE.pace} as recorded (as \`yts pace\` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of ${GUIDE3_VOICE.tempo} (\`tempo\` in \`config/channel.json\`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at ${GUIDE3_PACE} there: about ${rate.toFixed(1)} characters a second. Its ending, the next scene and the outro, is played as recorded (\`endingTempo\`: ${GUIDE3_VOICE.endingTempo}), and heard at ${endingHeard}: about ${endingRate.toFixed(1)} characters a second. The estimate gives ${ESTIMATED_PAUSE_S} s between scenes, ${pause} s for a \`[pause]\` and ${longPause} s for a \`[long pause]\`, what the owner's voice took for them. Every time below is a time of the video, at those paces; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take. Its ${measured.takes} takes of 3-minute Shorts so far played ${shorter.least}% to ${shorter.most}% shorter than the estimate gave them, at that pace, the pauses of a take shorter than the estimate's; another take of the same text can land anywhere in that spread.
 
-The budget of characters stands for a length of video, ${clock(budget.seconds.min)} to ${clock(budget.seconds.max)}, and is worked out from the estimate, for the storyboard's own number of scenes: in a video that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo, less the pause of each break between scenes. For a video of ${budget.scenes} scenes, as video 1 remade has, it is ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} for a voice played as recorded, and ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} for the channel's voice, played at ${GUIDE3_VOICE.tempo} with its ending at ${GUIDE3_VOICE.endingTempo}, each end rounded inwards to ${budget.step}. Each scene more is one more break, and takes about ${perScene} characters off both ends; each scene fewer gives about as many: for the channel's voice, ${fewestScenes.min.toLocaleString('en')} to ${fewestScenes.max.toLocaleString('en')} for ${scenesLeast} scenes, the fewest, and ${mostScenes.min.toLocaleString('en')} to ${mostScenes.max.toLocaleString('en')} for ${scenesMost}, the most. \`validate\` holds each storyboard to the budget of its own scenes, and says it. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for ${roomAtTop} more \`[pause]\` before the cap of ${maxEstimatedSeconds} s, whatever the number of scenes, and a narration with more says a little less.
+The budget of characters stands for a video that plays ${clock(budget.seconds.min)} to ${clock(budget.seconds.max)}, inside the owner's 2:45 to 2:58 (20 December 2026), and is worked out from the estimate and from that spread, for the storyboard's own number of scenes: in a video that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo, less the pause of each break between scenes. Its floor is a narration the take that played shortest would still play for ${clock(budget.seconds.min)}, and its top one the take that played longest would play for ${clock(budget.seconds.max)}. For a video of ${budget.scenes} scenes, as video 1 remade has, it is ${narrationChars.min.toLocaleString('en')} to ${narrationChars.max.toLocaleString('en')} for the channel's voice, played at ${GUIDE3_VOICE.tempo} with its ending at ${GUIDE3_VOICE.endingTempo} (and ${asRecorded.min.toLocaleString('en')} to ${asRecorded.max.toLocaleString('en')} for it played as recorded, a voice none of whose takes are measured, held to 2:45 to 2:55 as estimated), each end rounded inwards to ${budget.step}: a narrow budget, since the takes spread over most of the window. Hindi and Telugu are budgeted the same way at their own voices' paces and takes; where a voice's takes spread wider than the window, as the Telugu clone's do, the top is kept and the floor put ${budget.room} characters under it, and a take that plays short can then play under 2:45. Each scene more is one more break, and takes about ${perScene} characters off both ends; each scene fewer gives about as many: for the channel's voice, ${fewestScenes.min.toLocaleString('en')} to ${fewestScenes.max.toLocaleString('en')} for ${scenesLeast} scenes, the fewest, and ${mostScenes.min.toLocaleString('en')} to ${mostScenes.max.toLocaleString('en')} for ${scenesMost}, the most. \`validate\` holds each storyboard to the budget of its own scenes, and says it. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for ${roomAtTop} more \`[pause]\` before the cap of ${maxPlayedSeconds} s played by the take that played longest (an estimate of ${(maxPlayedSeconds / takes.high).toFixed(1)} s), whatever the number of scenes, and a narration with more says a little less.
 
 | What | Limit |
 |---|---|
 | Spoken characters in all (spaces counted, cue markers and delivery tags not) | ${narrationChars.min} to ${narrationChars.max} for ${budget.scenes} scenes; about ${perScene} fewer for each scene more, and more for each scene fewer |
-| Estimated length | at most ${maxEstimatedSeconds} s |
+| Estimated length | at most ${(maxPlayedSeconds / takes.high).toFixed(1)} s, which the take that played longest would play for ${maxPlayedSeconds} s |
 | The hook | ${GUIDE3_HOOK_MIN_CHARS} to ${hookMost} characters, the question, the day line and the hook line: at most ${hookSeconds} s, its pauses included (${hookMostPaused} characters with a [pause]) |
 | The hook's question | at most ${hookQuestionWords.warning} words, never over ${hookQuestionWords.error} |
 | The subscribe line starts | between ${clock(subscribeStart.min)} and ${clock(subscribeStart.max)}: about ${at(subscribeStart.min)} to ${at(subscribeStart.max)} characters in; ${aim} |

@@ -310,7 +310,7 @@ describe('the checks of a 3-minute narration, at the tempo of its voice', () => 
       const inspection = inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false});
       // Held to the budget of a voice played at 1.1, its ending too.
       expect(inspection.issues.filter((issue) => issue.path === 'narration.en').map((issue) => issue.message)).toEqual([
-        'English narration is 2523 spoken characters; a 3-minute Short of 13 scenes takes 2675 to 2825 from a voice played at a tempo of 1.1. Add about 152.',
+        'English narration is 2523 spoken characters; a 3-minute Short of 13 scenes takes 2675 to 2840 from a voice played at a tempo of 1.1. Add about 152.',
       ]);
       // A caller names the voice whole, its pace with its tempo, and is taken at its word: the voice as recorded, or played faster.
       const named = (voice: VoiceOptions) => inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false, ...voice}).issues.filter((issue) => issue.path === 'narration.en');

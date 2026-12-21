@@ -6,7 +6,7 @@ Every 3-minute Short follows one template, the owner's of 14 December 2026: **on
 
 The models:
 
-- `tests/fixtures/shorts3/the-template.json`: video 1, "What Is MCP?", remade on the template, with its delivery tags. It validates with no error and no warning for a voice played as recorded, and its layout has nothing to say. Section 4 quotes it scene by scene. It was lengthened on 20 December 2026, when the owner asked that every 3-minute Short play 2:45 to 3:00, and fits both budgets of section 10: 2,400 to 2,525 characters for a voice played as recorded, and 2,500 to 2,650 for the channel's voice as it is heard.
+- `tests/fixtures/shorts3/the-template.json`: video 1, "What Is MCP?", remade on the template, with its delivery tags. It validates with no error and no warning for the channel's voice as it is heard, and its layout has nothing to say. Section 4 quotes it scene by scene. It was lengthened on 21 December 2026, when the owner asked that every 3-minute Short play 2:45 to 3:00, to the budget of section 10, 2,675 to 2,710 characters for that voice: its worked example gained steps: the input schema of the tool, the request and the result as a few lines of JSON, and the order's status in the shop's database.
 - `tests/fixtures/shorts3/every-picture.json` (every picture, no warning) and `tests/fixtures/shorts3/load-balancing.json`: models of the pictures and the budget. Both are older than the template, as are the three videos handed over on 13 December in `content/shorts3`: their agenda, their spoken part numbers and their counted recap are what the template removed.
 
 ## 1. What is different
@@ -107,7 +107,7 @@ One running example, one question, and a chain of fixes. Every idea arrives as t
 
 ### 3.4 Beat by beat
 
-When each beat comes and how many scenes it takes. The times are video 1's (section 4), as the budget estimates it at the voice's pace, its ending as recorded and every pause of its tags included, for a video of about 168 s; a longer or shorter video moves them with its length, and keeps their order and the windows `validate` holds.
+When each beat comes and how many scenes it takes. The times are video 1's (section 4), as the budget estimates it at the voice's pace, its ending as recorded and every pause of its tags included, for a video of about 178 s; a longer or shorter video moves them with its length, and keeps their order and the windows `validate` holds.
 
 | Beat | Scenes | In video 1 | What it does |
 |---|---|---|---|
@@ -116,14 +116,14 @@ When each beat comes and how many scenes it takes. The times are video 1's (sect
 | The obvious way | 2 `teach` | 0:20 to 0:37: `connector`, `pileup` | The first try, then its cost on the board. Bridges: "So ...", "Now add ..." |
 | The turn | 1 or 2 `teach` | 0:37 to 0:52: `fix`, `server` | A question, one everyday comparison, the fix shown, then named in a word |
 | Subscribe | `subscribe` | 0:52 to 0:55: `ask` | The channel's line, word for word. It starts between 0:40 and 1:05; aim for 0:50 to 1:00, right after the fix is shown |
-| Name it | 2 or 3 `teach` | 0:55 to 1:20: `three`, `name`, `swap` | The fix at full size, its name with a gloss, why it matters |
-| Re-hook | 1 `teach` | 1:21 to 1:31: `rehook` | The hook's limit said again, and a new question |
-| Follow the example | 4 or 5 `teach` | 1:31 to 2:08: `list`, `tool`, `request`, `consent` | One hop per sentence; the value travels in the picture |
-| Payoff | 1 `teach` | 2:08 to 2:17: `answer` | The example completes, in words anyone understands |
-| Why | `why` | 2:17 to 2:21: `why` | The hook, asked back: 40 to 80 characters |
-| Recap | `recap` | 2:21 to 2:32: `recap` | The answer, in three or four sentences with no numbers, while the path replays: 140 to 260 characters |
-| Next | `next` | 2:32 to 2:37: `next` | What the example just did, the twist, a short question: 55 to 70 characters, then a [long pause]; with the outro, heard for 13 s or more |
-| Outro | `outro` | 2:38 to 2:46: `outro` | The ask, the next video, then subscribe: its words spoken for 6.2 to 7.3 s as recorded, which is how the ending is heard |
+| Name it | 2 or 3 `teach` | 0:55 to 1:21: `three`, `name`, `swap` | The fix at full size, its name with a gloss, why it matters |
+| Re-hook | 1 `teach` | 1:22 to 1:30: `rehook` | The hook's limit said again, and a new question |
+| Follow the example | 4 or 5 `teach` | 1:31 to 2:14: `list`, `tool`, `request`, `consent` | One hop per sentence; the value travels in the picture |
+| Payoff | 1 `teach` | 2:14 to 2:28: `answer` | The example completes, in words anyone understands |
+| Why | `why` | 2:28 to 2:32: `why` | The hook, asked back: 40 to 80 characters |
+| Recap | `recap` | 2:32 to 2:42: `recap` | The answer, in three or four sentences with no numbers, while the path replays: 140 to 260 characters |
+| Next | `next` | 2:43 to 2:48: `next` | What the example just did, the twist, a short question: 55 to 70 characters, then a [long pause]; with the outro, heard for 13 s or more |
+| Outro | `outro` | 2:49 to 2:56: `outro` | The ask, the next video, then subscribe: its words spoken for 6.2 to 7.3 s as recorded, which is how the ending is heard |
 
 ## 4. Video 1, scene by scene
 
@@ -139,21 +139,21 @@ Video 1 remade, `tests/fixtures/shorts3/the-template.json`, follows the story ab
 | `fix` | `teach` | The turn: a question in the viewer's words, and one everyday comparison | [curious] So how do you stop rewriting the same code? Phones had all kinds of chargers, until USB-C gave them one shared plug. | 116 | 0:37.5 |
 | `server` | `teach` | The fix, shown before it is named | AI apps got the same idea. One small program sits next to your database: a server. Every AI app plugs into it the same way. | 123 | 0:45.0 |
 | `ask` | `subscribe` | The subscribe line, right after the first payoff | If this is helping, tap subscribe. | 34 | 0:52.9 |
-| `three` | `teach` | The fix at full size | Now do the same for your files and for your code on GitHub. Three small servers, each built only once, ready for every app. | 123 | 0:55.3 |
-| `name` | `teach` | Its name, with a gloss, and the comparison once more | That shared way of plugging in is called a protocol, a set of rules. [pause] This one is MCP, the Model Context Protocol: a USB-C port for AI apps. | 139 | 1:03.2 |
-| `swap` | `teach` | Why it matters | Its rules are public and free, so any AI app can use them. Switch to another app, and the same servers still work, with no new code. | 132 | 1:12.6 |
-| `rehook` | `teach` | The re-hook: the hook's limit said again, and a new question | But remember, the model only writes words. [curious] So how does it ever get your order? The server offers tools: small actions the model can ask for by name, like find order. | 165 | 1:21.1 |
-| `list` | `teach` | Follow the example: one hop per sentence | First of all, your app asks the server which tools it has to offer. Back comes a short, plain description of each one, in words. | 128 | 1:31.6 |
-| `tool` | `teach` | One step closer: the panel of code | Here's one of them, called simply find order. Its description tells the model when it should use it. Its input is just an order number, like forty two. | 151 | 1:39.8 |
-| `request` | `teach` | The worked example: the value travels the picture | Now you type your question: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It runs nothing itself. It only writes text. | 181 | 1:49.5 |
-| `consent` | `teach` | The next hop | Your app should always check with you first. You say yes, and then the app sends the request on to the right server. | 116 | 2:01.0 |
-| `answer` | `teach` | The payoff, in words anyone understands | The server finds the order in the shop's database and sends back the result. And then your AI tells you: [pause] order forty two shipped yesterday. | 139 | 2:08.4 |
-| `why` | `why` | The hook, asked back | [curious] So how did an AI that only writes words find a real order? | 58 | 2:17.8 |
-| `recap` | `recap` | The answer, in plain sentences, with no numbers | [calm] It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP. | 167 | 2:21.8 |
-| `next` | `next` | What the example just did, the twist, and the open question | [thoughtful] Order forty two came back in seconds. [pause] But where did those seconds go? [long pause] | 69 | 2:32.4 |
-| `outro` | `outro` | The ask, the next video, then subscribe | [curious] Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it. | 105 | 2:38.8 |
+| `three` | `teach` | The fix at full size | Do the same for your files and for your code on GitHub. Three servers, each built once, for every app. | 102 | 0:55.3 |
+| `name` | `teach` | Its name, with a gloss, and the comparison once more | That shared way of plugging in is called a protocol, a set of rules. [pause] This one is MCP, the Model Context Protocol: a USB-C port for AI apps. | 139 | 1:02.0 |
+| `swap` | `teach` | Why it matters | Its rules are public and free, so any AI app can use them. Anyone can build a server for them, in any language. Switch to another app, and the same servers still work. | 167 | 1:11.4 |
+| `rehook` | `teach` | The re-hook: the hook's limit said again, and a new question | But the model only writes words. [curious] So how does it get your order? The server offers tools: actions the model can ask for by name, like find order. | 144 | 1:22.0 |
+| `list` | `teach` | Follow the example: one hop per sentence | First, your app asks the server which tools it has. Back comes a short description of each one, in plain words the model can read. | 130 | 1:31.2 |
+| `tool` | `teach` | One step closer: the panel of code | Here's one, called find order. Its description tells the model when to use it. Its input is an order number, like forty two. This shape is its input schema, and the model has to follow it. | 188 | 1:39.5 |
+| `request` | `teach` | The worked example: the value travels the picture | Now you ask: where is order forty two? The model reads the tool list and writes one short request: find order, forty two. It is a few lines of JSON: the tool's name and its input. It runs nothing. It only writes. | 212 | 1:51.4 |
+| `consent` | `teach` | The next hop | Your app should check with you first, since a tool can change real things. You say yes, and the app sends the request to the server that has the tool. | 150 | 2:04.8 |
+| `answer` | `teach` | The payoff, in words anyone understands | The server runs find order and looks the order up in the shop's database. Its status there says shipped. It sends back the result, as a few lines of JSON too. And your AI tells you: [pause] order forty two shipped yesterday. | 216 | 2:14.4 |
+| `why` | `why` | The hook, asked back | [curious] So how did an AI that only writes words find a real order? | 58 | 2:28.5 |
+| `recap` | `recap` | The answer, in plain sentences, with no numbers | [calm] It wrote one short request. Your app carried it to a server, and the server found the order. One server per system, built once, for every app. That shared plug is MCP. | 167 | 2:32.5 |
+| `next` | `next` | What the example just did, the twist, and the open question | [thoughtful] Order forty two came back in seconds. [pause] But where did those seconds go? [long pause] | 69 | 2:43.1 |
+| `outro` | `outro` | The ask, the next video, then subscribe | [curious] Want to know? [pause] Watch the next video: where the seconds go. [warmly] Subscribe to Doctor Punch so you don't miss it. | 105 | 2:49.5 |
 
-At the voice's pace it is 2,514 spoken characters and about 168 s. The question ends at about 4.6 s, the first teaching sentence starts at about 7.3 s, the subscribe line at about 0:52.9, and its ending, the next scene and the outro, is heard for about 13.7 s.
+At the voice's pace it is 2,688 spoken characters and about 178 s by the estimate, which the voice's takes so far would play in 167 to 177 s (section 10). The question ends at about 4.6 s, the first teaching sentence starts at about 7.3 s, the subscribe line at about 0:52.9, and its ending, the next scene and the outro, is heard for about 13.7 s.
 
 ## 5. The hook
 
@@ -723,14 +723,14 @@ The scenes are shared by every language. So where any language of a storyboard i
 
 ## 10. The budget
 
-The numbers are for the channel's English voice. It speaks at a pace of 0.98 as recorded (as `yts pace` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of 1.05 (`tempo` in `config/channel.json`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at 1.029 there: about 16.3 characters a second. Its ending, the next scene and the outro, is played as recorded (`endingTempo`: 1), and heard at 0.98: about 15.5 characters a second. The estimate gives 0.35 s between scenes, 0.5 s for a `[pause]` and 1.1 s for a `[long pause]`, what the owner's voice took for them. Every time below is a time of the video, at those paces; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take.
+The numbers are for the channel's English voice. It speaks at a pace of 0.98 as recorded (as `yts pace` measures it from its takes), and is played a twentieth faster while it teaches, at a tempo of 1.05 (`tempo` in `config/channel.json`; the take is stretched, its pitch kept, and nothing is recorded again), so it is heard at 1.029 there: about 16.3 characters a second. Its ending, the next scene and the outro, is played as recorded (`endingTempo`: 1), and heard at 0.98: about 15.5 characters a second. The estimate gives 0.35 s between scenes, 0.5 s for a `[pause]` and 1.1 s for a `[long pause]`, what the owner's voice took for them. Every time below is a time of the video, at those paces; only the outro's window is a length of the series' line, at the pace the voice records at. They are estimates: the real length is known only from the take. Its 12 takes of 3-minute Shorts so far played 0.7% to 6% shorter than the estimate gave them, at that pace, the pauses of a take shorter than the estimate's; another take of the same text can land anywhere in that spread.
 
-The budget of characters stands for a length of video, 2:45 to 2:55, and is worked out from the estimate, for the storyboard's own number of scenes: in a video that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo, less the pause of each break between scenes. For a video of 21 scenes, as video 1 remade has, it is 2,400 to 2,525 for a voice played as recorded, and 2,500 to 2,650 for the channel's voice, played at 1.05 with its ending at 1, each end rounded inwards to 25. Each scene more is one more break, and takes about 6 characters off both ends; each scene fewer gives about as many: for the channel's voice, 2,575 to 2,725 for 8 scenes, the fewest, and 2,475 to 2,600 for 28, the most. `validate` holds each storyboard to the budget of its own scenes, and says it. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for 2 more `[pause]` before the cap of 176 s, whatever the number of scenes, and a narration with more says a little less.
+The budget of characters stands for a video that plays 2:45 to 2:57, inside the owner's 2:45 to 2:58 (20 December 2026), and is worked out from the estimate and from that spread, for the storyboard's own number of scenes: in a video that ends on the standard ending (section 8.7), heard with its pauses at the ending's tempo, the teaching takes the rest of the time at the voice's tempo, less the pause of each break between scenes. Its floor is a narration the take that played shortest would still play for 2:45, and its top one the take that played longest would play for 2:57. For a video of 21 scenes, as video 1 remade has, it is 2,675 to 2,710 for the channel's voice, played at 1.05 with its ending at 1 (and 2,390 to 2,540 for it played as recorded, a voice none of whose takes are measured, held to 2:45 to 2:55 as estimated), each end rounded inwards to 5: a narrow budget, since the takes spread over most of the window. Hindi and Telugu are budgeted the same way at their own voices' paces and takes; where a voice's takes spread wider than the window, as the Telugu clone's do, the top is kept and the floor put 40 characters under it, and a take that plays short can then play under 2:45. Each scene more is one more break, and takes about 6 characters off both ends; each scene fewer gives about as many: for the channel's voice, 2,745 to 2,785 for 8 scenes, the fewest, and 2,635 to 2,670 for 28, the most. `validate` holds each storyboard to the budget of its own scenes, and says it. A pause tag beyond the standard ending's adds its time to the video: at the top of the budget there is room for 2 more `[pause]` before the cap of 178 s played by the take that played longest (an estimate of 179.3 s), whatever the number of scenes, and a narration with more says a little less.
 
 | What | Limit |
 |---|---|
-| Spoken characters in all (spaces counted, cue markers and delivery tags not) | 2500 to 2650 for 21 scenes; about 6 fewer for each scene more, and more for each scene fewer |
-| Estimated length | at most 176 s |
+| Spoken characters in all (spaces counted, cue markers and delivery tags not) | 2675 to 2710 for 21 scenes; about 6 fewer for each scene more, and more for each scene fewer |
+| Estimated length | at most 179.3 s, which the take that played longest would play for 178 s |
 | The hook | 95 to 149 characters, the question, the day line and the hook line: at most 9.2 s, its pauses included (141 characters with a [pause]) |
 | The hook's question | at most 16 words, never over 18 |
 | The subscribe line starts | between 0:40 and 1:05: about 650 to 1060 characters in; aim for 0:50 to 1:00 |
@@ -1225,7 +1225,7 @@ npx tsx scripts/stills.ts <storyboard.json> en <frames> <outDir> [--sheet]   # a
 - [ ] The next scene is a cliffhanger of 55 to 70 characters that ends on a question mark; the outro is "Want to know? Watch the next video: <the next topic>. Subscribe to Doctor Punch so you don't miss it.", its topic at most 24 characters, the next lesson's title after the last video of a day.
 - [ ] The ending is the standard one, with its tags: "[thoughtful] <the cliffhanger>. [pause] <the open question>? [long pause] [curious] Want to know? [pause] Watch the next video: <the next topic>. [warmly] Subscribe to Doctor Punch so you don't miss it.", heard for 13 s or more.
 - [ ] About one delivery tag a scene, where the mood turns, and a [pause] before a reveal; never more than 3 in a scene, and none on screen.
-- [ ] 2500 to 2650 spoken characters for 21 scenes, about 6 fewer for each scene more and more for each scene fewer; the outro is spoken for 4.5 s or more.
+- [ ] 2675 to 2710 spoken characters for 21 scenes, about 6 fewer for each scene more and more for each scene fewer; the outro is spoken for 4.5 s or more.
 - [ ] Every scene has a step at `"@start"` or on its first words, and a step every 25 to 35 characters.
 - [ ] Every box of a built diagram is named by a step; every line of a code panel by a `show`.
 - [ ] Nothing the viewer must read is in the outro's picture.

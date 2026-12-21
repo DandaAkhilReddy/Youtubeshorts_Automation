@@ -830,34 +830,65 @@ export function checkStoryboard(storyboard: AnyStoryboard, options: CheckOptions
 export const SHORT3_RULES = {
   /**
    * The budget of spoken characters of the whole narration (cue markers, delivery tags and the breaks between scenes
-   * excluded, spaces included): what the voice that reads it says in a video of `seconds`, 2:45 to 2:55, by the
-   * estimate of a narration (src/core/timing.ts), worked out by `narrationCharsAt` for the tempo it is played at, the
-   * tempo of its ending and its number of scenes. The video it is worked out for has the template's shape: its scenes,
-   * the pause the estimate gives each break between them, and the standard ending of the guide (`ending`), video 1
-   * remade's next scene and outro (tests/fixtures/shorts3/the-template.json), heard at the ending's tempo with its
-   * three pause tags. Each break between scenes is a pause of the video, so a storyboard of more scenes says a few
-   * characters fewer in the same time, and one of fewer scenes a few more: each storyboard is held to the budget of
-   * its own scenes, so that the top of its budget is never estimated over `maxEstimatedSeconds`. `scenes` is the
+   * excluded, spaces included): what the voice that reads it says in a video that plays `seconds`, 2:45 to 2:57, by
+   * the estimate of a narration (src/core/timing.ts) and what the takes of that voice played against it (`takes`),
+   * worked out by `narrationCharsAt` for the tempo it is played at, the tempo of its ending and its number of scenes.
+   * The video it is worked out for has the template's shape: its scenes, the pause the estimate gives each break
+   * between them, and the standard ending of the guide (`ending`), video 1 remade's next scene and outro
+   * (tests/fixtures/shorts3/the-template.json), heard at the ending's tempo with its three pause tags. Each break
+   * between scenes is a pause of the video, so a storyboard of more scenes says a few characters fewer in the same
+   * time, and one of fewer scenes a few more: each storyboard is held to the budget of its own scenes. `scenes` is the
    * number the guide gives the numbers for, video 1 remade's.
    *
-   * Each language is budgeted at its own voice's pace as config/channel.json has it, when the caller knows it; `pace`
-   * is the voice a caller that names none gets, the owner's English clone as `yts pace` measured it on 20 December
-   * 2026, 0.98 over 31 takes (54,596 characters in 3,527.8 s). The owner's rule of 20 December 2026 is that every
-   * 3-minute Short plays 2:45 to 3:00; the window was 2:40 to 2:55 at a pace of 0.94 (15 December, 19 takes), which
-   * estimated the English voice about 6% slow: narrations it put at the top of its budget played 2:41 to 2:45. Each
-   * end is rounded inwards to a multiple of `step`: for 21 scenes, 2,400 to 2,525 for a voice played as recorded, and
-   * 2,500 to 2,650 at the channel's tempo of 1.05 with its ending at 1; at those tempos, 2,550 to 2,700 for 13 scenes
-   * and 2,475 to 2,600 for 28.
+   * The owner's rule of 20 December 2026 is that every 3-minute Short plays 2:45 to 3:00: 165 to 178 s, a second
+   * under the 179 the format allows. `seconds` is that window, its top a second lower still, the room a pause tag
+   * beyond the standard ending's takes before the cap (`maxPlayedSeconds`). Each language is budgeted at its own
+   * voice's pace as config/channel.json has it, when the caller knows it; `pace` is the voice a caller that names none
+   * gets, the owner's English clone as `yts pace` measured it on 20 December 2026, 0.98 over 31 takes. The budget's
+   * floor is where the take that played shortest against its estimate would still play `seconds.min`, and its top
+   * where the take that played longest would still play `seconds.max`, so that, by every take measured, a narration
+   * inside it plays inside the window. Where the takes of a voice spread wider than the window (Telugu's do), the top
+   * is kept, and the floor is put `room` characters under it: the take that played shortest would then play under
+   * 2:45. Each end is rounded inwards to a multiple of `step`.
    */
   budget: {
-    seconds: {min: 165, max: 175},
+    seconds: {min: 165, max: 177},
     pace: 0.98,
     scenes: 21,
     // Video 1 remade's next scene and outro say 69 and 105 spoken characters.
     ending: {characters: 174, pauseSeconds: DELIVERY_TAGS.pause.pauseSeconds * 2 + DELIVERY_TAGS['long pause'].pauseSeconds},
-    step: 25,
+    step: 5,
+    room: 40,
   },
-  /** The longest a video may be estimated at, in seconds: 3 under the 179 the format allows, for a voice that reads slower than its pace. */
+  /**
+   * How long the takes of the channel's voice of a language played, against the length the estimate gave them before
+   * they were recorded, at the pace and tempos config/channel.json gives that voice: the shortest (`low`) and the
+   * longest (`high`), over `takes` takes, rounded outwards to three decimals. Measured on 21 December 2026 from the
+   * report.json of every 3-minute Short voiced from the template on (days 1 to 4): their frames against the estimate
+   * at the English clone's 0.98, played at 1.05 with its ending at 1, and the Telugu clone's 1.11, played at 0.94
+   * (tests/fixtures/measured/short3-takes.json). The estimate gives the English voice too long a video, by 1 to 6%
+   * (a mean of 3%), the pauses of its take shorter than the estimate's; the Telugu voice runs from 4.5% short to 3.5%
+   * long (a mean of 0.7% long). A take's own length can differ from another's of the same length of text by that
+   * much: no budget makes every take land on one length, and the budget and the cap hold the whole spread. They are of
+   * those voices as config/channel.json plays them (`pace` as recorded, `tempo`, `endingTempo`): a voice at any other
+   * pace or tempo, such as a stock voice at the language's rate, has no takes measured, and is held as before.
+   */
+  takes: {
+    en: {pace: 0.98, tempo: 1.05, endingTempo: 1, low: 0.939, high: 0.993, takes: 12},
+    te: {pace: 1.11, tempo: 0.94, endingTempo: 0.94, low: 0.954, high: 1.035, takes: 11},
+  } as Partial<Record<Language, {pace: number; tempo: number; endingTempo: number; low: number; high: number; takes: number}>>,
+  /**
+   * The longest a video may play, in seconds, by the take of its voice that played longest against its estimate
+   * (`takes`): the top of the owner's window of 20 December 2026, a second under the 179 the format allows. A narration
+   * estimated over it is refused.
+   */
+  maxPlayedSeconds: 178,
+  /**
+   * The longest a video may be estimated at, in seconds, for a voice whose takes are not measured (`takes`): 3 under
+   * the 179 the format allows, for a voice that reads slower than its pace. Such a voice is held to it as one whose
+   * longest take played `maxPlayedSeconds / maxEstimatedSeconds` of its estimate, and to its budget as one whose
+   * shortest played all of it.
+   */
   maxEstimatedSeconds: 176,
   /** When the line that asks to subscribe starts, in seconds from the start of the video. */
   subscribeStart: {min: 40, max: 65},
@@ -921,38 +952,67 @@ export const SHORT3_RULES = {
   },
 } as const;
 
+/** How the takes of a voice played against its estimate (`SHORT3_RULES.takes`), shortest and longest. */
+export type TakeSpread = {low: number; high: number};
+
+/** A voice whose takes are not measured: held to `maxEstimatedSeconds` as estimated, and its budget to the window as estimated. */
+export const UNMEASURED_TAKES: TakeSpread = {low: 1, high: SHORT3_RULES.maxPlayedSeconds / SHORT3_RULES.maxEstimatedSeconds};
+
+/**
+ * How the takes of a voice of a language that records at `pace`, played at `tempo` and its ending at `endingTempo`,
+ * played against their estimate: the spread `SHORT3_RULES.takes` measured for the channel's voice of the language, when
+ * the voice is that one as config/channel.json plays it, and otherwise none measured (`UNMEASURED_TAKES`), a voice held
+ * as before: its budget to the window's seconds as estimated, and its estimate to `maxEstimatedSeconds`.
+ */
+export function takeSpread(language: Language, pace: number, tempo: number, endingTempo: number = tempo): TakeSpread {
+  const measured = SHORT3_RULES.takes[language];
+  const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+  return measured && same(measured.pace, pace) && same(measured.tempo, tempo) && same(measured.endingTempo, endingTempo) ? {low: measured.low, high: measured.high} : UNMEASURED_TAKES;
+}
+
 /**
  * The budget of spoken characters of a 3-minute Short of `scenes` scenes whose voice is played at `tempo`, and its
  * ending, the next scene and the outro, at `endingTempo` (the voice's tempo unless it is given one of its own): the
- * characters the voice says, at those tempos, in a video of the length `SHORT3_RULES.budget` gives, 2:45 to 2:55, by
- * the estimate of a narration of the template's shape with that many scenes, a pause at each break between them. The
- * ending is the standard one, heard with its pause tags at the ending's tempo, and the teaching takes the rest of the
- * video at the voice's tempo. Each end is rounded inwards to a multiple of the step, so that a narration the budget
- * takes is estimated within those lengths, whatever its number of scenes: for 21 scenes, 2,400 to 2,525 for the
- * channel's English voice played as recorded, and 2,500 to 2,650 played at 1.05 with its ending at 1; about 5
- * characters fewer for each scene more, and more for each scene fewer. `voice` is the language's rate and the pace
- * its voice records at; without it, the channel's English voice at `SHORT3_RULES.budget.pace`. Every language is
- * budgeted with its own voice's measured pace, English too, so that each is held to the same length of video; the
- * standard ending is the English one's, an approximation for another language.
+ * characters the voice says, at those tempos, in a video that plays 2:45 to 2:57 (`SHORT3_RULES.budget`) by the estimate
+ * of a narration of the template's shape with that many scenes, a pause at each break between them, and by how the
+ * takes of the voice played against the estimate (`voice.takes`): the floor is what the take that played shortest
+ * would play for 2:45, the top what the take that played longest would play for 2:57. The ending is the standard one,
+ * heard with its pause tags at the ending's tempo, and the teaching takes the rest of the video at the voice's tempo.
+ * Each end is rounded inwards to a multiple of the step; where the takes spread wider than the window, so that no
+ * narration is inside it by all of them, the top is kept and the floor put the budget's `room` under it. For 21 scenes,
+ * 2,675 to 2,710 for the channel's English voice played at 1.05 with its ending at 1; about 6 characters fewer for each
+ * scene more, and more for each scene fewer. `voice` is the language's rate, the pace its voice records at and how its
+ * takes played (`takeSpread`); without it, the channel's English voice at `SHORT3_RULES.budget.pace`, with the takes
+ * measured of it when it is played at the tempos they were measured at. A voice with no takes measured is budgeted to
+ * the window as estimated, 2:45 to 2:55 under the cap of `maxEstimatedSeconds`, as before. The standard ending is the
+ * English one's, an approximation for another language.
  */
 export function narrationCharsAt(
   tempo: number,
   endingTempo: number = tempo,
   scenes: number = SHORT3_RULES.budget.scenes,
-  voice: {charsPerSecond: number; pace: number} = {charsPerSecond: LANGUAGE_INFO.en.charsPerSecond, pace: SHORT3_RULES.budget.pace},
+  voice: {charsPerSecond: number; pace: number; takes?: TakeSpread} = {charsPerSecond: LANGUAGE_INFO.en.charsPerSecond, pace: SHORT3_RULES.budget.pace},
 ): {min: number; max: number} {
-  const {seconds, ending, step} = SHORT3_RULES.budget;
+  const {seconds, ending, step, room} = SHORT3_RULES.budget;
   const format = FORMATS.short3;
+  // Without the takes named, the voice's: the channel's English clone's, measured, when it is played as the channel plays it.
+  const takes = voice.takes ?? (voice.charsPerSecond === LANGUAGE_INFO.en.charsPerSecond ? takeSpread('en', voice.pace, tempo, endingTempo) : UNMEASURED_TAKES);
   // The budget is for the voice that reads it: by default the channel's English clone at its measured pace; a voice
   // of another language is budgeted at that language's rate and its own measured pace.
   const rate = (at: number): number => voice.charsPerSecond * playedPace(voice.pace, at);
+  /** The characters of a narration of the template's shape estimated at `length` seconds. */
   const characters = (length: number): number => {
     const speech = length - format.leadInSeconds - format.tailSeconds - ESTIMATED_PAUSE_S * (scenes - 1) - ending.pauseSeconds - ending.characters / rate(endingTempo);
     return speech * rate(tempo) + ending.characters;
   };
   // A sum of decimals is a hair off a multiple of the step it lands on.
   const steps = (value: number): number => Math.round(value * 1e6) / 1e6 / step;
-  return {min: Math.ceil(steps(characters(seconds.min))) * step, max: Math.floor(steps(characters(seconds.max))) * step};
+  // The estimate the take that played shortest would play for the window's floor, and the one the take that played
+  // longest would play for its top.
+  const max = Math.floor(steps(characters(seconds.max / takes.high))) * step;
+  const min = Math.ceil(steps(characters(seconds.min / takes.low))) * step;
+  // Takes that spread wider than the window leave no narration inside it by every one of them: the top is kept.
+  return {min: min > max ? max - room : min, max};
 }
 
 /** A length of 59 seconds as a post text writes it: "59s", "59 sec", "59-second", "59 seconds". */
@@ -2242,7 +2302,10 @@ function checkShort3Narration(
   // Each language's voice is budgeted at its own rate and measured pace (as recorded: the pace above is as heard, its
   // tempo included), English too: budgeting English at a fixed pace of its own, apart from the voice's, put the top of
   // its budget at 2:41 to 2:45 played when the voice was measured faster (20 December 2026).
-  const own = options.pace === undefined ? undefined : {charsPerSecond: LANGUAGE_INFO[language].charsPerSecond, pace: recordedPace(pace, tempo)};
+  // And by how the takes of its voice played against the estimate (SHORT3_RULES.takes), measured 21 December 2026: the
+  // English voice's played 1 to 6% shorter, so the budget of its pace alone let narrations play 2:39 to 2:47.
+  const spread = takeSpread(language, recordedPace(pace, tempo), tempo, endingTempo);
+  const own = options.pace === undefined ? undefined : {charsPerSecond: LANGUAGE_INFO[language].charsPerSecond, pace: recordedPace(pace, tempo), takes: spread};
   const {min, max} = narrationCharsAt(tempo, endingTempo, scenes, own);
   const characters = spoken.reduce((sum, text) => sum + codePointLength(text), 0);
   const played = tempo === 1 && endingTempo === 1 ? '' : ` from a voice played at a tempo of ${tempo}${endingTempo === tempo ? '' : `, its ending at ${endingTempo}`}`;
@@ -2272,9 +2335,16 @@ function checkShort3Narration(
 
   const seconds = format.leadInSeconds + estimateSpeechSeconds(storyboard, language, pacing) + format.tailSeconds;
   const least = shortestLength(format).seconds;
-  if (seconds > SHORT3_RULES.maxEstimatedSeconds) {
-    const over = Math.ceil((seconds - SHORT3_RULES.maxEstimatedSeconds) * LANGUAGE_INFO[language].charsPerSecond * pace);
-    add(level, where, `the ${name} video is estimated at ${seconds.toFixed(0)}s${at}; at most ${SHORT3_RULES.maxEstimatedSeconds}s keeps it safely a Short. Cut about ${over} characters.${sinceVoiced}`);
+  // The cap is on what the take of the voice that played longest against its estimate would play: for a voice whose
+  // takes are not measured, an estimate of at most maxEstimatedSeconds, as before.
+  const measured = spread !== UNMEASURED_TAKES;
+  const high = spread.high;
+  const cap = SHORT3_RULES.maxPlayedSeconds / high;
+  if (seconds > cap) {
+    const over = Math.ceil((seconds - cap) * LANGUAGE_INFO[language].charsPerSecond * pace);
+    const longest = measured ? `, which the take of its voice that played longest against its estimate would play at ${(seconds * high).toFixed(0)}s` : '';
+    const most = measured ? `${SHORT3_RULES.maxPlayedSeconds}s played` : `${SHORT3_RULES.maxEstimatedSeconds}s`;
+    add(level, where, `the ${name} video is estimated at ${seconds.toFixed(0)}s${at}${longest}; at most ${most} keeps it safely a Short. Cut about ${over} characters.${sinceVoiced}`);
   } else if (seconds < least) {
     add('warning', where, `the ${name} video is estimated at only ${seconds.toFixed(0)}s${at}; a 3-minute Short is at least ${least}s long, so it would hold on its last picture for about ${(least - seconds).toFixed(0)}s.`);
   }

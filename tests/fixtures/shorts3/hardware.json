@@ -437,11 +437,18 @@
               "tower"
             ],
             "color": "amber"
+          },
+          {
+            "at": "wire",
+            "do": "pulse",
+            "ids": [
+              "tower"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{at}At the tower, {antennas}its antennas turn the waves {back}back into bits. {each}Each letter of your question {number}is a number, written in {ones}ones and zeros. More of them {on}keep arriving."
+        "en": "{at}At the tower, {antennas}its antennas turn the waves {back}back into bits. {each}Each letter of your question {number}is a number, written in {ones}ones and zeros. More of them {on}keep arriving. {wire}From the tower, they travel on by wire."
       }
     },
     {
@@ -570,11 +577,18 @@
             "id": "phone",
             "text": "key",
             "color": "pink"
+          },
+          {
+            "at": "tls",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{but}But radio waves spread out, and {anyone}anyone nearby can catch them. {so}So your phone locks the question {locks}before it leaves. {scrambled}Anyone else gets scrambled bits, {nonsense}nonsense that only {key}the right key undoes."
+        "en": "{but}But radio waves spread out, and {anyone}anyone nearby can catch them. {so}So your phone locks the question {locks}before it leaves. {scrambled}Anyone else gets scrambled bits, {nonsense}nonsense that only {key}the right key undoes. {tls}That lock is called TLS, the S in HTTPS."
       }
     },
     {
@@ -728,11 +742,18 @@
             "do": "note",
             "text": "Faster than a blink",
             "color": "green"
+          },
+          {
+            "at": "sea",
+            "do": "pulse",
+            "ids": [
+              "router"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "Soon {laser}a laser {flashes}flashes the bits down a glass fiber. {gap}Each flash is a one, each gap a zero. {routers}Routers on the way {read}read where they are going {pass}and pass them on. In about {thirty}thirty milliseconds {reach}they reach {data}the data center: {blink}faster than a blink."
+        "en": "Soon {laser}a laser {flashes}flashes the bits down a glass fiber. {gap}Each flash is a one, each gap a zero. {routers}Routers on the way {read}read where they are going {pass}and pass them on. In about {thirty}thirty milliseconds {reach}they reach {data}the data center: {blink}faster than a blink. {sea}Some of those fibers run under the sea."
       }
     },
     {
@@ -1269,11 +1290,18 @@
             "ids": [
               "watch"
             ]
+          },
+          {
+            "at": "token",
+            "do": "pulse",
+            "ids": [
+              "gpu"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{each}Each new word it writes {goes}goes right back to the start. {loop}Then the whole loop runs again: {read}read everything again, multiply, {pick}pick. {seconds}That one loop, word after word, {where}is where the seconds really go."
+        "en": "{each}Each new word it writes {goes}goes right back to the start. {loop}Then the whole loop runs again: {read}read everything again, multiply, {pick}pick. {seconds}That one loop, word after word, {where}is where the seconds really go. {token}Each word is a token, a small piece of text."
       }
     },
     {
