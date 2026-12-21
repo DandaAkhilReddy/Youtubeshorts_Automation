@@ -19,3 +19,6 @@ client_secret*.json
 .DS_Store
 .idea/
 .vscode/
+
+# Scratch git worktrees of agent workflows (removed when their work is merged)
+.claude/worktrees/
