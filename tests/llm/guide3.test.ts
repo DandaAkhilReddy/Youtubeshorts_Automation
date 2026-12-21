@@ -73,8 +73,9 @@ describe('short3Guide', () => {
     const {maxPlayedSeconds, minOutroSeconds, still} = SHORT3_RULES;
     // The budget of the channel's voice, played at its tempo and its ending at the ending's.
     const narrationChars = narrationCharsAt(GUIDE3_VOICE.tempo, GUIDE3_VOICE.endingTempo);
-    // At the pace measured on 20 December 2026 (0.98) and by how the voice's takes played (21 December, all sixteen: the
-    // four second takes of that day put the floor 5 characters higher), for videos that play 2:45 to 2:57
+    // At the pace measured on 20 December 2026 (0.98) and by how the voice's takes played (21 December and Day 5, all
+    // nineteen: the four second takes of 21 December put the floor 5 characters higher, Day 5's three moved nothing), for
+    // videos that play 2:45 to 2:57
     // (tests/core/short3-takes.test.ts).
     expect(narrationChars).toEqual({min: 2680, max: 2710});
     expect(guide).toContain(`| ${narrationChars.min} to ${narrationChars.max} for 21 scenes; about 6 fewer for each scene more, and more for each scene fewer |`);
