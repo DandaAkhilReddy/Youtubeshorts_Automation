@@ -157,13 +157,13 @@ describe.skipIf(!hasRubberband)('a take played at its voice\'s tempo', () => {
   const script = buildNarrationScript(short3, 'en');
   const characters = Array.from(script.text);
 
-  /** A take that says the script at 14.2 characters a second (the owner's voice, as recorded), pausing between scenes: a tone while it speaks. */
+  /** A take that says the script at 15.5 characters a second (the owner's voice as recorded, 0.98 of the English rate as measured on 20 December 2026), pausing between scenes: a tone while it speaks. */
   const take = ((): TtsTake => {
     const starts: number[] = [];
     const ends: number[] = [];
     let clock = 0.15;
     characters.forEach((char, index) => {
-      const length = char === '\n' ? (characters[index - 1] === '\n' ? 0 : 0.45) : 1 / 14.2;
+      const length = char === '\n' ? (characters[index - 1] === '\n' ? 0 : 0.45) : 1 / 15.5;
       starts.push(clock);
       clock += length;
       ends.push(clock);
@@ -305,16 +305,17 @@ describe('the checks of a 3-minute narration, at the tempo of its voice', () => 
   it("are the channel's when nobody names a pace: inspect reads the tempo with the pace from config/channel.json", () => {
     const project = scratchProject();
     try {
-      project.writeConfig(channelAt(0.9, 1.1));
+      // The owner's voice as measured on 20 December 2026 (0.98), played at 1.1.
+      project.writeConfig(channelAt(0.98, 1.1));
       const inspection = inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false});
       // Held to the budget of a voice played at 1.1, its ending too.
       expect(inspection.issues.filter((issue) => issue.path === 'narration.en').map((issue) => issue.message)).toEqual([
-        'English narration is 2301 spoken characters; a 3-minute Short of 13 scenes takes 2500 to 2725 from a voice played at a tempo of 1.1. Add about 199.',
+        'English narration is 2523 spoken characters; a 3-minute Short of 13 scenes takes 2675 to 2840 from a voice played at a tempo of 1.1. Add about 152.',
       ]);
       // A caller names the voice whole, its pace with its tempo, and is taken at its word: the voice as recorded, or played faster.
       const named = (voice: VoiceOptions) => inspectStoryboard(short3, ['en'], {format: 'short3', voiced: () => false, ...voice}).issues.filter((issue) => issue.path === 'narration.en');
-      expect(named({pace: () => 0.9, voiceTempo: () => 1})).toEqual([]);
-      expect(named({pace: () => 0.99, voiceTempo: () => 1.1}).map((issue) => issue.message)).toEqual([inspection.issues.find((issue) => issue.path === 'narration.en')!.message]);
+      expect(named({pace: () => 0.98, voiceTempo: () => 1})).toEqual([]);
+      expect(named({pace: () => playedPace(0.98, 1.1), voiceTempo: () => 1.1}).map((issue) => issue.message)).toEqual([inspection.issues.find((issue) => issue.path === 'narration.en')!.message]);
       // Never one without the other, which would hold a voice played at 1.1 to the budget of one played as recorded: the
       // compiler refuses both (npm run typecheck), so these are never run.
       const halves = (): unknown => [

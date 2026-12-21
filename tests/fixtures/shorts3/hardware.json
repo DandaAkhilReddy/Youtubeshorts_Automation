@@ -437,11 +437,18 @@
               "tower"
             ],
             "color": "amber"
+          },
+          {
+            "at": "wire",
+            "do": "pulse",
+            "ids": [
+              "tower"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{at}At the tower, {antennas}its antennas turn the waves {back}back into bits. {each}Each letter of your question {number}is a number, written in {ones}ones and zeros. More of them {on}keep arriving."
+        "en": "{at}At the tower, {antennas}its antennas turn the waves {back}back into bits. {each}Each letter of your question {number}is a number, written in {ones}ones and zeros. More of them {on}keep arriving. {wire}From the tower, they travel on by wire."
       }
     },
     {
@@ -570,11 +577,18 @@
             "id": "phone",
             "text": "key",
             "color": "pink"
+          },
+          {
+            "at": "tls",
+            "do": "pulse",
+            "ids": [
+              "phone"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{but}But radio waves spread out, and {anyone}anyone nearby can catch them. {so}So your phone locks the question {locks}before it leaves. {scrambled}Anyone else gets scrambled bits, {nonsense}nonsense that only {key}the right key undoes."
+        "en": "{but}But radio waves spread out, and {anyone}anyone nearby can catch them. {so}So your phone locks the question {locks}before it leaves. {scrambled}Anyone else gets scrambled bits, {nonsense}nonsense that only {key}the right key undoes. {tls}That lock is called TLS, the S in HTTPS."
       }
     },
     {
@@ -728,11 +742,18 @@
             "do": "note",
             "text": "Faster than a blink",
             "color": "green"
+          },
+          {
+            "at": "sea",
+            "do": "pulse",
+            "ids": [
+              "router"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "Soon {laser}a laser {flashes}flashes the bits down a glass fiber. {gap}Each flash is a one, each gap a zero. {routers}Routers on the way {read}read where they are going {pass}and pass them on. In about {thirty}thirty milliseconds {reach}they reach {data}the data center: {blink}faster than a blink."
+        "en": "Soon {laser}a laser {flashes}flashes the bits down a glass fiber. {gap}Each flash is a one, each gap a zero. {routers}Routers on the way {read}read where they are going {pass}and pass them on. In about {thirty}thirty milliseconds {reach}they reach {data}the data center: {blink}faster than a blink. {sea}Some of those fibers run under the sea."
       }
     },
     {
@@ -978,7 +999,7 @@
         ]
       },
       "narration": {
-        "en": "{but}But light only carries the question. {how}So how does it wake a chip? {inside}Inside the building, {racks}racks of computers wait. {a}A CPU, the chip that {runs}runs programs, {unlocks}unlocks your question. {built}Built-in instructions for locks do it {millionths}in millionths of a second."
+        "en": "{but}But the light only carries the question there. {how}So how does it wake up a chip? {inside}Inside the big building, {racks}racks of computers sit and wait. {a}A CPU, the general chip that {runs}runs programs, {unlocks}unlocks your question. {built}Built-in instructions for locks do it {millionths}in millionths of a second."
       }
     },
     {
@@ -1129,7 +1150,7 @@
         ]
       },
       "narration": {
-        "en": "{now}Now the math. {became}Your words became numbers, and a GPU is {full}full of tiny calculators. {few}A CPU has a few big cores; a GPU has {thousands}thousands of small ones. {multiply}They multiply those numbers in waves. {billions}Billions of multiplications {pick}pick each next word, while {clock}the clock {runs}runs on and on."
+        "en": "{now}Now comes the math. {became}Your words became numbers, and a GPU is {full}full of tiny calculators. {few}A CPU has just a few big cores; a GPU has {thousands}thousands of small, simple ones. {multiply}They multiply all those numbers in huge waves. {billions}Billions of multiplications {pick}pick each next word, while {clock}the clock {runs}keeps running on and on."
       }
     },
     {
@@ -1269,11 +1290,18 @@
             "ids": [
               "watch"
             ]
+          },
+          {
+            "at": "token",
+            "do": "pulse",
+            "ids": [
+              "gpu"
+            ]
           }
         ]
       },
       "narration": {
-        "en": "{each}Each word it writes {goes}goes back to the start. {loop}Then the whole loop runs again: {read}read everything, multiply, {pick}pick. {seconds}That loop, word after word, {where}is where the seconds go."
+        "en": "{each}Each new word it writes {goes}goes right back to the start. {loop}Then the whole loop runs again: {read}read everything again, multiply, {pick}pick. {seconds}That one loop, word after word, {where}is where the seconds really go. {token}Each word is a token, a small piece of text."
       }
     },
     {
@@ -1415,7 +1443,7 @@
         ]
       },
       "narration": {
-        "en": "{seen}Seen from your phone, {all}all of that is one building far away. {look}Look inside, and it is {chips}chips doing math, word after word, {again}again and again. {step}Step back {out}out, and the answer {home}starts its long way home."
+        "en": "{seen}Seen from your little phone, {all}all of that is one building far away. {look}Look inside, though, and it is {chips}chips doing math, word after word, {again}again and again. {step}Step back {out}out again, and the finished answer {home}starts its long way home."
       }
     },
     {
@@ -1553,7 +1581,7 @@
         ]
       },
       "narration": {
-        "en": "It {races}races home as light through the glass, {then}then as radio waves through the air. {same}The same lock keeps {safe}the answer safe on its way. {unlocks}Your phone unlocks it: order forty two {shipped}shipped yesterday. {about}About two seconds in all, and {mostly}most of them went to the math."
+        "en": "It {races}races back home as light through glass, {then}then as radio waves through the air. {same}The very same lock keeps {safe}the answer safe on its way. {unlocks}Your phone unlocks it: order forty two {shipped}shipped yesterday morning. {about}About two seconds in all, and {mostly}most of them went to the math."
       }
     },
     {
@@ -1787,7 +1815,7 @@
         ]
       },
       "narration": {
-        "en": "{radio}Radio waves carried your question {tower}to the tower. {light}Light carried it {glass}through glass to the building. {chips}Chips did the math, and {math}the math {time}took most of the time."
+        "en": "{radio}Radio waves carried your question {tower}to the nearest tower. {light}Light carried it {glass}through thin glass to the building. {chips}Chips did the math, and {math}the math {time}took most of the two seconds."
       }
     },
     {

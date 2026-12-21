@@ -210,7 +210,8 @@ describe('validate, on the fields of a count', () => {
       }),
     ).map((issue) => `${issue.path}: ${issue.message}`);
     expect(errors).toEqual([
-      'scenes[4].visual.steps[12].turn: the readings of "watch" turn its hand once round every 2 (scenes[0].visual.steps[4]), and this one every 1: give every count on one box the same "turn", so that its dial means the same all through the video.',
+      // (The thirteenth step, after the one the fixture gained on 21 December 2026, its fibers under the sea.)
+      'scenes[4].visual.steps[13].turn: the readings of "watch" turn its hand once round every 2 (scenes[0].visual.steps[4]), and this one every 1: give every count on one box the same "turn", so that its dial means the same all through the video.',
     ]);
   });
 

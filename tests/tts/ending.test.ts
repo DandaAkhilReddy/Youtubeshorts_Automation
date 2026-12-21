@@ -360,11 +360,12 @@ describe('the report of a 3-minute Short whose ending is played at a tempo of it
       project.config.audio.music = 'none';
       project.writeStoryboard(sampleStoryboard());
       fs.mkdirSync(PATHS.shorts3, {recursive: true});
-      // Long enough for the budget of the owner's voice for its 13 scenes, which a preview without a voice is held to.
+      // Long enough for the budget of the owner's voice for its 13 scenes, which a preview without a voice is held to: the
+      // voice as measured on 20 December 2026, 0.98 as recorded, budgeted by how its takes played (21 December).
       const long = structuredClone(short3);
-      for (const index of [2, 5, 6, 7]) long.scenes[index]!.narration.en = `${long.scenes[index]!.narration.en.slice(0, -1)}${' and so on'.repeat(2)}.`;
+      for (const index of [1, 2, 3, 5, 6, 7, 8, 9, 10]) long.scenes[index]!.narration.en = `${long.scenes[index]!.narration.en.slice(0, -1)}${' and so on'.repeat(2)} too.`;
       fs.writeFileSync(storyboardPath(TOPIC, 'short3'), `${JSON.stringify(long, null, 2)}\n`);
-      const owner = channelAt(0.94, 1.05, 1);
+      const owner = channelAt(0.98, 1.05, 1);
       owner.audio.music = 'none';
       project.writeConfig(owner);
       const {stages} = fakeStages();

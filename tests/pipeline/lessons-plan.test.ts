@@ -31,6 +31,12 @@ function model(): StoryboardV2 {
   if (hook.visual.type !== 'diagram') throw new Error('the model\'s hook is a diagram');
   const steps = hook.visual.steps ?? [];
   steps.splice(steps.findIndex((step) => step.at === 'want'), 0, {at: 'day', do: 'pulse', ids: ['chat']});
+  // The day line says 42 characters more than video 1, whose budget is narrow (21 December 2026): one sentence of why
+  // it matters is left out for them, with its two steps.
+  const swap = board.scenes.find((scene) => scene.id === 'swap')!;
+  swap.narration.en = swap.narration.en.replace('{anyone}Anyone can build a server for them, {lang}in any language. ', '');
+  if (swap.visual.type !== 'diagram') throw new Error('the model\'s swap scene is a diagram');
+  swap.visual.steps = (swap.visual.steps ?? []).filter((step) => step.at !== 'anyone' && step.at !== 'lang');
   return board;
 }
 /** The model with an outro that says `next` between the channel's ask and its close. */
@@ -111,20 +117,14 @@ describe('the days of the series as content/lessons.json plans them', () => {
 
   it('let a storyboard of the MCP day be checked while the video before it is not written', () => {
     // As video 3 would be checked before video 2 exists: held to the series as the channel has it, and to nothing else.
-    // The last video of the day, it names the next day by its title. The model was written for the channel's English
-    // voice as recorded (pace 0.94, tempo 1), so it is checked at that voice, whose budget it was written to: at the
-    // tempo the voice teaches at now, it is a little short of the budget. Its pictures are laid out on the full stage
-    // they were drawn for: the shorter stage of the channel's cast is `validate`'s to check on a storyboard written for it.
-    // Its day line, day one's, is said; at that slower pace it makes the hook longer than the series gives it, a warning.
-    const inspection = inspectStoryboard({...ending(`Watch the next video: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 0.94, voiceTempo: () => 1, stage: STAGE});
+    // The last video of the day, it names the next day by its title. The model is checked at the channel's English voice
+    // as config/channel.json has it since 20 December 2026: 0.98 as recorded, played at 1.05 while it teaches and as
+    // recorded in its ending, whose budget it was lengthened to then. Its pictures are laid out on the full stage they
+    // were drawn for: the shorter stage of the channel's cast is `validate`'s to check on a storyboard written for it.
+    // Its day line, day one's, is said, and at that pace the hook still starts the teaching by 10 s.
+    const inspection = inspectStoryboard({...ending(`Watch the next video: ${lessons.lessons[1]!.title}.`), topicId: 'mcp-call-hardware'}, ['en'], {format: 'short3', pace: () => 1.029, voiceTempo: () => 1.05, endingTempo: () => 1, stage: STAGE});
+    expect(inspection.issues).toEqual([]);
     expect(inspection.ok).toBe(true);
-    expect(inspection.issues).toEqual([
-      {
-        level: 'warning',
-        path: 'scenes[0].narration.en',
-        message: 'the hook is estimated at 9.6 s (143 characters), over the 9.2 s the series gives it: the first teaching sentence should start by 10 s.',
-      },
-    ]);
   }, 60_000);
 
   it('say what comes after each video, which its outro names: the next video of its day, or after the last, the next day by its title', () => {

@@ -26,12 +26,13 @@ describe('the request for a take', () => {
   it('waits a second for every five characters of a longer one: three times as long as it takes to say', () => {
     expect(takeTimeoutSeconds(1201)).toBe(241);
     expect(takeTimeoutSeconds(2450)).toBe(490);
-    // The narration of a 3-minute Short is one request of some 2,300 characters.
+    // The narration of a 3-minute Short is one request of some 2,500 characters (the fixture as lengthened on 20 December 2026).
     const long = storyboardV2Schema.parse(JSON.parse(fs.readFileSync('tests/fixtures/shorts3/load-balancing.json', 'utf8')));
     const count = characters(buildNarrationScript(long, 'en').text);
-    expect(count).toBe(2325);
-    expect(takeTimeoutSeconds(count)).toBe(465);
-    // At the 14 to 16 characters a second the voices speak, that is three times the length of the narration.
-    expect(takeTimeoutSeconds(count) / (count / 15)).toBeCloseTo(3, 9);
+    expect(count).toBe(2547);
+    expect(takeTimeoutSeconds(count)).toBe(510);
+    // At the 14 to 16 characters a second the voices speak, that is three times the length of the narration, to the
+    // second the timeout is rounded up to.
+    expect(takeTimeoutSeconds(count) / (count / 15)).toBeCloseTo(3, 2);
   });
 });

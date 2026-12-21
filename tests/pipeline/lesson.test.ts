@@ -19,7 +19,7 @@ import {PATHS, ROOT} from '../../src/pipeline/paths';
 import {narrationRequest, takeCacheKey, type Alignment} from '../../src/tts/cache';
 import {storyboardNarrator} from '../../src/tts/persona';
 import {buildNarrationScript} from '../../src/tts/take';
-import {scratchProject, type ScratchProject} from './project';
+import {scratchProject, testConfig, type ScratchProject} from './project';
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
 const fixture = (name: string): StoryboardV2 => storyboardV2Schema.parse(JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'shorts3', `${name}.json`), 'utf8')));
@@ -137,6 +137,17 @@ function record(short: StoryboardV2, cps: number, {words, runOn, lags}: {words?:
 
 const made = (voice: 'cached' | 'silent', stages: LessonStages, extra: {topics?: string[]; frames?: number[]} = {}) =>
   produceLesson({lessonId: LESSON.id, language: 'en', config: project.config, voice, ...extra}, stages);
+
+/**
+ * The project's channel read in English by the owner's voice as config/channel.json plays it (0.98 as recorded, 1.05
+ * while it teaches, its ending as recorded), which video 1 remade (tests/fixtures/shorts3/the-template.json) is written
+ * for: its budget is held by how that voice's takes played (21 December 2026), and the stock voice of the tests says it
+ * in too long a video. The older fixtures are written for the stock voice.
+ */
+function readByTheOwner(): void {
+  project.config.voice.voices.en = {...project.config.voice.voices.en!, pace: 0.98, tempo: 1.05, endingTempo: 1};
+  project.writeConfig(project.config);
+}
 
 describe('a lesson and the takes it is cut from', () => {
   beforeEach(() => setUp());
@@ -447,9 +458,13 @@ describe('a lesson without a voice, or of other topics', () => {
 
   it('can be made of Shorts on the template of 14 December, with a why scene and no agenda', async () => {
     const {stages, handed} = stagesFor();
+    readByTheOwner();
     const file = path.join(ROOT, 'tests', 'fixtures', 'shorts3', 'the-template.json');
-    const result = await made('silent', stages, {topics: [file, 'load-balancing']});
-    expect(result.plan.chapters.map((chapter) => chapter.topicId)).toEqual(['what-is-mcp', 'load-balancing']);
+    // Two of them, video 1 remade and a copy of it under a topic of its own, both read by the owner's voice.
+    const again = path.join(PATHS.root, 'what-is-mcp-again.json');
+    fs.writeFileSync(again, JSON.stringify({...JSON.parse(fs.readFileSync(file, 'utf8')), topicId: 'what-is-mcp-again'}));
+    const result = await made('silent', stages, {topics: [file, again]});
+    expect(result.plan.chapters.map((chapter) => chapter.topicId)).toEqual(['what-is-mcp', 'what-is-mcp-again']);
     const why = fixture('the-template').scenes.find((scene) => scene.role === 'why')!.id;
     expect(result.plan.chapters[0]!.kept).toContain(why);
     expect(handed.render[0]!.chapters[0]!.video.scenes.some((scene) => scene.role === 'why')).toBe(true);
@@ -534,8 +549,9 @@ describe('the MCP day as content/lessons.json plans it, before its videos 2 and 
     project.config.audio.music = 'none';
     fs.mkdirSync(PATHS.shorts3, {recursive: true});
     fs.copyFileSync(path.join(ROOT, 'content', 'lessons.json'), PATHS.lessons);
-    // Video 1, the only one of the day written yet, as the template's model has it.
+    // Video 1, the only one of the day written yet, as the template's model has it, read by the owner's voice.
     fs.copyFileSync(path.join(ROOT, 'tests', 'fixtures', 'shorts3', 'the-template.json'), path.join(PATHS.shorts3, 'what-is-mcp.json'));
+    readByTheOwner();
   });
   afterEach(() => project.remove());
 
@@ -560,6 +576,9 @@ describe('the MCP day as content/lessons.json plans it, before its videos 2 and 
     const plan = JSON.parse(fs.readFileSync(PATHS.lessons, 'utf8')) as {lessons: unknown[]};
     fs.writeFileSync(PATHS.lessons, JSON.stringify({...plan, lessons: [...plan.lessons, LESSON]}));
     for (const short of SHORTS) fs.writeFileSync(path.join(PATHS.shorts3, `${short.topicId}.json`), JSON.stringify(short));
+    // Its Shorts are written for the stock voice of the tests.
+    project.config.voice.voices.en = testConfig().voice.voices.en;
+    project.writeConfig(project.config);
     const other = await made('silent', stagesFor().stages, {frames: [0]});
     expect(other.plan.chapters.map((chapter) => chapter.topicId)).toEqual(LESSON.topics);
   });

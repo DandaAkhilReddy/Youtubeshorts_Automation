@@ -486,8 +486,10 @@ describe('what a step names, and what a scene leaves standing', () => {
 });
 
 describe('what validate holds the new pictures to', () => {
-  it('passes the fixture as a 3-minute Short without a warning, at the rate of its language and at the pace of a slower voice', () => {
-    for (const pace of [1, 0.9]) {
+  it("passes the fixture as a 3-minute Short without a warning, at the rate of its language and at the pace of the channel's voice", () => {
+    // Each voice is budgeted at its own pace since 20 December 2026: the fixture, lengthened then for the owner's 2:45 to
+    // 3:00, fits a voice of about the language's rate, as the owner's (0.98) is.
+    for (const pace of [1, 0.98]) {
       const result = validateStoryboard(read(FIXTURE), {format: 'short3', pace: () => pace});
       expect(result.issues, `pace ${pace}`).toEqual([]);
       expect(result.ok).toBe(true);

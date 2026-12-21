@@ -225,21 +225,21 @@ describe.skipIf(!hasFfmpeg)('a produce run of a small 3-minute storyboard', () =
     expect(preview.verify.ok).toBe(true);
     expect(preview.captions).toBeNull();
 
-    // The length is the estimate's: 2,301 characters at the English rate, a tail after the last of them.
+    // The length is the estimate's: 2,523 characters at the English rate, a tail after the last of them.
     const props = rendered.at(-1)!;
     expect(props.format).toBe('short3');
-    expect(props.durationInFrames).toBe(4549);
-    expect(preview.verify.frames).toBe(4549);
-    expect(preview.verify.durationSeconds).toBeCloseTo(4549 / 30, 5);
-    expect(preview.mix!.samples).toBe(4549 * 1600);
+    expect(props.durationInFrames).toBe(4971);
+    expect(preview.verify.frames).toBe(4971);
+    expect(preview.verify.durationSeconds).toBeCloseTo(4971 / 30, 5);
+    expect(preview.mix!.samples).toBe(4971 * 1600);
 
     // Held to the whole gate, sound included, by the frames the run planned.
     const report = await verifyShort(preview.video, {deep: true, format: 'short3', frames: props.durationInFrames});
     expect(failed(report)).toEqual([]);
     expect(report.integratedLufs).toBeGreaterThan(-17);
-    expect(report.checks.find((check) => check.name === 'decoded frames')).toMatchObject({ok: true, actual: '4549'});
-    // The report says which format and how many frames: what `verify --format short3 --frames 4549` is told.
-    expect(JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport).toMatchObject({format: 'short3', frames: 4549});
+    expect(report.checks.find((check) => check.name === 'decoded frames')).toMatchObject({ok: true, actual: '4971'});
+    // The report says which format and how many frames: what `verify --format short3 --frames 4971` is told.
+    expect(JSON.parse(fs.readFileSync(out.report, 'utf8')) as ProduceReport).toMatchObject({format: 'short3', frames: 4971});
     // And it is nothing the 59-second gate would pass.
     expect((await verifyShort(preview.video)).ok).toBe(false);
   }, 300_000);
@@ -257,7 +257,7 @@ describe.skipIf(!hasFfmpeg)('a produce run of a small 3-minute storyboard', () =
 
     // A slower voice, a longer video than the preview's: the take decided.
     const frames = rendered.at(-1)!.durationInFrames!;
-    expect(frames).toBeGreaterThan(4549);
+    expect(frames).toBeGreaterThan(4971);
     expect(frames).toBeLessThanOrEqual(5370);
     expect(result.verify.frames).toBe(frames);
     expect(result.mix!.samples).toBe(frames * 1600);
