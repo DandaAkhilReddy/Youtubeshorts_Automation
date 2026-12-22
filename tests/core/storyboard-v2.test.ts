@@ -391,9 +391,9 @@ describe('the narration of a 3-minute Short', () => {
   const ownerSeconds = (characters: number, scenes = 21): number =>
     0.3 + (characters - 174) / (LANGUAGE_INFO.en.charsPerSecond * 1.029) + 174 / (LANGUAGE_INFO.en.charsPerSecond * 0.98) + 2.1 + ESTIMATED_PAUSE_S * (scenes - 1) + 1.5;
   /**
-   * How the owner's English takes played against their estimate, measured 21 December 2026 (tests/core/short3-takes.test.ts):
-   * all sixteen of them. The four second takes of that day put the floor of every number of scenes 5 or 10 characters
-   * higher than the twelve first takes had.
+   * How the owner's English takes played against their estimate, measured 21 December 2026 and with Day 5's
+   * (tests/core/short3-takes.test.ts): all nineteen of them. The four second takes of 21 December put the floor of every
+   * number of scenes 5 or 10 characters higher than the twelve first takes had; Day 5's three moved nothing.
    */
   const {low, high} = SHORT3_RULES.takes.en!;
 

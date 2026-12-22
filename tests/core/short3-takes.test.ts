@@ -16,8 +16,14 @@
  *
  * One take was missing from the first measurement, the Telugu one of Day 4's video 3 (mcp-resources-hardware), found on
  * review that day: 12 Telugu takes, their spread and budget where the other eleven had them. So that none goes missing
- * again, the rows are held to content/manual-posts.json: every video of days 1 to 4, as it was last handed over, has
+ * again, the rows are held to content/manual-posts.json: every video of days 1 to 5, as it was last handed over, has
  * its take here.
+ *
+ * Day 5 (mcp-errors, handed over for 23 December 2026) was the first day written to the calibrated budget in both
+ * languages: its six takes are rows whose `budget` is `calibrated` too, 19 English takes and 15 Telugu in all. The
+ * English three played 2:50 to 2:57.7, inside the English spread. The Telugu take of mcp-errors-network played
+ * 178.93 s, 1.0440 of its estimate, over the 1.035 the Telugu takes had played at most: the Telugu top of the spread is
+ * 1.045 now, and the Telugu budget 25 characters lower, 2,355 to 2,395 for 21 scenes where it was 2,380 to 2,420.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,8 +49,14 @@ const ratios = (language: 'en' | 'te'): number[] => MEASURED.takes.filter((take)
 const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 /** The spread of some takes as SHORT3_RULES.takes holds one: the shortest and the longest against their estimate, rounded outwards to three decimals. */
 const spreadOver = (takes: readonly Take[]) => ({low: Math.floor(Math.min(...takes.map(ratio)) * 1000) / 1000, high: Math.ceil(Math.max(...takes.map(ratio)) * 1000) / 1000});
-/** Whether a take was recorded from a narration written to the calibrated budget: the second takes of 21 December 2026. */
+/** Whether a take was recorded from a narration written to the calibrated budget: the second takes of 21 December 2026, and Day 5's. */
 const calibrated = (take: Take): boolean => take.budget === 'calibrated';
+/** The topics of a day of content/lessons.json, counted from 1. */
+const dayOf = (day: number): string[] => loadLessons().lessons[day - 1]!.topics;
+/** The takes of Day 5, the first day whose narrations in both languages were written to the calibrated budget. */
+const day5 = (): Take[] => MEASURED.takes.filter((take) => dayOf(5).includes(take.topic));
+/** The second takes of 21 December 2026: the four English narrations of days 3 and 4 lengthened into the calibrated budget. */
+const secondTakes = (): Take[] => MEASURED.takes.filter((take) => calibrated(take) && !dayOf(5).includes(take.topic));
 /** The English takes the budget was calibrated from: each of a narration written before there was a calibrated budget. */
 const firstEnglish = (): Take[] => MEASURED.takes.filter((take) => take.language === 'en' && !calibrated(take));
 /** The owner's rule of 20 December 2026: every 3-minute Short plays 2:45 to 3:00, 165 to 178 s, a second under the format's 179. */
@@ -72,28 +84,36 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
       expect(rules.low, language).toBe(Math.floor(Math.min(...each) * 1000) / 1000);
       expect(rules.high, language).toBe(Math.ceil(Math.max(...each) * 1000) / 1000);
     }
-    // Measured 21 December 2026: the English clone plays its videos 0.7% to 6.2% shorter than estimated, 3.3% on average;
-    // the Telugu clone 4.5% shorter to 3.5% longer, 0.8% longer on average.
-    expect(SHORT3_RULES.takes.en).toEqual({...MEASURED.voices.en, low: 0.937, high: 0.993, takes: 16});
-    expect(SHORT3_RULES.takes.te).toEqual({...MEASURED.voices.te, low: 0.954, high: 1.035, takes: 12});
+    // Measured 21 December 2026, and with Day 5's takes: the English clone plays its videos 0.7% to 6.2% shorter than
+    // estimated, 3.3% on average; the Telugu clone 4.5% shorter to 4.4% longer, 0.5% longer on average.
+    expect(SHORT3_RULES.takes.en).toEqual({...MEASURED.voices.en, low: 0.937, high: 0.993, takes: 19});
+    expect(SHORT3_RULES.takes.te).toEqual({...MEASURED.voices.te, low: 0.954, high: 1.045, takes: 15});
     expect(mean(ratios('en'))).toBeCloseTo(0.967, 3);
-    expect(mean(ratios('te'))).toBeCloseTo(1.008, 3);
+    expect(mean(ratios('te'))).toBeCloseTo(1.005, 3);
     // One of the twelve Telugu takes, of Day 4's mcp-resources-hardware, was recorded before the first measurement and
     // left out of it, and added on review later that day. It played 1.8% longer than estimated, inside the spread of the
     // other eleven: the Telugu spread, and the budget calibrated from it, are what those eleven gave.
     const leftOut = (take: Take): boolean => take.language === 'te' && take.topic === 'mcp-resources-hardware';
     expect(MEASURED.takes.filter(leftOut).map((take) => Number(ratio(take).toFixed(4)))).toEqual([1.0179]);
-    const eleven = MEASURED.takes.filter((take) => take.language === 'te' && !leftOut(take));
+    const eleven = MEASURED.takes.filter((take) => take.language === 'te' && !leftOut(take) && !calibrated(take));
     expect(eleven).toHaveLength(11);
     expect(spreadOver(eleven)).toEqual({low: 0.954, high: 1.035});
     // The English spread was 0.939 to 0.993 over the twelve first takes, 3% shorter on average, until the four second
-    // takes of that day were in: one of them, of Day 3's mcp-tools-network, is the shortest of the sixteen.
+    // takes of that day were in: one of them, of Day 3's mcp-tools-network, is the shortest of the nineteen.
     const first = firstEnglish();
     expect(first).toHaveLength(12);
     expect(spreadOver(first)).toEqual({low: 0.939, high: 0.993});
     expect(mean(first.map(ratio))).toBeCloseTo(0.970, 3);
     const shortest = MEASURED.takes.filter((take) => take.language === 'en').reduce((least, take) => (ratio(take) < ratio(least) ? take : least));
     expect([shortest.topic, shortest.budget, Number(ratio(shortest).toFixed(4))]).toEqual(['mcp-tools-network', 'calibrated', 0.9378]);
+    // The Telugu spread was 0.954 to 1.035 over the twelve first takes, until Day 5's were in: its mcp-errors-network is
+    // the longest of the fifteen against its estimate, and the only take over the twelve's top.
+    const firstTelugu = MEASURED.takes.filter((take) => take.language === 'te' && !calibrated(take));
+    expect(firstTelugu).toHaveLength(12);
+    expect(spreadOver(firstTelugu)).toEqual({low: 0.954, high: 1.035});
+    const longest = MEASURED.takes.filter((take) => take.language === 'te').reduce((most, take) => (ratio(take) > ratio(most) ? take : most));
+    expect([longest.topic, longest.budget, Number(ratio(longest).toFixed(4))]).toEqual(['mcp-errors-network', 'calibrated', 1.044]);
+    expect(MEASURED.takes.filter((take) => take.language === 'te' && ratio(take) > 1.035).map((take) => take.topic)).toEqual(['mcp-errors-network']);
   });
 
   it('are measured at the voices config/channel.json has', () => {
@@ -104,7 +124,7 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
     }
   });
 
-  it('have a row for every 3-minute Short of days 1 to 4 as it was last handed over, in each language whose voice is measured', () => {
+  it('have a row for every 3-minute Short of days 1 to 5 as it was last handed over, in each language whose voice is measured', () => {
     // content/manual-posts.json records the narration each video was handed over with (`spokenSha256`, from the
     // report.json of the run that made it); of a video handed over more than once, the latest post is the take it plays
     // now. Each of those takes is measured, or "every take" is not true of the spread: Day 4's Telugu
@@ -112,7 +132,7 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
     // days recorded again and handed over fails here until its take is a row of the fixture, and the spread is worked
     // out again with it. The ledger records the words, not the take: one recorded again from the same words is not told
     // apart here.
-    const topics = loadLessons().lessons.slice(0, 4).flatMap((lesson) => lesson.topics);
+    const topics = loadLessons().lessons.slice(0, 5).flatMap((lesson) => lesson.topics);
     const posts = loadManualPosts().filter((post) => post.format === 'short3');
     const rows = MEASURED.takes.map((take) => `${take.topic} ${take.language} ${take.spokenSha256}`);
     // No take is a row twice.
@@ -128,9 +148,9 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
         if (!rows.includes(`${topic} ${language} ${handed!.spokenSha256}`)) unmeasured.push(`${topic} ${language}`);
       }
     }
-    // Twelve videos, each in English and in Telugu: 24 takes, the four second takes among them. The first takes of
-    // those four are rows besides, of narrations no longer handed over.
-    expect(topics).toHaveLength(12);
+    // Fifteen videos, each in English and in Telugu: 30 takes, the four second takes and Day 5's six among them. The
+    // first takes of those four are rows besides, of narrations no longer handed over.
+    expect(topics).toHaveLength(15);
     expect(unmeasured).toEqual([]);
   });
 
@@ -148,9 +168,9 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
       expect(board.scenes.reduce((sum, scene) => sum + codePointLength(parseNarration(scene.narration[take.language]!).text), 0), `${take.topic} ${take.language}`).toBe(take.spokenCharacters);
       expect(board.scenes, `${take.topic} ${take.language}`).toHaveLength(take.scenes);
     }
-    // On 21 December 2026 every one of the 24 first takes; a storyboard written again since is no longer the narration
-    // its take says. The four English narrations lengthened later that day are what their second takes say, and no
-    // longer what their first takes do.
+    // On 21 December 2026 every one of the 24 first takes, and when Day 5 was handed over its six; a storyboard written
+    // again since is no longer the narration its take says. The four English narrations lengthened on 21 December are
+    // what their second takes say, and no longer what their first takes do.
     expect(matched).toBeGreaterThan(0);
   });
 
@@ -159,9 +179,10 @@ describe('the takes of the 3-minute Shorts, against their estimate', () => {
       const takes = MEASURED.takes.filter((take) => take.language === language);
       const middle = mean(ratios(language));
       const errors = takes.map((take) => take.estimatedSeconds * middle - played(take));
-      // On average within two to three and a half seconds, each within six in English and nine and a half in Telugu: a take can differ that much from another of
-      // the same length of text, which is why the budget holds the whole spread and not the mean.
-      expect(mean(errors.map(Math.abs)), language).toBeLessThan(language === 'en' ? 2.5 : 3.5);
+      // On average within two and a half seconds in English and four in Telugu, each within six in English and nine and a
+      // half in Telugu: a take can differ that much from another of the same length of text, which is why the budget
+      // holds the whole spread and not the mean.
+      expect(mean(errors.map(Math.abs)), language).toBeLessThan(language === 'en' ? 2.5 : 4);
       for (const [index, take] of takes.entries()) {
         // Telugu's Day 1 take of what-is-mcp played 4.5% shorter than estimated, 9 s off the mean.
         expect(Math.abs(errors[index]!), take.topic).toBeLessThan(language === 'en' ? 6 : 9.5);
@@ -200,36 +221,59 @@ describe('the budget of a 3-minute Short, by how the takes played', () => {
     expect(takes.filter((take) => played(take) < OWNER_WINDOW.min).length).toBe(9);
   });
 
-  it("has had every narration written to it play inside the owner's 2:45 to 2:58: the four so far played 2:47 to 2:53, each inside the spread the rules now hold", () => {
-    // The takes recorded from a narration written to the calibrated budget: so far the second takes of 21 December 2026,
-    // of the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos
-    // 1 and 2).
+  it("has had every English narration written to it play inside the owner's 2:45 to 2:58, and two of the three Telugu ones: Day 5's Telugu mcp-errors-network played 2:58.9", () => {
+    // The takes recorded from a narration written to the calibrated budget: the second takes of 21 December 2026, of the
+    // four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos 1 and
+    // 2), and the six takes of Day 5, the first day written to it in English and in Telugu.
     const takes = MEASURED.takes.filter(calibrated);
-    expect(takes.map((take) => `${take.topic} ${take.language}`)).toEqual(['mcp-tools-network en', 'mcp-tools-hardware en', 'mcp-tools-resources-prompts en', 'mcp-resources-network en']);
+    expect(takes.map((take) => `${take.topic} ${take.language}`)).toEqual([
+      'mcp-tools-network en',
+      'mcp-tools-hardware en',
+      'mcp-tools-resources-prompts en',
+      'mcp-resources-network en',
+      'mcp-tool-errors en',
+      'mcp-tool-errors te',
+      'mcp-errors-network en',
+      'mcp-errors-network te',
+      'mcp-errors-hardware en',
+      'mcp-errors-hardware te',
+    ]);
+    expect(secondTakes()).toHaveLength(4);
+    expect(day5()).toHaveLength(6);
+    expect(day5().every(calibrated)).toBe(true);
     expect({min: SHORT3_RULES.budget.seconds.min, max: SHORT3_RULES.maxPlayedSeconds}).toEqual(OWNER_WINDOW);
     for (const take of takes) {
       const language = take.language as 'en' | 'te';
       const at = `${take.topic} ${language}`;
-      // Its narration is inside the budget of its own scenes, as the rules now hold it for its voice.
-      const {min, max} = narrationCharsAt(MEASURED.voices[language].tempo, MEASURED.voices[language].endingTempo, take.scenes, voiceOf(language));
-      expect(take.spokenCharacters, at).toBeGreaterThanOrEqual(min);
-      expect(take.spokenCharacters, at).toBeLessThanOrEqual(max);
-      // Its take played inside the owner's window.
-      expect(played(take), at).toBeGreaterThanOrEqual(OWNER_WINDOW.min);
-      expect(played(take), at).toBeLessThanOrEqual(OWNER_WINDOW.max);
-      // And inside the spread the rules now hold for its voice, with nothing given.
+      // Each is inside the spread the rules now hold for its voice, with nothing given.
       const {low, high} = spreadOf(language);
       expect(ratio(take), at).toBeGreaterThanOrEqual(low);
       expect(ratio(take), at).toBeLessThanOrEqual(high);
+      if (language !== 'en') continue;
+      // An English narration is inside the budget of its own scenes, as the rules now hold it for its voice, and its
+      // take played inside the owner's window.
+      const {min, max} = narrationCharsAt(MEASURED.voices.en.tempo, MEASURED.voices.en.endingTempo, take.scenes, voiceOf('en'));
+      expect(take.spokenCharacters, at).toBeGreaterThanOrEqual(min);
+      expect(take.spokenCharacters, at).toBeLessThanOrEqual(max);
+      expect(played(take), at).toBeGreaterThanOrEqual(OWNER_WINDOW.min);
+      expect(played(take), at).toBeLessThanOrEqual(OWNER_WINDOW.max);
     }
     // 2:47.4, 2:52.8, 2:50.5 and 2:52.2, where their first takes had played 2:38.8, 2:42.7, 2:39.0 and 2:43.8.
-    expect(takes.map((take) => Number(played(take).toFixed(2)))).toEqual([167.4, 172.77, 170.53, 172.23]);
+    expect(secondTakes().map((take) => Number(played(take).toFixed(2)))).toEqual([167.4, 172.77, 170.53, 172.23]);
     const firstOf = (take: Take): Take => firstEnglish().find((each) => each.topic === take.topic)!;
-    expect(takes.map((take) => Number(played(firstOf(take)).toFixed(2)))).toEqual([158.8, 162.67, 159, 163.77]);
+    expect(secondTakes().map((take) => Number(played(firstOf(take)).toFixed(2)))).toEqual([158.8, 162.67, 159, 163.77]);
+    // Day 5 in English: 2:50.0, 2:57.7 and 2:51.5. In Telugu: 2:46.1, 2:58.9 and 2:46.6, the second over the owner's
+    // 2:58, a tenth under the format's 179 s.
+    const day5In = (language: 'en' | 'te'): Take[] => day5().filter((take) => take.language === language);
+    expect(day5In('en').map((take) => Number(played(take).toFixed(2)))).toEqual([170.03, 177.73, 171.53]);
+    expect(day5In('te').map((take) => Number(played(take).toFixed(2)))).toEqual([166.07, 178.93, 166.57]);
+    expect(day5In('te').filter((take) => played(take) > OWNER_WINDOW.max).map((take) => take.topic)).toEqual(['mcp-errors-network']);
+    expect(Math.max(...day5In('te').map(played))).toBeLessThan(179);
+    expect(Math.min(...day5In('te').map(played))).toBeGreaterThanOrEqual(OWNER_WINDOW.min);
   });
 
-  it('holds those four takes too: one played shorter against its estimate than any before it, so its floor is 5 or 10 characters higher and its top where it was', () => {
-    const takes = MEASURED.takes.filter(calibrated);
+  it('holds the four second takes too: one played shorter against its estimate than any before it, so its floor is 5 or 10 characters higher and its top where it was', () => {
+    const takes = secondTakes();
     // They were written to the budget the twelve first takes gave, by a spread of 0.939 to 0.993: 2,675 to 2,710 for 21
     // scenes, 2,680 to 2,715 for 20.
     const before = spreadOver(firstEnglish());
@@ -246,8 +290,10 @@ describe('the budget of a 3-minute Short, by how the takes played', () => {
     expect(takes.filter((take) => ratio(take) > before.high)).toEqual([]);
     // With the four in the measurement the spread is 0.937 to 0.993: for 21 scenes 2,680 to 2,710, for 20 2,685 to 2,715,
     // and the four narrations are inside that too (the test before this one). No take played longer against its estimate
-    // than the longest before, so every top is where it was; every floor is 5 or 10 characters higher.
+    // than the longest before, so every top is where it was; every floor is 5 or 10 characters higher. Day 5's three
+    // English takes, inside that spread, left it where it was.
     expect(spreadOf('en')).toEqual({low: 0.937, high: 0.993});
+    expect(spreadOver(MEASURED.takes.filter((take) => take.language === 'en' && !dayOf(5).includes(take.topic)))).toEqual(spreadOf('en'));
     expect([narrationCharsAt(1.05, 1, 21), narrationCharsAt(1.05, 1, 20)]).toEqual([{min: 2680, max: 2710}, {min: 2685, max: 2715}]);
     for (let scenes = 8; scenes <= 28; scenes++) {
       const [was, now] = [budgetBefore(scenes), narrationCharsAt(1.05, 1, scenes)];
@@ -256,18 +302,47 @@ describe('the budget of a 3-minute Short, by how the takes played', () => {
     }
   });
 
+  it("holds Day 5's Telugu takes too: one played longer against its estimate than any before it, so every Telugu top is 20 or 25 characters lower", () => {
+    const takes = day5().filter((take) => take.language === 'te');
+    // They were written to the budget the twelve first Telugu takes gave, by a spread of 0.954 to 1.035: 2,380 to 2,420
+    // for 21 scenes.
+    const before = spreadOver(MEASURED.takes.filter((take) => take.language === 'te' && !calibrated(take)));
+    expect(before).toEqual({low: 0.954, high: 1.035});
+    const budgetBefore = (scenes: number) => narrationCharsAt(0.94, 0.94, scenes, {...voiceOf('te'), takes: before});
+    expect(budgetBefore(21)).toEqual({min: 2380, max: 2420});
+    for (const take of takes) {
+      expect(take.spokenCharacters, take.topic).toBeGreaterThanOrEqual(budgetBefore(take.scenes).min);
+      expect(take.spokenCharacters, take.topic).toBeLessThanOrEqual(budgetBefore(take.scenes).max);
+    }
+    // One of them, of mcp-errors-network, then played 1.0440 of its estimate, longer than that spread: 178.93 s, over the
+    // owner's 2:58, so "by every take measured" was no longer true of the budget's top. None played shorter.
+    expect(takes.filter((take) => ratio(take) > before.high).map((take) => [take.topic, Number(ratio(take).toFixed(4))])).toEqual([['mcp-errors-network', 1.044]]);
+    expect(takes.filter((take) => ratio(take) < before.low)).toEqual([]);
+    // With the three in the measurement the spread is 0.954 to 1.045: every top 20 or 25 characters lower, 2,395 for 21
+    // scenes, and every floor the budget's room under its top, as before. The three narrations, 2,413 to 2,418
+    // characters, are over that top now: voiced, so validate says so as a warning.
+    expect(spreadOf('te')).toEqual({low: 0.954, high: 1.045});
+    for (let scenes = 8; scenes <= 28; scenes++) {
+      const [was, now] = [budgetBefore(scenes), narrationCharsAt(0.94, 0.94, scenes, voiceOf('te'))];
+      expect([20, 25], `${scenes} scenes`).toContain(was.max - now.max);
+      expect(now.min, `${scenes} scenes`).toBe(now.max - SHORT3_RULES.budget.room);
+    }
+    for (const take of takes) expect(take.spokenCharacters, take.topic).toBeGreaterThan(narrationCharsAt(0.94, 0.94, take.scenes, voiceOf('te')).max);
+  });
+
   it('keeps the Telugu top where the take that played longest stays under 2:58, and its floor 40 characters under it', () => {
     const telugu = narrationCharsAt(0.94, 0.94, 21, voiceOf('te'));
-    expect(telugu).toEqual({min: 2380, max: 2420});
+    expect(telugu).toEqual({min: 2355, max: 2395});
     expect(estimatedAt(telugu.max, 'te', 21) * spreadOf('te').high).toBeLessThanOrEqual(SHORT3_RULES.budget.seconds.max);
     // The Telugu takes spread wider than the window: at the floor, the take that played shortest would play under 2:45
-    // (Day 1's what-is-mcp, 4.5% shorter than estimated); a take of the mean, 0.8% longer, would play it at about 2:49.
+    // (Day 1's what-is-mcp, 4.5% shorter than estimated); a take of the mean, 0.5% longer, would play it at about 2:47.
     expect(estimatedAt(telugu.min, 'te', 21) * spreadOf('te').low).toBeLessThan(165);
-    expect(estimatedAt(telugu.min, 'te', 21) * mean(ratios('te'))).toBeGreaterThan(169);
-    // Two Telugu takes of narrations over that top, Day 2's mcp-transports and mcp-message-hardware, played 178.9 s, a
-    // tenth under the format's 179.
+    expect(estimatedAt(telugu.min, 'te', 21) * mean(ratios('te'))).toBeGreaterThan(167);
+    // Three Telugu takes of narrations over that top played 178.9 s, a tenth under the format's 179: Day 2's
+    // mcp-message-hardware and mcp-transports, written before the budget, and Day 5's mcp-errors-network, written under
+    // the top of 2,420 the twelve first takes gave.
     const longest = MEASURED.takes.filter((each) => each.language === 'te' && played(each) > 178).map((each) => [each.topic, each.spokenCharacters > telugu.max]);
-    expect(longest).toEqual([['mcp-message-hardware', true], ['mcp-transports', true]]);
+    expect(longest).toEqual([['mcp-message-hardware', true], ['mcp-transports', true], ['mcp-errors-network', true]]);
   });
 
   it("refuses a narration that the take that played longest would play over 2:58, and holds a voice of unmeasured takes to an estimate of 176 s as before", () => {

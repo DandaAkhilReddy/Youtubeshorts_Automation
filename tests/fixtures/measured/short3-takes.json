@@ -1,5 +1,5 @@
 {
-  "about": "Every take of a 3-minute Short voiced from the template on (days 1 to 4), as its run's out/<topic>/<language>/short3/report.json had it on 21 December 2026: the narration the take says (spokenSha256), its spoken characters and scenes, the length the estimate gives it before a take exists (src/core/timing.ts, lead-in and tail included) at the voice's pace and tempos below, and the frames the video was held to (30 a second), which is the length it plays. The first 24, twelve English and twelve Telugu, are the first takes of the twelve videos of those days, each of a narration written before the budget was calibrated. 23 of them were measured first, and the budget was calibrated from them; the Telugu take of mcp-resources-hardware (Day 4's video 3) was recorded before that measurement but left out of it, and added on review later that day: it played 1.018 of its estimate, inside the spread of the other eleven Telugu takes, so it moved neither end of the spread, nor the budget. The last four, whose \"budget\" is \"calibrated\", were recorded later that day: the second takes of the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos 1 and 2), each lengthened into the calibrated budget and recorded again in the same voice at the same pace and tempos. The first takes of those four stay, as measurements of the narrations they were recorded from, which content/shorts3 no longer says. SHORT3_RULES.takes in src/core/validate.ts is the spread of frames / 30 / estimatedSeconds over all of them, per language: 16 English takes and 12 Telugu. A video of those days recorded again and handed over gets its row here too: tests/core/short3-takes.test.ts holds the rows to the narration content/manual-posts.json says each was last handed over with.",
+  "about": "Every take of a 3-minute Short voiced from the template on (days 1 to 5), as its run's out/<topic>/<language>/short3/report.json had it (days 1 to 4 on 21 December 2026, day 5 when it was recorded and handed over, for 23 December): the narration the take says (spokenSha256), its spoken characters and scenes, the length the estimate gives it before a take exists (src/core/timing.ts, lead-in and tail included) at the voice's pace and tempos below, and the frames the video was held to (30 a second), which is the length it plays. The first 24, twelve English and twelve Telugu, are the first takes of the twelve videos of days 1 to 4, each of a narration written before the budget was calibrated. 23 of them were measured first, and the budget was calibrated from them; the Telugu take of mcp-resources-hardware (Day 4's video 3) was recorded before that measurement but left out of it, and added on review later that day: it played 1.018 of its estimate, inside the spread of the other eleven Telugu takes, so it moved neither end of the spread, nor the budget. The rows whose \"budget\" is \"calibrated\" are takes of narrations written to the calibrated budget. The first four of them were recorded later on 21 December: the second takes of the four English narrations of days 3 and 4 that had played under 2:45 (Day 3's videos 2 and 3, Day 4's videos 1 and 2), each lengthened into the calibrated budget and recorded again in the same voice at the same pace and tempos. The first takes of those four stay, as measurements of the narrations they were recorded from, which content/shorts3 no longer says. The last six are the takes of Day 5 (mcp-tool-errors, mcp-errors-network and mcp-errors-hardware, in English and in Telugu), the first takes of their narrations; the Telugu take of mcp-errors-network played 178.93 s, 1.0440 of its estimate, longer against it than any Telugu take before (1.035), so it raised the Telugu spread's top, and lowered the Telugu budget's. SHORT3_RULES.takes in src/core/validate.ts is the spread of frames / 30 / estimatedSeconds over all of them, per language: 19 English takes and 15 Telugu. A video of those days recorded again and handed over gets its row here too: tests/core/short3-takes.test.ts holds the rows to the narration content/manual-posts.json says each was last handed over with.",
   "voices": {
     "en": {
       "pace": 0.98,
@@ -268,6 +268,66 @@
       "scenes": 21,
       "estimatedSeconds": 178.42,
       "frames": 5167,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-tool-errors",
+      "language": "en",
+      "spokenSha256": "c3b375d4ba18d9c7c7479eee410e09cea3c537bc855ff05013a53d7ff906da1a",
+      "spokenCharacters": 2708,
+      "scenes": 21,
+      "estimatedSeconds": 178.47,
+      "frames": 5101,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-tool-errors",
+      "language": "te",
+      "spokenSha256": "12ef5a52b29a9e75362418de91a674dd4766c0a665d1e80b40565d6fdf1eec29",
+      "spokenCharacters": 2415,
+      "scenes": 21,
+      "estimatedSeconds": 171.02,
+      "frames": 4982,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-network",
+      "language": "en",
+      "spokenSha256": "5c8b098bc858eb92fdc54f7f9fa3e316a72f5918d118048379d819b1194d6c48",
+      "spokenCharacters": 2709,
+      "scenes": 21,
+      "estimatedSeconds": 179.04,
+      "frames": 5332,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-network",
+      "language": "te",
+      "spokenSha256": "3634394afe60fe32249a5b90d9d8169753ee4114427ac1bedeaad7b2cf13af72",
+      "spokenCharacters": 2413,
+      "scenes": 21,
+      "estimatedSeconds": 171.39,
+      "frames": 5368,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-hardware",
+      "language": "en",
+      "spokenSha256": "3c715d7f10e2f482c3ece1e8fa9e5ab58a62b0c7c5e4388a93730feb3f2796f3",
+      "spokenCharacters": 2705,
+      "scenes": 21,
+      "estimatedSeconds": 178.28,
+      "frames": 5146,
+      "budget": "calibrated"
+    },
+    {
+      "topic": "mcp-errors-hardware",
+      "language": "te",
+      "spokenSha256": "46228d05f0169b0d7a969cccd559ff567241f8db9399d2d5c681ab1e364a84c1",
+      "spokenCharacters": 2418,
+      "scenes": 21,
+      "estimatedSeconds": 171.22,
+      "frames": 4997,
       "budget": "calibrated"
     }
   ]

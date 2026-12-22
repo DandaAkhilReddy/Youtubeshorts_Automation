@@ -864,24 +864,29 @@ export const SHORT3_RULES = {
    * How long the takes of the channel's voice of a language played, against the length the estimate gave them before
    * they were recorded, at the pace and tempos config/channel.json gives that voice: the shortest (`low`) and the
    * longest (`high`), over `takes` takes, rounded outwards to three decimals. Measured on 21 December 2026 from the
-   * report.json of every 3-minute Short voiced from the template on (days 1 to 4): their frames against the estimate
-   * at the English clone's 0.98, played at 1.05 with its ending at 1, and the Telugu clone's 1.11, played at 0.94
-   * (tests/fixtures/measured/short3-takes.json). First 12 English takes and 12 Telugu ones (the budget was calibrated
-   * from the English twelve and eleven of the Telugu: Day 4's Telugu video 3 was left out, and added on review that
-   * day, inside the spread of the eleven); then, later that day, the second takes of the four English narrations of
-   * days 3 and 4 that had played under 2:45, each lengthened into the budget the first twelve gave and recorded again:
-   * 16 English takes in all. Those four played 2:47 to 2:53, inside the owner's window, and one of them 0.9378 of its
-   * estimate, shorter than any take before it, so `low` went from 0.939 to 0.937. The estimate gives the English voice
-   * too long a video, by 1 to 6% (a mean of 3%), the pauses of its take shorter than the estimate's; the Telugu voice
-   * runs from 4.5% short to 3.5% long (a mean of 0.8% long). A take's own length can differ from another's of the same
-   * length of text by that much: no budget makes every take land on one length, and the budget and the cap hold the
-   * whole spread. They are of those voices as config/channel.json plays them (`pace` as recorded, `tempo`,
-   * `endingTempo`): a voice at any other pace or tempo, such as a stock voice at the language's rate, has no takes
-   * measured, and is held as before.
+   * report.json of every 3-minute Short voiced from the template on (days 1 to 4), and since with each day recorded
+   * after them (day 5): their frames against the estimate at the English clone's 0.98, played at 1.05 with its ending
+   * at 1, and the Telugu clone's 1.11, played at 0.94 (tests/fixtures/measured/short3-takes.json). First 12 English
+   * takes and 12 Telugu ones (the budget was calibrated from the English twelve and eleven of the Telugu: Day 4's Telugu
+   * video 3 was left out, and added on review that day, inside the spread of the eleven); then, later that day, the
+   * second takes of the four English narrations of days 3 and 4 that had played under 2:45, each lengthened into the
+   * budget the first twelve gave and recorded again. Those four played 2:47 to 2:53, inside the owner's window, and one
+   * of them 0.9378 of its estimate, shorter than any take before it, so `low` went from 0.939 to 0.937. Then the six
+   * takes of Day 5 (handed over for 23 December 2026), three English and three Telugu, each of a narration written to
+   * the calibrated budget: 19 English takes and 15 Telugu in all. The English three played 2:50 to 2:57.7, inside the
+   * spread before them; the Telugu take of mcp-errors-network played 178.93 s, 1.0440 of its estimate, longer against it
+   * than any Telugu take before (the longest had played 1.035), so the Telugu `high` went from 1.035 to 1.045, and with
+   * it the Telugu budget's top, 25 characters lower (2,355 to 2,395 for 21 scenes, where it was 2,380 to 2,420). The
+   * estimate gives the English voice too long a video, by 1 to 6% (a mean of 3%), the pauses of its take shorter than
+   * the estimate's; the Telugu voice runs from 4.5% short to 4.4% long (a mean of 0.5% long). A take's own length can
+   * differ from another's of the same length of text by that much: no budget makes every take land on one length, and
+   * the budget and the cap hold the whole spread. They are of those voices as config/channel.json plays them (`pace`
+   * as recorded, `tempo`, `endingTempo`): a voice at any other pace or tempo, such as a stock voice at the language's
+   * rate, has no takes measured, and is held as before.
    */
   takes: {
-    en: {pace: 0.98, tempo: 1.05, endingTempo: 1, low: 0.937, high: 0.993, takes: 16},
-    te: {pace: 1.11, tempo: 0.94, endingTempo: 0.94, low: 0.954, high: 1.035, takes: 12},
+    en: {pace: 0.98, tempo: 1.05, endingTempo: 1, low: 0.937, high: 0.993, takes: 19},
+    te: {pace: 1.11, tempo: 0.94, endingTempo: 0.94, low: 0.954, high: 1.045, takes: 15},
   } as Partial<Record<Language, {pace: number; tempo: number; endingTempo: number; low: number; high: number; takes: number}>>,
   /**
    * The longest a video may play, in seconds, by the take of its voice that played longest against its estimate
