@@ -9,9 +9,10 @@ import {design} from './design';
 import './fonts.gen';
 import {seedOf} from './kit/seed';
 import {sceneActing} from './scenes/acting';
+import {handovers} from './scenes/handover';
 import {SceneVisual} from './scenes/SceneVisual';
 import {coveredFrom, partOpenings, shortSchedule} from './scenes/schedule';
-import {CARRY_FRAMES} from './scenes/transition';
+import {CARRY_FRAMES, DISSOLVE_FRAMES} from './scenes/transition';
 import {CastLayer} from './cast/CastLayer';
 import {boardTransform, headerExitFor, headerPresence, headerSections} from './chrome/headerExit';
 import {ScenePhotos} from './chrome/ScenePhotos';
@@ -155,6 +156,8 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
   const headerUp = scaled && lane && parts.cast ? (headerExitFor(props.scenes, true, theme.tempo) ?? {from: Infinity, frames: 0}) : null;
   // A box acts on the video's clock, and goes on doing in a scene what it started in the scene whose picture it carries on.
   const acting = useMemo(() => sceneActing(props.scenes, runs, stage, theme.tempo), [props.scenes, runs, stage]);
+  // Style 2: the boxes two pictures that dissolve into each other share are handed from one to the other.
+  const handed = useMemo(() => handovers(props.scenes, runs, stage, theme.tempo, ceilings), [props.scenes, runs, stage, ceilings]);
   // A 59-second Short ends on the channel's end card. A format without one ends on its closing subscribe animation.
   const format = formatFor(props.format);
 
@@ -163,9 +166,9 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
       {/* The scenes are one layer of their own, so that a scene dissolving into the next blends with that scene and nothing else. */}
       <AbsoluteFill style={{isolation: 'isolate', ...(cases ? steppedBack(cases, frame) : {})}}>
         {props.scenes.map((scene, index) => (
-          // A scene that is continued stays on while the next one dissolves in over it. A scene over a photo is
-          // drawn as overlays on it (kit/surface.ts), in the same places.
-          <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : 0)}>
+          // A scene that is continued, or dissolved over (style 2), stays on while the next one comes in over it. A
+          // scene over a photo is drawn as overlays on it (kit/surface.ts), in the same places.
+          <Sequence key={scene.id} name={scene.id} from={scene.from} durationInFrames={scene.durationInFrames + (runs[index]!.continues ? CARRY_FRAMES : runs[index]!.dissolveOut ? DISSOLVE_FRAMES : 0)}>
             <OnPhoto.Provider value={scene.photo !== undefined}>
               <SceneVisual
                 visual={scene.visual}
@@ -180,6 +183,7 @@ export const ShortBoard: React.FC<RenderProps> = (props) => {
                 {...(headerUp ? {column: {...CAST_COLUMN, until: headerUp.from + headerUp.frames - scene.from}} : {})}
                 {...(opens[index] ? {newPart: true} : {})}
                 {...runs[index]!}
+                handover={handed[index]!}
                 acting={acting[index]!}
               />
             </OnPhoto.Provider>

@@ -258,8 +258,18 @@ describe('resolveStoryboard: style 2', () => {
       expect(window.from + window.durationInFrames).toBeGreaterThanOrEqual(Math.min(after.props.durationInFrames!, window.from + window.tap! + SUBSCRIBE_TAP.tail));
       expect(window.from + window.durationInFrames).toBeGreaterThanOrEqual(usual[k]!.from + usual[k]!.durationInFrames);
     }
-    // Nothing else of the video moves.
-    expect({...after.props, subscribe: []}).toEqual({...before.props, subscribe: []});
+    // Nothing else of the video moves: the marker of the style, which every picture of it carries, and the boxes a
+    // picture takes over from the one before it, aside.
+    const {style, ...rest} = after.props;
+    expect(style).toBe(2);
+    expect(rest.scenes.every((scene) => scene.visual.style === 2)).toBe(true);
+    const unmarked = ({visual, ...scene}: (typeof rest.scenes)[number]) => {
+      const {style: _style, kept: _kept, ...plain} = visual as typeof visual & {kept?: unknown};
+      return {...scene, visual: plain};
+    };
+    expect({...rest, scenes: rest.scenes.map(unmarked), subscribe: []}).toEqual({...before.props, scenes: before.props.scenes.map(unmarked), subscribe: []});
+    expect(before.props).not.toHaveProperty('style');
+    expect(before.props.scenes.some((scene) => 'style' in scene.visual)).toBe(false);
   });
 
   it('opens the window early for a word said at once, and keeps the press inside the video', () => {

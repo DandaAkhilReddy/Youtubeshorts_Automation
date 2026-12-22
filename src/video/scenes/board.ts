@@ -40,7 +40,7 @@ import {clockwise} from './ring/state';
 import {coveredFrom, shortSchedule} from './schedule';
 import {layoutSequence, orderMessages} from './sequence/layout';
 import {computeSequenceState, messageTimings} from './sequence/state';
-import {CARRY_FRAMES, EXIT_FRAMES, coveredFade, sceneFade} from './transition';
+import {CARRY_FRAMES, DISSOLVE_FRAMES, EXIT_FRAMES, coveredFade, sceneFade} from './transition';
 
 /** A thing on the board that can be looked at or pointed at, where the layout puts it, in px of the 1080x1920 frame. */
 export type Target = {
@@ -117,6 +117,9 @@ export type ScenePlan = {
   speech: [from: number, to: number];
   carried: boolean;
   continues: boolean;
+  /** Style 2: the scene cross-dissolves over the one before it, or is dissolved over by the next (transition.ts). */
+  dissolveIn?: true;
+  dissolveOut?: true;
   newPart: boolean;
   /**
    * Video frames during which its picture is coming in, and leaving (null when it never leaves, or dissolves into a
@@ -707,7 +710,7 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
     const run = schedule.runs[index]!;
     const isFirst = index === 0;
     const isLast = index === lastIndex;
-    const play = playScene(scene.visual, scene.durationInFrames, {isFirst, isLast, carried: run.carried});
+    const play = playScene(scene.visual, scene.durationInFrames, {isFirst, isLast, carried: run.carried, dissolveIn: run.dissolveIn === true});
     const ceiling = schedule.ceilings?.[index];
     const context: SceneContext = {index, from: scene.from, durationInFrames: scene.durationInFrames, early: play.early, entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, stage, tempo, camera: cameraBounds(scene.durationInFrames, play.early, ceiling)};
     const planned: Planned = (() => {
@@ -731,10 +734,16 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
     // When its picture comes in and leaves, as sceneFade has it on this tempo.
     const newPart = schedule.opens[index] === true;
     const empty = board && newPart ? board.change.emptyAtPart : change.empty;
-    const enters: [number, number] = isFirst ? [scene.from, scene.from] : run.carried ? [scene.from, scene.from + CARRY_FRAMES] : [scene.from + empty, scene.from + empty + change.enter];
+    const enters: [number, number] = isFirst
+      ? [scene.from, scene.from]
+      : run.carried
+        ? [scene.from, scene.from + CARRY_FRAMES]
+        : run.dissolveIn
+          ? [scene.from, scene.from + DISSOLVE_FRAMES]
+          : [scene.from + empty, scene.from + empty + change.enter];
     const leave = board ? change.leave : Math.min(EXIT_FRAMES, change.leave);
     const to = scene.from + scene.durationInFrames;
-    const leaves: [number, number] | null = isLast || run.continues ? null : [to - leave, to];
+    const leaves: [number, number] | null = isLast || run.continues ? null : run.dissolveOut ? [to, to + DISSOLVE_FRAMES] : [to - leave, to];
     const covered = coveredFrom(schedule.covers, scene.from, scene.durationInFrames).coveredFrom;
     scenes.push({
       index,
@@ -747,6 +756,8 @@ export function planBoard(props: RenderProps, where: {stage: Rect; lane: Rect; t
       speech: [scene.from + scene.speechStart, scene.from + scene.speechEnd],
       carried: run.carried,
       continues: run.continues,
+      ...(run.dissolveIn ? {dissolveIn: true as const} : {}),
+      ...(run.dissolveOut ? {dissolveOut: true as const} : {}),
       newPart,
       enters,
       leaves,
@@ -827,11 +838,11 @@ export function boardAt(plan: BoardPlan, frame: number, props: RenderProps, temp
   if (index < 0) index = frame < 0 ? 0 : plan.scenes.length - 1;
   const scene = plan.scenes[index]!;
   const source = props.scenes[index]!;
-  const role = {isFirst: index === 0, isLast: index === plan.scenes.length - 1, carried: scene.carried, continues: scene.continues, newPart: scene.newPart};
+  const role = {isFirst: index === 0, isLast: index === plan.scenes.length - 1, carried: scene.carried, continues: scene.continues, newPart: scene.newPart, dissolveIn: scene.dissolveIn === true, dissolveOut: scene.dissolveOut === true};
   const fade = sceneFade(frame - scene.from, scene.to - scene.from, role, tempo.change, tempo.board);
   const opacity = fade.opacity * (scene.coveredFrom === null ? 1 : coveredFade(frame - scene.from, scene.coveredFrom - scene.from, tempo.change));
   let shown: BoardView['shown'] = [];
-  const play = playScene(source.visual, source.durationInFrames, {isFirst: role.isFirst, isLast: role.isLast, carried: scene.carried});
+  const play = playScene(source.visual, source.durationInFrames, {isFirst: role.isFirst, isLast: role.isLast, carried: scene.carried, dissolveIn: role.dissolveIn});
   if (play.visual.type === 'diagram') {
     const layout = layoutDiagram(play.visual, plan.stage);
     const state = computeDiagramState(play.visual, frame - scene.from + play.early, {entranceLead: play.entranceLead, sceneFrames: play.sceneFrames, tempo, hopLength: hopLengths(play.visual, layout)});

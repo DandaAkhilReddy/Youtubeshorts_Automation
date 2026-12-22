@@ -15,6 +15,12 @@ export const EXIT_FRAMES = 8;
  */
 export const CARRY_FRAMES = 8;
 
+/**
+ * Frames over which a scene of style 2 cross-dissolves over the scene before it, which draws another picture: the one
+ * that leaves stays on this long after its end, so the stage is never empty between the two.
+ */
+export const DISSOLVE_FRAMES = 10;
+
 export type SceneRole = {
   /** The first scene skips its fade-in so frame 0 is never blank. */
   isFirst: boolean;
@@ -24,6 +30,10 @@ export type SceneRole = {
   carried: boolean;
   /** The scene after this one draws the same picture. */
   continues: boolean;
+  /** Style 2: the scene before draws another picture, and this one cross-dissolves over it. */
+  dissolveIn?: boolean;
+  /** Style 2: the scene after draws another picture, and this one stays on while that one dissolves over it. */
+  dissolveOut?: boolean;
   /** The scene opens a new part of the video (or its recap): on a board the stage stands empty longer before it. */
   newPart?: boolean;
 };
@@ -55,12 +65,15 @@ export function sceneFade(frame: number, durationInFrames: number, role: SceneRo
   // before a new part: the moves of its scenes are timed to that (`lateReserve` in diagram/state.ts).
   const leave = board ? change.leave : Math.min(EXIT_FRAMES, change.leave);
   const empty = board && role.newPart ? board.change.emptyAtPart : change.empty;
-  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : easeOut(ramp(frame, empty, change.enter));
-  const exit = role.isLast ? 0 : role.continues ? ramp(frame, durationInFrames, CARRY_FRAMES) : easeOut(ramp(frame, durationInFrames - leave, leave));
+  // A cross-dissolve is linear and starts on the scene's first frame, so that the two opacities add up to one.
+  const dissolveIn = role.dissolveIn === true && !role.carried;
+  const dissolveOut = role.dissolveOut === true && !role.continues;
+  const enter = role.isFirst ? 1 : role.carried ? ramp(frame, 0, CARRY_FRAMES) : dissolveIn ? ramp(frame, 0, DISSOLVE_FRAMES) : easeOut(ramp(frame, empty, change.enter));
+  const exit = role.isLast ? 0 : role.continues ? ramp(frame, durationInFrames, CARRY_FRAMES) : dissolveOut ? ramp(frame, durationInFrames, DISSOLVE_FRAMES) : easeOut(ramp(frame, durationInFrames - leave, leave));
   return {
     opacity: enter * (1 - exit),
-    slide: board ? 0 : (role.carried ? 0 : (1 - enter) * 26) - (role.continues ? 0 : exit * 18),
-    additive: role.carried && !role.isFirst && frame < CARRY_FRAMES,
+    slide: board ? 0 : (role.carried || dissolveIn ? 0 : (1 - enter) * 26) - (role.continues || dissolveOut ? 0 : exit * 18),
+    additive: !role.isFirst && ((role.carried && frame < CARRY_FRAMES) || (dissolveIn && frame < DISSOLVE_FRAMES)),
   };
 }
 

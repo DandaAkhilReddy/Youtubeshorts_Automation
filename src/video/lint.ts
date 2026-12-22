@@ -64,8 +64,9 @@ import {layoutLog} from './scenes/log/layout';
 import {BIG_WORD_FRAMES, computeDiagramState, messageHops, type DiagramStateOptions, type MarkType} from './scenes/diagram/state';
 import {playScene, type ScenePlay} from './scenes/play';
 import {layoutRing} from './scenes/ring/layout';
+import {sceneRuns} from './scenes/runs';
 import {shortSchedule} from './scenes/schedule';
-import {sceneFade} from './scenes/transition';
+import {DISSOLVE_FRAMES, sceneFade} from './scenes/transition';
 import {layoutSequence, orderMessages, pillWidth} from './scenes/sequence/layout';
 import type {Tempo} from './templates';
 import {HEADER, STAGE, STAGE_WITH_CAST, TYPE, type Rect} from './theme';
@@ -947,7 +948,8 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
   const played = videos.map((video) => video.scenes);
   // Where things are and how large does not depend on when they happen: any language shows it.
   const scenes = played[0]!;
-  const carried = scenes.map((scene, index) => index > 0 && samePicture(scenes[index - 1]!.visual, scene.visual, stage));
+  const runs = sceneRuns(scenes.map((scene) => scene.visual), stage);
+  const carried = runs.map((run) => run.carried);
 
   scenes.forEach((scene, index) => {
     const path = `scenes[${index}].visual`;
@@ -959,7 +961,7 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
 
         // What is drawn over what, by playing the scene in every language. Said once, with the languages it holds in when not in all.
         const clashes = layoutClashes(scene.visual, layout);
-        const role = {isFirst: index === 0, isLast: index === scenes.length - 1, carried: carried[index]!};
+        const role = {isFirst: index === 0, isLast: index === scenes.length - 1, carried: carried[index]!, dissolveIn: runs[index]!.dissolveIn === true};
         const replays = played.flatMap((inLanguage, which) => {
           const {visual, durationInFrames} = inLanguage[index]!;
           if (visual.type !== 'diagram') return [];
@@ -1015,13 +1017,15 @@ export function lintIssues(storyboard: AnyStoryboard, options: LintOptions = {})
     videos.forEach((video) => lintBigWords(video, stage, add));
     videos.forEach((video) => lintCameras(video, stage, options.tempo, add));
     videos.forEach((video) => lintMoves(video, stage, options.tempo, add));
+    videos.forEach((video) => lintEmptyBoard(video, stage, options.tempo, add));
   }
 
   // A scene that declares what the scene before it shows is meant to continue its picture. When
-  // it does not, the stage empties and fills again for no reason the author can see.
+  // it does not, the stage empties and fills again for no reason the author can see. In style 2 it
+  // cross-dissolves instead.
   scenes.forEach((scene, index) => {
     const before = scenes[index - 1]?.visual;
-    if (!before || !sameCast(before, scene.visual) || carried[index]) return;
+    if (!before || !sameCast(before, scene.visual) || carried[index] || runs[index]!.dissolveIn) return;
     const reason = whyRebuilt(before, scene.visual, stage);
     if (reason) {
       add(
@@ -1191,7 +1195,7 @@ function lintCameras(video: RenderProps, stage: Rect, tempo: Tempo | undefined, 
   const {runs, ceilings} = shortSchedule(video, stage);
   video.scenes.forEach((scene, index) => {
     if (!zoomed(scene.visual)) return;
-    const {visual, early, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried});
+    const {visual, early, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried, dissolveIn: runs[index]!.dissolveIn === true});
     const layout = layoutDiagram(visual, stage);
     const bounds = cameraBounds(scene.durationInFrames, early, ceilings?.[index]);
     const options: DiagramStateOptions = {entranceLead, sceneFrames, hopLength: hopLengths(visual, layout), ...(tempo ? {tempo} : {})};
@@ -1199,7 +1203,7 @@ function lintCameras(video: RenderProps, stage: Rect, tempo: Tempo | undefined, 
     const {window} = plan;
     const at = (step: ResolvedDiagram['steps'][number]): string => `scenes[${index}].visual.steps[${listedAt(visual, step)}]`;
     plan.zooms.forEach(({step: zoom, focus}, k) => {
-      if (early > 0 && zoom.frame <= 0 && zoom.ids.length > 0) {
+      if (runs[index]!.carried && zoom.frame <= 0 && zoom.ids.length > 0) {
         add('error', at(zoom), 'a zoom cued as the scene starts would double every box while the picture carries on from the scene before: cue it on a word.');
       }
       const before = plan.zooms[k - 1]?.step;
@@ -1303,8 +1307,8 @@ function lintMoves(video: RenderProps, stage: Rect, tempo: Tempo | undefined, ad
   const {runs, opens} = shortSchedule(video, stage);
   video.scenes.forEach((scene, index) => {
     if (!moving(scene.visual)) return;
-    const role = {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried, continues: runs[index]!.continues, newPart: opens[index]!};
-    const {visual, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, role);
+    const role = {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: runs[index]!.carried, continues: runs[index]!.continues, newPart: opens[index]!, dissolveIn: runs[index]!.dissolveIn === true, dissolveOut: runs[index]!.dissolveOut === true};
+    const {visual, early, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, role);
     const options: DiagramStateOptions = {entranceLead, sceneFrames, hopLength: hopLengths(visual, layoutDiagram(visual, stage)), ...(tempo ? {tempo} : {})};
     const at = (step: ResolvedDiagram['steps'][number]): string => `scenes[${index}].visual.steps[${listedAt(visual, step)}]`;
     // A move cued as a new picture comes in can be over before the picture is seen. In a scene that carries the picture
@@ -1313,7 +1317,7 @@ function lintMoves(video: RenderProps, stage: Rect, tempo: Tempo | undefined, ad
       if (step.do !== 'drop' && step.do !== 'plug') continue;
       const {land} = moveFrames(step, step.do === 'drop' ? DROP.least : PLUG.least);
       // A late cue is held clear of the fade out, so what hides it here is the fade in.
-      if (sceneFade(land, scene.durationInFrames, role, tempo?.change, tempo?.board).opacity >= 0.5) continue;
+      if (sceneFade(land - early, scene.durationInFrames, role, tempo?.change, tempo?.board).opacity >= 0.5) continue;
       const which = step.ids.map((id) => `"${id}"`).join(' and ');
       add(
         'warning',
@@ -1351,6 +1355,40 @@ function lintMoves(video: RenderProps, stage: Rect, tempo: Tempo | undefined, ad
         return [hop.start, Math.floor((hop.start + hop.arrival) / 2), hop.arrival - 1].some((frame) => computeDiagramState(visual, frame, options).edges.some((edge) => edge.key === key && (edge.broken?.gap ?? 0) > 0));
       });
       if (crossed) add('warning', at(step), `the message crosses "${crossed.from}>${crossed.to}" while it is snapped: mend it first with a "clear" or a "plug", or send it another way.`);
+    }
+  });
+}
+
+/** The longest a diagram of style 2 may show an empty board, in frames. */
+export const EMPTY_LONGEST = FPS;
+
+/**
+ * Style 2: a diagram always has something on its board, a box or a note. One that goes `EMPTY_LONGEST` frames or more
+ * with neither reads as a jump cut to nothing: the picture before it dissolves away (half of the dissolve aside), and
+ * the viewer is left with the header and the doctor.
+ */
+function lintEmptyBoard(video: RenderProps, stage: Rect, tempo: Tempo | undefined, add: Add): void {
+  if (video.style !== 2) return;
+  const {runs} = shortSchedule(video, stage);
+  video.scenes.forEach((scene, index) => {
+    if (scene.visual.type !== 'diagram') return;
+    const run = runs[index]!;
+    const {visual, early, entranceLead, sceneFrames} = playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === video.scenes.length - 1, carried: run.carried, dissolveIn: run.dissolveIn === true});
+    const options: DiagramStateOptions = {entranceLead, sceneFrames, hopLength: hopLengths(visual, layoutDiagram(visual, stage)), ...(tempo ? {tempo} : {})};
+    let empty = 0;
+    let longest = 0;
+    let from = 0;
+    for (let frame = run.dissolveIn ? DISSOLVE_FRAMES / 2 : 0; frame < scene.durationInFrames; frame++) {
+      const state = computeDiagramState(visual, early + frame, options);
+      const there = state.nodes.some((node) => node.appear > 0.5) || state.notes.some((note) => note.appear > 0.5);
+      empty = there ? 0 : empty + 1;
+      if (empty > longest) {
+        longest = empty;
+        from = frame - empty + 1;
+      }
+    }
+    if (longest > EMPTY_LONGEST) {
+      add('error', `scenes[${index}].visual`, `the board is empty for ${(longest / FPS).toFixed(1)} s, from ${(from / FPS).toFixed(1)} s into the scene: show a box or write a note from its start.`);
     }
   });
 }

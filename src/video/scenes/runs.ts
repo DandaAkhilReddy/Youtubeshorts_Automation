@@ -18,11 +18,23 @@ export type SceneRun = {
   continues: boolean;
   /** What this scene sets alike with every scene that draws its picture. */
   alike: Alike;
+  /** Style 2: the scene before draws another picture, and this one cross-dissolves over it (transition.ts). */
+  dissolveIn?: true;
+  /** Style 2: the scene after draws another picture and cross-dissolves over this one, which stays on while it does. */
+  dissolveOut?: true;
 };
 
 /** For each scene drawn on `stage`, in order: whether it carries a picture on or is carried on, and what it sets alike. */
 export function sceneRuns(visuals: readonly AnyResolvedVisual[], stage: Rect): SceneRun[] {
   const carried = visuals.map((visual, index) => index > 0 && samePicture(visuals[index - 1]!, visual, stage));
   const alike = alikeOverRuns(visuals, carried);
-  return visuals.map((_, index) => ({carried: carried[index]!, continues: carried[index + 1] ?? false, alike: alike[index]!}));
+  /** Style 2: the scene at `index` dissolves over the one before it instead of replacing it over an empty stage. */
+  const dissolves = (index: number): boolean => index > 0 && index < visuals.length && visuals[index]!.style === 2 && !carried[index];
+  return visuals.map((_, index) => ({
+    carried: carried[index]!,
+    continues: carried[index + 1] ?? false,
+    alike: alike[index]!,
+    ...(dissolves(index) ? {dissolveIn: true as const} : {}),
+    ...(dissolves(index + 1) ? {dissolveOut: true as const} : {}),
+  }));
 }

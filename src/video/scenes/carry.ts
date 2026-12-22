@@ -244,15 +244,20 @@ function later<T extends Step>(type: Stepped, steps: readonly T[], by: number, w
  * what the original shows at frame `n`, except that its opening is long over and
  * the state its `@start` steps set up has settled.
  */
-export function preRoll<V extends AnyResolvedVisual>(visual: V, by: number): V {
+export function preRoll<V extends AnyResolvedVisual>(visual: V, by: number, over: 'carried' | 'dissolve' = 'carried'): V {
   // Each case returns the kind of visual it was given.
-  return rolled(visual, by) as V;
+  return rolled(visual, by, over) as V;
 }
 
-function rolled(visual: AnyResolvedVisual, by: number): AnyResolvedVisual {
+/** The moves of style 2 that are watched when cued as a new picture dissolves in: in a carried picture they are in place. */
+const MOVES: ReadonlySet<string> = new Set(['drop', 'plug', 'snap']);
+
+function rolled(visual: AnyResolvedVisual, by: number, over: 'carried' | 'dissolve'): AnyResolvedVisual {
   switch (visual.type) {
-    case 'diagram':
-      return {...visual, steps: later('diagram', visual.steps, by, bringsIn(visual))};
+    case 'diagram': {
+      const watched = bringsIn(visual).map((brings, index) => brings || (over === 'dissolve' && MOVES.has(visual.steps[index]!.do)));
+      return {...visual, steps: later('diagram', visual.steps, by, watched)};
+    }
     case 'code':
       // Everything on a listing is watched: what the scene before left on it is handed over as `kept`.
       return {...visual, steps: visual.steps.map((step) => ({...step, frame: step.frame + by}))};

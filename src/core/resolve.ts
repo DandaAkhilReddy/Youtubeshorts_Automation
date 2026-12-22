@@ -9,7 +9,7 @@ import type {Brand} from './brand';
 import {FPS, MIN_SCENE_PRE_ROLL_S, SCENE_HOLD_S, SCENE_PRE_ROLL_S, TOTAL_FRAMES, framesFromSeconds} from './constants';
 import {burnsCaptions, drawsCast, type FormatId} from './format';
 import type {Language} from './languages';
-import {isBigWord, sameCast, standingAtEnd, writtenAtEnd} from './build';
+import {arrowRef, declaredArrow, isBigWord, sameCast, standingAtEnd, writtenAtEnd} from './build';
 import type {
   AnyScene,
   AnyStoryboard,
@@ -107,7 +107,13 @@ const SENTENCE_END = /[.?!\u0964\u2026]["'\u201D\u2019)]*$/u;
 /** A count resolved as the reading its box's second line shows: what it reads, and when. */
 export type ResolvedReading = {do: 'count'; id: string; color?: ColorName; frame: number; listed?: number; count: Reading};
 
-export type ResolvedDiagram = Omit<DiagramVisualV2, 'steps' | 'build'> & {
+/**
+ * A picture of a storyboard of "style 2" (`"style": 2`, opt-in) says so: what only that style draws, or how it changes,
+ * is told by it (scenes/transition.ts, kit/NodeCard.tsx and so on). A picture of any other storyboard has no such key.
+ */
+export type Styled = {style?: 2};
+
+export type ResolvedDiagram = Omit<DiagramVisualV2, 'steps' | 'build'> & Styled & {
   steps: ResolvedDiagramStep[];
   /**
    * True for a diagram of a 3-minute Short that is built as it is explained: nothing is on its stage until a step
@@ -123,11 +129,11 @@ export type ResolvedDiagram = Omit<DiagramVisualV2, 'steps' | 'build'> & {
    */
   waiting?: {start: string[]; end: string[]};
 };
-export type ResolvedSequence = Omit<SequenceVisual, 'messages'> & {
+export type ResolvedSequence = Omit<SequenceVisual, 'messages'> & Styled & {
   messages: Array<WithFrame<SequenceVisual['messages'][number]>>;
 };
-export type ResolvedRing = Omit<RingVisual, 'steps'> & {steps: Array<WithFrame<RingStep>>};
-export type ResolvedLog = Omit<LogVisual, 'steps'> & {steps: Array<WithFrame<LogStep>>};
+export type ResolvedRing = Omit<RingVisual, 'steps'> & Styled & {steps: Array<WithFrame<RingStep>>};
+export type ResolvedLog = Omit<LogVisual, 'steps'> & Styled & {steps: Array<WithFrame<LogStep>>};
 /** A card of an agenda or a recap: the part it is for, with its number and its title. */
 export type ResolvedCard = {part: string; number: number; title: string};
 /**
@@ -136,7 +142,7 @@ export type ResolvedCard = {part: string; number: number; title: string};
  * one it follows its title and has no step), and the highlighter is then pulled over all of them. A sweep the
  * storyboard gives no cue follows the last of these, and is `listed` nowhere.
  */
-export type ResolvedAgenda = {
+export type ResolvedAgenda = Styled & {
   type: 'agenda';
   cards: Array<ResolvedCard & {tag?: string}>;
   steps: Array<{frame: number; listed?: number; do: 'card' | 'tag'; card: number} | {frame: number; listed?: number; do: 'sweep'}>;
@@ -146,12 +152,12 @@ export type ResolvedAgenda = {
  * scene starts (`cards`, which no cue is written for), each is ticked (`tick`), and a takeaway with a cue of its
  * own is written (`takeaway`; without one it follows its tick and has no step).
  */
-export type ResolvedRecap = {
+export type ResolvedRecap = Styled & {
   type: 'recap';
   cards: Array<ResolvedCard & {takeaway: string}>;
   steps: Array<{frame: number; listed?: number; do: 'cards'} | {frame: number; listed?: number; do: 'tick' | 'takeaway'; card: number}>;
 };
-export type ResolvedCode = Omit<CodeVisual, 'steps'> & {
+export type ResolvedCode = Omit<CodeVisual, 'steps'> & Styled & {
   steps: Array<WithFrame<CodeStep>>;
   /** What the scene before left on the same listing: the lines written in, and the lines the band is over. */
   kept?: {lines: number[]; mark: number[]};
@@ -269,6 +275,8 @@ export type RenderProps<V = AnyResolvedVisual> = {
    * case's question. Left out when there is none, and always by a 59-second Short.
    */
   caseNotes?: CaseNote[];
+  /** A 3-minute Short of "style 2" (`Styled`): its pictures say so too. */
+  style?: 2;
 };
 
 /** A word of a case note, with the frame of the video at which the marker starts to write it. */
@@ -481,17 +489,48 @@ function resolveVisual(scene: AnyScene, sceneTiming: SceneTiming, toFrame: (seco
 }
 
 /**
+ * What a diagram of style 2 takes over from another picture before it: the boxes that scene left standing that this one
+ * declares too, as that one left them (the same kind, words and art; not one declared `hidden`, which is brought in
+ * later), and the arrows between them that stood there. They glide over while the two pictures dissolve
+ * (video/scenes/handover.ts), so this one starts with them.
+ */
+function handedOn(before: ResolvedDiagram, visual: ResolvedDiagram): string[] {
+  const standing = new Set(standingAtEnd(before));
+  /** How each box of the scene before looks as it ends: as declared, then as its `set` steps changed it. */
+  const ends = new Map(before.nodes.map((node) => [node.id, {kind: node.kind, label: node.label, sub: node.sub}]));
+  for (const step of before.steps) {
+    if (step.do !== 'set') continue;
+    const look = ends.get(step.id);
+    if (look) ends.set(step.id, {kind: step.kind ?? look.kind, label: step.label ?? look.label, sub: step.sub ?? look.sub});
+  }
+  const boxes = visual.nodes.filter((node) => {
+    const look = ends.get(node.id);
+    const was = before.nodes.find((each) => each.id === node.id);
+    return !node.hidden && standing.has(node.id) && look !== undefined && look.kind === node.kind && look.label === node.label && (look.sub ?? '') === (node.sub ?? '') && was?.art === node.art;
+  });
+  const ids = new Set(boxes.map((node) => node.id));
+  const arrows = (visual.edges ?? []).filter((edge) => {
+    const known = declaredArrow(before.edges, edge.from, edge.to);
+    return !edge.hidden && ids.has(edge.from) && ids.has(edge.to) && known !== null && standing.has(known);
+  });
+  return [...ids, ...arrows.map((edge) => arrowRef(edge.from, edge.to))].sort();
+}
+
+/**
  * Hands each picture that goes on from the scene before what that scene left: a diagram that is built keeps the
  * boxes and arrows left standing when the scene before drew the same boxes in the same places, and a panel of code
- * keeps the lines written in and the band when the scene before showed the same listing. Otherwise both start empty.
+ * keeps the lines written in and the band when the scene before showed the same listing. Otherwise both start empty,
+ * but for a diagram of style 2, which takes over the boxes it shares with the one before (`handedOn`).
  */
-function carriedOn(scenes: readonly AnyResolvedScene[]): AnyResolvedScene[] {
+function carriedOn(scenes: readonly AnyResolvedScene[], styled: boolean): AnyResolvedScene[] {
   const waits = waitsOf(scenes);
   const out: AnyResolvedScene[] = [];
   for (const scene of scenes) {
     const before = out[out.length - 1]?.visual;
     let visual = scene.visual;
-    if (visual.type === 'diagram' && visual.build) visual = {...visual, kept: before?.type === 'diagram' && sameCast(before, visual) ? standingAtEnd(before) : []};
+    if (visual.type === 'diagram' && visual.build) {
+      visual = {...visual, kept: before?.type !== 'diagram' ? [] : sameCast(before, visual) ? standingAtEnd(before) : styled ? handedOn(before, visual) : []};
+    }
     const waiting = waits[out.length];
     if (visual.type === 'diagram' && waiting && (waiting.start.length > 0 || waiting.end.length > 0)) visual = {...visual, waiting};
     if (visual.type === 'code' && before?.type === 'code' && before.title === visual.title && JSON.stringify(before.lines) === JSON.stringify(visual.lines)) {
@@ -747,8 +786,11 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     };
   });
 
+  // A storyboard of style 2 says so on every picture it draws.
+  const styled = storyboard.schemaVersion === 2 && storyboard.style === 2;
   // Only a 3-minute Short has pictures that go on from the scene before by being handed what it left.
-  const scenes = storyboard.schemaVersion === 2 ? carriedOn(resolved) : resolved;
+  const carriedOver = storyboard.schemaVersion === 2 ? carriedOn(resolved, styled) : resolved;
+  const scenes = styled ? carriedOver.map((scene): AnyResolvedScene => ({...scene, visual: {...scene.visual, style: 2}})) : carriedOver;
 
   const lastTiming = timing.scenes[timing.scenes.length - 1]!;
   // The doctor's signature is written only on the prescription of a 3-minute Short: a 59-second Short's brand is
@@ -779,7 +821,8 @@ export function resolveStoryboard(storyboard: AnyStoryboard, timing: VoiceTiming
     height: format.height,
     durationInFrames: totalFrames,
     parts: storyboard.parts,
-    subscribe: subscribeWindows(scenes, storyboard.style === 2 ? {timing, totalFrames} : undefined),
+    subscribe: subscribeWindows(scenes, styled ? {timing, totalFrames} : undefined),
+    ...(styled ? {style: 2 as const} : {}),
     ...(caseNotes.length > 0 ? {caseNotes} : {}),
     // The words the cast's mouth follows, as long as the video is: a chapter of a lesson ends before its take does.
     ...(cast ? {speech: timing.scenes.flatMap((scene) => scene.words).filter((word) => word.start < totalFrames / FPS)} : {}),

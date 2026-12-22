@@ -29,11 +29,12 @@ export type ScenePlay<V extends AnyResolvedVisual = ResolvedVisual> = {
   sceneFrames: number | undefined;
 };
 
-export function playScene<V extends AnyResolvedVisual>(visual: V, durationInFrames: number, role: Pick<SceneRole, 'isFirst' | 'isLast' | 'carried'>): ScenePlay<V> {
-  // A carried scene is run from before its first frame: its boxes are already standing when it takes over.
-  const early = role.carried ? CARRY_PRE_ROLL : 0;
+export function playScene<V extends AnyResolvedVisual>(visual: V, durationInFrames: number, role: Pick<SceneRole, 'isFirst' | 'isLast' | 'carried' | 'dissolveIn'>): ScenePlay<V> {
+  // A carried scene is run from before its first frame: its boxes are already standing when it takes over. So is a
+  // scene of style 2 that dissolves over another picture, whose moves at the start are still watched: they are new.
+  const early = role.carried || role.dissolveIn ? CARRY_PRE_ROLL : 0;
   return {
-    visual: early > 0 ? preRoll(visual, early) : visual,
+    visual: early > 0 ? preRoll(visual, early, role.carried ? 'carried' : 'dissolve') : visual,
     early,
     entranceLead: role.isFirst ? FIRST_SCENE_LEAD : 0,
     // The last scene never leaves, so its messages have no deadline to meet.

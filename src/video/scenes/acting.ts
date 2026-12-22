@@ -33,7 +33,7 @@ export type SceneActing = {
 export function sceneActing(scenes: ReadonlyArray<{visual: AnyResolvedVisual; from: number; durationInFrames: number}>, runs: readonly SceneRun[], stage: Rect, tempo: Tempo): SceneActing[] {
   const last = scenes.length - 1;
   // Each scene as SceneVisual plays it: started early when it is carried, and told how long it has.
-  const plays = scenes.map((scene, index) => playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === last, carried: runs[index]?.carried ?? false}));
+  const plays = scenes.map((scene, index) => playScene(scene.visual, scene.durationInFrames, {isFirst: index === 0, isLast: index === last, carried: runs[index]?.carried ?? false, dissolveIn: runs[index]?.dissolveIn === true}));
   const origins = scenes.map((scene, index) => scene.from - plays[index]!.early);
   const hops = new Map<number, Hop[]>();
   const hopsOf = (index: number): Hop[] => {
@@ -56,8 +56,9 @@ export function sceneActing(scenes: ReadonlyArray<{visual: AnyResolvedVisual; fr
       for (const hop of hopsOf(other)) around.push({...hop, start: hop.start + shift, arrival: hop.arrival + shift});
     };
     if (scenes[index]!.visual.type === 'diagram') {
-      if (runs[index]?.carried && index > 0) take(index - 1);
-      if (runs[index]?.continues && index < last) take(index + 1);
+      // A box that glides over from one picture of style 2 to the next (scenes/handover.ts) is drawn by both too.
+      if ((runs[index]?.carried || runs[index]?.dissolveIn) && index > 0) take(index - 1);
+      if ((runs[index]?.continues || runs[index]?.dissolveOut) && index < last) take(index + 1);
     }
     return {origin: origins[index]!, around};
   });

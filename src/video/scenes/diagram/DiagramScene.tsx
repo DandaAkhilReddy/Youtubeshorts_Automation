@@ -11,6 +11,7 @@ import {NodeCard} from '../../kit/NodeCard';
 import {seedOf} from '../../kit/seed';
 import {COLOR_HEX, theme, type Rect, dimTo} from '../../theme';
 import {alikeRows} from '../alike';
+import type {HandedBox} from '../handover';
 import {cameraAt, cameraPlan, type CameraBounds, type Shot} from './camera';
 import {MoveWire} from './MoveWire';
 import {MAX_DATA_ROWS, bigWordPlace, bubbleTail, edgeLabelBox, edgeLabelFade, edgeLabelShown, headRadius, hopLengths, layoutDiagram, messageLabelBox, messageLabelShown, nearNoteBox} from './layout';
@@ -42,6 +43,13 @@ export type DiagramSceneProps = {
    * frame, back at the whole picture by the last frame of a scene that ends, as `sceneFrames` says.
    */
   camera?: CameraBounds;
+  /** Style 2: boxes the scene after has taken over (scenes/handover.ts), which this one no longer draws. */
+  skip?: readonly string[];
+  /**
+   * Style 2: draw only these boxes, each on its way from where the scene before had it to where it stands here, `t`
+   * of the way (scenes/handover.ts). Everything else of the picture is drawn under it, dissolving in.
+   */
+  glide?: {from: Readonly<Record<string, HandedBox>>; t: number};
 };
 
 /** The way from one box to another, as a unit vector; null when there is no other. */
@@ -72,7 +80,7 @@ const windowStyle = ({clip, soft}: Shot): React.CSSProperties => {
 };
 
 /** Boxes, arrows and messages. Coordinates are absolute pixels of the 1080x1920 frame. */
-export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike, origin = 0, around, camera}) => {
+export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entranceLead = 0, sceneFrames, stripBusy, alike, origin = 0, around, camera, skip, glide}) => {
   const frame = useCurrentFrame();
   const layout = useMemo(() => layoutDiagram(visual, stage), [visual, stage]);
 
@@ -151,6 +159,73 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
     return <Callout key={note.key} text={note.text} box={place} color={note.color} appear={appear} maxWidth={calloutMaxWidth(stage)} />;
   };
 
+  const card = (node: NodeState): React.ReactNode => {
+    const box = layout.boxes[node.id];
+    if (!box) return null;
+    return (
+      <NodeCard
+        key={node.id}
+        box={box}
+        id={node.id}
+        scale={s}
+        kind={node.kind}
+        label={node.label}
+        sub={node.sub}
+        labelMax={layout.labelSize}
+        color={node.color}
+        appear={node.appear}
+        failed={node.failed}
+        shake={node.shake}
+        glow={node.glow}
+        glowColor={node.glowColor}
+        dim={node.dim}
+        pulse={node.pulse}
+        {...(node.ping ? {ping: node.ping} : {})}
+        changed={node.changed}
+        badge={node.badge}
+        rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
+        storedTexts={stored[node.id]}
+        mark={node.mark}
+        markAt={layout.marks[node.id]}
+        activity={{...node.activity, toward: wayTo(box, node.activity.toward ? layout.boxes[node.activity.toward] : undefined)}}
+        clock={origin + frame}
+        {...(node.reading ? {reading: true} : {})}
+        {...(node.dial ? {dial: node.dial} : {})}
+        {...(node.was ? {was: node.was} : {})}
+        {...(node.drop ? {drop: node.drop} : {})}
+        {...(node.push ? {push: pushed(node.push)} : {})}
+        {...(node.art ? {art: node.art} : {})}
+      />
+    );
+  };
+
+  if (glide) {
+    // Each box handed over, solid, on its way from where the scene before left it to its place here.
+    const t = clamp01(glide.t);
+    return (
+      <div style={LAYER}>
+        {state.nodes.map((node) => {
+          const from = glide.from[node.id];
+          const box = layout.boxes[node.id];
+          if (!from || !box) return null;
+          const scale = 1 + (Math.sqrt((from.box.w * from.box.h) / (box.w * box.h)) - 1) * (1 - t);
+          const x = (from.box.cx - box.cx) * (1 - t);
+          const y = (from.box.cy - box.cy) * (1 - t);
+          return (
+            <div key={node.id} data-glide={node.id} style={{...LAYER, transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(4)})`, transformOrigin: `${box.cx}px ${box.cy}px`}}>
+              {card({
+                ...node,
+                glow: from.glow * (1 - t) + node.glow * t,
+                glowColor: from.glow > node.glow ? from.glowColor : node.glowColor,
+                dim: from.dim * (1 - t) + node.dim * t,
+              })}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   const picture = (
     <>
       {/* Group containers sit behind everything. */}
@@ -204,45 +279,7 @@ export const DiagramScene: React.FC<DiagramSceneProps> = ({visual, stage, entran
       </svg>
 
       {/* Boxes sit above arrows so messages slide in underneath them. */}
-      {state.nodes.map((node) => {
-        const box = layout.boxes[node.id];
-        if (!box) return null;
-        return (
-          <NodeCard
-            key={node.id}
-            box={box}
-            id={node.id}
-            scale={s}
-            kind={node.kind}
-            label={node.label}
-            sub={node.sub}
-            labelMax={layout.labelSize}
-            color={node.color}
-            appear={node.appear}
-            failed={node.failed}
-            shake={node.shake}
-            glow={node.glow}
-            glowColor={node.glowColor}
-            dim={node.dim}
-            pulse={node.pulse}
-            {...(node.ping ? {ping: node.ping} : {})}
-            changed={node.changed}
-            badge={node.badge}
-            rows={node.rows.slice(-(layout.dataRows[node.id] ?? MAX_DATA_ROWS))}
-            storedTexts={stored[node.id]}
-            mark={node.mark}
-            markAt={layout.marks[node.id]}
-            activity={{...node.activity, toward: wayTo(box, node.activity.toward ? layout.boxes[node.activity.toward] : undefined)}}
-            clock={origin + frame}
-            {...(node.reading ? {reading: true} : {})}
-            {...(node.dial ? {dial: node.dial} : {})}
-            {...(node.was ? {was: node.was} : {})}
-            {...(node.drop ? {drop: node.drop} : {})}
-            {...(node.push ? {push: pushed(node.push)} : {})}
-            {...(node.art ? {art: node.art} : {})}
-          />
-        );
-      })}
+      {state.nodes.map((node) => (skip?.includes(node.id) ? null : card(node)))}
 
       {/* Message labels ride above the boxes so a box can never hide what a message is. */}
       <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible'}}>
